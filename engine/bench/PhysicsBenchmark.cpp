@@ -483,8 +483,8 @@ class PhysicsBenchmark final {
             benchmarkEvents = 0
             quietWorld = benchmarkPile()
             busyWorld = benchmarkPile()
-            busyWorld.onHit = function(a, b, contact) benchmarkEvents = benchmarkEvents + 1 end
-            busyWorld.onContactBegin = function(a, b, contact) benchmarkEvents = benchmarkEvents + 1 end
+            busyWorld:on('hit', function(a, b, contact) benchmarkEvents = benchmarkEvents + 1 end)
+            busyWorld:on('contactBegin', function(a, b, contact) benchmarkEvents = benchmarkEvents + 1 end)
         )";
         // clang-format on
         if (!runLua(L, setup)) {

@@ -33,10 +33,26 @@ class WorldBinding final {
   private:
     // The events of a world, which `world:on` connects to and `world:step` reports in this order once the world advanced.
     enum class Event : std::uint8_t {
+        ContactBegin,
+        ContactPersist,
+        ContactEnd,
+        ContactHit,
+        SensorBegin,
+        SensorEnd,
+        BodyWake,
+        BodySleep,
         JointBreak,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Event>, 1> kEventNames{{
+    static constexpr std::array<std::pair<std::string_view, Event>, 9> kEventNames{{
+        {"contactBegin", Event::ContactBegin},
+        {"contactPersist", Event::ContactPersist},
+        {"contactEnd", Event::ContactEnd},
+        {"hit", Event::ContactHit},
+        {"sensorBegin", Event::SensorBegin},
+        {"sensorEnd", Event::SensorEnd},
+        {"bodyWake", Event::BodyWake},
+        {"bodySleep", Event::BodySleep},
         {"jointBreak", Event::JointBreak},
     }};
 
@@ -73,7 +89,17 @@ class WorldBinding final {
     // Returns the events of the world at the index.
     [[nodiscard]] static lua::ObjectEvents& getEvents(lua_State* L, int worldIndex);
 
-    // Calls the listeners of `jointBreak` for each joint that the last step broke, with a copy of the breaks, since a listener may step the world again.
+    // Pushes a body of the world at the index, or `nil` once the body is gone.
+    static void pushBodyOrNil(lua_State* L, int worldIndex, const haylen::physics3d::Body& body);
+    static void pushContact(lua_State* L, const haylen::physics3d::ContactEvent3D& contact);
+
+    // Calls the listeners of the events of the last step, each with a copy of its events, since a listener may step the world again.
+    static void dispatchEvents(lua_State* L, int worldIndex);
+    static void dispatchContacts(lua_State* L, int worldIndex, Event event, const std::vector<haylen::physics3d::ContactEvent3D>& events);
+    static void dispatchSensors(lua_State* L, int worldIndex, Event event, const std::vector<haylen::physics3d::SensorEvent3D>& events);
+    static void dispatchBodies(lua_State* L, int worldIndex, Event event, const std::vector<haylen::physics3d::Body>& bodies);
+
+    // Calls the listeners of `jointBreak` for each joint that the last step broke.
     static void dispatchJointBreaks(lua_State* L, int worldIndex);
     static int readTransforms(lua_State* L);
     static int writeTransforms(lua_State* L);

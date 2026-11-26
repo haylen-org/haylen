@@ -29,7 +29,7 @@ class BodyBinding final {
     [[nodiscard]] static haylen::physics3d::Body& check(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 28> kOptionFields{"type", "shape", "position", "rotation", "linearVelocity", "angularVelocity", "motionQuality", "locks", "mass", "inertia", "centerOfMass", "linearDamping", "angularDamping", "gravityScale", "maxLinearSpeed", "maxAngularSpeed", "friction", "restitution", "frictionCombine", "restitutionCombine", "sleepEnabled", "sensor", "collideWithStatic", "enhancedInternalEdgeRemoval", "enabled", "category", "mask", "group"};
+    static constexpr std::array<std::string_view, 33> kOptionFields{"type", "shape", "position", "rotation", "linearVelocity", "angularVelocity", "motionQuality", "locks", "mass", "inertia", "centerOfMass", "linearDamping", "angularDamping", "gravityScale", "maxLinearSpeed", "maxAngularSpeed", "friction", "restitution", "frictionCombine", "restitutionCombine", "sleepEnabled", "sensor", "collideWithStatic", "enhancedInternalEdgeRemoval", "enabled", "category", "mask", "group", "contactEvents", "persistEvents", "hitEvents", "sensorEvents", "sleepEvents"};
     static constexpr std::array<std::string_view, 6> kLockFields{"x", "y", "z", "rotationX", "rotationY", "rotationZ"};
 
     [[nodiscard]] static std::uint32_t readBits(lua_State* L, int index, std::string_view subject, std::string_view option);
@@ -54,6 +54,10 @@ class BodyBinding final {
     // A number field of the position, which writes the position with that one number changed.
     template <int Axis> static int getAxis(lua_State* L);
     template <int Axis> static int setAxis(lua_State* L);
+
+    // A property that reads or writes one switch of the events of the body.
+    template <bool haylen::physics3d::Body::Events::* Field> static int getEvent(lua_State* L);
+    template <bool haylen::physics3d::Body::Events::* Field> static int setEvent(lua_State* L);
 
     static int isValid(lua_State* L);
     static int getWorld(lua_State* L);

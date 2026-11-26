@@ -58,6 +58,17 @@ class Body final {
         math::Quat rotation = math::Quat::identity();
     };
 
+    // The events that a body raises, which a world reports after each step. A contact begins and ends for a pair when either body has `contact`, continues when either has `persist`, and hits when either has `hit` and the bodies close in faster than the hit threshold of the world. A sensor reports a visitor when both have `sensor`, and a body reports that it woke or fell asleep with `sleep`.
+    struct Events {
+        bool contact = true;
+        bool persist = false;
+        bool hit = false;
+        bool sensor = true;
+        bool sleep = false;
+
+        [[nodiscard]] friend bool operator==(const Events&, const Events&) noexcept = default;
+    };
+
     // A body takes the mass and inertia of its shape and density unless the options give them. The inertia is the diagonal of the inertia around the center of mass along the axes of the body, in kilograms times square meters, and setting the mass alone scales the inertia of the shape to it. The center of mass moves the point the body turns around, away from where its shape puts it. A kinematic body or a sensor that collides with static bodies also meets static and kinematic bodies, such as a trigger that finds the walls. Unset internal edge removal takes the setting of the world. Speeds are in meters per second and radians per second.
     struct Options {
         Type type = Type::Dynamic;
@@ -86,6 +97,7 @@ class Body final {
         std::optional<bool> enhancedInternalEdgeRemoval{};
         bool enabled = true;
         CollisionFilter filter{};
+        Events events{};
 
         // Throws `std::invalid_argument` with a sentence that names the option for a value that is not finite or out of its range, a shape of another backend than `backend` and a shape or locks that do not suit the type.
         void validate(std::string_view backend) const;
@@ -233,6 +245,9 @@ class Body final {
     // A body that is not enabled leaves the simulation with its state, so nothing touches it and it moves nowhere until it is enabled again.
     [[nodiscard]] bool isEnabled() const;
     void setEnabled(bool value);
+
+    [[nodiscard]] Events getEvents() const;
+    void setEvents(const Events& value);
 
     // The filter belongs to the whole body, so every part of its shape collides the same way.
     [[nodiscard]] CollisionFilter getFilter() const;

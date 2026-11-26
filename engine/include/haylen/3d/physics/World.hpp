@@ -12,10 +12,13 @@
 
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/ContactEvent3D.hpp"
+#include "haylen/3d/physics/ContactListener3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
+#include "haylen/3d/physics/SensorEvent3D.hpp"
 #include "haylen/3d/physics/ShapeHit3D.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
@@ -79,6 +82,36 @@ class World final {
     [[nodiscard]] const std::vector<JointBreak>& getJointBreaks() const noexcept {
         return jointBreaks;
     }
+
+    // The events of the last step, which the switches of `Body::Events` ask for, in an order that the same steps repeat. Those of the bodies that woke or fell asleep also hold the changes since the step before, such as a body that the app woke. They stay until the next step, and a body of an event may be gone, such as the body of a contact that ended because it was destroyed.
+    [[nodiscard]] const std::vector<ContactEvent3D>& getContactBegins() const noexcept {
+        return contactBegins;
+    }
+    [[nodiscard]] const std::vector<ContactEvent3D>& getContactPersists() const noexcept {
+        return contactPersists;
+    }
+    [[nodiscard]] const std::vector<ContactEvent3D>& getContactEnds() const noexcept {
+        return contactEnds;
+    }
+    [[nodiscard]] const std::vector<ContactEvent3D>& getContactHits() const noexcept {
+        return contactHits;
+    }
+    [[nodiscard]] const std::vector<SensorEvent3D>& getSensorBegins() const noexcept {
+        return sensorBegins;
+    }
+    [[nodiscard]] const std::vector<SensorEvent3D>& getSensorEnds() const noexcept {
+        return sensorEnds;
+    }
+    [[nodiscard]] const std::vector<Body>& getWokenBodies() const noexcept {
+        return wokenBodies;
+    }
+    [[nodiscard]] const std::vector<Body>& getSleepingBodies() const noexcept {
+        return sleepingBodies;
+    }
+
+    // Adds a listener that takes part in every contact of the world on the threads of its steps, as `ContactListener3D` describes, until it is removed or the world is destroyed. The listener must outlive its place in the world. Adding a listener twice or removing one that the world does not hold does nothing.
+    void addContactListener(ContactListener3D& listener);
+    void removeContactListener(ContactListener3D& listener);
 
     // Runs the hooks before the step, advances the world, breaks the joints loaded past their limits, records the transforms of the bodies that moved when the world interpolates and runs the hooks after the step. Throws `std::invalid_argument` for a negative time or one that is not a number.
     void step(float deltaSeconds);
@@ -162,6 +195,10 @@ class World final {
     void setRestitutionThreshold(float value);
     [[nodiscard]] float getRestitutionThreshold() const noexcept {
         return settings.restitutionThreshold;
+    }
+    void setHitThreshold(float value);
+    [[nodiscard]] float getHitThreshold() const noexcept {
+        return settings.hitThreshold;
     }
 
     // The removal of internal edges that new bodies take unless they set their own.
@@ -272,6 +309,10 @@ class World final {
     // Checks the settings with a changed value and hands them to the simulation, so a value out of range leaves the world as it was.
     void reconfigure(const WorldSettings& changed);
     void reportLimits(const Simulation::StepReport& report);
+
+    // Sorts the events of the last step of the simulation into the lists of the world.
+    void collectEvents();
+    [[nodiscard]] ContactEvent3D makeContact(const Simulation::Event& event);
     void runHooks(StepPhase phase, float deltaSeconds);
     void recordMotion();
     [[nodiscard]] Body::Transform blendMotion(Simulation::BodyId id, float blend) const;
@@ -291,6 +332,18 @@ class World final {
     void setBreakLimits(Simulation::JointId id, const BreakLimits& limits);
     void breakJoints();
     void checkJointBodies(Joint::Type type, const Body& first, const std::optional<Body>& second, const Joint::Options& options) const;
+
+    // Hands the contacts of the simulation to the listeners of the world, with handles of the world.
+    class ListenerBridge final : public Simulation::ContactHandler {
+      public:
+        explicit ListenerBridge(World& owner) noexcept : world(owner) {}
+
+        [[nodiscard]] bool validate(Simulation::BodyId first, Simulation::BodyId second) override;
+        void adjust(const Simulation::Event& contact, ContactListener3D::Settings& material) override;
+
+      private:
+        World& world;
+    };
 
     // The rays of a batch that one thread casts in a row.
     static constexpr std::size_t kBatchChunk = 64;
@@ -323,6 +376,17 @@ class World final {
 
     // The batches that read the world in the background, which every change finishes first.
     std::vector<std::shared_ptr<QueryJobs3D>> pendingReads;
+
+    std::vector<ContactEvent3D> contactBegins;
+    std::vector<ContactEvent3D> contactPersists;
+    std::vector<ContactEvent3D> contactEnds;
+    std::vector<ContactEvent3D> contactHits;
+    std::vector<SensorEvent3D> sensorBegins;
+    std::vector<SensorEvent3D> sensorEnds;
+    std::vector<Body> wokenBodies;
+    std::vector<Body> sleepingBodies;
+    std::vector<ContactListener3D*> listeners;
+    ListenerBridge bridge{*this};
 };
 
 } // namespace haylen::physics3d

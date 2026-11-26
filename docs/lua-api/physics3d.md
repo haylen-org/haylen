@@ -58,6 +58,7 @@ Creates an empty world and returns it. Its settings start from the `physics3d` s
 | `speculativeContactDistance` | number | `0.02` | The distance in meters at which a contact starts before the bodies touch, which stops fast bodies before they overlap. |
 | `penetrationSlop` | number | `0.02` | The overlap in meters that the solver leaves, which keeps resting bodies from jittering. |
 | `restitutionThreshold` | number | `1` | The speed in meters per second under which a hit does not bounce. |
+| `hitThreshold` | number | `1` | The speed in meters per second above which two bodies that start touching report a [`hit`](#hitfirst-second-contact). |
 | `maxBodies` | integer | `10240` | The most bodies the world holds, from 1 to 8388607. |
 | `maxBodyPairs` | integer | `65536` | The most pairs of bodies whose bounds touch in one step, from 1 to 8388607. |
 | `maxContactConstraints` | integer | `20480` | The most contacts the world solves in one step, from 1 to 8388607. |
@@ -85,17 +86,25 @@ end
 
 ### world:on(event, listener, options)
 
-Connects the function `listener` to an event of the world and returns its `Connection`, whose `disconnect` ends it. A step calls the listeners of its events once the world advanced, and the listeners of an event run in the order they connected. A listener that connects while an event runs hears the events from the next one.
+Connects the function `listener` to an event of the world and returns its `Connection`, whose `disconnect` ends it. A step calls the listeners of its events once the world advanced, in the order of the table, and the listeners of an event run in the order they connected. A listener that connects while an event runs hears the events from the next one.
 
 | Event | Listener | When |
 | --- | --- | --- |
+| `contactBegin` | `function(first, second, contact)` | Two solid bodies started touching, as [`contactBegin`](#contactbeginfirst-second-contact) describes. |
+| `contactPersist` | `function(first, second, contact)` | Two solid bodies kept touching, as [`contactPersist`](#contactpersistfirst-second-contact) describes. |
+| `contactEnd` | `function(first, second, contact)` | Two solid bodies stopped touching, as [`contactEnd`](#contactendfirst-second-contact) describes. |
+| `hit` | `function(first, second, contact)` | Two solid bodies started touching fast, as [`hit`](#hitfirst-second-contact) describes. |
+| `sensorBegin` | `function(sensor, visitor)` | A body started to overlap a sensor, as [`sensorBegin`](#sensorbeginsensor-visitor) describes. |
+| `sensorEnd` | `function(sensor, visitor)` | A body stopped overlapping a sensor, as [`sensorEnd`](#sensorendsensor-visitor) describes. |
+| `bodyWake` | `function(body)` | A body woke, as [`bodyWake`](#bodywakebody) describes. |
+| `bodySleep` | `function(body)` | A body fell asleep, as [`bodySleep`](#bodysleepbody) describes. |
 | `jointBreak` | `function(joint, info)` | A step broke a joint, as [Breaking joints](#breaking-joints) describes. |
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `owner` | table or userdata | the [default owner](events.md#owners) | The owner that ends the listener when it ends. |
 
-A name that the world lacks raises `The 3D physics world has no event "<name>". Its only event is "jointBreak".`, and an unknown option raises `Unknown option "<key>".`.
+A name that the world lacks raises `The 3D physics world has no event "<name>". Its events are "contactBegin", "contactPersist", "contactEnd", "hit", "sensorBegin", "sensorEnd", "bodyWake", "bodySleep" and "jointBreak".`, and an unknown option raises `Unknown option "<key>".`.
 
 ```lua
 world:on('jointBreak', function(joint, info)
@@ -169,6 +178,7 @@ local hash = world:stateHash()
 | `temporaryMemory` | integer | read | The option `temporaryMemory`, which stays for the life of the world. |
 | `interpolate` | boolean | read | The option `interpolate`, which stays for the life of the world. |
 | `enhancedInternalEdgeRemoval` | boolean | read and write | The option `enhancedInternalEdgeRemoval`, which the bodies made from then on take. |
+| `hitThreshold` | number | read and write | The option `hitThreshold`. |
 | `backend` | string | read | The name of the backend that simulates the world. |
 | `bodyCount` | integer | read | The bodies of the world. |
 | `activeBodyCount` | integer | read | The bodies that are awake. |
@@ -552,6 +562,11 @@ Makes a body and returns it. The table `options` needs `shape`, and every other 
 | `category` | string, integer or list | `1` | The categories of the body: the name of a category of `physics3d.categories`, an integer of 32 bits or a list of both. |
 | `mask` | string, integer or list | every category | The categories the body collides with, in the forms of `category`. |
 | `group` | integer | `0` | Bodies of the same positive group always collide and bodies of the same negative group never do, whatever their categories and masks. |
+| `contactEvents` | boolean | `true` | Whether the contacts of the body report `contactBegin` and `contactEnd`. |
+| `persistEvents` | boolean | `false` | Whether the contacts of the body report `contactPersist` in every step that they continue. |
+| `hitEvents` | boolean | `false` | Whether the contacts of the body report `hit`. |
+| `sensorEvents` | boolean | `true` | For a sensor, whether it reports visitors, and for any other body, whether sensors report it. |
+| `sleepEvents` | boolean | `false` | Whether the body reports `bodyWake` and `bodySleep`. |
 
 ```lua
 local physics3d = require('haylen.physics3d')
@@ -675,6 +690,7 @@ Destroys the body. Destroying a destroyed body does nothing.
 | `sensor`, `collideWithStatic`, `enhancedInternalEdgeRemoval`, `enabled` | boolean | read and write | The options of the same names. |
 | `category`, `mask` | integer | read and write | The options of the same names, read as integers and written in any of their forms. |
 | `group` | integer | read and write | The option `group`. |
+| `contactEvents`, `persistEvents`, `hitEvents`, `sensorEvents`, `sleepEvents` | boolean | read and write | The options of the same names. |
 | `shape` | CollisionShape3D | read and write | The shape, or the own copy of a mutable compound. A new shape gives the body its mass unless the mass was set. |
 | `bounds` | Box | read | The box that holds the body in the world. |
 | `childCount` | integer | read | The children of the own mutable compound of the body. |
@@ -701,6 +717,144 @@ tween.to(door, 0.8, {rotation = m.fromAxisAngle(m.up(), math.pi / 2)}, {ease = '
 | `The option "mask" of a 3D body takes the names of categories or whole numbers of 32 bits.` | A category or mask that is neither. |
 | `The 3D physics world of the body was destroyed.` | A member of a body whose world was destroyed. |
 | `The shape of a 3D body was made by the 3D physics backend "<name>", and the world takes only shapes of its own backend "<name>".` | A shape of another backend. |
+
+## Contacts and events
+
+A world reports what happened in a step through the events that [`world:on`](#worldonevent-listener-options) connects to. The listeners run inside `world:step()`, after the bodies moved, on the thread of the frames, in this order: contact begins, contacts that continue, contact ends, hits, sensor begins, sensor ends, bodies that woke, bodies that fell asleep and joint breaks. Within each kind the events come in the order of their bodies, so two runs that step alike report alike. The world gathers every event of a step before the first listener runs, so a listener may destroy bodies, or even step the world again, and every event of the step still arrives. The [guide](../3d/physics.md#contacts-and-events) explains which event suits what.
+
+The switches of each body decide the events it raises, as the options `contactEvents`, `persistEvents`, `hitEvents`, `sensorEvents` and `sleepEvents` of [`world:addBody`](#worldaddbodyoptions) list. A pair of bodies raises a contact event when either of them has the switch on, and a sensor reports a visitor when both have `sensorEvents` on.
+
+The two bodies of a contact come in an order that the world picks, so a listener looks for its body in both, and the normal always points from `first` toward `second`. Body values that listeners receive are new values every time, so compare them with `==` and keep the state of a body in `body.data`. A body that is gone, such as the body of a contact that ended because it was destroyed, arrives as `nil`.
+
+### Contact tables
+
+The listeners of contacts and hits receive the two bodies and a table that tells what the contact did in the step.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `point` | Vec3 or nil | The first point of the contact, or `nil` for a contact that ended. |
+| `normal` | Vec3 | The direction from the first body toward the second, a unit vector, or zero for a contact that ended. |
+| `speed` | number | How fast the bodies closed in along the normal before the step solved them, in meters per second, the fastest over the points. It is about 0 for bodies at rest. With several `collisionSteps`, each one measures its contacts with the velocities it began with. |
+| `tangentImpulse` | number | The impulse of friction that the solver applied along the surface to the whole contact in the last collision step, in newton seconds. Friction is solved and reported for each contact, not for each point, so the points carry only their normal impulses. It is 0 for a contact that ended. |
+| `points` | list | The up to four points of the contact, each a table with `point`, a Vec3, `separation`, how far apart the bodies are there along the normal in meters, negative while they overlap and positive for a gap that the solver already watches, and `normalImpulse`, the impulse along the normal that the solver applied there in the last collision step, in newton seconds. A contact that ended has none. |
+
+The normal impulse of a body at rest is its weight over one collision step, so a pressure plate or a scale reads the weight that rests on it, the normal impulse of an impact tells how hard it was, and the tangent impulse of the contact tells how hard friction holds or drags a body, such as a crate on a slope or tires that grip.
+
+```lua
+world:on('contactBegin', function(first, second, contact)
+    local impulse = 0
+    for _, point in ipairs(contact.points) do
+        impulse = impulse + point.normalImpulse
+    end
+    if impulse > 50 then
+        sounds.thud:play({volume = math.min(1, impulse / 500)})
+    end
+end)
+```
+
+### contactBegin(first, second, contact)
+
+Called when two solid bodies start touching, with the [contact table](#contact-tables) of the step that found the contact.
+
+```lua
+world:on('contactBegin', function(first, second, contact)
+    local up = first == hero and -contact.normal.y or contact.normal.y
+    if (first == hero or second == hero) and up > 0.7 then
+        hero.data.grounded = true
+    end
+end)
+```
+
+### contactPersist(first, second, contact)
+
+Called in every step while two solid bodies keep touching, once for the pair whatever the parts of them that touch, when either body has `persistEvents` on. A body that sleeps raises none until it wakes.
+
+```lua
+world:on('contactPersist', function(first, second, contact)
+    if second == conveyor then
+        first:applyForce({8, 0, 0})
+    end
+end)
+```
+
+### contactEnd(first, second, contact)
+
+Called when two solid bodies stop touching. The contact table has no point, normal or speed. A pair whose body falls asleep still touches, so it raises no end, and when the body wakes the contact goes on without a new begin, or ends after the first step awake if the bodies no longer touch. A body that is destroyed or turned off ends its contacts in the next step.
+
+```lua
+world:on('contactEnd', function(first, second)
+    if first == hero or second == hero then
+        hero.data.grounded = false
+    end
+end)
+```
+
+### hit(first, second, contact)
+
+Called when two solid bodies start touching faster than the `hitThreshold` of the world, one meter per second unless the world sets it, when either body has `hitEvents` on. It suits impact sounds, sparks and damage.
+
+```lua
+world:on('hit', function(first, second, contact)
+    sounds.clank:play({volume = math.min(1, contact.speed / 10)})
+end)
+```
+
+### sensorBegin(sensor, visitor)
+
+Called when a body starts to overlap a sensor, with the sensor first.
+
+```lua
+world:on('sensorBegin', function(sensor, visitor)
+    if sensor == finish and visitor == hero then
+        scene.push(results)
+    end
+end)
+```
+
+### sensorEnd(sensor, visitor)
+
+Called when a body stops overlapping a sensor, with the same arguments as `sensorBegin`.
+
+```lua
+world:on('sensorEnd', function(sensor, visitor)
+    visitor.gravityScale = 1
+end)
+```
+
+### bodyWake(body)
+
+Called for every body with `sleepEvents` on that woke, in the step or since the step before, such as a body that the app woke or a body that was just made awake.
+
+```lua
+world:on('bodyWake', function(body)
+    body.data.model.visible = true
+end)
+```
+
+### bodySleep(body)
+
+Called for every body with `sleepEvents` on that fell asleep in the step, such as debris that can stop being drawn as dynamic.
+
+```lua
+world:on('bodySleep', function(body)
+    body.data.settled = true
+end)
+```
+
+### Contact listeners in C++
+
+A C++ plugin takes part in the contacts of a world with a `physics3d::ContactListener3D`, which `World::addContactListener` adds. Its `validate` decides whether a pair whose filters collide may touch in a step, and its `adjust` changes the friction and restitution of a contact that begins or continues. The world calls its listeners on the threads of its step, many at once, while the bodies move, so a listener only compares the handles it receives and reads data of its own that no step changes, and never calls a method of a body or of the world.
+
+```cpp
+class OneWayPlatforms final : public haylen::physics3d::ContactListener3D {
+  public:
+    bool validate(const haylen::physics3d::Body& first, const haylen::physics3d::Body& second) override {
+        return !dropping.contains(first.getId()) && !dropping.contains(second.getId());
+    }
+
+    std::unordered_set<std::uint32_t> dropping;
+};
+```
 
 ## CollisionShape3D
 

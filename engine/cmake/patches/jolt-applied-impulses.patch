@@ -1,0 +1,50 @@
+--- a/Jolt/Physics/Constraints/ContactConstraintManager.cpp
++++ b/Jolt/Physics/Constraints/ContactConstraintManager.cpp
+@@ -1554,6 +1554,22 @@
+ 	return kv != nullptr && kv->GetValue().mFirstCachedManifold != ManifoldMap::cInvalidHandle;
+ }
+ 
++uint ContactConstraintManager::GetAppliedImpulses(const SubShapeIDPair &inKey, float *outImpulses, uint inMaxImpulses, float *outFrictionImpulses) const
++{
++	const ManifoldCache &read_cache = mCache[mCacheWriteIdx ^ 1];
++	const MKeyValue *kv = read_cache.Find(inKey, inKey.GetHash());
++	if (kv == nullptr)
++		return 0;
++
++	const CachedManifold &manifold = kv->GetValue();
++	uint num_points = min(uint(manifold.mNumContactPoints), inMaxImpulses);
++	for (uint i = 0; i < num_points; ++i)
++		outImpulses[i] = manifold.mContactPoints[i].mNonPenetrationLambda;
++	outFrictionImpulses[0] = manifold.mFrictionLambda[0];
++	outFrictionImpulses[1] = manifold.mFrictionLambda[1];
++	return manifold.mNumContactPoints;
++}
++
+ template <EMotionType Type1, EMotionType Type2>
+ void ContactConstraintManager::sGetVelocities(const MotionProperties *inMotionProperties1, const MotionProperties *inMotionProperties2, Vec3 &outLinearVelocity1, Vec3 &outAngularVelocity1, Vec3 &outLinearVelocity2, Vec3 &outAngularVelocity2)
+ {
+--- a/Jolt/Physics/Constraints/ContactConstraintManager.h
++++ b/Jolt/Physics/Constraints/ContactConstraintManager.h
+@@ -157,6 +157,10 @@
+ 	/// Check if 2 bodies were in contact during the last simulation step. Since contacts are only detected between active bodies, at least one of the bodies must be active.
+ 	/// Uses the read collision cache to determine if 2 bodies are in contact.
+ 	bool						WereBodiesInContact(const BodyID &inBody1ID, const BodyID &inBody2ID) const;
++
++	/// Get the impulses that the last simulation step applied to the manifold of 2 sub shapes: along the contact normal at its contact points, in the order of the points that the contact listener received, and along its two friction directions, which the manifold solves as a whole.
++	/// Uses the read collision cache, so it reports the last collision step of the last simulation step. Writes at most inMaxImpulses impulses to outImpulses and 2 to outFrictionImpulses, and returns the number of contact points, 0 when the sub shapes were not in contact.
++	uint						GetAppliedImpulses(const SubShapeIDPair &inKey, float *outImpulses, uint inMaxImpulses, float *outFrictionImpulses) const;
+ 
+ 	/// Get the number of contact constraints that were found
+ 	uint32						GetNumConstraints() const											{ return min<uint32>(uint32(mNumConstraintsAndNextConstraintOffset.load(memory_order_relaxed)), mMaxConstraints); }
+--- a/Jolt/Physics/PhysicsSystem.h
++++ b/Jolt/Physics/PhysicsSystem.h
+@@ -249,6 +249,9 @@
+ 	/// - During the ContactListener::OnContactAdded callback this function can be used to determine if a different contact pair between the bodies was active in the previous simulation step (function returns true) or if this is the first step that the bodies are touching (function returns false).
+ 	/// - During the ContactListener::OnContactRemoved callback this function can be used to determine if this is the last contact pair between the bodies (function returns false) or if there are other contacts still present (function returns true).
+ 	bool						WereBodiesInContact(const BodyID &inBody1ID, const BodyID &inBody2ID) const { return mContactManager.WereBodiesInContact(inBody1ID, inBody2ID); }
++
++	/// Get the impulses that the last simulation step applied to the manifold of 2 sub shapes, along the normal and the two friction directions, see ContactConstraintManager::GetAppliedImpulses.
++	uint						GetAppliedImpulses(const SubShapeIDPair &inKey, float *outImpulses, uint inMaxImpulses, float *outFrictionImpulses) const { return mContactManager.GetAppliedImpulses(inKey, outImpulses, inMaxImpulses, outFrictionImpulses); }
+ 
+ 	/// Get the bounding box of all bodies in the physics system.
+ 	/// Deprecated: Use GetBroadPhaseQuery().GetBounds() instead.

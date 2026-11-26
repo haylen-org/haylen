@@ -78,6 +78,7 @@ void WorldSettings::readSection(const core::Json& section) {
     readValue(section, "speculativeContactDistance", speculativeContactDistance);
     readValue(section, "penetrationSlop", penetrationSlop);
     readValue(section, "restitutionThreshold", restitutionThreshold);
+    readValue(section, "hitThreshold", hitThreshold);
     readValue(section, "maxBodies", maxBodies);
     readValue(section, "maxBodyPairs", maxBodyPairs);
     readValue(section, "maxContactConstraints", maxContactConstraints);
@@ -110,6 +111,7 @@ void WorldSettings::validate(std::string_view prefix, std::string_view place) co
     requireRange(prefix, place, "speculativeContactDistance", speculativeContactDistance, 0, kLongest);
     requireRange(prefix, place, "penetrationSlop", penetrationSlop, 0, kLongest);
     requireRange(prefix, place, "restitutionThreshold", restitutionThreshold, 0, kLongest);
+    requireRange(prefix, place, "hitThreshold", hitThreshold, 0, kLongest);
     requireRange(prefix, place, "maxBodies", maxBodies, 1, kMaxCount);
     requireRange(prefix, place, "maxBodyPairs", maxBodyPairs, 1, kMaxCount);
     requireRange(prefix, place, "maxContactConstraints", maxContactConstraints, 1, kMaxCount);

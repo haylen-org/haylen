@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -11,6 +12,9 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/ContactEvent3D.hpp"
+#include "haylen/3d/physics/ContactListener3D.hpp"
+#include "haylen/3d/physics/ContactPoint3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
@@ -61,14 +65,56 @@ class Simulation {
         Any,
     };
 
+    // An event of a step in the terms of `ContactEvent3D`, `SensorEvent3D` and the bodies that woke or fell asleep. A sensor event names the sensor first, and an event of one body names it first.
+    struct Event {
+        enum class Kind : std::uint8_t {
+            ContactBegin,
+            ContactPersist,
+            ContactEnd,
+            Hit,
+            SensorBegin,
+            SensorEnd,
+            Wake,
+            Sleep,
+        };
+
+        Kind kind = Kind::ContactBegin;
+        BodyId first = 0;
+        BodyId second = 0;
+        math::Vec3 normal{};
+        float speed = 0.0F;
+        float tangentImpulse = 0.0F;
+        std::array<ContactPoint3D, ContactEvent3D::kMaxPoints> points{};
+        std::uint8_t pointCount = 0;
+    };
+
+    // Takes part in the contacts of the simulation on the threads of its step, as `ContactListener3D` describes, which the world hands the simulation while it has listeners.
+    class ContactHandler {
+      public:
+        ContactHandler() = default;
+        virtual ~ContactHandler() = default;
+
+        ContactHandler(const ContactHandler&) = delete;
+        ContactHandler& operator=(const ContactHandler&) = delete;
+
+        [[nodiscard]] virtual bool validate(BodyId first, BodyId second) = 0;
+        virtual void adjust(const Event& contact, ContactListener3D::Settings& material) = 0;
+    };
+
     Simulation() = default;
     virtual ~Simulation() = default;
 
     Simulation(const Simulation&) = delete;
     Simulation& operator=(const Simulation&) = delete;
 
-    // Advances the world by the time in the collision steps of the settings. A step allocates nothing.
+    // Advances the world by the time in the collision steps of the settings. A step allocates nothing once the lists of its events grew past the most events of a step.
     [[nodiscard]] virtual StepReport step(float deltaSeconds) = 0;
+
+    // The events of the last step, with those that came between the steps, such as a body that the app woke, in an order that the same steps repeat: by kind, then by bodies.
+    [[nodiscard]] virtual std::span<const Event> getEvents() const noexcept = 0;
+
+    // The handler of contacts, or none. The world changes it only between steps.
+    virtual void setContactHandler(ContactHandler* handler) = 0;
 
     // Takes the settings that may change while the world lives: the gravity, the steps, the sleep and the tuning of contacts. The limits keep the values the simulation was made with.
     virtual void configure(const WorldSettings& settings) = 0;
@@ -116,6 +162,9 @@ class Simulation {
     [[nodiscard]] virtual math::Vec3 getVelocityAt(BodyId id, math::Vec3 point) const = 0;
     virtual void pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point) = 0;
     [[nodiscard]] virtual math::Box getBodyBounds(BodyId id) const = 0;
+
+    [[nodiscard]] virtual Body::Events getBodyEvents(BodyId id) const = 0;
+    virtual void setBodyEvents(BodyId id, const Body::Events& value) = 0;
 
     [[nodiscard]] virtual CollisionFilter getBodyFilter(BodyId id) const = 0;
     virtual void setBodyFilter(BodyId id, const CollisionFilter& value) = 0;

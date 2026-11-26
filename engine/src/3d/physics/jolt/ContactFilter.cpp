@@ -1,7 +1,5 @@
 #include "3d/physics/jolt/ContactFilter.hpp"
 
-#include <Jolt/Physics/Body/Body.h>
-
 #include <algorithm>
 #include <utility>
 
@@ -24,9 +22,8 @@ void ContactFilter::removePair(std::uint32_t first, std::uint32_t second) {
     }
 }
 
-JPH::ValidateResult ContactFilter::OnContactValidate(const JPH::Body& first, const JPH::Body& second, JPH::RVec3Arg, const JPH::CollideShapeResult&) {
-    const bool joined = std::ranges::binary_search(pairs, keyOf(first.GetID().GetIndexAndSequenceNumber(), second.GetID().GetIndexAndSequenceNumber()));
-    return joined ? JPH::ValidateResult::RejectAllContactsForThisBodyPair : JPH::ValidateResult::AcceptAllContactsForThisBodyPair;
+bool ContactFilter::isJoined(std::uint32_t first, std::uint32_t second) const {
+    return std::ranges::binary_search(pairs, keyOf(first, second));
 }
 
 } // namespace haylen::physics3d::jolt

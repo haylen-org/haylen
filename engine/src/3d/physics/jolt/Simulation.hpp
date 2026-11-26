@@ -10,9 +10,11 @@
 #include <vector>
 
 #include "3d/physics/jolt/ContactFilter.hpp"
+#include "3d/physics/jolt/ContactRecorder3D.hpp"
 #include "3d/physics/jolt/Joints.hpp"
 #include "3d/physics/jolt/Layers.hpp"
 #include "3d/physics/jolt/Queries3D.hpp"
+#include "3d/physics/jolt/StartVelocities3D.hpp"
 #include "3d/physics/jolt/StepAllocator.hpp"
 #include "3d/physics/jolt/StepJobs.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
@@ -34,6 +36,8 @@ class Simulation final : public physics3d::Simulation {
     ~Simulation() override;
 
     [[nodiscard]] StepReport step(float deltaSeconds) override;
+    [[nodiscard]] std::span<const Event> getEvents() const noexcept override;
+    void setContactHandler(ContactHandler* handler) override;
     void configure(const WorldSettings& settings) override;
     [[nodiscard]] WorldStats getStats() const override;
     [[nodiscard]] std::uint64_t computeStateHash() const override;
@@ -67,6 +71,8 @@ class Simulation final : public physics3d::Simulation {
     [[nodiscard]] math::Box getBodyBounds(BodyId id) const override;
     [[nodiscard]] std::shared_ptr<const physics3d::CollisionShape3D> getBodyShape(BodyId id) const override;
     void setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
+    [[nodiscard]] Body::Events getBodyEvents(BodyId id) const override;
+    void setBodyEvents(BodyId id, const Body::Events& value) override;
     [[nodiscard]] CollisionFilter getBodyFilter(BodyId id) const override;
     void setBodyFilter(BodyId id, const CollisionFilter& value) override;
     [[nodiscard]] std::size_t getChildCount(BodyId id) const override;
@@ -170,6 +176,8 @@ class Simulation final : public physics3d::Simulation {
     std::shared_ptr<StepJobs> jobs;
     std::vector<Record> records;
     ContactFilter contacts;
+    StartVelocities3D velocities;
+    ContactRecorder3D recorder;
     Joints joints{system, contacts};
     Queries3D queries{system, layers};
     int collisionSteps = 1;

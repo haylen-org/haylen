@@ -170,6 +170,16 @@ class BackendRegistryTest : public ::testing::Test {
             void collectActiveBodies(std::vector<BodyId>& ids) const override {
                 ids.clear();
             }
+            [[nodiscard]] std::span<const Event> getEvents() const noexcept override {
+                return {};
+            }
+            void setContactHandler(ContactHandler*) override {}
+            [[nodiscard]] Body::Events getBodyEvents(BodyId) const override {
+                throw std::logic_error(kNoBodies);
+            }
+            void setBodyEvents(BodyId, const Body::Events&) override {
+                throw std::logic_error(kNoBodies);
+            }
             [[nodiscard]] math::Box getBounds() const override {
                 return {.min = {1.0F, 1.0F, 1.0F}, .max = {}};
             }

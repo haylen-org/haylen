@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/physics/jolt/BodyEvents3D.hpp"
 #include "3d/physics/jolt/CollisionShape3D.hpp"
 #include "3d/physics/jolt/Converter.hpp"
 #include "3d/physics/jolt/Materials.hpp"
@@ -18,13 +19,15 @@
 namespace haylen::physics3d::jolt {
 
 // Jolt picks the number of mutexes of the bodies itself when it receives none.
-Simulation::Simulation(const WorldSettings& settings, core::JobSystem* jobSystem) : allocator(static_cast<std::size_t>(settings.temporaryMemory) * kMegabyte), jobs(std::make_shared<StepJobs>(jobSystem, settings.threads)) {
+Simulation::Simulation(const WorldSettings& settings, core::JobSystem* jobSystem) : allocator(static_cast<std::size_t>(settings.temporaryMemory) * kMegabyte), jobs(std::make_shared<StepJobs>(jobSystem, settings.threads)), velocities(static_cast<JPH::uint>(settings.maxBodies)), recorder(contacts, velocities, static_cast<JPH::uint>(settings.maxBodies)) {
     const auto maxBodies = static_cast<JPH::uint>(settings.maxBodies);
     const auto maxBodyPairs = static_cast<JPH::uint>(settings.maxBodyPairs);
     const auto maxContactConstraints = static_cast<JPH::uint>(settings.maxContactConstraints);
     system.Init(maxBodies, 0, maxBodyPairs, maxContactConstraints, layers.getBroadPhaseLayers(), layers.getBroadPhaseFilter(), layers.getPairFilter());
     Materials::install(system);
-    system.SetContactListener(&contacts);
+    system.SetContactListener(&recorder);
+    system.SetBodyActivationListener(&recorder);
+    system.AddStepListener(&velocities);
     configure(settings);
 }
 
@@ -42,6 +45,7 @@ void Simulation::configure(const WorldSettings& settings) {
     tuning.mMinVelocityForRestitution = settings.restitutionThreshold;
     system.SetPhysicsSettings(tuning);
     system.SetGravity(Converter::toJolt(settings.gravity));
+    recorder.setHitThreshold(settings.hitThreshold);
     collisionSteps = settings.collisionSteps;
 }
 
@@ -52,7 +56,9 @@ Simulation::StepReport Simulation::step(float deltaSeconds) {
 
     subStep = deltaSeconds / static_cast<float>(collisionSteps);
     const auto start = std::chrono::steady_clock::now();
+    recorder.beginStep();
     const JPH::EPhysicsUpdateError errors = system.Update(deltaSeconds, collisionSteps, &allocator, jobs.get());
+    recorder.endStep(system);
     stepMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
 
     const auto has = [errors](JPH::EPhysicsUpdateError error) { return (errors & error) != JPH::EPhysicsUpdateError::None; };
@@ -61,6 +67,14 @@ Simulation::StepReport Simulation::step(float deltaSeconds) {
         .contactConstraintsFull = has(JPH::EPhysicsUpdateError::ManifoldCacheFull) || has(JPH::EPhysicsUpdateError::ContactConstraintsFull),
         .temporaryMemoryFull = allocator.takeOverflow(),
     };
+}
+
+std::span<const Simulation::Event> Simulation::getEvents() const noexcept {
+    return recorder.getEvents();
+}
+
+void Simulation::setContactHandler(ContactHandler* handler) {
+    recorder.setHandler(handler);
 }
 
 WorldStats Simulation::getStats() const {
@@ -255,6 +269,7 @@ std::optional<Simulation::BodyId> Simulation::addBody(const Body::Options& optio
         return std::nullopt;
     }
 
+    BodyEvents3D::set(*body, options.events);
     Materials::setRule(*body, Body::Material::Friction, options.frictionCombine);
     Materials::setRule(*body, Body::Material::Restitution, options.restitutionCombine);
     const BodyId id = body->GetID().GetIndexAndSequenceNumber();
@@ -273,6 +288,7 @@ std::optional<Simulation::BodyId> Simulation::addBody(const Body::Options& optio
 
 void Simulation::destroyBody(BodyId id) {
     joints.destroyJointsOf(id);
+    recorder.removeBody(id);
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
     const JPH::BodyID body(id);
     if (interface.IsAdded(body)) {
@@ -528,6 +544,7 @@ void Simulation::setBodyFlag(BodyId id, Body::Flag which, bool value) {
         if (value) {
             interface.AddBody(body.GetID(), activationOf(id));
         } else {
+            recorder.removeBody(id);
             interface.RemoveBody(body.GetID());
         }
 
@@ -601,6 +618,14 @@ void Simulation::applyLayer(BodyId id, const CollisionFilter& filter) {
     const JPH::Body& body = getBody(id);
     const JPH::ObjectLayer layer = layers.getLayer(filter, partOf(getBodyType(id), body.IsSensor()));
     system.GetBodyInterfaceNoLock().SetObjectLayer(body.GetID(), layer);
+}
+
+Body::Events Simulation::getBodyEvents(BodyId id) const {
+    return BodyEvents3D::get(getBody(id).GetUserData());
+}
+
+void Simulation::setBodyEvents(BodyId id, const Body::Events& value) {
+    BodyEvents3D::set(getBody(id), value);
 }
 
 CollisionFilter Simulation::getBodyFilter(BodyId id) const {

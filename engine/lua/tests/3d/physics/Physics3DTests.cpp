@@ -339,7 +339,7 @@ TEST(Physics3DLuaTest, HoldsBodiesWithJointsAndReportsEachBreakOnce) {
     EXPECT_EQ(fixture.lua("hinge:setLimits(-1, 1) hinge.motor = {state = 'off'} hinge.breakTorque = 1000 return hinge.upper .. ' ' .. hinge.motor.state .. ' ' .. hinge.breakTorque"), "1.0 off 1000.0");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return hinge.ratio end) return message:match('Only.*')"), "Only the joints \"gear\", \"rackAndPinion\", \"pulley\" have a ratio, and this joint is \"hinge\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addJoint('hinge', door, nil, {spin = 1}) end) return message:match('Unknown.*')"), "Unknown option \"spin\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:on('jointBroke', function() end) end) return message:match('The 3D.*')"), "The 3D physics world has no event \"jointBroke\". Its only event is \"jointBreak\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:on('jointBroke', function() end) end) return message:match('The 3D.*')"), "The 3D physics world has no event \"jointBroke\". Its events are \"contactBegin\", \"contactPersist\", \"contactEnd\", \"hit\", \"sensorBegin\", \"sensorEnd\", \"bodyWake\", \"bodySleep\" and \"jointBreak\".");
 }
 
 TEST(Physics3DLuaTest, MakesSixDofPathAndGearJointsFromTables) {

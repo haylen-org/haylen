@@ -520,6 +520,14 @@ void Body::setEnabled(bool value) {
     checkedWorld().changeSimulation().setBodyFlag(id, Flag::Enabled, value);
 }
 
+Body::Events Body::getEvents() const {
+    return checkedWorld().getSimulation().getBodyEvents(id);
+}
+
+void Body::setEvents(const Events& value) {
+    checkedWorld().changeSimulation().setBodyEvents(id, value);
+}
+
 CollisionFilter Body::getFilter() const {
     return checkedWorld().getSimulation().getBodyFilter(id);
 }

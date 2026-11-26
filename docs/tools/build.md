@@ -768,6 +768,10 @@ Jolt finds ThreadSanitizer and AddressSanitizer through `__has_feature` wherever
 
 The broad phase of Jolt keeps the bodies of each of its layers in a tree, which it rebuilds in a step whenever a moving body leaves the bounds of its node, so a world whose bodies move rebuilds a tree almost every step. Each rebuild allocated the node ids and the centers it sorts with `new`, so a step of a world with moving bodies allocated memory. The patch makes both buffers once, for the most bodies of the world, when the broad phase starts, and each rebuild reuses them. A tree rebuilds only under the exclusive update lock of the broad phase, so one tree never rebuilds twice at once and its buffers are never shared. Adding bodies, which builds a small tree of the new bodies outside the steps, keeps its own buffer.
 
+#### jolt-applied-impulses.patch
+
+The solver of Jolt keeps the impulse that it applied along the normal at each point of a contact and the two impulses of friction of the contact as a whole, which it solves for each manifold and not for each point, and it uses them to start the next step, but it reads them only inside its contact constraints and offers no way to ask for them. The contact listener of Jolt runs before the solver, so a contact event could tell where two bodies touch but not how hard they pressed or how hard friction held them. The patch adds `GetAppliedImpulses` to the contact constraint manager and to the physics system, next to `WereBodiesInContact`: it finds the manifold of two sub shapes in the read cache after the step and copies the normal impulse of each of its points, in the order of the points that the listener received, and its two impulses of friction. It changes nothing that the simulation does.
+
 #### clipper2-iterator.patch
 
 The core header of Clipper2 uses `std::back_inserter` without including the header `iterator`, which the standard library of Emscripten does not bring in through another header. The patch includes it.

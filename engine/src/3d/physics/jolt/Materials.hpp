@@ -9,7 +9,7 @@
 
 namespace haylen::physics3d::jolt {
 
-// Combines the friction and the restitution of two touching bodies by the rules of the bodies, of which the one that comes later in `Body::CombineRule` wins. Jolt calls the combine functions on the threads of the step with the bodies alone, so the rules of a body live in the low bits of its user data, which nothing else of the backend uses.
+// Combines the friction and the restitution of two touching bodies by the rules of the bodies, of which the one that comes later in `Body::CombineRule` wins. Jolt calls the combine functions on the threads of the step with the bodies alone, so the rules of a body live in the lowest bits of its user data, below the switches of its events that `BodyEvents3D` keeps.
 class Materials final {
   public:
     // Makes the physics system combine by the rules of its bodies.

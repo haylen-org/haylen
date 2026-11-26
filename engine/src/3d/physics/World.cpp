@@ -47,6 +47,15 @@ void World::destroy() noexcept {
     hooks.clear();
     breakables.clear();
     jointBreaks.clear();
+    listeners.clear();
+    contactBegins.clear();
+    contactPersists.clear();
+    contactEnds.clear();
+    contactHits.clear();
+    sensorBegins.clear();
+    sensorEnds.clear();
+    wokenBodies.clear();
+    sleepingBodies.clear();
     simulation.reset();
     bodyCounter.remove(bodyCount);
     bodyCount = 0;
@@ -130,6 +139,7 @@ void World::step(float deltaSeconds) {
     const Simulation::StepReport report = changeSimulation().step(deltaSeconds);
     lastStep = deltaSeconds;
     reportLimits(report);
+    collectEvents();
     breakJoints();
     if (settings.interpolate) {
         recordMotion();
@@ -444,12 +454,90 @@ void World::setRestitutionThreshold(float value) {
     reconfigure(changed);
 }
 
+void World::setHitThreshold(float value) {
+    WorldSettings changed = settings;
+    changed.hitThreshold = value;
+    reconfigure(changed);
+}
+
 WorldStats World::getStats() const {
     return getSimulation().getStats();
 }
 
 std::uint64_t World::computeStateHash() const {
     return getSimulation().computeStateHash();
+}
+
+ContactEvent3D World::makeContact(const Simulation::Event& event) {
+    return {.first = {this, key, event.first}, .second = {this, key, event.second}, .normal = event.normal, .speed = event.speed, .tangentImpulse = event.tangentImpulse, .points = event.points, .pointCount = event.pointCount};
+}
+
+void World::collectEvents() {
+    contactBegins.clear();
+    contactPersists.clear();
+    contactEnds.clear();
+    contactHits.clear();
+    sensorBegins.clear();
+    sensorEnds.clear();
+    wokenBodies.clear();
+    sleepingBodies.clear();
+    for (const Simulation::Event& event : simulation->getEvents()) {
+        switch (event.kind) {
+        case Simulation::Event::Kind::ContactBegin:
+            contactBegins.push_back(makeContact(event));
+            break;
+        case Simulation::Event::Kind::ContactPersist:
+            contactPersists.push_back(makeContact(event));
+            break;
+        case Simulation::Event::Kind::ContactEnd:
+            contactEnds.push_back(makeContact(event));
+            break;
+        case Simulation::Event::Kind::Hit:
+            contactHits.push_back(makeContact(event));
+            break;
+        case Simulation::Event::Kind::SensorBegin:
+            sensorBegins.push_back({.sensor = {this, key, event.first}, .visitor = {this, key, event.second}});
+            break;
+        case Simulation::Event::Kind::SensorEnd:
+            sensorEnds.push_back({.sensor = {this, key, event.first}, .visitor = {this, key, event.second}});
+            break;
+        case Simulation::Event::Kind::Wake:
+            wokenBodies.push_back({this, key, event.first});
+            break;
+        case Simulation::Event::Kind::Sleep:
+            sleepingBodies.push_back({this, key, event.first});
+            break;
+        }
+    }
+}
+
+// The simulation asks the bridge only while the world holds listeners.
+void World::addContactListener(ContactListener3D& listener) {
+    Simulation& simulated = changeSimulation();
+    if (std::ranges::find(listeners, &listener) == listeners.end()) {
+        listeners.push_back(&listener);
+    }
+
+    simulated.setContactHandler(&bridge);
+}
+
+void World::removeContactListener(ContactListener3D& listener) {
+    Simulation& simulated = changeSimulation();
+    std::erase(listeners, &listener);
+    simulated.setContactHandler(listeners.empty() ? nullptr : &bridge);
+}
+
+bool World::ListenerBridge::validate(Simulation::BodyId first, Simulation::BodyId second) {
+    const Body firstBody{&world, world.key, first};
+    const Body secondBody{&world, world.key, second};
+    return std::ranges::all_of(world.listeners, [&](ContactListener3D* listener) { return listener->validate(firstBody, secondBody); });
+}
+
+void World::ListenerBridge::adjust(const Simulation::Event& contact, ContactListener3D::Settings& material) {
+    const ContactEvent3D event = world.makeContact(contact);
+    for (ContactListener3D* listener : world.listeners) {
+        listener->adjust(event, material);
+    }
 }
 
 Simulation::QueryFilter World::resolveFilter(const PhysicsQueryFilter3D& filter) {

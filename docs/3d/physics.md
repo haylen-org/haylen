@@ -1,6 +1,6 @@
 # 🪨 3D physics
 
-This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies move, how the app finds bodies with rays and shapes, how bodies draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
+This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies move, what a world reports about contacts, sensors and sleep, how the app finds bodies with rays and shapes, how bodies draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
 
 ## Worlds
 
@@ -205,7 +205,7 @@ world:addBody({shape = ice, friction = 0.02, frictionCombine = 'minimum'})
 
 ### Sensors and bodies that leave the world
 
-A sensor detects what enters it without pushing it, such as the zone of a checkpoint or the reach of a door that opens. A sensor that is kinematic and has `collideWithStatic` also finds static and kinematic bodies, such as a trigger that finds the walls.
+A sensor detects what enters it without pushing it, such as the zone of a checkpoint or the reach of a door that opens, and reports it through the event `sensorBegin` of [`world:on`](#contacts-and-events). A sensor that is kinematic and has `collideWithStatic` also finds static and kinematic bodies, such as a trigger that finds the walls.
 
 A body that is not enabled leaves the simulation with its state, so nothing touches it until it is enabled again, which suits an object in the inventory of a player that returns to the world later.
 
@@ -285,6 +285,44 @@ world:addBody({shape = coin, category = 'pickup', mask = 'player', sensor = true
 The group decides before the category and the mask. Bodies that share a negative group never collide, such as the parts of one ragdoll or one vehicle, while each ragdoll takes a group of its own so the ragdolls still hit each other. Bodies that share a positive group always collide, even when their masks leave each other out.
 
 The world keeps bodies that never move, bodies that move and sensors apart, so bodies that never move never test each other, and a sensor never tests another sensor. A [query](#finding-bodies) of the world, such as a ray, finds only the bodies whose category shares a bit with the mask of the query.
+
+## Contacts and events
+
+A world tells the app what happened in a step through the events that `world:on` connects to, such as `contactBegin` when two bodies start touching or `sensorBegin` when a body enters a trigger zone. A listener ends with its owner, so the listeners of a scene end when it unloads. The [reference](../lua-api/physics3d.md#contacts-and-events) lists every event and the tables its listeners receive.
+
+| Event | When it runs | Suits |
+| --- | --- | --- |
+| `contactBegin` and `contactEnd` | Two solid bodies start or stop touching. | Whether a character stands on the ground, a crate that lands on a plate. |
+| `contactPersist` | Two bodies keep touching, once in each step. | A conveyor, a pressure plate that reads the weight on it. |
+| `hit` | Two bodies meet faster than `hitThreshold`. | Impact sounds, sparks, damage. |
+| `sensorBegin` and `sensorEnd` | A body enters or leaves a sensor. | Checkpoints, pickups, water, the reach of a door. |
+| `bodyWake` and `bodySleep` | A body wakes or falls asleep. | Showing debris that moves, freezing the model of a body that rests. |
+| `jointBreak` | A step breaks a joint. | A bridge that collapses, a chain that snaps. |
+
+Each body has switches for its events: `contactEvents` and `sensorEvents`, which start on, and `persistEvents`, `hitEvents` and `sleepEvents`, which start off. A world of thousands of pieces of debris turns off the events nobody hears, which also saves their cost.
+
+A body that falls asleep keeps its contacts. Its pairs raise no events while it sleeps, and when it wakes a contact goes on without a new begin, or ends after the first step awake if the bodies no longer touch. A body that is destroyed or turned off ends its contacts in the next step.
+
+```lua
+local coin = world:addBody({type = 'static', shape = physics3d.newSphere(0.3), position = {4, 1, 0}, sensor = true})
+
+world:on('sensorBegin', function(sensor, visitor)
+    if sensor == coin and visitor == hero then
+        score = score + 1
+        coin:destroy()
+    end
+end, {owner = self})
+```
+
+### What a contact tells
+
+A contact tells where the bodies touch, up to four points, the normal from the first body toward the second, how fast they closed in before the step solved them, the impulse that the solver applied along the normal at each point, and the impulse of friction along the surface. The solver works out friction for each contact as a whole, not for each point, so a contact reports one friction impulse and its points report only how hard they press. The approach speed reads the velocities that the bodies had as each collision step began, before its gravity and forces, so it is about 0 for bodies at rest, and a body asleep reads at rest. A body that rests presses with its weight, so the normal impulses of its points add up to its weight over one collision step, and an impact shows a large impulse in the step it lands. The approach speed suits sounds, since it does not depend on the mass, and the impulse suits damage, since a heavy crate hurts more than a light one at the same speed.
+
+### Events and threads
+
+The threads of a step find the contacts at once, so the world records them under a lock into lists that it reuses, and hands them to Lua on the thread of the frames once the step ends, sorted by their bodies. No listener of Lua ever runs on another thread, and two runs that step alike report the same events in the same order. Once the lists grew to the most events of a step, the steps that report events allocate nothing.
+
+A C++ plugin that must act inside a step, such as one that lets bodies pass through one-way platforms or makes some surfaces slippery for some bodies, adds a `physics3d::ContactListener3D` to the world. Its `validate` decides whether two bodies may touch, and its `adjust` changes the friction and the restitution of a contact. They run on the threads of the step while the bodies move, so a listener only compares the bodies it receives with data of its own and never calls the bodies or the world.
 
 ## Finding bodies
 

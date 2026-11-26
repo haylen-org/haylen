@@ -265,6 +265,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/CastBodies3D.cpp
   src/3d/physics/CollisionCategories.cpp
   src/3d/physics/CollisionShape3D.cpp
+  src/3d/physics/ContactListener3D.cpp
   src/3d/physics/Joint.cpp
   src/3d/physics/JointValidator.cpp
   src/3d/physics/QueryJobs3D.cpp
@@ -276,8 +277,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/WorldSettings.cpp
   src/3d/physics/WorldSlots.cpp
   src/3d/physics/jolt/Backend.cpp
+  src/3d/physics/jolt/BodyEvents3D.cpp
   src/3d/physics/jolt/CollisionShape3D.cpp
   src/3d/physics/jolt/ContactFilter.cpp
+  src/3d/physics/jolt/ContactRecorder3D.cpp
   src/3d/physics/jolt/IgnoredBodies3D.cpp
   src/3d/physics/jolt/Joints.cpp
   src/3d/physics/jolt/Layers.cpp
@@ -290,6 +293,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/jolt/ShapeCastListCollector3D.cpp
   src/3d/physics/jolt/ShapeListCollector3D.cpp
   src/3d/physics/jolt/Simulation.cpp
+  src/3d/physics/jolt/StartVelocities3D.cpp
   src/3d/physics/jolt/StateHasher.cpp
   src/3d/physics/jolt/StepAllocator.cpp
   src/3d/physics/jolt/StepJobs.cpp

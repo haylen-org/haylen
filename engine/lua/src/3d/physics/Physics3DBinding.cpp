@@ -22,7 +22,7 @@
 
 namespace haylen::lua::physics3d {
 
-// Creates a world with `newWorld({gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, temporaryMemory, interpolate, enhancedInternalEdgeRemoval, owner})`, whose settings start from the `physics3d` section of `haylen.json`. The world ends with its owner.
+// Creates a world with `newWorld({gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, temporaryMemory, interpolate, enhancedInternalEdgeRemoval, owner})`, whose settings start from the `physics3d` section of `haylen.json`. The world ends with its owner.
 int Physics3DBinding::newWorld(lua_State* L) {
     haylen::plugins::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics3DPlugin>();
     haylen::physics3d::WorldSettings settings = plugin.getDefaultSettings();
@@ -40,6 +40,7 @@ int Physics3DBinding::newWorld(lua_State* L) {
         lua::Table::readField(L, 1, "speculativeContactDistance", settings.speculativeContactDistance);
         lua::Table::readField(L, 1, "penetrationSlop", settings.penetrationSlop);
         lua::Table::readField(L, 1, "restitutionThreshold", settings.restitutionThreshold);
+        lua::Table::readField(L, 1, "hitThreshold", settings.hitThreshold);
         lua::Table::readField(L, 1, "maxBodies", settings.maxBodies);
         lua::Table::readField(L, 1, "maxBodyPairs", settings.maxBodyPairs);
         lua::Table::readField(L, 1, "maxContactConstraints", settings.maxContactConstraints);
