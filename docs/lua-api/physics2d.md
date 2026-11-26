@@ -25,8 +25,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.newVehicle(world, options)`](#physics2dnewvehicleworld-options) | A car seen from the side | [Vehicle](#vehicle) |
 | [`physics2d.newTopDownVehicle(world, options)`](#physics2dnewtopdownvehicleworld-options) | A car seen from above | [TopDownVehicle](#topdownvehicle) |
 | [`physics2d.newMover(world, options)`](#physics2dnewmoverworld-options) | A character mover | [Mover](#mover) |
-| [`physics2d.newGrabber(world, options)`](#physics2dnewgrabberworld-options) | A grabber | [Grabber](#grabber) |
-| [`physics2d.newForceField(world, options)`](#physics2dnewforcefieldworld-options) | A force field | [ForceField](#forcefield) |
+| [`physics2d.newGrabber(world, options)`](#physics2dnewgrabberworld-options) | A grabber | [Grabber2D](#grabber2d) |
+| [`physics2d.newForceField(world, options)`](#physics2dnewforcefieldworld-options) | A force field | [ForceField2D](#forcefield2d) |
 | [`physics2d.explode(world, options)`](#physics2dexplodeworld-options) | The bodies the blast pushed | [Explosions](#explosions) |
 | [`physics2d.newTerrain(world, options)`](#physics2dnewterrainworld-options) | Destructible ground | [Terrain](#terrain) |
 | [`physics2d.fracture(body, options)`](#physics2dfracturebody-options) | The pieces of a body | [Fractures](#fractures) |
@@ -1296,7 +1296,7 @@ scene.push({
 
 ### joint.target
 
-The target of a mouse joint, which a write moves. This scene drags a crate with the mouse. The [grabber](#grabber) drags bodies this way, with a pull sized for everything joined to the body it holds.
+The target of a mouse joint, which a write moves. This scene drags a crate with the mouse. The [grabber](#grabber2d) drags bodies this way, with a pull sized for everything joined to the body it holds.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2758,13 +2758,13 @@ hero.maxSlope = math.rad(40)
 print(hero.x, hero.y, hero.radius, hero.height, hero.stepHeight, hero.onWall, hero.groundBody)
 ```
 
-## Grabber
+## Grabber2D
 
-A `Grabber`, named `haylen.Grabber` in messages, drags dynamic bodies with a mouse, a finger or a cursor. The function `physics2d.newGrabber` makes one. The [guide](../2d/physics.md#dragging-bodies-with-a-mouse-or-a-finger) explains why it pulls better than a mouse joint.
+A `Grabber2D`, named `haylen.Grabber2D` in messages, drags dynamic bodies with a mouse, a finger or a cursor. The function `physics2d.newGrabber` makes one. The [guide](../2d/physics.md#dragging-bodies-with-a-mouse-or-a-finger) explains why it pulls better than a mouse joint.
 
 ### physics2d.newGrabber(world, options)
 
-Creates a `Grabber`. It takes the body nearest to a point within its pick radius, holds it by the point it took, and pulls that point toward a target with a soft spring. The force of the spring grows with everything joined to the body. So one hand of a ragdoll drags the whole figure, and a heavy chain follows as well as a pebble. A point outside the shapes takes the body by the nearest point of its shape, so the pull never jumps. The grabber never takes sensors, static bodies or kinematic bodies. It owns a static anchor body of its world. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Creates a `Grabber2D`. It takes the body nearest to a point within its pick radius, holds it by the point it took, and pulls that point toward a target with a soft spring. The force of the spring grows with everything joined to the body. So one hand of a ragdoll drags the whole figure, and a heavy chain follows as well as a pebble. A point outside the shapes takes the body by the nearest point of its shape, so the pull never jumps. The grabber never takes sensors, static bodies or kinematic bodies. It owns a static anchor body of its world. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2859,7 +2859,7 @@ grabber:release()
 print(grabber.holding, grabber.force) -- false 0.0
 ```
 
-### Grabber properties
+### Grabber2D properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -2880,13 +2880,13 @@ grabber.strength = 60
 print(grabber.holding, grabber.body, grabber.handle.x, grabber.hertz, grabber.dampingRatio)
 ```
 
-## ForceField
+## ForceField2D
 
-A `ForceField`, named `haylen.ForceField` in messages, is an area of the world that pushes the dynamic bodies inside it. The function `physics2d.newForceField` makes one. The [guide](../2d/physics.md#wind-magnets-planets-and-water) explains each kind of field.
+A `ForceField2D`, named `haylen.ForceField2D` in messages, is an area of the world that pushes the dynamic bodies inside it. The function `physics2d.newForceField` makes one. The [guide](../2d/physics.md#wind-magnets-planets-and-water) explains each kind of field.
 
 ### physics2d.newForceField(world, options)
 
-Creates a `ForceField`. It pushes the bodies inside it every step, before Box2D advances them, in C++ without a call per body.
+Creates a `ForceField2D`. It pushes the bodies inside it every step, before Box2D advances them, in C++ without a call per body.
 
 - A `'radial'` field pulls toward its center, like a magnet, an attractor or the gravity of a planet. A negative strength pushes away.
 - A `'directional'` field pushes one way, like wind or a jet of air.
@@ -3001,7 +3001,7 @@ field:destroy()
 print(field.valid) -- false
 ```
 
-### ForceField properties
+### ForceField2D properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |

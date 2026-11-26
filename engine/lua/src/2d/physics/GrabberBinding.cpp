@@ -17,7 +17,7 @@
 namespace haylen::lua {
 
 template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Grabber>> {
-    static constexpr const char* name = "haylen.Grabber";
+    static constexpr const char* name = "haylen.Grabber2D";
     using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::Grabber>;
 };
 

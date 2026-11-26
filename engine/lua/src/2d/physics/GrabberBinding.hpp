@@ -7,7 +7,7 @@ struct lua_State;
 
 namespace haylen::lua::physics2d {
 
-// Installs the `Grabber` class of `haylen.physics2d`, which drags dynamic bodies with a mouse, a finger or a cursor.
+// Installs the `Grabber2D` class of `haylen.physics2d`, which drags dynamic bodies with a mouse, a finger or a cursor.
 class GrabberBinding final {
   public:
     static void install(lua_State* L);

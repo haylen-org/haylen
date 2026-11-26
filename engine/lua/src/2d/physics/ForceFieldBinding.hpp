@@ -10,7 +10,7 @@ class ForceField;
 }
 
 namespace haylen::lua::physics2d {
-// Installs the `ForceField` class of `haylen.physics2d`: areas that pull, push, swirl and float the bodies inside them every step.
+// Installs the `ForceField2D` class of `haylen.physics2d`: areas that pull, push, swirl and float the bodies inside them every step.
 class ForceFieldBinding final {
   public:
     static void install(lua_State* L);
