@@ -43,6 +43,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/navigation/Navigation3DLuaTests.cpp
   3d/nodes/NodeTree3DTests.cpp
   3d/physics/Physics3DTests.cpp
+  3d/physics/QueryTests.cpp
   3d/spatial/Spatial3DLuaTests.cpp
   ai/DecisionLuaTests.cpp
   ai/StateMachineTests.cpp

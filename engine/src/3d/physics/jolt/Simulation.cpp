@@ -670,6 +670,47 @@ void Simulation::collectActiveBodies(std::vector<BodyId>& ids) const {
     }
 }
 
+math::Box Simulation::getBounds() const {
+    const JPH::AABox bounds = system.GetBroadPhaseQuery().GetBounds();
+    if (!bounds.IsValid()) {
+        return {.min = {1.0F, 1.0F, 1.0F}, .max = {}};
+    }
+
+    return Converter::fromJolt(bounds);
+}
+
+std::optional<Simulation::Hit> Simulation::castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const {
+    return queries.castRay(ray, collect, filter);
+}
+
+void Simulation::castRayAll(const math::Ray3D& ray, const QueryFilter& filter, std::vector<Hit>& hits) const {
+    queries.castRayAll(ray, filter, hits);
+}
+
+std::optional<Simulation::Hit> Simulation::castShape(const physics3d::CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, Collect collect, const QueryFilter& filter) const {
+    return queries.castShape(CollisionShape3D::of(shape), start, motion, collect, filter);
+}
+
+void Simulation::castShapeAll(const physics3d::CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, const QueryFilter& filter, std::vector<Hit>& hits) const {
+    queries.castShapeAll(CollisionShape3D::of(shape), start, motion, filter, hits);
+}
+
+void Simulation::collideShape(const physics3d::CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const {
+    queries.collideShape(CollisionShape3D::of(shape), transform, filter, hits);
+}
+
+void Simulation::collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
+    queries.collidePoint(point, filter, bodies);
+}
+
+void Simulation::collideSphere(const math::Sphere& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
+    queries.collideSphere(sphere, filter, bodies);
+}
+
+void Simulation::overlapBounds(const math::Box& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
+    queries.overlapBounds(box, filter, bodies);
+}
+
 Simulation::JointId Simulation::addJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) {
     return joints.create(type, first, second, options);
 }

@@ -72,6 +72,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/CollisionFilterTests.cpp
   3d/physics/CollisionShape3DTests.cpp
   3d/physics/JointTests.cpp
+  3d/physics/QueryTests.cpp
   3d/physics/WorldTests.cpp
   3d/physics/jolt/SimulationTests.cpp
   3d/spatial/GridRayTests.cpp
@@ -281,6 +282,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/FakeVideoDecoder.cpp
   support/GltfFiles.cpp
   support/MaterialShaders.cpp
+  support/PhysicsQuery3DInputs.cpp
   support/PhysicsShapeInputs.cpp
   support/ReleaseFixture.cpp
   support/TemporaryDirectory.cpp
@@ -400,7 +402,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of image placeholders, of image files, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files and of the data of 3D physics shapes run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of image placeholders, of image files, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -479,4 +481,11 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-physics-shape-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-physics-shape-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-physics-shape-fuzzer)
+
+  add_executable(haylen-physics-query-fuzzer fuzz/PhysicsQueryFuzzer.cpp support/PhysicsQuery3DInputs.cpp)
+  set_target_properties(haylen-physics-query-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-physics-query-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-physics-query-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-physics-query-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-physics-query-fuzzer)
 endif()

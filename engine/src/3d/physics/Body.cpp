@@ -191,7 +191,7 @@ void Body::destroy() {
         return;
     }
 
-    world->getSimulation().destroyBody(id);
+    world->changeSimulation().destroyBody(id);
     world->forgetBody(id);
 }
 
@@ -212,7 +212,7 @@ Body::Type Body::getType() const {
 }
 
 void Body::setType(Type value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireShape(simulation.getBodyShape(id), value, world->getBackendName());
     requireFreeAxis(simulation.getMotionLocks(id), value);
     simulation.setBodyType(id, value);
@@ -223,7 +223,7 @@ Body::MotionQuality Body::getMotionQuality() const {
 }
 
 void Body::setMotionQuality(MotionQuality value) {
-    checkedWorld().getSimulation().setMotionQuality(id, value);
+    checkedWorld().changeSimulation().setMotionQuality(id, value);
 }
 
 Body::MotionLocks Body::getMotionLocks() const {
@@ -231,7 +231,7 @@ Body::MotionLocks Body::getMotionLocks() const {
 }
 
 void Body::setMotionLocks(const MotionLocks& value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireFreeAxis(value, simulation.getBodyType(id));
     simulation.setMotionLocks(id, value);
 }
@@ -259,12 +259,12 @@ void Body::setRotation(const math::Quat& value) {
 void Body::setTransform(const Transform& value) {
     World& owner = checkedWorld();
     requireTransform(value);
-    owner.getSimulation().setBodyTransform(id, {.position = value.position, .rotation = value.rotation.getNormalized()});
+    owner.changeSimulation().setBodyTransform(id, {.position = value.position, .rotation = value.rotation.getNormalized()});
     owner.forgetMotion(id);
 }
 
 void Body::moveTo(const Transform& target, float seconds) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireTransform(target);
     if (!std::isfinite(seconds) || seconds <= 0.0F) {
         throw std::invalid_argument("A 3D body moves to a transform over a time above zero seconds.");
@@ -282,7 +282,7 @@ math::Vec3 Body::getLinearVelocity() const {
 }
 
 void Body::setLinearVelocity(math::Vec3 value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireFinite("linear velocity", value);
     if (simulation.getBodyType(id) == Type::Static) {
         throw std::logic_error("A static 3D body never moves, so it takes no velocity. Make it kinematic to move it.");
@@ -297,7 +297,7 @@ math::Vec3 Body::getAngularVelocity() const {
 }
 
 void Body::setAngularVelocity(math::Vec3 value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireFinite("angular velocity", value);
     if (simulation.getBodyType(id) == Type::Static) {
         throw std::logic_error("A static 3D body never moves, so it takes no velocity. Make it kinematic to move it.");
@@ -320,7 +320,7 @@ void Body::applyForce(math::Vec3 force, std::optional<math::Vec3> point) {
         requireFinite("point", *point);
     }
 
-    world->getSimulation().pushBody(id, Push::Force, force, point);
+    world->changeSimulation().pushBody(id, Push::Force, force, point);
 }
 
 void Body::applyImpulse(math::Vec3 impulse, std::optional<math::Vec3> point) {
@@ -330,19 +330,19 @@ void Body::applyImpulse(math::Vec3 impulse, std::optional<math::Vec3> point) {
         requireFinite("point", *point);
     }
 
-    world->getSimulation().pushBody(id, Push::Impulse, impulse, point);
+    world->changeSimulation().pushBody(id, Push::Impulse, impulse, point);
 }
 
 void Body::applyTorque(math::Vec3 torque) {
     requireDynamic("takes torques");
     requireFinite("torque", torque);
-    world->getSimulation().pushBody(id, Push::Torque, torque, std::nullopt);
+    world->changeSimulation().pushBody(id, Push::Torque, torque, std::nullopt);
 }
 
 void Body::applyAngularImpulse(math::Vec3 impulse) {
     requireDynamic("takes angular impulses");
     requireFinite("angular impulse", impulse);
-    world->getSimulation().pushBody(id, Push::AngularImpulse, impulse, std::nullopt);
+    world->changeSimulation().pushBody(id, Push::AngularImpulse, impulse, std::nullopt);
 }
 
 float Body::getMass() const {
@@ -350,7 +350,7 @@ float Body::getMass() const {
 }
 
 void Body::setMass(float value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     if (!std::isfinite(value) || value <= 0.0F) {
         throw std::invalid_argument("The mass of a 3D body must be a finite number above zero.");
     }
@@ -363,7 +363,7 @@ math::Vec3 Body::getInertia() const {
 }
 
 void Body::setInertia(math::Vec3 value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requirePositive("inertia", value);
     simulation.setBodyVector(id, Vector::Inertia, value);
 }
@@ -373,13 +373,13 @@ math::Vec3 Body::getCenterOfMass() const {
 }
 
 void Body::setCenterOfMass(math::Vec3 value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireFinite("center of mass", value);
     simulation.setBodyVector(id, Vector::CenterOfMass, value);
 }
 
 void Body::resetMass() {
-    checkedWorld().getSimulation().resetMass(id);
+    checkedWorld().changeSimulation().resetMass(id);
 }
 
 math::Vec3 Body::getWorldCenter() const {
@@ -391,7 +391,7 @@ float Body::getLinearDamping() const {
 }
 
 void Body::setLinearDamping(float value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireNonNegative("linear damping", value);
     simulation.setBodyValue(id, Value::LinearDamping, value);
 }
@@ -401,7 +401,7 @@ float Body::getAngularDamping() const {
 }
 
 void Body::setAngularDamping(float value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireNonNegative("angular damping", value);
     simulation.setBodyValue(id, Value::AngularDamping, value);
 }
@@ -411,7 +411,7 @@ float Body::getMaxLinearSpeed() const {
 }
 
 void Body::setMaxLinearSpeed(float value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireNonNegative("max linear speed", value);
     simulation.setBodyValue(id, Value::MaxLinearSpeed, value);
 }
@@ -421,7 +421,7 @@ float Body::getMaxAngularSpeed() const {
 }
 
 void Body::setMaxAngularSpeed(float value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireNonNegative("max angular speed", value);
     simulation.setBodyValue(id, Value::MaxAngularSpeed, value);
 }
@@ -431,7 +431,7 @@ float Body::getFriction() const {
 }
 
 void Body::setFriction(float value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireNonNegative("friction", value);
     simulation.setBodyValue(id, Value::Friction, value);
 }
@@ -441,7 +441,7 @@ float Body::getRestitution() const {
 }
 
 void Body::setRestitution(float value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireNonNegative("restitution", value);
     simulation.setBodyValue(id, Value::Restitution, value);
 }
@@ -451,7 +451,7 @@ float Body::getGravityScale() const {
 }
 
 void Body::setGravityScale(float value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireFinite("gravity scale", value);
     simulation.setBodyValue(id, Value::GravityScale, value);
 }
@@ -461,7 +461,7 @@ Body::CombineRule Body::getFrictionCombine() const {
 }
 
 void Body::setFrictionCombine(CombineRule value) {
-    checkedWorld().getSimulation().setCombineRule(id, Material::Friction, value);
+    checkedWorld().changeSimulation().setCombineRule(id, Material::Friction, value);
 }
 
 Body::CombineRule Body::getRestitutionCombine() const {
@@ -469,7 +469,7 @@ Body::CombineRule Body::getRestitutionCombine() const {
 }
 
 void Body::setRestitutionCombine(CombineRule value) {
-    checkedWorld().getSimulation().setCombineRule(id, Material::Restitution, value);
+    checkedWorld().changeSimulation().setCombineRule(id, Material::Restitution, value);
 }
 
 bool Body::isSleepEnabled() const {
@@ -477,7 +477,7 @@ bool Body::isSleepEnabled() const {
 }
 
 void Body::setSleepEnabled(bool value) {
-    checkedWorld().getSimulation().setBodyFlag(id, Flag::SleepEnabled, value);
+    checkedWorld().changeSimulation().setBodyFlag(id, Flag::SleepEnabled, value);
 }
 
 bool Body::isAwake() const {
@@ -485,7 +485,7 @@ bool Body::isAwake() const {
 }
 
 void Body::setAwake(bool value) {
-    checkedWorld().getSimulation().setBodyFlag(id, Flag::Awake, value);
+    checkedWorld().changeSimulation().setBodyFlag(id, Flag::Awake, value);
 }
 
 bool Body::isSensor() const {
@@ -493,7 +493,7 @@ bool Body::isSensor() const {
 }
 
 void Body::setSensor(bool value) {
-    checkedWorld().getSimulation().setBodyFlag(id, Flag::Sensor, value);
+    checkedWorld().changeSimulation().setBodyFlag(id, Flag::Sensor, value);
 }
 
 bool Body::isCollidingWithStatic() const {
@@ -501,7 +501,7 @@ bool Body::isCollidingWithStatic() const {
 }
 
 void Body::setCollideWithStatic(bool value) {
-    checkedWorld().getSimulation().setBodyFlag(id, Flag::CollideWithStatic, value);
+    checkedWorld().changeSimulation().setBodyFlag(id, Flag::CollideWithStatic, value);
 }
 
 bool Body::hasEnhancedInternalEdgeRemoval() const {
@@ -509,7 +509,7 @@ bool Body::hasEnhancedInternalEdgeRemoval() const {
 }
 
 void Body::setEnhancedInternalEdgeRemoval(bool value) {
-    checkedWorld().getSimulation().setBodyFlag(id, Flag::EnhancedInternalEdgeRemoval, value);
+    checkedWorld().changeSimulation().setBodyFlag(id, Flag::EnhancedInternalEdgeRemoval, value);
 }
 
 bool Body::isEnabled() const {
@@ -517,7 +517,7 @@ bool Body::isEnabled() const {
 }
 
 void Body::setEnabled(bool value) {
-    checkedWorld().getSimulation().setBodyFlag(id, Flag::Enabled, value);
+    checkedWorld().changeSimulation().setBodyFlag(id, Flag::Enabled, value);
 }
 
 CollisionFilter Body::getFilter() const {
@@ -525,7 +525,7 @@ CollisionFilter Body::getFilter() const {
 }
 
 void Body::setFilter(const CollisionFilter& value) {
-    checkedWorld().getSimulation().setBodyFilter(id, value);
+    checkedWorld().changeSimulation().setBodyFilter(id, value);
 }
 
 std::shared_ptr<const CollisionShape3D> Body::getShape() const {
@@ -533,7 +533,7 @@ std::shared_ptr<const CollisionShape3D> Body::getShape() const {
 }
 
 void Body::setShape(std::shared_ptr<const CollisionShape3D> value) {
-    Simulation& simulation = checkedWorld().getSimulation();
+    Simulation& simulation = checkedWorld().changeSimulation();
     requireShape(value, simulation.getBodyType(id), world->getBackendName());
     simulation.setBodyShape(id, value);
 }
@@ -559,12 +559,12 @@ std::size_t Body::addChild(const CollisionShape3D::Child& child) {
     }
 
     requireTransform({.position = child.position, .rotation = child.rotation});
-    return world->getSimulation().addChild(id, {.shape = child.shape, .position = child.position, .rotation = child.rotation.getNormalized()});
+    return world->changeSimulation().addChild(id, {.shape = child.shape, .position = child.position, .rotation = child.rotation.getNormalized()});
 }
 
 void Body::removeChild(std::size_t index) {
     requireMutableCompound();
-    Simulation& simulation = world->getSimulation();
+    Simulation& simulation = world->changeSimulation();
     if (index >= simulation.getChildCount(id)) {
         throw std::out_of_range(std::format("The 3D body has no child at the index {}.", index));
     }
@@ -579,7 +579,7 @@ void Body::removeChild(std::size_t index) {
 void Body::setChildTransform(std::size_t index, const Transform& value) {
     requireMutableCompound();
     requireTransform(value);
-    Simulation& simulation = world->getSimulation();
+    Simulation& simulation = world->changeSimulation();
     if (index >= simulation.getChildCount(id)) {
         throw std::out_of_range(std::format("The 3D body has no child at the index {}.", index));
     }

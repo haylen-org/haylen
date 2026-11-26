@@ -104,12 +104,12 @@ Body::Options BodyBinding::readOptions(lua_State* L, int index) {
     lua::Table::readField(L, index, "enhancedInternalEdgeRemoval", options.enhancedInternalEdgeRemoval);
     lua::Table::readField(L, index, "enabled", options.enabled);
     if (lua_getfield(L, index, "category") != LUA_TNIL) {
-        options.filter.category = readCategories(L, -1, "category");
+        options.filter.category = readCategories(L, -1, "a 3D body", "category");
     }
 
     lua_pop(L, 1);
     if (lua_getfield(L, index, "mask") != LUA_TNIL) {
-        options.filter.mask = readCategories(L, -1, "mask");
+        options.filter.mask = readCategories(L, -1, "a 3D body", "mask");
     }
 
     lua_pop(L, 1);
@@ -117,7 +117,7 @@ Body::Options BodyBinding::readOptions(lua_State* L, int index) {
     return options;
 }
 
-std::uint32_t BodyBinding::readBits(lua_State* L, int index, std::string_view option) {
+std::uint32_t BodyBinding::readBits(lua_State* L, int index, std::string_view subject, std::string_view option) {
     if (lua_type(L, index) == LUA_TSTRING) {
         return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics3DPlugin>().getCategories().getBit(lua_tostring(L, index));
     }
@@ -125,23 +125,23 @@ std::uint32_t BodyBinding::readBits(lua_State* L, int index, std::string_view op
     int whole = 0;
     const lua_Integer bits = lua_tointegerx(L, index, &whole);
     if (whole == 0 || bits < 0 || bits > static_cast<lua_Integer>(std::numeric_limits<std::uint32_t>::max())) {
-        throw std::invalid_argument(std::format("The option \"{}\" of a 3D body takes the names of categories or whole numbers of 32 bits.", option));
+        throw std::invalid_argument(std::format("The option \"{}\" of {} takes the names of categories or whole numbers of 32 bits.", option, subject));
     }
 
     return static_cast<std::uint32_t>(bits);
 }
 
-std::uint32_t BodyBinding::readCategories(lua_State* L, int index, std::string_view option) {
+std::uint32_t BodyBinding::readCategories(lua_State* L, int index, std::string_view subject, std::string_view option) {
     const int value = lua_absindex(L, index);
     if (lua_type(L, value) != LUA_TTABLE) {
-        return readBits(L, value, option);
+        return readBits(L, value, subject, option);
     }
 
     std::uint32_t bits = 0;
     const auto count = static_cast<lua_Integer>(lua_rawlen(L, value));
     for (lua_Integer item = 1; item <= count; ++item) {
         lua_rawgeti(L, value, item);
-        bits |= readBits(L, -1, option);
+        bits |= readBits(L, -1, subject, option);
         lua_pop(L, 1);
     }
 
@@ -209,7 +209,7 @@ int BodyBinding::getCategory(lua_State* L) {
 int BodyBinding::setCategory(lua_State* L) {
     Body& body = check(L, 1);
     haylen::physics3d::CollisionFilter filter = body.getFilter();
-    filter.category = readCategories(L, 3, "category");
+    filter.category = readCategories(L, 3, "a 3D body", "category");
     body.setFilter(filter);
     return 0;
 }
@@ -222,7 +222,7 @@ int BodyBinding::getMask(lua_State* L) {
 int BodyBinding::setMask(lua_State* L) {
     Body& body = check(L, 1);
     haylen::physics3d::CollisionFilter filter = body.getFilter();
-    filter.mask = readCategories(L, 3, "mask");
+    filter.mask = readCategories(L, 3, "a 3D body", "mask");
     body.setFilter(filter);
     return 0;
 }

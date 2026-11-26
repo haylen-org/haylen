@@ -170,6 +170,33 @@ class BackendRegistryTest : public ::testing::Test {
             void collectActiveBodies(std::vector<BodyId>& ids) const override {
                 ids.clear();
             }
+            [[nodiscard]] math::Box getBounds() const override {
+                return {.min = {1.0F, 1.0F, 1.0F}, .max = {}};
+            }
+            [[nodiscard]] std::optional<Hit> castRay(const math::Ray3D&, Collect, const QueryFilter&) const override {
+                return std::nullopt;
+            }
+            void castRayAll(const math::Ray3D&, const QueryFilter&, std::vector<Hit>& hits) const override {
+                hits.clear();
+            }
+            [[nodiscard]] std::optional<Hit> castShape(const CollisionShape3D&, const Body::Transform&, math::Vec3, Collect, const QueryFilter&) const override {
+                return std::nullopt;
+            }
+            void castShapeAll(const CollisionShape3D&, const Body::Transform&, math::Vec3, const QueryFilter&, std::vector<Hit>& hits) const override {
+                hits.clear();
+            }
+            void collideShape(const CollisionShape3D&, const Body::Transform&, const QueryFilter&, std::vector<Hit>& hits) const override {
+                hits.clear();
+            }
+            void collidePoint(math::Vec3, const QueryFilter&, std::vector<BodyId>& bodies) const override {
+                bodies.clear();
+            }
+            void collideSphere(const math::Sphere&, const QueryFilter&, std::vector<BodyId>& bodies) const override {
+                bodies.clear();
+            }
+            void overlapBounds(const math::Box&, const QueryFilter&, std::vector<BodyId>& bodies) const override {
+                bodies.clear();
+            }
             [[nodiscard]] CollisionFilter getBodyFilter(BodyId) const override {
                 throw std::logic_error(kNoBodies);
             }

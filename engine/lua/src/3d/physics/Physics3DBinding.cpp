@@ -5,8 +5,10 @@
 #include <vector>
 
 #include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Cast3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
+#include "3d/physics/World3DQueryBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -101,6 +103,7 @@ int Physics3DBinding::open(lua_State* L) {
     };
     lua::Binding::newModule(L, functions);
     CollisionShape3DBinding::addFunctions(L);
+    World3DQueryBinding::addFunctions(L);
     return 1;
 }
 
@@ -109,6 +112,8 @@ void Physics3DBinding::install(lua_State* L) {
     BodyBinding::install(L);
     JointBinding::install(L);
     CollisionShape3DBinding::install(L);
+    World3DQueryBinding::install(L);
+    Cast3DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics3d", &open);
 }
 

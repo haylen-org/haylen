@@ -1,6 +1,6 @@
 # 📖 `haylen.physics3d`
 
-The module `haylen.physics3d` makes 3D physics worlds in meters, which Jolt Physics simulates unless a plugin selects another backend. This page lists the functions of the module and every member of its worlds, bodies, joints and shapes. The [3D physics guide](../3d/physics.md) explains worlds, steps, threads, limits, shapes and backends.
+The module `haylen.physics3d` makes 3D physics worlds in meters, which Jolt Physics simulates unless a plugin selects another backend. This page lists the functions of the module and every member of its worlds, queries, bodies, joints and shapes. The [3D physics guide](../3d/physics.md) explains worlds, steps, threads, limits, shapes, queries and backends.
 
 ```lua
 local physics3d = require('haylen.physics3d')
@@ -20,6 +20,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.backends()`](#physics3dbackends) | The names of the registered backends | [Backends and categories](#backends-and-categories) |
 | [`physics3d.category(name)`](#physics3dcategoryname) | The bit of a collision category | [Backends and categories](#backends-and-categories) |
 | [`physics3d.categories()`](#physics3dcategories) | The names of the collision categories | [Backends and categories](#backends-and-categories) |
+| [`physics3d.newRayBatch(count)`](#physics3dnewraybatchcount) | A [`RayBatch3D`](#raybatch3d) | [RayBatch3D](#raybatch3d) |
 | [`physics3d.newSphere(radius, options)`](#physics3dnewsphereradius-options) | A [`CollisionShape3D`](#collisionshape3d) | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newBox(size, options)`](#physics3dnewboxsize-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newCapsule(height, radius, options)`](#physics3dnewcapsuleheight-radius-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
@@ -179,6 +180,339 @@ A value written out of its range raises the same sentence as the option, and the
 world.gravity = {0, -3.71, 0}
 world.velocitySteps = 14
 ```
+
+## Queries
+
+A world answers questions about what lies where, without changing anything. A ray cast finds what a line hits, a shape cast finds what a moving shape hits, and the overlap queries find what lies at a point, in a sphere, in a box or under a shape. The [guide](../3d/physics.md#finding-bodies) says which one to use for what.
+
+Every query refuses a point farther than a thousand kilometers from the origin on an axis, with a sentence that names the value, such as `The origin of a 3D physics query must be a point of finite numbers within a thousand kilometers of the origin.`. A ray may reach farther, and a ray without end, of length `math.huge`, reaches as far as the bodies of the world.
+
+### Hit tables
+
+The ray casts and the shape casts return their hits as tables with these fields.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `point` | Vec3 | The hit point on the surface of the body. |
+| `normal` | Vec3 | The normal of that surface, a unit vector that faces the cast. |
+| `distance` | number | How far the cast traveled to the hit, in meters. |
+| `fraction` | number | How far along the cast the hit is, from 0 at its start to 1 at its end, and 0 for a ray without end. |
+| `body` | Body3D | The body that the cast hit. |
+| `shape` | integer or nil | The part of a compound that the cast hit, counted from one, or `nil` for a body of another shape. |
+
+The point, the normal, the distance and the fraction are those of the hits of [`ray:cast`](math.md#raycastshape).
+
+### Query filters
+
+Every query takes an optional filter table after its shape, or the keys of a filter in its options. An unknown key raises `Unknown option "<key>".`. A query that returns a list takes an optional table `results` as its last argument, which it fills from position 1, clears after the last item and returns, so a query that runs every frame with the same table makes no new list.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mask` | integer, string or list | every category | The categories that the query finds, as names of `physics3d.categories` or bits, like the `mask` of a body. A body is found when its category shares a bit with the mask. |
+| `sensors` | boolean | `false` | Whether the query finds sensors too. |
+| `ignore` | Body3D or list | none | The bodies that the query never finds, such as the character that casts the ray. |
+
+A mask that is neither names nor whole numbers of 32 bits raises `The option "mask" of a 3D physics query takes the names of categories or whole numbers of 32 bits.`, and a body to ignore of another world or that is gone raises `The bodies that a 3D physics query ignores must be live bodies of its world.`.
+
+```lua
+local physics3d = require('haylen.physics3d')
+local m = require('haylen.math')
+
+local sight = m.ray3dBetween(guard.position, player.position)
+local blocker = world:raycast(sight, {mask = 'walls', ignore = guard})
+local seen = blocker == nil
+```
+
+### world:raycast(ray, filter)
+
+Returns the [hit](#hit-tables) of the `Ray3D` `ray` closest to its start, or `nil`. A ray that starts inside a solid body hits it at distance 0, and a ray of length 0 hits nothing. The function `m.ray3dFromView` of [`haylen.math`](math.md) makes the ray under the pointer.
+
+- A direction of another length than one raises `The direction of the ray of a 3D physics query must have a length of one. Make the ray with "ray3d" of "haylen.math", which scales its direction.`.
+- A length that is negative or not a number raises `The length of the ray of a 3D physics query must be a number of zero or more, or "math.huge" for a ray without end.`.
+
+```lua
+local ray = m.ray3dFromView(viewProjection, pointer)
+local hit = world:raycast(ray)
+if hit then
+    selected = hit.body
+end
+```
+
+### world:raycastAny(ray, filter)
+
+Returns a hit of the ray, or `nil`, and stops at the first hit it finds instead of the closest one, so it costs less where only a yes or a no matters, such as a line of sight.
+
+```lua
+local blocked = world:raycastAny(m.ray3dBetween(eye, target), {mask = 'walls'}) ~= nil
+```
+
+### world:raycastAll(ray, filter, results)
+
+Returns the list of the hits of every surface that the ray enters, from its start, such as each wall that a bullet passes through.
+
+```lua
+for _, hit in ipairs(world:raycastAll(m.ray3d(muzzle, aim, 50))) do
+    hit.body:applyImpulse(aim * 4, hit.point)
+end
+```
+
+### world:castShape(shape, position, motion, options)
+
+Moves the `CollisionShape3D` `shape` from `position` by the `Vec3` `motion` and returns the [hit](#hit-tables) closest to the start, or `nil`. A shape that overlaps a body where it starts hits it at the fraction 0, and a shape that does not move hits nothing. The table `options` takes `rotation`, a `Quat`, with the keys of a [filter](#query-filters).
+
+- A mesh, a heightfield or a plane raises `A 3D physics query takes a shape with a volume, and a <kind> has none. Give the query a convex shape or a compound of convex shapes.`.
+- A motion longer than two thousand kilometers raises `The motion of a shape of a 3D physics query must be a vector of finite numbers no longer than two thousand kilometers.`.
+- A rotation of another length than one raises `The rotation of a 3D physics query must be a quaternion of length one.`.
+
+```lua
+local feet = physics3d.newSphere(0.3)
+local ground = world:castShape(feet, hero.position, {0, -0.5, 0}, {ignore = hero})
+local grounded = ground ~= nil and ground.normal.y > 0.7
+```
+
+### world:castShapeAny(shape, position, motion, options)
+
+Returns a hit of the moving shape, or `nil`, and stops at the first hit it finds.
+
+```lua
+local free = world:castShapeAny(crate, spawn, {0, -2, 0}) == nil
+```
+
+### world:castShapeAll(shape, position, motion, options, results)
+
+Returns the list of every hit of the moving shape, from its start.
+
+```lua
+local swept = world:castShapeAll(blade, hand, {0, 0, -1.5}, {ignore = knight})
+```
+
+### world:collideShape(shape, position, options, results)
+
+Returns the list of every part of a body that the shape overlaps where it stands, as tables with `body`, `point`, `normal`, `depth` and `shape`, the part of a compound counted from one. The point is the deepest point of the overlap on the surface of the body. The normal is the unit normal of that surface, which points the way that pushes the shape out of the body. The field `depth` is how deep the shape reaches into the body, in meters. The table `options` takes `rotation` with the keys of a [filter](#query-filters).
+
+```lua
+for _, overlap in ipairs(world:collideShape(crate, spawn, {rotation = turn})) do
+    spawn = spawn + overlap.normal * overlap.depth
+end
+```
+
+### world:overlapShape(shape, position, options, results)
+
+Returns the list of the bodies that the shape overlaps where it stands, each once, such as the bodies in the swing of a sword.
+
+```lua
+local struck = world:overlapShape(blade, hand, {rotation = swing})
+```
+
+### world:queryPoint(point, filter, results)
+
+Returns the list of the bodies whose shape holds the point. A mesh, a heightfield and a plane hold no point, since they have no inside.
+
+```lua
+local inside = world:queryPoint(cursor, {sensors = true})
+```
+
+### world:querySphere(sphere, filter, results)
+
+Returns the list of the bodies whose shape overlaps the `Sphere` `sphere`, each once, such as the bodies in the blast of an explosion. A radius that is negative or past a thousand kilometers raises `The radius of the sphere of a 3D physics query must be a number from 0 to a thousand kilometers.`.
+
+```lua
+for _, body in ipairs(world:querySphere(m.sphere(blast, 4))) do
+    if body.type == 'dynamic' then
+        body:applyImpulse((body.position - blast):normalized() * 30)
+    end
+end
+```
+
+### world:queryBox(box, filter, results)
+
+Returns the list of the bodies whose bounds overlap the `Box` `box`. Only the broad phase answers it, so it costs the least. It also finds the bodies near the box whose bounds reach into it, such as the candidates of a selection that the app checks further. A box whose smallest corner lies above its largest one on an axis raises `The box of a 3D physics query must have its smallest corner at or below its largest corner on every axis.`.
+
+```lua
+local candidates = world:queryBox(m.box(dragStart:min(dragEnd), dragStart:max(dragEnd)))
+```
+
+### world:raycastBatch(batch, filter)
+
+Casts every ray of a [`RayBatch3D`](#raybatch3d) and keeps the closest hit of each one in the batch. The rays spread over the workers of the job system, so thousands of rays, such as the sensors of many agents, cost a fraction of separate calls. The batch keeps the world, which hands out the bodies of its hits.
+
+```lua
+world:raycastBatch(lidar, {mask = 'walls'})
+```
+
+### world:raycastBatchAsync(batch, filter)
+
+Casts the batch on the workers while the frames go on and returns a promise that resolves with the batch once every ray is cast. Until then the batch takes no change. A call that changes the world, such as a step, first finishes the casts, so the batch always sees the world as it was when the call began.
+
+```lua
+async.spawn(function()
+    local cast = world:raycastBatchAsync(lidar):await()
+    cast:readHits(points)
+end)
+```
+
+## RayBatch3D
+
+A `RayBatch3D`, named `haylen.RayBatch3D` in messages, holds rays that [`world:raycastBatch`](#worldraycastbatchbatch-filter) casts together, with the closest hit of each one. The function `physics3d.newRayBatch` makes one. Rays count from 1, and an index outside the batch raises a bad argument error with `the ray index is outside the batch`. The batch keeps its storage, so casting the same number of rays again allocates nothing, and its float buffers move every ray and every hit in one call. A change to a batch that a world casts in the background raises `A 3D physics world casts the ray batch now, so it takes no change until the cast ends.`, and reading its hits then raises `A 3D physics world casts the ray batch now, so its hits are ready once the cast ends.`, since the threads of the cast write them.
+
+### physics3d.newRayBatch(count)
+
+Makes a batch of `count` rays of length zero, 0 by default. A batch holds up to 1048576 rays, and a larger count raises `A ray batch holds at most 1048576 rays.`.
+
+```lua
+local lidar = physics3d.newRayBatch(360)
+for index = 1, lidar.size do
+    local angle = math.rad(index)
+    lidar:setRay(index, m.ray3d(head, {math.cos(angle), 0, math.sin(angle)}, 30))
+end
+world:raycastBatch(lidar)
+```
+
+### batch:setRay(index, ray)
+
+Sets the ray at the index to the `Ray3D` `ray`.
+
+```lua
+lidar:setRay(1, m.ray3d(head, m.forward(), 30))
+```
+
+### batch:ray(index)
+
+Returns the `Ray3D` at the index.
+
+```lua
+print(lidar:ray(1).length) -- 30.0
+```
+
+### batch:hit(index)
+
+Returns the [hit](#hit-tables) of the ray at the index from the last cast, or `nil` for a ray that hit nothing.
+
+```lua
+local hit = lidar:hit(1)
+```
+
+### batch:body(index)
+
+Returns the body that the ray at the index hit in the last cast, or `nil`.
+
+```lua
+local seen = lidar:body(1)
+```
+
+### batch:writeRays(buffer, first)
+
+Sets every ray of the batch from the `FloatBuffer` `buffer`, seven floats for each ray in order, from the position `first`, 1 unless the call names another. The floats of a ray are the `x`, `y` and `z` of its origin, the `x`, `y` and `z` of its direction and its length. A buffer without seven floats for each ray raises `The rays of a ray batch take seven floats for each ray: the origin, the direction and the length.`.
+
+```lua
+local rays = collections.newFloatBuffer(lidar.size * 7)
+lidar:writeRays(rays)
+```
+
+### batch:readHits(buffer, first)
+
+Copies the hit of every ray into the `FloatBuffer` `buffer`, eight floats for each ray in order, from the position `first`. The floats of a hit are 1, the distance, the `x`, `y` and `z` of the point and the `x`, `y` and `z` of the normal, and a miss writes eight zeros. A buffer without eight floats for each ray raises `The hits of a ray batch take eight floats for each ray: whether it hit, the distance, the point and the normal.`.
+
+```lua
+local hits = collections.newFloatBuffer(lidar.size * 8)
+lidar:readHits(hits)
+```
+
+### RayBatch3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `size` | integer | read and write | The number of rays. A larger size adds rays of length zero. |
+| `casting` | boolean | read | Whether a world casts the batch in the background now. |
+
+## Raycast3D
+
+A `Raycast3D`, named `haylen.Raycast3D` in messages, is a ray that its world casts after every step, in C++, and whose closest hit stays until the next step. It suits the check of a character for the ground under its feet or the sight of a turret, since the app reads `cast.hit` when it needs it, without a call of Lua for each step. A ray that moves with a body has its origin and direction in the space of that body and never hits it. The cast acts until it is destroyed or its world ends. Every member raises `The 3D physics world of the cast was destroyed.` once its world is gone.
+
+### world:addRaycast(options)
+
+Makes a ray cast of the world. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `body` | Body3D | none | The body that the ray moves with. |
+| `origin` | Vec3 | `{0, 0, 0}` | Where the ray starts, in the space of the body when it has one. |
+| `direction` | Vec3 | `{0, -1, 0}` | Where the ray points, which the cast scales to a length of one. |
+| `length` | number | `1` | How far the ray reaches, or `math.huge` for a ray without end. |
+| `enabled` | boolean | `true` | Whether the ray casts. |
+| `mask`, `sensors`, `ignore` | | | The keys of a [query filter](#query-filters). |
+
+- A direction of zero raises `The direction of a ray cast must be a vector of finite numbers that is not zero.`.
+- A body of another world raises `The body that a ray cast moves with must be a live body of its world.`.
+- A step after its body was destroyed raises `The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.`.
+
+```lua
+local feet = world:addRaycast({body = hero, origin = {0, -0.9, 0}, length = 0.2, mask = 'ground'})
+
+function scene:fixedUpdate(seconds)
+    self.world:step(seconds)
+    self.grounded = feet.hit ~= nil
+end
+```
+
+### cast:update()
+
+Casts again at once, as the step does, which suits a cast that the app moved since the step.
+
+```lua
+feet:update()
+```
+
+### cast:destroy()
+
+Stops the cast at once and forgets its hit. Destroying a destroyed cast does nothing.
+
+```lua
+feet:destroy()
+```
+
+### Raycast3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `hit` | table or nil | read | The [hit](#hit-tables) of the last cast, or `nil`. |
+| `ray` | Ray3D | read | The ray in the world as it stands now. |
+| `origin`, `direction`, `length` and `enabled` | | read and write | The options of the same names. |
+| `mask`, `sensors` and `ignore` | | read and write | The filter of the ray. |
+| `valid` | boolean | read | Whether the cast and its world live. |
+
+## ShapeCast3D
+
+A `ShapeCast3D`, named `haylen.ShapeCast3D` in messages, is a solid shape that its world moves by its motion after every step, in C++, and whose closest hit stays until the next step, such as feet that look for ground wider than a ray or the reach of a sword. A shape that overlaps a body where it starts hits it at the fraction 0. A cast that moves with a body has its position, rotation and motion in the space of that body and never hits it.
+
+### world:addShapeCast(options)
+
+Makes a shape cast of the world. The table `options` needs `shape`, and an unknown key raises `Unknown option "<key>".`. Without a shape it raises `A shape cast needs the option "shape", such as "physics3d.newSphere(0.3)".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | CollisionShape3D | required | The shape that moves, which needs a volume. |
+| `body` | Body3D | none | The body that the cast moves with. |
+| `position` | Vec3 | `{0, 0, 0}` | Where the shape starts. |
+| `rotation` | Quat | no turn | How the shape turns. |
+| `motion` | Vec3 | `{0, -1, 0}` | How far and where the shape moves. |
+| `enabled` | boolean | `true` | Whether the shape casts. |
+| `mask`, `sensors`, `ignore` | | | The keys of a [query filter](#query-filters). |
+
+```lua
+local sweep = world:addShapeCast({body = knight, shape = physics3d.newBox({0.2, 0.2, 1.4}), position = {0.6, 1.2, 0}, motion = {0, 0, -1}})
+```
+
+### ShapeCast3D properties
+
+The methods `cast:update()` and `cast:destroy()` work as those of a [`Raycast3D`](#castupdate).
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `hit` | table or nil | read | The [hit](#hit-tables) of the last cast, or `nil`. |
+| `shape`, `position`, `rotation`, `motion` and `enabled` | | read and write | The options of the same names. |
+| `mask`, `sensors` and `ignore` | | read and write | The filter of the cast. |
+| `valid` | boolean | read | Whether the cast and its world live. |
 
 ## Body3D
 

@@ -1,0 +1,409 @@
+#include "3d/physics/World3DQueryBinding.hpp"
+
+#include <functional>
+#include <span>
+
+#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/CollisionShape3DBinding.hpp"
+#include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/WorldBinding.hpp"
+#include "core/FloatBufferBinding.hpp"
+#include "haylen/core/FloatBuffer.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Promise.hpp"
+#include "haylen/lua/Reference.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Box.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Sphere.hpp"
+
+namespace haylen::lua::physics3d {
+
+using haylen::physics3d::Body;
+using haylen::physics3d::RayBatch3D;
+using haylen::physics3d::RaycastHit3D;
+using haylen::physics3d::ShapeHit3D;
+using haylen::physics3d::World;
+
+// The bodies to ignore are one body or a list of bodies.
+void World3DQueryBinding::readFilterFields(lua_State* L, int index, Filter& filter) {
+    if (lua_getfield(L, index, "mask") != LUA_TNIL) {
+        filter.mask = BodyBinding::readCategories(L, -1, "a 3D physics query", "mask");
+    }
+
+    lua_pop(L, 1);
+    lua::Table::readField(L, index, "sensors", filter.sensors);
+    const int type = lua_getfield(L, index, "ignore");
+    if (type == LUA_TUSERDATA) {
+        filter.ignore.push_back(lua::Userdata::check<ScriptedBody>(L, -1).body);
+    } else if (type == LUA_TTABLE) {
+        const auto count = static_cast<lua_Integer>(lua_rawlen(L, -1));
+        for (lua_Integer item = 1; item <= count; ++item) {
+            lua_rawgeti(L, -1, item);
+            lua::Table::requireItemType(L, "ignore", item, LUA_TUSERDATA);
+            filter.ignore.push_back(lua::Userdata::check<ScriptedBody>(L, -1).body);
+            lua_pop(L, 1);
+        }
+    } else if (type != LUA_TNIL) {
+        lua::Table::requireType(L, "ignore", LUA_TTABLE);
+    }
+
+    lua_pop(L, 1);
+}
+
+World3DQueryBinding::Filter World3DQueryBinding::readFilter(lua_State* L, int index) {
+    Filter filter;
+    if (lua_isnoneornil(L, index)) {
+        return filter;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kFilterFields});
+    readFilterFields(L, index, filter);
+    return filter;
+}
+
+World3DQueryBinding::ShapeOptions World3DQueryBinding::readShapeOptions(lua_State* L, int index) {
+    ShapeOptions options;
+    if (lua_isnoneornil(L, index)) {
+        return options;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kShapeFields, kFilterFields});
+    lua::Table::readField(L, index, "rotation", options.rotation);
+    readFilterFields(L, index, options.filter);
+    return options;
+}
+
+void World3DQueryBinding::pushHit(lua_State* L, int worldIndex, const std::optional<RaycastHit3D>& hit) {
+    if (!hit) {
+        lua_pushnil(L);
+        return;
+    }
+
+    const int world = lua_absindex(L, worldIndex);
+    lua_createtable(L, 0, 6);
+    lua::Stack::push(L, hit->hit.point);
+    lua_setfield(L, -2, "point");
+    lua::Stack::push(L, hit->hit.normal);
+    lua_setfield(L, -2, "normal");
+    lua::Stack::push(L, hit->hit.distance);
+    lua_setfield(L, -2, "distance");
+    lua::Stack::push(L, hit->hit.fraction);
+    lua_setfield(L, -2, "fraction");
+    Physics3DBinding::pushBody(L, world, hit->body);
+    lua_setfield(L, -2, "body");
+    if (hit->shape) {
+        lua_pushinteger(L, static_cast<lua_Integer>(*hit->shape) + 1);
+        lua_setfield(L, -2, "shape");
+    }
+}
+
+int World3DQueryBinding::beginResults(lua_State* L, int results, std::size_t count) {
+    if (lua_isnoneornil(L, results)) {
+        lua_createtable(L, static_cast<int>(count), 0);
+        return lua_gettop(L);
+    }
+
+    luaL_checktype(L, results, LUA_TTABLE);
+    lua_pushvalue(L, results);
+    return lua_gettop(L);
+}
+
+void World3DQueryBinding::endResults(lua_State* L, int table, std::size_t count) {
+    const auto length = static_cast<std::size_t>(lua_rawlen(L, table));
+    for (std::size_t index = length; index > count; --index) {
+        lua_pushnil(L);
+        lua_rawseti(L, table, static_cast<lua_Integer>(index));
+    }
+}
+
+void World3DQueryBinding::pushHits(lua_State* L, const std::vector<RaycastHit3D>& hits, int results) {
+    const int table = beginResults(L, results, hits.size());
+    for (std::size_t index = 0; index < hits.size(); ++index) {
+        pushHit(L, 1, hits[index]);
+        lua_rawseti(L, table, static_cast<lua_Integer>(index + 1));
+    }
+
+    endResults(L, table, hits.size());
+}
+
+void World3DQueryBinding::pushBodies(lua_State* L, const std::vector<Body>& bodies, int results) {
+    const int table = beginResults(L, results, bodies.size());
+    for (std::size_t index = 0; index < bodies.size(); ++index) {
+        Physics3DBinding::pushBody(L, 1, bodies[index]);
+        lua_rawseti(L, table, static_cast<lua_Integer>(index + 1));
+    }
+
+    endResults(L, table, bodies.size());
+}
+
+int World3DQueryBinding::castRay(lua_State* L, bool any) {
+    World& world = WorldBinding::check(L);
+    const auto& ray = lua::Userdata::check<haylen::math::Ray3D>(L, 2);
+    const Filter filter = readFilter(L, 3);
+    pushHit(L, 1, any ? world.raycastAny(ray, filter.get()) : world.raycast(ray, filter.get()));
+    return 1;
+}
+
+// Returns the closest hit of a `Ray3D` with `raycast(ray[, filter])`, or `nil`.
+int World3DQueryBinding::raycast(lua_State* L) {
+    return castRay(L, false);
+}
+
+// Returns the first hit that the ray finds with `raycastAny(ray[, filter])`, or `nil`.
+int World3DQueryBinding::raycastAny(lua_State* L) {
+    return castRay(L, true);
+}
+
+// Returns every surface that the ray enters with `raycastAll(ray[, filter[, results]])`, from its start.
+int World3DQueryBinding::raycastAll(lua_State* L) {
+    World& world = WorldBinding::check(L);
+    const auto& ray = lua::Userdata::check<haylen::math::Ray3D>(L, 2);
+    const Filter filter = readFilter(L, 3);
+    std::vector<RaycastHit3D> hits;
+    world.raycastAll(ray, hits, filter.get());
+    pushHits(L, hits, 4);
+    return 1;
+}
+
+int World3DQueryBinding::castShapeOnce(lua_State* L, bool any) {
+    World& world = WorldBinding::check(L);
+    const std::shared_ptr<const haylen::physics3d::CollisionShape3D> shape = CollisionShape3DBinding::check(L, 2);
+    const auto position = lua::Stack::read<haylen::math::Vec3>(L, 3);
+    const auto motion = lua::Stack::read<haylen::math::Vec3>(L, 4);
+    const ShapeOptions options = readShapeOptions(L, 5);
+    const Body::Transform placed{.position = position, .rotation = options.rotation};
+    pushHit(L, 1, any ? world.castShapeAny(*shape, placed, motion, options.filter.get()) : world.castShape(*shape, placed, motion, options.filter.get()));
+    return 1;
+}
+
+// Returns the closest hit of a shape that moves from a position by a motion with `castShape(shape, position, motion[, options])`, or `nil`.
+int World3DQueryBinding::castShape(lua_State* L) {
+    return castShapeOnce(L, false);
+}
+
+int World3DQueryBinding::castShapeAny(lua_State* L) {
+    return castShapeOnce(L, true);
+}
+
+int World3DQueryBinding::castShapeAll(lua_State* L) {
+    World& world = WorldBinding::check(L);
+    const std::shared_ptr<const haylen::physics3d::CollisionShape3D> shape = CollisionShape3DBinding::check(L, 2);
+    const auto position = lua::Stack::read<haylen::math::Vec3>(L, 3);
+    const auto motion = lua::Stack::read<haylen::math::Vec3>(L, 4);
+    const ShapeOptions options = readShapeOptions(L, 5);
+    std::vector<RaycastHit3D> hits;
+    world.castShapeAll(*shape, {.position = position, .rotation = options.rotation}, motion, hits, options.filter.get());
+    pushHits(L, hits, 6);
+    return 1;
+}
+
+// Returns every overlap of a shape where it stands with `collideShape(shape, position[, options[, results]])`.
+int World3DQueryBinding::collideShape(lua_State* L) {
+    World& world = WorldBinding::check(L);
+    const std::shared_ptr<const haylen::physics3d::CollisionShape3D> shape = CollisionShape3DBinding::check(L, 2);
+    const auto position = lua::Stack::read<haylen::math::Vec3>(L, 3);
+    const ShapeOptions options = readShapeOptions(L, 4);
+    std::vector<ShapeHit3D> hits;
+    world.collideShape(*shape, {.position = position, .rotation = options.rotation}, hits, options.filter.get());
+    const int table = beginResults(L, 5, hits.size());
+    for (std::size_t index = 0; index < hits.size(); ++index) {
+        const ShapeHit3D& hit = hits[index];
+        lua_createtable(L, 0, 5);
+        Physics3DBinding::pushBody(L, 1, hit.body);
+        lua_setfield(L, -2, "body");
+        lua::Stack::push(L, hit.point);
+        lua_setfield(L, -2, "point");
+        lua::Stack::push(L, hit.normal);
+        lua_setfield(L, -2, "normal");
+        lua::Stack::push(L, hit.depth);
+        lua_setfield(L, -2, "depth");
+        if (hit.shape) {
+            lua_pushinteger(L, static_cast<lua_Integer>(*hit.shape) + 1);
+            lua_setfield(L, -2, "shape");
+        }
+
+        lua_rawseti(L, table, static_cast<lua_Integer>(index + 1));
+    }
+
+    endResults(L, table, hits.size());
+    return 1;
+}
+
+// Returns the bodies that a shape overlaps where it stands with `overlapShape(shape, position[, options[, results]])`, each once.
+int World3DQueryBinding::overlapShape(lua_State* L) {
+    World& world = WorldBinding::check(L);
+    const std::shared_ptr<const haylen::physics3d::CollisionShape3D> shape = CollisionShape3DBinding::check(L, 2);
+    const auto position = lua::Stack::read<haylen::math::Vec3>(L, 3);
+    const ShapeOptions options = readShapeOptions(L, 4);
+    std::vector<Body> bodies;
+    world.overlapShape(*shape, {.position = position, .rotation = options.rotation}, bodies, options.filter.get());
+    pushBodies(L, bodies, 5);
+    return 1;
+}
+
+// Returns the bodies whose shape holds a point with `queryPoint(point[, filter[, results]])`.
+int World3DQueryBinding::queryPoint(lua_State* L) {
+    World& world = WorldBinding::check(L);
+    const auto point = lua::Stack::read<haylen::math::Vec3>(L, 2);
+    const Filter filter = readFilter(L, 3);
+    std::vector<Body> bodies;
+    world.queryPoint(point, bodies, filter.get());
+    pushBodies(L, bodies, 4);
+    return 1;
+}
+
+// Returns the bodies whose shape overlaps a `Sphere` with `querySphere(sphere[, filter[, results]])`.
+int World3DQueryBinding::querySphere(lua_State* L) {
+    World& world = WorldBinding::check(L);
+    const auto& sphere = lua::Userdata::check<haylen::math::Sphere>(L, 2);
+    const Filter filter = readFilter(L, 3);
+    std::vector<Body> bodies;
+    world.querySphere(sphere, bodies, filter.get());
+    pushBodies(L, bodies, 4);
+    return 1;
+}
+
+// Returns the bodies whose bounds overlap a `Box` with `queryBox(box[, filter[, results]])`.
+int World3DQueryBinding::queryBox(lua_State* L) {
+    World& world = WorldBinding::check(L);
+    const auto& box = lua::Userdata::check<haylen::math::Box>(L, 2);
+    const Filter filter = readFilter(L, 3);
+    std::vector<Body> bodies;
+    world.queryBox(box, bodies, filter.get());
+    pushBodies(L, bodies, 4);
+    return 1;
+}
+
+// Casts every ray of a batch with `raycastBatch(batch[, filter])`. The batch keeps the world, which hands out the bodies of its hits.
+int World3DQueryBinding::raycastBatch(lua_State* L) {
+    World& world = WorldBinding::check(L);
+    RayBatch3D& batch = checkBatch(L, 2);
+    const Filter filter = readFilter(L, 3);
+    world.raycastBatch(batch, filter.get());
+    lua_pushvalue(L, 1);
+    lua_setiuservalue(L, 2, 1);
+    return 0;
+}
+
+// Casts a batch on the workers with `raycastBatchAsync(batch[, filter])` and returns a promise that resolves with the batch once every ray is cast.
+int World3DQueryBinding::raycastBatchAsync(lua_State* L) {
+    World& world = WorldBinding::check(L);
+    const std::shared_ptr<RayBatch3D>& batch = lua::Userdata::checkShared<RayBatch3D>(L, 2);
+    const Filter filter = readFilter(L, 3);
+    const lua::Promise promise(lua::Runtime::getEngine(L));
+    const auto owner = std::make_shared<lua::Reference>(L, 2);
+    const std::function<void(lua_State*)> pushBatch = [owner](lua_State* state) { owner->push(state); };
+    world.raycastBatchAsync(batch, filter.get(), [promise, pushBatch] { promise.resolveWith(pushBatch); });
+    lua_pushvalue(L, 1);
+    lua_setiuservalue(L, 2, 1);
+    promise.push(L);
+    return 1;
+}
+
+RayBatch3D& World3DQueryBinding::checkBatch(lua_State* L, int index) {
+    return *lua::Userdata::checkShared<RayBatch3D>(L, index);
+}
+
+std::size_t World3DQueryBinding::readBatchIndex(lua_State* L, int index) {
+    const auto position = lua::Stack::read<lua_Integer>(L, index);
+    luaL_argcheck(L, position >= 1 && static_cast<std::size_t>(position) <= checkBatch(L, 1).size(), index, "the ray index is outside the batch");
+    return static_cast<std::size_t>(position - 1);
+}
+
+// Makes a batch of rays of length zero with `newRayBatch([count])`.
+int World3DQueryBinding::newRayBatch(lua_State* L) {
+    const std::size_t count = lua_isnoneornil(L, 1) ? std::size_t{0} : lua::Stack::read<std::size_t>(L, 1);
+    auto batch = std::make_shared<RayBatch3D>();
+    batch->resize(count);
+    lua::Userdata::emplace<RayBatch3D>(L, std::move(batch));
+    return 1;
+}
+
+int World3DQueryBinding::batchSize(lua_State* L) {
+    lua::Stack::push(L, checkBatch(L, 1).size());
+    return 1;
+}
+
+int World3DQueryBinding::setBatchSize(lua_State* L) {
+    checkBatch(L, 1).resize(lua::Stack::read<std::size_t>(L, 3));
+    return 0;
+}
+
+int World3DQueryBinding::isBatchCasting(lua_State* L) {
+    lua::Stack::push(L, checkBatch(L, 1).isCasting());
+    return 1;
+}
+
+// Sets a ray of the batch to a `Ray3D` with `setRay(index, ray)`.
+int World3DQueryBinding::batchSetRay(lua_State* L) {
+    checkBatch(L, 1).setRay(readBatchIndex(L, 2), lua::Userdata::check<haylen::math::Ray3D>(L, 3));
+    return 0;
+}
+
+int World3DQueryBinding::batchRay(lua_State* L) {
+    lua::Stack::push(L, checkBatch(L, 1).getRay(readBatchIndex(L, 2)));
+    return 1;
+}
+
+// Returns the hit table of a ray from the last cast with `hit(index)`, or `nil`.
+int World3DQueryBinding::batchHit(lua_State* L) {
+    const std::optional<RaycastHit3D>& hit = checkBatch(L, 1).getHit(readBatchIndex(L, 2));
+    if (!hit || lua_getiuservalue(L, 1, 1) != LUA_TUSERDATA) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    pushHit(L, -1, hit);
+    return 1;
+}
+
+// Returns the body that a ray hit in the last cast with `body(index)`, or `nil`.
+int World3DQueryBinding::batchBody(lua_State* L) {
+    const std::optional<RaycastHit3D>& hit = checkBatch(L, 1).getHit(readBatchIndex(L, 2));
+    if (!hit || lua_getiuservalue(L, 1, 1) != LUA_TUSERDATA) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    Physics3DBinding::pushBody(L, -1, hit->body);
+    return 1;
+}
+
+// Sets every ray from seven floats each with `writeRays(buffer[, first])`, from the position `first` of the buffer.
+int World3DQueryBinding::batchWriteRays(lua_State* L) {
+    RayBatch3D& batch = checkBatch(L, 1);
+    const std::span<const float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2).getValues();
+    const lua_Integer first = luaL_optinteger(L, 3, 1);
+    luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 3, "the first position is outside the buffer");
+    batch.writeRays(values.subspan(static_cast<std::size_t>(first - 1)));
+    return 0;
+}
+
+// Copies the hit of every ray into eight floats each with `readHits(buffer[, first])`, from the position `first` of the buffer.
+int World3DQueryBinding::batchReadHits(lua_State* L) {
+    const RayBatch3D& batch = checkBatch(L, 1);
+    const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2).getValues();
+    const lua_Integer first = luaL_optinteger(L, 3, 1);
+    luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 3, "the first position is outside the buffer");
+    batch.readHits(values.subspan(static_cast<std::size_t>(first - 1)));
+    return 0;
+}
+
+void World3DQueryBinding::addFunctions(lua_State* L) {
+    lua_pushcfunction(L, &lua::Binding::native<&newRayBatch>);
+    lua_setfield(L, -2, "newRayBatch");
+}
+
+void World3DQueryBinding::install(lua_State* L) {
+    lua::ClassBuilder<RayBatch3D>(L).property("size", &lua::Binding::native<&batchSize>, &lua::Binding::native<&setBatchSize>).property("casting", &isBatchCasting).function("setRay", &lua::Binding::native<&batchSetRay>).function("ray", &lua::Binding::native<&batchRay>).function("hit", &lua::Binding::native<&batchHit>).function("body", &lua::Binding::native<&batchBody>).function("writeRays", &lua::Binding::native<&batchWriteRays>).function("readHits", &lua::Binding::native<&batchReadHits>).install();
+}
+
+} // namespace haylen::lua::physics3d

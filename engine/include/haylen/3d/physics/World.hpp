@@ -13,10 +13,17 @@
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
+#include "haylen/3d/physics/RayBatch3D.hpp"
+#include "haylen/3d/physics/RaycastHit3D.hpp"
+#include "haylen/3d/physics/ShapeHit3D.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
+#include "haylen/math/Box.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Sphere.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
@@ -24,6 +31,8 @@ class JobSystem;
 }
 
 namespace haylen::physics3d {
+
+class QueryJobs3D;
 
 // A 3D physics world in meters, which the backend it was made with simulates. The world checks every value it receives, so each backend keeps the same contract, and reports once each limit that a step runs into.
 class World final {
@@ -87,6 +96,31 @@ class World final {
 
     // Moves the ids of the bodies destroyed since the last call into `ids`, which lets owners of per-body data release it without scanning every body.
     void takeDestroyedBodies(std::vector<std::uint32_t>& ids);
+
+    // The closest hit of a ray, any hit, which stops at the first one it finds and suits a line of sight, or every surface that the ray enters from its start. A ray without end reaches as far as the bodies of the world, and a ray of length zero hits nothing. Queries never change the world, and the ones that fill a list clear it first and allocate nothing once it grew. Every query throws `std::invalid_argument` with a sentence that names what to change for a value out of its range, such as a point farther than a thousand kilometers from the origin or a shape without a volume, and for bodies to ignore that are not live bodies of this world, and `std::logic_error` once the world is destroyed.
+    [[nodiscard]] std::optional<RaycastHit3D> raycast(const math::Ray3D& ray, const PhysicsQueryFilter3D& filter = {});
+    [[nodiscard]] std::optional<RaycastHit3D> raycastAny(const math::Ray3D& ray, const PhysicsQueryFilter3D& filter = {});
+    void raycastAll(const math::Ray3D& ray, std::vector<RaycastHit3D>& hits, const PhysicsQueryFilter3D& filter = {});
+
+    // The hits of a solid shape that moves by `motion` from where it starts, the closest one, any one or every one, where a shape that overlaps a body where it starts hits it at the fraction 0. A shape that does not move hits nothing, and `overlapShape` finds what it overlaps.
+    [[nodiscard]] std::optional<RaycastHit3D> castShape(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, const PhysicsQueryFilter3D& filter = {});
+    [[nodiscard]] std::optional<RaycastHit3D> castShapeAny(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, const PhysicsQueryFilter3D& filter = {});
+    void castShapeAll(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, std::vector<RaycastHit3D>& hits, const PhysicsQueryFilter3D& filter = {});
+
+    // Every part of a body that a solid shape overlaps where it stands, with how deep it reaches and the way out, or each body it overlaps once, which suits a trigger area that the app checks itself.
+    void collideShape(const CollisionShape3D& shape, const Body::Transform& transform, std::vector<ShapeHit3D>& hits, const PhysicsQueryFilter3D& filter = {});
+    void overlapShape(const CollisionShape3D& shape, const Body::Transform& transform, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter = {});
+
+    // The bodies whose shape holds the point or overlaps the sphere, each once, such as what lies under a finger or in the blast of an explosion, and the bodies whose bounds overlap the box, which the broad phase alone answers, so it costs the least and finds bodies near the box that a shape query would leave out.
+    void queryPoint(math::Vec3 point, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter = {});
+    void querySphere(const math::Sphere& sphere, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter = {});
+    void queryBox(const math::Box& box, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter = {});
+
+    // Casts every ray of the batch and keeps the closest hit of each. The rays spread over the workers of the job system, with the thread of the call taking its share. Throws as `raycast` does for a ray of the batch, and `std::logic_error` while a world casts the batch in the background.
+    void raycastBatch(RayBatch3D& batch, const PhysicsQueryFilter3D& filter = {});
+
+    // Casts the batch on the workers of the job system while frames go on and calls `completion` on the frame thread once every ray is cast. Until then the batch takes no change, and a call that changes the world first finishes the casts on its own thread, so a cast never sees the world change. Throws as `raycastBatch` does, and `std::logic_error` without the job system of the engine.
+    void raycastBatchAsync(const std::shared_ptr<RayBatch3D>& batch, const PhysicsQueryFilter3D& filter, std::function<void()> completion);
 
     // The settings that change while the world lives. Each setter throws `std::invalid_argument` for a value out of its range, as `WorldSettings::validate` checks it.
     void setGravity(math::Vec3 value);
@@ -215,6 +249,26 @@ class World final {
     [[nodiscard]] Simulation& getSimulation() const;
     void checkLive() const;
 
+    // Returns the simulation for a call that changes it, once every batch that reads it in the background finished. Throws `std::logic_error` once the world is destroyed.
+    [[nodiscard]] Simulation& changeSimulation();
+    void finishReads();
+
+    // The filter of the simulation, with the ids of the bodies to ignore in `ignoredIds`, which the call reuses.
+    [[nodiscard]] Simulation::QueryFilter resolveFilter(const PhysicsQueryFilter3D& filter);
+
+    // How far a ray needs to reach within the bounds of the bodies, or nothing when it can hit nothing.
+    [[nodiscard]] static std::optional<float> reachOf(const math::Ray3D& ray, const math::Box& bounds);
+
+    [[nodiscard]] RaycastHit3D makeHit(const Simulation::Hit& hit, float castLength, float reach);
+    [[nodiscard]] std::optional<RaycastHit3D> castRay(const math::Ray3D& ray, Simulation::Collect collect, const PhysicsQueryFilter3D& filter);
+    [[nodiscard]] std::optional<RaycastHit3D> castShape(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, Simulation::Collect collect, const PhysicsQueryFilter3D& filter);
+    void checkShapeQuery(const CollisionShape3D& shape, const Body::Transform& transform) const;
+    void takeBodies(std::vector<Body>& bodies);
+
+    // Checks every ray of a batch, marks the batch as cast and returns the bounds of the bodies that its rays reach within.
+    [[nodiscard]] math::Box prepareBatch(const RayBatch3D& batch) const;
+    void castBatchRays(RayBatch3D& batch, std::size_t begin, std::size_t end, const Simulation::QueryFilter& filter, const math::Box& bounds);
+
     // Checks the settings with a changed value and hands them to the simulation, so a value out of range leaves the world as it was.
     void reconfigure(const WorldSettings& changed);
     void reportLimits(const Simulation::StepReport& report);
@@ -238,8 +292,12 @@ class World final {
     void breakJoints();
     void checkJointBodies(Joint::Type type, const Body& first, const std::optional<Body>& second, const Joint::Options& options) const;
 
+    // The rays of a batch that one thread casts in a row.
+    static constexpr std::size_t kBatchChunk = 64;
+
     WorldSettings settings;
     std::string backendName;
+    core::JobSystem* jobs = nullptr;
     std::unique_ptr<Simulation> simulation;
     std::uint64_t key = 0;
     Simulation::StepReport reported;
@@ -257,6 +315,14 @@ class World final {
     std::vector<Breakable> breakables;
     std::vector<JointBreak> jointBreaks;
     mutable std::vector<Simulation::BodyId> transformIds;
+
+    // The storage that queries reuse, so a query allocates nothing once it grew.
+    std::vector<Simulation::Hit> queryHits;
+    std::vector<Simulation::BodyId> queryBodies;
+    std::vector<Simulation::BodyId> ignoredIds;
+
+    // The batches that read the world in the background, which every change finishes first.
+    std::vector<std::shared_ptr<QueryJobs3D>> pendingReads;
 };
 
 } // namespace haylen::physics3d

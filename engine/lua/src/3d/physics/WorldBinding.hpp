@@ -27,6 +27,9 @@ class WorldBinding final {
     // Gives the Lua world object at the index its state table, which keeps the data of its bodies.
     static void resetState(lua_State* L, int index);
 
+    // Returns the live world of the first argument, and raises an error once it was destroyed.
+    [[nodiscard]] static haylen::physics3d::World& check(lua_State* L);
+
   private:
     // The events of a world, which `world:on` connects to and `world:step` reports in this order once the world advanced.
     enum class Event : std::uint8_t {
@@ -36,9 +39,6 @@ class WorldBinding final {
     static constexpr std::array<std::pair<std::string_view, Event>, 1> kEventNames{{
         {"jointBreak", Event::JointBreak},
     }};
-
-    // Returns the live world of the first argument, and raises an error once it was destroyed.
-    [[nodiscard]] static haylen::physics3d::World& check(lua_State* L);
 
     // A property that reads a getter of the world.
     template <auto Getter> static int get(lua_State* L) {

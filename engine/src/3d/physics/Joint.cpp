@@ -165,7 +165,7 @@ bool Joint::isEnabled() const {
 }
 
 void Joint::setEnabled(bool value) {
-    checkedWorld().getSimulation().setJointEnabled(id, value);
+    checkedWorld().changeSimulation().setJointEnabled(id, value);
 }
 
 int Joint::getPriority() const {
@@ -173,7 +173,7 @@ int Joint::getPriority() const {
 }
 
 void Joint::setPriority(int value) {
-    checkedWorld().getSimulation().setJointPriority(id, value);
+    checkedWorld().changeSimulation().setJointPriority(id, value);
 }
 
 Joint::Load Joint::getLoad() const {
@@ -214,8 +214,8 @@ float Joint::getUpper() const {
 
 void Joint::setLimits(float lower, float upper) {
     World& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Distance, Type::SwingTwist, Type::Pulley}, "limits");
-    JointValidator::requireLimits(owner.getSimulation().getJointType(id), lower, upper);
-    owner.getSimulation().setJointLimits(id, lower, upper);
+    JointValidator::requireLimits(owner.changeSimulation().getJointType(id), lower, upper);
+    owner.changeSimulation().setJointLimits(id, lower, upper);
 }
 
 Joint::Spring Joint::getLimitSpring() const {
@@ -225,7 +225,7 @@ Joint::Spring Joint::getLimitSpring() const {
 void Joint::setLimitSpring(const Spring& value) {
     World& owner = checkedWorld({Type::Hinge, Type::Slider, Type::Distance}, "a limit spring");
     JointValidator::requireSpring(value);
-    owner.getSimulation().setLimitSpring(id, value);
+    owner.changeSimulation().setLimitSpring(id, value);
 }
 
 float Joint::getFriction() const {
@@ -235,7 +235,7 @@ float Joint::getFriction() const {
 void Joint::setFriction(float value) {
     World& owner = checkedWorld({Type::Hinge, Type::Slider, Type::SwingTwist, Type::Path}, "friction");
     JointValidator::requireNonNegative("friction", value);
-    owner.getSimulation().setJointValue(id, Value::Friction, value);
+    owner.changeSimulation().setJointValue(id, Value::Friction, value);
 }
 
 float Joint::getHalfConeAngle() const {
@@ -245,7 +245,7 @@ float Joint::getHalfConeAngle() const {
 void Joint::setHalfConeAngle(float value) {
     World& owner = checkedWorld({Type::Cone, Type::SwingTwist}, "a cone");
     JointValidator::requireConeAngle(value);
-    owner.getSimulation().setJointValue(id, Value::HalfConeAngle, value);
+    owner.changeSimulation().setJointValue(id, Value::HalfConeAngle, value);
 }
 
 float Joint::getPlaneHalfConeAngle() const {
@@ -255,7 +255,7 @@ float Joint::getPlaneHalfConeAngle() const {
 void Joint::setPlaneHalfConeAngle(float value) {
     World& owner = checkedWorld({Type::SwingTwist}, "a plane cone");
     JointValidator::requireConeAngle(value);
-    owner.getSimulation().setJointValue(id, Value::PlaneHalfConeAngle, value);
+    owner.changeSimulation().setJointValue(id, Value::PlaneHalfConeAngle, value);
 }
 
 float Joint::getRatio() const {
@@ -286,9 +286,9 @@ Joint::Motor Joint::getMotor(MotorSlot slot) const {
 
 void Joint::setMotor(const Motor& value, MotorSlot slot) {
     World& owner = checkedWorld();
-    JointValidator::requireMotorSlot(owner.getSimulation().getJointType(id), slot);
+    JointValidator::requireMotorSlot(owner.changeSimulation().getJointType(id), slot);
     JointValidator::requireMotor(value);
-    owner.getSimulation().setJointMotor(id, slot, value);
+    owner.changeSimulation().setJointMotor(id, slot, value);
 }
 
 math::Quat Joint::getTargetRotation() const {
@@ -298,7 +298,7 @@ math::Quat Joint::getTargetRotation() const {
 void Joint::setTargetRotation(const math::Quat& value) {
     World& owner = checkedWorld({Type::SwingTwist, Type::SixDof}, "a target rotation");
     JointValidator::requireRotation("target rotation", value);
-    owner.getSimulation().setTargetRotation(id, value.getNormalized());
+    owner.changeSimulation().setTargetRotation(id, value.getNormalized());
 }
 
 math::Vec3 Joint::getTargetAngularVelocity() const {
@@ -308,7 +308,7 @@ math::Vec3 Joint::getTargetAngularVelocity() const {
 void Joint::setTargetAngularVelocity(math::Vec3 value) {
     World& owner = checkedWorld({Type::SwingTwist}, "a target angular velocity");
     JointValidator::requireFinite("target angular velocity", value);
-    owner.getSimulation().setTargetAngularVelocity(id, value);
+    owner.changeSimulation().setTargetAngularVelocity(id, value);
 }
 
 Joint::AxisSettings Joint::getAxis(Axis axis) const {
@@ -318,7 +318,7 @@ Joint::AxisSettings Joint::getAxis(Axis axis) const {
 void Joint::setAxis(Axis axis, const AxisSettings& value) {
     World& owner = checkedWorld({Type::SixDof}, "axes of their own");
     JointValidator::requireAxis(axis, value);
-    owner.getSimulation().setJointAxis(id, axis, value);
+    owner.changeSimulation().setJointAxis(id, axis, value);
 }
 
 } // namespace haylen::physics3d

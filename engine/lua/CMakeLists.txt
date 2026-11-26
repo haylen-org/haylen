@@ -73,9 +73,11 @@ set(HAYLEN_LUA_SOURCES
   src/3d/navigation/QueryFilterBinding.cpp
   src/3d/nodes/Nodes3DBinding.cpp
   src/3d/physics/BodyBinding.cpp
+  src/3d/physics/Cast3DBinding.cpp
   src/3d/physics/CollisionShape3DBinding.cpp
   src/3d/physics/JointBinding.cpp
   src/3d/physics/Physics3DBinding.cpp
+  src/3d/physics/World3DQueryBinding.cpp
   src/3d/physics/WorldBinding.cpp
   src/3d/spatial/MeshBvhBinding.cpp
   src/3d/spatial/Spatial3DBinding.cpp

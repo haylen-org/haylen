@@ -16,6 +16,8 @@
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Sphere.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -34,6 +36,29 @@ class Simulation {
         bool bodyPairsFull = false;
         bool contactConstraintsFull = false;
         bool temporaryMemoryFull = false;
+    };
+
+    // The filter of a query, with the bodies it ignores by their ids, which the world checked.
+    struct QueryFilter {
+        std::uint32_t mask = ~std::uint32_t{0};
+        bool sensors = false;
+        std::span<const BodyId> ignored{};
+    };
+
+    // A hit of a query in the terms of `RaycastHit3D` and `ShapeHit3D`, where a cast fills the fraction along its length and an overlap fills the depth.
+    struct Hit {
+        BodyId body = 0;
+        math::Vec3 point{};
+        math::Vec3 normal{};
+        float fraction = 0.0F;
+        float depth = 0.0F;
+        std::optional<std::uint32_t> child{};
+    };
+
+    // Which hit of a cast to return: the closest one, or any one, which stops at the first hit it finds.
+    enum class Collect : std::uint8_t {
+        Closest,
+        Any,
     };
 
     Simulation() = default;
@@ -136,6 +161,23 @@ class Simulation {
 
     // Fills `ids` with the bodies that are awake, in the storage it holds, so a world that keeps the vector allocates nothing once it grew.
     virtual void collectActiveBodies(std::vector<BodyId>& ids) const = 0;
+
+    // The box that holds every body in the simulation, which is empty without bodies, so a ray without end needs to reach no farther than it.
+    [[nodiscard]] virtual math::Box getBounds() const = 0;
+
+    // The queries of the world, whose rays, shapes, transforms, motions and areas the world checked: rays of a finite length, solid shapes of this backend, and values within `World::kMaxQueryCoordinate`. Queries never change the simulation and allocate nothing beyond the vectors they fill, which they clear first, so the threads of a batch run them side by side while nothing changes the simulation. Every list of hits comes sorted from the start of its cast.
+    [[nodiscard]] virtual std::optional<Hit> castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const = 0;
+    virtual void castRayAll(const math::Ray3D& ray, const QueryFilter& filter, std::vector<Hit>& hits) const = 0;
+    [[nodiscard]] virtual std::optional<Hit> castShape(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, Collect collect, const QueryFilter& filter) const = 0;
+    virtual void castShapeAll(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, const QueryFilter& filter, std::vector<Hit>& hits) const = 0;
+
+    // Fills `hits` with every part of a body that the shape overlaps where it stands, with the depth of each overlap.
+    virtual void collideShape(const CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const = 0;
+
+    // The queries of a point and a sphere fill `bodies` with the bodies whose shape holds the point or overlaps the sphere, each once, and the query of a box with the bodies whose bounds overlap the box, which the broad phase alone answers.
+    virtual void collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
+    virtual void collideSphere(const math::Sphere& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
+    virtual void overlapBounds(const math::Box& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
 };
 
 } // namespace haylen::physics3d

@@ -12,6 +12,7 @@
 #include "3d/physics/jolt/ContactFilter.hpp"
 #include "3d/physics/jolt/Joints.hpp"
 #include "3d/physics/jolt/Layers.hpp"
+#include "3d/physics/jolt/Queries3D.hpp"
 #include "3d/physics/jolt/StepAllocator.hpp"
 #include "3d/physics/jolt/StepJobs.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
@@ -73,6 +74,16 @@ class Simulation final : public physics3d::Simulation {
     void removeChild(BodyId id, std::size_t index) override;
     void setChildTransform(BodyId id, std::size_t index, const Body::Transform& value) override;
     void collectActiveBodies(std::vector<BodyId>& ids) const override;
+
+    [[nodiscard]] math::Box getBounds() const override;
+    [[nodiscard]] std::optional<Hit> castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const override;
+    void castRayAll(const math::Ray3D& ray, const QueryFilter& filter, std::vector<Hit>& hits) const override;
+    [[nodiscard]] std::optional<Hit> castShape(const physics3d::CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, Collect collect, const QueryFilter& filter) const override;
+    void castShapeAll(const physics3d::CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, const QueryFilter& filter, std::vector<Hit>& hits) const override;
+    void collideShape(const physics3d::CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const override;
+    void collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
+    void collideSphere(const math::Sphere& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
+    void overlapBounds(const math::Box& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
 
     [[nodiscard]] JointId addJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) override;
     void destroyJoint(JointId id) override;
@@ -160,6 +171,7 @@ class Simulation final : public physics3d::Simulation {
     std::vector<Record> records;
     ContactFilter contacts;
     Joints joints{system, contacts};
+    Queries3D queries{system, layers};
     int collisionSteps = 1;
     float subStep = 0.0F;
     int stepThreads = 0;

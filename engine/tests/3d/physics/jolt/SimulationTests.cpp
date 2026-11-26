@@ -4,18 +4,15 @@
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
-#include <Jolt/Physics/Collision/CastResult.h>
-#include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
-#include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "3d/physics/jolt/Layers.hpp"
 #include "3d/physics/jolt/Library.hpp"
-#include "3d/physics/jolt/QueryFilter.hpp"
 #include "3d/physics/jolt/Simulation.hpp"
 #include "3d/physics/jolt/StepAllocator.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
@@ -158,15 +155,13 @@ TEST_F(SimulationTest, FindsWithAQueryOnlyTheBodiesWhoseCategoryItsMaskTakes) {
     const JPH::BodyCreationSettings crate(shape.Create().Get(), JPH::RVec3(0.0F, 2.0F, 0.0F), JPH::Quat::sIdentity(), JPH::EMotionType::Static, crates);
     simulation.getSystem().GetBodyInterface().CreateAndAddBody(crate, JPH::EActivation::DontActivate);
 
-    const JPH::RRayCast ray(JPH::RVec3(0.0F, 10.0F, 0.0F), JPH::Vec3(0.0F, -20.0F, 0.0F));
-    const QueryFilter findsCrates(simulation.getLayers(), {.mask = 1U << 4});
-    const QueryFilter skipsCrates(simulation.getLayers(), {.mask = ~(1U << 4)});
-    JPH::RayCastResult hit;
-    ASSERT_TRUE(simulation.getSystem().GetNarrowPhaseQuery().CastRay(ray, hit, {}, findsCrates));
-    EXPECT_NEAR(hit.mFraction * 20.0F, 7.5F, 1.0e-3F);
-    hit = {};
-    ASSERT_TRUE(simulation.getSystem().GetNarrowPhaseQuery().CastRay(ray, hit, {}, skipsCrates));
-    EXPECT_NEAR(hit.mFraction * 20.0F, 10.0F, 1.0e-3F);
+    const math::Ray3D ray{.origin = {0.0F, 10.0F, 0.0F}, .direction = {0.0F, -1.0F, 0.0F}, .length = 20.0F};
+    const std::optional<physics3d::Simulation::Hit> crateHit = simulation.castRay(ray, physics3d::Simulation::Collect::Closest, {.mask = 1U << 4});
+    ASSERT_TRUE(crateHit);
+    EXPECT_NEAR(crateHit->fraction * 20.0F, 7.5F, 1.0e-3F);
+    const std::optional<physics3d::Simulation::Hit> groundHit = simulation.castRay(ray, physics3d::Simulation::Collect::Closest, {.mask = ~(1U << 4)});
+    ASSERT_TRUE(groundHit);
+    EXPECT_NEAR(groundHit->fraction * 20.0F, 10.0F, 1.0e-3F);
 }
 
 TEST_F(SimulationTest, AllocatesWhatAStepNeedsBeyondItsTemporaryMemoryAndRecordsIt) {

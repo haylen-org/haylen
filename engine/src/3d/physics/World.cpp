@@ -6,7 +6,10 @@
 #include <stdexcept>
 
 #include "3d/physics/JointValidator.hpp"
+#include "3d/physics/QueryJobs3D.hpp"
+#include "3d/physics/QueryValidator3D.hpp"
 #include "3d/physics/WorldSlots.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::physics3d {
@@ -14,7 +17,7 @@ namespace haylen::physics3d {
 debug::ObjectCounter& World::bodyCounter = *new debug::ObjectCounter("PhysicsBody3D", debug::ObjectCounter::Kind::Native);
 
 // The slot of the world comes last, once the backend made the simulation, so a world that fails to start holds none.
-World::World(const WorldSettings& initial, Backend& backend, core::JobSystem* jobSystem) : settings(initial), backendName(backend.getName()) {
+World::World(const WorldSettings& initial, Backend& backend, core::JobSystem* jobSystem) : settings(initial), backendName(backend.getName()), jobs(jobSystem) {
     settings.validate();
     if (settings.threads > 1 && jobSystem == nullptr) {
         throw std::invalid_argument("A 3D physics world that steps on more than one thread needs the job system of the engine.");
@@ -38,6 +41,7 @@ void World::destroy() noexcept {
         return;
     }
 
+    finishReads();
     WorldSlots::release(key);
     key = 0;
     hooks.clear();
@@ -57,7 +61,7 @@ Simulation& World::getSimulation() const {
 }
 
 Body World::addBody(const Body::Options& options) {
-    Simulation& simulated = getSimulation();
+    Simulation& simulated = changeSimulation();
     options.validate(backendName);
 
     Body::Options resolved = options;
@@ -97,6 +101,21 @@ void World::checkLive() const {
     static_cast<void>(getSimulation());
 }
 
+Simulation& World::changeSimulation() {
+    Simulation& simulated = getSimulation();
+    finishReads();
+    return simulated;
+}
+
+void World::finishReads() {
+    for (const std::shared_ptr<QueryJobs3D>& reads : pendingReads) {
+        reads->finish();
+    }
+
+    pendingReads.clear();
+}
+
+// A hook before the step may start a batch of queries, so the step finishes the reads after the hooks.
 void World::step(float deltaSeconds) {
     checkLive();
     if (!std::isfinite(deltaSeconds) || deltaSeconds < 0.0F) {
@@ -108,7 +127,7 @@ void World::step(float deltaSeconds) {
         return;
     }
 
-    const Simulation::StepReport report = simulation->step(deltaSeconds);
+    const Simulation::StepReport report = changeSimulation().step(deltaSeconds);
     lastStep = deltaSeconds;
     reportLimits(report);
     breakJoints();
@@ -149,7 +168,7 @@ void World::checkJointBodies(Joint::Type type, const Body& first, const std::opt
 }
 
 Joint World::addJoint(Joint::Type type, const Body& first, const std::optional<Body>& second, const Joint::Options& options) {
-    Simulation& simulated = getSimulation();
+    Simulation& simulated = changeSimulation();
     checkJointBodies(type, first, second, options);
     JointValidator::checkOptions(type, options);
 
@@ -163,7 +182,7 @@ Joint World::addJoint(Joint::Type type, const Body& first, const std::optional<B
 }
 
 void World::destroyJoint(Simulation::JointId id) {
-    getSimulation().destroyJoint(id);
+    changeSimulation().destroyJoint(id);
     std::erase_if(breakables, [id](const Breakable& each) { return each.id == id; });
 }
 
@@ -334,7 +353,7 @@ void World::writeTransforms(std::span<const Body> bodies, std::span<const float>
     }
 
     collectIds(bodies);
-    simulation->writeBodyTransforms(transformIds, values.first(bodies.size() * kTransformFloats));
+    changeSimulation().writeBodyTransforms(transformIds, values.first(bodies.size() * kTransformFloats));
     for (const Simulation::BodyId id : transformIds) {
         forgetMotion(id);
     }
@@ -359,7 +378,7 @@ void World::reportLimits(const Simulation::StepReport& report) {
 }
 
 void World::reconfigure(const WorldSettings& changed) {
-    Simulation& simulated = getSimulation();
+    Simulation& simulated = changeSimulation();
     changed.validate();
     simulated.configure(changed);
     settings = changed;
@@ -431,6 +450,263 @@ WorldStats World::getStats() const {
 
 std::uint64_t World::computeStateHash() const {
     return getSimulation().computeStateHash();
+}
+
+Simulation::QueryFilter World::resolveFilter(const PhysicsQueryFilter3D& filter) {
+    ignoredIds.clear();
+    for (const Body& body : filter.ignore) {
+        if (body.getWorldKey() != key || !simulation->isBodyValid(body.getId())) {
+            throw std::invalid_argument("The bodies that a 3D physics query ignores must be live bodies of its world.");
+        }
+
+        ignoredIds.push_back(body.getId());
+    }
+
+    return {.mask = filter.mask, .sensors = filter.sensors, .ignored = ignoredIds};
+}
+
+// No body lies past the bounds of every body, so a ray reaches no farther than the far side of those bounds, which also gives a ray without end a length.
+std::optional<float> World::reachOf(const math::Ray3D& ray, const math::Box& bounds) {
+    if (ray.length <= 0.0F || bounds.isEmpty()) {
+        return std::nullopt;
+    }
+
+    const float farSide = (bounds.getCenter() - ray.origin).getLength() + bounds.getHalfExtents().getLength();
+    return std::min(ray.length, farSide);
+}
+
+RaycastHit3D World::makeHit(const Simulation::Hit& hit, float castLength, float reach) {
+    const float distance = hit.fraction * reach;
+    const float fraction = std::isinf(castLength) ? 0.0F : distance / castLength;
+    return {.hit = {.point = hit.point, .normal = hit.normal, .distance = distance, .fraction = fraction}, .body = {this, key, hit.body}, .shape = hit.child};
+}
+
+std::optional<RaycastHit3D> World::castRay(const math::Ray3D& ray, Simulation::Collect collect, const PhysicsQueryFilter3D& filter) {
+    const Simulation& simulated = getSimulation();
+    QueryValidator3D::checkRay(ray);
+    const Simulation::QueryFilter resolved = resolveFilter(filter);
+    const std::optional<float> reach = reachOf(ray, simulated.getBounds());
+    if (!reach) {
+        return std::nullopt;
+    }
+
+    const std::optional<Simulation::Hit> hit = simulated.castRay({.origin = ray.origin, .direction = ray.direction, .length = *reach}, collect, resolved);
+    if (!hit) {
+        return std::nullopt;
+    }
+
+    return makeHit(*hit, ray.length, *reach);
+}
+
+std::optional<RaycastHit3D> World::raycast(const math::Ray3D& ray, const PhysicsQueryFilter3D& filter) {
+    return castRay(ray, Simulation::Collect::Closest, filter);
+}
+
+std::optional<RaycastHit3D> World::raycastAny(const math::Ray3D& ray, const PhysicsQueryFilter3D& filter) {
+    return castRay(ray, Simulation::Collect::Any, filter);
+}
+
+void World::raycastAll(const math::Ray3D& ray, std::vector<RaycastHit3D>& hits, const PhysicsQueryFilter3D& filter) {
+    const Simulation& simulated = getSimulation();
+    QueryValidator3D::checkRay(ray);
+    const Simulation::QueryFilter resolved = resolveFilter(filter);
+    hits.clear();
+    const std::optional<float> reach = reachOf(ray, simulated.getBounds());
+    if (!reach) {
+        return;
+    }
+
+    simulated.castRayAll({.origin = ray.origin, .direction = ray.direction, .length = *reach}, resolved, queryHits);
+    for (const Simulation::Hit& hit : queryHits) {
+        hits.push_back(makeHit(hit, ray.length, *reach));
+    }
+}
+
+void World::checkShapeQuery(const CollisionShape3D& shape, const Body::Transform& transform) const {
+    checkLive();
+    QueryValidator3D::checkShape(shape, backendName);
+    QueryValidator3D::checkTransform(transform);
+}
+
+std::optional<RaycastHit3D> World::castShape(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, Simulation::Collect collect, const PhysicsQueryFilter3D& filter) {
+    checkShapeQuery(shape, start);
+    QueryValidator3D::checkMotion(motion);
+    const Simulation::QueryFilter resolved = resolveFilter(filter);
+    const float length = motion.getLength();
+    if (length <= 0.0F) {
+        return std::nullopt;
+    }
+
+    const std::optional<Simulation::Hit> hit = simulation->castShape(shape, {.position = start.position, .rotation = start.rotation.getNormalized()}, motion, collect, resolved);
+    if (!hit) {
+        return std::nullopt;
+    }
+
+    return makeHit(*hit, length, length);
+}
+
+std::optional<RaycastHit3D> World::castShape(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, const PhysicsQueryFilter3D& filter) {
+    return castShape(shape, start, motion, Simulation::Collect::Closest, filter);
+}
+
+std::optional<RaycastHit3D> World::castShapeAny(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, const PhysicsQueryFilter3D& filter) {
+    return castShape(shape, start, motion, Simulation::Collect::Any, filter);
+}
+
+void World::castShapeAll(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, std::vector<RaycastHit3D>& hits, const PhysicsQueryFilter3D& filter) {
+    checkShapeQuery(shape, start);
+    QueryValidator3D::checkMotion(motion);
+    const Simulation::QueryFilter resolved = resolveFilter(filter);
+    hits.clear();
+    const float length = motion.getLength();
+    if (length <= 0.0F) {
+        return;
+    }
+
+    simulation->castShapeAll(shape, {.position = start.position, .rotation = start.rotation.getNormalized()}, motion, resolved, queryHits);
+    for (const Simulation::Hit& hit : queryHits) {
+        hits.push_back(makeHit(hit, length, length));
+    }
+}
+
+void World::collideShape(const CollisionShape3D& shape, const Body::Transform& transform, std::vector<ShapeHit3D>& hits, const PhysicsQueryFilter3D& filter) {
+    checkShapeQuery(shape, transform);
+    const Simulation::QueryFilter resolved = resolveFilter(filter);
+    simulation->collideShape(shape, {.position = transform.position, .rotation = transform.rotation.getNormalized()}, resolved, queryHits);
+    hits.clear();
+    for (const Simulation::Hit& hit : queryHits) {
+        hits.push_back({.body = {this, key, hit.body}, .point = hit.point, .normal = hit.normal, .depth = hit.depth, .shape = hit.child});
+    }
+}
+
+void World::takeBodies(std::vector<Body>& bodies) {
+    bodies.clear();
+    for (const Simulation::BodyId id : queryBodies) {
+        bodies.push_back({this, key, id});
+    }
+}
+
+void World::overlapShape(const CollisionShape3D& shape, const Body::Transform& transform, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter) {
+    checkShapeQuery(shape, transform);
+    const Simulation::QueryFilter resolved = resolveFilter(filter);
+    simulation->collideShape(shape, {.position = transform.position, .rotation = transform.rotation.getNormalized()}, resolved, queryHits);
+    queryBodies.clear();
+    for (const Simulation::Hit& hit : queryHits) {
+        queryBodies.push_back(hit.body);
+    }
+
+    std::ranges::sort(queryBodies);
+    const auto repeated = std::ranges::unique(queryBodies);
+    queryBodies.erase(repeated.begin(), repeated.end());
+    takeBodies(bodies);
+}
+
+void World::queryPoint(math::Vec3 point, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter) {
+    const Simulation& simulated = getSimulation();
+    QueryValidator3D::checkPoint("point", point);
+    simulated.collidePoint(point, resolveFilter(filter), queryBodies);
+    takeBodies(bodies);
+}
+
+// A sphere without a radius is a point, which the shape of a sphere cannot be.
+void World::querySphere(const math::Sphere& sphere, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter) {
+    const Simulation& simulated = getSimulation();
+    QueryValidator3D::checkSphere(sphere);
+    const Simulation::QueryFilter resolved = resolveFilter(filter);
+    if (sphere.radius > 0.0F) {
+        simulated.collideSphere(sphere, resolved, queryBodies);
+    } else {
+        simulated.collidePoint(sphere.center, resolved, queryBodies);
+    }
+
+    takeBodies(bodies);
+}
+
+void World::queryBox(const math::Box& box, std::vector<Body>& bodies, const PhysicsQueryFilter3D& filter) {
+    const Simulation& simulated = getSimulation();
+    QueryValidator3D::checkBox(box);
+    simulated.overlapBounds(box, resolveFilter(filter), queryBodies);
+    takeBodies(bodies);
+}
+
+math::Box World::prepareBatch(const RayBatch3D& batch) const {
+    const Simulation& simulated = getSimulation();
+    batch.requireIdle();
+    for (const math::Ray3D& ray : batch.rays) {
+        QueryValidator3D::checkRay(ray);
+    }
+
+    return simulated.getBounds();
+}
+
+void World::castBatchRays(RayBatch3D& batch, std::size_t begin, std::size_t end, const Simulation::QueryFilter& filter, const math::Box& bounds) {
+    for (std::size_t index = begin; index < end; ++index) {
+        const math::Ray3D& ray = batch.rays[index];
+        std::optional<RaycastHit3D>& result = batch.hits[index];
+        result.reset();
+        const std::optional<float> reach = reachOf(ray, bounds);
+        if (!reach) {
+            continue;
+        }
+
+        const std::optional<Simulation::Hit> hit = simulation->castRay({.origin = ray.origin, .direction = ray.direction, .length = *reach}, Simulation::Collect::Closest, filter);
+        if (hit) {
+            result = makeHit(*hit, ray.length, *reach);
+        }
+    }
+}
+
+void World::raycastBatch(RayBatch3D& batch, const PhysicsQueryFilter3D& filter) {
+    const math::Box bounds = prepareBatch(batch);
+    const Simulation::QueryFilter resolved = resolveFilter(filter);
+    if (jobs == nullptr || batch.size() <= kBatchChunk) {
+        castBatchRays(batch, 0, batch.size(), resolved, bounds);
+        return;
+    }
+
+    // clang-format off
+    jobs->parallelFor(0, batch.size(), kBatchChunk, [this, &batch, &resolved, &bounds](std::size_t begin, std::size_t end) {
+        castBatchRays(batch, begin, end, resolved, bounds);
+    });
+    // clang-format on
+}
+
+// The batch keeps its own copy of the bodies it ignores, since the filter of the call ends before the batch.
+void World::raycastBatchAsync(const std::shared_ptr<RayBatch3D>& batch, const PhysicsQueryFilter3D& filter, std::function<void()> completion) {
+    if (jobs == nullptr) {
+        throw std::logic_error("A 3D physics world casts a ray batch in the background only with the job system of the engine.");
+    }
+
+    const math::Box bounds = prepareBatch(*batch);
+    const Simulation::QueryFilter resolved = resolveFilter(filter);
+    std::erase_if(pendingReads, [](const std::shared_ptr<QueryJobs3D>& reads) { return reads->isDone(); });
+    auto ignored = std::make_shared<const std::vector<Simulation::BodyId>>(resolved.ignored.begin(), resolved.ignored.end());
+    batch->casting = true;
+
+    // clang-format off
+    std::function<void()> deliver = [batch, completion = std::move(completion)] {
+        batch->casting = false;
+        completion();
+    };
+    // clang-format on
+    QueryJobs3D::End end = [system = jobs, deliver] { system->postToFrame(deliver); };
+    if (batch->size() == 0) {
+        end();
+        return;
+    }
+
+    const Simulation::QueryFilter owned{.mask = resolved.mask, .sensors = resolved.sensors, .ignored = *ignored};
+    // clang-format off
+    QueryJobs3D::Chunk chunk = [this, batch, ignored, owned, bounds](std::size_t begin, std::size_t chunkEnd) {
+        castBatchRays(*batch, begin, chunkEnd, owned, bounds);
+    };
+    // clang-format on
+    auto reads = std::make_shared<QueryJobs3D>(batch->size(), kBatchChunk, std::move(chunk), std::move(end));
+    pendingReads.push_back(reads);
+    const std::size_t workers = std::min(jobs->getWorkerCount(), (batch->size() + kBatchChunk - 1) / kBatchChunk);
+    for (std::size_t worker = 0; worker < workers; ++worker) {
+        jobs->post([reads] { reads->run(); });
+    }
 }
 
 } // namespace haylen::physics3d

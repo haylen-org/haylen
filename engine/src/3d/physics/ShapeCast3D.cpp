@@ -1,0 +1,110 @@
+#include "haylen/3d/physics/ShapeCast3D.hpp"
+
+#include <stdexcept>
+#include <utility>
+
+#include "3d/physics/CastBodies3D.hpp"
+#include "3d/physics/QueryValidator3D.hpp"
+#include "haylen/3d/physics/World.hpp"
+
+namespace haylen::physics3d {
+
+ShapeCast3D::ShapeCast3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
+    if (world.isDestroyed()) {
+        throw std::logic_error("The 3D physics world was destroyed.");
+    }
+
+    checkShape(options.shape);
+    QueryValidator3D::checkTransform({.position = options.position, .rotation = options.rotation});
+    QueryValidator3D::checkMotion(options.motion);
+    options.rotation = options.rotation.getNormalized();
+    CastBodies3D::check(world, "shape cast", options.body, options.ignore);
+    CastBodies3D::collect(options.body, options.ignore, skipped);
+    hook = world.addStepHook(World::StepPhase::After, [this](float) { update(); });
+}
+
+ShapeCast3D::~ShapeCast3D() {
+    destroy();
+}
+
+void ShapeCast3D::destroy() noexcept {
+    world.removeStepHook(hook);
+    hook = 0;
+    hit.reset();
+}
+
+void ShapeCast3D::checkShape(const std::shared_ptr<const CollisionShape3D>& value) const {
+    if (value == nullptr) {
+        throw std::invalid_argument("A shape cast needs a shape.");
+    }
+
+    QueryValidator3D::checkShape(*value, world.getBackendName());
+}
+
+void ShapeCast3D::update() {
+    if (hook == 0) {
+        throw std::logic_error("The shape cast was destroyed.");
+    }
+
+    if (!options.enabled) {
+        hit.reset();
+        return;
+    }
+
+    Body::Transform start{.position = options.position, .rotation = options.rotation};
+    math::Vec3 motion = options.motion;
+    if (options.body) {
+        if (!options.body->isValid()) {
+            throw std::logic_error("The body that a shape cast moves with was destroyed. Destroy the shape cast with its body.");
+        }
+
+        const Body::Transform transform = options.body->getTransform();
+        start = {.position = transform.position + transform.rotation.rotate(options.position), .rotation = transform.rotation * options.rotation};
+        motion = transform.rotation.rotate(options.motion);
+    }
+
+    hit = world.castShape(*options.shape, start, motion, {.mask = options.mask, .sensors = options.sensors, .ignore = skipped});
+}
+
+void ShapeCast3D::setEnabled(bool value) {
+    options.enabled = value;
+    if (!value) {
+        hit.reset();
+    }
+}
+
+void ShapeCast3D::setShape(std::shared_ptr<const CollisionShape3D> value) {
+    checkShape(value);
+    options.shape = std::move(value);
+}
+
+void ShapeCast3D::setPosition(math::Vec3 value) {
+    QueryValidator3D::checkPoint("position", value);
+    options.position = value;
+}
+
+void ShapeCast3D::setRotation(const math::Quat& value) {
+    QueryValidator3D::checkTransform({.position = options.position, .rotation = value});
+    options.rotation = value.getNormalized();
+}
+
+void ShapeCast3D::setMotion(math::Vec3 value) {
+    QueryValidator3D::checkMotion(value);
+    options.motion = value;
+}
+
+void ShapeCast3D::setMask(std::uint32_t value) {
+    options.mask = value;
+}
+
+void ShapeCast3D::setSensors(bool value) {
+    options.sensors = value;
+}
+
+void ShapeCast3D::setIgnore(std::vector<Body> value) {
+    CastBodies3D::check(world, "shape cast", options.body, value);
+    options.ignore = std::move(value);
+    CastBodies3D::collect(options.body, options.ignore, skipped);
+}
+
+} // namespace haylen::physics3d

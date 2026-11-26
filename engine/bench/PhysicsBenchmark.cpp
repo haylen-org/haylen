@@ -20,6 +20,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
@@ -83,6 +84,7 @@ class PhysicsBenchmark final {
 
         measureChain3D(physics3d);
         measureSync3D(physics3d);
+        measureQueries3D(physics3d);
         measureQueries();
         measureSync();
         measureDebugDraw(engine, host, gpu);
@@ -225,6 +227,52 @@ class PhysicsBenchmark final {
 
             report(std::string("Read the transforms of 5000 3D bodies") + (blended ? ", interpolated" : ""), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kRuns, kRuns);
         }
+    }
+
+    // Rays, spheres, moving shapes and a batch on the workers meet a settled pile of 2000 crates, from the same random points.
+    static void measureQueries3D(plugins::Physics3DPlugin& physics3d) {
+        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(physics3d.getDefaultSettings());
+        static_cast<void>(addPile3D(physics3d, *world, 2000));
+        for (int step = 0; step < 300; ++step) {
+            world->step(kStep);
+        }
+
+        constexpr std::size_t kCount = 10000;
+        math::Random random(7);
+        physics3d::RayBatch3D batch;
+        batch.resize(kCount);
+        for (std::size_t index = 0; index < kCount; ++index) {
+            batch.setRay(index, {.origin = {random.range(-14.0F, 14.0F), 12.0F, random.range(-14.0F, 14.0F)}, .direction = {0.0F, -1.0F, 0.0F}, .length = 20.0F});
+        }
+
+        const std::shared_ptr<const physics3d::CollisionShape3D> probe = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Sphere{.radius = 0.3F}});
+        std::vector<physics3d::Body> bodies;
+        int hits = 0;
+        std::size_t found = 0;
+        const auto start = std::chrono::steady_clock::now();
+        for (std::size_t index = 0; index < kCount; ++index) {
+            hits += world->raycast(batch.getRay(index)) ? 1 : 0;
+        }
+
+        const auto rays = std::chrono::steady_clock::now();
+        for (std::size_t index = 0; index < kCount; ++index) {
+            world->querySphere({.center = batch.getRay(index).at(10.0F), .radius = 1.0F}, bodies);
+            found += bodies.size();
+        }
+
+        const auto spheres = std::chrono::steady_clock::now();
+        for (std::size_t index = 0; index < kCount; ++index) {
+            hits += world->castShape(*probe, {.position = batch.getRay(index).origin}, {0.0F, -20.0F, 0.0F}) ? 1 : 0;
+        }
+
+        const auto shapes = std::chrono::steady_clock::now();
+        world->raycastBatch(batch);
+        const auto end = std::chrono::steady_clock::now();
+        report("10000 3D ray casts through a pile of 2000 crates", std::chrono::duration<double, std::milli>(rays - start).count(), 1);
+        report("10000 3D sphere queries in a pile of 2000 crates", std::chrono::duration<double, std::milli>(spheres - rays).count(), 1);
+        report("10000 3D sphere casts through a pile of 2000 crates", std::chrono::duration<double, std::milli>(shapes - spheres).count(), 1);
+        report("A batch of 10000 3D rays on the workers", std::chrono::duration<double, std::milli>(end - shapes).count(), 1);
+        std::printf("%-62s %12d %8zu\n", "3D hits and bodies found", hits, found);
     }
 
     // A settled pile costs almost nothing while it sleeps, and the whole solve without sleeping.

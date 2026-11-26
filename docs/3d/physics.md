@@ -1,6 +1,6 @@
 # 🪨 3D physics
 
-This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies move, how they draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
+This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies move, how the app finds bodies with rays and shapes, how bodies draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
 
 ## Worlds
 
@@ -284,7 +284,56 @@ world:addBody({shape = coin, category = 'pickup', mask = 'player', sensor = true
 
 The group decides before the category and the mask. Bodies that share a negative group never collide, such as the parts of one ragdoll or one vehicle, while each ragdoll takes a group of its own so the ragdolls still hit each other. Bodies that share a positive group always collide, even when their masks leave each other out.
 
-The world keeps bodies that never move, bodies that move and sensors apart, so bodies that never move never test each other, and a sensor never tests another sensor. A query of the world, such as a ray, finds only the bodies whose category shares a bit with the mask of the query.
+The world keeps bodies that never move, bodies that move and sensors apart, so bodies that never move never test each other, and a sensor never tests another sensor. A [query](#finding-bodies) of the world, such as a ray, finds only the bodies whose category shares a bit with the mask of the query.
+
+## Finding bodies
+
+Besides moving bodies, a world tells the app what lies where. A query reads the world and changes nothing, so a game asks as many as it needs between steps. The [reference](../lua-api/physics3d.md#queries) lists every query with its options.
+
+| You want to | Use |
+| --- | --- |
+| Find what a line hits first, such as what the pointer touches or where a bullet lands | `world:raycast` |
+| Know whether anything blocks a line, such as the sight of a guard | `world:raycastAny`, which stops at the first hit |
+| Find every surface along a line, such as the walls that a laser passes | `world:raycastAll` |
+| Move a shape along a path and find its first hit, such as feet that look for ground or a box that slides | `world:castShape`, `castShapeAny` and `castShapeAll` |
+| Find what a shape overlaps where it stands, and how to push it out | `world:collideShape` and `world:overlapShape` |
+| Find the bodies at a point, in a blast or near a box | `world:queryPoint`, `world:querySphere` and `world:queryBox` |
+| Cast thousands of rays in a frame, such as the sensors of many agents | `world:raycastBatch` with a `RayBatch3D`, or `world:raycastBatchAsync` in the background |
+| Keep a ray or a shape that checks after every step, such as the ground under a character | `world:addRaycast` and `world:addShapeCast` |
+
+Rays are `Ray3D` values of [`haylen.math`](../lua-api/math.md), so the ray under the pointer comes from `m.ray3dFromView` and a line between two points from `m.ray3dBetween`. A hit tells the body, the point, the normal of the surface, the distance and, on a compound, which part it hit, so a game knows a headshot from a hit on the arm.
+
+```lua
+local hit = world:raycast(m.ray3dBetween(gun, target), {mask = {'walls', 'enemies'}, ignore = player})
+if hit and hit.body.data.enemy then
+    hit.body.data.enemy:damage(10)
+end
+```
+
+A query finds the bodies whose category shares a bit with its mask, skips sensors unless it asks for them and never finds the bodies it ignores, such as the character that casts it.
+
+### Rays and shapes that check every step
+
+A character asks every step whether it stands on the ground, and a turret whether it sees its target. A `Raycast3D` or a `ShapeCast3D` does that in C++ after every step of its world, so the app reads the last hit as a property and makes no call of Lua for each step. A cast can move with a body, in the space of that body, and then never hits the body it moves with.
+
+The world owns its bodies and joints, so `World::addBody` and `World::addJoint` add them in C++ as `world:addBody` and `world:addJoint` do in Lua, while a helper that acts on the world every step, such as a `Raycast3D`, belongs to the code that made it, so C++ makes it with its world, as in `physics3d::Raycast3D cast(world, options)`, and ends it with `destroy` or its destructor, and Lua makes it with a method of the world, such as `world:addRaycast`, and ends it with `destroy` or once the garbage collector frees it.
+
+```lua
+local feet = world:addShapeCast({body = hero, shape = physics3d.newSphere(0.25), position = {0, -0.7, 0}, motion = {0, -0.15, 0}})
+
+function scene:fixedUpdate(seconds)
+    self.world:step(seconds)
+    self.grounded = feet.hit ~= nil and feet.hit.normal.y > 0.7
+end
+```
+
+### Many rays at once
+
+A `RayBatch3D` holds thousands of rays, which `world:raycastBatch` casts on the workers of the job system, and its float buffers move every ray and every hit in one call. The function `world:raycastBatchAsync` casts the batch while the frames go on and resolves a promise once it ends. A change to the world, such as the next step, first finishes the casts of the batch, so a batch never sees the world in the middle of a change.
+
+### What a query costs
+
+A query allocates nothing once the lists it fills have grown, and a ray without end reaches only as far as the bodies of the world. A query of a box asks the broad phase alone, so it costs the least, while a sphere and a shape test the real shapes of the bodies they meet. Every point of a query lies within a thousand kilometers of the origin, far past any world that the single precision of the simulation keeps steady, and a value past it raises a sentence instead of reaching the simulation.
 
 ## Smooth drawing between fixed steps
 

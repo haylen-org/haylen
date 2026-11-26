@@ -262,22 +262,33 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/Backend.cpp
   src/3d/physics/BackendRegistry.cpp
   src/3d/physics/Body.cpp
+  src/3d/physics/CastBodies3D.cpp
   src/3d/physics/CollisionCategories.cpp
   src/3d/physics/CollisionShape3D.cpp
   src/3d/physics/Joint.cpp
   src/3d/physics/JointValidator.cpp
+  src/3d/physics/QueryJobs3D.cpp
+  src/3d/physics/QueryValidator3D.cpp
+  src/3d/physics/RayBatch3D.cpp
+  src/3d/physics/Raycast3D.cpp
+  src/3d/physics/ShapeCast3D.cpp
   src/3d/physics/World.cpp
   src/3d/physics/WorldSettings.cpp
   src/3d/physics/WorldSlots.cpp
   src/3d/physics/jolt/Backend.cpp
   src/3d/physics/jolt/CollisionShape3D.cpp
   src/3d/physics/jolt/ContactFilter.cpp
+  src/3d/physics/jolt/IgnoredBodies3D.cpp
   src/3d/physics/jolt/Joints.cpp
   src/3d/physics/jolt/Layers.cpp
   src/3d/physics/jolt/Library.cpp
   src/3d/physics/jolt/Materials.cpp
+  src/3d/physics/jolt/Queries3D.cpp
   src/3d/physics/jolt/QueryFilter.cpp
+  src/3d/physics/jolt/RayListCollector3D.cpp
   src/3d/physics/jolt/ShapeBuilder.cpp
+  src/3d/physics/jolt/ShapeCastListCollector3D.cpp
+  src/3d/physics/jolt/ShapeListCollector3D.cpp
   src/3d/physics/jolt/Simulation.cpp
   src/3d/physics/jolt/StateHasher.cpp
   src/3d/physics/jolt/StepAllocator.cpp

@@ -22,6 +22,7 @@ class Fuzzers:
         "haylen-gltf-fuzzer",
         "haylen-bitmap-font-fuzzer",
         "haylen-physics-shape-fuzzer",
+        "haylen-physics-query-fuzzer",
     )
     # The folders of test files of the repository that seed the corpus of a fuzzer, which libFuzzer reads without writing to them.
     SEEDS: ClassVar[dict[str, tuple[str, ...]]] = {"haylen-gltf-fuzzer": ("engine", "tests", "data", "gltf", "content")}
