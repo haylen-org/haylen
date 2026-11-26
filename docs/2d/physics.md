@@ -347,7 +347,7 @@ Besides events, the app can ask the world what lies somewhere. These questions n
 | Move a circle, a box, a capsule or a polygon along a path and find its first hit | `world:castCircle`, `world:castBox`, `world:castCapsule` and `world:castPolygon` |
 | Bounce a laser between mirrors, or spread a cone of vision | `world:bounceRay` and `world:rayFan` |
 | Check whether a guard sees the player | `world:lineOfSight` |
-| Cast thousands of rays at once, such as the sensors of many agents | [`world:raycastBatch`](../lua-api/physics2d.md#worldraycastbatchbatch-filter) with a `RayBatch` |
+| Cast thousands of rays at once, such as the sensors of many agents | [`world:raycastBatch`](../lua-api/physics2d.md#worldraycastbatchbatch-filter) with a `RayBatch2D` |
 | Draw the aim of a throw that matches the real flight | [`world:predictPath`](../lua-api/physics2d.md#worldpredictpathx-y-vx-vy-options) |
 | See the rays while you tune them | `world.debugRays` and `world:debugDrawRays` |
 

@@ -1690,7 +1690,7 @@ print(world:lineOfSight(0, 0, 200, 0, {mask = kWalls}), world:lineOfSight(0, 100
 
 ### world:raycastBatch(batch, filter)
 
-Casts every ray of a [`RayBatch`](#raybatch) and stores the closest hit of each ray in the batch. The rays spread over the workers of the job system of the engine. Thousands of rays per frame, such as the sensors of many agents or the lines of a lidar effect, cost a fraction of separate `world:raycast` calls. Once the batch has grown, it reuses its buffers.
+Casts every ray of a [`RayBatch2D`](#raybatch2d) and stores the closest hit of each ray in the batch. The rays spread over the workers of the job system of the engine. Thousands of rays per frame, such as the sensors of many agents or the lines of a lidar effect, cost a fraction of separate `world:raycast` calls. Once the batch has grown, it reuses its buffers.
 
 The filter takes `category`, `mask` and `group`. An `accept` function raises `Ray batches take no "accept" function, because their rays run on worker threads.`. The batch keeps the world alive for `batch:shape` and `batch:body`.
 
@@ -1773,7 +1773,7 @@ scene.push({
 
 ### physics2d.newRayBatch(count)
 
-Creates a [`RayBatch`](#raybatch) of `count` rays, 0 by default. Each ray has zero length until `batch:setRay` sets it. A batch holds up to 1048576 rays, and a larger count raises `A ray batch holds at most 1048576 rays.`.
+Creates a [`RayBatch2D`](#raybatch2d) of `count` rays, 0 by default. Each ray has zero length until `batch:setRay` sets it. A batch holds up to 1048576 rays, and a larger count raises `A ray batch holds at most 1048576 rays.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1832,9 +1832,9 @@ scene.push({
 })
 ```
 
-## RayBatch
+## RayBatch2D
 
-A `RayBatch`, named `haylen.RayBatch` in messages, holds rays that [`world:raycastBatch()`](#worldraycastbatchbatch-filter) casts together, with a result slot for each ray. The function `physics2d.newRayBatch` makes one. Rays count from 1. An index outside the batch raises a bad argument error with `the ray index is outside the batch`. The batch keeps its buffers, so casting the same number of rays again reuses them, and reading the results creates no tables.
+A `RayBatch2D`, named `haylen.RayBatch2D` in messages, holds rays that [`world:raycastBatch()`](#worldraycastbatchbatch-filter) casts together, with a result slot for each ray. The function `physics2d.newRayBatch` makes one. Rays count from 1. An index outside the batch raises a bad argument error with `the ray index is outside the batch`. The batch keeps its buffers, so casting the same number of rays again reuses them, and reading the results creates no tables.
 
 ### batch:setRay(index, x1, y1, x2, y2)
 
@@ -1922,7 +1922,7 @@ world:raycastBatch(batch)
 print(batch:body(1) == rock) -- true
 ```
 
-### RayBatch properties
+### RayBatch2D properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
