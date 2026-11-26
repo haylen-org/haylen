@@ -1,0 +1,46 @@
+#pragma once
+
+#include <Jolt/Jolt.h>
+
+#include <Jolt/Physics/Character/CharacterVirtual.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+
+#include <memory>
+
+#include "3d/physics/jolt/Layers.hpp"
+#include "3d/physics/jolt/StepAllocator.hpp"
+#include "haylen/3d/physics/CharacterMotion3D.hpp"
+
+namespace haylen::physics3d::jolt {
+
+// The motion of a character by a virtual character of Jolt, which moves by the collision of its shape between the steps, in the temporary memory of the world, and joins the characters that block each other.
+class VirtualCharacter3D final : public CharacterMotion3D {
+  public:
+    VirtualCharacter3D(JPH::PhysicsSystem& physics, const Layers& bodyLayers, StepAllocator& memory, JPH::CharacterVsCharacterCollisionSimple& others, const Character3D::Options& options);
+    ~VirtualCharacter3D() override;
+
+    [[nodiscard]] math::Vec3 move(math::Vec3 velocity, math::Vec3 gravity, float deltaSeconds) override;
+    void refreshGround() override;
+    [[nodiscard]] Body::Transform getTransform() const override;
+    void setTransform(const Body::Transform& value) override;
+    [[nodiscard]] Ground getGround() const override;
+    [[nodiscard]] bool setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
+    void configure(const Character3D::Options& value) override;
+
+  private:
+    // Finds the contacts of the character again where it stands now, after a teleport.
+    void refreshContacts();
+
+    JPH::PhysicsSystem& system;
+    const Layers& layers;
+    StepAllocator& allocator;
+    JPH::CharacterVsCharacterCollisionSimple& characters;
+    std::shared_ptr<const physics3d::CollisionShape3D> shape;
+    JPH::Ref<JPH::CharacterVirtual> character;
+    std::uint32_t mask = ~std::uint32_t{0};
+    float stepHeight = 0.4F;
+    float floorDistance = 0.5F;
+    float padding = 0.02F;
+};
+
+} // namespace haylen::physics3d::jolt

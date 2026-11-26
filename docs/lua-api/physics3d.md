@@ -701,6 +701,98 @@ hand:destroy()
 | `strength`, `hertz`, `dampingRatio` and `mask` | | read and write | The options of the same names. |
 | `valid` | boolean | read | Whether the grabber and its world live. |
 
+## Character3D
+
+A `Character3D`, named `haylen.Character3D` in messages, is a character that its world moves by its velocity before every step, in C++, through the collision of its shape instead of the solver. It stands still on slopes it can climb and walks up them at the full speed of its sideways velocity, slides down steeper ones, steps up stairs, sticks to the floor as it walks down, rides moving platforms with their velocity and pushes the bodies it walks into with its strength, and characters of one world block each other. A character is no body of the world, so queries never find it. The [guide](../3d/physics.md#characters) explains how to move one. Every member but `valid` and `destroy` raises `The 3D character was destroyed.` once it is gone, and `The 3D physics world of the character was destroyed.` once its world is gone.
+
+### world:addCharacter(options)
+
+Makes a character of the world. The table `options` needs `shape`, and an unknown key raises `Unknown option "<key>".`. Without a shape it raises `A 3D character needs the option "shape", such as "physics3d.newCapsule(1.8, 0.3)".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | CollisionShape3D | required | The shape, which needs a volume. A compound that lifts a capsule by half its height puts the feet of the character at its position. |
+| `position`, `rotation` | Vec3, Quat | the origin, no turn | Where the character starts. |
+| `up` | Vec3 | `{0, 1, 0}` | The up direction, a unit vector. |
+| `maxSlopeAngle` | number | 50 degrees in radians | The steepest slope the character walks up. |
+| `stepHeight` | number | `0.4` | How high a stair the character steps onto, in meters, 0 for none. |
+| `floorDistance` | number | `0.5` | How far down the character sticks to the floor as it walks down slopes and stairs, 0 for none. |
+| `mass`, `strength` | number | `70`, `100` | The mass in kilograms and the force in newtons with which the character pushes bodies. |
+| `padding` | number | `0.02` | How far the character keeps from the geometry, which stays as the character was made. |
+| `recoverySpeed` | number | `1` | The share of an overlap that a step resolves, from 0 to 1. |
+| `predictiveDistance` | number | `0.1` | How far outside its shape the character looks for contacts, which stays as the character was made. |
+| `gravity` | boolean | `true` | Whether the gravity of the world pulls the character while nothing holds it. |
+| `mask` | string, integer or list | every category | The categories of the bodies the character collides with. |
+| `enabled` | boolean | `true` | Whether the character moves in the steps. |
+
+- An up direction of another length raises `The "up" direction of a 3D character must be a vector of length one.`.
+- A slope past a quarter turn raises `The "maxSlopeAngle" of a 3D character must be an angle from 0 to a quarter turn, in radians.`.
+- A shape without a volume raises `A 3D character needs a shape with a volume, and a <kind> has none. Give it a capsule or a compound of convex shapes.`.
+
+```lua
+local standing = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
+local hero = world:addCharacter({shape = standing, position = {0, 0, 0}, mask = {'ground', 'props'}})
+
+function scene:fixedUpdate(seconds)
+    local move = input.vector('move') * 4
+    local velocity = hero.velocity
+    hero.velocity = {move.x, velocity.y, move.y}
+    if hero.onGround and input.pressed('jump') then
+        hero.velocity = {move.x, 5, move.y}
+    end
+    self.world:step(seconds)
+end
+```
+
+### character:setShape(shape)
+
+Switches to another shape unless the new shape overlaps the geometry around the character, and returns whether it switched, so a character that crouched under a low ceiling stays crouched until it walks out from under it.
+
+```lua
+if input.released('crouch') and not hero:setShape(standing) then
+    hint:show('No room to stand up.')
+end
+```
+
+### character:ground()
+
+Returns where the character stands, `{state, position, normal, velocity, body}`: the state `'onGround'`, `'onSteepGround'`, `'notSupported'` or `'inAir'`, the point it touches, the normal of the ground, the velocity of the ground at that point and the body it stands on, or `nil`.
+
+```lua
+local ground = hero:ground()
+if ground.state == 'onSteepGround' then
+    hero.velocity = hero.velocity + ground.normal * 2
+end
+```
+
+### character:update(seconds)
+
+Moves the character now, as the step does, which suits a character that a step hook moves twice.
+
+```lua
+hero:update(1 / 120)
+```
+
+### character:destroy()
+
+Stops the character at once. Destroying a destroyed character does nothing.
+
+```lua
+hero:destroy()
+```
+
+### Character3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `velocity` | Vec3 | read and write | The velocity of the character itself, without that of the ground it rides. The character adds gravity to it while nothing holds it, and a move keeps the share of it that the geometry let through. |
+| `position`, `rotation` | Vec3, Quat | read and write | Where the character stands. Writing teleports it. |
+| `onGround` | boolean | read | Whether the character stands on ground it can climb. |
+| `shape` | CollisionShape3D | read | The shape, which `setShape` changes. |
+| `up`, `maxSlopeAngle`, `stepHeight`, `floorDistance`, `mass`, `strength`, `recoverySpeed`, `gravity`, `mask` and `enabled` | | read and write | The options of the same names. |
+| `padding`, `predictiveDistance` | number | read | The options of the same names. |
+| `valid` | boolean | read | Whether the character and its world live. |
+
 ## Body3D
 
 A `Body3D`, named `haylen.Body3D` in messages, is an object of a world that collides with its shape. The method [`world:addBody`](#worldaddbodyoptions) makes one. Every member but `valid` and `destroy` raises `The 3D physics body was destroyed.` once the body is gone, and `The 3D physics world of the body was destroyed.` once its world is gone. Two values of the same body compare equal with `==`. The [guide](../3d/physics.md#bodies) explains the types of bodies and how they move.

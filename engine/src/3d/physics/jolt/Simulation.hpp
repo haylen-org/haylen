@@ -2,6 +2,7 @@
 
 #include <Jolt/Jolt.h>
 
+#include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/Collision/Shape/MutableCompoundShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
@@ -81,6 +82,7 @@ class Simulation final : public physics3d::Simulation {
     void removeChild(BodyId id, std::size_t index) override;
     void setChildTransform(BodyId id, std::size_t index, const Body::Transform& value) override;
     void collectActiveBodies(std::vector<BodyId>& ids) const override;
+    [[nodiscard]] std::unique_ptr<CharacterMotion3D> createCharacter(const Character3D::Options& options) override;
 
     [[nodiscard]] math::Box getBounds() const override;
     [[nodiscard]] std::optional<Hit> castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const override;
@@ -181,6 +183,9 @@ class Simulation final : public physics3d::Simulation {
     ContactRecorder3D recorder;
     Joints joints{system, contacts};
     Queries3D queries{system, layers};
+
+    // The characters of the world, which block each other.
+    JPH::CharacterVsCharacterCollisionSimple characters;
     int collisionSteps = 1;
     float subStep = 0.0F;
     int stepThreads = 0;

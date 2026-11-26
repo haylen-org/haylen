@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/CharacterMotion3D.hpp"
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/ContactEvent3D.hpp"
@@ -211,6 +213,9 @@ class Simulation {
     virtual void setTargetAngularVelocity(JointId id, math::Vec3 value) = 0;
     [[nodiscard]] virtual Joint::AxisSettings getJointAxis(JointId id, Joint::Axis axis) const = 0;
     virtual void setJointAxis(JointId id, Joint::Axis axis, const Joint::AxisSettings& value) = 0;
+
+    // Makes the motion of a character of options that the character checked, which collides with the bodies whose category its mask takes and with the other characters of the simulation.
+    [[nodiscard]] virtual std::unique_ptr<CharacterMotion3D> createCharacter(const Character3D::Options& options) = 0;
 
     // Fills `ids` with the bodies that are awake, in the storage it holds, so a world that keeps the vector allocates nothing once it grew.
     virtual void collectActiveBodies(std::vector<BodyId>& ids) const = 0;

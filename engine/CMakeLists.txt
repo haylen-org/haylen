@@ -263,6 +263,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/BackendRegistry.cpp
   src/3d/physics/Body.cpp
   src/3d/physics/CastBodies3D.cpp
+  src/3d/physics/Character3D.cpp
   src/3d/physics/CollisionCategories.cpp
   src/3d/physics/CollisionShape3D.cpp
   src/3d/physics/ContactListener3D.cpp
@@ -300,6 +301,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/jolt/StateHasher.cpp
   src/3d/physics/jolt/StepAllocator.cpp
   src/3d/physics/jolt/StepJobs.cpp
+  src/3d/physics/jolt/VirtualCharacter3D.cpp
   src/3d/spatial/AabbTree.cpp
   src/3d/spatial/Bvh.cpp
   src/3d/spatial/BvhNodes.cpp

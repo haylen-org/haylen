@@ -69,6 +69,7 @@ set(HAYLEN_TEST_SOURCES
   3d/nodes/NodeTree3DTests.cpp
   3d/physics/BackendRegistryTests.cpp
   3d/physics/BodyTests.cpp
+  3d/physics/CharacterTests.cpp
   3d/physics/CollisionFilterTests.cpp
   3d/physics/CollisionShape3DTests.cpp
   3d/physics/ContactTests.cpp

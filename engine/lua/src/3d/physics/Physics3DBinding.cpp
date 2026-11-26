@@ -6,6 +6,7 @@
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Cast3DBinding.hpp"
+#include "3d/physics/Character3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/ForceField3DBinding.hpp"
 #include "3d/physics/Grabber3DBinding.hpp"
@@ -119,6 +120,7 @@ void Physics3DBinding::install(lua_State* L) {
     Cast3DBinding::install(L);
     ForceField3DBinding::install(L);
     Grabber3DBinding::install(L);
+    Character3DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics3d", &open);
 }
 

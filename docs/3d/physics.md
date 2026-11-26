@@ -1,6 +1,6 @@
 # 🪨 3D physics
 
-This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies move, what a world reports about contacts, sensors and sleep, how the app finds bodies with rays and shapes, how bodies draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
+This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies and characters move, what a world reports about contacts, sensors and sleep, how the app finds bodies with rays and shapes, how bodies draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
 
 ## Worlds
 
@@ -286,6 +286,19 @@ The group decides before the category and the mask. Bodies that share a negative
 
 The world keeps bodies that never move, bodies that move and sensors apart, so bodies that never move never test each other, and a sensor never tests another sensor. A [query](#finding-bodies) of the world, such as a ray, finds only the bodies whose category shares a bit with the mask of the query.
 
+## Characters
+
+A character that a player controls moves differently from a crate. It should stand still on a slope, step onto a stair, stick to the floor running down a hill, ride a lift and stop at a wall without bouncing. A `Character3D` does all of that. Its world moves it before every step by its velocity, in C++, through the collision of its shape, and the bodies feel it only as it pushes them with its strength. The [reference](../lua-api/physics3d.md#character3d) lists its options.
+
+```lua
+local standing = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
+local hero = world:addCharacter({shape = standing, stepHeight = 0.35})
+```
+
+The velocity of a character is its own, such as the run of the player, and the character adds the velocity of the ground it stands on, so it rides a moving platform without the app doing anything. While nothing holds it, gravity pulls it, and once it lands its fall stops. A jump sets an upward velocity while it stands on the ground.
+
+The character stands still on slopes up to `maxSlopeAngle` and walks up them at full speed, so the sideways part of its velocity is how fast it walks along the ground, uphill and downhill alike. A slope steeper than `maxSlopeAngle` holds the character as a wall does, and it slides down such a slope while nothing else holds it. The method `character:ground()` tells that it stands on steep ground, with the normal of that ground. A stair up to `stepHeight` is a step it walks onto. The round bottom of a capsule reaches a little higher, since an edge just above the step meets the round bottom at a slope the character can climb, so a capsule mounts edges up to `stepHeight + radius * (1 - cos(maxSlopeAngle))`, about 0.51 meters for the default step and slope and a radius of 0.3, and a taller edge blocks it. A shape whose capsule a compound lifts by half its height puts the feet of the character at its position, so the position is where it stands. Crouching is a switch to a shorter shape, and standing up again switches back only where the taller shape fits, so a low ceiling keeps the character crouched.
+
 ## Contacts and events
 
 A world tells the app what happened in a step through the events that `world:on` connects to, such as `contactBegin` when two bodies start touching or `sensorBegin` when a body enters a trigger zone. A listener ends with its owner, so the listeners of a scene end when it unloads. The [reference](../lua-api/physics3d.md#contacts-and-events) lists every event and the tables its listeners receive.
@@ -414,6 +427,7 @@ The engine builds common objects on the step hooks of a world. Each helper runs 
 | [`world:addForceField`](../lua-api/physics3d.md#worldaddforcefieldoptions) | An area that pulls toward a point, like a small planet, pushes one way or replaces gravity, swirls, blows wind, slows the bodies inside it or floats them as water. |
 | [`world:explode`](../lua-api/physics3d.md#worldexplodeoptions) | A blast that pushes bodies away from a point, which bodies behind others can be spared from. |
 | [`world:addGrabber`](../lua-api/physics3d.md#worldaddgrabberoptions) | A hand that drags a body with a mouse, a finger or a controller. |
+| [`world:addCharacter`](../lua-api/physics3d.md#worldaddcharacteroptions) | A character that walks on slopes and stairs, rides platforms and pushes bodies, as [Characters](#characters) explains. |
 | [`world:addRaycast`](../lua-api/physics3d.md#worldaddraycastoptions) and `world:addShapeCast` | A ray or a shape that checks after every step, such as the ground under a character. |
 
 ### Gravity, water and wind

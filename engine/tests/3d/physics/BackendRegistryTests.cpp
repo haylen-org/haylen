@@ -174,6 +174,9 @@ class BackendRegistryTest : public ::testing::Test {
                 return {};
             }
             void setContactHandler(ContactHandler*) override {}
+            [[nodiscard]] std::unique_ptr<CharacterMotion3D> createCharacter(const Character3D::Options&) override {
+                throw std::logic_error(kNoBodies);
+            }
             bool applyBuoyancy(BodyId, const Body::Water&, math::Vec3, float, bool) override {
                 throw std::logic_error(kNoBodies);
             }

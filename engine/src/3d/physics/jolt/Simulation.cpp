@@ -15,6 +15,7 @@
 #include "3d/physics/jolt/Converter.hpp"
 #include "3d/physics/jolt/Materials.hpp"
 #include "3d/physics/jolt/StateHasher.hpp"
+#include "3d/physics/jolt/VirtualCharacter3D.hpp"
 
 namespace haylen::physics3d::jolt {
 
@@ -712,6 +713,10 @@ void Simulation::collectActiveBodies(std::vector<BodyId>& ids) const {
     for (JPH::uint index = 0; index < count; ++index) {
         ids.push_back(active[index].GetIndexAndSequenceNumber());
     }
+}
+
+std::unique_ptr<CharacterMotion3D> Simulation::createCharacter(const Character3D::Options& options) {
+    return std::make_unique<VirtualCharacter3D>(system, layers, allocator, characters, options);
 }
 
 math::Box Simulation::getBounds() const {
