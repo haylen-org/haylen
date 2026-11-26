@@ -313,14 +313,14 @@ math::Vec3 Body::getVelocityAt(math::Vec3 point) const {
     return simulation.getVelocityAt(id, point);
 }
 
-void Body::applyForce(math::Vec3 force, std::optional<math::Vec3> point) {
+void Body::applyForce(math::Vec3 force, std::optional<math::Vec3> point, bool wake) {
     requireDynamic("takes forces");
     requireFinite("force", force);
     if (point) {
         requireFinite("point", *point);
     }
 
-    world->changeSimulation().pushBody(id, Push::Force, force, point);
+    world->changeSimulation().pushBody(id, Push::Force, force, point, wake);
 }
 
 void Body::applyImpulse(math::Vec3 impulse, std::optional<math::Vec3> point) {
@@ -330,19 +330,39 @@ void Body::applyImpulse(math::Vec3 impulse, std::optional<math::Vec3> point) {
         requireFinite("point", *point);
     }
 
-    world->changeSimulation().pushBody(id, Push::Impulse, impulse, point);
+    world->changeSimulation().pushBody(id, Push::Impulse, impulse, point, true);
 }
 
-void Body::applyTorque(math::Vec3 torque) {
+void Body::applyTorque(math::Vec3 torque, bool wake) {
     requireDynamic("takes torques");
     requireFinite("torque", torque);
-    world->changeSimulation().pushBody(id, Push::Torque, torque, std::nullopt);
+    world->changeSimulation().pushBody(id, Push::Torque, torque, std::nullopt, wake);
 }
 
 void Body::applyAngularImpulse(math::Vec3 impulse) {
     requireDynamic("takes angular impulses");
     requireFinite("angular impulse", impulse);
-    world->changeSimulation().pushBody(id, Push::AngularImpulse, impulse, std::nullopt);
+    world->changeSimulation().pushBody(id, Push::AngularImpulse, impulse, std::nullopt, true);
+}
+
+bool Body::applyBuoyancy(const Water& water, float seconds, bool wake) {
+    requireDynamic("floats");
+    requireFinite("surface", water.surface);
+    requireFinite("flow", water.flow);
+    if (!water.normal.isFinite() || water.normal.isZero()) {
+        throw std::invalid_argument("The normal of the surface of water must be a vector of finite numbers that is not zero.");
+    }
+
+    requireNonNegative("buoyancy", water.buoyancy);
+    requireNonNegative("linear drag in water", water.linearDrag);
+    requireNonNegative("angular drag in water", water.angularDrag);
+    if (!std::isfinite(seconds) || seconds <= 0.0F) {
+        throw std::invalid_argument("A 3D body floats for a time above zero seconds.");
+    }
+
+    World& owner = checkedWorld();
+    const Water level{.surface = water.surface, .normal = water.normal.getNormalized(), .buoyancy = water.buoyancy, .linearDrag = water.linearDrag, .angularDrag = water.angularDrag, .flow = water.flow};
+    return owner.changeSimulation().applyBuoyancy(id, level, owner.getGravity(), seconds, wake);
 }
 
 float Body::getMass() const {

@@ -31,6 +31,8 @@ class BodyBinding final {
   private:
     static constexpr std::array<std::string_view, 33> kOptionFields{"type", "shape", "position", "rotation", "linearVelocity", "angularVelocity", "motionQuality", "locks", "mass", "inertia", "centerOfMass", "linearDamping", "angularDamping", "gravityScale", "maxLinearSpeed", "maxAngularSpeed", "friction", "restitution", "frictionCombine", "restitutionCombine", "sleepEnabled", "sensor", "collideWithStatic", "enhancedInternalEdgeRemoval", "enabled", "category", "mask", "group", "contactEvents", "persistEvents", "hitEvents", "sensorEvents", "sleepEvents"};
     static constexpr std::array<std::string_view, 6> kLockFields{"x", "y", "z", "rotationX", "rotationY", "rotationZ"};
+    static constexpr std::array<std::string_view, 6> kWaterFields{"surface", "normal", "buoyancy", "linearDrag", "angularDrag", "flow"};
+    static constexpr std::array<std::string_view, 1> kPushFields{"wake"};
 
     [[nodiscard]] static std::uint32_t readBits(lua_State* L, int index, std::string_view subject, std::string_view option);
     [[nodiscard]] static haylen::physics3d::Body::MotionLocks readLocks(lua_State* L, int index);
@@ -76,10 +78,12 @@ class BodyBinding final {
     static int getChildCount(lua_State* L);
     static int setTransform(lua_State* L);
     static int moveTo(lua_State* L);
+    [[nodiscard]] static bool readWake(lua_State* L, int index);
     static int applyForce(lua_State* L);
     static int applyImpulse(lua_State* L);
     static int applyTorque(lua_State* L);
     static int applyAngularImpulse(lua_State* L);
+    static int applyBuoyancy(lua_State* L);
     static int velocityAt(lua_State* L);
     static int resetMass(lua_State* L);
     static int addChild(lua_State* L);

@@ -389,13 +389,44 @@ The method `world:readTransforms` copies the transforms of many bodies into a fl
 
 ## Step hooks
 
-C++ code acts on a world in every step through its step hooks, which run before the step, where forces apply, or after it, where the new positions are known. A hook may add and remove hooks and destroy the world. Hooks are how the helpers of the engine and of plugins, such as vehicles, buoyancy or wind, act on every body without a call of Lua for each one.
+A step hook is a function that a world calls in every step, before the world advances, where forces apply, or after it, where the new positions are known. In Lua, `world:addStepHook` adds one, which ends with its owner, such as the scene that added it. A hook of Lua runs once in each step, never once for each body, so it suits a few bodies or one call that moves many, such as `world:writeTransforms`.
+
+```lua
+world:addStepHook('before', function(seconds)
+    rocket:applyForce(rocket.rotation:rotate({0, 9000, 0}))
+end, {owner = self})
+```
+
+C++ code adds hooks with `World::addStepHook`, which also run when C++ steps the world. A hook may add and remove hooks and destroy the world. Hooks are how the helpers of the engine and of plugins act on every body of an area in every step without a call of Lua for each one.
 
 ```cpp
 const std::uint64_t wind = world.addStepHook(haylen::physics3d::World::StepPhase::Before, [&sail](float) {
     sail.applyForce({4.0F, 0.0F, 0.0F});
 });
 ```
+
+## Helpers
+
+The engine builds common objects on the step hooks of a world. Each helper runs in C++, so it costs no call of Lua for each body or each step.
+
+| Helper | What it does |
+| --- | --- |
+| [`world:addForceField`](../lua-api/physics3d.md#worldaddforcefieldoptions) | An area that pulls toward a point, like a small planet, pushes one way or replaces gravity, swirls, blows wind, slows the bodies inside it or floats them as water. |
+| [`world:explode`](../lua-api/physics3d.md#worldexplodeoptions) | A blast that pushes bodies away from a point, which bodies behind others can be spared from. |
+| [`world:addGrabber`](../lua-api/physics3d.md#worldaddgrabberoptions) | A hand that drags a body with a mouse, a finger or a controller. |
+| [`world:addRaycast`](../lua-api/physics3d.md#worldaddraycastoptions) and `world:addShapeCast` | A ray or a shape that checks after every step, such as the ground under a character. |
+
+### Gravity, water and wind
+
+A field that replaces gravity cancels the gravity of the world for the bodies inside it, so a ship on a small planet falls toward its center, and a room of other gravity pulls sideways. A field of water floats each body by the volume it has under the surface and the density of the water against the density of the body, so a crate of wood floats with half of it under the surface and a stone sinks. Wind moves its air at its own speed and drags each body toward that speed, so a light body drifts with the wind while it blows. Fields act only on bodies that are awake and never wake a body, so a pile that rests in a field of gravity falls asleep and costs nothing, and a change of the field wakes the bodies inside it.
+
+```lua
+local sea = world:addForceField({kind = 'buoyancy', position = {0, -5, 0}, size = {200, 10, 200}, linearDrag = 0.5, angularDrag = 0.05, flow = {0.5, 0, 0}})
+```
+
+### Dragging bodies
+
+A grabber pulls the point of a body it took toward its target with a soft spring, whose force stays below a multiple of the weight of the body. A heavy body therefore follows slower than a light one, and a body caught behind a wall never flies off when the target moves far away. The ray under the pointer takes the body, and the target is the point at the same distance along the ray in the next frames.
 
 ## Common problems and their solutions
 

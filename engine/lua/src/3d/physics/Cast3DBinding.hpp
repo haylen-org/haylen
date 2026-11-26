@@ -6,21 +6,21 @@
 #include <optional>
 #include <string_view>
 
-#include "3d/physics/ScriptedCast.hpp"
+#include "3d/physics/ScriptedHelper3D.hpp"
 #include "haylen/3d/physics/Raycast3D.hpp"
 #include "haylen/3d/physics/ShapeCast3D.hpp"
 #include "haylen/lua/Type.hpp"
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics3d::ScriptedCast<haylen::physics3d::Raycast3D>> {
+template <> struct Type<lua::physics3d::ScriptedHelper3D<haylen::physics3d::Raycast3D>> {
     static constexpr const char* name = "haylen.Raycast3D";
-    using Storage = lua::physics3d::ScriptedCast<haylen::physics3d::Raycast3D>;
+    using Storage = lua::physics3d::ScriptedHelper3D<haylen::physics3d::Raycast3D>;
 };
 
-template <> struct Type<lua::physics3d::ScriptedCast<haylen::physics3d::ShapeCast3D>> {
+template <> struct Type<lua::physics3d::ScriptedHelper3D<haylen::physics3d::ShapeCast3D>> {
     static constexpr const char* name = "haylen.ShapeCast3D";
-    using Storage = lua::physics3d::ScriptedCast<haylen::physics3d::ShapeCast3D>;
+    using Storage = lua::physics3d::ScriptedHelper3D<haylen::physics3d::ShapeCast3D>;
 };
 
 } // namespace haylen::lua
@@ -37,8 +37,8 @@ class Cast3DBinding final {
     static int addShapeCast(lua_State* L);
 
   private:
-    using Raycast3D = ScriptedCast<haylen::physics3d::Raycast3D>;
-    using ShapeCast3D = ScriptedCast<haylen::physics3d::ShapeCast3D>;
+    using Raycast3D = ScriptedHelper3D<haylen::physics3d::Raycast3D>;
+    using ShapeCast3D = ScriptedHelper3D<haylen::physics3d::ShapeCast3D>;
 
     static constexpr std::array<std::string_view, 5> kRayFields{"body", "origin", "direction", "length", "enabled"};
     static constexpr std::array<std::string_view, 6> kShapeFields{"body", "shape", "position", "rotation", "motion", "enabled"};

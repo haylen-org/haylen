@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -8,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/physics/Backend.hpp"
@@ -112,6 +114,12 @@ class World final {
     // Adds a listener that takes part in every contact of the world on the threads of its steps, as `ContactListener3D` describes, until it is removed or the world is destroyed. The listener must outlive its place in the world. Adding a listener twice or removing one that the world does not hold does nothing.
     void addContactListener(ContactListener3D& listener);
     void removeContactListener(ContactListener3D& listener);
+
+    // Throws `std::invalid_argument` for a time of a step that is negative or not a number.
+    static void checkStepTime(float deltaSeconds);
+
+    [[nodiscard]] static std::optional<StepPhase> stepPhaseFromName(std::string_view name) noexcept;
+    [[nodiscard]] static std::string_view stepPhaseName(StepPhase value) noexcept;
 
     // Runs the hooks before the step, advances the world, breaks the joints loaded past their limits, records the transforms of the bodies that moved when the world interpolates and runs the hooks after the step. Throws `std::invalid_argument` for a negative time or one that is not a number.
     void step(float deltaSeconds);
@@ -281,6 +289,7 @@ class World final {
     };
 
     static debug::ObjectCounter& bodyCounter;
+    static const std::array<std::pair<std::string_view, StepPhase>, 2> kStepPhaseNames;
 
     // Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] Simulation& getSimulation() const;

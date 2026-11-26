@@ -72,6 +72,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/CollisionFilterTests.cpp
   3d/physics/CollisionShape3DTests.cpp
   3d/physics/ContactTests.cpp
+  3d/physics/HelperTests.cpp
   3d/physics/JointTests.cpp
   3d/physics/QueryTests.cpp
   3d/physics/WorldTests.cpp

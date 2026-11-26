@@ -91,51 +91,51 @@ int Cast3DBinding::addShapeCast(lua_State* L) {
 }
 
 template <typename Cast, auto Field> int Cast3DBinding::getOption(lua_State* L) {
-    lua::Stack::push(L, check<Cast>(L).cast.getOptions().*Field);
+    lua::Stack::push(L, check<Cast>(L).helper.getOptions().*Field);
     return 1;
 }
 
 template <typename Cast, auto Setter, typename Value> int Cast3DBinding::setOption(lua_State* L) {
-    (check<Cast>(L).cast.*Setter)(lua::Stack::read<Value>(L, 3));
+    (check<Cast>(L).helper.*Setter)(lua::Stack::read<Value>(L, 3));
     return 0;
 }
 
 template <typename Cast> int Cast3DBinding::getHit(lua_State* L) {
     const Cast& scripted = check<Cast>(L);
     lua_getiuservalue(L, 1, 1);
-    World3DQueryBinding::pushHit(L, -1, scripted.cast.getHit());
+    World3DQueryBinding::pushHit(L, -1, scripted.helper.getHit());
     return 1;
 }
 
 // Casts again at once with `update()`, as the step does.
 template <typename Cast> int Cast3DBinding::update(lua_State* L) {
-    check<Cast>(L).cast.update();
+    check<Cast>(L).helper.update();
     return 0;
 }
 
 template <typename Cast> int Cast3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<Cast>(L, 1).cast.destroy();
+    lua::Userdata::check<Cast>(L, 1).helper.destroy();
     return 0;
 }
 
 template <typename Cast> int Cast3DBinding::isValid(lua_State* L) {
     const Cast& scripted = lua::Userdata::check<Cast>(L, 1);
-    lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.cast.isValid());
+    lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.helper.isValid());
     return 1;
 }
 
 template <typename Cast> int Cast3DBinding::getMask(lua_State* L) {
-    lua_pushinteger(L, static_cast<lua_Integer>(check<Cast>(L).cast.getOptions().mask));
+    lua_pushinteger(L, static_cast<lua_Integer>(check<Cast>(L).helper.getOptions().mask));
     return 1;
 }
 
 template <typename Cast> int Cast3DBinding::setMask(lua_State* L) {
-    check<Cast>(L).cast.setMask(BodyBinding::readCategories(L, 3, "a 3D physics query", "mask"));
+    check<Cast>(L).helper.setMask(BodyBinding::readCategories(L, 3, "a 3D physics query", "mask"));
     return 0;
 }
 
 template <typename Cast> int Cast3DBinding::getIgnore(lua_State* L) {
-    const std::vector<Body>& ignore = check<Cast>(L).cast.getOptions().ignore;
+    const std::vector<Body>& ignore = check<Cast>(L).helper.getOptions().ignore;
     lua_getiuservalue(L, 1, 1);
     const int world = lua_gettop(L);
     lua_createtable(L, static_cast<int>(ignore.size()), 0);
@@ -155,23 +155,23 @@ template <typename Cast> int Cast3DBinding::setIgnore(lua_State* L) {
     lua_setfield(L, -2, "ignore");
     World3DQueryBinding::Filter filter;
     World3DQueryBinding::readFilterFields(L, lua_gettop(L), filter);
-    scripted.cast.setIgnore(std::move(filter.ignore));
+    scripted.helper.setIgnore(std::move(filter.ignore));
     return 0;
 }
 
 // Returns the ray in the world as it stands now, a `Ray3D`.
 int Cast3DBinding::getRay(lua_State* L) {
-    lua::Stack::push(L, check<Raycast3D>(L).cast.getRay());
+    lua::Stack::push(L, check<Raycast3D>(L).helper.getRay());
     return 1;
 }
 
 int Cast3DBinding::getShape(lua_State* L) {
-    CollisionShape3DBinding::push(L, check<ShapeCast3D>(L).cast.getOptions().shape);
+    CollisionShape3DBinding::push(L, check<ShapeCast3D>(L).helper.getOptions().shape);
     return 1;
 }
 
 int Cast3DBinding::setShape(lua_State* L) {
-    check<ShapeCast3D>(L).cast.setShape(CollisionShape3DBinding::check(L, 3));
+    check<ShapeCast3D>(L).helper.setShape(CollisionShape3DBinding::check(L, 3));
     return 0;
 }
 

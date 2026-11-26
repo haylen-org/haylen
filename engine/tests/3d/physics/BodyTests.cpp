@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -400,6 +401,27 @@ TEST_F(PhysicsBody3DTest, RefusesBodiesThatTheirShapeOrOptionsDoNotSuit) {
     World small({.maxBodies = 1}, backend);
     small.addBody({.shape = ball});
     EXPECT_EQ(refusal<std::length_error>([&] { small.addBody({.shape = ball}); }), "The 3D physics world holds \"maxBodies\" bodies already. Raise \"maxBodies\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world, or destroy bodies it no longer needs.");
+}
+
+// A push that does not wake acts on an awake body without holding it awake, and leaves a sleeping body asleep.
+TEST_F(PhysicsBody3DTest, PushesWithoutWakingWhenTheForceOrTorqueSaysSo) {
+    World world({}, backend);
+    addFloor(world);
+    Body resting = world.addBody({.shape = ball, .position = {0.0F, 0.25F, 0.0F}});
+    for (int step = 0; step < 120; ++step) {
+        resting.applyForce({0.0F, -5.0F, 0.0F}, std::nullopt, false);
+        world.step(kStep);
+    }
+
+    ASSERT_FALSE(resting.isAwake());
+    resting.applyForce({50.0F, 0.0F, 0.0F}, std::nullopt, false);
+    resting.applyTorque({0.0F, 50.0F, 0.0F}, false);
+    world.step(kStep);
+    EXPECT_FALSE(resting.isAwake());
+    EXPECT_TRUE(resting.getLinearVelocity().isZero());
+
+    resting.applyTorque({0.0F, 1.0F, 0.0F});
+    EXPECT_TRUE(resting.isAwake());
 }
 
 // A pile of bodies that falls, hits the floor and topples rebuilds the trees of the broad phase in most of its steps, which reuse the memory the world reserved.

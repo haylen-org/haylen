@@ -160,8 +160,12 @@ class Simulation {
     virtual void resetMass(BodyId id) = 0;
 
     [[nodiscard]] virtual math::Vec3 getVelocityAt(BodyId id, math::Vec3 point) const = 0;
-    virtual void pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point) = 0;
+    // A push that does not wake acts only on an awake body and leaves its sleep timer running.
+    virtual void pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) = 0;
     [[nodiscard]] virtual math::Box getBodyBounds(BodyId id) const = 0;
+
+    // Floats a dynamic body that the world checked for the next step of the time, with the gravity of the world, and tells whether any of it lies under the surface.
+    virtual bool applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 gravity, float deltaSeconds, bool wake) = 0;
 
     [[nodiscard]] virtual Body::Events getBodyEvents(BodyId id) const = 0;
     virtual void setBodyEvents(BodyId id, const Body::Events& value) = 0;

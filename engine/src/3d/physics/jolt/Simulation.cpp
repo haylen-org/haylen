@@ -572,16 +572,17 @@ math::Vec3 Simulation::getVelocityAt(BodyId id, math::Vec3 point) const {
     return Converter::fromJolt(getBody(id).GetPointVelocity(Converter::toJolt(point)));
 }
 
-void Simulation::pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point) {
+void Simulation::pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) {
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
     const JPH::BodyID body(id);
     const JPH::Vec3 amount = Converter::toJolt(value);
+    const JPH::EActivation activation = wake ? JPH::EActivation::Activate : JPH::EActivation::DontActivate;
     switch (which) {
     case Body::Push::Force:
         if (point) {
-            interface.AddForce(body, amount, Converter::toJolt(*point));
+            interface.AddForce(body, amount, Converter::toJolt(*point), activation);
         } else {
-            interface.AddForce(body, amount);
+            interface.AddForce(body, amount, activation);
         }
 
         return;
@@ -594,12 +595,30 @@ void Simulation::pushBody(BodyId id, Body::Push which, math::Vec3 value, std::op
 
         return;
     case Body::Push::Torque:
-        interface.AddTorque(body, amount);
+        interface.AddTorque(body, amount, activation);
         return;
     case Body::Push::AngularImpulse:
         interface.AddAngularImpulse(body, amount);
         return;
     }
+}
+
+// The body interface of Jolt wakes a body that floats and starts its sleep timer again, so water that does not wake floats an awake body through the body itself.
+bool Simulation::applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 gravity, float deltaSeconds, bool wake) {
+    const JPH::RVec3 surface = Converter::toJolt(water.surface);
+    const JPH::Vec3 normal = Converter::toJolt(water.normal);
+    const JPH::Vec3 flow = Converter::toJolt(water.flow);
+    const JPH::Vec3 pull = Converter::toJolt(gravity);
+    if (wake) {
+        return system.GetBodyInterfaceNoLock().ApplyBuoyancyImpulse(JPH::BodyID(id), surface, normal, water.buoyancy, water.linearDrag, water.angularDrag, flow, pull, deltaSeconds);
+    }
+
+    JPH::Body& body = getBody(id);
+    if (!body.IsActive()) {
+        return false;
+    }
+
+    return body.ApplyBuoyancyImpulse(surface, normal, water.buoyancy, water.linearDrag, water.angularDrag, flow, pull, deltaSeconds);
 }
 
 math::Box Simulation::getBodyBounds(BodyId id) const {

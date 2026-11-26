@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "3d/physics/ScriptedBody.hpp"
+#include "3d/physics/ScriptedStepHooks3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
@@ -27,6 +28,11 @@ template <> struct Type<lua::physics3d::ScriptedBody> {
     using Storage = lua::physics3d::ScriptedBody;
 };
 
+template <> struct Type<lua::physics3d::ScriptedStepHooks3D> {
+    static constexpr const char* name = "haylen.StepHooks3D";
+    using Storage = lua::physics3d::ScriptedStepHooks3D;
+};
+
 template <> struct Type<const haylen::physics3d::CollisionShape3D> {
     static constexpr const char* name = "haylen.CollisionShape3D";
     using Storage = std::shared_ptr<const haylen::physics3d::CollisionShape3D>;
@@ -42,6 +48,15 @@ template <> struct EnumNames<haylen::physics3d::CollisionShape3D::Kind> {
     }
     static std::string_view name(haylen::physics3d::CollisionShape3D::Kind value) {
         return haylen::physics3d::CollisionShape3D::kindName(value);
+    }
+};
+
+template <> struct EnumNames<haylen::physics3d::World::StepPhase> {
+    static std::optional<haylen::physics3d::World::StepPhase> fromName(std::string_view name) {
+        return haylen::physics3d::World::stepPhaseFromName(name);
+    }
+    static std::string_view name(haylen::physics3d::World::StepPhase value) {
+        return haylen::physics3d::World::stepPhaseName(value);
     }
 };
 

@@ -112,6 +112,26 @@ world:on('jointBreak', function(joint, info)
 end, {owner = self})
 ```
 
+### world:addStepHook(phase, hook, options)
+
+Adds a function that `world:step` calls in every step with the time of the step, and returns its id. A hook of the phase `'before'` runs before the world advances, where forces apply, and a hook of `'after'` runs once the world advanced, before the listeners of the events of the step. A hook runs once for each step, never once for each body, so a hook that acts on many bodies at once suits Lua, and a helper that acts on every body each step, such as a [force field](#forcefield3d), runs in C++. The table `options` takes `owner`, and a hook ends with its owner, or with the default owner without one. A hook may add and remove hooks and destroy the world, and each phase runs the hooks it held when it began, except those removed since. A phase that is neither raises a bad argument error with `unknown value`.
+
+```lua
+world:addStepHook('before', function(seconds)
+    for _, balloon in ipairs(balloons) do
+        balloon:applyForce({0, balloon.mass * 12, 0})
+    end
+end, {owner = self})
+```
+
+### world:removeStepHook(id)
+
+Removes the hook of the id, which does nothing for a hook that is gone.
+
+```lua
+world:removeStepHook(lift)
+```
+
 ### world:readTransforms(bodies, buffer, first, interpolated)
 
 Copies the position and rotation of every body of the list `bodies` into the `FloatBuffer` `buffer`, seven floats for each body in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. With `interpolated` set to `true` in a world made with `interpolate`, the transforms lie between the last two steps by the interpolation of the frame clock. One call syncs thousands of models with their bodies, without a call of Lua for each body.
@@ -190,6 +210,10 @@ A value written out of its range raises the same sentence as the option, and the
 world.gravity = {0, -3.71, 0}
 world.velocitySteps = 14
 ```
+
+## StepHooks3D
+
+A `StepHooks3D`, named `haylen.StepHooks3D` in messages, holds the step hooks that [`world:addStepHook`](#worldaddstephookphase-hook-options) adds to a world. The world keeps it for itself, so an app never holds one. It has no methods or properties, and the world adds and removes its hooks.
 
 ## Queries
 
@@ -524,6 +548,159 @@ The methods `cast:update()` and `cast:destroy()` work as those of a [`Raycast3D`
 | `mask`, `sensors` and `ignore` | | read and write | The filter of the cast. |
 | `valid` | boolean | read | Whether the cast and its world live. |
 
+## ForceField3D
+
+A `ForceField3D`, named `haylen.ForceField3D` in messages, is an area of a world that acts on the awake dynamic bodies inside it before every step, in C++ without a call of Lua for each body. The function `world:addForceField` makes one. A field never wakes a body, so bodies that rest inside it fall asleep, and a change of a property wakes the bodies inside it. The field acts until it is destroyed or its world ends, and every member but `valid` and `destroy` raises `The 3D physics world of the force field was destroyed.` once its world is gone.
+
+### world:addForceField(options)
+
+Makes a force field of the world. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
+
+- A `'radial'` field pulls toward its center, like a magnet or the gravity of a small planet, and pushes away with a negative strength.
+- A `'directional'` field pushes along `direction`, like an area of other gravity or a jet of air.
+- A `'vortex'` field swirls around `direction`, counterclockwise as seen from where it points.
+- A `'wind'` field is air that moves along `direction` at the speed `strength` and drags each body toward its velocity by the share `airDrag` of the difference each second.
+- A `'buoyancy'` field is water, whose surface is the top face of its box. It floats each body by the volume it has under the surface, with the density of the water against that of the body, so a body lighter than the water floats and a heavier one sinks.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `kind` | string | `'radial'` | `'radial'`, `'directional'`, `'vortex'`, `'wind'` or `'buoyancy'`. |
+| `position` | Vec3 | `{0, 0, 0}` | The center of the area. |
+| `rotation` | Quat | no turn | How a box turns, with its direction. |
+| `radius` | number | `0` | A positive radius makes the area a sphere. |
+| `size` | Vec3 | `{0, 0, 0}` | Without a radius, the area is a box of this size. Water needs a box. |
+| `strength` | number | `0` | The acceleration in meters per second squared, the force in newtons without `acceleration`, or the speed of the air of wind in meters per second. |
+| `direction` | Vec3 | `{0, -1, 0}` | Where a directional field pushes, the axis of a vortex or where wind blows, turned by the rotation. |
+| `falloff` | string | `'none'` | How the strength fades from the center: `'none'`, `'linear'`, to zero at the radius or the corners of a box, or `'inverseSquare'`, beyond `minDistance`, like gravity. |
+| `minDistance` | number | `0` | The distance within which an inverse square fade stays at full strength, which it needs above zero. |
+| `acceleration` | boolean | `true` | Whether the strength accelerates every body the same, or pushes as a force, which moves light bodies further. |
+| `replaceGravity` | boolean | `false` | Whether the field cancels the gravity of the world for the bodies inside it, as an area of other gravity does. |
+| `linearDrag`, `angularDrag` | number | `0` | The share of their speed and of their turn that the bodies inside lose each second. In water they are the drags of the water, which suit about 0.5 and 0.01. |
+| `airDrag` | number | `1` | The share of the difference with the velocity of the air that wind takes each second. |
+| `density` | number | `1000` | The density of water in kilograms per cubic meter. |
+| `flow` | Vec3 | `{0, 0, 0}` | The velocity of water in meters per second. |
+| `mask` | string, integer or list | every category | The categories of the bodies that the field acts on. |
+| `enabled` | boolean | `true` | Whether the field acts. |
+
+A body is inside a field when its center of mass is, and water floats every body whose bounds reach its box. An area without size raises `A 3D force field needs a positive "radius" for a sphere or a positive "size" on every axis for a box.`, water with a radius raises `A 3D force field of water needs a box, whose top face is its surface. Give it a "size" instead of a "radius".`, and a direction of zero raises `A 3D force field needs a finite "strength" and "flow" and a finite "direction" that is not zero.`.
+
+```lua
+local planet = world:addForceField({kind = 'radial', radius = 40, strength = 12, replaceGravity = true})
+local pool = world:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {20, 4, 20}, linearDrag = 0.5, angularDrag = 0.05})
+```
+
+### field:destroy()
+
+Stops the field at once. Destroying a destroyed field does nothing.
+
+```lua
+pool:destroy()
+```
+
+### ForceField3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `kind`, `position`, `rotation`, `radius`, `size`, `strength`, `direction`, `falloff`, `minDistance`, `acceleration`, `replaceGravity`, `linearDrag`, `angularDrag`, `airDrag`, `density`, `flow`, `mask` and `enabled` | | read and write | The options of the same names. A value that the options refuse raises the same sentence. |
+| `bounds` | Box | read | The box that holds the area in the world. |
+| `bodyCount` | integer | read | The bodies that the last step acted on. |
+| `valid` | boolean | read | Whether the field and its world live. |
+
+## Explosions
+
+### world:explode(options)
+
+Pushes the dynamic bodies around a point away from it at once and returns a list of `{body, point, impulse}` tables, with the point of each body that the blast reached and the impulse it took, a Vec3. A ray from the center toward each body finds the point of its surface that faces the blast, so a body hit off its middle spins. The table `options` is required, and an unknown key raises `Unknown option "<key>".`. A radius that is not positive or an impulse that is not finite raises `An explosion needs a positive and finite "radius" and a finite "impulse".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `center` | Vec3 | `{0, 0, 0}` | The center of the blast. |
+| `radius` | number | `5` | The reach of the blast in meters. |
+| `impulse` | number | `100` | The impulse at the center in newton seconds. |
+| `falloff` | string | `'linear'` | How the impulse fades toward the radius: `'none'`, `'linear'` or `'quadratic'`. |
+| `occlusion` | boolean | `false` | Spares the bodies behind other bodies, as seen from the center. A body that holds the center shields every other. |
+| `mask` | string, integer or list | every category | The categories of the bodies that the blast reaches and that shield others. |
+
+```lua
+for _, hit in ipairs(world:explode({center = barrel.position, radius = 6, impulse = 400, occlusion = true})) do
+    hit.body.data.health = hit.body.data.health - hit.impulse:length()
+end
+```
+
+## Grabber3D
+
+A `Grabber3D`, named `haylen.Grabber3D` in messages, is a hand that drags a dynamic body with a mouse, a finger or a controller. The function `world:addGrabber` makes one. It holds a body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, whose force stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it holds flies off. A body that stops being dynamic or is destroyed slips out of the hand. Every member but `valid` and `destroy` raises `The 3D physics world of the grabber was destroyed.` once its world is gone.
+
+### world:addGrabber(options)
+
+Makes a grabber of the world. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`. A strength, frequency or damping ratio that is not positive raises `A 3D grabber needs a positive and finite "strength", "hertz" and "dampingRatio".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `strength` | number | `30` | The most force, as a multiple of the weight of the body under standard gravity. |
+| `hertz`, `dampingRatio` | number | `5`, `0.7` | The stiffness and the damping of the spring that pulls. A damping ratio of 1 stops without a swing. |
+| `mask` | string, integer or list | every category | The categories of the bodies that the grabber takes with a ray. |
+
+```lua
+local hand = world:addGrabber()
+
+-- The point of the view under the pointer, from -1 to 1, comes from the camera of the app.
+function scene:update()
+    local ray = m.ray3dFromView(viewProjection, pointer)
+    if input.mousePressed() then
+        hand:grab(ray)
+    elseif input.mouseReleased() then
+        hand:release()
+    end
+    if hand.holding then
+        hand:moveTo(ray:at((hand.handle - ray.origin):length()))
+    end
+end
+```
+
+### grabber:grab(ray)
+
+Takes the first body that the `Ray3D` hits when that body is dynamic, holds it by the point it hit, aims at that point and returns `true`, or returns `false`. The call `grabber:grab(body, point)` takes a body by a point instead, and a body that is not a live dynamic body of the world raises `A 3D grabber takes a live dynamic body of its world.`.
+
+```lua
+local took = hand:grab(ray)
+```
+
+### grabber:moveTo(target)
+
+Moves the point that the held body is pulled toward.
+
+```lua
+hand:moveTo({0, 2, 0})
+```
+
+### grabber:release()
+
+Lets go of the body.
+
+```lua
+hand:release()
+```
+
+### grabber:destroy()
+
+Stops the grabber at once and lets go of the body. Destroying a destroyed grabber does nothing.
+
+```lua
+hand:destroy()
+```
+
+### Grabber3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `holding` | boolean | read | Whether the grabber holds a body. |
+| `body` | Body3D or nil | read | The body it holds. |
+| `handle` | Vec3 | read | The point of the body that it pulls, in the world. |
+| `target` | Vec3 | read | The point it pulls toward. |
+| `strength`, `hertz`, `dampingRatio` and `mask` | | read and write | The options of the same names. |
+| `valid` | boolean | read | Whether the grabber and its world live. |
+
 ## Body3D
 
 A `Body3D`, named `haylen.Body3D` in messages, is an object of a world that collides with its shape. The method [`world:addBody`](#worldaddbodyoptions) makes one. Every member but `valid` and `destroy` raises `The 3D physics body was destroyed.` once the body is gone, and `The 3D physics world of the body was destroyed.` once its world is gone. Two values of the same body compare equal with `==`. The [guide](../3d/physics.md#bodies) explains the types of bodies and how they move.
@@ -576,13 +753,16 @@ world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), positio
 local crate = world:addBody({shape = physics3d.newBox({1, 1, 1}, {density = 600}), position = {0, 4, 0}, friction = 0.6})
 ```
 
-### body:applyForce(force, point)
+### body:applyForce(force, point, options)
 
 Pushes the body with a force in newtons over the next step, at the world point `point` when the call names one, which also turns the body, and at its center of mass otherwise. Only a dynamic body takes forces, and any other raises `Only a dynamic 3D body takes forces.`.
+
+The force wakes the body and starts its sleep timer again, unless the table `options` gives `wake = false`. A force that does not wake acts only while the body is awake and leaves its sleep timer running, so a body that a steady push holds at rest still falls asleep, as the bodies in a [force field](#forcefield3d) do. Pass `nil` for `point` to push at the center of mass with options. An unknown option raises `Unknown option "<key>".`.
 
 ```lua
 function scene:fixedUpdate(seconds)
     self.boat:applyForce({0, 0, -800}, self.boat.worldCenter)
+    self.magnet:applyForce({0, 20, 0}, nil, {wake = false})
     self.world:step(seconds)
 end
 ```
@@ -595,13 +775,23 @@ Changes the velocity of the body at once by an impulse in newton seconds, at the
 ball:applyImpulse({0, ball.mass * 5, 0})
 ```
 
-### body:applyTorque(torque)
+### body:applyTorque(torque, options)
 
-Turns the body with a torque in newton meters around each axis of the world over the next step.
+Turns the body with a torque in newton meters around each axis of the world over the next step. The table `options` takes `wake`, as [`body:applyForce`](#bodyapplyforceforce-point-options) does.
 
 ### body:applyAngularImpulse(impulse)
 
 Changes the spin of the body at once by an angular impulse.
+
+### body:applyBuoyancy(water, seconds, options)
+
+Floats a dynamic body in water for the next step of `seconds`, under the gravity of the world, by the volume of it under the surface, and returns whether it floated the body, which it does when any of it lies under the surface. The table `options` takes `wake`, as [`body:applyForce`](#bodyapplyforceforce-point-options) does, so water that does not wake floats the body only while it is awake and lets a body that floats in still water fall asleep. The table `water` takes `surface`, a point of the surface, `normal`, which points up out of the water, `{0, 1, 0}` by default, `buoyancy`, the density of the water over that of the body, 1 by default, so 1 floats it level and more lifts it, `linearDrag` and `angularDrag`, 0.5 and 0.01 by default, and `flow`, the velocity of the water. A [force field](#forcefield3d) of water does this for every body in it. A normal of zero raises `The normal of the surface of water must be a vector of finite numbers that is not zero.`.
+
+```lua
+world:addStepHook('before', function(seconds)
+    boat:applyBuoyancy({surface = {0, waterLevel, 0}, buoyancy = 2}, seconds)
+end)
+```
 
 ### body:setTransform(position, rotation)
 

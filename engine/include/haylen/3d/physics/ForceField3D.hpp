@@ -1,0 +1,113 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/math/Box.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::physics3d {
+
+class World;
+
+// An area of a 3D world that acts on the awake dynamic bodies inside it before every step, in C++ without a call for each body: radial fields pull toward their center, like a magnet or the gravity of a small planet, or push away with a negative strength, directional fields push one way, like an area of other gravity or a jet of air, vortex fields swirl around their axis, wind fields drag bodies toward the velocity of their air, and buoyancy fields are water that floats bodies by the volume they have under its surface. A field never wakes a body, so bodies that rest in it fall asleep, and changing the field wakes the bodies inside it. The field acts every step of its world until it is destroyed, so it must go before its world.
+class ForceField3D final {
+  public:
+    enum class Kind : std::uint8_t {
+        Radial,
+        Directional,
+        Vortex,
+        Wind,
+        Buoyancy,
+    };
+
+    // How the strength fades with the distance from the center: not at all, linearly to zero at the radius, or with the inverse square of the distance beyond `minDistance`, like gravity.
+    enum class Falloff : std::uint8_t {
+        None,
+        Linear,
+        InverseSquare,
+    };
+
+    // The area is a sphere of `radius` around the position when the radius is positive, and otherwise a box of `size` turned by the rotation. The strength is an acceleration in meters per second squared, the same for every body, or a force in newtons when `acceleration` is false, which pushes light bodies further. A body is inside when its center of mass is, except in water, which floats every body whose bounds reach it. Radial fields pull toward the center with a positive strength, directional fields push along `direction`, and vortex fields turn counterclockwise around `direction` as seen from where it points. Wind is air that moves along `direction` at the speed of `strength` and drags each body toward its velocity by the share `airDrag` of the difference each second, as an acceleration, or as a force for each kilogram per second when `acceleration` is false. A field that replaces gravity cancels the gravity of the world for the bodies inside it, as an area of other gravity does. Drags slow the bodies inside by that share of their speed each second. Water floats bodies with its `density` in kilograms per cubic meter, has its surface on the top face of its box as the rotation turns it, slows the bodies in it by its drags, which suit about 0.5 and 0.01, and flows at `flow`.
+    struct Options {
+        Kind kind = Kind::Radial;
+        math::Vec3 position{};
+        math::Quat rotation = math::Quat::identity();
+        float radius = 0.0F;
+        math::Vec3 size{};
+        float strength = 0.0F;
+        math::Vec3 direction{0.0F, -1.0F, 0.0F};
+        Falloff falloff = Falloff::None;
+        float minDistance = 0.0F;
+        bool acceleration = true;
+        bool replaceGravity = false;
+        float linearDrag = 0.0F;
+        float angularDrag = 0.0F;
+        float airDrag = 1.0F;
+        float density = 1000.0F;
+        math::Vec3 flow{};
+        std::uint32_t mask = ~std::uint32_t{0};
+        bool enabled = true;
+    };
+
+    // Throws `std::invalid_argument` with a sentence that names the option for an area without size, a direction of zero, values that are not finite, negative drags, density or minimum distance, a rotation that is not of length one, an inverse square falloff without a minimum distance and water that is not a box.
+    ForceField3D(World& owner, const Options& settings);
+    ~ForceField3D();
+
+    ForceField3D(const ForceField3D&) = delete;
+    ForceField3D& operator=(const ForceField3D&) = delete;
+
+    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
+    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
+    [[nodiscard]] static std::optional<Falloff> falloffFromName(std::string_view name) noexcept;
+    [[nodiscard]] static std::string_view falloffName(Falloff value) noexcept;
+
+    // Stops the field at once, before the object goes. Destroying a destroyed field does nothing.
+    void destroy() noexcept;
+    [[nodiscard]] bool isValid() const noexcept {
+        return hook != 0;
+    }
+
+    [[nodiscard]] const Options& getOptions() const noexcept {
+        return options;
+    }
+
+    // Changes the options, checked as the constructor checks them, and wakes the bodies inside the field before and after the change.
+    void setOptions(const Options& value);
+
+    // The box that holds the area of the field in the world.
+    [[nodiscard]] math::Box getBounds() const;
+
+    // The bodies that the last step acted on.
+    [[nodiscard]] std::size_t getBodyCount() const noexcept {
+        return bodyCount;
+    }
+
+  private:
+    static const std::array<std::pair<std::string_view, Kind>, 5> kKindNames;
+    static const std::array<std::pair<std::string_view, Falloff>, 3> kFalloffNames;
+
+    static void check(const Options& value);
+    [[nodiscard]] bool contains(math::Vec3 point) const;
+    [[nodiscard]] float fade(float distance) const;
+    [[nodiscard]] math::Vec3 getPush(const Body& body, math::Vec3 center) const;
+    void update(float deltaSeconds);
+    void actOn(Body& body, float deltaSeconds);
+    void wake();
+
+    World& world;
+    Options options;
+    std::uint64_t hook = 0;
+    std::size_t bodyCount = 0;
+
+    // The bodies near the area, which every step reuses.
+    std::vector<Body> nearby;
+};
+
+} // namespace haylen::physics3d

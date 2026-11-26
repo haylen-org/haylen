@@ -1,0 +1,83 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::physics3d {
+
+class World;
+
+// A hand that drags a dynamic body of a 3D world with a mouse, a finger or a controller. It holds the body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, whose force stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it pulls flies off. A body that stops being dynamic or is destroyed slips out of the hand. The grabber acts every step of its world until it is destroyed, so it must go before its world.
+class Grabber3D final {
+  public:
+    // The spring pulls with its frequency in hertz and its damping ratio, where 1 stops without a swing.
+    struct Options {
+        float strength = 30.0F;
+        float hertz = 5.0F;
+        float dampingRatio = 0.7F;
+        std::uint32_t mask = ~std::uint32_t{0};
+    };
+
+    // Throws `std::invalid_argument` for a strength, frequency or damping ratio that is not positive and finite.
+    Grabber3D(World& owner, const Options& settings);
+    ~Grabber3D();
+
+    Grabber3D(const Grabber3D&) = delete;
+    Grabber3D& operator=(const Grabber3D&) = delete;
+
+    // Stops the grabber at once and lets go of what it holds. Destroying a destroyed grabber does nothing.
+    void destroy() noexcept;
+    [[nodiscard]] bool isValid() const noexcept {
+        return hook != 0;
+    }
+
+    // Takes the first body that the ray hits, such as the ray under the pointer, when that body is dynamic, holds it by the point it hit and aims at that point, and tells whether it took one. Throws as `World::raycast` does for the ray.
+    bool grab(const math::Ray3D& ray);
+
+    // Takes the body by a point in the world and aims at that point. Throws `std::invalid_argument` for a body that is not a live dynamic body of the world or a point that is not finite.
+    void grab(const Body& body, math::Vec3 point);
+
+    // Moves the point that the held body is pulled toward. Throws `std::invalid_argument` for a point that is not finite.
+    void moveTo(math::Vec3 value);
+
+    void release() noexcept;
+
+    [[nodiscard]] bool isHolding() const noexcept {
+        return held.has_value();
+    }
+    [[nodiscard]] const std::optional<Body>& getBody() const noexcept {
+        return held;
+    }
+
+    // The point of the held body that the grabber pulls, in the world.
+    [[nodiscard]] math::Vec3 getHandle() const;
+    [[nodiscard]] math::Vec3 getTarget() const noexcept {
+        return target;
+    }
+
+    [[nodiscard]] const Options& getOptions() const noexcept {
+        return options;
+    }
+
+    // Throws as the constructor does.
+    void setOptions(const Options& value);
+
+  private:
+    static void check(const Options& value);
+    void update(float deltaSeconds);
+
+    World& world;
+    Options options;
+    std::uint64_t hook = 0;
+    std::optional<Body> held;
+
+    // The point that the grabber holds, in the space of the body, from its position.
+    math::Vec3 anchor{};
+    math::Vec3 target{};
+};
+
+} // namespace haylen::physics3d

@@ -143,7 +143,7 @@ class BackendRegistryTest : public ::testing::Test {
             [[nodiscard]] math::Vec3 getVelocityAt(BodyId, math::Vec3) const override {
                 throw std::logic_error(kNoBodies);
             }
-            void pushBody(BodyId, Body::Push, math::Vec3, std::optional<math::Vec3>) override {
+            void pushBody(BodyId, Body::Push, math::Vec3, std::optional<math::Vec3>, bool) override {
                 throw std::logic_error(kNoBodies);
             }
             [[nodiscard]] math::Box getBodyBounds(BodyId) const override {
@@ -174,6 +174,9 @@ class BackendRegistryTest : public ::testing::Test {
                 return {};
             }
             void setContactHandler(ContactHandler*) override {}
+            bool applyBuoyancy(BodyId, const Body::Water&, math::Vec3, float, bool) override {
+                throw std::logic_error(kNoBodies);
+            }
             [[nodiscard]] Body::Events getBodyEvents(BodyId) const override {
                 throw std::logic_error(kNoBodies);
             }

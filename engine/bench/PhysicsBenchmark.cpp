@@ -19,6 +19,7 @@
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/3d/physics/World.hpp"
@@ -85,6 +86,7 @@ class PhysicsBenchmark final {
         measureChain3D(physics3d);
         measureSync3D(physics3d);
         measureQueries3D(physics3d);
+        measureEvents3D(physics3d);
         measureQueries();
         measureSync();
         measureDebugDraw(engine, host, gpu);
@@ -273,6 +275,21 @@ class PhysicsBenchmark final {
         report("10000 3D sphere casts through a pile of 2000 crates", std::chrono::duration<double, std::milli>(shapes - spheres).count(), 1);
         report("A batch of 10000 3D rays on the workers", std::chrono::duration<double, std::milli>(end - shapes).count(), 1);
         std::printf("%-62s %12d %8zu\n", "3D hits and bodies found", hits, found);
+    }
+
+    // The pile of crates steps with the events of every contact reported, then inside a wind field that acts on every crate before each step.
+    static void measureEvents3D(plugins::Physics3DPlugin& physics3d) {
+        physics3d::WorldSettings settings = physics3d.getDefaultSettings();
+        settings.sleepEnabled = false;
+        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(settings);
+        for (const physics3d::Body& body : addPile3D(physics3d, *world, 2000)) {
+            physics3d::Body crate = body;
+            crate.setEvents({.persist = true, .hit = true});
+        }
+
+        measureSteps3D("3D pile of 2000 crates reporting every contact", *world, 120, 120);
+        const physics3d::ForceField3D wind(*world, {.kind = physics3d::ForceField3D::Kind::Wind, .size = {30.0F, 40.0F, 30.0F}, .strength = 2.0F, .direction = {1.0F, 0.0F, 0.0F}});
+        measureSteps3D("3D pile of 2000 crates in a wind field", *world, 0, 120);
     }
 
     // A settled pile costs almost nothing while it sleeps, and the whole solve without sleeping.

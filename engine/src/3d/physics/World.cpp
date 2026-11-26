@@ -15,6 +15,22 @@
 namespace haylen::physics3d {
 
 debug::ObjectCounter& World::bodyCounter = *new debug::ObjectCounter("PhysicsBody3D", debug::ObjectCounter::Kind::Native);
+const std::array<std::pair<std::string_view, World::StepPhase>, 2> World::kStepPhaseNames{{{"before", StepPhase::Before}, {"after", StepPhase::After}}};
+
+std::optional<World::StepPhase> World::stepPhaseFromName(std::string_view name) noexcept {
+    const auto found = std::ranges::find(kStepPhaseNames, name, &std::pair<std::string_view, StepPhase>::first);
+    return found != kStepPhaseNames.end() ? std::optional(found->second) : std::nullopt;
+}
+
+std::string_view World::stepPhaseName(StepPhase value) noexcept {
+    return std::ranges::find(kStepPhaseNames, value, &std::pair<std::string_view, StepPhase>::second)->first;
+}
+
+void World::checkStepTime(float deltaSeconds) {
+    if (!std::isfinite(deltaSeconds) || deltaSeconds < 0.0F) {
+        throw std::invalid_argument("A step of a 3D physics world takes a time of zero seconds or more.");
+    }
+}
 
 // The slot of the world comes last, once the backend made the simulation, so a world that fails to start holds none.
 World::World(const WorldSettings& initial, Backend& backend, core::JobSystem* jobSystem) : settings(initial), backendName(backend.getName()), jobs(jobSystem) {
@@ -127,10 +143,7 @@ void World::finishReads() {
 // A hook before the step may start a batch of queries, so the step finishes the reads after the hooks.
 void World::step(float deltaSeconds) {
     checkLive();
-    if (!std::isfinite(deltaSeconds) || deltaSeconds < 0.0F) {
-        throw std::invalid_argument("A step of a 3D physics world takes a time of zero seconds or more.");
-    }
-
+    checkStepTime(deltaSeconds);
     runHooks(StepPhase::Before, deltaSeconds);
     if (simulation == nullptr) {
         return;
