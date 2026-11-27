@@ -1,6 +1,10 @@
 #pragma once
 
+#include <cstdint>
+
 #include <volk.h>
+
+#include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -21,6 +25,9 @@ class ImageLayouts final {
 
     // The writes among the accesses of the layout, which a barrier makes available before the image leaves it.
     [[nodiscard]] static VkAccessFlags getWrites(VkImageLayout layout) noexcept;
+
+    // The layers that a barrier of an image of the type names, of a count that a barrier of a flat image, an array or a cube takes, and every slice of a volume, since a barrier reaches a volume only as a whole while a view picks one of its slices.
+    [[nodiscard]] static std::uint32_t getBarrierLayers(Device::TextureType type, std::uint32_t layers) noexcept;
 
     // A barrier that moves the part of the image out of the layout it rested in, from the layout it names, which is undefined when its contents go.
     [[nodiscard]] static VkImageMemoryBarrier makeBarrier(VkImage image, const VkImageSubresourceRange& range, VkImageLayout rest, VkImageLayout from, VkImageLayout to) noexcept;

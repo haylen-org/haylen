@@ -1694,7 +1694,7 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
         const bool shared = std::ranges::any_of(imageBarriers, [&record, mipLevel, layer](const VkImageMemoryBarrier& barrier) { return barrier.image == record.image && barrier.subresourceRange.baseMipLevel == mipLevel && barrier.subresourceRange.baseArrayLayer == layer; });
         if (!shared) {
-            const VkImageSubresourceRange range{.aspectMask = record.aspects, .baseMipLevel = mipLevel, .levelCount = 1, .baseArrayLayer = layer, .layerCount = 1};
+            const VkImageSubresourceRange range{.aspectMask = record.aspects, .baseMipLevel = mipLevel, .levelCount = 1, .baseArrayLayer = layer, .layerCount = ImageLayouts::getBarrierLayers(record.description.type, 1)};
             imageBarriers.push_back(ImageLayouts::makeBarrier(record.image, range, record.restLayout, record.restLayout, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL));
         }
     }
@@ -1734,9 +1734,10 @@ void Device::generateMipmaps(Image image) {
     const VkCommandBuffer commands = frames[frameIndex].graphics;
     const bool volume = description.type == TextureType::Volume;
     const std::uint32_t layers = volume ? 1U : static_cast<std::uint32_t>(description.layers);
+    const std::uint32_t barrierLayers = ImageLayouts::getBarrierLayers(description.type, layers);
     const auto levels = static_cast<std::uint32_t>(description.mipLevels);
-    const VkImageSubresourceRange first{.aspectMask = record.aspects, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = layers};
-    const VkImageSubresourceRange smaller{.aspectMask = record.aspects, .baseMipLevel = 1, .levelCount = levels - 1, .baseArrayLayer = 0, .layerCount = layers};
+    const VkImageSubresourceRange first{.aspectMask = record.aspects, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = barrierLayers};
+    const VkImageSubresourceRange smaller{.aspectMask = record.aspects, .baseMipLevel = 1, .levelCount = levels - 1, .baseArrayLayer = 0, .layerCount = barrierLayers};
     const std::array<VkImageMemoryBarrier, 2> toTransfer{
         ImageLayouts::makeBarrier(record.image, first, record.restLayout, record.restLayout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL),
         ImageLayouts::makeBarrier(record.image, smaller, record.restLayout, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL),
@@ -1754,12 +1755,12 @@ void Device::generateMipmaps(Image image) {
         };
         vk.vkCmdBlitImage(commands, record.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, record.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
 
-        const VkImageSubresourceRange written{.aspectMask = record.aspects, .baseMipLevel = level, .levelCount = 1, .baseArrayLayer = 0, .layerCount = layers};
+        const VkImageSubresourceRange written{.aspectMask = record.aspects, .baseMipLevel = level, .levelCount = 1, .baseArrayLayer = 0, .layerCount = barrierLayers};
         const VkImageMemoryBarrier toSource = ImageLayouts::makeBarrier(record.image, written, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
         vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &toSource);
     }
 
-    const VkImageSubresourceRange every{.aspectMask = record.aspects, .baseMipLevel = 0, .levelCount = levels, .baseArrayLayer = 0, .layerCount = layers};
+    const VkImageSubresourceRange every{.aspectMask = record.aspects, .baseMipLevel = 0, .levelCount = levels, .baseArrayLayer = 0, .layerCount = barrierLayers};
     const VkImageMemoryBarrier toRest = ImageLayouts::makeBarrier(record.image, every, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, record.restLayout);
     vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, ImageLayouts::getStages(record.restLayout), 0, 0, nullptr, 0, nullptr, 1, &toRest);
 }
@@ -1938,7 +1939,7 @@ void Device::addTransition(const ImageRecord& record, int mipLevel, int layer, b
     const VkAccessFlags resolveAccesses = resolvesDepth ? ImageLayouts::kResolveAccesses : 0U;
     pass.transitions[pass.transitionCount++] = {
         .image = record.image,
-        .range = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = volume ? 0U : static_cast<std::uint32_t>(layer), .layerCount = 1},
+        .range = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = volume ? 0U : static_cast<std::uint32_t>(layer), .layerCount = ImageLayouts::getBarrierLayers(record.description.type, 1)},
         .attachmentLayout = attachmentLayout,
         .fromLayout = keeps ? record.restLayout : VK_IMAGE_LAYOUT_UNDEFINED,
         .restLayout = record.restLayout,
@@ -2477,7 +2478,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
-    return std::make_unique<CopyReadback>(readbacks.start(ReadbackQueue::ImageSource{.image = record.image, .layout = record.restLayout, .width = width, .height = height, .format = record.description.format}));
+    return std::make_unique<CopyReadback>(readbacks.start(ReadbackQueue::ImageSource{.image = record.image, .type = record.description.type, .layout = record.restLayout, .width = width, .height = height, .format = record.description.format}));
 }
 
 // The copy goes to the queue after the frames that the device committed, so it reads what they left in the buffer.

@@ -1780,10 +1780,6 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
     const ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
     ImageRules::checkReadback(description, width, height);
-    if (description.type == TextureType::Volume) {
-        throw ContractError(ContractError::Rule::Readback);
-    }
-
     const auto rowBytes = static_cast<UINT>(ImageInfo::getRowBytes(description.format, width));
     const UINT pitch = (rowBytes + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) / D3D12_TEXTURE_DATA_PITCH_ALIGNMENT * D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
     ComPtr<ID3D12Resource> buffer = makeBufferResource(D3D12_HEAP_TYPE_READBACK, static_cast<UINT64>(pitch) * static_cast<UINT64>(height), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_FLAG_NONE, "haylen-readback");

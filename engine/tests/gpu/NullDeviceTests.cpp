@@ -683,6 +683,22 @@ TEST_F(NullDeviceTest, ReadsRegionsOfRenderTargetsOfOneSample) {
     EXPECT_FALSE(copy->poll().has_value());
 }
 
+// A read of a volume render target copies a region of its first slice by the rule of every render target, and its slices never widen the region, as on every device.
+TEST_F(NullDeviceTest, ReadsTheFirstSliceOfAVolumeRenderTarget) {
+    NullDevice device;
+    const Device::Image volume = device.makeImage({.type = Device::TextureType::Volume, .width = 4, .height = 2, .layers = 3, .kind = Device::ImageKind::RenderTarget, .label = "volume"});
+    const Device::Image slices = device.makeView({.image = volume, .type = Device::TextureType::Volume, .layers = 3});
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(volume, 5, 2); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(volume, 4, 3); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(slices, 4, 2); }), gpu::ContractError::Rule::Readback);
+
+    const std::unique_ptr<Device::Readback> copy = device.readImage(volume, 4, 2);
+    EXPECT_FALSE(copy->poll().has_value());
+    const std::optional<std::vector<std::uint8_t>> read = copy->poll();
+    ASSERT_TRUE(read.has_value());
+    EXPECT_EQ(read->size(), 4U * 2U * 4U);
+}
+
 // A cube array holds six square faces for each of its cubes within the most layers of an array, only on a device that has cube arrays, and no graphics API has depth volumes.
 TEST_F(NullDeviceTest, ChecksCubeArraysAndTheTypesOfDepthImages) {
     NullDevice device;

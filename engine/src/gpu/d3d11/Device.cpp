@@ -1399,27 +1399,40 @@ void Device::attachSurface(const Surface& target) {
     }
 }
 
+// A copy keeps the dimension of its source, so the first slice of a volume reaches a staging volume of one slice.
 std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height) {
     const ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
     ImageRules::checkReadback(description, width, height);
-    if (description.type == TextureType::Volume) {
-        throw ContractError(ContractError::Rule::Readback);
-    }
-
     openFrame();
 
-    D3D11_TEXTURE2D_DESC desc{};
-    desc.Width = static_cast<UINT>(width);
-    desc.Height = static_cast<UINT>(height);
-    desc.MipLevels = 1;
-    desc.ArraySize = 1;
-    desc.Format = Formats::getViewFormat(description.format);
-    desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_STAGING;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    ComPtr<ID3D11Texture2D> staging;
-    HResult::check(device->CreateTexture2D(&desc, nullptr, staging.GetAddressOf()), "find memory to read the pixels of a render target into");
+    ComPtr<ID3D11Resource> staging;
+    if (description.type == TextureType::Volume) {
+        D3D11_TEXTURE3D_DESC desc{};
+        desc.Width = static_cast<UINT>(width);
+        desc.Height = static_cast<UINT>(height);
+        desc.Depth = 1;
+        desc.MipLevels = 1;
+        desc.Format = Formats::getViewFormat(description.format);
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        ComPtr<ID3D11Texture3D> volume;
+        HResult::check(device->CreateTexture3D(&desc, nullptr, volume.GetAddressOf()), "find memory to read the pixels of a render target into");
+        staging = volume;
+    } else {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = static_cast<UINT>(width);
+        desc.Height = static_cast<UINT>(height);
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = Formats::getViewFormat(description.format);
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        ComPtr<ID3D11Texture2D> flat;
+        HResult::check(device->CreateTexture2D(&desc, nullptr, flat.GetAddressOf()), "find memory to read the pixels of a render target into");
+        staging = flat;
+    }
 
     const D3D11_BOX box{.left = 0, .top = 0, .front = 0, .right = static_cast<UINT>(width), .bottom = static_cast<UINT>(height), .back = 1};
     context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, record.resource.Get(), 0, &box);

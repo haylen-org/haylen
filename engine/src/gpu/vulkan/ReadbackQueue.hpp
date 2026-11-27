@@ -44,6 +44,7 @@ class ReadbackQueue final {
     // What the copy of a render target reads: the image, the layout it rests in between passes and its size and format.
     struct ImageSource {
         VkImage image = VK_NULL_HANDLE;
+        Device::TextureType type = Device::TextureType::Flat;
         VkImageLayout layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         int width = 0;
         int height = 0;

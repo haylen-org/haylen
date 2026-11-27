@@ -443,6 +443,28 @@ TEST_P(GpuTextureTest, ReadsBackEveryFormatTheDeviceRenders) {
     }
 }
 
+// A read of a volume render target copies its first slice on every device, also after passes drew into the slices behind it, which keep their own colors.
+TEST_P(GpuTextureTest, ReadsTheFirstSliceOfAVolumeRenderTarget) {
+    const std::array<math::Color, 3> slices{math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 1.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}};
+    const Device::Image volume = makeImage({.type = Device::TextureType::Volume, .width = 4, .height = 4, .layers = 3, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-volume-target"});
+    for (int slice = 0; slice < 3; ++slice) {
+        const std::array<Device::ColorAttachment, 1> colors{{{.image = volume, .layer = slice, .clear = slices[static_cast<std::size_t>(slice)]}}};
+        device().beginPass({.colors = colors});
+        device().endPass();
+    }
+
+    device().commit();
+    const Pixels first = read(volume, 4, 4);
+    for (int y = 0; y < 4; ++y) {
+        for (int x = 0; x < 4; ++x) {
+            EXPECT_TRUE(isNear(first.at(x, y), slices[0])) << "Pixel " << x << ", " << y;
+        }
+    }
+
+    const Device::Sampler sampler = makeSampler(kNearest);
+    EXPECT_TRUE(isNear(sample("volume", volume, sampler, {0.0F, 2.5F / 3.0F, 0.0F, 1.0F}).at(0, 0), slices[2]));
+}
+
 // Every color format that takes more samples than one draws with them and resolves into a target of one sample, which a draw samples back, so a count that the device reports is a count it draws with.
 TEST_P(GpuTextureTest, ResolvesEveryFormatWithTheSampleCountsTheDeviceReports) {
     const Device::Sampler sampler = makeSampler(kNearest);

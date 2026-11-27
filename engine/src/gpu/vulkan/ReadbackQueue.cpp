@@ -97,7 +97,7 @@ void ReadbackQueue::submit(const std::shared_ptr<Copy>& copy) {
 
 void ReadbackQueue::recordImage(VkCommandBuffer commands, const ImageSource& source, VkBuffer buffer) const {
     const VolkDeviceTable& vk = context.getFunctions();
-    const VkImageSubresourceRange range{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1};
+    const VkImageSubresourceRange range{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = ImageLayouts::getBarrierLayers(source.type, 1)};
     const VkImageMemoryBarrier toSource = ImageLayouts::makeBarrier(source.image, range, source.layout, source.layout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     vk.vkCmdPipelineBarrier(commands, ImageLayouts::getStages(source.layout), VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &toSource);
 

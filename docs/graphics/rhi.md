@@ -178,7 +178,7 @@ The engine never generates mip levels on the CPU in the place of the GPU. A form
 
 ## Reading pixels and bytes back
 
-`readBuffer(buffer, offset, size)` copies a range of a buffer that is a copy source, of whole words, into memory that the CPU reads, after the frame that wrote it was committed, and its `Readback` hands the bytes over as they are once the GPU finished the copy. `readImage(image, width, height)` starts copying the first mip level and layer of a render target after the frame that drew it was committed. It copies a region of the width and height from the first row and column, so a reader of a few pixels, such as picking, copies only those, and every device refuses a region without a pixel or larger than the render target. It returns a `Readback`, whose `poll` gives nothing until the GPU finished the copy, then hands over four bytes a pixel, red, green, blue and alpha, whatever the format, and gives nothing again after that. The rows start with the first row that the device stores, which `Capabilities::originTopLeft` names. No device waits for the GPU to finish a copy. The [rendering guide](rendering.md#reading-pixels-back) shows how each API copies.
+`readBuffer(buffer, offset, size)` copies a range of a buffer that is a copy source, of whole words, into memory that the CPU reads, after the frame that wrote it was committed, and its `Readback` hands the bytes over as they are once the GPU finished the copy. `readImage(image, width, height)` starts copying the first mip level and layer of a render target after the frame that drew it was committed, which is the first slice of a volume on every device. It copies a region of the width and height from the first row and column, so a reader of a few pixels, such as picking, copies only those, and every device refuses a region without a pixel or larger than the render target. It returns a `Readback`, whose `poll` gives nothing until the GPU finished the copy, then hands over four bytes a pixel, red, green, blue and alpha, whatever the format, and gives nothing again after that. The rows start with the first row that the device stores, which `Capabilities::originTopLeft` names. No device waits for the GPU to finish a copy. The [rendering guide](rendering.md#reading-pixels-back) shows how each API copies.
 
 ## Frames in flight and lifetimes
 
@@ -416,7 +416,7 @@ A frame capture records every command of the device during some frames into a fi
 - Writes reach a mip level and a layer of a dynamic image once a call, and mip levels generate only for dynamic images and render targets of a format with `mipmaps`, outside a pass and after the writes of the frame.
 - Stream buffers and dynamic images take their data before the passes that read them, once a frame.
 - Debug groups close inside the pass that opened them, and the surface goes and comes back in turn.
-- A readback reads a region inside a render target of one sample and hands its pixels over once.
+- A readback reads a region inside a render target of one sample, or inside the first slice of a volume, and hands its pixels over once.
 - The swapchain passes of a frame into one surface follow one another.
 - Pools hold at most the sizes that `NullDevice.hpp` declares, so a leak of GPU objects fails a test.
 - A capture begins and ends in turn outside a pass, only on a device that a test made with a capture tool.

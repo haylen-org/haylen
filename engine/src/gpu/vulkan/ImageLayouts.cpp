@@ -41,6 +41,10 @@ VkAccessFlags ImageLayouts::getWrites(VkImageLayout layout) noexcept {
     return getAccess(layout) & kWrites;
 }
 
+std::uint32_t ImageLayouts::getBarrierLayers(Device::TextureType type, std::uint32_t layers) noexcept {
+    return type == Device::TextureType::Volume ? VK_REMAINING_ARRAY_LAYERS : layers;
+}
+
 VkImageMemoryBarrier ImageLayouts::makeBarrier(VkImage image, const VkImageSubresourceRange& range, VkImageLayout rest, VkImageLayout from, VkImageLayout to) noexcept {
     return {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = getWrites(rest), .dstAccessMask = getAccess(to), .oldLayout = from, .newLayout = to, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = image, .subresourceRange = range};
 }

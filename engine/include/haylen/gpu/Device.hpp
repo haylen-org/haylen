@@ -913,7 +913,7 @@ class Device {
     // Lets go of a surface that `addSurface` made, whose objects the frames in flight still draw into wait for them.
     virtual void removeSurface(int surface) = 0;
 
-    // Starts copying a region of the pixels of the first mip level and layer of a render target, of the width and the height from its first row and column, which must come after the frame that renders it was committed.
+    // Starts copying a region of the pixels of the first mip level and layer of a render target, the first slice of a volume, of the width and the height from its first row and column, which must come after the frame that renders it was committed.
     [[nodiscard]] virtual std::unique_ptr<Readback> readImage(Image image, int width, int height) = 0;
 
     // Starts copying a range of a buffer that is a copy source, at an offset and of a size that are multiples of 4, outside a pass. The copy reads what the committed frames left in the buffer, so it comes after the frame that wrote it was committed.
