@@ -35,6 +35,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   2d/tiled/TiledTests.cpp
   3d/animation/Animation3DLuaTests.cpp
   3d/animation/Animator3DLuaTests.cpp
+  3d/animation/BoneAttachment3DLuaTests.cpp
   3d/animation/MorphTargets3DLuaTests.cpp
   3d/animation/Skeleton3DLuaTests.cpp
   3d/gltf/GltfTests.cpp

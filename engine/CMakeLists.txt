@@ -210,6 +210,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/tiled/World.cpp
   src/3d/animation/Animator3D.cpp
   src/3d/animation/AnimatorComponent3D.cpp
+  src/3d/animation/BoneAttachmentComponent3D.cpp
   src/3d/animation/Clip3D.cpp
   src/3d/animation/ClipPlayer3D.cpp
   src/3d/animation/GltfClip3DReader.cpp

@@ -1,6 +1,6 @@
 # 🏃 3D animation
 
-This guide explains how Haylen animates 3D models and scenes with the module `haylen.animation3d`. It covers tracks, the keys of one property over time, the four ways values run between keys, clips that hold the tracks of one animation, the clips of glTF files, players that run a clip over time and report its events, and the edits that make new clips, skeletons with their poses, skins with their palettes and the weights of their vertices, skinning on the CPU, crowds of characters posed on the job system, animators that play clips on the nodes of trees, and morph targets with the face expressions of face tracking. The [`haylen.animation3d` reference](../lua-api/animation3d.md) lists every function, option and error.
+This guide explains how Haylen animates 3D models and scenes with the module `haylen.animation3d`. It covers tracks, the keys of one property over time, the four ways values run between keys, clips that hold the tracks of one animation, the clips of glTF files, players that run a clip over time and report its events, and the edits that make new clips, skeletons with their poses, skins with their palettes and the weights of their vertices, skinning on the CPU, crowds of characters posed on the job system, animators that play clips on the nodes of trees with the nodes that follow their bones, and morph targets with the face expressions of face tracking. The [`haylen.animation3d` reference](../lua-api/animation3d.md) lists every function, option and error.
 
 ## Tracks
 
@@ -230,7 +230,7 @@ An animator is a [component](nodes.md#components) of a 3D node, of the type `ani
 - The animator holds the clips that the app gives it with `addClip`, and plays one of them by its name, the property `clip`. A name whose clip the animator lacks waits until a clip of that name joins it.
 - The properties `time`, `speed`, `loop` and `paused` work as those of a [player](#players). While no clip plays, they set how the next clip starts.
 - The `position`, `rotation` and `scale` tracks of the playing clip move the nodes of the subtree of the animator, its own node included, found by their names when the clip starts. A node added later moves once a clip starts again.
-- An animator with a `skeleton` keeps a pose of it. The tracks of its bones move the pose instead of nodes, and the pose computes its model matrices after every update, which skins read. Many animators share one skeleton.
+- An animator with a `skeleton` keeps a pose of it. The tracks of its bones move the pose instead of nodes, and the pose computes its model matrices after every update, which skins and [bone attachments](#nodes-that-follow-a-bone) read. Many animators share one skeleton.
 - The other tracks of the clip, such as a light intensity or a string of a mood, move nothing by themselves, and `animator:value(target, property)` reads them.
 - The events of the clip and the end of a clip that plays once reach the listeners of `animator:on` once the update phase ends, after every animator of the frame moved, so a listener sees the whole scene where the frame left it.
 
@@ -255,6 +255,41 @@ scene.push({
         animator:on('complete', function() print('The door is open.') end, {owner = self})
     end,
 })
+```
+
+## Nodes that follow a bone
+
+A bone attachment is a component of the type `boneAttachment` that places its node at a bone of a pose, so a sword follows a hand or a hat follows a head. In the late phase of the frame, after every animator moved, it finds the nearest animator above its node and places the node where the bone of the pose of that animator stands, moved and turned by its offset in the space of the bone. The node may lie anywhere under the animator, since the attachment works through the space of its parent.
+
+| Property | Kind | Default | Meaning |
+| --- | --- | --- | --- |
+| `bone` | string | `''` | The name of the bone in the skeleton of the animator. |
+| `offsetPosition` | vec3 | `{0, 0, 0}` | How far the node lies from the bone, in meters in the space of the bone. |
+| `offsetRotation` | quat | no turn | How the node turns from the bone. |
+
+An attachment whose animator has no skeleton, or whose skeleton has no bone of its name, leaves its node where it is and logs once which node and bone it misses.
+
+A clone of a node copies its animator and its attachments. The animator of the copy shares the clips and the skeleton of the original, takes a pose of its own from the pose of the original and goes on from the time of the original, and the attachments of the copy follow the bones of that pose. So one character set up once becomes a crowd of characters that move on their own.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local gltf = require('haylen.gltf')
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+
+local document = gltf.read('models/knight.glb')
+local tree = nodes3d.newTree()
+local knight = tree:add({name = 'Knight', children = {{name = 'Sword'}}})
+local animator = animation3d.animator(knight:addComponent('animator', {clip = 'walk'}))
+animator.skeleton = animation3d.skeletonFromGltf(document, document.skins[1])
+animator:addClip(animation3d.clipFromGltf(document, document.animations[1]))
+knight:find('Sword'):addComponent('boneAttachment', {bone = 'RightHand', offsetPosition = m.vec3(0, 0.1, 0)})
+
+for index = 1, 20 do
+    local copy = knight:clone()
+    copy.x = index * 2
+    animation3d.animator(copy:component('animator')).time = index * 0.05
+end
 ```
 
 ## Morph targets
@@ -303,7 +338,7 @@ Sampling, posing, palettes, skinning and morphing run in C++, and nothing alloca
 
 ## From C++
 
-The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`. The handle `Animator3D` wraps the `nodes3d::Component3D` of an animator, whose type `plugins::Animation3DPlugin::getAnimatorType()` returns, and its `onEvent` and `onComplete` connect slots to its events. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held.
+The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`. The handle `Animator3D` wraps the `nodes3d::Component3D` of an animator, whose type `plugins::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, and its `onEvent` and `onComplete` connect slots to its events. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held.
 
 ```cpp
 #include <memory>

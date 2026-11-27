@@ -1,6 +1,6 @@
 # 📖 `haylen.animation3d`
 
-The module `haylen.animation3d` animates 3D models and scenes. It makes tracks, the keys of one property of a node, a bone or a component over time, gathers them into clips with their events, reads the clips of glTF files, edits clips into new ones and plays them with clip players. It also makes the skeletons, poses, skins and skin weights of characters, bends their vertices on the CPU, poses crowds in pose batches, plays clips on the nodes of 3D trees with animators and blends the morph targets of meshes. Times are in seconds, positions in meters and angles in radians. The [3D animation guide](../3d/animation.md) explains how the parts fit together.
+The module `haylen.animation3d` animates 3D models and scenes. It makes tracks, the keys of one property of a node, a bone or a component over time, gathers them into clips with their events, reads the clips of glTF files, edits clips into new ones and plays them with clip players. It also makes the skeletons, poses, skins and skin weights of characters, bends their vertices on the CPU, poses crowds in pose batches, plays clips on the nodes of 3D trees with animators, places nodes at bones with bone attachments and blends the morph targets of meshes. Times are in seconds, positions in meters and angles in radians. The [3D animation guide](../3d/animation.md) explains how the parts fit together.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -368,6 +368,30 @@ scene.push({
 })
 ```
 
+## The boneAttachment component
+
+A component of the type `boneAttachment` of [`haylen.nodes3d`](nodes3d.md) places its node at a bone of the pose of the nearest [`Animator3D`](#animator3d) above it, in the late phase of each frame, as the [3D animation guide](../3d/animation.md#nodes-that-follow-a-bone) explains. It works through `node:addComponent('boneAttachment', properties)` and the members of `Component3D`, with these properties:
+
+| Property | Kind | Default | Meaning |
+| --- | --- | --- | --- |
+| `bone` | string | `''` | The name of the bone it follows. |
+| `offsetPosition` | vec3 | `{0, 0, 0}` | The offset in meters in the space of the bone. |
+| `offsetRotation` | quat | no turn | The turn from the bone. A rotation without a length raises `The bone attachment property "offsetRotation" takes a rotation with a length.`. |
+
+Another property raises `A bone attachment has no property "<name>". It takes "bone", "offsetPosition" and "offsetRotation".`. An attachment without its bone stays where it is and logs `The bone attachment of "<path>" finds no animator above it whose skeleton holds the bone "<bone>", so it stays where it is.` once.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+
+local tree = nodes3d.newTree()
+local robot = tree:add({name = 'Robot', children = {{name = 'Lamp'}}})
+local animator = animation3d.animator(robot:addComponent('animator'))
+animator.skeleton = animation3d.newSkeleton({{name = 'Body'}, {name = 'Head', parent = 1, position = m.vec3(0, 1.6, 0)}})
+robot:find('Lamp'):addComponent('boneAttachment', {bone = 'Head', offsetPosition = m.vec3(0, 0.3, 0)})
+```
+
 ## Skeleton3D
 
 A `Skeleton3D` holds the bones of a character. It never changes once made, and many poses and skins share it.
@@ -623,3 +647,4 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `The animator of "<path>" holds a clip named "<name>" already.` | An animator gets a second clip of one name. |
 | `A clip that joins an animator needs a name, which the animator plays it by.` | An animator gets a clip without a name. |
 | `The animator has no skeleton, so it has no pose. Give it one with "skeleton" first.` | `animator:modelMatrix` runs without a skeleton. |
+| `A bone attachment has no property "<name>". It takes "bone", "offsetPosition" and "offsetRotation".` | A bone attachment component gets a property it lacks. |
