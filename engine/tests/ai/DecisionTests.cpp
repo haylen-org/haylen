@@ -10,6 +10,7 @@
 #include "haylen/ai/InfluenceMap.hpp"
 #include "haylen/ai/ResponseCurve.hpp"
 #include "haylen/ai/UtilitySelector.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Random.hpp"
 #include "support/AllocationTracker.hpp"
 
@@ -138,20 +139,29 @@ TEST_F(BehaviorTreeTest, LeavesShareTheBlackboard) {
     BehaviorTree tree(BehaviorTree::sequence({
         BehaviorTree::condition([](Blackboard& board) { return board.has("target"); }),
         BehaviorTree::action([](Blackboard& board, float dt) {
-            *board.get<float>("distance") -= 10.0F * dt;
-            return *board.get<float>("distance") <= 0.0F ? Status::Success : Status::Running;
+            core::Variant* distance = board.find("distance");
+            if (distance == nullptr) {
+                ADD_FAILURE() << "The blackboard has no distance.";
+                return Status::Failure;
+            }
+
+            *distance = core::Variant::fromNumber(distance->getNumber() - 10.0 * dt);
+            return distance->getNumber() <= 0.0 ? Status::Success : Status::Running;
         }),
     }));
     // clang-format on
     EXPECT_EQ(tree.tick(1.0F), Status::Failure);
-    tree.getBlackboard().set("target", std::string("player"));
-    tree.getBlackboard().set("distance", 15.0F);
+    tree.getBlackboard().set("target", core::Variant::fromString("player"));
+    tree.getBlackboard().set("distance", core::Variant::fromNumber(15.0));
     EXPECT_EQ(tree.tick(1.0F), Status::Running);
     EXPECT_EQ(tree.tick(1.0F), Status::Success);
 
     Blackboard& board = tree.getBlackboard();
-    EXPECT_EQ(*board.get<std::string>("target"), "player");
-    EXPECT_EQ(board.get<int>("target"), nullptr);
+    const core::Variant* target = board.find("target");
+    ASSERT_NE(target, nullptr);
+    EXPECT_EQ(target->getString(), "player");
+    EXPECT_EQ(board.find("missing"), nullptr);
+    EXPECT_EQ(board.getValues().begin()->first, "distance");
     EXPECT_EQ(board.size(), 2U);
     board.erase("target");
     EXPECT_FALSE(board.has("target"));

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <any>
 #include <cstddef>
 #include <functional>
 #include <map>
@@ -8,23 +7,27 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/Variant.hpp"
+
 namespace haylen::ai {
 
-// Named values that the nodes of a behavior tree share, such as the current target or the last place the player was seen. Values keep their C++ type, and reading one with another type finds nothing.
+// Named values that the nodes of a behavior tree share, such as the current target or the last place the player was seen. Each value is a `core::Variant`, so the tools of the engine, such as the inspector, show the values of any blackboard, and a C++ object takes part as a reference of the variant.
 class Blackboard final {
   public:
-    template <typename T> void set(std::string key, T value) {
-        values.insert_or_assign(std::move(key), std::any(std::move(value)));
+    using Values = std::map<std::string, core::Variant, std::less<>>;
+
+    void set(std::string key, core::Variant value) {
+        values.insert_or_assign(std::move(key), std::move(value));
     }
 
-    // Returns the value, or null when the key is missing or holds another type.
-    template <typename T> [[nodiscard]] const T* get(std::string_view key) const {
+    // Returns the value, or null when the key is missing.
+    [[nodiscard]] const core::Variant* find(std::string_view key) const {
         const auto found = values.find(key);
-        return found == values.end() ? nullptr : std::any_cast<T>(&found->second);
+        return found == values.end() ? nullptr : &found->second;
     }
-    template <typename T> [[nodiscard]] T* get(std::string_view key) {
+    [[nodiscard]] core::Variant* find(std::string_view key) {
         const auto found = values.find(key);
-        return found == values.end() ? nullptr : std::any_cast<T>(&found->second);
+        return found == values.end() ? nullptr : &found->second;
     }
 
     [[nodiscard]] bool has(std::string_view key) const {
@@ -43,8 +46,13 @@ class Blackboard final {
         return values.size();
     }
 
+    // Returns every value by its key, in the order of the keys.
+    [[nodiscard]] const Values& getValues() const noexcept {
+        return values;
+    }
+
   private:
-    std::map<std::string, std::any, std::less<>> values;
+    Values values;
 };
 
 } // namespace haylen::ai

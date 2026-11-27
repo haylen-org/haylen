@@ -12,7 +12,7 @@ The engine owns one `core::TypeRegistry`, which `Engine::getTypes()` returns. It
 - Its properties, each with the kind of its value, a getter and an optional setter, and its marks.
 - Its methods, which the console calls.
 
-A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color` and `object`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a C++ type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it.
+A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color` and `object`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a C++ type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it. The blackboard of an `ai::BehaviorTree` holds its values as variants too, so the tools that show variants show the blackboard of any tree.
 
 ## Registering a type
 
