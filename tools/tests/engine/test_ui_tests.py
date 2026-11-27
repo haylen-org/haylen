@@ -1,4 +1,5 @@
 import datetime
+import functools
 import io
 import json
 import re
@@ -44,6 +45,21 @@ class UiTestsTest:
         assert mac["HAYLEN_UI_APP_PATH"] == "/build/products/Tests.app"
         assert mac["HAYLEN_UI_INPUT_SOURCE"] == str(Path("/build/runner/input-source"))
 
+    @staticmethod
+    def export(recorded: RecordedCommands, attachments: Path, command: list, **options: object) -> None:
+        """Records the export of the attachments of a result bundle and writes what xcresulttool exports: a screenshot that a test took, one that a failure took and their manifest."""
+        recorded.run(command, **options)
+        attachments.mkdir()
+        (attachments / "A.png").write_bytes(b"typed")
+        (attachments / "B.png").write_bytes(b"failure")
+        typed = {"exportedFileName": "A.png", "suggestedHumanReadableName": "mac-text-typed_0_F94D26F7-1A0F-4684-8E9F-28323BDE0082.png", "isAssociatedWithFailure": False}
+        failure = {"exportedFileName": "B.png", "suggestedHumanReadableName": "mac-pasted_1_A2876D28-5DAC-4DC1-AF86-A41E51F9C697.png", "isAssociatedWithFailure": True}
+        (attachments / "manifest.json").write_text(json.dumps([{"testIdentifier": "MacTextInputTests/testTyping()", "attachments": [typed, failure]}]), encoding="utf-8")
+
+    @staticmethod
+    def fail(command: list, **options: object) -> None:
+        raise BuildError('The command "xcrun" failed with exit code 1.')
+
     def test_the_runner_of_the_mac_keeps_its_screenshots_in_its_result_bundle_under_the_names_of_the_tests(self, tmp_path):
         project = (Path("/build/HaylenUITests.xcodeproj"), "macOS", "platform=macOS,arch=arm64", Path("/build/derived"))
         command = UiTests.command("test-without-building", *project, ["MacTextInputTests"], Path("/build/results/macos/tests.xcresult"))
@@ -60,17 +76,7 @@ class UiTestsTest:
         attachments = tmp_path / "attachments"
         output = tmp_path / "screenshots"
         output.mkdir()
-
-        def export(command, **options):
-            recorded.run(command, **options)
-            attachments.mkdir()
-            (attachments / "A.png").write_bytes(b"typed")
-            (attachments / "B.png").write_bytes(b"failure")
-            typed = {"exportedFileName": "A.png", "suggestedHumanReadableName": "mac-text-typed_0_F94D26F7-1A0F-4684-8E9F-28323BDE0082.png", "isAssociatedWithFailure": False}
-            failure = {"exportedFileName": "B.png", "suggestedHumanReadableName": "mac-pasted_1_A2876D28-5DAC-4DC1-AF86-A41E51F9C697.png", "isAssociatedWithFailure": True}
-            (attachments / "manifest.json").write_text(json.dumps([{"testIdentifier": "MacTextInputTests/testTyping()", "attachments": [typed, failure]}]), encoding="utf-8")
-
-        recorded.context.process.run = export
+        recorded.context.process.run = functools.partial(UiTestsTest.export, recorded, attachments)
         UiTests(recorded.context, None).export_screenshots(tmp_path / "macos.xcresult", attachments, output)
         assert [path.name for path in output.iterdir()] == ["mac-text-typed.png"]
         assert (output / "mac-text-typed.png").read_bytes() == b"typed"
@@ -81,11 +87,7 @@ class UiTestsTest:
         recorded = RecordedCommands(tmp_path)
         results = tmp_path / "macos.xcresult"
         results.mkdir()
-
-        def fail(command, **options):
-            raise BuildError('The command "xcrun" failed with exit code 1.')
-
-        recorded.context.process.run = fail
+        recorded.context.process.run = UiTestsTest.fail
         UiTests(recorded.context, None).clean_up_failed_mac_run(MacKeyboard(tmp_path / "input-source"), results, tmp_path / "attachments", tmp_path)
         assert "could not be exported" in recorded.output.getvalue()
         UiTests(recorded.context, None).clean_up_failed_mac_run(MacKeyboard(tmp_path / "input-source"), tmp_path / "missing.xcresult", tmp_path / "attachments", tmp_path)

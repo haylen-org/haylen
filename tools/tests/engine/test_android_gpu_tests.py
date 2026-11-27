@@ -41,14 +41,15 @@ class AndroidGpuTestsTest:
         assert shlex.split(command[12]) == ["GTEST_FILTER=GpuBlendTest.*:Gpu*Test.Draws*,HAYLEN_PROBE=a\\,b,HAYLEN_TEST_GRAPHICS_API=vulkan"]
         assert "--esa" not in tests.launch_command("SERIAL", None, {"HOME": "/home/me"})
 
-    def test_a_run_that_wrote_no_results_copies_nothing(self, tmp_path, monkeypatch):
-        # The command `exec-out` of adb ends with status 0 even when the command on the device fails, and hands its error text as the output.
-        def device(command, **_):
-            missing = "test" in command
-            return subprocess.CompletedProcess(command, 1 if missing else 0, b"" if missing else b"tar: gpu-test-output: No such file or directory", b"")
+    @staticmethod
+    def device_without_results(command: list, **_: object) -> subprocess.CompletedProcess:
+        """Answers adb for a device that holds no results: the command `exec-out` of adb ends with status 0 even when the command on the device fails, and hands its error text as the output."""
+        missing = "test" in command
+        return subprocess.CompletedProcess(command, 1 if missing else 0, b"" if missing else b"tar: gpu-test-output: No such file or directory", b"")
 
+    def test_a_run_that_wrote_no_results_copies_nothing(self, tmp_path, monkeypatch):
         opened = []
-        monkeypatch.setattr(subprocess, "run", device)
+        monkeypatch.setattr(subprocess, "run", AndroidGpuTestsTest.device_without_results)
         monkeypatch.setattr(tarfile, "open", lambda *arguments, **options: opened.append(arguments))
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
         AndroidGpuTests(recorded.context).copy_results("SERIAL", tmp_path / "gpu-test-output")

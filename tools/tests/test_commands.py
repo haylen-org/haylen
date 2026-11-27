@@ -1,3 +1,4 @@
+import functools
 import json
 import re
 from dataclasses import replace
@@ -23,6 +24,7 @@ from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.target_environment import TargetEnvironment
+from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.backend_registry import BackendRegistry
 from haylen.platforms.capability import Capability
 from haylen.platforms.device import Device
@@ -62,6 +64,52 @@ class CommandsTest:
         def devices(self) -> tuple[Device, ...]:
             return CommandsTest.DeviceBackend.DEVICES
 
+    class BuildingPort(FakePort):
+        """The fake engine port, which records the SDKs it builds and installs them in the fixture."""
+
+        def __init__(self, context: ToolingContext, fixture: ToolingFixture, requests: list[SdkRequest]) -> None:
+            super().__init__(context)
+            self.fixture = fixture
+            self.requests = requests
+
+        def build_sdk(self, request: SdkRequest) -> SdkManifest:
+            self.requests.append(request)
+            return self.fixture.sdk(architectures=request.architectures)
+
+    class HostBackend(FakeBackend):
+        """The fake backend with a target of this machine as well."""
+
+        def describe(self) -> PlatformDescription:
+            description = super().describe()
+            abis = CommandsTest.host_abis()
+            host = replace(FakeBackend.target("fake-host", TargetEnvironment.HOST, dict(abis), (Host.architecture(),)), system=Host.system())
+            return replace(description, targets=(*description.targets, host))
+
+    class HostPort(FakePort):
+        """An engine port of this machine whose SDK carries the content tool, which records the SDKs it builds."""
+
+        def __init__(self, context: ToolingContext, folder: Path, requests: list[SdkRequest]) -> None:
+            super().__init__(context)
+            self.folder = folder
+            self.requests = requests
+
+        def describe(self) -> PortDescription:
+            target = PortTarget("fake-host-port", Host.system(), TargetEnvironment.HOST, CommandsTest.host_abis(), "fakecc", "libfake", "1.0", (), (), self.CAPABILITIES)
+            return PortDescription("fake-host", 1, "1.0.0", (target,), (), (ContentTool.NAME,))
+
+        def build_sdk(self, request: SdkRequest) -> SdkManifest:
+            self.requests.append(request)
+            return ContentToolTest.sdk(self.folder / "sdk" / "host")
+
+    @staticmethod
+    def host_abis() -> MappingProxyType:
+        return MappingProxyType({Host.architecture(): "host"})
+
+    @staticmethod
+    def resolve(pipeline: AppPipeline, fixture: ToolingFixture, request: ProductRequest, *, build_sdk: bool) -> ResolvedProduct:
+        """Resolves a product with the resolver of the fixture, which reads its SDKs and plugins."""
+        return fixture.resolver(request.app_folder, pipeline.registry).resolve(request)
+
     @pytest.fixture(autouse=True)
     def own_sdks(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         """Every test reads the SDKs of its own folder, never those that the checkout installed."""
@@ -71,11 +119,7 @@ class CommandsTest:
     def session(fixture: ToolingFixture, monkeypatch: pytest.MonkeyPatch, structured: bool = False) -> CommandSession:
         session = CommandSession(fixture.context, structured)
         session.registry = fixture.registry()
-
-        def resolve(pipeline: AppPipeline, request: ProductRequest, *, build_sdk: bool) -> ResolvedProduct:
-            return fixture.resolver(request.app_folder, pipeline.registry).resolve(request)
-
-        monkeypatch.setattr(AppPipeline, "resolve", resolve)
+        monkeypatch.setattr(AppPipeline, "resolve", functools.partialmethod(CommandsTest.resolve, fixture))
         return session
 
     @staticmethod
@@ -258,14 +302,7 @@ class CommandsTest:
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.sdk(revision="b" * 64)
         requests: list[SdkRequest] = []
-
-        class BuildingPort(FakePort):
-            def build_sdk(self, request: SdkRequest) -> SdkManifest:
-                requests.append(request)
-                return fixture.sdk(architectures=request.architectures)
-
-        session = CommandSession(fixture.context, False)
-        session.registry = BackendRegistry(fixture.context, [("FakeBackend", lambda: FakeBackend)], [("BuildingPort", lambda: BuildingPort)])
+        session = CommandsTest.building_session(fixture, requests)
         request = ProductRequest(fixture.app({}), "fake", Configuration.DEBUG, Configuration.RELEASE, ("arm64",))
         with pytest.raises(IncompatibleSdkError, match="other engine sources"):
             session.pipeline.resolve(request, build_sdk=False)
@@ -286,14 +323,9 @@ class CommandsTest:
     @staticmethod
     def building_session(fixture: ToolingFixture, requests: list[SdkRequest]) -> CommandSession:
         """A session whose engine port records the SDKs it builds and installs them in the fixture."""
-
-        class BuildingPort(FakePort):
-            def build_sdk(self, request: SdkRequest) -> SdkManifest:
-                requests.append(request)
-                return fixture.sdk(architectures=request.architectures)
-
+        port = functools.partial(CommandsTest.BuildingPort, fixture=fixture, requests=requests)
         session = CommandSession(fixture.context, False)
-        session.registry = BackendRegistry(fixture.context, [("FakeBackend", lambda: FakeBackend)], [("BuildingPort", lambda: BuildingPort)])
+        session.registry = BackendRegistry(fixture.context, [("FakeBackend", lambda: FakeBackend)], [("BuildingPort", lambda: port)])
         return session
 
     def test_a_build_never_stops_on_or_names_an_sdk_of_other_targets_that_this_tooling_cannot_use(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -374,26 +406,10 @@ class CommandsTest:
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.sdk()
         ContentToolTest.sdk(tmp_path / "sdk" / "stale", revision="b" * 64)
-        abis = MappingProxyType({Host.architecture(): "host"})
         requests: list[SdkRequest] = []
-
-        class HostBackend(FakeBackend):
-            def describe(self) -> PlatformDescription:
-                description = super().describe()
-                host = replace(FakeBackend.target("fake-host", TargetEnvironment.HOST, dict(abis), (Host.architecture(),)), system=Host.system())
-                return replace(description, targets=(*description.targets, host))
-
-        class HostPort(FakePort):
-            def describe(self) -> PortDescription:
-                target = PortTarget("fake-host-port", Host.system(), TargetEnvironment.HOST, abis, "fakecc", "libfake", "1.0", (), (), self.CAPABILITIES)
-                return PortDescription("fake-host", 1, "1.0.0", (target,), (), (ContentTool.NAME,))
-
-            def build_sdk(self, request: SdkRequest) -> SdkManifest:
-                requests.append(request)
-                return ContentToolTest.sdk(tmp_path / "sdk" / "host")
-
+        port = functools.partial(CommandsTest.HostPort, folder=tmp_path, requests=requests)
         session = CommandSession(fixture.context, False)
-        session.registry = BackendRegistry(fixture.context, [("HostBackend", lambda: HostBackend)], [("FakePort", lambda: FakePort), ("HostPort", lambda: HostPort)])
+        session.registry = BackendRegistry(fixture.context, [("HostBackend", lambda: CommandsTest.HostBackend)], [("FakePort", lambda: FakePort), ("HostPort", lambda: port)])
         app = fixture.app({})
         session.pipeline.resolve(ProductRequest(app, "fake", Configuration.DEBUG, Configuration.RELEASE, ("arm64",)), build_sdk=True)
         session.pipeline.resolve(ProductRequest(app, "fake", Configuration.RELEASE, Configuration.RELEASE, ("arm64",)), build_sdk=False)

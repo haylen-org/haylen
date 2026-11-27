@@ -67,26 +67,35 @@ class AppleTargetsTest:
         with pytest.raises(UnsupportedTargetError, match='"xcodebuild -downloadPlatform visionOS"'):
             AppleSimulators(recorded.context).find("xrOS", None)
 
-    @staticmethod
-    def simulator(tmp_path, monkeypatch, report: str, stops: bool = False, stopped: dict[str, bool] | None = None) -> RecordedCommands:
-        """Commands of a phone simulator that is off until it boots, and with `stops` shuts down by itself after its boot, so reading its log fails, as a runner of CI showed, or shuts down once `stopped` says so. The diagnostics of the simulator read the folders of this test instead of those of the Mac."""
-        monkeypatch.setattr(SimulatorDiagnostics, "SERVICE_LOG", tmp_path / "CoreSimulator.log")
-        monkeypatch.setattr(SimulatorDiagnostics, "CRASH_REPORTS", tmp_path / "DiagnosticReports")
-        recorded: RecordedCommands | None = None
+    class PhoneSimulator:
+        """Answers the commands of a phone simulator that is off until it boots, by the commands that the recorder of the test saw."""
 
-        def answer(command):
-            running = ["xcrun", "simctl", "boot", "PHONE"] in recorded.commands and not stops and not (stopped or {}).get("now", False)
+        def __init__(self, folder: Path, report: str, stops: bool, stopped: dict[str, bool] | None) -> None:
+            self.folder = folder
+            self.report = report
+            self.stops = stops
+            self.stopped = stopped
+            self.recorded: RecordedCommands | None = None
+
+        def answer(self, command: list) -> str:
+            running = ["xcrun", "simctl", "boot", "PHONE"] in self.recorded.commands and not self.stops and not (self.stopped or {}).get("now", False)
             if command[0] == "log":
                 return "The log of the store of the simulator."
             if "log" in command:
                 if not running:
                     raise BuildError('The command "xcrun" failed with exit code 149.', details="Unable to lookup in current state: Shutdown")
-                return report
-            phone = {"udid": "PHONE", "name": "iPhone 18 Pro", "state": "Booted" if running else "Shutdown", "dataPath": str(tmp_path / "data")}
+                return self.report
+            phone = {"udid": "PHONE", "name": "iPhone 18 Pro", "state": "Booted" if running else "Shutdown", "dataPath": str(self.folder / "data")}
             return json.dumps({"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-27-2": [phone]}})
 
-        recorded = RecordedCommands(tmp_path, answer=answer)
-        return recorded
+    @staticmethod
+    def simulator(tmp_path, monkeypatch, report: str, stops: bool = False, stopped: dict[str, bool] | None = None) -> RecordedCommands:
+        """Commands of a phone simulator that is off until it boots, and with `stops` shuts down by itself after its boot, so reading its log fails, as a runner of CI showed, or shuts down once `stopped` says so. The diagnostics of the simulator read the folders of this test instead of those of the Mac."""
+        monkeypatch.setattr(SimulatorDiagnostics, "SERVICE_LOG", tmp_path / "CoreSimulator.log")
+        monkeypatch.setattr(SimulatorDiagnostics, "CRASH_REPORTS", tmp_path / "DiagnosticReports")
+        phone = AppleTargetsTest.PhoneSimulator(tmp_path, report, stops, stopped)
+        phone.recorded = RecordedCommands(tmp_path, answer=phone.answer)
+        return phone.recorded
 
     def test_a_simulator_that_is_off_boots_then_waits_and_shuts_down_afterwards(self, tmp_path, monkeypatch):
         # The flag of `bootstatus` that boots fails with "Invalid argument" on the foldable iPhone, so booting and waiting are two commands.

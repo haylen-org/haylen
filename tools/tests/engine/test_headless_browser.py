@@ -53,14 +53,16 @@ class HeadlessBrowserTest:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(helper_id, signal.SIGKILL)
 
+    @staticmethod
+    def killpg(_: int, number: int) -> None:
+        """Answers like the kernel of macOS, which refuses a group that holds only processes that ended and wait for their parent with EPERM."""
+        if number == 0:
+            raise PermissionError(1, "Operation not permitted")
+
     @pytest.mark.skipif(sys.platform == "win32", reason="Windows ends the tree of the browser with taskkill.")
     def test_takes_a_group_of_processes_that_wait_for_their_parent_as_ended_on_macos(self, tmp_path, monkeypatch):
-        # The kernel of macOS answers a group that holds only processes that ended and wait for their parent with EPERM, while a refusal on other systems stays an error.
-        def killpg(_: int, number: int) -> None:
-            if number == 0:
-                raise PermissionError(1, "Operation not permitted")
-
-        monkeypatch.setattr(os, "killpg", killpg)
+        # The refusal of macOS means the group ended, while a refusal on other systems stays an error.
+        monkeypatch.setattr(os, "killpg", HeadlessBrowserTest.killpg)
         browser = HeadlessBrowser(RecordedCommands(tmp_path, {}).context, [], "the test")
         process = mock.Mock(pid=4242)
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "macos"))

@@ -1,3 +1,4 @@
+import functools
 import subprocess
 from pathlib import Path
 
@@ -8,16 +9,16 @@ from haylen.platforms.apple.xcode_tools import XcodeTools
 
 class XcodeToolsTest:
     @staticmethod
+    def run(answers: dict[str, object], command: list, **options: object) -> subprocess.CompletedProcess:
+        outcome = answers[command[0]]
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    @staticmethod
     def answer(monkeypatch: pytest.MonkeyPatch, answers: dict[str, object]) -> None:
         """Answers each tool of Xcode by its name with a completed process, or raises the error that its answer holds."""
-
-        def run(command: list, **options: object) -> subprocess.CompletedProcess:
-            outcome = answers[command[0]]
-            if isinstance(outcome, BaseException):
-                raise outcome
-            return outcome
-
-        monkeypatch.setattr(subprocess, "run", run)
+        monkeypatch.setattr(subprocess, "run", functools.partial(XcodeToolsTest.run, answers))
 
     def test_reads_the_version_of_xcode_and_its_folder(self, monkeypatch):
         XcodeToolsTest.answer(

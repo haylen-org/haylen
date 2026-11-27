@@ -1,3 +1,4 @@
+import functools
 from pathlib import Path
 
 from haylen.core.host import Host
@@ -10,6 +11,15 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class CoverageTest:
+    @staticmethod
+    def record(recorded: RecordedCommands, command: list, **options: object) -> None:
+        """Records a command, and the run of the tests writes a profile, as the instrumented tests do."""
+        recorded.run(command, **options)
+        if str(command[0]) == "ctest":
+            profiles = Path(command[2]) / "coverage"
+            profiles.mkdir(parents=True, exist_ok=True)
+            (profiles / "haylen-1.profraw").write_bytes(b"")
+
     def test_the_report_reads_the_tests_by_the_name_of_their_executable_on_this_machine(self, tmp_path, monkeypatch):
         for system, suffix in (("windows", ".exe"), ("linux", "")):
             monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / system)
@@ -20,16 +30,7 @@ class CoverageTest:
             monkeypatch.setattr(Llvm, "tool", staticmethod(lambda name, context: Path(name)))
             monkeypatch.setattr(type(BuildTools.CTEST), "require", lambda self: Path(self.name))
             recorded = RecordedCommands(tmp_path)
-
-            # The run of the tests writes a profile, as the instrumented tests do.
-            def record(command, recorded=recorded, **options):
-                recorded.run(command, **options)
-                if str(command[0]) == "ctest":
-                    profiles = Path(command[2]) / "coverage"
-                    profiles.mkdir(parents=True, exist_ok=True)
-                    (profiles / "haylen-1.profraw").write_bytes(b"")
-
-            monkeypatch.setattr(recorded.context.process, "run", record)
+            monkeypatch.setattr(recorded.context.process, "run", functools.partial(CoverageTest.record, recorded))
             Coverage(recorded.context).run(None)
             folder = tmp_path / system / "coverage" / "bin"
             programs = [str(folder / f"haylen-tests{suffix}"), "-object", str(folder / f"haylen-lua-tests{suffix}")]

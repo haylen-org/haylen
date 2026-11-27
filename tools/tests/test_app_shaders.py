@@ -1,7 +1,9 @@
+import functools
 import json
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -87,6 +89,17 @@ class AppShadersTest:
         assert targets["port"] == targets["spirv"]
         assert AppShaders(fixture.context, port).update(app) == []
 
+    @staticmethod
+    def rglob_with_gone(folder: Path, listed: Callable, shaders: Path, gone: Path, pattern: str) -> Iterator[Path]:
+        """Lists a folder as the system does, and lists a source of the shaders that goes away right after."""
+        yield from listed(folder, pattern)
+        if folder == shaders:
+            yield gone
+
+    @staticmethod
+    def compiler(*arguments: object, **options: object) -> None:
+        raise AssertionError("The compiler ran for a source that went away.")
+
     def test_a_source_that_goes_away_while_the_folder_is_read_is_skipped_and_never_compiles(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = fixture.app({})
@@ -95,17 +108,8 @@ class AppShadersTest:
         (shaders / "glow.glsl").write_text("@program glow haylen_vs glow_fs\n", encoding="utf-8")
         gone = shaders / "gone.glsl"
         listed = Path.rglob
-
-        def rglob(folder: Path, pattern: str):
-            yield from listed(folder, pattern)
-            if folder == shaders:
-                yield gone
-
-        def compiler(*arguments: object, **options: object) -> None:
-            raise AssertionError("The compiler ran for a source that went away.")
-
-        monkeypatch.setattr(Path, "rglob", rglob)
-        monkeypatch.setattr(subprocess, "run", compiler)
+        monkeypatch.setattr(Path, "rglob", functools.partialmethod(AppShadersTest.rglob_with_gone, listed, shaders, gone))
+        monkeypatch.setattr(subprocess, "run", AppShadersTest.compiler)
 
         assert AppShaders.sources(app) == [shaders / "glow.glsl"]
         assert AppShaders.newest_input(app) >= (shaders / "glow.glsl").stat().st_mtime

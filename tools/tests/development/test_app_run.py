@@ -22,6 +22,12 @@ from tests.development.development_fixture import DevelopmentFixture
 
 
 class AppRunTest:
+    @staticmethod
+    def signalled_line(text: str) -> str:
+        """Passes a line of the app on after it sends the signal to this process, the way a bound on the time of the run sends it."""
+        os.kill(os.getpid(), signal.SIGALRM)
+        return text
+
     def test_apps_reach_the_server_by_how_their_backend_says_they_reach_this_machine(self, monkeypatch):
         monkeypatch.setattr(DevelopmentAddress, "local_network", staticmethod(lambda: "192.168.1.20"))
         path = f"{DevelopmentServer.PATH}?token=token"
@@ -109,17 +115,13 @@ class AppRunTest:
         previous = {name: signal.getsignal(getattr(signal, name)) for name in Terminated.SIGNALS}
         Terminated.install()
 
-        # The app prints a line and runs on, and the run receives the signal as it follows that line, the way a bound on the time of the run sends it.
-        def line(text: str) -> str:
-            os.kill(os.getpid(), signal.SIGALRM)
-            return text
-
+        # The app prints a line and runs on, and the run receives the signal as it follows that line.
         stop = mock.Mock()
         try:
             with pytest.raises(Terminated) as ended, AppRun(fixture.context, product, DevelopmentFixture.launch(development=False), DevelopmentReach.LOOPBACK, fixture.folder) as run:
                 run.show("This Mac", stop)
                 stop.side_effect = lambda: run.process.terminate()
-                run.follow([sys.executable, "-c", "import time; print('Ready.', flush=True); time.sleep(30)"], line=line)
+                run.follow([sys.executable, "-c", "import time; print('Ready.', flush=True); time.sleep(30)"], line=AppRunTest.signalled_line)
         finally:
             for name, handler in previous.items():
                 signal.signal(getattr(signal, name), handler)

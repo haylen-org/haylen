@@ -21,6 +21,11 @@ class DebugRelayTest:
             self.messages.append(json.loads(payload)["message"])
             return True
 
+    @staticmethod
+    def broken(message: dict) -> None:
+        """Stands in for the handling of a message of the editor that fails with a defect of the relay."""
+        raise ValueError("A defect of the relay.")
+
     def test_messages_keep_their_framing_and_source_paths_turn_into_package_paths_and_back(self):
         message = {"seq": 1, "type": "request", "command": "setBreakpoints", "arguments": {"source": {"path": "/app/source/main.lua"}}}
         assert DebugMessage.read(io.BytesIO(DebugMessage.frame(message))) == message
@@ -107,10 +112,7 @@ class DebugRelayTest:
             assert "The editor left the debugger." not in printed
             assert relay.editor is None
 
-            def broken(message: dict) -> None:
-                raise ValueError("A defect of the relay.")
-
-            monkeypatch.setattr(relay, "from_editor", broken)
+            monkeypatch.setattr(relay, "from_editor", DebugRelayTest.broken)
             editor, connection = socket.socketpair()
             relay.editor = connection
             editor.sendall(DebugMessage.frame({"seq": 1, "type": "request", "command": "threads"}))

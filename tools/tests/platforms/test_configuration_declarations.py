@@ -1,3 +1,4 @@
+import functools
 import json
 import re
 from pathlib import Path
@@ -30,6 +31,31 @@ class ConfigurationDeclarationsTest:
     def read(folder: Path, names: tuple[str, ...]) -> dict[str, bytes]:
         return {name: (folder / name).read_bytes() for name in names if (folder / name).is_file()}
 
+    @staticmethod
+    def prepare_apple(fixture: AppleFixture, app: Path, files: tuple[str, ...], folder: Path, configuration: Configuration) -> dict[str, bytes]:
+        product = fixture.resolve(app, "ios", configuration.value)
+        folders = ProductFolders(folder / f"apple-{configuration.value}")
+        prepared = fixture.backend.prepare(product, folders)
+        spec = AppleFixture.spec(prepared)
+        declared = ConfigurationDeclarationsTest.read(prepared.folders.project, files)
+        declared["project.yml"] = json.dumps(
+            {"targets": {name: {key: value for key, value in target.items() if key in ("info", "entitlements", "dependencies")} for name, target in spec["targets"].items()}}, sort_keys=True
+        ).encode()
+        return declared
+
+    @staticmethod
+    def prepare_android(fixture: AndroidFixture, app: Path, configuration: Configuration) -> dict[str, bytes]:
+        prepared = fixture.prepare(fixture.resolve(app, configuration.value), f"android-{configuration.value}")
+        manifest = (prepared.project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        return {"AndroidManifest.xml": ConfigurationDeclarationsTest.ANDROID_LIBRARY.sub(r"\1library\2", manifest).encode()}
+
+    @staticmethod
+    def prepare_desktop(fixture: DesktopFixture, app: Path, target: str, files: tuple[str, ...], backend_type: type, folder: Path, configuration: Configuration) -> dict[str, bytes]:
+        product = fixture.resolve(app, target, configuration)
+        folders = ProductFolders(folder / f"{target}-{configuration.value}")
+        prepared = backend_type(fixture.context).prepare(product, folders)
+        return ConfigurationDeclarationsTest.read(prepared.folders.project, files)
+
     def test_apple_projects_declare_the_same_in_both_configurations(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = AppleFixture(tmp_path / "apple", monkeypatch)
         content = ContentFixture(tmp_path / "content", monkeypatch)
@@ -41,18 +67,7 @@ class ConfigurationDeclarationsTest:
         ]
         fixture.plugin(app, "scanner", {"implementations": {"ios": "native"}, "contributions": contributions})
         files = ("Info.plist", "App.entitlements", "PrivacyInfo.xcprivacy")
-
-        def prepare(configuration: Configuration) -> dict[str, bytes]:
-            product = fixture.resolve(app, "ios", configuration.value)
-            folders = ProductFolders(tmp_path / f"apple-{configuration.value}")
-            prepared = fixture.backend.prepare(product, folders)
-            spec = AppleFixture.spec(prepared)
-            declared = ConfigurationDeclarationsTest.read(prepared.folders.project, files)
-            declared["project.yml"] = json.dumps(
-                {"targets": {name: {key: value for key, value in target.items() if key in ("info", "entitlements", "dependencies")} for name, target in spec["targets"].items()}}, sort_keys=True
-            ).encode()
-            return declared
-
+        prepare = functools.partial(ConfigurationDeclarationsTest.prepare_apple, fixture, app, files, tmp_path)
         debug, release = ConfigurationDeclarationsTest.prepare_both(prepare)
         assert set(debug) >= {"Info.plist", "project.yml"}
         assert debug == release
@@ -63,12 +78,7 @@ class ConfigurationDeclarationsTest:
         monkeypatch.setattr(AndroidBackend, "releases", lambda backend: content.releases)
         app = fixture.app({"plugins": {"scanner": {}}, "platforms": {"android": {"manifest": {"permissions": ["android.permission.CAMERA"]}}}})
         fixture.plugin(app, "scanner", {})
-
-        def prepare(configuration: Configuration) -> dict[str, bytes]:
-            prepared = fixture.prepare(fixture.resolve(app, configuration.value), f"android-{configuration.value}")
-            manifest = (prepared.project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
-            return {"AndroidManifest.xml": ConfigurationDeclarationsTest.ANDROID_LIBRARY.sub(r"\1library\2", manifest).encode()}
-
+        prepare = functools.partial(ConfigurationDeclarationsTest.prepare_android, fixture, app)
         debug, release = ConfigurationDeclarationsTest.prepare_both(prepare)
         assert b"android.permission.CAMERA" in debug["AndroidManifest.xml"]
         assert debug == release
@@ -89,13 +99,7 @@ class ConfigurationDeclarationsTest:
         app = fixture.app({"plugins": {"garden": {}}}, "garden")
         contributions = [{"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "garden"}, {"type": "webModule", "platforms": ["web"], "path": "web/garden.js"}]
         fixture.plugin(app, "garden", {"windows": "native", "linux": "native", "web": "native"}, contributions, {"web/garden.js": "export default function load(context) {}\n"})
-
-        def prepare(configuration: Configuration) -> dict[str, bytes]:
-            product = fixture.resolve(app, target, configuration)
-            folders = ProductFolders(tmp_path / f"{target}-{configuration.value}")
-            prepared = backend_type(fixture.context).prepare(product, folders)
-            return ConfigurationDeclarationsTest.read(prepared.folders.project, files)
-
+        prepare = functools.partial(ConfigurationDeclarationsTest.prepare_desktop, fixture, app, target, files, backend_type, tmp_path)
         debug, release = ConfigurationDeclarationsTest.prepare_both(prepare)
         assert debug
         assert debug == release

@@ -1,3 +1,4 @@
+import functools
 from pathlib import Path
 from unittest import mock
 
@@ -13,6 +14,17 @@ from tests.support.recorded_commands import RecordedCommands
 class WebEditorTest:
     """The editor check serves its page next to the web player of the web SDK and opens it on its own and in the Worker mode, each with the steps of its mode."""
 
+    @staticmethod
+    def served_site(sites: list[set[str]], folder: Path) -> mock.MagicMock:
+        """Stands in for the server of the site, keeping the names of the files of the folder it serves."""
+        sites.append({path.name for path in folder.iterdir()})
+        assert (folder / "index.html").read_bytes() == (WebChecks.DRIVERS / WebChecks.EDITOR_PAGE).read_bytes()
+        served = mock.MagicMock()
+        served.page.side_effect = lambda query="", path="": f"http://127.0.0.1:8000/{path}{query}"
+        site = mock.MagicMock()
+        site.__enter__.return_value = served
+        return site
+
     @pytest.mark.parametrize(("api", "query"), [(None, ""), ("webGl2", "graphicsApi=webGl2")])
     def test_the_page_opens_on_its_own_and_in_the_worker_mode_next_to_the_web_player(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, api: str | None, query: str):
         player = tmp_path / "player"
@@ -22,17 +34,7 @@ class WebEditorTest:
         monkeypatch.setattr(WebChecks, "web_player", lambda self: player)
 
         sites: list[set[str]] = []
-
-        def served_site(folder: Path) -> mock.MagicMock:
-            sites.append({path.name for path in folder.iterdir()})
-            assert (folder / "index.html").read_bytes() == (WebChecks.DRIVERS / WebChecks.EDITOR_PAGE).read_bytes()
-            served = mock.MagicMock()
-            served.page.side_effect = lambda query="", path="": f"http://127.0.0.1:8000/{path}{query}"
-            site = mock.MagicMock()
-            site.__enter__.return_value = served
-            return site
-
-        monkeypatch.setattr(web_checks, "ServedSite", served_site)
+        monkeypatch.setattr(web_checks, "ServedSite", functools.partial(WebEditorTest.served_site, sites))
         opened = []
         monkeypatch.setattr(WebChecks, "drive", lambda self, driver, browser, purpose, page, *arguments: opened.append((driver, tuple(browser), page, arguments)) or {})
         checked = []

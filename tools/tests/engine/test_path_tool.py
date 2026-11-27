@@ -1,3 +1,4 @@
+import functools
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,16 +13,16 @@ class PathToolTest:
     FOUND = Path("/opt/cmake/bin/cmake")
 
     @staticmethod
+    def run(outcome: object, command: list, **options: object) -> subprocess.CompletedProcess:
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    @staticmethod
     def answer(monkeypatch: pytest.MonkeyPatch, outcome: object) -> None:
         """Puts the tool on the path and answers its "--version" with a completed process, or raises the error that `outcome` holds."""
         monkeypatch.setattr(shutil, "which", lambda name: str(PathToolTest.FOUND))
-
-        def run(command: list, **options: object) -> subprocess.CompletedProcess:
-            if isinstance(outcome, BaseException):
-                raise outcome
-            return outcome
-
-        monkeypatch.setattr(subprocess, "run", run)
+        monkeypatch.setattr(subprocess, "run", functools.partial(PathToolTest.run, outcome))
 
     def test_reads_the_version_from_the_first_line_that_the_tool_prints(self, monkeypatch):
         PathToolTest.answer(monkeypatch, subprocess.CompletedProcess([], 0, "cmake version 4.4.0\n\nCMake suite maintained by Kitware.\n", ""))

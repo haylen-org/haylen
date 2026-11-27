@@ -44,6 +44,10 @@ class EngineTreeTest:
             tree.ensure(["cmake", "-B", tree.folder])
             assert len(recorded.commands) == configures, cache
 
+    @staticmethod
+    def fail(command: list, **_: object) -> None:
+        raise BuildError("The configure failed.")
+
     def test_a_tree_whose_configure_failed_configures_again(self, tmp_path, monkeypatch):
         compiler, uv = tmp_path / "haylen-shaderc", tmp_path / "uv"
         tree, recorded = EngineTreeTest.tree(tmp_path, monkeypatch, compiler, uv)
@@ -51,10 +55,7 @@ class EngineTreeTest:
         assert tree.is_current()
 
         # A configure that fails leaves the cache of CMake without the record of a configured tree, so the next command configures again instead of building.
-        def fail(command, **_):
-            raise BuildError("The configure failed.")
-
-        monkeypatch.setattr(recorded.context.process, "run", fail)
+        monkeypatch.setattr(recorded.context.process, "run", EngineTreeTest.fail)
         with pytest.raises(BuildError):
             tree.configure(["cmake", "-B", tree.folder])
         assert not tree.is_current()

@@ -12,6 +12,12 @@ from tests.support.tooling_fixture import ToolingFixture
 
 
 class UiTestRunTest:
+    @staticmethod
+    def fail_on_ask(line: str) -> None:
+        """Answers the line "ask" with a failure and every other line with nothing."""
+        if line == "ask":
+            raise BuildError("The answer failed.")
+
     def test_a_runner_that_starts_no_suite_stops_with_a_sentence(self, tmp_path):
         terminal = ToolingFixture(tmp_path).context.terminal
         command = [sys.executable, "-c", "import time; time.sleep(30)"]
@@ -38,14 +44,10 @@ class UiTestRunTest:
         UiTestRun(terminal, answer=heard.append).run(command, os.environ, start_seconds=30)
         assert heard == ["Test Suite 'All tests' started", "first"]
 
-        def fail(line: str) -> None:
-            if line == "ask":
-                raise BuildError("The answer failed.")
-
         command = [sys.executable, "-c", "import time; print('ask', flush=True); time.sleep(30)"]
         started = time.monotonic()
         with pytest.raises(BuildError, match=re.escape("The answer failed.")):
-            UiTestRun(terminal, answer=fail).run(command, os.environ, start_seconds=30)
+            UiTestRun(terminal, answer=UiTestRunTest.fail_on_ask).run(command, os.environ, start_seconds=30)
         assert time.monotonic() - started < 20
 
     def test_every_scheme_runs_its_tests_without_a_debugger(self):

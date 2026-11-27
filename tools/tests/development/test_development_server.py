@@ -1,3 +1,4 @@
+import functools
 import http.client
 import io
 import json
@@ -13,23 +14,34 @@ from tests.development.development_fixture import DevelopmentFixture
 
 
 class DevelopmentServerTest:
+    class Resetting(io.BytesIO):
+        """The stream of a connection that the other side resets once it has read what it holds."""
+
+        def read(self, size: int | None = -1) -> bytes:
+            data = super().read(size)
+            if not data:
+                raise ConnectionResetError(54, "Connection reset by peer")
+            return data
+
+    @staticmethod
+    def answer_line(server: DevelopmentServer, app: mock.Mock, answer: dict, report: dict | None, message: dict) -> None:
+        server.receive(app, {"type": "consoleResult", "id": message["id"], **answer})
+        if report is not None:
+            server.receive(app, {"type": "report", "gpuCapture": report})
+
+    @staticmethod
+    def send(server: DevelopmentServer, app: mock.Mock, answer: dict, report: dict | None, sent: list[dict], opcode: int, payload: bytes) -> bool:
+        message = json.loads(payload)
+        sent.append(message)
+        threading.Thread(target=DevelopmentServerTest.answer_line, args=(server, app, answer, report, message)).start()
+        return True
+
     @staticmethod
     def answering_app(server: DevelopmentServer, answer: dict, report: dict | None) -> tuple[mock.Mock, list[dict]]:
         """An app that answers the console line of a capture with its result and then with the report of its capture, from another thread as a connection does."""
         sent: list[dict] = []
-
-        def answer_line(message: dict) -> None:
-            server.receive(app, {"type": "consoleResult", "id": message["id"], **answer})
-            if report is not None:
-                server.receive(app, {"type": "report", "gpuCapture": report})
-
-        def send(opcode: int, payload: bytes) -> bool:
-            message = json.loads(payload)
-            sent.append(message)
-            threading.Thread(target=answer_line, args=(message,)).start()
-            return True
-
-        app = mock.Mock(send=send)
+        app = mock.Mock()
+        app.send = functools.partial(DevelopmentServerTest.send, server, app, answer, report, sent)
         return app, sent
 
     def test_only_files_of_the_package_count(self):
@@ -201,15 +213,8 @@ class DevelopmentServerTest:
         server = fixture.server()
         hello = DevelopmentFixture.hello(server.session, server.revision)
 
-        class Resetting(io.BytesIO):
-            def read(self, size: int | None = -1) -> bytes:
-                data = super().read(size)
-                if not data:
-                    raise ConnectionResetError(54, "Connection reset by peer")
-                return data
-
         headers = {"Sec-WebSocket-Key": DevelopmentFixture.HELLO_KEY, "Upgrade": "websocket"}
-        handler = mock.Mock(path=f"{DevelopmentServer.PATH}?token={server.token}", headers=headers, wfile=io.BytesIO(), rfile=Resetting(bytes([0x81, len(hello)]) + hello))
+        handler = mock.Mock(path=f"{DevelopmentServer.PATH}?token={server.token}", headers=headers, wfile=io.BytesIO(), rfile=DevelopmentServerTest.Resetting(bytes([0x81, len(hello)]) + hello))
         server.accept(handler)
 
         assert server.clients == []

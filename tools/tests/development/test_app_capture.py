@@ -16,21 +16,24 @@ from tests.development.development_fixture import DevelopmentFixture
 
 
 class AppCaptureTest:
+    @staticmethod
+    def send(server: object, app: mock.Mock, written: dict, opcode: int, payload: bytes) -> bool:
+        """Stands in for the connection of the app, which answers the capture request on a thread of its own."""
+        message = json.loads(payload)
+        threading.Thread(target=AppCaptureTest.answer, args=(server, app, written, message)).start()
+        return True
+
+    @staticmethod
+    def answer(server: object, app: mock.Mock, written: dict, message: dict) -> None:
+        server.receive(app, {"type": "consoleResult", "id": message["id"], "ok": True, "output": "Capturing the next frame."})
+        server.receive(app, {"type": "report", "gpuCapture": written})
+
     def test_the_capture_reaches_the_run_through_the_record_of_its_server_and_its_token(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
         server = fixture.server()
         written = {"ok": True, "path": "/captures/one.gputrace", "tool": "metalFrameCapture", "frames": 1}
-
-        def send(opcode: int, payload: bytes) -> bool:
-            message = json.loads(payload)
-            threading.Thread(target=answer, args=(message,)).start()
-            return True
-
-        def answer(message: dict) -> None:
-            server.receive(app, {"type": "consoleResult", "id": message["id"], "ok": True, "output": "Capturing the next frame."})
-            server.receive(app, {"type": "report", "gpuCapture": written})
-
-        app = mock.Mock(send=send)
+        app = mock.Mock()
+        app.send = functools.partial(AppCaptureTest.send, server, app, written)
         server.clients.append(app)
         listener = LocalServer(("127.0.0.1", 0), functools.partial(DevelopmentHandler, development=server))
         threading.Thread(target=listener.serve_forever, daemon=True).start()
