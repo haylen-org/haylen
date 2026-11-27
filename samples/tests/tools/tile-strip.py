@@ -1,12 +1,12 @@
 """Makes a painted strip of scenery repeat side by side without a seam, such as the hills or the ground of a parallax layer.
 
-The strip overlaps its own two ends: in the overlap, every row takes the end of the strip up to a path and its start after it, and the path runs from top to bottom where the two ends differ least, so it passes through the sky, plain grass or plain earth instead of cutting a shape, and a few pixels around it blend. The result is the strip without the overlap, so its last column leads into its first. Run it with `uv run tools/tile-strip.py <painting> <strip> <trim> <overlap>`, where `trim` drops that many columns from both ends of the painting first, such as an edge that the painting smeared, and `overlap` is the width the ends share.
+The strip overlaps its own two ends: in the overlap, every row takes the end of the strip up to a path and its start after it, and the path runs from top to bottom where the two ends differ least, so it passes through the sky, plain grass or plain earth instead of cutting a shape, and a few pixels around it blend. The result is the strip without the overlap, so its last column leads into its first. Run it with `uv run samples/tests/tools/tile-strip.py <painting> <strip> <trim> <overlap>`, where `trim` drops that many columns from both ends of the painting first, such as an edge that the painting smeared, and `overlap` is the width the ends share.
 """
 
 import sys
 from pathlib import Path
 
-from png_image import Image
+from haylen_art.png_image import Image
 
 
 class TileStrip:
@@ -65,7 +65,7 @@ class TileStrip:
     @staticmethod
     def main() -> None:
         if len(sys.argv) != 5:
-            sys.exit('Name the painting, the strip, the trim and the overlap, such as "uv run tools/tile-strip.py hills.png content/camera/hills.png 140 160".')
+            sys.exit('Name the painting, the strip, the trim and the overlap, such as "uv run samples/tests/tools/tile-strip.py hills.png samples/tests/content/camera/hills.png 140 160".')
         TileStrip.tile(Image.read(Path(sys.argv[1])), int(sys.argv[3]), int(sys.argv[4])).write(Path(sys.argv[2]))
 
 

@@ -376,7 +376,7 @@ Some categories place their effects in a particular way:
 - The effects of `character` wrap a character that stands at the emitter, such as a shield bubble, an energy outline that follows its silhouette along a `polyline` shape, a shock and an aura of flames.
 - Rings, magic circles and the strokes of whirlwinds lie on the ground with the `tilt` of their emitters and keep spinning flat.
 
-The tool `samples/tests/tools/particles/write-effect-library.py` writes every effect from these layers. The pixel art effects use pieces of the pixel atlas drawn with the `nearest` filter, snapped to their art pixels, turned by quarter turns and held in their palette with `colorBlend = 'steps'`. The test `PRT-034` of the test project browses the library and edits the main values of each effect live. The test `PRT-035` loads and runs every file of the library, and fails with the file and the error of any effect that breaks.
+The file `samples/tests/tools/particles/effect-library.json` defines every effect as data: its category, name, style, kind and layers, each layer a builder with its arguments. The tool `write-effect-library.py` next to it checks that file, builds the layers from the pieces of the atlases and writes every effect file and the catalog. The pixel art effects use pieces of the pixel atlas drawn with the `nearest` filter, snapped to their art pixels, turned by quarter turns and held in their palette with `colorBlend = 'steps'`. The test `PRT-034` of the test project browses the library and edits the main values of each effect live. The test `PRT-035` loads and runs every file of the library, and fails with the file and the error of any effect that breaks.
 
 ### Using a library effect
 

@@ -31,17 +31,15 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = "tools"
-module-name = "haylen"
+module-name = ["haylen", "haylen_art"]
 
 [tool.ruff]
 line-length = 200
 src = ["tools"]
-# Ruff formats and lints the Python of the tooling, the package and the scripts of `tools`, and the UI tests of Windows with their runner.
-include = ["tools/**/*.py", "engine/tests/ui/windows/*.py", "samples/**/ui-tests/windows/*.py"]
 
+# Ruff lints every Python file of the repository. The formatter owns the length of the lines, so the rules of pycodestyle come without the group E5 of line lengths.
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "PIE", "RET", "PTH"]
-ignore = ["E501", "N818", "RUF012"]
+select = ["E1", "E4", "E7", "E9", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "PIE", "RET", "PTH"]
 
 [tool.pytest.ini_options]
 testpaths = ["tools/tests"]

@@ -9,13 +9,12 @@ from haylen.toolchains.build_tools import BuildTools
 
 
 class SourceFormat:
-    """Formats the sources of the repository, or checks them with `check`: clang-format on the C, C++, Objective-C and Objective-C++ files of the engine, the samples, the app scaffolds and the templates of the backends, the rule that multi-line lambdas, and the multi-line raw strings of the tests, such as their Lua and JSON sources, stand between `clang-format off` and `on` markers, since clang-format cannot lay them out, and Ruff on the Python of `tools`."""
+    """Formats the sources of the repository, or checks them with `check`: clang-format on the C, C++, Objective-C and Objective-C++ files of the engine, the samples, the app scaffolds and the templates of the backends, the rule that multi-line lambdas, and the multi-line raw strings of the tests, such as their Lua and JSON sources, stand between `clang-format off` and `on` markers, since clang-format cannot lay them out, and Ruff on every Python file of the repository."""
 
     EXTENSIONS = frozenset({".h", ".hpp", ".c", ".cpp", ".m", ".mm"})
     ROOTS = ("engine/include", "engine/src", "engine/lua", "engine/tests", "engine/tools", "samples", "templates", "tools/haylen")
     # Build outputs inside those roots, such as the native tree that Gradle keeps in each Android project, hold generated and third-party code.
     SKIPPED = frozenset({".cxx", ".gradle", "build", "_deps"})
-    PYTHON = Repository.ROOT / "tools"
     # The files go to clang-format in groups, which keeps every command line within the limits of the system.
     GROUP = 200
     # The opening line of a lambda whose body goes on below, which the brackets of the array forms of "operator new" and "operator delete" never are.
@@ -116,8 +115,10 @@ class SourceFormat:
             raise BuildError(f'The {len(findings)} multi-line lambdas and raw strings above need "// clang-format off" and "// clang-format on" markers around them.')
         if python_failed:
             verb = "check" if check else "fix"
-            raise BuildError(f'Ruff found problems in the Python of `tools` that it cannot {verb}, as its output above shows. Format with "haylen engine format" and fix what stays.')
-        self.context.terminal.success(f"The {len(files)} C-family files and the Python of `tools` are formatted." if check else f"Formatted {len(files)} C-family files and the Python of `tools`.")
+            raise BuildError(f'Ruff found problems in the Python of the repository that it cannot {verb}, as its output above shows. Format with "haylen engine format" and fix what stays.')
+        self.context.terminal.success(
+            f"The {len(files)} C-family files and the Python of the repository are formatted." if check else f"Formatted {len(files)} C-family files and the Python of the repository."
+        )
         return {"files": len(files), "checked": check, "lambdas": lambdas, "rawStrings": raw_strings}
 
     def clang_format(self, files: list[Path], check: bool) -> bool:
@@ -133,14 +134,14 @@ class SourceFormat:
         return failed
 
     def ruff(self, check: bool) -> bool:
-        """Runs Ruff on the Python of `tools` and tells whether it found problems. Ruff comes with the development group of the tooling, so it runs with the Python of the tooling."""
+        """Runs Ruff on every Python file of the repository, which the settings of `pyproject.toml` select, and tells whether it found problems. Ruff comes with the development group of the tooling, so it runs with the Python of the tooling."""
         ruff = [sys.executable, "-m", "ruff"]
         steps = [["format", "--check"], ["check"]] if check else [["check", "--fix"], ["format"]]
-        self.context.terminal.step(f'{"Checking" if check else "Formatting"} the Python of `{Repository.shown(SourceFormat.PYTHON)}` with "ruff"')
+        self.context.terminal.step(f'{"Checking" if check else "Formatting"} the Python of the repository with "ruff"')
         failed = False
         for step in steps:
             try:
-                self.context.process.run([*ruff, *step, SourceFormat.PYTHON], stream=True)
+                self.context.process.run([*ruff, *step, Repository.ROOT], stream=True)
             except BuildError:
                 failed = True
         return failed

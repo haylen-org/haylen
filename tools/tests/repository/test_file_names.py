@@ -8,7 +8,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class FileNameTest:
-    """Files and folders use dashes, and an underscore appears only where a name must be an identifier: Python modules that other files or entry points import, the packages and the tests that pytest discovers by `test_*.py`, Android resources, and the issue templates folder that GitHub reads. Every folder is lowercase, besides the names that a platform gives its folders and the tokens of the plugin template, and so is every file, besides the sources whose name is the name of their class, the names that a platform or a tool reads, the files that every repository names in capitals and the language tags of the translations."""
+    """Files and folders use dashes, and an underscore appears only where a name must be an identifier: Python modules and packages that other files or entry points import, the tests that pytest discovers by `test_*.py`, Android resources, and the issue templates folder that GitHub reads. Every folder is lowercase, besides the names that a platform gives its folders and the tokens of the plugin template, and so is every file, besides the sources whose name is the name of their class, the names that a platform or a tool reads, the files that every repository names in capitals and the language tags of the translations."""
 
     # The folders whose names a platform gives: the issue templates of GitHub, the source set of the instrumented tests of Gradle, and the asset catalogs of Xcode with their image sets.
     PLATFORM_FOLDERS = re.compile(r"^(?:ISSUE_TEMPLATE|androidTest|Assets\.xcassets|Content\.imageset|\{\{[A-Z]+\}\})$")
@@ -41,7 +41,11 @@ class FileNameTest:
         if separator:
             return "_" not in folder
         path = Path(name)
-        if path.suffix != ".py" or "_" in path.parent.as_posix():
+        if any("_" in folder and folder not in imported for folder in path.parent.parts):
+            return False
+        if "_" not in path.name:
+            return True
+        if path.suffix != ".py":
             return False
         return path.stem in imported or path.name.startswith("test_") or path.name == "__init__.py"
 

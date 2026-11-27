@@ -16,4 +16,4 @@ class ErrorScreenTests(HaylenUiTestCase):
             self.wait_for(button)
         self.save_screenshot("windows-error-screen")
         self.click("Back to the app")
-        self.wait_until("The error screen stays after its button \"Back to the app\".", lambda: self.element(ErrorScreenTests.TITLE) is None)
+        self.wait_until('The error screen stays after its button "Back to the app".', lambda: self.element(ErrorScreenTests.TITLE) is None)

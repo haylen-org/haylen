@@ -1,6 +1,6 @@
 """Checks that the frames of every animated sheet of the samples hold one pivot, so no animation dances.
 
-The file `tools/sprite-sheets.json` declares every animated sheet of the repository: an atlas whose tags or numbered frames are its clips, a grid whose clips list their cells, or a Tiled tileset whose animated tiles are its clips. A sheet names the pivot its clips keep, and `pivots` gives a clip another one: `base` for characters and objects that stand on the ground, whose feet stay on one line and whose head and torso stay over one point, `foot` for things fixed at their base that move above it, such as a torch whose flame flickers over its bracket, whose lowest part stays on one point, or `center` for items that spin in place, whose middle stays on one point. A clip that moves the body on purpose, such as an attack that lunges or a death that falls, is listed under `free` with the reason. Trimmed atlas frames count from their place in the untrimmed frame, and a clip of a tileset painted over another tile, such as a torch on a wall, names that tile under `behind`, so only what differs from it counts. Run it with `uv run tools/check-sprite-sheets.py`, which prints every clip that drifts and fails when one does, and with `--align <sheet>` to move the content of every frame of a grid or a tileset whose clips drift inside its cell, onto the middle pivot of its clip, and save the image.
+The file `tools/haylen_art/sprite-sheets.json` declares every animated sheet of the repository: an atlas whose tags or numbered frames are its clips, a grid whose clips list their cells, or a Tiled tileset whose animated tiles are its clips. A sheet names the pivot its clips keep, and `pivots` gives a clip another one: `base` for characters and objects that stand on the ground, whose feet stay on one line and whose head and torso stay over one point, `foot` for things fixed at their base that move above it, such as a torch whose flame flickers over its bracket, whose lowest part stays on one point, or `center` for items that spin in place, whose middle stays on one point. A clip that moves the body on purpose, such as an attack that lunges or a death that falls, is listed under `free` with the reason. Trimmed atlas frames count from their place in the untrimmed frame, and a clip of a tileset painted over another tile, such as a torch on a wall, names that tile under `behind`, so only what differs from it counts. Run it with `uv run python -m haylen_art.sprite_sheets`, which prints every clip that drifts and fails when one does, and with `--align <sheet>` to move the content of every frame of a grid or a tileset whose clips drift inside its cell, onto the middle pivot of its clip, and save the image.
 """
 
 import json
@@ -9,15 +9,15 @@ import sys
 from pathlib import Path
 from typing import ClassVar
 
-from png_image import Image
-from sprite_frame import SpriteFrame
+from haylen.core.repository import Repository
+from haylen_art.png_image import Image
+from haylen_art.sprite_frame import SpriteFrame
 
 
 class SpriteSheets:
-    """The check and the alignment of the pivots of the animated sheets that `tools/sprite-sheets.json` declares."""
+    """The check and the alignment of the pivots of the animated sheets that `tools/haylen_art/sprite-sheets.json` declares."""
 
-    ROOT = Path(__file__).resolve().parents[1]
-    MANIFEST = ROOT / "tools" / "sprite-sheets.json"
+    MANIFEST = Path(__file__).with_name("sprite-sheets.json")
     NUMBERED = re.compile(r"^(.*?)[-_ ](\d+)(\.png)?$")
     # The measures of `SpriteFrame.measure` that each pivot keeps across and down.
     PIVOT_MEASURES: ClassVar[dict[str, tuple[int, ...]]] = {"base": (1, 0), "foot": (4, 0), "center": (2, 3)}
@@ -46,7 +46,7 @@ class SpriteSheets:
     @staticmethod
     def grid_clips(sheet: dict) -> dict[str, list[SpriteFrame]]:
         width, height = sheet["frame"]
-        columns = Image.read(SpriteSheets.ROOT / sheet["grid"]).width // width
+        columns = Image.read(Repository.ROOT / sheet["grid"]).width // width
         return {name: [SpriteFrame((cell - 1) % columns * width, (cell - 1) // columns * height, width, height) for cell in cells] for name, cells in sheet["clips"].items()}
 
     @staticmethod
@@ -70,20 +70,20 @@ class SpriteSheets:
     @staticmethod
     def image_of(sheet: dict) -> Path:
         if "grid" in sheet:
-            return SpriteSheets.ROOT / sheet["grid"]
+            return Repository.ROOT / sheet["grid"]
         if "tileset" in sheet:
-            tileset = json.loads((SpriteSheets.ROOT / sheet["tileset"]).read_text(encoding="utf-8"))
-            return (SpriteSheets.ROOT / sheet["tileset"]).parent / tileset["image"]
-        document = json.loads((SpriteSheets.ROOT / sheet["atlas"]).read_text(encoding="utf-8"))
-        return (SpriteSheets.ROOT / sheet["atlas"]).parent / document["meta"]["image"]
+            tileset = json.loads((Repository.ROOT / sheet["tileset"]).read_text(encoding="utf-8"))
+            return (Repository.ROOT / sheet["tileset"]).parent / tileset["image"]
+        document = json.loads((Repository.ROOT / sheet["atlas"]).read_text(encoding="utf-8"))
+        return (Repository.ROOT / sheet["atlas"]).parent / document["meta"]["image"]
 
     @staticmethod
     def clips_of(sheet: dict) -> dict[str, list[SpriteFrame]]:
         if "grid" in sheet:
             return SpriteSheets.grid_clips(sheet)
         if "tileset" in sheet:
-            return SpriteSheets.tileset_clips(SpriteSheets.ROOT / sheet["tileset"], sheet.get("behind", {}))
-        return SpriteSheets.atlas_clips(SpriteSheets.ROOT / sheet["atlas"])
+            return SpriteSheets.tileset_clips(Repository.ROOT / sheet["tileset"], sheet.get("behind", {}))
+        return SpriteSheets.atlas_clips(Repository.ROOT / sheet["atlas"])
 
     @staticmethod
     def spread(measures: list[tuple[float, ...]], index: int) -> float:
@@ -174,7 +174,7 @@ class SpriteSheets:
         """Returns the atlases with tags and the tilesets with animated tiles of the samples that the manifest does not declare."""
         declared = {sheet.get("atlas") or sheet.get("tileset") for sheet in sheets}
         found = []
-        samples = SpriteSheets.ROOT / "samples"
+        samples = Repository.ROOT / "samples"
         for path in [*sorted(samples.rglob("*.json")), *sorted(samples.rglob("*.tsj"))]:
             try:
                 document = json.loads(path.read_text(encoding="utf-8"))
@@ -183,7 +183,7 @@ class SpriteSheets:
             meta = document.get("meta") if isinstance(document, dict) else None
             animated = bool(meta.get("frameTags")) if isinstance(meta, dict) else False
             animated = animated or (path.suffix == ".tsj" and any("animation" in entry for entry in document.get("tiles", [])))
-            relative = path.relative_to(SpriteSheets.ROOT).as_posix()
+            relative = path.relative_to(Repository.ROOT).as_posix()
             if animated and relative not in declared:
                 found.append(relative)
         return found
@@ -197,7 +197,7 @@ class SpriteSheets:
                 sys.exit(f"The manifest declares no grid or tileset `{sys.argv[2]}`.")
             print(f"Moved {SpriteSheets.align(sheet)} frames of `{sys.argv[2]}` onto the pivots of their clips.")
             return
-        problems = [f"The animated sheet `{path}` is not declared in `tools/sprite-sheets.json`." for path in SpriteSheets.undeclared(sheets)]
+        problems = [f"The animated sheet `{path}` is not declared in `tools/haylen_art/sprite-sheets.json`." for path in SpriteSheets.undeclared(sheets)]
         problems += SpriteSheets.check(sheets)
         for problem in problems:
             print(problem)

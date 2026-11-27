@@ -1,4 +1,4 @@
-from png_image import Image
+from haylen_art.png_image import Image
 
 
 class SpriteFrame:

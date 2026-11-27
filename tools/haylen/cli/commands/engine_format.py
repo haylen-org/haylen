@@ -8,7 +8,7 @@ from haylen.engine.source_format import SourceFormat
 
 class EngineFormatCommand(Command):
     PATH = ("engine", "format")
-    HELP = 'Format the C, C++ and Objective-C sources with "clang-format" and the Python of "tools" with "ruff", or check them with "--check", which also fails on multi-line lambdas without their "clang-format off" and "on" markers.'
+    HELP = 'Format the C, C++ and Objective-C sources with "clang-format" and every Python file of the repository with "ruff", or check them with "--check", which also fails on multi-line lambdas without their "clang-format off" and "on" markers.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("--check", action="store_true", help="Fail on what is not formatted instead of rewriting files.")

@@ -313,7 +313,7 @@ target_link_libraries(haylen-tests PRIVATE Jolt)
 if(NOT WIN32)
   target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/direct3d/CompileQueue.cpp")
 endif()
-# The shader tests compile a material with `haylen app shaders`, the way apps compile theirs, running the tooling of the checkout through uv, the font tests read subsets of open fonts in `data/fonts` that keep the characters the tests use, the audio tests read short tones made for them in `data/audio`, in every compressed format the engine decodes, and the video tests read a clip made for them in `data/video`, the glTF tests read the files of `data/gltf`, which `tools/gltf-fixtures.py` writes, and the WebP tests read the images of `data/images`.
+# The shader tests compile a material with `haylen app shaders`, the way apps compile theirs, running the tooling of the checkout through uv, the font tests read subsets of open fonts in `data/fonts` that keep the characters the tests use, the audio tests read short tones made for them in `data/audio`, in every compressed format the engine decodes, and the video tests read a clip made for them in `data/video`, the glTF tests read the files of `data/gltf`, which `haylen_art.gltf_fixtures` writes, and the WebP tests read the images of `data/images`.
 find_program(HAYLEN_UV uv REQUIRED)
 # The checkout is the folder that holds the engine, without a separator at its end, so the paths that start from it join with one separator.
 cmake_path(GET HAYLEN_ENGINE_DIR PARENT_PATH haylen_checkout_dir)

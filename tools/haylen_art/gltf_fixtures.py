@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, a mesh with morph targets, cameras with a light, a grid of 7 by 7 materials, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run tools/gltf-fixtures.py` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, a mesh with morph targets, cameras with a light, a grid of 7 by 7 materials, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -8,18 +8,17 @@ import json
 import math
 import struct
 import sys
-from pathlib import Path
 
-from gltf_builder import GltfBuilder
-from jpeg_image import JpegImage
-from png_image import Image
+from haylen.core.repository import Repository
+from haylen_art.gltf_builder import GltfBuilder
+from haylen_art.jpeg_image import JpegImage
+from haylen_art.png_image import Image
 
 
 class GltfFixtures:
     """The glTF files of the tests of the reader, which `write` makes into a map from their paths to their bytes."""
 
-    ROOT = Path(__file__).resolve().parents[1]
-    FOLDER = ROOT / "engine" / "tests" / "data" / "gltf" / "content"
+    FOLDER = Repository.ENGINE / "tests" / "data" / "gltf" / "content"
 
     @staticmethod
     def checker(size: int, first: tuple, second: tuple) -> bytes:
@@ -461,7 +460,7 @@ class GltfFixtures:
         """Adds a texture whose WebP image, made by the encoder of libwebp from `engine/tests/data/images/checker.png`, replaces its PNG fallback through the extension `EXT_texture_webp`."""
         builder = GltfBuilder()
         builder.document["extensionsUsed"] = ["EXT_texture_webp"]
-        webp = (GltfFixtures.ROOT / "engine" / "tests" / "data" / "images" / "checker-lossless.webp").read_bytes()
+        webp = (Repository.ENGINE / "tests" / "data" / "images" / "checker-lossless.webp").read_bytes()
         fallback = builder.image(GltfFixtures.checker(16, (220, 60, 40, 255), (40, 160, 90, 255)), "image/png")
         image = builder.image(webp, "image/webp")
         texture = builder.add("textures", {"source": fallback, "extensions": {"EXT_texture_webp": {"source": image}}})
@@ -481,16 +480,18 @@ class GltfFixtures:
         base = json.loads(GltfFixtures.textured_cube().embedded())
         files["invalid/corrupt-json.gltf"] = GltfBuilder.text(base)[:-20] + b"]\n"
 
-        def variant(name: str, change) -> None:
+        # Each of these copies of the cube changes the fields of the first entry of one section.
+        variants = (
+            ("accessor-outside-buffer.gltf", "accessors", {"byteOffset": 4096}),
+            ("uri-parent.gltf", "buffers", {"uri": "../../outside.bin"}),
+            ("uri-absolute.gltf", "buffers", {"uri": "/etc/cube.bin"}),
+            ("uri-network.gltf", "buffers", {"uri": "https://example.com/cube.bin"}),
+            ("invalid-base64.gltf", "buffers", {"uri": "data:application/octet-stream;base64,AAAA*AAA"}),
+        )
+        for name, section, change in variants:
             document = json.loads(json.dumps(base))
-            change(document)
+            document[section][0].update(change)
             files["invalid/" + name] = GltfBuilder.text(document)
-
-        variant("accessor-outside-buffer.gltf", lambda document: document["accessors"][0].update({"byteOffset": 4096}))
-        variant("uri-parent.gltf", lambda document: document["buffers"][0].update({"uri": "../../outside.bin"}))
-        variant("uri-absolute.gltf", lambda document: document["buffers"][0].update({"uri": "/etc/cube.bin"}))
-        variant("uri-network.gltf", lambda document: document["buffers"][0].update({"uri": "https://example.com/cube.bin"}))
-        variant("invalid-base64.gltf", lambda document: document["buffers"][0].update({"uri": "data:application/octet-stream;base64,AAAA*AAA"}))
         files["invalid/data-uri-too-large.gltf"] = GltfBuilder.text(base)
 
         duplicate = json.loads(json.dumps(base))
@@ -540,7 +541,7 @@ class GltfFixtures:
         if sys.argv[1:] == ["--check"]:
             wrong = GltfFixtures.differences()
             for name in wrong:
-                print(f"The test file `{name}` differs from what `tools/gltf-fixtures.py` writes, so run it again.")
+                print(f"The test file `{name}` differs from what `haylen_art.gltf_fixtures` writes, so run it again.")
             if wrong:
                 sys.exit(1)
             print("Every glTF test file is the one the tool writes.")
@@ -549,7 +550,7 @@ class GltfFixtures:
             path = GltfFixtures.FOLDER / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-        print(f"Wrote the glTF test files in `{GltfFixtures.FOLDER.relative_to(GltfFixtures.ROOT)}`.")
+        print(f"Wrote the glTF test files in `{GltfFixtures.FOLDER.relative_to(Repository.ROOT)}`.")
 
 
 if __name__ == "__main__":

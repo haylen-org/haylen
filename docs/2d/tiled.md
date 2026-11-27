@@ -474,13 +474,13 @@ end
 ### Regenerating the map
 
 ```sh
-python3 samples/games/tiny-island/tools/generate-island-map.py
+uv run samples/games/tiny-island/tools/generate-island-map.py
 ```
 
 The tool of the sample writes `island.tmj`, `terrain.tsj`, `foam.tsj` and `decorations.tsj` into the `content/maps` folder of the sample that holds it, with the default seed `20260927`. The option `--package` names another package to write into. The tilesets use the images and atlases in the `content/world/` folder of the package, and the tool stops with a message when one is missing. The same seed always gives the same island. Another island comes from a seed of its own:
 
 ```sh
-python3 samples/games/tiny-island/tools/generate-island-map.py --seed 7
+uv run samples/games/tiny-island/tools/generate-island-map.py --seed 7
 ```
 
 Regenerating overwrites the four files, with any edit made to them in Tiled. The game reads whatever `island.tmj` holds. So an island edited by hand works, as long as it keeps the layer names and object classes above.

@@ -5,7 +5,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class TextFileTest:
-    """Windows reads and writes text in its own code page by default, which turns a character of a manifest into a byte that no UTF-8 tool reads, so every text that the Python of the tooling and its scripts reads or writes names its encoding."""
+    """Windows reads and writes text in its own code page by default, which turns a character of a manifest into a byte that no UTF-8 tool reads, so every text that the Python of the repository reads or writes names its encoding."""
 
     @staticmethod
     def without_encoding(name: str) -> list[str]:
@@ -14,6 +14,6 @@ class TextFileTest:
         return [f"{name}:{node.lineno}" for node in calls if not any(keyword.arg == "encoding" for keyword in node.keywords)]
 
     def test_every_text_file_is_read_and_written_as_utf_8(self):
-        names = TrackedFiles.names("tools/*.py")
+        names = TrackedFiles.names("*.py")
         assert names
         assert [problem for name in names for problem in TextFileTest.without_encoding(name)] == []

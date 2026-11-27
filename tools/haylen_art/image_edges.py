@@ -1,6 +1,6 @@
 """Checks the edges of every image of the samples and the templates, so no picture carries what is left of the background it was painted on or jagged edges.
 
-The art of the repository is painted on flat magenta, which the tools that cut it turn into transparency. An image fails when a pixel that is partly transparent is still close to that magenta, which shows as a pink rim or speck, and when its edges are jagged: when many opaque pixels at its outline touch transparency both sideways and up or down, the steps of an edge drawn without the soft pixels that smooth it. Pixel art and images that tests read pixel by pixel keep hard edges on purpose and are listed in `tools/image-edges.json` with the reason. Run it with `uv run tools/check-image-edges.py`, which prints every image that fails and fails when one does, and with `--clean <image>` to make every leftover pixel of the magenta of an image transparent.
+The art of the repository is painted on flat magenta, which the tools that cut it turn into transparency. An image fails when a pixel that is partly transparent is still close to that magenta, which shows as a pink rim or speck, and when its edges are jagged: when many opaque pixels at its outline touch transparency both sideways and up or down, the steps of an edge drawn without the soft pixels that smooth it. Pixel art and images that tests read pixel by pixel keep hard edges on purpose and are listed in `tools/haylen_art/image-edges.json` with the reason. Run it with `uv run python -m haylen_art.image_edges`, which prints every image that fails and fails when one does, and with `--clean <image>` to make every leftover pixel of the magenta of an image transparent.
 """
 
 import json
@@ -8,14 +8,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from png_image import Image
+from haylen.core.repository import Repository
+from haylen_art.png_image import Image
 
 
 class ImageEdges:
     """The check of the edges of the images of the samples and the templates, and the cleaning of the magenta left in one image."""
 
-    ROOT = Path(__file__).resolve().parents[1]
-    EXCEPTIONS = ROOT / "tools" / "image-edges.json"
+    EXCEPTIONS = Path(__file__).with_name("image-edges.json")
     KEY = (255, 0, 255)
     # How close to the magenta a partly transparent pixel is when it is what is left of the background, and the share of steps among the outline pixels that makes an edge jagged.
     KEY_DISTANCE = 50
@@ -51,30 +51,30 @@ class ImageEdges:
 
     @staticmethod
     def images() -> list[str]:
-        listed = subprocess.run(["git", "ls-files", "--", "samples/*.png", "templates/*.png"], cwd=ImageEdges.ROOT, capture_output=True, text=True, check=True).stdout.split()
-        return [name for name in listed if (ImageEdges.ROOT / name).exists()]
+        listed = subprocess.run(["git", "ls-files", "--", "samples/*.png", "templates/*.png"], cwd=Repository.ROOT, capture_output=True, text=True, check=True).stdout.split()
+        return [name for name in listed if (Repository.ROOT / name).exists()]
 
     @staticmethod
     def check() -> list[str]:
         hard = json.loads(ImageEdges.EXCEPTIONS.read_text(encoding="utf-8"))["hardEdges"]
-        problems = [f"The image `{name}` is listed in `tools/image-edges.json` but does not exist." for name in hard if not (ImageEdges.ROOT / name).exists()]
+        problems = [f"The image `{name}` is listed in `tools/haylen_art/image-edges.json` but does not exist." for name in hard if not (Repository.ROOT / name).exists()]
         for name in ImageEdges.images():
-            image = Image.read(ImageEdges.ROOT / name)
+            image = Image.read(Repository.ROOT / name)
             if min(image.pixels[3::4]) == 255:
                 continue
             left = ImageEdges.leftovers(image)
             if left:
-                problems.append(f'The image `{name}` keeps {len(left)} pixels of the magenta it was painted on. Clean it with "uv run tools/check-image-edges.py --clean {name}".')
+                problems.append(f'The image `{name}` keeps {len(left)} pixels of the magenta it was painted on. Clean it with "uv run python -m haylen_art.image_edges --clean {name}".')
             share = 0.0 if name in hard else ImageEdges.jagged(image)
             if share > ImageEdges.JAGGED_SHARE:
                 problems.append(
-                    f"The image `{name}` has jagged edges: {share:.0%} of its outline pixels are steps. Paint it again with smooth edges, or list it in `tools/image-edges.json` when it is pixel art."
+                    f"The image `{name}` has jagged edges: {share:.0%} of its outline pixels are steps. Paint it again with smooth edges, or list it in `tools/haylen_art/image-edges.json` when it is pixel art."
                 )
         return problems
 
     @staticmethod
     def clean(name: str) -> int:
-        path = ImageEdges.ROOT / name
+        path = Repository.ROOT / name
         image = Image.read(path)
         left = ImageEdges.leftovers(image)
         for index in left:

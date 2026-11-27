@@ -31,6 +31,24 @@ class Image:
             result.pixels[row * width * 4 : (row + 1) * width * 4] = self.pixels[start : start + width * 4]
         return result
 
+    def halved(self) -> Image:
+        """Returns the image at half its size, where each pixel averages a square of four with their colors weighted by their alpha, so the edges keep their outline and no dark fringe."""
+        result = Image.blank(self.width // 2, self.height // 2)
+        for y in range(result.height):
+            for x in range(result.width):
+                sums = [0, 0, 0, 0]
+                for dy in (0, 1):
+                    for dx in (0, 1):
+                        start = ((y * 2 + dy) * self.width + x * 2 + dx) * 4
+                        alpha = self.pixels[start + 3]
+                        for channel in range(3):
+                            sums[channel] += self.pixels[start + channel] * alpha
+                        sums[3] += alpha
+                start = (y * result.width + x) * 4
+                if sums[3] > 0:
+                    result.pixels[start : start + 4] = bytes([round(sums[0] / sums[3]), round(sums[1] / sums[3]), round(sums[2] / sums[3]), round(sums[3] / 4)])
+        return result
+
     def paste(self, source: Image, left: int, top: int) -> None:
         for row in range(source.height):
             start = ((top + row) * self.width + left) * 4

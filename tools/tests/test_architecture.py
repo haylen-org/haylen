@@ -2,13 +2,13 @@ import ast
 from pathlib import Path
 
 from haylen.core.repository import Repository
+from tests.support.tracked_files import TrackedFiles
 
 
 class ArchitectureTest:
-    """The rules of the code of the tooling that its design depends on: the core never imports a concrete backend, the imports form no cycle, and every module follows the code rules of the repository."""
+    """The rules of the code of the tooling that its design depends on: the core never imports a concrete backend, the imports form no cycle, and every Python file of the repository follows the code rules."""
 
     PACKAGE = Repository.ROOT / "tools" / "haylen"
-    TESTS = Repository.ROOT / "tools" / "tests"
     # The layers that know no backend: they reach backends only through the contracts of `haylen.platforms` and the registry.
     CORE_LAYERS = ("haylen.core", "haylen.plugins", "haylen.sdk", "haylen.native")
 
@@ -76,29 +76,43 @@ class ArchitectureTest:
                 ArchitectureTest.visit(name, [*trail, name], graph, state, cycles)
         state[module] = "done"
 
-    def test_modules_follow_the_code_rules(self):
+    @staticmethod
+    def rule_problems(name: str, text: str) -> list[str]:
+        """Returns how a Python file breaks the code rules: an `__init__.py` holds nothing, and any other file holds its docstring, its imports, one class and the `__main__` guard that calls the static `main` of that class, with no `from __future__`, no `TYPE_CHECKING` and no function inside a function."""
+        if name.endswith("__init__.py"):
+            return [f"{name} is not empty"] if text else []
+        tree = ast.parse(text)
         problems = []
-        for root in (ArchitectureTest.PACKAGE, ArchitectureTest.TESTS):
-            for module, path in ArchitectureTest.modules(root).items():
-                text = path.read_text(encoding="utf-8")
-                if path.name == "__init__.py":
-                    if text:
-                        problems.append(f"{module} is not empty")
-                    continue
-                tree = ast.parse(text)
-                if any(isinstance(node, ast.Name | ast.alias) and getattr(node, "id", getattr(node, "name", "")) == "TYPE_CHECKING" for node in ast.walk(tree)):
-                    problems.append(f"{module} uses TYPE_CHECKING")
-                if any(isinstance(node, ast.ImportFrom) and node.module == "__future__" for node in tree.body):
-                    problems.append(f"{module} imports from __future__")
-                if root == ArchitectureTest.PACKAGE:
-                    problems += [f"{module} nests the function {name}" for name in ArchitectureTest.nested_functions(tree)]
-                classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
-                functions = [node.name for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
-                variables = [node for node in tree.body if isinstance(node, ast.Assign | ast.AnnAssign)]
-                if len(classes) > 1:
-                    problems.append(f"{module} holds {len(classes)} classes")
-                if functions:
-                    problems.append(f"{module} defines the free functions {functions}")
-                if variables:
-                    problems.append(f"{module} defines variables outside a class")
+        if any(isinstance(node, ast.Name | ast.alias) and getattr(node, "id", getattr(node, "name", "")) == "TYPE_CHECKING" for node in ast.walk(tree)):
+            problems.append(f"{name} uses TYPE_CHECKING")
+        if any(isinstance(node, ast.ImportFrom) and node.module == "__future__" for node in tree.body):
+            problems.append(f"{name} imports from __future__")
+        problems += [f"{name} nests the function {function}" for function in ArchitectureTest.nested_functions(tree)]
+        classes = [node.name for node in tree.body if isinstance(node, ast.ClassDef)]
+        if len(classes) != 1:
+            problems.append(f"{name} holds the classes {classes} instead of one")
+        for index, node in enumerate(tree.body):
+            docstring = index == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+            if docstring or isinstance(node, ast.Import | ast.ImportFrom | ast.ClassDef):
+                continue
+            guard = isinstance(node, ast.If) and ast.unparse(node.test) == "__name__ == '__main__'" and not node.orelse
+            if guard and len(classes) == 1 and len(node.body) == 1 and ast.unparse(node.body[0]) == f"{classes[0]}.main()":
+                continue
+            problems.append(f"{name}:{node.lineno} runs {ast.unparse(node).splitlines()[0]!r} outside its class")
+        return problems
+
+    def test_every_python_file_follows_the_code_rules(self):
+        problems = []
+        for name in TrackedFiles.names("*.py"):
+            problems += ArchitectureTest.rule_problems(name, (Repository.ROOT / name).read_text(encoding="utf-8"))
         assert problems == []
+
+    def test_a_script_that_runs_code_outside_its_class_breaks_the_rules(self):
+        script = 'import sys\n\nsys.dont_write_bytecode = True\n\n\ndef main() -> None:\n    pass\n\n\nif __name__ == "__main__":\n    main()\n'
+        problems = ArchitectureTest.rule_problems("samples/tool.py", script)
+        assert problems == [
+            "samples/tool.py holds the classes [] instead of one",
+            "samples/tool.py:3 runs 'sys.dont_write_bytecode = True' outside its class",
+            "samples/tool.py:6 runs 'def main() -> None:' outside its class",
+            "samples/tool.py:10 runs \"if __name__ == '__main__':\" outside its class",
+        ]
