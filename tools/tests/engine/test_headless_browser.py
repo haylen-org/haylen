@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.engine.headless_browser import HeadlessBrowser
 from tests.support.recorded_commands import RecordedCommands
@@ -78,7 +78,7 @@ class HeadlessBrowserTest:
         context = RecordedCommands(tmp_path, {"HAYLEN_CHROME": str(chrome)}).context
 
         started = time.monotonic()
-        with pytest.raises(BuildFailed) as failure, HeadlessBrowser(context, [], "the test"):
+        with pytest.raises(BuildError) as failure, HeadlessBrowser(context, [], "the test"):
             pass
         assert time.monotonic() - started < HeadlessBrowser.START_SECONDS / 2
         assert failure.value.message == "The headless browser of the test ended with the code 1 before it listened for its driver. The last lines of its output follow."

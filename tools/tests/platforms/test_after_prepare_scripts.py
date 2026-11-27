@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
 
@@ -65,10 +65,10 @@ class AfterPrepareScriptsTest:
     def test_a_script_that_fails_stops_the_preparation_with_its_name(self, fixture):
         app = AfterPrepareScriptsTest.app(fixture, "raise SystemExit(3)\n")
         product = fixture.resolve(app, "linux")
-        with pytest.raises(BuildFailed, match=re.escape('of "platforms.linux.afterPrepare" in `') + r".+" + re.escape('` failed on the project of "linux", so the preparation stops.')):
+        with pytest.raises(BuildError, match=re.escape('of "platforms.linux.afterPrepare" in `') + r".+" + re.escape('` failed on the project of "linux", so the preparation stops.')):
             DesktopBackend(fixture.context).prepare(product, DesktopFixture.folders(product))
 
     def test_the_key_names_a_python_script_of_the_app_folder(self, fixture):
         app = fixture.app({"platforms": {"linux": {"afterPrepare": "missing.py"}}})
-        with pytest.raises(InvalidManifest, match=re.escape('The key "platforms.linux.afterPrepare" must name a Python script of the app folder that exists')):
+        with pytest.raises(InvalidManifestError, match=re.escape('The key "platforms.linux.afterPrepare" must name a Python script of the app folder that exists')):
             fixture.resolve(app, "linux")

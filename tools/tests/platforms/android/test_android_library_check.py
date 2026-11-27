@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.platforms.android.android_library_check import AndroidLibraryCheck
 from tests.support.recorded_commands import RecordedCommands
 
@@ -35,9 +35,9 @@ Dynamic section at offset 0x1f7d0 contains 34 entries:
         assert recorded.commands == [[str(tmp_path / "llvm-readelf"), "-d", str(library)]]
 
     def test_a_listed_library_that_the_player_does_not_need_fails(self, recorded, tmp_path):
-        with pytest.raises(BuildFailed, match=re.escape('The engine links "libjnigraphics.so" on Android, while')):
+        with pytest.raises(BuildError, match=re.escape('The engine links "libjnigraphics.so" on Android, while')):
             AndroidLibraryCheck(recorded.context).check(tmp_path / "llvm-readelf", tmp_path / "libhaylen.so", "arm64-v8a", ("android", "log", "EGL", "jnigraphics", "mediandk"))
 
     def test_a_needed_library_that_the_list_lacks_fails(self, recorded, tmp_path):
-        with pytest.raises(BuildFailed, match=re.escape('of "x86_64" needs "libmediandk.so", which "HAYLEN_ANDROID_LIBRARIES"')):
+        with pytest.raises(BuildError, match=re.escape('of "x86_64" needs "libmediandk.so", which "HAYLEN_ANDROID_LIBRARIES"')):
             AndroidLibraryCheck(recorded.context).check(tmp_path / "llvm-readelf", tmp_path / "libhaylen.so", "x86_64", ("android", "log", "EGL"))

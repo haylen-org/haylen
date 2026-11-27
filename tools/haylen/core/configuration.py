@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 
 
 class Configuration(StrEnum):
@@ -14,4 +14,4 @@ class Configuration(StrEnum):
         for configuration in Configuration:
             if configuration.value == text:
                 return configuration
-        raise UnsupportedTarget(f'The configuration "{text}" is unknown. It is "Debug" or "Release".')
+        raise UnsupportedTargetError(f'The configuration "{text}" is unknown. It is "Debug" or "Release".')

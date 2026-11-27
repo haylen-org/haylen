@@ -5,7 +5,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TextIO
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.console_line import ConsoleLine
@@ -214,8 +214,8 @@ class RunSession:
 
         name = Path(parts[0]).name
         if code < 0:
-            raise BuildFailed(f'The command "{name}" was stopped by the signal {-code}.')
-        raise BuildFailed(f'The command "{name}" failed with exit code {code}, and its output above shows why.')
+            raise BuildError(f'The command "{name}" was stopped by the signal {-code}.')
+        raise BuildError(f'The command "{name}" failed with exit code {code}, and its output above shows why.')
 
     def relay(self, stream: TextIO, line: Callable[[str], str | None] | None, error: bool) -> None:
         for text in stream:

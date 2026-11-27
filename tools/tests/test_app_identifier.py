@@ -5,7 +5,7 @@ import pytest
 
 from haylen.core.app_identifier import AppIdentifier
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.package_layout import PackageLayout
 from haylen.core.repository import Repository
 from haylen.platforms.android.android_project import AndroidProject
@@ -78,7 +78,7 @@ class AppIdentifierTest:
 
     def test_a_step_that_needs_an_identifier_of_the_developer_says_why_and_what_to_add(self, fixture: ToolingFixture):
         app = AppManifest.load(fixture.app({"identifier": None}))
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             app.require_identifier("A Release build ships the protected release of the app, whose content keys are kept per identifier")
         assert raised.value.message == (
             f'A Release build ships the protected release of the app, whose content keys are kept per identifier, and `{app.origin}` names no "identifier". '

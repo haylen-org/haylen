@@ -1,6 +1,6 @@
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 
 
@@ -33,7 +33,7 @@ class CMakeApp:
         objective = [file for file in files if file.suffix in CMakeApp.OBJECTIVE_C]
         if objective:
             names = ", ".join(f"`{Repository.shown(file)}`" for file in objective)
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The "cpp" section of `{app.origin}` names the Objective-C files {names}, which compile only on Apple platforms. Name them in "platforms.apple.sources".', origin=app.origin
             )
         sources = " ".join(CMakeApp.text(file.as_posix()) for file in files)

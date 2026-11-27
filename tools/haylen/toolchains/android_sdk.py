@@ -2,7 +2,7 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
 from haylen.platforms.tool_status import ToolStatus
 
@@ -27,7 +27,7 @@ class AndroidSdk:
     def folder(self) -> Path:
         found = self.find()
         if found is None:
-            raise MissingToolchain('The Android SDK was not found. Install it with Android Studio and set "ANDROID_HOME" to its folder.')
+            raise MissingToolchainError('The Android SDK was not found. Install it with Android Studio and set "ANDROID_HOME" to its folder.')
         return found
 
     @property
@@ -43,7 +43,7 @@ class AndroidSdk:
         candidates = [path for path in (self.folder / "build-tools").glob(f"*/{name}*") if path.stem == name and path.suffix in ("", ".exe", ".bat")]
         tools = sorted(candidates, key=lambda path: [int(part) if part.isdigit() else 0 for part in path.parent.name.split(".")])
         if not tools:
-            raise MissingToolchain(f'The Android SDK has no build tools with "{name}". Install them with the SDK Manager of Android Studio or with "sdkmanager".')
+            raise MissingToolchainError(f'The Android SDK has no build tools with "{name}". Install them with the SDK Manager of Android Studio or with "sdkmanager".')
         return tools[-1]
 
     def platform_jar(self) -> tuple[Path, int]:
@@ -54,7 +54,7 @@ class AndroidSdk:
             if match:
                 platforms.append((int(match.group(1)), jar.parent.name, jar))
         if not platforms:
-            raise MissingToolchain('The Android SDK has no platform. Install one with the SDK Manager of Android Studio or with "sdkmanager".')
+            raise MissingToolchainError('The Android SDK has no platform. Install one with the SDK Manager of Android Studio or with "sdkmanager".')
         level, _, jar = max(platforms)
         return jar, level
 

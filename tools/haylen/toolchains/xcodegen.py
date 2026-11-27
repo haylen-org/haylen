@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -23,7 +23,7 @@ class XcodeGen:
         if XcodeGen.EXECUTABLE.exists():
             return XcodeGen.EXECUTABLE
         if Host.system() != "macos":
-            raise UnsupportedTarget(f'XcodeGen generates Xcode projects, which build only on macOS, and this machine runs "{Host.system()}".')
+            raise UnsupportedTargetError(f'XcodeGen generates Xcode projects, which build only on macOS, and this machine runs "{Host.system()}".')
         Download.archive(XcodeGen.URL, XcodeGen.SHA256, XcodeGen.FOLDER, XcodeGen.EXECUTABLE, "", context.terminal)
         return XcodeGen.EXECUTABLE
 

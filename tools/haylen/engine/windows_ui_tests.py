@@ -6,7 +6,7 @@ from pathlib import Path
 from haylen.cli.report_printer import ReportPrinter
 from haylen.core.app_pipeline import AppPipeline
 from haylen.core.configuration import Configuration
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.product_request import ProductRequest
@@ -42,9 +42,9 @@ class WindowsUiTests:
 
     def run(self, folder: Path, tests: Path, configuration: str, device: str | None, classes: Sequence[str]) -> dict[str, object]:
         if Host.system() != "windows":
-            raise UnsupportedTarget(f'The UI tests of Windows drive the desktop of a Windows machine, and this machine runs "{Host.system()}".')
+            raise UnsupportedTargetError(f'The UI tests of Windows drive the desktop of a Windows machine, and this machine runs "{Host.system()}".')
         if device is not None:
-            raise UnsupportedTarget('The UI tests of "windows" run on this machine, so they take no "--device".')
+            raise UnsupportedTargetError('The UI tests of "windows" run on this machine, so they take no "--device".')
 
         request = ProductRequest(folder, "windows", Configuration(configuration), Configuration.RELEASE, (Host.architecture(),))
         product = self.pipeline.build(self.pipeline.prepare(self.pipeline.resolve(request, build_sdk=True)))

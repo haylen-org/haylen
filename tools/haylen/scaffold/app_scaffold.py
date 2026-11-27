@@ -6,7 +6,7 @@ from pathlib import Path
 from haylen.core.app_category import AppCategory
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.invalid_option import InvalidOption
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 
 
@@ -35,11 +35,11 @@ class AppScaffold:
     @staticmethod
     def create(folder: Path, kind: AppKind, category: AppCategory | None, name: str | None, identifier: str | None, orientation: str) -> AppManifest:
         if folder.exists() and any(folder.iterdir()):
-            raise InvalidOption(f"The folder `{Repository.shown(folder)}` already exists and is not empty. Name a new folder or an empty one.")
+            raise InvalidOptionError(f"The folder `{Repository.shown(folder)}` already exists and is not empty. Name a new folder or an empty one.")
         slug = re.sub(r"[^a-z0-9]+", "-", folder.name.lower()).strip("-")
         title = name or " ".join(word.capitalize() for word in slug.split("-")) or AppManifest.DEFAULT_NAME
         if identifier is not None and not AppScaffold.IDENTIFIER.fullmatch(identifier):
-            raise InvalidOption(
+            raise InvalidOptionError(
                 f'The identifier "{identifier}" is not a reverse domain identifier such as "com.example.game", whose parts start with a letter and hold letters, digits and underscores.'
             )
         package = identifier or AppScaffold.PACKAGE

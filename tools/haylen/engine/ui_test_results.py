@@ -4,7 +4,7 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.terminal import Terminal
@@ -43,7 +43,7 @@ class UiTestResults:
         if match is not None:
             self.failed.append(f"{match['suite']}.{match['test']}")
 
-    def keep(self, error: BuildFailed, terminal: Terminal) -> None:
+    def keep(self, error: BuildError, terminal: Terminal) -> None:
         """Keeps the folder of a run that failed with what `run.json` describes."""
         self.folder.mkdir(parents=True, exist_ok=True)
         run = {"target": self.target, "device": self.device, "classes": self.classes, "failed": self.failed, "error": error.message}

@@ -1,4 +1,4 @@
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -30,7 +30,7 @@ class Coverage:
 
         raw = sorted(profiles.glob("*.profraw"))
         if not raw:
-            raise BuildFailed(f"The test run wrote no coverage profiles into `{Repository.shown(profiles)}`. Measure coverage with Clang, which the guide of the build describes.")
+            raise BuildError(f"The test run wrote no coverage profiles into `{Repository.shown(profiles)}`. Measure coverage with Clang, which the guide of the build describes.")
         self.context.terminal.step("Writing the coverage report")
         merged = profiles / "haylen.profdata"
         self.context.process.run([Llvm.tool("llvm-profdata", self.context), "merge", "-sparse", *raw, "-o", merged])

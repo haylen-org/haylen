@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_links import DesktopLinks
@@ -31,7 +31,7 @@ class DesktopLinksTest:
     def test_a_url_scheme_has_the_form_of_a_scheme(self, fixture: DesktopFixture):
         app = fixture.app({"plugins": {"links": {}}}, "island")
         fixture.plugin(app, "links", {"linux": "native"}, [{"type": "urlScheme", "platforms": ["linux"], "scheme": "1island"}])
-        with pytest.raises(UnsupportedTarget, match='The key "scheme" has the value "1island", which does not have the form the key takes'):
+        with pytest.raises(UnsupportedTargetError, match='The key "scheme" has the value "1island", which does not have the form the key takes'):
             fixture.resolve(app, "linux")
 
     def test_the_installer_of_windows_registers_each_scheme_with_the_executable_and_the_link(self, fixture: DesktopFixture):

@@ -4,8 +4,8 @@ import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -42,14 +42,14 @@ class DeviceFarmUiTests:
             matches = [device for device in devices if device["name"] == name and device.get("availability") in ("HIGHLY_AVAILABLE", "AVAILABLE")]
             if not matches:
                 offered = ", ".join(sorted({f'"{device["name"]}"' for device in devices}))
-                raise UnsupportedTarget(f'Device Farm has no available device named "{name}". It offers {offered}.')
+                raise UnsupportedTargetError(f'Device Farm has no available device named "{name}". It offers {offered}.')
             newest = max(matches, key=lambda device: [int(part) for part in device["os"].split(".") if part.isdigit()])
             chosen.append(newest["arn"])
         return chosen
 
     def run(self, platform: str, app: Path, runner: Path, names: Sequence[str], output: Path) -> dict[str, object]:
         if platform not in DeviceFarmUiTests.TYPES:
-            raise UnsupportedTarget('Device Farm runs the UI tests of "android" and "ios". Pick one with "--target".')
+            raise UnsupportedTargetError('Device Farm runs the UI tests of "android" and "ios". Pick one with "--target".')
         app_type, runner_type, test_type = DeviceFarmUiTests.TYPES[platform]
         listed = self.aws("list-devices", "--filters", json.dumps([{"attribute": "PLATFORM", "operator": "EQUALS", "values": [DeviceFarmUiTests.PLATFORMS[platform]]}]))
         devices = DeviceFarmUiTests.selection(listed["devices"], names)
@@ -81,7 +81,7 @@ class DeviceFarmUiTests:
         failed = [job for job in results if job["result"] != "PASSED"]
         if failed:
             lines = "\n".join(f'- "{job["device"]}": {job["result"]}. {job["message"]}' for job in failed)
-            raise BuildFailed(f"The UI tests failed on Device Farm, and the files of each job are in `{Repository.shown(output)}`:\n{lines}")
+            raise BuildError(f"The UI tests failed on Device Farm, and the files of each job are in `{Repository.shown(output)}`:\n{lines}")
         self.context.terminal.success(f"The UI tests passed on {len(results)} devices of Device Farm.")
         return {"target": platform, "devices": [job["device"] for job in results], "output": str(output)}
 
@@ -98,9 +98,9 @@ class DeviceFarmUiTests:
             if upload["status"] == "SUCCEEDED":
                 return created["arn"]
             if upload["status"] == "FAILED":
-                raise BuildFailed(f"Device Farm refused `{path.name}`: {upload.get('metadata') or upload.get('message', 'it gave no reason')}")
+                raise BuildError(f"Device Farm refused `{path.name}`: {upload.get('metadata') or upload.get('message', 'it gave no reason')}")
             if time.monotonic() > deadline:
-                raise BuildFailed(f"Device Farm did not read `{path.name}` within {DeviceFarmUiTests.UPLOAD_SECONDS} seconds.")
+                raise BuildError(f"Device Farm did not read `{path.name}` within {DeviceFarmUiTests.UPLOAD_SECONDS} seconds.")
             time.sleep(DeviceFarmUiTests.POLL_SECONDS)
 
     def follow(self, run: str, devices: int, output: Path) -> list[dict[str, str]]:
@@ -110,7 +110,7 @@ class DeviceFarmUiTests:
         while status != "COMPLETED":
             if time.monotonic() > deadline:
                 self.aws("stop-run", "--arn", run)
-                raise BuildFailed("The run of Device Farm did not complete within the minutes of its jobs, so the run stopped it.")
+                raise BuildError("The run of Device Farm did not complete within the minutes of its jobs, so the run stopped it.")
             time.sleep(DeviceFarmUiTests.POLL_SECONDS)
             status = self.aws("get-run", "--arn", run)["run"]["status"]
 
@@ -163,6 +163,6 @@ class DeviceFarmUiTests:
         self.aws("delete-project", "--arn", project)
         remaining = [listed["arn"] for listed in self.aws("list-projects")["projects"]]
         if project in remaining:
-            raise BuildFailed(
+            raise BuildError(
                 f'The project "{project}" of Device Farm is still there after its deletion. Delete it with "aws devicefarm delete-project --arn {project} --region {DeviceFarmUiTests.REGION}".'
             )

@@ -5,8 +5,8 @@ from haylen.cli.report_printer import ReportPrinter
 from haylen.core.app_manifest import AppManifest
 from haylen.core.app_pipeline import AppPipeline
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -27,10 +27,10 @@ class WebAppCheck:
 
     def run(self, app: str, configuration: str, api: str | None) -> dict[str, object]:
         if api is not None and api not in WebChecks.GRAPHICS_APIS:
-            raise UnsupportedTarget(f'The pages of the web draw through "{WebChecks.GRAPHICS_APIS[0]}" or "{WebChecks.GRAPHICS_APIS[1]}", not "{api}".')
+            raise UnsupportedTargetError(f'The pages of the web draw through "{WebChecks.GRAPHICS_APIS[0]}" or "{WebChecks.GRAPHICS_APIS[1]}", not "{api}".')
         folder = Path(app).expanduser().resolve()
         if not AppManifest.is_app(folder):
-            raise InvalidManifest(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of the app whose page the check opens.')
+            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of the app whose page the check opens.')
         request = ProductRequest(folder, WebChecks.TARGET, Configuration.parse(configuration), Configuration.RELEASE, None)
 
         product = self.pipeline.build(self.pipeline.prepare(self.pipeline.resolve(request, build_sdk=True)))

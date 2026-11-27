@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.tooling_context import ToolingContext
@@ -33,7 +33,7 @@ class AfterPrepareScripts:
             }
             try:
                 context.process.run([sys.executable, script, folders.project], cwd=product.app.folder, env=environment)
-            except BuildFailed as error:
-                raise BuildFailed(
+            except BuildError as error:
+                raise BuildError(
                     f'The script `{Repository.shown(script)}` of "platforms.{section}.{AfterPrepareScripts.KEY}" in `{product.app.origin}` failed on the project of "{product.target_name}", so the preparation stops. Its output above shows why.'
                 ) from error

@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.tooling_context import ToolingContext
 
 
@@ -27,7 +27,7 @@ class AppleSymbolCheck:
             exported += [name for member, name in self.visible(library, architecture) if AppleSymbolCheck.is_hidden_kind(member, name, compiled)]
         if exported:
             names = ", ".join(f'"{name}"' for name in sorted(set(exported))[: AppleSymbolCheck.SHOWN])
-            raise BuildFailed(
+            raise BuildError(
                 f'The library `{library}` of the slice of the SDK "{sdk}" exports {len(set(exported))} symbols of OpenSSL or Poco, such as {names}, so an app that links another copy of them would clash with the engine. They build with hidden symbols on Apple platforms, as the build guide describes.'
             )
 

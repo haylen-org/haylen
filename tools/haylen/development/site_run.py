@@ -1,7 +1,7 @@
 import webbrowser
 from pathlib import Path
 
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.development_server import DevelopmentServer
@@ -47,7 +47,7 @@ class SiteRun:
         try:
             # Only an app that runs Lua has a debugger, of its Lua.
             development.start(self.launch.host, server.port, self.launch.debugger_port if self.product.prepared.product.app.runs_lua else None)
-        except DevelopmentFailed:
+        except DevelopmentError:
             server.close()
             raise
 

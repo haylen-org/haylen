@@ -5,7 +5,7 @@ from types import MappingProxyType
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
@@ -127,7 +127,7 @@ class PortBackend(PlatformBackend):
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         """Generates the project after the staged package of the app, after checking that the SDK holds its CMake package."""
         if product.configuration is not Configuration.DEBUG:
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 f'The backend "{PortBackend.NAME}" builds the "Debug" configuration alone, which ships the package as it is, and `{Repository.shown(product.app.folder)}` asks for "{product.configuration.value}".'
             )
         PortAppProject.sdk_package(product)

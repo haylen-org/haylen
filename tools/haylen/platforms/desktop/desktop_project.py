@@ -4,7 +4,7 @@ from pathlib import Path
 
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
@@ -43,7 +43,7 @@ class DesktopProject:
         platform = self.product.platform
         app = DesktopApp.of_product(self.product)
         if platform == "linux" and app.executable in DesktopProject.LINUX_FOLDERS:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The app folder `{Repository.shown(self.product.app.folder)}` gives the executable "{app.executable}", which is the name of a folder next to the executable of a Linux app. Name another executable in "platforms.linux.executableName", or rename the app folder.',
                 origin=self.product.app.origin,
             )
@@ -84,7 +84,7 @@ class DesktopProject:
         """The application manifest of a Windows app with the execution level of `platforms.windows.executionLevel`, which a manifest of the app that `files` gives keeps unless the key names another level, which stops with both owners."""
         found = DesktopProject.EXECUTION_LEVEL.search(text)
         if found is None:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The application manifest {self.shown(DesktopProject.WINDOWS_MANIFEST)} has no "requestedExecutionLevel", which sets the rights that the app asks Windows for. Keep the one of the template.',
                 origin=self.product.app.origin,
             )
@@ -93,7 +93,7 @@ class DesktopProject:
         if own and not given:
             return text
         if own and found[2] != app.execution_level:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The application manifest {self.shown(DesktopProject.WINDOWS_MANIFEST)} asks for the level "{found[2]}", while "platforms.windows.executionLevel" of `{self.product.app.origin}` gives "{app.execution_level}". Remove the key, or make them agree.',
                 origin=self.product.app.origin,
             )
@@ -107,7 +107,7 @@ class DesktopProject:
     def text(self, files: dict[str, tuple[bytes, int | None]], relative: str) -> str:
         platform = self.product.platform
         if relative not in files:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The {platform.capitalize()} project has no "{relative}", which the tooling completes with the values of "haylen.json". Map it to a file of the app in the "files" of the section "{platform}", or leave it to the template.'
             )
         return files[relative][0].decode("utf-8")

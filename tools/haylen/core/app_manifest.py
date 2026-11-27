@@ -7,7 +7,7 @@ from haylen.core.app_category import AppCategory
 from haylen.core.app_identifier import AppIdentifier
 from haylen.core.app_kind import AppKind
 from haylen.core.cpp_sources import CppSources
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
@@ -52,22 +52,22 @@ class AppManifest:
         path = folder / AppManifest.FILE
         origin = Repository.shown(path)
         if not path.is_file():
-            raise InvalidManifest(f'The folder `{Repository.shown(folder)}` is not an app, because it holds no "{AppManifest.FILE}".', origin=origin)
+            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` is not an app, because it holds no "{AppManifest.FILE}".', origin=origin)
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as error:
-            raise InvalidManifest(f"The file `{origin}` is not JSON: {error.msg} at line {error.lineno}, column {error.colno}.", origin=origin) from None
+            raise InvalidManifestError(f"The file `{origin}` is not JSON: {error.msg} at line {error.lineno}, column {error.colno}.", origin=origin) from None
 
         SchemaValidator.of("haylen.schema.json").require(document, origin)
         kind = AppKind(document.get("kind", AppKind.LUA.value))
         if kind is AppKind.CPP and "cpp" not in document:
-            raise InvalidManifest(f'The file `{origin}` describes a C++ app, so it names its sources in the "cpp" section.', origin=origin)
+            raise InvalidManifestError(f'The file `{origin}` describes a C++ app, so it names its sources in the "cpp" section.', origin=origin)
         if kind is AppKind.LUA and "cpp" in document:
-            raise InvalidManifest(f'The file `{origin}` has a "cpp" section, which only C++ apps have. Set "kind" to "cpp", or remove the section.', origin=origin)
+            raise InvalidManifestError(f'The file `{origin}` has a "cpp" section, which only C++ apps have. Set "kind" to "cpp", or remove the section.', origin=origin)
 
         logo = document.get("splash", {}).get("logo")
         if logo and not (folder / "content" / logo).is_file():
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The "splash.logo" of `{origin}` names `{Repository.shown(folder / "content" / logo)}`, which does not exist. Give it the path of an image relative to "content".',
                 origin=origin,
             )
@@ -108,7 +108,7 @@ class AppManifest:
         """Returns the identifier that `haylen.json` names, or fails for a step that a generated identifier cannot serve with the reason of the step."""
         if not self.identifier_generated:
             return self.identifier
-        raise InvalidManifest(
+        raise InvalidManifestError(
             f'{reason}, and `{self.origin}` names no "identifier". Add "identifier" to it with a reverse domain identifier of yours, such as "com.example.game".',
             origin=self.origin,
         )

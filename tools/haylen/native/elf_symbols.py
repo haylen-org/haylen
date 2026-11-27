@@ -7,7 +7,7 @@ from elftools.dwarf.dwarfinfo import DWARFInfo
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.platforms.symbol_resolution import SymbolResolution
 
@@ -26,7 +26,7 @@ class ElfSymbols:
         try:
             return [section.name for section in ELFFile(io.BytesIO(data)).iter_sections() if section.name.startswith(ElfSymbols.UNSTRIPPED)]
         except (ELFError, ELFParseError, IndexError, KeyError, ValueError, struct.error) as error:
-            raise BuildFailed(f"The binary {origin} is damaged or no ELF file. Build the app again.") from error
+            raise BuildError(f"The binary {origin} is damaged or no ELF file. Build the app again.") from error
 
     def resolve(self, file: Path) -> SymbolResolution | None:
         try:
@@ -37,7 +37,7 @@ class ElfSymbols:
             name, address = found
             location = ElfSymbols.locate(elf.get_dwarf_info(), address) if elf.has_dwarf_info() else None
         except (ELFError, ELFParseError, IndexError, KeyError, ValueError, struct.error) as error:
-            raise BuildFailed(f"The symbols `{Repository.shown(file)}` are damaged. Build the app again.") from error
+            raise BuildError(f"The symbols `{Repository.shown(file)}` are damaged. Build the app again.") from error
         if location is None:
             return SymbolResolution(name, "", 0)
         return SymbolResolution(name, *location)

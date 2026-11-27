@@ -7,7 +7,7 @@ import pytest
 
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 from haylen.plugins.app_plugins import AppPlugins
 from haylen.plugins.plugin_lock import PluginLock
@@ -110,7 +110,7 @@ class PluginRepositoriesTest:
         PluginRepositoriesTest.release(repository, "1.1.0")
         app = fixture.app({"plugins": {"kit": {"git": "../repositories/kit.git", "ref": "main", "path": "plugins/kit"}}})
 
-        with pytest.raises(InvalidManifest, match=re.escape('which "haylen.lock" does not pin to a commit')):
+        with pytest.raises(InvalidManifestError, match=re.escape('which "haylen.lock" does not pin to a commit')):
             PluginRepositoriesTest.version(app, Configuration.RELEASE)
         assert PluginRepositoriesTest.version(app, Configuration.DEBUG) == "1.1.0"
 
@@ -124,7 +124,7 @@ class PluginRepositoriesTest:
         manifest["plugins"]["kit"]["ref"] = "next"
         (app / "haylen.json").write_text(json.dumps(manifest, indent=4), encoding="utf-8")
 
-        with pytest.raises(InvalidManifest, match=re.escape('at "next", which "haylen.lock" does not pin')):
+        with pytest.raises(InvalidManifestError, match=re.escape('at "next", which "haylen.lock" does not pin')):
             PluginRepositoriesTest.version(app, Configuration.RELEASE)
 
     @pytest.mark.parametrize("path", ["../outside", "/plugins/kit", "plugins/../../outside", "escape"])
@@ -136,7 +136,7 @@ class PluginRepositoriesTest:
         pinned = PluginRepositoriesTest.commit(repository, "Add a link that leads outside the repository.")
         app = fixture.app({"plugins": {"kit": {"git": "../repositories/kit.git", "ref": pinned, "path": path}}})
 
-        with pytest.raises(InvalidManifest, match=re.escape(f'The key "plugins.kit.path" names the folder "{path}" of a git repository, which leads outside it')):
+        with pytest.raises(InvalidManifestError, match=re.escape(f'The key "plugins.kit.path" names the folder "{path}" of a git repository, which leads outside it')):
             PluginRepositoriesTest.version(app, Configuration.RELEASE)
 
     def test_adding_a_repository_with_a_path_that_leads_outside_it_changes_nothing(self, tmp_path):
@@ -144,7 +144,7 @@ class PluginRepositoriesTest:
         app = fixture.app({})
         repository = PluginRepositoriesTest.repository(fixture)
 
-        with pytest.raises(InvalidManifest, match=re.escape('The option "--path" names the folder "../.." of a git repository')):
+        with pytest.raises(InvalidManifestError, match=re.escape('The option "--path" names the folder "../.." of a git repository')):
             AppPlugins(fixture.context, app).add(str(repository), "main", "../..", reference=True)
         assert "plugins" not in json.loads((app / "haylen.json").read_text(encoding="utf-8"))
         assert not (app / PluginLock.FILE).exists()

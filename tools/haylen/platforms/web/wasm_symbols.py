@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.platforms.symbol_resolution import SymbolResolution
 
@@ -24,11 +24,11 @@ class WasmSymbols:
         self.module = module
         self.data = module.read_bytes()
         if self.data[:4] != WasmSymbols.MAGIC:
-            raise BuildFailed(f"The module `{Repository.shown(module)}` is no WebAssembly module. Build the app again.")
+            raise BuildError(f"The module `{Repository.shown(module)}` is no WebAssembly module. Build the app again.")
         try:
             self.sections = self.read_sections()
         except (IndexError, ValueError) as error:
-            raise BuildFailed(f"The module `{Repository.shown(module)}` is damaged. Build the app again.") from error
+            raise BuildError(f"The module `{Repository.shown(module)}` is damaged. Build the app again.") from error
 
     def leb(self, position: int) -> tuple[int, int]:
         """Reads an unsigned LEB128 number and returns it with the position after it."""
@@ -154,7 +154,7 @@ class WasmSymbols:
         try:
             return self.find(symbol_map, source_map)
         except (IndexError, KeyError, TypeError, ValueError) as error:
-            raise BuildFailed(f"The symbols `{Repository.shown(symbol_map.parent)}` or the module `{Repository.shown(self.module)}` are damaged. Build the app again.") from error
+            raise BuildError(f"The symbols `{Repository.shown(symbol_map.parent)}` or the module `{Repository.shown(self.module)}` are damaged. Build the app again.") from error
 
     def find(self, symbol_map: Path, source_map: Path) -> SymbolResolution | None:
         names = {}

@@ -2,7 +2,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.tooling_context import ToolingContext
 
 
@@ -26,12 +26,12 @@ class AndroidLibraryCheck:
         unlisted = [name for name in sorted(needed) if name not in files and name not in AndroidLibraryCheck.TOOLCHAIN]
         if unused:
             names = ", ".join(f'"{name}"' for name in unused)
-            raise BuildFailed(
+            raise BuildError(
                 f'The engine links {names} on Android, while `{library}` of "{abi}" uses none of their symbols. Remove them from "{AndroidLibraryCheck.LIST}" in `{AndroidLibraryCheck.LIST_FILE}` and from `docs/tools/distribution.md`.'
             )
         if unlisted:
             names = ", ".join(f'"{name}"' for name in unlisted)
-            raise BuildFailed(
+            raise BuildError(
                 f'The library `{library}` of "{abi}" needs {names}, which "{AndroidLibraryCheck.LIST}" in `{AndroidLibraryCheck.LIST_FILE}` does not list. List them there with the reason in `docs/tools/distribution.md`, or remove the code that uses them.'
             )
 

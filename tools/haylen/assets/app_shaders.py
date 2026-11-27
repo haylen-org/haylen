@@ -4,7 +4,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -98,12 +98,12 @@ class AppShaders:
             return
         declared = AppShaders.PROGRAM.findall(text)
         if len(declared) != 1 or declared[0][1] != "haylen_vs":
-            raise BuildFailed(f'The shader `{Repository.shown(source)}` must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl".')
+            raise BuildError(f'The shader `{Repository.shown(source)}` must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl".')
         variants = [part for program, defines in AppShaders.PROGRAMS.items() for part in ("--variant", f"{program}={','.join(defines)}")]
         command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *variants]
         compiled = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
         if compiled.returncode != 0:
-            raise BuildFailed(f"The shader `{Repository.shown(source)}` does not compile, and the Haylen shader compiler names the lines below.", details=f"{compiled.stdout}{compiled.stderr}".strip())
+            raise BuildError(f"The shader `{Repository.shown(source)}` does not compile, and the Haylen shader compiler names the lines below.", details=f"{compiled.stdout}{compiled.stderr}".strip())
         if port_tool is not None:
             self.context.process.run(AppShaders.port_command(port_tool, output.resolve()))
         self.context.terminal.success(f"Compiled `{Repository.shown(source)}` into `{Repository.shown(output)}`.")

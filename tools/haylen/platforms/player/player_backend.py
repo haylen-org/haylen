@@ -4,8 +4,8 @@ from types import MappingProxyType
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.package_layout import PackageLayout
 from haylen.core.repository import Repository
@@ -78,7 +78,7 @@ class PlayerBackend(PlatformBackend):
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         if product.configuration is Configuration.RELEASE:
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 f'The player runs apps in development alone, so it has no "Release" configuration. Build the release of `{Repository.shown(product.app.folder)}` for the target of a platform, such as "windows" or "ios".'
             )
         preparation = Preparation(self.context, product, folders, PlayerBackend.NAME, PlayerBackend.VERSION, None)
@@ -95,7 +95,7 @@ class PlayerBackend(PlatformBackend):
         project = prepared.product.primary
         player = project.sdk.file("player")
         if not player.is_file():
-            raise IncompatibleSdk(
+            raise IncompatibleSdkError(
                 f'The SDK `{Repository.shown(project.sdk.manifest.folder)}` lists the player `{Repository.shown(player)}`, which does not exist. Build it again with "haylen sdk build --target {PlayerBackend.TARGET}".'
             )
         package = prepared.folders.package

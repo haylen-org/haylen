@@ -8,8 +8,8 @@ from pathlib import Path
 from haylen.cli.report_printer import ReportPrinter
 from haylen.core.app_pipeline import AppPipeline
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.package_layout import PackageLayout
 from haylen.core.product_request import ProductRequest
@@ -170,7 +170,7 @@ class WebChecks:
     def run(self, api: str | None, shard: SuiteShard | None) -> dict[str, object]:
         """Runs every check, or the checks of a shard, which take their places in the order of the checks."""
         if api is not None and api not in WebChecks.GRAPHICS_APIS:
-            raise UnsupportedTarget(f'The checks of the web draw through "{WebChecks.GRAPHICS_APIS[0]}" or "{WebChecks.GRAPHICS_APIS[1]}", not "{api}".')
+            raise UnsupportedTargetError(f'The checks of the web draw through "{WebChecks.GRAPHICS_APIS[0]}" or "{WebChecks.GRAPHICS_APIS[1]}", not "{api}".')
         checks = {
             "errorScreen": self.error_screen,
             "wakeLock": self.wake_lock,
@@ -221,9 +221,9 @@ class WebChecks:
         kept = WebChecks.keep_log(report["log"], page)
         log = "\n".join(report["log"][-WebChecks.SHOWN_LOG_LINES :])
         if report["failure"]:
-            raise BuildFailed(f"{page} reported an error: {report['failure']} The last lines of its log follow, and `{kept}` holds all of it.", details=log)
+            raise BuildError(f"{page} reported an error: {report['failure']} The last lines of its log follow, and `{kept}` holds all of it.", details=log)
         missed = next(step for step in steps if step not in reached)
-        raise BuildFailed(f'{page} missed the step "{missed}". The last lines of its log follow, and `{kept}` holds all of it.', details=log)
+        raise BuildError(f'{page} missed the step "{missed}". The last lines of its log follow, and `{kept}` holds all of it.', details=log)
 
     @staticmethod
     def keep_log(lines: list[str], page: str) -> Path:
@@ -430,7 +430,7 @@ class WebChecks:
         """Fails on a memory check whose page failed, never finished, missed the download or held memory that grows with the file."""
         if report["failure"] or not report["finished"]:
             ended = f"failed: {report['failure']}" if report["failure"] else "did not finish"
-            raise BuildFailed(f"The page of the memory check of the web {ended}. Its last log lines follow.", details="\n".join(report["log"]))
+            raise BuildError(f"The page of the memory check of the web {ended}. Its last log lines follow.", details="\n".join(report["log"]))
         problems = []
         if report["receivedBytes"] < WebChecks.MEMORY_FILE_SIZE:
             problems.append(f"The page received {report['receivedBytes']} bytes, fewer than the {WebChecks.MEMORY_FILE_SIZE} bytes of the large file.")
@@ -441,14 +441,14 @@ class WebChecks:
         if report["buffersAfterCollection"] > WebChecks.MEMORY_BUFFER_LIMIT:
             problems.append(f"The page and its workers keep {report['buffersAfterCollection']} bytes of array buffers after a collection, more than {WebChecks.MEMORY_BUFFER_LIMIT} bytes.")
         if problems:
-            raise BuildFailed(" ".join(problems))
+            raise BuildError(" ".join(problems))
 
     @staticmethod
     def check_memory_without_files(report: dict, page: str) -> None:
         """Fails on a page without the files of the browser, which `page` describes, that did not keep the medium file in memory, or that took the large one past its room instead of refusing it."""
         if not report["downloadedMedium"]:
             reason = f": {report['failure']}" if report["failure"] else ""
-            raise BuildFailed(f"{page} did not download the medium file{reason}.")
+            raise BuildError(f"{page} did not download the medium file{reason}.")
         if report["finished"] or not report["failure"] or "of room" not in report["failure"]:
             outcome = "downloaded it" if report["finished"] else f"reported: {report['failure']}"
-            raise BuildFailed(f"{page} should refuse the large file for want of room, and it {outcome}.")
+            raise BuildError(f"{page} should refuse the large file for want of room, and it {outcome}.")

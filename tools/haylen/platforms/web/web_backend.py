@@ -8,7 +8,7 @@ from haylen.content.release_package import ReleasePackage
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_option import InvalidOption
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.target_environment import TargetEnvironment
@@ -229,7 +229,7 @@ class WebBackend(PlatformBackend):
         screens = WebBackend.screen_plugins(product.prepared.product)
         if launch.options.get(ServerOptions.COOP) == WebBackend.ISOLATING_OPENER and screens:
             names = ", ".join(f'"{plugin}"' for plugin in screens)
-            raise InvalidOption(
+            raise InvalidOptionError(
                 f'The plugins {names} open screens, whose popups the header "Cross-Origin-Opener-Policy: same-origin" cuts off from the app. Serve the page with "--coop same-origin-allow-popups" or "--coop off".'
             )
         with SiteRun(self.context, product, launch, product.path) as run:

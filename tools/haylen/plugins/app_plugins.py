@@ -7,8 +7,8 @@ from pathlib import Path
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
 from haylen.core.errors.haylen_error import HaylenError
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.invalid_option import InvalidOption
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -73,9 +73,9 @@ class AppPlugins:
         """Copies a plugin folder or a folder of a git repository into `plugins/<id>/`, or with `reference` lists where it comes from, pinning a repository in `haylen.lock`. A required parameter gets an empty text for the developer to fill in."""
         repository = AppPlugins.is_repository(plugin)
         if ref and not repository:
-            raise InvalidOption('The option "--ref" picks a branch, tag or commit of a git repository, and a plugin folder has none. Leave the option out for a folder.')
+            raise InvalidOptionError('The option "--ref" picks a branch, tag or commit of a git repository, and a plugin folder has none. Leave the option out for a folder.')
         if path and not repository:
-            raise InvalidOption('The option "--path" names the plugin folder inside a git repository, and a plugin folder is no repository. Name the plugin folder itself instead.')
+            raise InvalidOptionError('The option "--path" names the plugin folder inside a git repository, and a plugin folder is no repository. Name the plugin folder itself instead.')
 
         if repository:
             git = plugin if PluginSource.REMOTE.fullmatch(plugin) else self.relative(Path(plugin).expanduser())
@@ -87,7 +87,9 @@ class AppPlugins:
             source = Path(plugin).expanduser().resolve()
             origin = {"path": self.relative(source)}
         if not (source / PluginManifest.FILE).is_file():
-            raise InvalidManifest(f'The folder `{Repository.shown(source)}` is not a plugin, because it holds no "{PluginManifest.FILE}". Name the plugin folder inside a repository with "--path".')
+            raise InvalidManifestError(
+                f'The folder `{Repository.shown(source)}` is not a plugin, because it holds no "{PluginManifest.FILE}". Name the plugin folder inside a repository with "--path".'
+            )
         manifest = PluginManifest.load(source)
 
         document = self.document()
@@ -116,7 +118,7 @@ class AppPlugins:
         """Pins a git plugin again to the commit that its branch or tag names now, and returns the commit."""
         reference = next((entry for entry in AppManifest.load(self.folder).plugins if entry.id == identifier), None)
         if reference is None or reference.git is None:
-            raise InvalidOption(f'The app `{Repository.shown(self.folder)}` has no plugin "{identifier}" from a git repository, which is what "haylen plugin update" pins.')
+            raise InvalidOptionError(f'The app `{Repository.shown(self.folder)}` has no plugin "{identifier}" from a git repository, which is what "haylen plugin update" pins.')
         commit = self.source.resolve_commit(reference)
         self.lock.with_entry(identifier, reference.git, reference.ref or "HEAD", commit).save()
         return commit
@@ -126,7 +128,7 @@ class AppPlugins:
         listed = document.get("plugins", {})
         copy = self.folder / "plugins" / identifier
         if identifier not in listed and not copy.exists():
-            raise InvalidOption(f'The app `{Repository.shown(self.folder)}` has no plugin "{identifier}". List its plugins with "haylen plugin list".')
+            raise InvalidOptionError(f'The app `{Repository.shown(self.folder)}` has no plugin "{identifier}". List its plugins with "haylen plugin list".')
         Folders.remove(copy)
         if copy.parent.is_dir() and not any(copy.parent.iterdir()):
             copy.parent.rmdir()

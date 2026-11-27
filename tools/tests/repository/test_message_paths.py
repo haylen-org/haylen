@@ -43,7 +43,7 @@ class MessagePathsTest:
         return found
 
     def test_the_rule_finds_a_json_path_in_a_message(self):
-        source = 'raise InvalidManifest(f"The key \\"slices[{index}]\\" needs a value.")\nproblems.append("The key $.window is wrong.")\nterminal.info("Item 1 of \\"plugins\\" is fine.")\n'
+        source = 'raise InvalidManifestError(f"The key \\"slices[{index}]\\" needs a value.")\nproblems.append("The key $.window is wrong.")\nterminal.info("Item 1 of \\"plugins\\" is fine.")\n'
         assert [line for line, text in MessagePathsTest.messages(source) if MessagePathsTest.PATH.search(text)] == [1, 2]
 
     def test_no_message_of_the_tooling_holds_a_json_path(self):

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_test_device import AndroidTestDevice
@@ -41,7 +41,7 @@ class AndroidLibraryTests:
         players = AndroidLibraryTests.players(tree)
         varn = tree.tree.cache_value("varn_SOURCE_DIR")
         if varn is None:
-            raise BuildFailed(f"The engine tree `{Repository.shown(tree.folder)}` did not finish its configure. Run the command again.")
+            raise BuildError(f"The engine tree `{Repository.shown(tree.folder)}` did not finish its configure. Run the command again.")
 
         outputs = tree.folder / "gradle"
         with device as serial:

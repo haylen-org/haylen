@@ -11,7 +11,7 @@ from unittest import mock
 import pytest
 
 from haylen.cli.terminated import Terminated
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.app_run import AppRun
 from haylen.development.development_address import DevelopmentAddress
 from haylen.development.development_reach import DevelopmentReach
@@ -54,7 +54,7 @@ class AppRunTest:
         probe.__enter__.return_value.connect.side_effect = OSError(51, "Network is unreachable")
         monkeypatch.setattr(socket, "socket", mock.Mock(return_value=probe))
 
-        with pytest.raises(DevelopmentFailed, match=re.escape('no address on a network that devices reach: Network is unreachable. Join a network, or name the address with "--host".')):
+        with pytest.raises(DevelopmentError, match=re.escape('no address on a network that devices reach: Network is unreachable. Join a network, or name the address with "--host".')):
             DevelopmentAddress.of(DevelopmentReach.NETWORK, "127.0.0.1")
 
     def test_only_development_launches_connect_to_a_server_that_knows_the_shipped_package(self, tmp_path, monkeypatch):
@@ -97,7 +97,7 @@ class AppRunTest:
         with socket.create_server(("127.0.0.1", 0)) as taken:
             launch = DevelopmentFixture.launch(development=True, port=taken.getsockname()[1])
             with (
-                pytest.raises(DevelopmentFailed, match=r'The development server cannot listen on port .* pick another one with "--port"\.'),
+                pytest.raises(DevelopmentError, match=r'The development server cannot listen on port .* pick another one with "--port"\.'),
                 AppRun(fixture.context, product, launch, DevelopmentReach.LOOPBACK, fixture.folder),
             ):
                 pass

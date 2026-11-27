@@ -4,7 +4,7 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.development_address import DevelopmentAddress
 from haylen.development.development_handler import DevelopmentHandler
@@ -51,7 +51,7 @@ class AppRun:
         try:
             listener = LocalServer((address.listen, self.launch.port), handler)
         except OSError as error:
-            raise DevelopmentFailed(
+            raise DevelopmentError(
                 f'The development server cannot listen on port {self.launch.port} of "{address.listen}": {error.strerror}. Stop what uses the port, or pick another one with "--port".'
             ) from error
 
@@ -60,7 +60,7 @@ class AppRun:
         try:
             # Only an app that runs Lua has a debugger, of its Lua.
             development.start(address.listen, port, self.launch.debugger_port if resolved.app.runs_lua else None)
-        except DevelopmentFailed:
+        except DevelopmentError:
             listener.shutdown()
             listener.server_close()
             raise
@@ -131,7 +131,7 @@ class AppRun:
         line: Callable[[str], str | None] | None = None,
         environment: Mapping[str, str] | None = None,
     ) -> None:
-        """Starts the process that runs the app, or that relays its log, and streams its output above the line of the console until it ends. The function of the line rewrites each line or leaves it out by returning nothing, and the variables of the environment add to those of the command. A process that fails is a `BuildFailed`, unless the developer quit."""
+        """Starts the process that runs the app, or that relays its log, and streams its output above the line of the console until it ends. The function of the line rewrites each line or leaves it out by returning nothing, and the variables of the environment add to those of the command. A process that fails is a `BuildError`, unless the developer quit."""
         self.session.follow(command, cwd=cwd, line=line, environment=environment)
 
     def quit(self) -> None:

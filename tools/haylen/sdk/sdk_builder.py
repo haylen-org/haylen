@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.backend_registry import BackendRegistry
@@ -22,7 +22,7 @@ class SdkBuilder:
         ports = {port.name: port for port, _ in matches}
         if len(ports) != 1:
             names = ", ".join(f'"{name}"' for name in sorted(ports))
-            raise MissingToolchain(f"The targets belong to the engine ports {names}. Build the SDK of each port with a command of its own.")
+            raise MissingToolchainError(f"The targets belong to the engine ports {names}. Build the SDK of each port with a command of its own.")
         port = next(iter(ports.values()))
         port_targets = tuple(target.name for _, target in matches)
 
@@ -30,7 +30,7 @@ class SdkBuilder:
             report = port.port.check_environment(name)
             if not report.ready:
                 lines = "\n".join(f"  {problem}" for problem in report.missing)
-                raise MissingToolchain(f'This machine lacks what the engine port "{port.description.name}" needs to build "{name}":\n{lines}')
+                raise MissingToolchainError(f'This machine lacks what the engine port "{port.description.name}" needs to build "{name}":\n{lines}')
         folder = output or Repository.SDKS / f"{port.description.name}-{configuration.value.lower()}"
         request = SdkRequest(port_targets, configuration, architectures, Repository.engine_revision(), folder)
 

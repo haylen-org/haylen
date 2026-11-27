@@ -2,7 +2,7 @@ import re
 from collections.abc import Mapping
 from urllib.parse import urlparse
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.platforms.web.web_project import WebProject
 
@@ -38,22 +38,22 @@ class WebStartReport:
         seconds = WebStartReport.START_SECONDS
 
         if report["stalled"]:
-            raise BuildFailed(f"The debugging protocol of the browser stopped answering while {page} started. The last lines of its console follow.", details=details)
+            raise BuildError(f"The debugging protocol of the browser stopped answering while {page} started. The last lines of its console follow.", details=details)
         if report["exceptions"]:
-            raise BuildFailed(f"{page} threw an error: {report['exceptions'][0]} The last lines of its console follow.", details=details)
+            raise BuildError(f"{page} threw an error: {report['exceptions'][0]} The last lines of its console follow.", details=details)
         if screen is not None:
-            raise BuildFailed(f"{page} showed the error screen of the app. The last lines of its console follow.", details=details)
+            raise BuildError(f"{page} showed the error screen of the app. The last lines of its console follow.", details=details)
         if report["splashFailure"] is not None:
             failure = report["splashFailure"]
-            raise BuildFailed(f"{page} could not start the app: {failure['status']} {failure['details']}".rstrip() + " The last lines of its console follow.", details=details)
+            raise BuildError(f"{page} could not start the app: {failure['status']} {failure['details']}".rstrip() + " The last lines of its console follow.", details=details)
         if errors:
-            raise BuildFailed(f"{page} logged an error in its console: {errors[0]} The last lines of its console follow.", details=details)
+            raise BuildError(f"{page} logged an error in its console: {errors[0]} The last lines of its console follow.", details=details)
         if report["drawsThrough"] is None:
-            raise BuildFailed(f'{page} did not log "{expected}" within {seconds} seconds. The last lines of its console follow.', details=details)
+            raise BuildError(f'{page} did not log "{expected}" within {seconds} seconds. The last lines of its console follow.', details=details)
         if report["drawsThrough"] != api:
-            raise BuildFailed(f'{page} drew through "{report["drawsThrough"]}" instead of "{api}", which its address asks for. The last lines of its console follow.', details=details)
+            raise BuildError(f'{page} drew through "{report["drawsThrough"]}" instead of "{api}", which its address asks for. The last lines of its console follow.', details=details)
         if not report["firstFrame"]:
-            raise BuildFailed(f"{page} did not draw the first complete frame of the app within {seconds} seconds, since its splash never ended. The last lines of its console follow.", details=details)
+            raise BuildError(f"{page} did not draw the first complete frame of the app within {seconds} seconds, since its splash never ended. The last lines of its console follow.", details=details)
 
     @staticmethod
     def check_loading(report: dict, config: Mapping[str, object] | None, page: str) -> None:
@@ -62,30 +62,30 @@ class WebStartReport:
         shown = next((index for index, state in enumerate(states) if not state["starting"]), None)
         ended = next((index for index, state in enumerate(states) if state["ended"]), None)
         if shown is None or ended is None:
-            raise BuildFailed(f"{page} reported no splash that showed and ended, so the driver could not follow its loading.")
+            raise BuildError(f"{page} reported no splash that showed and ended, so the driver could not follow its loading.")
 
         visible = states[shown : ended + 1]
         WebStartReport.check_percentages(visible, page)
         if states[shown]["logo"] is None:
             WebStartReport.check_bar_alone(visible, page)
         elif not states[shown]["logo"]:
-            raise BuildFailed(f"{page} showed its splash before its logo arrived.")
+            raise BuildError(f"{page} showed its splash before its logo arrived.")
 
         downloads = WebStartReport.downloads(report["resources"])
         release = config.get("release") if config is not None else None
         files = [WebStartReport.RUNTIME, *(f"app/{name}" for name in release["files"])] if isinstance(release, Mapping) else [WebStartReport.RUNTIME, WebProject.ARCHIVE]
         missing = next((name for name in files if name not in downloads), None)
         if missing is not None:
-            raise BuildFailed(f'{page} started the app without downloading "{missing}".')
+            raise BuildError(f'{page} started the app without downloading "{missing}".')
         if states[shown]["logo"] is None or config is None:
             return
 
         logo = str(config["splash"]["logo"])
         if logo not in downloads:
-            raise BuildFailed(f'{page} showed a logo without downloading "{logo}".')
+            raise BuildError(f'{page} showed a logo without downloading "{logo}".')
         early = next((name for name in files if downloads[name]["start"] < downloads[logo]["end"]), None)
         if early is not None:
-            raise BuildFailed(f'{page} started to download "{early}" before its logo "{logo}" arrived, so the splash waited on the logo behind the larger files.')
+            raise BuildError(f'{page} started to download "{early}" before its logo "{logo}" arrived, so the splash waited on the logo behind the larger files.')
 
     @staticmethod
     def check_percentages(states: list[dict], page: str) -> None:
@@ -97,22 +97,22 @@ class WebStartReport:
         for text in texts:
             match = WebStartReport.PERCENT.fullmatch(text)
             if match is None:
-                raise BuildFailed(f'{page} showed "{text}" as the percentage of its splash, which is no percentage.')
+                raise BuildError(f'{page} showed "{text}" as the percentage of its splash, which is no percentage.')
             values.append(int(match.group(1)))
 
         fall = next((index for index in range(1, len(values)) if values[index] < values[index - 1]), None)
         if fall is not None:
-            raise BuildFailed(f"{page} showed the percentage of its splash go down from {values[fall - 1]}% to {values[fall]}%.")
+            raise BuildError(f"{page} showed the percentage of its splash go down from {values[fall - 1]}% to {values[fall]}%.")
         if values[-1] != 100:
-            raise BuildFailed(f"{page} ended its splash at {values[-1]}%, before every file of its start had downloaded.")
+            raise BuildError(f"{page} ended its splash at {values[-1]}%, before every file of its start had downloaded.")
 
     @staticmethod
     def check_bar_alone(states: list[dict], page: str) -> None:
         """Fails a splash without `#splash-logo` that shows an image or hides its bar."""
         if any(state["images"] for state in states):
-            raise BuildFailed(f'{page} has no "#splash-logo" and still showed an image in its splash.')
+            raise BuildError(f'{page} has no "#splash-logo" and still showed an image in its splash.')
         if not all(state["bar"] for state in states):
-            raise BuildFailed(f'{page} has no "#splash-logo" and did not show the bar of its splash.')
+            raise BuildError(f'{page} has no "#splash-logo" and did not show the bar of its splash.')
 
     @staticmethod
     def downloads(resources: list[dict]) -> dict[str, dict]:
@@ -129,13 +129,13 @@ class WebStartReport:
         downloads = WebStartReport.downloads(report["resources"])
         missing = next((name for name in (WebStartReport.SPLASH_STYLE, WebStartReport.SPLASH_SCRIPT) if name not in downloads), None)
         if missing is not None:
-            raise BuildFailed(f'{page} did not load "{missing}", the splash of the engine.')
+            raise BuildError(f'{page} did not load "{missing}", the splash of the engine.')
 
         expected = set(WebStartReport.SPLASH_VARIABLE.findall(WebStartReport.SPLASH_SOURCE.read_text(encoding="utf-8")))
         declared = {entry["name"] for entry in report["variables"] if entry["sheet"].endswith(f"/{WebStartReport.SPLASH_STYLE}")}
         if declared != expected:
             names = ", ".join(f'"{name}"' for name in sorted(expected ^ declared))
-            raise BuildFailed(f"{page} showed a splash whose style differs from the splash of the engine in the variables {names}.")
+            raise BuildError(f"{page} showed a splash whose style differs from the splash of the engine in the variables {names}.")
         unknown = sorted({entry["name"] for entry in report["variables"]} - expected)
         if unknown:
-            raise BuildFailed(f'{page} declares the variable "{unknown[0]}", which the splash of the engine does not have.')
+            raise BuildError(f'{page} declares the variable "{unknown[0]}", which the splash of the engine does not have.')

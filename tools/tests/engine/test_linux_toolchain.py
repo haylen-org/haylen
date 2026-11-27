@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 
@@ -29,7 +29,7 @@ class LinuxToolchainTest:
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
         monkeypatch.setattr(LinuxToolchain, "release", staticmethod(lambda: "ID=ubuntu\n"))
         monkeypatch.setattr(shutil, "which", lambda name: None if name == "ld.lld" else f"/usr/bin/{name}")
-        with pytest.raises(MissingToolchain) as raised:
+        with pytest.raises(MissingToolchainError) as raised:
             LinuxToolchain.compilers()
         assert (
             raised.value.message

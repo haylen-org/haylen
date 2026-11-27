@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
@@ -34,7 +34,7 @@ class SdkManifest:
         """Reads the manifest of an SDK, and fails with a plain sentence when the file is damaged or this tooling cannot use it, such as one that an older version of Haylen wrote."""
         document = SdkManifest.document(folder)
         if not SdkManifest.matches(document):
-            raise IncompatibleSdk(SdkManifest.older(folder), origin=Repository.shown(folder / SdkManifest.FILE))
+            raise IncompatibleSdkError(SdkManifest.older(folder), origin=Repository.shown(folder / SdkManifest.FILE))
         return SdkManifest.parse(folder, document)
 
     @staticmethod
@@ -44,7 +44,7 @@ class SdkManifest:
             return None
         try:
             return SdkManifest.load(folder)
-        except IncompatibleSdk:
+        except IncompatibleSdkError:
             return None
 
     @staticmethod
@@ -54,7 +54,7 @@ class SdkManifest:
         try:
             return json.loads(path.read_text(encoding="utf-8"))
         except OSError, json.JSONDecodeError:
-            raise IncompatibleSdk(SdkManifest.unreadable(folder), origin=Repository.shown(path)) from None
+            raise IncompatibleSdkError(SdkManifest.unreadable(folder), origin=Repository.shown(path)) from None
 
     @staticmethod
     def matches(document: object) -> bool:
@@ -93,7 +93,7 @@ class SdkManifest:
     def file(self, name: str) -> Path:
         """Returns a shared file of the SDK by its name, and fails when the SDK lacks it."""
         if name not in self.files:
-            raise IncompatibleSdk(f'The SDK in `{Repository.shown(self.folder)}` lacks a part that this version of Haylen needs, so it is incomplete. Build it again with "haylen sdk build".')
+            raise IncompatibleSdkError(f'The SDK in `{Repository.shown(self.folder)}` lacks a part that this version of Haylen needs, so it is incomplete. Build it again with "haylen sdk build".')
         return self.folder / self.files[name]
 
     def describe(self) -> dict[str, object]:

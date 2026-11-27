@@ -1,7 +1,7 @@
 import socket
 from dataclasses import dataclass
 
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.development_reach import DevelopmentReach
 from haylen.development.development_server import DevelopmentServer
 
@@ -39,7 +39,7 @@ class DevelopmentAddress:
             try:
                 probe.connect(DevelopmentAddress.PROBE)
             except OSError as error:
-                raise DevelopmentFailed(f'This machine has no address on a network that devices reach: {error.strerror}. Join a network, or name the address with "--host".') from error
+                raise DevelopmentError(f'This machine has no address on a network that devices reach: {error.strerror}. Join a network, or name the address with "--host".') from error
             return probe.getsockname()[0]
 
     @staticmethod
@@ -50,7 +50,7 @@ class DevelopmentAddress:
             try:
                 probe.connect((peer, DevelopmentAddress.PROBE[1]))
             except OSError as error:
-                raise DevelopmentFailed(f'This machine has no route to the device at "{peer}": {error.strerror}. Connect the device again, by cable or on the network, as Xcode needs it.') from error
+                raise DevelopmentError(f'This machine has no route to the device at "{peer}": {error.strerror}. Connect the device again, by cable or on the network, as Xcode needs it.') from error
             return probe.getsockname()[0]
 
     def websocket(self, port: int, token: str) -> str:

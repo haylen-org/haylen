@@ -6,7 +6,7 @@ from types import MappingProxyType
 
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.release_package import ReleasePackage
-from haylen.core.errors.invalid_option import InvalidOption
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -33,11 +33,11 @@ class SteamDepots:
             unknown = sorted(set(options) - {"appId", "depots", "branch"})
             if unknown:
                 names = ", ".join(f'"{name}"' for name in unknown)
-                raise InvalidOption(f'The format "steam" takes no options {names}. It takes "appId", "depots" and "branch".')
+                raise InvalidOptionError(f'The format "steam" takes no options {names}. It takes "appId", "depots" and "branch".')
 
             app_id = str(options.get("appId", ""))
             if not app_id.isdigit():
-                raise InvalidOption('The format "steam" needs the numeric app ID of Steamworks in "appId".')
+                raise InvalidOptionError('The format "steam" needs the numeric app ID of Steamworks in "appId".')
 
             given = options.get("depots", {})
             if isinstance(given, str):
@@ -46,7 +46,7 @@ class SteamDepots:
             depots: dict[str, str] = {}
             for name, value in entries:
                 if not str(value).isdigit():
-                    raise InvalidOption(f'The depot "{name}" needs its numeric ID, such as "{name}=1001", which Steamworks shows.')
+                    raise InvalidOptionError(f'The depot "{name}" needs its numeric ID, such as "{name}=1001", which Steamworks shows.')
                 depots[str(name)] = str(value)
 
             branch = options.get("branch")
@@ -67,7 +67,7 @@ class SteamDepots:
         missing = [name for name in names if name not in options.depots]
         if missing:
             listed = ", ".join(f'"{name}"' for name in missing)
-            raise InvalidOption(f'The depots {listed} have no ID. Give each one with "<name>=<id>" in the depots of the format "steam", the IDs that Steamworks shows.')
+            raise InvalidOptionError(f'The depots {listed} have no ID. Give each one with "<name>=<id>" in the depots of the format "steam", the IDs that Steamworks shows.')
 
         content = output / "content"
         Folders.remove(content)

@@ -4,7 +4,7 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.terminal import Terminal
 
 
@@ -54,14 +54,12 @@ class UiTestRun:
             process.stdout.close()
 
         if expired.is_set():
-            raise BuildFailed(
-                f"The UI test runner started no test within {start_seconds} seconds, so the run stopped it. The simulator or the device may be stuck: restart it and run the tests again."
-            )
+            raise BuildError(f"The UI test runner started no test within {start_seconds} seconds, so the run stopped it. The simulator or the device may be stuck: restart it and run the tests again.")
         if code != 0:
             for pattern, requirement in UiTestRun.REQUIREMENTS:
                 if any(pattern.search(line) for line in lines):
-                    raise BuildFailed(requirement)
-            raise BuildFailed(f'The command "{Path(parts[0]).name}" failed with exit code {code}, and its output above shows which UI tests failed.')
+                    raise BuildError(requirement)
+            raise BuildError(f'The command "{Path(parts[0]).name}" failed with exit code {code}, and its output above shows which UI tests failed.')
         return lines
 
     @staticmethod

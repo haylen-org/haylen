@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
 from haylen.platforms.tool_status import ToolStatus
 from haylen.toolchains.android_sdk import AndroidSdk
@@ -22,7 +22,7 @@ class AndroidNdk:
     def folder(self) -> Path:
         candidate = self.sdk.folder / "ndk" / AndroidNdk.VERSION
         if not candidate.is_dir():
-            raise MissingToolchain(f"The Android NDK {AndroidNdk.VERSION} was not found in `{self.sdk.folder / 'ndk'}`. Install it with \"sdkmanager 'ndk;{AndroidNdk.VERSION}'\".")
+            raise MissingToolchainError(f"The Android NDK {AndroidNdk.VERSION} was not found in `{self.sdk.folder / 'ndk'}`. Install it with \"sdkmanager 'ndk;{AndroidNdk.VERSION}'\".")
         return candidate
 
     def cmake_options(self, abi: str) -> list[str]:
@@ -40,7 +40,7 @@ class AndroidNdk:
         """A tool of the LLVM toolchain of the NDK, such as `llvm-readelf`, from the prebuilt folder of this host, the only one that the NDK of a host holds."""
         tools = sorted((self.folder / "toolchains" / "llvm" / "prebuilt").glob(f"*/bin/{Host.executable(name)}"))
         if not tools:
-            raise MissingToolchain(f'The Android NDK {AndroidNdk.VERSION} in `{self.folder}` has no "{name}". Install it again with "sdkmanager \'ndk;{AndroidNdk.VERSION}\'".')
+            raise MissingToolchainError(f'The Android NDK {AndroidNdk.VERSION} in `{self.folder}` has no "{name}". Install it again with "sdkmanager \'ndk;{AndroidNdk.VERSION}\'".')
         return tools[0]
 
     def status(self) -> ToolStatus:

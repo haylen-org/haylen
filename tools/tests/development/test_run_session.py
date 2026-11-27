@@ -7,7 +7,7 @@ from unittest import mock
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.development.console_line import ConsoleLine
 from haylen.development.run_session import RunSession
 from tests.development.development_fixture import DevelopmentFixture
@@ -144,7 +144,7 @@ class RunSessionTest:
         session.follow([sys.executable, "-c", "import time; time.sleep(30)"])
 
         assert session.quitting.is_set()
-        with pytest.raises(BuildFailed, match="failed with exit code 3"):
+        with pytest.raises(BuildError, match="failed with exit code 3"):
             RunSession(fixture.context).follow([sys.executable, "-c", "raise SystemExit(3)"])
 
     def test_the_lines_of_the_app_pass_through_the_function_of_the_line(self, tmp_path, monkeypatch):

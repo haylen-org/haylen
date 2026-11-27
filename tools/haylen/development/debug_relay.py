@@ -5,7 +5,7 @@ import threading
 from pathlib import Path
 from typing import BinaryIO
 
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.package_layout import PackageLayout
 from haylen.development.debug_message import DebugMessage
 from haylen.development.development_client import DevelopmentClient
@@ -27,7 +27,7 @@ class DebugRelay:
         try:
             self.listener = socket.create_server(("127.0.0.1", port))
         except OSError as error:
-            raise DevelopmentFailed(f'The debugger cannot listen on port {port}: {error.strerror}. Stop what uses the port, or pick another one with "--debugger-port".') from error
+            raise DevelopmentError(f'The debugger cannot listen on port {port}: {error.strerror}. Stop what uses the port, or pick another one with "--debugger-port".') from error
         self.port = self.listener.getsockname()[1]
         self.lock = threading.Lock()
         self.editor: socket.socket | None = None

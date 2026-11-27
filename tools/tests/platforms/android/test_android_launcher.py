@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.development.app_run import AppRun
 from haylen.platforms.android.android_launcher import AndroidLauncher
 from haylen.platforms.build_product import BuildProduct
@@ -49,7 +49,7 @@ class AndroidLauncherTest:
         product = BuildProduct(prepared, tmp_path / "app.apk", "apk", (), ())
         launch = LaunchRequest("emulator-5554", True, "127.0.0.1", 8000, 4711, {})
 
-        with pytest.raises(UnsupportedTarget, match=re.escape('runs "x86_64", and the app was built for "arm64-v8a". Build it for the device with "--architecture x86_64"')):
+        with pytest.raises(UnsupportedTargetError, match=re.escape('runs "x86_64", and the app was built for "arm64-v8a". Build it for the device with "--architecture x86_64"')):
             AndroidLauncher(fixture.context).run(product, launch)
 
     def test_a_run_follows_the_log_of_the_engine_the_plugins_and_the_java_crashes_and_quitting_stops_the_app(self, tmp_path, monkeypatch):

@@ -1,6 +1,6 @@
 import argparse
 
-from haylen.core.errors.invalid_option import InvalidOption
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 
 
 class OptionValues:
@@ -16,7 +16,7 @@ class OptionValues:
         for entry in entries:
             name, separator, value = entry.partition("=")
             if not separator or not name:
-                raise InvalidOption(f'The option "{entry}" has no value. Give it as "--option name=value".')
+                raise InvalidOptionError(f'The option "{entry}" has no value. Give it as "--option name=value".')
             if name not in options:
                 options[name] = value
                 continue

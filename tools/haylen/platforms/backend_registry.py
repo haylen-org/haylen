@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from importlib import metadata
 
 from haylen.core.app_kind import AppKind
-from haylen.core.errors.incompatible_extension import IncompatibleExtension
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.incompatible_extension_error import IncompatibleExtensionError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.schema_validator import SchemaValidator
 from haylen.core.tooling_context import ToolingContext
@@ -117,7 +117,7 @@ class BackendRegistry:
 
     def require_healthy(self) -> None:
         if self.problems:
-            raise IncompatibleExtension("The installed backends and engine ports have these problems:\n" + "\n".join(f"  {problem}" for problem in self.problems))
+            raise IncompatibleExtensionError("The installed backends and engine ports have these problems:\n" + "\n".join(f"  {problem}" for problem in self.problems))
 
     def targets(self) -> list[BackendRegistry.Target]:
         return [BackendRegistry.Target(entry.backend, entry.description, target) for entry in self.entries for target in entry.description.targets]
@@ -132,7 +132,7 @@ class BackendRegistry:
             if target.description.name == name:
                 return target
         known = ", ".join(f'"{target.description.name}"' for target in self.targets())
-        raise UnsupportedTarget(f'No installed backend builds the target "{name}". The targets are {known}, and "haylen doctor" shows what each one needs.')
+        raise UnsupportedTargetError(f'No installed backend builds the target "{name}". The targets are {known}, and "haylen doctor" shows what each one needs.')
 
     def default_target(self, kind: AppKind) -> BackendRegistry.Target:
         """Returns the target that `app run` takes on this machine when the command names none, which a backend marks as the default of its host for the kind of the app."""
@@ -140,7 +140,7 @@ class BackendRegistry:
         host = Host.system()
         defaults = [target for target in self.targets() if kind in target.description.host_default and host in target.description.hosts]
         if len(defaults) != 1:
-            raise UnsupportedTarget(f'No single target is the default of "{kind.value}" apps on "{host}", so name one with "--target". The command "haylen doctor" lists the targets.')
+            raise UnsupportedTargetError(f'No single target is the default of "{kind.value}" apps on "{host}", so name one with "--target". The command "haylen doctor" lists the targets.')
         return defaults[0]
 
     def port_for(self, target: TargetDescription) -> tuple[BackendRegistry.Port, PortTarget]:
@@ -150,7 +150,7 @@ class BackendRegistry:
             for candidate in port.description.targets:
                 if BackendRegistry.mismatch(target, candidate) is None:
                     return port, candidate
-        raise UnsupportedTarget(
+        raise UnsupportedTargetError(
             f'No installed engine port builds the engine for "{target.name}", which runs on "{target.system}" on "{target.environment.value}" with "{target.toolchain}". Install the port of that target into the environment of the tooling.'
         )
 

@@ -2,10 +2,10 @@ import re
 
 import pytest
 
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
-from haylen.core.errors.invalid_contribution import InvalidContribution
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -61,13 +61,13 @@ class ProjectResolverTest:
         app = fixture.app({"plugins": {"a": {}, "b": {}}})
         fixture.plugin(app, "a", {"dependencies": {"b": "1.0"}})
         fixture.plugin(app, "b", {"dependencies": {"a": "1.0"}})
-        with pytest.raises(InvalidManifest, match=re.escape('The plugins "a", "b" depend on each other in a cycle.')):
+        with pytest.raises(InvalidManifestError, match=re.escape('The plugins "a", "b" depend on each other in a cycle.')):
             fixture.resolve(app)
 
         other = fixture.app({"plugins": {"c": {}, "d": {}}}, "other")
         fixture.plugin(other, "c", {"dependencies": {"d": "2.0", "e": "1.0"}})
         fixture.plugin(other, "d", {"version": "1.5.0"})
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             fixture.resolve(other)
         assert 'The plugin "c" needs the plugin "d" 2.0.0 or a newer version of the same major version, and the app lists 1.5.0.' in raised.value.message
         assert 'The plugin "c" depends on the plugin "e", which' in raised.value.message
@@ -78,7 +78,7 @@ class ProjectResolverTest:
         app = fixture.app({"plugins": {"web-only": {}}})
         fixture.plugin(app, "web-only", {"implementations": {"web": "lua"}})
 
-        with pytest.raises(UnsupportedTarget, match=re.escape('The plugin "web-only" does not support "fake". It supports "web"')):
+        with pytest.raises(UnsupportedTargetError, match=re.escape('The plugin "web-only" does not support "fake". It supports "web"')):
             fixture.resolve(app)
 
     def test_checks_parameters_and_substitutes_them(self, tmp_path):
@@ -94,7 +94,7 @@ class ProjectResolverTest:
         }
         missing = fixture.app({"plugins": {"kit": {"parameters": {"other": 1}}}}, "missing")
         fixture.plugin(missing, "kit", plugin)
-        with pytest.raises(UnsupportedTarget) as raised:
+        with pytest.raises(UnsupportedTargetError) as raised:
             fixture.resolve(missing)
         assert 'The key "plugins.kit.parameters.other" is no parameter of the plugin "kit".' in raised.value.message
         assert 'The key "plugins.kit.parameters.version" needs a value to build for "fake". The version of the kit.' in raised.value.message
@@ -118,7 +118,7 @@ class ProjectResolverTest:
             },
         )
 
-        with pytest.raises(UnsupportedTarget) as raised:
+        with pytest.raises(UnsupportedTargetError) as raised:
             fixture.resolve(app)
 
         assert 'The contribution "gradleModule" at' in raised.value.message
@@ -143,7 +143,7 @@ class ProjectResolverTest:
 
         conflicting = fixture.app({"plugins": {"kit": {}}, "platforms": {"fake": {"settings": {"color": "blue"}}}}, "conflicting")
         fixture.plugin(conflicting, "kit", plugin)
-        with pytest.raises(InvalidContribution, match=re.escape('The key "settings.values.color" is "red" for "kit" and "blue" for "app"')):
+        with pytest.raises(InvalidContributionError, match=re.escape('The key "settings.values.color" is "red" for "kit" and "blue" for "app"')):
             fixture.resolve(conflicting)
 
     def test_two_owners_of_one_identity_must_agree(self, tmp_path):
@@ -160,7 +160,7 @@ class ProjectResolverTest:
                 },
             )
 
-        with pytest.raises(InvalidContribution, match=re.escape('The contribution "package" with "url" "https://example.com/kit" differs in "version" between "a"')):
+        with pytest.raises(InvalidContributionError, match=re.escape('The contribution "package" with "url" "https://example.com/kit" differs in "version" between "a"')):
             fixture.resolve(app)
 
     def test_two_owners_of_one_identity_join_the_lists_that_its_type_joins(self, tmp_path):
@@ -184,7 +184,7 @@ class ProjectResolverTest:
         for identifier in ("a", "b"):
             fixture.plugin(app, identifier, {"implementations": {"fake": "native"}, "contributions": [{"type": "packs", "platforms": ["fake"], "packs": [identifier]}]})
 
-        with pytest.raises(InvalidContribution, match=re.escape('The contribution "packs" comes from one owner of an app')):
+        with pytest.raises(InvalidContributionError, match=re.escape('The contribution "packs" comes from one owner of an app')):
             fixture.resolve(app)
 
     def test_settles_the_oldest_system_version(self, tmp_path):
@@ -201,34 +201,34 @@ class ProjectResolverTest:
 
         fixed = fixture.app({"plugins": {"kit": {}}, "platforms": {"fake": {"minimumSystemVersion": "3.0"}}}, "fixed")
         fixture.plugin(fixed, "kit", plugin)
-        with pytest.raises(UnsupportedTarget, match=r'The app runs on "fake" 3.0 and newer, .* while the plugin "kit" needs 3.1. Raise'):
+        with pytest.raises(UnsupportedTargetError, match=r'The app runs on "fake" 3.0 and newer, .* while the plugin "kit" needs 3.1. Raise'):
             fixture.resolve(fixed)
 
         both = fixture.app({"plugins": {"kit": {}, "pack": {}}, "platforms": {"fake": {"minimumSystemVersion": "3.0"}}}, "both")
         fixture.plugin(both, "kit", plugin)
         fixture.plugin(both, "pack", {**plugin, "contributions": [{"type": "minimumSystemVersion", "platforms": ["fake"], "version": "3.2"}]})
-        with pytest.raises(UnsupportedTarget, match=r'says, while the plugin "kit" needs 3.1 and the plugin "pack" needs 3.2. Raise'):
+        with pytest.raises(UnsupportedTargetError, match=r'says, while the plugin "kit" needs 3.1 and the plugin "pack" needs 3.2. Raise'):
             fixture.resolve(both)
 
     def test_an_sdk_too_new_for_the_app_does_not_serve_it(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk(minimum="5.0")
         app = fixture.app({"platforms": {"fake": {"minimumSystemVersion": "4.0"}}})
-        with pytest.raises(IncompatibleSdk, match=re.escape('runs on "fakeos" 5.0 and newer, while the app supports 4.0.')):
+        with pytest.raises(IncompatibleSdkError, match=re.escape('runs on "fakeos" 5.0 and newer, while the app supports 4.0.')):
             fixture.resolve(app)
 
     def test_names_why_no_sdk_serves(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         app = fixture.app({})
         with pytest.raises(
-            IncompatibleSdk,
+            IncompatibleSdkError,
             match=re.escape('No installed SDK holds the engine for "fake" on "arm64". Build it with "haylen sdk build --target fake --config Release".'),
         ):
             fixture.resolve(app)
 
         fixture.sdk(configuration="Debug")
         fixture.sdk(revision="b" * 64)
-        with pytest.raises(IncompatibleSdk) as raised:
+        with pytest.raises(IncompatibleSdkError) as raised:
             fixture.resolve(app)
         assert 'is built in the "Debug" configuration, not in "Release".' in raised.value.message
         assert "is built from other engine sources than the ones of this checkout." in raised.value.message
@@ -236,14 +236,14 @@ class ProjectResolverTest:
     def test_an_sdk_without_the_capabilities_of_the_backend_does_not_serve(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk(capabilities=())
-        with pytest.raises(UnsupportedTarget, match=re.escape('lacks the capabilities "dynamicLibraries"')):
+        with pytest.raises(UnsupportedTargetError, match=re.escape('lacks the capabilities "dynamicLibraries"')):
             fixture.resolve(fixture.app({}))
 
     def test_refuses_sections_that_no_backend_reads(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
         app = fixture.app({"platforms": {"console": {}, "fake": {"signing": 3, "files": {"../outside": "source"}}}})
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             fixture.resolve(app)
         assert 'The section "platforms.console" is read by no installed backend. The sections are "fake".' in raised.value.message
         assert 'In "platforms.fake": The key "signing" must be a text.' in raised.value.message
@@ -253,9 +253,9 @@ class ProjectResolverTest:
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
         app = fixture.app({})
-        with pytest.raises(UnsupportedTarget, match=re.escape('No installed backend builds the target "moon". The targets are "fake", "fake-simulator"')):
+        with pytest.raises(UnsupportedTargetError, match=re.escape('No installed backend builds the target "moon". The targets are "fake", "fake-simulator"')):
             fixture.resolve(app, target="moon")
-        with pytest.raises(UnsupportedTarget, match=re.escape('builds for "arm64" or "x86_64", not for "riscv64"')):
+        with pytest.raises(UnsupportedTargetError, match=re.escape('builds for "arm64" or "x86_64", not for "riscv64"')):
             fixture.resolve(app, architectures=("riscv64",))
 
     def test_the_resolution_is_immutable(self, tmp_path):

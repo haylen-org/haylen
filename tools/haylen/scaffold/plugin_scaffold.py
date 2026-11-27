@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from haylen.core.errors.invalid_option import InvalidOption
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.plugins.plugin_manifest import PluginManifest
 
@@ -34,11 +34,11 @@ class PluginScaffold:
     @staticmethod
     def create(folder: Path, identifier: str) -> PluginManifest:
         if not PluginScaffold.ID.fullmatch(identifier):
-            raise InvalidOption(f'The name "{identifier}" is not a plugin id. Plugin ids are "dash-case", such as "camera-scanner".')
+            raise InvalidOptionError(f'The name "{identifier}" is not a plugin id. Plugin ids are "dash-case", such as "camera-scanner".')
         if identifier != folder.name:
-            raise InvalidOption(f'A plugin folder is named after the id of its plugin, so the folder of "{identifier}" is named "{identifier}", not "{folder.name}".')
+            raise InvalidOptionError(f'A plugin folder is named after the id of its plugin, so the folder of "{identifier}" is named "{identifier}", not "{folder.name}".')
         if folder.exists() and any(folder.iterdir()):
-            raise InvalidOption(f"The folder `{Repository.shown(folder)}` already exists and is not empty. Name a new folder or an empty one.")
+            raise InvalidOptionError(f"The folder `{Repository.shown(folder)}` already exists and is not empty. Name a new folder or an empty one.")
 
         tokens = PluginScaffold.tokens(identifier)
         for source in sorted(PluginScaffold.TEMPLATE.rglob("*")):

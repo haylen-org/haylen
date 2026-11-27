@@ -9,7 +9,7 @@ from haylen.content.protected_release import ProtectedRelease
 from haylen.content.release_inspection import ReleaseInspection
 from haylen.content.release_package import ReleasePackage
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.missing_release import MissingRelease
+from haylen.core.errors.missing_release_error import MissingReleaseError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -107,7 +107,7 @@ class ProtectedReleases:
         """Returns the release in `folder`, or else the last release of the app for a profile, which the content commands examine without building again."""
         release = folder.resolve() if folder is not None else ProtectedReleases.folder(app, profile)
         if not (release / ProtectedRelease.MANIFESTS[0]).is_file():
-            raise MissingRelease(f'The folder `{Repository.shown(release)}` holds no protected release. Build one with "haylen content build" and the target of the profile "{profile}".')
+            raise MissingReleaseError(f'The folder `{Repository.shown(release)}` holds no protected release. Build one with "haylen content build" and the target of the profile "{profile}".')
         root = ProtectedReleases.root(app)
         shipped = root / f"{profile}.shipped"
         # A release that a command names by its folder is examined alone, without the part of it that shipped.

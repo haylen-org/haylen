@@ -4,7 +4,7 @@ import pytest
 
 from haylen.content.content_profile import ContentProfile
 from haylen.content.protected_releases import ProtectedReleases
-from haylen.core.errors.missing_release import MissingRelease
+from haylen.core.errors.missing_release_error import MissingReleaseError
 from haylen.platforms.product_folders import ProductFolders
 from tests.content.content_fixture import ContentFixture
 from tests.content.recording_content_tool import RecordingContentTool
@@ -109,7 +109,7 @@ class ProtectedReleasesTest:
         fixture = ContentFixture(tmp_path, monkeypatch)
         source = fixture.source()
 
-        with pytest.raises(MissingRelease, match='Build one with "haylen content build"'):
+        with pytest.raises(MissingReleaseError, match='Build one with "haylen content build"'):
             ProtectedReleases.last(source.app, "fake")
         built = fixture.releases.build(source, "fake")
 

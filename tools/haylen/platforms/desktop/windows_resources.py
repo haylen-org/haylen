@@ -1,4 +1,4 @@
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.platforms.desktop.desktop_app import DesktopApp
 
 
@@ -20,7 +20,7 @@ class WindowsResources:
         version = [*(int(part) for part in app.version.split(".")), 0, 0][:3]
         numbers = [*version, app.build]
         if max(numbers) > WindowsResources.MAXIMUM_NUMBER:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The version resource of Windows holds numbers up to {WindowsResources.MAXIMUM_NUMBER}, and the "version" "{app.version}" or the "build" "{app.build}" of `{origin}` goes past it.',
                 origin=origin,
             )

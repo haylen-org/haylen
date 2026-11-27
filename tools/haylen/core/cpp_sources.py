@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 
 
@@ -23,7 +23,7 @@ class CppSources:
         include_directories = tuple(folder / str(path) for path in section.get("includeDirectories", ()))
         for path in (*sources, *include_directories):
             if not path.exists():
-                raise InvalidManifest(f'The "cpp" section of `{origin}` names `{Repository.shown(path)}`, which does not exist.', origin=origin)
+                raise InvalidManifestError(f'The "cpp" section of `{origin}` names `{Repository.shown(path)}`, which does not exist.', origin=origin)
         return CppSources(sources, include_directories, tuple(str(definition) for definition in section.get("definitions", ())), bool(section.get("lua", False)))
 
     def files(self) -> tuple[Path, ...]:

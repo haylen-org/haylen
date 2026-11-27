@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
@@ -41,7 +41,7 @@ class PluginManifest:
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as error:
-            raise InvalidManifest(f"The file `{origin}` is not JSON: {error.msg} at line {error.lineno}, column {error.colno}.", origin=origin) from None
+            raise InvalidManifestError(f"The file `{origin}` is not JSON: {error.msg} at line {error.lineno}, column {error.colno}.", origin=origin) from None
         SchemaValidator.of("plugin.schema.json").require(document, origin)
 
         implementations = {platform: Implementation(value) for platform, value in document["implementations"].items()}
@@ -62,7 +62,7 @@ class PluginManifest:
         problems = manifest.problems()
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
-            raise InvalidManifest(f"The file `{origin}` has these problems:\n{lines}", origin=origin)
+            raise InvalidManifestError(f"The file `{origin}` has these problems:\n{lines}", origin=origin)
         return manifest
 
     @staticmethod

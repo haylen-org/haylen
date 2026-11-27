@@ -2,8 +2,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.target_environment import TargetEnvironment
@@ -44,7 +44,7 @@ class ContentTool:
                 continue
             try:
                 port, _ = registry.port_for(description)
-            except UnsupportedTarget:
+            except UnsupportedTargetError:
                 continue
             if ContentTool.NAME in port.description.host_tools:
                 names.append(description.name)
@@ -72,9 +72,9 @@ class ContentTool:
 
         lead = f'No installed SDK holds the content tool "{ContentTool.NAME}" for "{system}" on "{architecture}", which builds protected releases. {build}'
         if not reasons:
-            raise IncompatibleSdk(lead)
+            raise IncompatibleSdkError(lead)
         lines = "\n".join(f"  {reason}" for reason in reasons)
-        raise IncompatibleSdk(f"{lead}\n{lines}")
+        raise IncompatibleSdkError(f"{lead}\n{lines}")
 
     def run(self, arguments: Sequence[object]) -> None:
         """Runs a command of the tool quietly into the log of the command."""

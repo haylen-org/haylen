@@ -2,8 +2,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_sdk import AndroidSdk
@@ -34,12 +34,12 @@ class AndroidTestDevice:
         for line in (folder / f"{name}.avd" / "config.ini").read_text(encoding="utf-8").splitlines():
             if line.startswith("abi.type="):
                 return line.split("=", 1)[1].strip()
-        raise UnsupportedTarget(f'The virtual device "{name}" names no ABI in its configuration. Create it again with the Device Manager of Android Studio.')
+        raise UnsupportedTargetError(f'The virtual device "{name}" names no ABI in its configuration. Create it again with the Device Manager of Android Studio.')
 
     def first_virtual_device(self) -> str:
         devices = self.virtual_devices()
         if not devices:
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 "No Android device is connected and the Android SDK has no virtual device to start. Connect a device, or create a virtual device with the Device Manager of Android Studio."
             )
         return devices[0]
@@ -75,7 +75,7 @@ class AndroidTestDevice:
         deadline = time.monotonic() + AndroidTestDevice.BOOT_SECONDS
         while self.serial not in self.bridge.devices() or self.bridge.property(self.serial, "sys.boot_completed") != "1":
             if self.emulator.poll() is not None or time.monotonic() > deadline:
-                raise BuildFailed(f'The emulator of "{name}" did not start within {AndroidTestDevice.BOOT_SECONDS} seconds.')
+                raise BuildError(f'The emulator of "{name}" did not start within {AndroidTestDevice.BOOT_SECONDS} seconds.')
             time.sleep(2)
 
     def __exit__(self, *_: object) -> None:

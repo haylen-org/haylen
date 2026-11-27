@@ -3,7 +3,7 @@ import re
 import pytest
 
 from haylen.content.key_folder import KeyFolder
-from haylen.core.errors.missing_keys import MissingKeys
+from haylen.core.errors.missing_keys_error import MissingKeysError
 from haylen.core.repository import Repository
 from tests.content.content_fixture import ContentFixture
 
@@ -25,7 +25,7 @@ class KeyFolderTest:
         fixture = ContentFixture(tmp_path, monkeypatch)
         keys = KeyFolder.of("com.haylen.garden", {KeyFolder.VARIABLE: str(tmp_path / "secrets")})
 
-        with pytest.raises(MissingKeys, match=re.escape('holds no keys of "com.haylen.garden"')):
+        with pytest.raises(MissingKeysError, match=re.escape('holds no keys of "com.haylen.garden"')):
             keys.ensure(fixture.tool)
         keys.folder.mkdir(parents=True)
         (keys.folder / KeyFolder.INDEX).write_text("{}", encoding="utf-8")

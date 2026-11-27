@@ -2,7 +2,7 @@ import shutil
 from collections.abc import Mapping
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 
@@ -16,7 +16,7 @@ class SymbolFiles:
         missing = sorted(Repository.shown(path) for path in files.values() if not path.exists())
         if missing:
             listed = ", ".join(f"`{path}`" for path in missing)
-            raise BuildFailed(f'The build made no symbols {listed}, although it succeeded. Build the app again with "--verbose" to see the output of the build.')
+            raise BuildError(f'The build made no symbols {listed}, although it succeeded. Build the app again with "--verbose" to see the output of the build.')
 
         Folders.remove(folder)
         for name, path in files.items():

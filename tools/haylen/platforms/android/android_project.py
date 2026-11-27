@@ -5,10 +5,10 @@ from pathlib import Path
 
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.protected_releases import ProtectedReleases
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
-from haylen.core.errors.invalid_contribution import InvalidContribution
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.frozen import Frozen
 from haylen.core.product_inputs import ProductInputs
 from haylen.core.repository import Repository
@@ -78,7 +78,7 @@ class AndroidProject:
         files |= self.native.prebuilt_files()
         for destination, source in self.plugins.files().items():
             if destination in files:
-                raise InvalidContribution(f'A plugin places "{destination}" in the Android project, which the project generates itself. Place the file at another path.')
+                raise InvalidContributionError(f'A plugin places "{destination}" in the Android project, which the project generates itself. Place the file at another path.')
             files[destination] = source
         files |= self.overrides()
 
@@ -95,7 +95,7 @@ class AndroidProject:
     def check_identifier(product: ResolvedProduct) -> None:
         app = product.app
         if AndroidProject.APPLICATION_ID.fullmatch(app.identifier) is None:
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 f'The identifier "{app.identifier}" of `{app.origin}` is no application id of Android, whose parts take letters, digits and underscores and start with a letter. Use an identifier such as "com.example.game".',
                 origin=app.origin,
             )
@@ -104,7 +104,7 @@ class AndroidProject:
     def minimum_sdk(self) -> int:
         value = str(self.product.primary.minimum_system_version.value)
         if not value.isdigit():
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The oldest Android of the app is "{value}", while Android names it by an API level, such as "27". It comes from {self.product.primary.minimum_system_version.origin}.'
             )
         return int(value)
@@ -116,12 +116,12 @@ class AndroidProject:
         value = int(self.product.primary.setting(AndroidContributions.SECTION, "targetSdkVersion", AndroidContributions.TARGET_SDK))
         origin = self.product.primary.setting_origin(AndroidContributions.SECTION, "targetSdkVersion")
         if value < self.minimum_sdk:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f"The app targets API level {value}, from {origin}, while its oldest API level is {self.minimum_sdk}, from {self.product.primary.minimum_system_version.origin}. Target the oldest API level or a newer one.",
                 origin=app.origin,
             )
         if value > AndroidContributions.COMPILE_SDK:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f"The app targets API level {value}, from {origin}, while the engine compiles against API level {AndroidContributions.COMPILE_SDK}. Target API level {AndroidContributions.COMPILE_SDK} or an older one.",
                 origin=app.origin,
             )
@@ -140,7 +140,7 @@ class AndroidProject:
         ]
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
-            raise InvalidManifest(f"The Gradle properties of `{app.origin}` contradict the values that the engine needs. Remove the keys, or make them agree:\n{lines}", origin=app.origin)
+            raise InvalidManifestError(f"The Gradle properties of `{app.origin}` contradict the values that the engine needs. Remove the keys, or make them agree:\n{lines}", origin=app.origin)
         properties |= given
         return "\n".join(JavaProperties.line(name, value) for name, value in properties.items())
 
@@ -150,7 +150,7 @@ class AndroidProject:
         folders = {project.sdk.manifest.folder for project in self.product.projects}
         if len(folders) > 1:
             names = ", ".join(f"`{Repository.shown(folder)}`" for folder in sorted(folders))
-            raise IncompatibleSdk(
+            raise IncompatibleSdkError(
                 f'The ABIs of the app come from the SDKs {names}, while an Android app takes every ABI from one SDK. Build the ABIs into one SDK with "haylen sdk build --target android".'
             )
         return self.product.primary.sdk.manifest.file(AndroidPlatform.MAVEN_FILE)
@@ -278,7 +278,7 @@ class AndroidProject:
         folders = [app.folder / str(folder) for folder in self.product.primary.setting(AndroidContributions.SECTION, "sources", ())]
         for folder in folders:
             if not folder.is_dir():
-                raise InvalidManifest(f'The key "platforms.android.sources" of `{app.origin}` names `{Repository.shown(folder)}`, which is no folder of the app.', origin=app.origin)
+                raise InvalidManifestError(f'The key "platforms.android.sources" of `{app.origin}` names `{Repository.shown(folder)}`, which is no folder of the app.', origin=app.origin)
         return folders
 
     def local_properties(self) -> str:

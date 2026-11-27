@@ -3,8 +3,8 @@ import re
 import pytest
 
 from haylen.content.content_profile import ContentProfile
-from haylen.core.errors.invalid_contribution import InvalidContribution
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.frozen import Frozen
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
 from haylen.plugins.merged_contribution import MergedContribution
@@ -73,15 +73,15 @@ class AndroidAssetPacksTest:
         shipped = AndroidAssetPacksTest.release(tmp_path / "release", {"app.hmanifest": 10})
         packs = {"chapter-2": AndroidAssetPacksTest.release(tmp_path / "packs" / "chapter-2", {"a.hpak": 10, "b.hpak": 10})}
 
-        with pytest.raises(InvalidContribution, match=re.escape('the packs "chapter-3", which "content.delivery"')):
+        with pytest.raises(InvalidContributionError, match=re.escape('the packs "chapter-3", which "content.delivery"')):
             AndroidAssetPacks.plan(shipped, (), packs, AndroidAssetPacksTest.delivery(["chapter-3"]), ("chapter-2",))
         monkeypatch.setattr(AndroidAssetPacks, "STORE_PACK_LIMIT", 15)
-        with pytest.raises(UnsupportedTarget, match='The pack "chapter-2" holds 20 bytes'):
+        with pytest.raises(UnsupportedTargetError, match='The pack "chapter-2" holds 20 bytes'):
             AndroidAssetPacks.plan(shipped, (), packs, AndroidAssetPacksTest.delivery([]), ("chapter-2",))
         monkeypatch.undo()
 
         packs["chapter.2"] = AndroidAssetPacksTest.release(tmp_path / "packs" / "chapter.2", {"c.hpak": 10})
-        with pytest.raises(InvalidContribution, match=re.escape('The packs "chapter-2" and "chapter.2" both become the asset pack "chapter_2"')):
+        with pytest.raises(InvalidContributionError, match=re.escape('The packs "chapter-2" and "chapter.2" both become the asset pack "chapter_2"')):
             AndroidAssetPacks.plan(shipped, (), packs, AndroidAssetPacksTest.delivery([]), ("chapter-2", "chapter.2"))
 
     def test_a_named_pack_never_takes_the_name_of_a_content_pack(self, tmp_path, monkeypatch):
@@ -89,7 +89,7 @@ class AndroidAssetPacksTest:
         packs = {"haylencontent1": AndroidAssetPacksTest.release(tmp_path / "packs" / "haylencontent1", {"a.hpak": 10})}
         monkeypatch.setattr(AndroidAssetPacks, "BASE_RELEASE_LIMIT", 50)
 
-        with pytest.raises(InvalidContribution, match="which the release already takes for its content shards"):
+        with pytest.raises(InvalidContributionError, match="which the release already takes for its content shards"):
             AndroidAssetPacks.plan(shipped, ("app.hmanifest",), packs, AndroidAssetPacksTest.delivery([]), ("haylencontent1",))
 
     def test_android_releases_build_shards_that_fit_an_asset_pack(self):

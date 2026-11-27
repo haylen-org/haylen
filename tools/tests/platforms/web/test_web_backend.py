@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_option import InvalidOption
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.platforms.launch_request import LaunchRequest
 from haylen.platforms.web.web_backend import WebBackend
@@ -130,5 +130,5 @@ class WebBackendTest:
         backend = WebBackend(fixture.context)
         product = fixture.resolve(self.app(fixture), "web")
         built = backend.build(backend.prepare(product, DesktopFixture.folders(product)))
-        with pytest.raises(InvalidOption, match='The plugins "banner" open screens'):
+        with pytest.raises(InvalidOptionError, match='The plugins "banner" open screens'):
             backend.run(built, LaunchRequest(None, True, "127.0.0.1", 0, 0, {"coop": "same-origin"}))

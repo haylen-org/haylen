@@ -1,7 +1,7 @@
 import shutil
 from types import MappingProxyType
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.target_environment import TargetEnvironment
@@ -71,10 +71,12 @@ class DesktopPort(EnginePort):
         description = self.describe()
         foreign = [name for name in request.targets if description.target(name) is None or description.target(name).system != Host.system()]
         if foreign:
-            raise UnsupportedTarget(f'The engine port "{DesktopPort.NAME}" builds only the SDK of this machine, "{Host.system()}", so it cannot build {", ".join(f'"{name}"' for name in foreign)}.')
+            raise UnsupportedTargetError(
+                f'The engine port "{DesktopPort.NAME}" builds only the SDK of this machine, "{Host.system()}", so it cannot build {", ".join(f'"{name}"' for name in foreign)}.'
+            )
         architectures = request.architectures or system.default_architectures
         if tuple(architectures) != (Host.architecture(),):
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 f'The engine port "{DesktopPort.NAME}" builds only for the architecture of this machine, "{Host.architecture()}". Build the SDK of another architecture on a machine of it.'
             )
 

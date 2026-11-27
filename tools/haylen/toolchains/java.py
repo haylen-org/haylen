@@ -2,7 +2,7 @@ import shutil
 from collections.abc import Mapping
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
 from haylen.platforms.tool_status import ToolStatus
 
@@ -24,7 +24,7 @@ class Java:
         """A command of the JDK, such as `java` or `keytool`."""
         found = self.find(name)
         if found is None:
-            raise MissingToolchain(f'The command "{name}" of the JDK was not found. Install JDK 17 or newer and set "JAVA_HOME" to its folder.')
+            raise MissingToolchainError(f'The command "{name}" of the JDK was not found. Install JDK 17 or newer and set "JAVA_HOME" to its folder.')
         return found
 
     def status(self) -> ToolStatus:

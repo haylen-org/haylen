@@ -1,4 +1,4 @@
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.target_environment import TargetEnvironment
 from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.toolchains.apple_sdk import AppleSdk
@@ -197,14 +197,14 @@ class AppleTargets:
         for target in AppleTargets.ALL:
             if target.name == name:
                 return target
-        raise UnsupportedTarget(f'The Apple backend has no target "{name}".')
+        raise UnsupportedTargetError(f'The Apple backend has no target "{name}".')
 
     @staticmethod
     def of_slice(slice_name: str) -> AppleTarget:
         for target in AppleTargets.ALL:
             if target.slice == slice_name:
                 return target
-        raise UnsupportedTarget(f'The Apple engine port has no slice "{slice_name}".')
+        raise UnsupportedTargetError(f'The Apple engine port has no slice "{slice_name}".')
 
     @staticmethod
     def of_system(system: str, environment: TargetEnvironment) -> AppleTarget:
@@ -212,4 +212,4 @@ class AppleTargets:
         for target in AppleTargets.ALL:
             if (target.system, target.environment) == (system, environment):
                 return target
-        raise UnsupportedTarget(f'The Apple backend has no target for "{system}" on "{environment.value}".')
+        raise UnsupportedTargetError(f'The Apple backend has no target for "{system}" on "{environment.value}".')

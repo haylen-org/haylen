@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.missing_capability import MissingCapability
+from haylen.core.errors.missing_capability_error import MissingCapabilityError
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.target_id import TargetId
 from haylen.core.tooling_context import ToolingContext
@@ -48,13 +48,13 @@ class PlatformBackend(ABC):
         """Examines a built product for what only this platform knows, such as its architectures, metadata, bundles and modules."""
 
     def devices(self) -> tuple[Device, ...]:
-        raise MissingCapability(f'The backend "{self.describe().name}" lists no devices.')
+        raise MissingCapabilityError(f'The backend "{self.describe().name}" lists no devices.')
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
-        raise MissingCapability(f'The backend "{self.describe().name}" does not run apps.')
+        raise MissingCapabilityError(f'The backend "{self.describe().name}" does not run apps.')
 
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
-        raise MissingCapability(f'The backend "{self.describe().name}" does not package apps.')
+        raise MissingCapabilityError(f'The backend "{self.describe().name}" does not package apps.')
 
     def sign(self, request: SigningRequest) -> tuple[str, ...]:
-        raise MissingCapability(f'The backend "{self.describe().name}" does not create signing keys.')
+        raise MissingCapabilityError(f'The backend "{self.describe().name}" does not create signing keys.')

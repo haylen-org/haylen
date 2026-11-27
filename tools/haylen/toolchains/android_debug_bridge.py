@@ -1,4 +1,4 @@
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.android_sdk import AndroidSdk
@@ -25,13 +25,13 @@ class AndroidDebugBridge:
         devices = self.devices()
         if requested:
             if requested not in devices:
-                raise UnsupportedTarget(f'The device "{requested}" is not a connected Android device. {UnsupportedTarget.DEVICES_HINT}')
+                raise UnsupportedTargetError(f'The device "{requested}" is not a connected Android device. {UnsupportedTargetError.DEVICES_HINT}')
             return requested
         if not devices:
-            raise UnsupportedTarget(f'Name the Android device with "--device", because none is connected. {UnsupportedTarget.DEVICES_HINT}')
+            raise UnsupportedTargetError(f'Name the Android device with "--device", because none is connected. {UnsupportedTargetError.DEVICES_HINT}')
         if len(devices) > 1:
             names = ", ".join(f'"{name}"' for name in devices)
-            raise UnsupportedTarget(f'Name the Android device with "--device", because {len(devices)} are connected: {names}. {UnsupportedTarget.DEVICES_HINT}')
+            raise UnsupportedTargetError(f'Name the Android device with "--device", because {len(devices)} are connected: {names}. {UnsupportedTargetError.DEVICES_HINT}')
         return devices[0]
 
     def property(self, serial: str, name: str) -> str:
@@ -42,7 +42,7 @@ class AndroidDebugBridge:
         abi = self.property(serial, "ro.product.cpu.abi")
         if abi not in AndroidNdk.ABIS:
             names = ", ".join(f'"{name}"' for name in AndroidNdk.ABIS)
-            raise UnsupportedTarget(f'The device "{serial}" runs "{abi}", while the engine builds for {names}. Use a device or an emulator of one of those.')
+            raise UnsupportedTargetError(f'The device "{serial}" runs "{abi}", while the engine builds for {names}. Use a device or an emulator of one of those.')
         return abi
 
     def name(self, serial: str) -> str:

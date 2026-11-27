@@ -3,7 +3,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.repository import Repository
 from haylen.sdk.sdk_manifest import SdkManifest
 
@@ -51,7 +51,7 @@ class SdkCatalog:
                 continue
             folder = Path(entry).expanduser().resolve()
             if not (folder / SdkManifest.FILE).is_file():
-                raise IncompatibleSdk(f'The folder `{folder}` of "{SdkCatalog.VARIABLE}" holds no "{SdkManifest.FILE}". Name the folder of an installed SDK.')
+                raise IncompatibleSdkError(f'The folder `{folder}` of "{SdkCatalog.VARIABLE}" holds no "{SdkManifest.FILE}". Name the folder of an installed SDK.')
             folders.append(folder)
         return folders
 
@@ -65,7 +65,7 @@ class SdkCatalog:
         for folder in self.folders():
             try:
                 document = SdkManifest.document(folder)
-            except IncompatibleSdk:
+            except IncompatibleSdkError:
                 unusable.append(SdkCatalog.Unusable(folder.resolve(), False, ()))
                 continue
             if not SdkManifest.matches(document):

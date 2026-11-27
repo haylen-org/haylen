@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.engine.mac_app_check import MacAppCheck
 from tests.support.manual_clock import ManualClock
 from tests.support.recorded_commands import RecordedCommands
@@ -51,8 +51,8 @@ class MacAppCheckTest:
             self.clock.now += seconds
             return None
 
-        def failed(self, reason: str) -> BuildFailed:
-            return BuildFailed(f"{reason} The last lines of its log follow.", details="\n".join(self.output))
+        def failed(self, reason: str) -> BuildError:
+            return BuildError(f"{reason} The last lines of its log follow.", details="\n".join(self.output))
 
         def stop(self) -> None:
             self.stopped = True
@@ -99,30 +99,30 @@ class MacAppCheckTest:
         assert clock.now >= MacAppCheckTest.App.SHOWS_SECONDS + MacAppCheck.SETTLE_SECONDS + MacAppCheck.QUIT_SECONDS - 1
 
     def test_a_crash_another_status_and_a_process_that_keeps_running_fail(self, tmp_path):
-        with pytest.raises(BuildFailed, match="stopped by the signal 11 after quitting it as the Dock does"):
+        with pytest.raises(BuildError, match="stopped by the signal 11 after quitting it as the Dock does"):
             MacAppCheckTest.check(tmp_path, MacAppCheckTest.App(ManualClock(), -signal.SIGSEGV, 2), "quitEvent")
-        with pytest.raises(BuildFailed, match="ended with the status 3 after closing its window with the close button"):
+        with pytest.raises(BuildError, match="ended with the status 3 after closing its window with the close button"):
             MacAppCheckTest.check(tmp_path, MacAppCheckTest.App(ManualClock(), 3, 2), "closeButton")
 
         running = MacAppCheckTest.App(ManualClock(), None, 0)
-        with pytest.raises(BuildFailed, match=f"kept running {MacAppCheck.QUIT_SECONDS} seconds after closing its window with the close button"):
+        with pytest.raises(BuildError, match=f"kept running {MacAppCheck.QUIT_SECONDS} seconds after closing its window with the close button"):
             MacAppCheckTest.check(tmp_path, running, "closeButton")
         assert running.stopped
 
     def test_an_app_that_stops_before_it_is_quit_fails(self, tmp_path):
         app = MacAppCheckTest.App(ManualClock(), 1, 0, ends=0.0, output=("The app could not start.",))
-        with pytest.raises(BuildFailed, match="stopped while it started") as failed:
+        with pytest.raises(BuildError, match="stopped while it started") as failed:
             MacAppCheckTest.check(tmp_path, app, "closeButton")
         assert "The app could not start." in failed.value.details
 
         late = MacAppCheckTest.App(ManualClock(), 0, 0, ends=MacAppCheckTest.App.SHOWS_SECONDS + 1)
-        with pytest.raises(BuildFailed, match="stopped before the check quit it"):
+        with pytest.raises(BuildError, match="stopped before the check quit it"):
             MacAppCheckTest.check(tmp_path, late, "closeButton")
 
     def test_an_app_without_a_window_fails_once_the_start_bound_ran_out(self, tmp_path, monkeypatch):
         monkeypatch.setattr(MacAppCheckTest.App, "SHOWS_SECONDS", MacAppCheck.START_SECONDS + 1)
         app = MacAppCheckTest.App(ManualClock(), 0, 0)
-        with pytest.raises(BuildFailed, match=f"showed no window within {MacAppCheck.START_SECONDS} seconds"):
+        with pytest.raises(BuildError, match=f"showed no window within {MacAppCheck.START_SECONDS} seconds"):
             MacAppCheckTest.check(tmp_path, app, "closeButton")
         assert app.stopped
 
@@ -130,7 +130,7 @@ class MacAppCheckTest:
         app = MacAppCheckTest.App(ManualClock(), 0, 0)
         recorded = RecordedCommands(tmp_path)
         recorded.context.process.attempt = lambda command: (1, b"")
-        with pytest.raises(BuildFailed, match='Allow the app that runs the check, such as the terminal, in "Accessibility"'):
+        with pytest.raises(BuildError, match='Allow the app that runs the check, such as the terminal, in "Accessibility"'):
             MacAppCheck(recorded.context, None, app.clock, lambda executable: app).check(MacAppCheckTest.EXECUTABLE, "closeButton")
 
     def test_the_process_of_an_app_keeps_its_last_lines_and_ends_when_it_stops(self, tmp_path):

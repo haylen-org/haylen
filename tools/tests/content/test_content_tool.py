@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from haylen.content.content_tool import ContentTool
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.sdk.sdk_manifest import SdkManifest
@@ -60,7 +60,7 @@ class ContentToolTest:
         foreign = ContentToolTest.sdk(tmp_path / "foreign", system="otheros")
         incomplete = ContentToolTest.sdk(tmp_path / "incomplete", tool=False)
 
-        with pytest.raises(IncompatibleSdk) as raised:
+        with pytest.raises(IncompatibleSdkError) as raised:
             ContentTool.find([stale, foreign, incomplete], ContentToolTest.REVISION, ContentToolTest.BUILD)
 
         message = raised.value.message

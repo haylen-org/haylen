@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_option import InvalidOption
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
 from haylen.native.engine_sdk_tree import EngineSdkTree
 from haylen.platforms.apple.apple_engine_port import AppleEnginePort
@@ -125,7 +125,7 @@ class AppleEnginePortTest:
         engine_port, _ = port
         mac = engine_port.build_sdk(self.request(tmp_path, ("macos",), "mac"))
         again = engine_port.build_sdk(self.request(tmp_path, ("macos",), "again"))
-        with pytest.raises(UnsupportedTarget, match='holds the slice "macos"'):
+        with pytest.raises(UnsupportedTargetError, match='holds the slice "macos"'):
             engine_port.join_sdks(SdkJoinRequest((mac, again), tmp_path / "joined"))
-        with pytest.raises(InvalidOption, match="holds one of the SDKs to join"):
+        with pytest.raises(InvalidOptionError, match="holds one of the SDKs to join"):
             engine_port.join_sdks(SdkJoinRequest((mac,), tmp_path / "mac"))

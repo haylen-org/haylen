@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
 from haylen.core.errors.haylen_error import HaylenError
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.frozen import Frozen
 from haylen.core.schema_validator import SchemaValidator
 from haylen.platforms.contribution_type import ContributionType
@@ -58,7 +58,7 @@ class PluginResolver:
         problems += PluginResolver.permission_conflicts([manifest for _, manifest in loaded.values()])
         if problems:
             lines = "\n".join(f"  {line}" for problem in problems for line in problem.splitlines())
-            raise InvalidManifest(f"The plugins of `{self.app.origin}` have these problems:\n{lines}", origin=self.app.origin)
+            raise InvalidManifestError(f"The plugins of `{self.app.origin}` have these problems:\n{lines}", origin=self.app.origin)
         return PluginResolver.ordered(loaded)
 
     @staticmethod
@@ -75,7 +75,7 @@ class PluginResolver:
             return
         if identifier in visiting:
             cycle = ", ".join(f'"{name}"' for name in visiting[visiting.index(identifier) :])
-            raise InvalidManifest(f"The plugins {cycle} depend on each other in a cycle.")
+            raise InvalidManifestError(f"The plugins {cycle} depend on each other in a cycle.")
 
         visiting.append(identifier)
         for dependency in loaded[identifier][1].dependencies:
@@ -116,7 +116,7 @@ class PluginResolver:
 
         if problems:
             lines = "\n".join(f"  {line}" for problem in problems for line in problem.splitlines())
-            raise UnsupportedTarget(f'The plugins of `{self.app.origin}` cannot build for "{platform}":\n{lines}', origin=self.app.origin)
+            raise UnsupportedTargetError(f'The plugins of `{self.app.origin}` cannot build for "{platform}":\n{lines}', origin=self.app.origin)
         return PluginResolver.Platform(tuple(plugins), tuple(contributions))
 
     def parameter_values(self, reference: PluginReference, manifest: PluginManifest, platform: str) -> tuple[dict[str, object], list[str]]:

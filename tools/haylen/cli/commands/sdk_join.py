@@ -4,9 +4,9 @@ from pathlib import Path
 
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
-from haylen.core.errors.missing_capability import MissingCapability
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
+from haylen.core.errors.missing_capability_error import MissingCapabilityError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
 from haylen.platforms.port_capability import PortCapability
 from haylen.platforms.sdk_join_request import SdkJoinRequest
@@ -26,7 +26,7 @@ class SdkJoinCommand(Command):
         first = manifests[0]
         for manifest in manifests[1:]:
             if (manifest.port, manifest.revision, manifest.configuration) != (first.port, first.revision, first.configuration):
-                raise IncompatibleSdk(
+                raise IncompatibleSdkError(
                     f"The SDKs `{Repository.shown(first.folder)}` and `{Repository.shown(manifest.folder)}` come from different engine ports, engine sources or configurations, so they do not join."
                 )
 
@@ -34,10 +34,10 @@ class SdkJoinCommand(Command):
         registry.require_healthy()
         ports = [port for port in registry.ports if port.description.name == first.port]
         if not ports:
-            raise UnsupportedTarget(f'No installed engine port is named "{first.port}", the port that built the SDKs to join.')
+            raise UnsupportedTargetError(f'No installed engine port is named "{first.port}", the port that built the SDKs to join.')
         port = ports[0]
         if PortCapability.JOIN not in port.description.capabilities:
-            raise MissingCapability(f'The engine port "{first.port}" does not join SDKs, so build every slice of its SDK with one "haylen sdk build".')
+            raise MissingCapabilityError(f'The engine port "{first.port}" does not join SDKs, so build every slice of its SDK with one "haylen sdk build".')
 
         folder = Path(arguments.output).expanduser().resolve() if arguments.output else Repository.SDKS / f"{first.port}-{first.configuration.value.lower()}"
         session.terminal.step(f'Joining {len(manifests)} SDKs of the engine port "{first.port}" in the "{first.configuration.value}" configuration')

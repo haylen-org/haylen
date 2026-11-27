@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.plugins.app_plugins import AppPlugins
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -65,9 +65,9 @@ class AppPluginsTest:
         copy = app / "plugins" / "kit"
         copy.chmod(0o500)
         try:
-            with pytest.raises(BuildFailed, match="could not be removed"):
+            with pytest.raises(BuildError, match="could not be removed"):
                 AppPlugins(fixture.context, app).add(str(source), None, None, reference=False)
-            with pytest.raises(BuildFailed, match="could not be removed"):
+            with pytest.raises(BuildError, match="could not be removed"):
                 AppPlugins(fixture.context, app).remove("kit")
         finally:
             copy.chmod(0o700)

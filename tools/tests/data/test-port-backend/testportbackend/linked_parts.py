@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from haylen.core.errors.invalid_contribution import InvalidContribution
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.repository import Repository
 from haylen.core.resolved_project import ResolvedProject
 
@@ -58,7 +58,7 @@ class LinkedParts:
                 relative = PurePosixPath(source)
                 path = folder / relative
                 if relative.is_absolute() or ".." in relative.parts or not path.is_file():
-                    raise InvalidContribution(
+                    raise InvalidContributionError(
                         f'The part "{LinkedParts.TYPE}" of `{contribution.origins[0]}` names the source "{source}", which is no file inside `{Repository.shown(folder)}`.',
                         origin=contribution.origins[0],
                     )

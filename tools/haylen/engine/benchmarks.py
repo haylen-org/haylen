@@ -1,7 +1,7 @@
 import subprocess
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -43,7 +43,7 @@ class Benchmarks:
     def run(self, suite: str, api: str | None, every_api: bool) -> dict[str, object]:
         if (api or every_api) and suite not in Benchmarks.DRAWING:
             names = ", ".join(f'"{name}"' for name in sorted(Benchmarks.DRAWING))
-            raise UnsupportedTarget(f'The "{suite}" benchmark draws nothing, so it takes neither "--gpu" nor "--graphics-api". The benchmarks that draw are {names}.')
+            raise UnsupportedTargetError(f'The "{suite}" benchmark draws nothing, so it takes neither "--gpu" nor "--graphics-api". The benchmarks that draw are {names}.')
 
         tree = EngineTree(self.context, EngineTree.host_name(Benchmarks.CONFIGURATION))
         tree.ensure(tree.command(Benchmarks.CONFIGURATION, *EngineTree.host_options()))
@@ -69,7 +69,7 @@ class Benchmarks:
             return [None]
         compiled = tree.tree.cache_value("HAYLEN_GRAPHICS_APIS")
         if not compiled:
-            raise BuildFailed(f'The CMake cache of `{Repository.shown(tree.folder)}` names no "HAYLEN_GRAPHICS_APIS". Configure the tree again with "haylen engine configure --config Release".')
+            raise BuildError(f'The CMake cache of `{Repository.shown(tree.folder)}` names no "HAYLEN_GRAPHICS_APIS". Configure the tree again with "haylen engine configure --config Release".')
         return list(compiled.split(";"))
 
     def run_on(self, suite: str, executable: object, apis: list[str | None]) -> list[str | None]:
@@ -86,12 +86,12 @@ class Benchmarks:
                 results.append((api or Benchmarks.DEFAULT_API, Terminal.Cell("Cannot start on this machine", Terminal.Sign.IDLE)))
                 continue
             if code != 0:
-                raise BuildFailed(f'The "{suite}" benchmark failed with exit code {code}, and its output above shows why.')
+                raise BuildError(f'The "{suite}" benchmark failed with exit code {code}, and its output above shows why.')
             started.append(api)
             results.append((api or Benchmarks.DEFAULT_API, Terminal.Cell("Ran", Terminal.Sign.PASSED)))
         Benchmarks.show(self.context.terminal, suite, results)
         if not started:
-            raise BuildFailed(f'No device that the "{suite}" benchmark asked for starts on this machine.')
+            raise BuildError(f'No device that the "{suite}" benchmark asked for starts on this machine.')
         return started
 
     @staticmethod

@@ -8,7 +8,7 @@ from pathlib import Path
 from haylen.cli.report_printer import ReportPrinter
 from haylen.core.app_pipeline import AppPipeline
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
@@ -106,7 +106,7 @@ class AndroidUiTests:
             acceleration = self.acceleration(serial) if AndroidUiTests.is_emulator(serial) else None
             try:
                 self.instrument_on(serial, classes)
-            except BuildFailed:
+            except BuildError:
                 self.keep_log(serial, output)
                 raise
             finally:
@@ -137,7 +137,7 @@ class AndroidUiTests:
         command = self.bridge.command(serial, "shell", *AndroidUiTests.instrument(classes))
         lines = UiTestRun(self.context.terminal, AndroidUiTests.STARTED, lambda line: self.answer(serial, line)).run(command, self.context.environment)
         if not AndroidUiTests.passed(lines):
-            raise BuildFailed("The UI tests failed, and the report above shows which ones and why.")
+            raise BuildError("The UI tests failed, and the report above shows which ones and why.")
 
     @staticmethod
     def is_emulator(serial: str) -> bool:
@@ -149,7 +149,7 @@ class AndroidUiTests:
         answer = self.context.process.capture(self.bridge.command(serial, "emu", "sensor", "get", "acceleration"))
         reading = AndroidUiTests.READING.search(answer)
         if reading is None:
-            raise BuildFailed(f'The emulator "{serial}" does not report the reading of its accelerometer, so the run cannot turn it.')
+            raise BuildError(f'The emulator "{serial}" does not report the reading of its accelerometer, so the run cannot turn it.')
         return reading[1]
 
     @staticmethod

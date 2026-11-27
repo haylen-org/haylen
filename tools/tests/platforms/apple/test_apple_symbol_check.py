@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.platforms.apple.apple_symbol_check import AppleSymbolCheck
 from tests.support.recorded_commands import RecordedCommands
 
@@ -49,5 +49,5 @@ libhaylen.a:HTTPClientSession.cpp.o: 0000000000000590 (__TEXT,__text) weak exter
     def test_a_visible_symbol_of_compiled_openssl_or_of_poco_fails_with_the_symbols(self, tmp_path):
         check = AppleSymbolCheckTest.check(tmp_path, AppleSymbolCheckTest.VISIBLE)
         expected = 'of the slice of the SDK "iphoneos" exports 2 symbols of OpenSSL or Poco, such as "_EVP_EncryptInit", "__ZN4Poco3Net17HTTPClientSession5resetEv",'
-        with pytest.raises(BuildFailed, match=re.escape(expected)):
+        with pytest.raises(BuildError, match=re.escape(expected)):
             check.check(tmp_path / "libhaylen.a", "iphoneos")

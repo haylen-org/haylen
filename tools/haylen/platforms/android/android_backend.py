@@ -9,8 +9,8 @@ from haylen.content.release_package import ReleasePackage
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_option import InvalidOption
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.target_environment import TargetEnvironment
@@ -152,10 +152,10 @@ class AndroidBackend(PlatformBackend):
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
         """Packages a built app: the format `bundle` copies the bundle of Google Play with its asset packs into the output folder, which the build makes when it has packs that Play delivers and which it builds now otherwise, and the format `apks` builds the APK set of a connected device from the bundle in the local testing mode of Play and installs it, with the option `device` naming the device."""
         if request.format not in (AndroidBackend.BUNDLE, AndroidBackend.APKS):
-            raise InvalidOption(f'Android packages apps in the formats "{AndroidBackend.BUNDLE}" and "{AndroidBackend.APKS}", not in "{request.format}".')
+            raise InvalidOptionError(f'Android packages apps in the formats "{AndroidBackend.BUNDLE}" and "{AndroidBackend.APKS}", not in "{request.format}".')
         unknown = sorted(set(request.options) - ({"device"} if request.format == AndroidBackend.APKS else set()))
         if unknown:
-            raise InvalidOption(f'The format "{request.format}" of Android takes no option "{unknown[0]}".')
+            raise InvalidOptionError(f'The format "{request.format}" of Android takes no option "{unknown[0]}".')
 
         bundle = AndroidGradleBuild.bundle(product.prepared)
         if not AndroidGradleBuild.names(product.prepared, AndroidGradleBuild.DELIVERED_PACKS):
@@ -163,7 +163,7 @@ class AndroidBackend(PlatformBackend):
         if product.prepared.product.configuration is Configuration.RELEASE:
             failed = [check.detail for check in AndroidVerifier.bundle_symbols(product, bundle) if check.outcome is VerificationCheck.Outcome.FAILED]
             if failed:
-                raise BuildFailed(failed[0])
+                raise BuildError(failed[0])
         request.output.mkdir(parents=True, exist_ok=True)
         if request.format == AndroidBackend.BUNDLE:
             copied = request.output / bundle.name

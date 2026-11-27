@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -24,7 +24,7 @@ class InnoSetup:
         if target.exists():
             return target
         if Host.system() != "windows":
-            raise MissingToolchain(f'Inno Setup makes the installers of Windows apps on Windows alone, and this machine runs "{Host.system()}".')
+            raise MissingToolchainError(f'Inno Setup makes the installers of Windows apps on Windows alone, and this machine runs "{Host.system()}".')
 
         installer = Repository.TOOLS / f"innosetup-{InnoSetup.VERSION}-x64.exe"
         tag = InnoSetup.VERSION.replace(".", "_")

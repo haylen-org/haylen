@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.engine.web_checks import WebChecks
 
 
@@ -14,7 +14,7 @@ class WebPageLogsTest:
         lines = [f"Line {index} of the page." for index in range(WebChecks.SHOWN_LOG_LINES * 3)]
         report = {"steps": [{"name": "ready", "reached": True}], "failure": 'The step "ran" did not hold.', "log": lines}
 
-        with pytest.raises(BuildFailed) as failure:
+        with pytest.raises(BuildError) as failure:
             WebChecks.check_steps(report, ["ready", "ran"], "The page of the editor check in the Worker mode")
 
         kept = tmp_path / "web-checks" / "the-page-of-the-editor-check-in-the-worker-mode.log"

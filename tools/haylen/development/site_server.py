@@ -2,7 +2,7 @@ import contextlib
 import functools
 from pathlib import Path
 
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.local_server import LocalServer
 from haylen.development.web_handler import WebHandler
@@ -18,7 +18,7 @@ class SiteServer:
         try:
             self.server = LocalServer((host, port), handler)
         except OSError as error:
-            raise DevelopmentFailed(f'The web server cannot listen on port {port} of "{host}": {error.strerror}. Stop what uses the port, or pick another one with "--port".') from error
+            raise DevelopmentError(f'The web server cannot listen on port {port} of "{host}": {error.strerror}. Stop what uses the port, or pick another one with "--port".') from error
 
     def __enter__(self) -> SiteServer:
         return self

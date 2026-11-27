@@ -2,7 +2,7 @@ from pathlib import Path
 
 from haylen.core.app_kind import AppKind
 from haylen.core.configuration import Configuration
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
@@ -36,7 +36,7 @@ class Consumers:
         target = self.registry.default_target(AppKind.LUA).description
         architecture = Host.architecture()
         if architecture not in target.abis:
-            raise UnsupportedTarget(f'The target "{target.name}" of this machine builds for {SchemaValidator.choices(target.abis)}, not for "{architecture}".')
+            raise UnsupportedTargetError(f'The target "{target.name}" of this machine builds for {SchemaValidator.choices(target.abis)}, not for "{architecture}".')
         target_id = TargetId(target.system, architecture, target.abis[architecture], target.environment, configuration, target.toolchain)
         manifests = (SdkManifest.load(Path(named).expanduser().resolve()),) if named else tuple(SdkCatalog(self.context.environment).manifests())
         selected = SdkSelector(manifests, Repository.engine_revision()).select(target_id, target.name, configuration, None, ())

@@ -1,7 +1,7 @@
 import shutil
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 
 
@@ -18,6 +18,6 @@ class Folders:
         except OSError as error:
             staying = Path(error.filename) if error.filename else folder
             reason = error.strerror or str(error)
-            raise BuildFailed(
+            raise BuildError(
                 f"The folder `{Repository.shown(folder)}` could not be removed, since `{Repository.shown(staying)}` stays: {reason}. Close what uses it, such as a running app or an editor, and try again."
             ) from error

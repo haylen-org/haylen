@@ -3,7 +3,7 @@ import re
 import pytest
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.engine.consumers import Consumers
@@ -32,7 +32,7 @@ class ConsumersTest:
         assert consumers.sdk(None, Configuration.RELEASE) == desktop.sdks[0].folder / desktop.sdks[0].slices[0].files["cmake"]
 
         monkeypatch.setattr(SdkCatalog, "manifests", lambda catalog: [apple.sdk])
-        with pytest.raises(IncompatibleSdk, match=re.escape('Build it with "haylen sdk build --target player --config Release".')):
+        with pytest.raises(IncompatibleSdkError, match=re.escape('Build it with "haylen sdk build --target player --config Release".')):
             consumers.sdk(None, Configuration.RELEASE)
 
     def test_a_way_from_the_sources_runs_the_app_on_the_headless_host_once_it_built(self, tmp_path, monkeypatch):

@@ -3,7 +3,7 @@ import re
 import time
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.engine.mac_input_sources import MacInputSources
 
 
@@ -92,7 +92,7 @@ class MacKeyboard:
         services = ctypes.CDLL(MacKeyboard.SERVICES)
         services.AXIsProcessTrusted.restype = ctypes.c_bool
         if not services.AXIsProcessTrusted():
-            raise BuildFailed(
+            raise BuildError(
                 'A UI test presses keys, which macOS lets the tests post only once the app that runs them is allowed. Allow the app that runs the tests, such as the terminal, in "Accessibility" of "Privacy & Security" in System Settings.'
             )
 

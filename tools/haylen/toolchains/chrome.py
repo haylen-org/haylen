@@ -2,7 +2,7 @@ import shutil
 from collections.abc import Mapping
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.platforms.tool_status import ToolStatus
 
 
@@ -34,7 +34,7 @@ class Chrome:
     def require(environment: Mapping[str, str]) -> Path:
         found = Chrome.find(environment)
         if found is None:
-            raise MissingToolchain(f'No Chrome or Chromium was found for the checks of the web. Install one, or name it with "{Chrome.VARIABLE}".')
+            raise MissingToolchainError(f'No Chrome or Chromium was found for the checks of the web. Install one, or name it with "{Chrome.VARIABLE}".')
         return found
 
     @staticmethod

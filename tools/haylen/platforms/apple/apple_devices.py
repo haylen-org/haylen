@@ -3,7 +3,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.device import Device
@@ -72,7 +72,7 @@ class AppleDevices:
             details = json.loads(output.read_text(encoding="utf-8"))["result"]
         address = details.get("properties", {}).get("connection", {}).get("tunnelIPAddressString")
         if not address:
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 f'The device "{device.name}" has no tunnel to this Mac, through which the development server reaches the app. Unlock the device and connect it by cable or on the same network, so devicectl reaches it, and run the app again.'
             )
         return str(address)
@@ -80,8 +80,8 @@ class AppleDevices:
     def device(self, requested: str | None, target: str) -> Device:
         """The paired device of a target that `--device` names by its identifier or its name."""
         if not requested:
-            raise UnsupportedTarget(f'Name the device of "{target}" with "--device". {UnsupportedTarget.DEVICES_HINT}')
+            raise UnsupportedTargetError(f'Name the device of "{target}" with "--device". {UnsupportedTargetError.DEVICES_HINT}')
         for device in self.physical():
             if requested in (device.identifier, device.name) and target in device.targets:
                 return device
-        raise UnsupportedTarget(f'No device of "{target}" paired with this Mac has the name or identifier "{requested}". {UnsupportedTarget.DEVICES_HINT}')
+        raise UnsupportedTargetError(f'No device of "{target}" paired with this Mac has the name or identifier "{requested}". {UnsupportedTargetError.DEVICES_HINT}')

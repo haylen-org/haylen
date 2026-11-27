@@ -1,6 +1,6 @@
 import ctypes
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 
 
 class MacInputSources:
@@ -98,7 +98,7 @@ class MacInputSources:
         mode = self.find({"kTISPropertyInputSourceID": name})
         self.foundation.CFRelease(name)
         if mode is None:
-            raise BuildFailed(f'This Mac has no input source "{identifier}", which a UI test selects. Add its language in the keyboard settings of the Mac.')
+            raise BuildError(f'This Mac has no input source "{identifier}", which a UI test selects. Add its language in the keyboard settings of the Mac.')
 
         method = self.find({"kTISPropertyBundleID": self.property(mode, "kTISPropertyBundleID"), "kTISPropertyInputSourceType": self.constant("kTISTypeKeyboardInputMethodModeEnabled")})
         sources = [source for source in (method, mode) if source is not None]
@@ -109,10 +109,10 @@ class MacInputSources:
                 if self.is_enabled(source):
                     continue
                 if self.carbon.TISEnableInputSource(source) != MacInputSources.NO_ERROR:
-                    raise BuildFailed(f'The input source "{self.text(self.property(source, "kTISPropertyInputSourceID"))}" of this Mac does not turn on for a UI test.')
+                    raise BuildError(f'The input source "{self.text(self.property(source, "kTISPropertyInputSourceID"))}" of this Mac does not turn on for a UI test.')
                 self.enabled.append(self.foundation.CFRetain(source))
             if self.carbon.TISSelectInputSource(mode) != MacInputSources.NO_ERROR:
-                raise BuildFailed(f'The input source "{identifier}" of this Mac cannot be selected for a UI test.')
+                raise BuildError(f'The input source "{identifier}" of this Mac cannot be selected for a UI test.')
         finally:
             for source in sources:
                 self.foundation.CFRelease(source)
@@ -123,7 +123,7 @@ class MacInputSources:
             self.preferences.append((domain, key, self.copy_preference(domain, key)))
         constant = "kCFBooleanTrue" if value else "kCFBooleanFalse"
         if not self.write_preference(domain, key, ctypes.c_void_p.in_dll(self.foundation, constant).value):
-            raise BuildFailed(f'The setting "{key}" of the input method "{domain}" of this Mac cannot be changed for a UI test.')
+            raise BuildError(f'The setting "{key}" of the input method "{domain}" of this Mac cannot be changed for a UI test.')
 
     def copy_preference(self, domain: str, key: str) -> int | None:
         """The value of a preference, retained, or None when the Mac does not hold it."""
@@ -165,4 +165,4 @@ class MacInputSources:
         self.enabled = []
         if failed:
             names = ", ".join(failed)
-            raise BuildFailed(f"The UI tests could not give this Mac back {names}. Set them again in the keyboard settings of the Mac.")
+            raise BuildError(f"The UI tests could not give this Mac back {names}. Set them again in the keyboard settings of the Mac.")

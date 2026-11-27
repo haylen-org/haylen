@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.target_environment import TargetEnvironment
@@ -30,10 +30,10 @@ class ProductRecord:
         folders = ProductFolders.of(resolved.app.folder, resolved.identity)
         path = folders.root / ProductRecord.FILE
         if not path.is_file():
-            raise BuildFailed(
+            raise BuildError(
                 f'The app `{Repository.shown(resolved.app.folder)}` has no build for "{resolved.target_name}" in the "{resolved.configuration.value}" configuration yet. Build it with "haylen app build".'
             )
-        outdated = BuildFailed(
+        outdated = BuildError(
             f'The last build of `{Repository.shown(resolved.app.folder)}` for "{resolved.target_name}" is damaged or an older version of Haylen made it. Build the app again with "haylen app build".'
         )
         try:
@@ -45,7 +45,7 @@ class ProductRecord:
             raise outdated from None
         state = PreparationState.read(folders)
         if state is None:
-            raise BuildFailed(f'The project `{Repository.shown(folders.project)}` of the last build is gone. Build the app again with "haylen app build".')
+            raise BuildError(f'The project `{Repository.shown(folders.project)}` of the last build is gone. Build the app again with "haylen app build".')
         prepared = PreparedProject(resolved, folders, project, backend, state, False)
         path, kind, auxiliary = product
         return BuildProduct(prepared, path, kind, components, auxiliary)

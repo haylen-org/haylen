@@ -6,7 +6,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.folders import Folders
 from haylen.terminal import Terminal
 
@@ -23,10 +23,10 @@ class Download:
         except OSError as error:
             target.unlink(missing_ok=True)
             reason = error.reason if isinstance(error, urllib.error.URLError) and not isinstance(error, urllib.error.HTTPError) else error
-            raise MissingToolchain(f'The download of `{url}` failed with "{reason}". Check the network of this machine and try again.') from None
+            raise MissingToolchainError(f'The download of `{url}` failed with "{reason}". Check the network of this machine and try again.') from None
         if hashlib.sha256(target.read_bytes()).hexdigest() != sha256:
             target.unlink()
-            raise MissingToolchain(f'The download of `{url}` does not match its pinned SHA-256 "{sha256}", so it was deleted. Try again, and if it still differs, the file on the server changed.')
+            raise MissingToolchainError(f'The download of `{url}` does not match its pinned SHA-256 "{sha256}", so it was deleted. Try again, and if it still differs, the file on the server changed.')
 
     @staticmethod
     def archive(url: str, sha256: str, folder: Path, executable: Path, root: str, terminal: Terminal) -> None:

@@ -3,8 +3,8 @@ import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.repository import Repository
 from haylen.terminal import Terminal
 
@@ -18,8 +18,8 @@ class Process:
         self.terminal = terminal
 
     @staticmethod
-    def missing(executable: str) -> MissingToolchain:
-        return MissingToolchain(f'The command "{Path(executable).name}" was not found. Install it, or add its folder to "PATH".')
+    def missing(executable: str) -> MissingToolchainError:
+        return MissingToolchainError(f'The command "{Path(executable).name}" was not found. Install it, or add its folder to "PATH".')
 
     def run(self, command: Sequence[object], *, cwd: Path = Repository.ROOT, env: Mapping[str, str] | None = None, stream: bool = False) -> None:
         """Runs a command and fails with an error that names it when it fails."""
@@ -38,8 +38,8 @@ class Process:
             raise Process.missing(parts[0]) from error
         except subprocess.CalledProcessError as error:
             if error.returncode < 0:
-                raise BuildFailed(f'The command "{name}" was stopped by the signal {-error.returncode}.') from error
-            raise BuildFailed(f'The command "{name}" failed with exit code {error.returncode}, and its output above shows why.') from error
+                raise BuildError(f'The command "{name}" was stopped by the signal {-error.returncode}.') from error
+            raise BuildError(f'The command "{name}" failed with exit code {error.returncode}, and its output above shows why.') from error
 
     def run_quietly(self, parts: list[str], cwd: Path, env: Mapping[str, str] | None, name: str) -> None:
         log_path = self.terminal.log
@@ -73,9 +73,9 @@ class Process:
                     self.terminal.end_progress()
 
         if code < 0:
-            raise BuildFailed(f'The command "{name}" was stopped by the signal {-code}.')
+            raise BuildError(f'The command "{name}" was stopped by the signal {-code}.')
         if code != 0:
-            raise BuildFailed(
+            raise BuildError(
                 f'The command "{name}" failed with exit code {code}. Its last lines follow, and `{Repository.shown(log_path)}` holds its whole output.',
                 details="\n".join(tail),
             )
@@ -88,7 +88,7 @@ class Process:
         except FileNotFoundError as error:
             raise Process.missing(parts[0]) from error
         except subprocess.CalledProcessError as error:
-            raise BuildFailed(f'The command "{Path(parts[0]).name}" failed with exit code {error.returncode}.', details=(error.stderr or error.stdout).strip()) from error
+            raise BuildError(f'The command "{Path(parts[0]).name}" failed with exit code {error.returncode}.', details=(error.stderr or error.stdout).strip()) from error
         return completed.stdout
 
     def attempt(self, command: Sequence[object]) -> tuple[int, bytes]:

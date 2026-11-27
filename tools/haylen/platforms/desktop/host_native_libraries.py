@@ -1,8 +1,8 @@
 import shutil
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
@@ -65,7 +65,7 @@ class HostNativeLibraries:
         name = HostNativeLibraries.SHARED_LIBRARIES[platform].format(name=library.name)
         built = output / name
         if not built.is_file():
-            raise BuildFailed(
+            raise BuildError(
                 f'The CMake target "{library.name}" of `{Repository.shown(library.cmake)}` built no "{name}" into `{Repository.shown(output)}`. Make the target a library named after the native library.'
             )
         return built
@@ -79,7 +79,7 @@ class HostNativeLibraries:
         library_path = XcFramework.library(path, "macos", None)
         if library_path is not None:
             return library_path
-        raise InvalidManifest(
+        raise InvalidManifestError(
             f'The xcframework `{Repository.shown(path)}` of the native library "{library.name}" has no slice of macOS. Add that slice, or leave "macos" out of the platforms of the library.'
         )
 

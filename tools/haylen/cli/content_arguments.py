@@ -2,7 +2,7 @@ import argparse
 
 from haylen.cli.command_session import CommandSession
 from haylen.content.protected_releases import ProtectedReleases
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.platforms.backend_registry import BackendRegistry
 
 
@@ -23,7 +23,7 @@ class ContentArguments:
         target = session.registry.target(arguments.target)
         profile = target.description.release_profile
         if not profile:
-            raise UnsupportedTarget(f'The target "{target.description.name}" ships no release, so it has no protected release. Name a target that ships apps.')
+            raise UnsupportedTargetError(f'The target "{target.description.name}" ships no release, so it has no protected release. Name a target that ships apps.')
         return target, profile
 
     @staticmethod

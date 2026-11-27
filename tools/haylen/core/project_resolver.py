@@ -4,8 +4,8 @@ from pathlib import PurePosixPath
 
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.frozen import Frozen
 from haylen.core.package_layout import PackageLayout
 from haylen.core.product_request import ProductRequest
@@ -52,7 +52,7 @@ class ProjectResolver:
         target = self.registry.target(request.target)
         description = target.description
         if app.kind not in description.kinds:
-            raise UnsupportedTarget(f'The target "{description.name}" does not build apps of the kind "{app.kind.value}", and `{app.origin}` describes one.', origin=app.origin)
+            raise UnsupportedTargetError(f'The target "{description.name}" does not build apps of the kind "{app.kind.value}", and `{app.origin}` describes one.', origin=app.origin)
         sections = self.sections(app, description.platform)
         target.backend.check_app(app, description.name)
         target_ids = ProjectResolver.target_ids(description, request, app)
@@ -77,7 +77,7 @@ class ProjectResolver:
                 effective = ResolvedValue(sdk.slice.minimum_system_version, f"the SDK `{Repository.shown(sdk.manifest.folder)}`", "The SDK runs on no older system.")
             missing = sorted(description.requires - sdk.slice.capabilities)
             if missing:
-                raise UnsupportedTarget(f'The SDK of "{description.name}" lacks the capabilities {SchemaValidator.choices(missing, "and")} that its backend needs.')
+                raise UnsupportedTargetError(f'The SDK of "{description.name}" lacks the capabilities {SchemaValidator.choices(missing, "and")} that its backend needs.')
             StaticLinking.check(native, description.platform, description.name, sdk.slice.capabilities)
             projects.append(
                 ResolvedProject(
@@ -113,13 +113,13 @@ class ProjectResolver:
         key = f"platforms.{description.platform}.architectures"
         unknown = [architecture for architecture in named if architecture not in description.abis]
         if unknown:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The key "{key}" of `{app.origin}` names {SchemaValidator.choices(unknown, "and")}, while "{description.name}" builds for {SchemaValidator.choices(description.architectures)}.',
                 origin=app.origin,
             )
         left_out = [architecture for architecture in request.architectures or () if architecture not in named]
         if left_out:
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 f'The option "--architecture" names {SchemaValidator.choices(left_out, "and")}, which "{key}" of `{app.origin}` leaves out. Add it to the key, or name one of {SchemaValidator.choices(list(named))}.',
                 origin=app.origin,
             )
@@ -131,7 +131,7 @@ class ProjectResolver:
         architectures = ProjectResolver.architectures(description, request, app)
         unknown = [architecture for architecture in architectures if architecture not in description.abis]
         if unknown:
-            raise UnsupportedTarget(f'The target "{description.name}" builds for {SchemaValidator.choices(description.architectures)}, not for {SchemaValidator.choices(unknown, "and")}.')
+            raise UnsupportedTargetError(f'The target "{description.name}" builds for {SchemaValidator.choices(description.architectures)}, not for {SchemaValidator.choices(unknown, "and")}.')
         return tuple(
             TargetId(description.system, architecture, description.abis[architecture], description.environment, request.configuration, description.toolchain) for architecture in architectures
         )
@@ -159,7 +159,7 @@ class ProjectResolver:
                 applying[name] = section
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
-            raise InvalidManifest(f"The file `{app.origin}` has these problems:\n{lines}", origin=app.origin)
+            raise InvalidManifestError(f"The file `{app.origin}` has these problems:\n{lines}", origin=app.origin)
         return applying
 
     @staticmethod
@@ -233,7 +233,7 @@ class ProjectResolver:
             if higher:
                 needs = [f'the plugin "{item.owner}" needs {item.fields["version"]}' for item in higher]
                 joined = needs[0] if len(needs) == 1 else f"{', '.join(needs[:-1])} and {needs[-1]}"
-                raise UnsupportedTarget(
+                raise UnsupportedTargetError(
                     f'The app runs on "{platform}" {own} and newer, as "platforms.{platform}.minimumSystemVersion" of `{app.origin}` says, while {joined}. Raise the version of the app, or remove the plugin.',
                     origin=app.origin,
                 )
@@ -252,6 +252,6 @@ class ProjectResolver:
                 continue
             entry = {**Frozen.thaw(contribution.fields), "platforms": [platform]}
             if any(library.name == contribution.owner for library in libraries):
-                raise InvalidManifest(f'The plugin "{contribution.owner}" adds the native library "{contribution.owner}", which `{app.origin}` already names. Rename the library of the app.')
+                raise InvalidManifestError(f'The plugin "{contribution.owner}" adds the native library "{contribution.owner}", which `{app.origin}` already names. Rename the library of the app.')
             libraries.append(NativeLibrary.parse(contribution.owner, entry, contribution.folder, contribution.owner, contribution.origin))
         return tuple(libraries)

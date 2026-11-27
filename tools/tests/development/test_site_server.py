@@ -6,7 +6,7 @@ import threading
 import pytest
 
 from haylen.cli.application import Application
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.site_server import SiteServer
 
 
@@ -91,5 +91,5 @@ class SiteServerTest:
         assert parser.parse_args(["serve", "site"]).coep == "off"
 
     def test_a_port_that_something_else_uses_fails_with_what_to_do(self, site, tmp_path):
-        with pytest.raises(DevelopmentFailed, match='pick another one with "--port"'):
+        with pytest.raises(DevelopmentError, match='pick another one with "--port"'):
             SiteServer(tmp_path, "127.0.0.1", site.port)

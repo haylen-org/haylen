@@ -2,7 +2,7 @@ import re
 import sys
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.toolchains.build_tools import BuildTools
@@ -109,14 +109,14 @@ class SourceFormat:
         python_failed = self.ruff(check)
 
         if clang_failed and check:
-            raise BuildFailed('Some C-family files are not formatted, as the output of "clang-format" above shows. Format them with "haylen engine format".')
+            raise BuildError('Some C-family files are not formatted, as the output of "clang-format" above shows. Format them with "haylen engine format".')
         if clang_failed:
-            raise BuildFailed('The command "clang-format" could not format some files, and its output above shows why.')
+            raise BuildError('The command "clang-format" could not format some files, and its output above shows why.')
         if findings and check:
-            raise BuildFailed(f'The {len(findings)} multi-line lambdas and raw strings above need "// clang-format off" and "// clang-format on" markers around them.')
+            raise BuildError(f'The {len(findings)} multi-line lambdas and raw strings above need "// clang-format off" and "// clang-format on" markers around them.')
         if python_failed:
             verb = "check" if check else "fix"
-            raise BuildFailed(f'Ruff found problems in the Python of `tools` that it cannot {verb}, as its output above shows. Format with "haylen engine format" and fix what stays.')
+            raise BuildError(f'Ruff found problems in the Python of `tools` that it cannot {verb}, as its output above shows. Format with "haylen engine format" and fix what stays.')
         self.context.terminal.success(f"The {len(files)} C-family files and the Python of `tools` are formatted." if check else f"Formatted {len(files)} C-family files and the Python of `tools`.")
         return {"files": len(files), "checked": check, "lambdas": lambdas, "rawStrings": raw_strings}
 
@@ -128,7 +128,7 @@ class SourceFormat:
         for start in range(0, len(files), SourceFormat.GROUP):
             try:
                 self.context.process.run([*command, *files[start : start + SourceFormat.GROUP]], stream=True)
-            except BuildFailed:
+            except BuildError:
                 failed = True
         return failed
 
@@ -141,6 +141,6 @@ class SourceFormat:
         for step in steps:
             try:
                 self.context.process.run([*ruff, *step, SourceFormat.PYTHON], stream=True)
-            except BuildFailed:
+            except BuildError:
                 failed = True
         return failed

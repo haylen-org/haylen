@@ -3,7 +3,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.platforms.tool_status import ToolStatus
 
 
@@ -24,7 +24,7 @@ class PathTool:
     def require(self) -> Path:
         found = self.find()
         if found is None:
-            raise MissingToolchain(f'The command "{self.name}" was not found. {self.install}')
+            raise MissingToolchainError(f'The command "{self.name}" was not found. {self.install}')
         return found
 
     def status(self) -> ToolStatus:

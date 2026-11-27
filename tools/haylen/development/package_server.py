@@ -5,7 +5,7 @@ from pathlib import Path
 from haylen.assets.app_shaders import AppShaders
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.development_address import DevelopmentAddress
@@ -31,7 +31,7 @@ class PackageServer:
         app = AppManifest.load(self.folder)
         if app.kind is AppKind.CPP:
             shown = Repository.shown(self.folder)
-            raise DevelopmentFailed(f'The app `{shown}` is a C++ app, which has no package to serve. Run it with "haylen app run {shown}".')
+            raise DevelopmentError(f'The app `{shown}` is a C++ app, which has no package to serve. Run it with "haylen app run {shown}".')
 
         AppShaders(self.context).update(app.folder)
         layout = DevelopmentServer.read_layout(self.context, app.folder)
@@ -44,7 +44,7 @@ class PackageServer:
         try:
             server = LocalServer((address.listen, self.port), handler)
         except OSError as error:
-            raise DevelopmentFailed(f'The server cannot listen on port {self.port} of "{address.listen}": {error.strerror}. Stop what uses the port, or pick another one with "--port".') from error
+            raise DevelopmentError(f'The server cannot listen on port {self.port} of "{address.listen}": {error.strerror}. Stop what uses the port, or pick another one with "--port".') from error
 
         served = f"http://{address.reached}:{self.port}/haylen/{development.token}/app.zip"
         rows = [("App", f'{app.name} ("{app.identifier}")'), ("Address", f"`{served}`"), ("Hot reload", "Every file saved in the app reloads in the players that play it")]

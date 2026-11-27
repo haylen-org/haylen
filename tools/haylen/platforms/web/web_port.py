@@ -1,7 +1,7 @@
 import shutil
 from types import MappingProxyType
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
 from haylen.core.target_environment import TargetEnvironment
 from haylen.native.engine_sdk_tree import EngineSdkTree
@@ -61,7 +61,7 @@ class WebPort(EnginePort):
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         architectures = request.architectures or (WebPort.ARCHITECTURE,)
         if tuple(architectures) != (WebPort.ARCHITECTURE,):
-            raise UnsupportedTarget(f'The web builds for "{WebPort.ARCHITECTURE}" alone.')
+            raise UnsupportedTargetError(f'The web builds for "{WebPort.ARCHITECTURE}" alone.')
 
         configuration = request.configuration.value
         tree = EngineSdkTree(self.context, f"web-{configuration.lower()}")

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.native.cmake_tree import CMakeTree
@@ -45,7 +45,7 @@ class EngineSdkTree:
         """The graphics APIs whose devices the tree compiled, which its cache records."""
         recorded = self.tree.cache_value("HAYLEN_GRAPHICS_APIS")
         if not recorded:
-            raise BuildFailed(f'The engine tree `{Repository.shown(self.folder)}` records no "HAYLEN_GRAPHICS_APIS", so its configure did not finish. Build the SDK again.')
+            raise BuildError(f'The engine tree `{Repository.shown(self.folder)}` records no "HAYLEN_GRAPHICS_APIS", so its configure did not finish. Build the SDK again.')
         return tuple(recorded.split(";"))
 
     @staticmethod
@@ -53,7 +53,7 @@ class EngineSdkTree:
         """The folder of the CMake package of an installed SDK, whose library folder `GNUInstallDirs` names after the system."""
         configs = sorted(installed.rglob("haylen-config.cmake"))
         if not configs:
-            raise BuildFailed(f'The SDK installed into `{Repository.shown(installed)}` holds no "haylen-config.cmake", so its install did not finish. Build the SDK again.')
+            raise BuildError(f'The SDK installed into `{Repository.shown(installed)}` holds no "haylen-config.cmake", so its install did not finish. Build the SDK again.')
         return configs[0].parent
 
     @staticmethod
@@ -70,6 +70,6 @@ class EngineSdkTree:
         for name, files in names.items():
             found = [folder / file for file in files if (folder / file).is_file()]
             if not found:
-                raise BuildFailed(f'The SDK installed into `{Repository.shown(installed)}` holds no library "{name}", so its install did not finish. Build the SDK again.')
+                raise BuildError(f'The SDK installed into `{Repository.shown(installed)}` holds no library "{name}", so its install did not finish. Build the SDK again.')
             libraries[name] = found[0].relative_to(root).as_posix()
         return libraries

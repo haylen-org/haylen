@@ -1,7 +1,7 @@
 import ctypes
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.platforms.symbol_resolution import SymbolResolution
 
@@ -57,7 +57,7 @@ class PdbSymbols:
         session = ctypes.c_void_p(PdbSymbols.SESSION)
         library.SymSetOptions(PdbSymbols.OPTIONS)
         if not library.SymInitializeW(session, None, False):
-            raise BuildFailed(f"DbgHelp of Windows does not start, with error {ctypes.get_last_error()}, so the symbols of the app cannot be checked. Run the command again.")
+            raise BuildError(f"DbgHelp of Windows does not start, with error {ctypes.get_last_error()}, so the symbols of the app cannot be checked. Run the command again.")
         try:
             return self.find(library, session, pdb)
         finally:
@@ -65,7 +65,7 @@ class PdbSymbols:
 
     def find(self, library: ctypes.CDLL, session: ctypes.c_void_p, pdb: Path) -> SymbolResolution | None:
         if not library.SymLoadModuleExW(session, None, str(pdb), None, PdbSymbols.BASE, PdbSymbols.SIZE, None, 0):
-            raise BuildFailed(f"DbgHelp of Windows does not read `{Repository.shown(pdb)}`, with error {ctypes.get_last_error()}. Build the app again.")
+            raise BuildError(f"DbgHelp of Windows does not read `{Repository.shown(pdb)}`, with error {ctypes.get_last_error()}. Build the app again.")
 
         buffer = ctypes.create_string_buffer(ctypes.sizeof(PdbSymbols.Symbol) + PdbSymbols.NAME_LENGTH * ctypes.sizeof(ctypes.c_wchar))
         symbol = PdbSymbols.Symbol.from_buffer(buffer)

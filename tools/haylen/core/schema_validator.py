@@ -4,7 +4,7 @@ from importlib import resources
 
 from jsonschema import Draft202012Validator, ValidationError
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 
 
@@ -50,7 +50,7 @@ class SchemaValidator:
         problems = self.problems(document)
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
-            raise InvalidManifest(f"The file `{origin}` has these problems:\n{lines}", origin=origin)
+            raise InvalidManifestError(f"The file `{origin}` has these problems:\n{lines}", origin=origin)
 
     @staticmethod
     def subject(path: Iterable[object]) -> str:

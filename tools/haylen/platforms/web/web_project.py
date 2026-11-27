@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.core.app_kind import AppKind
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
@@ -71,7 +71,7 @@ class WebProject:
             files[f"{WebProject.SCRIPTS}/{script}"] = self.script(script)
         index = files.get("index.html")
         if index is None or WebProject.PLACEHOLDER.encode() not in index[0]:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The page "index.html" of the site has no "{WebProject.PLACEHOLDER}", where the tooling loads the loader and the page scripts. Keep it in the page that the "files" of "platforms.web" give.',
                 origin=self.product.app.origin,
             )
@@ -99,7 +99,7 @@ class WebProject:
         path = self.product.app.folder / script
         relative = PurePosixPath(script)
         if relative.is_absolute() or ".." in relative.parts or not path.is_file():
-            raise InvalidManifest(f'The script "{script}" of "platforms.web.scripts" in `{self.product.app.origin}` must be a file of the app folder.', origin=self.product.app.origin)
+            raise InvalidManifestError(f'The script "{script}" of "platforms.web.scripts" in `{self.product.app.origin}` must be a file of the app folder.', origin=self.product.app.origin)
         return path.read_bytes(), None
 
     def plugins(self) -> tuple[list[dict[str, object]], dict[str, tuple[bytes, int | None]]]:
@@ -111,7 +111,7 @@ class WebProject:
             for module in (contribution for contribution in modules if contribution.owners[0] == plugin.id):
                 path = module.folders[0] / str(module.field("path"))
                 if not path.is_file():
-                    raise InvalidManifest(f'The web module `{Repository.shown(path)}` of the plugin "{plugin.id}" does not exist.', origin=module.origins[0])
+                    raise InvalidManifestError(f'The web module `{Repository.shown(path)}` of the plugin "{plugin.id}" does not exist.', origin=module.origins[0])
                 files |= ProjectFiles.of(path.parent, f"{WebProject.PLUGINS}/{plugin.id}")
                 entry = {"id": plugin.id, "version": plugin.manifest.version.text, "module": f"{WebProject.PLUGINS}/{plugin.id}/{path.name}", "parameters": Frozen.thaw(plugin.parameters)}
                 entries.append(entry)

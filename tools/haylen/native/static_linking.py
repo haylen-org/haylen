@@ -1,6 +1,6 @@
 from collections.abc import Iterable
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.native.native_library import NativeLibrary
 
 
@@ -22,10 +22,10 @@ class StaticLinking:
         loads_dynamic = StaticLinking.DYNAMIC_LIBRARIES in set(capabilities)
         for library in libraries:
             if library.static and loads_dynamic and platform not in StaticLinking.CHOOSING_PLATFORMS:
-                raise InvalidManifest(
+                raise InvalidManifestError(
                     f'The native library "{library.name}" of "{library.owner}" links statically, which only the apps of iOS and tvOS and the apps of targets that load no dynamic library do, and the apps of "{target_name}" load it dynamically. Leave "{platform}" out of its platforms, or make it dynamic.'
                 )
             if not loads_dynamic and not library.symbols:
-                raise InvalidManifest(
+                raise InvalidManifestError(
                     f'The native library "{library.name}" of "{library.owner}" is dynamic, and the apps of "{target_name}" load no dynamic library. Link it statically with "link": "static" and list the symbols that Lua calls in "symbols".'
                 )

@@ -2,7 +2,7 @@ from pathlib import Path
 
 from haylen.core.app_colors import AppColors
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 
 
@@ -40,7 +40,7 @@ class AndroidSplash:
             return files
         path = app.folder / "content" / str(logo)
         if path.suffix.lower() not in AndroidSplash.LOGO_SUFFIXES:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'Android splash logos are PNG, WebP or JPEG images, so `{Repository.shown(path)}` does not fit. Give "splash.logo" of `{app.origin}` an image in one of those formats.',
                 origin=app.origin,
             )

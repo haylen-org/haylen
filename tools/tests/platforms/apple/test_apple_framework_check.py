@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.platforms.apple.apple_framework_check import AppleFrameworkCheck
 from tests.support.recorded_commands import RecordedCommands
 
@@ -58,7 +58,7 @@ _haylen_draw T 0 10
         check.check(tmp_path / "libhaylen.a", "iphoneos", ("Metal.framework", "QuartzCore.framework"))
 
     def test_frameworks_that_give_nothing_fail_with_their_names(self, check, tmp_path):
-        with pytest.raises(BuildFailed, match=re.escape('The engine links "MetalKit.framework", "Umbrella.framework" on the slice of the SDK "iphoneos"')):
+        with pytest.raises(BuildError, match=re.escape('The engine links "MetalKit.framework", "Umbrella.framework" on the slice of the SDK "iphoneos"')):
             check.check(tmp_path / "libhaylen.a", "iphoneos", ("Metal.framework", "MetalKit.framework", "Umbrella.framework"))
 
     def test_the_frameworks_of_mac_catalyst_come_from_the_ios_support_of_the_sdk_of_macos(self, check, tmp_path):

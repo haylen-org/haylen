@@ -1,7 +1,7 @@
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
@@ -111,7 +111,7 @@ class AppleBackend(PlatformBackend):
         products = derived / "Build" / "Products" / f"{configuration}{target.products}"
         path = products / f"{product.app.name}.app"
         if not path.is_dir():
-            raise BuildFailed(f'Xcode built no app `{Repository.shown(path)}` for "{target.name}", although it succeeded. Prepare the app again with "haylen app prepare".')
+            raise BuildError(f'Xcode built no app `{Repository.shown(path)}` for "{target.name}", although it succeeded. Prepare the app again with "haylen app prepare".')
         executable = AppBundle(self.context, path, target.runs_on_mac).executable
         components = tuple(ProductComponent(project.target, executable, "code") for project in product.projects)
 

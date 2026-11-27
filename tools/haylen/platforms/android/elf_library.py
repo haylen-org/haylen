@@ -1,6 +1,6 @@
 import struct
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 
 
 class ElfLibrary:
@@ -22,11 +22,11 @@ class ElfLibrary:
     def defined_symbols(data: bytes, origin: str) -> set[str]:
         """The names of the symbols that the library defines, and fails with its origin when the bytes are no ELF library."""
         if data[:4] != ElfLibrary.MAGIC or data[4] not in ElfLibrary.CLASSES or data[5] not in ElfLibrary.BYTE_ORDERS:
-            raise BuildFailed(f"The library {origin} is no ELF file. Build the app again.")
+            raise BuildError(f"The library {origin} is no ELF file. Build the app again.")
         try:
             return ElfLibrary.parse(data, ElfLibrary.CLASSES[data[4]], ElfLibrary.BYTE_ORDERS[data[5]])
         except (struct.error, IndexError, ValueError) as error:
-            raise BuildFailed(f"The library {origin} ends early or points past its end. Build the app again.") from error
+            raise BuildError(f"The library {origin} ends early or points past its end. Build the app again.") from error
 
     @staticmethod
     def parse(data: bytes, width: str, order: str) -> set[str]:

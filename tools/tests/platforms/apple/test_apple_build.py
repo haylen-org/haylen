@@ -3,7 +3,7 @@ import plistlib
 
 import pytest
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.product_record import ProductRecord
 from haylen.native.native_library import NativeLibrary
 from haylen.platforms.apple.app_bundle import AppBundle
@@ -115,7 +115,7 @@ class AppleBuildTest:
             assert apple.resolve(app, target).primary.native_libraries[0].static
 
         for target, platform in (("catalyst", "catalyst"), ("visionos-simulator", "visionos"), ("macos", "macos")):
-            with pytest.raises(InvalidManifest) as raised:
+            with pytest.raises(InvalidManifestError) as raised:
                 apple.resolve(app, target)
             assert raised.value.message == (
                 f'The native library "vendor" of "app" links statically, which only the apps of iOS and tvOS and the apps of targets that load no dynamic library do, and the apps of "{target}" load it dynamically. Leave "{platform}" out of its platforms, or make it dynamic.'

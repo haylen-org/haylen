@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.content.content_tool import ContentTool
-from haylen.core.errors.missing_keys import MissingKeys
+from haylen.core.errors.missing_keys_error import MissingKeysError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 
@@ -49,7 +49,7 @@ class KeyFolder:
             return self.folder
         shown = f"`{Repository.shown(self.folder)}`"
         if self.received:
-            raise MissingKeys(
+            raise MissingKeysError(
                 f'The key folder {shown} holds no keys of "{self.identifier}". Give "{KeyFolder.VARIABLE}" a copy of the key folders made where the releases of the app were built first.'
             )
 

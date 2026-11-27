@@ -1,6 +1,6 @@
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.engine.web_checks import WebChecks
 
 
@@ -18,7 +18,7 @@ class WebMemoryTest:
             ({"failure": "Broken."}, "failed: Broken."),
         )
         for change, message in changes:
-            with pytest.raises(BuildFailed, match=message):
+            with pytest.raises(BuildError, match=message):
                 WebChecks.check_memory({**good, **change})
 
     def test_stops_on_a_page_without_files_that_misses_its_room(self):
@@ -30,5 +30,5 @@ class WebMemoryTest:
             ({"failure": "The network failed."}, "reported: The network failed."),
         )
         for change, message in changes:
-            with pytest.raises(BuildFailed, match=message):
+            with pytest.raises(BuildError, match=message):
                 WebChecks.check_memory_without_files({**refused, **change}, "A page whose browser keeps no files")

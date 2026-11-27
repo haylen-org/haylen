@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.repository import Repository
 from haylen.core.target_id import TargetId
 from haylen.core.version import Version
@@ -30,9 +30,9 @@ class SdkSelector:
                 reasons.append(f"The SDK `{Repository.shown(manifest.folder)}` {reason}")
 
         if not reasons:
-            raise IncompatibleSdk(f'No installed SDK holds the engine for "{target_name}" on "{target.architecture}". {build}')
+            raise IncompatibleSdkError(f'No installed SDK holds the engine for "{target_name}" on "{target.architecture}". {build}')
         lines = "\n".join(f"  {reason}" for reason in reasons)
-        raise IncompatibleSdk(f'No installed SDK serves "{target_name}" on "{target.architecture}". {build}\n{lines}')
+        raise IncompatibleSdkError(f'No installed SDK serves "{target_name}" on "{target.architecture}". {build}\n{lines}')
 
     def lacks(self, target: TargetId, engine_configuration: Configuration) -> bool:
         """Tells whether no installed SDK of the current engine sources in a configuration holds a slice of the system, environment, architecture, binary interface and toolchain of a target, which only a build of its SDK makes."""

@@ -4,9 +4,9 @@ import shutil
 
 import pytest
 
-from haylen.core.errors.invalid_contribution import InvalidContribution
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.native.cmake_app import CMakeApp
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.gradle import Gradle
@@ -214,7 +214,7 @@ class AndroidProjectTest:
         plugin = fixture.plugin(app, "rogue", {"contributions": [{"type": "projectFile", "platforms": ["android"], "from": "build.txt", "to": "app/build.gradle.kts"}]})
         (plugin / "build.txt").write_text("", encoding="utf-8")
 
-        with pytest.raises(InvalidContribution, match=re.escape('places "app/build.gradle.kts" in the Android project, which the project generates itself')):
+        with pytest.raises(InvalidContributionError, match=re.escape('places "app/build.gradle.kts" in the Android project, which the project generates itself')):
             fixture.prepare(fixture.resolve(app))
 
     def test_a_cpp_app_compiles_its_library_against_the_sdk_of_each_abi(self, tmp_path):
@@ -247,7 +247,7 @@ class AndroidProjectTest:
         (app / "src" / "App.cpp").write_text("", encoding="utf-8")
         (app / "src" / "Bridge.mm").write_text("", encoding="utf-8")
 
-        with pytest.raises(InvalidManifest, match=re.escape("names the Objective-C files `")):
+        with pytest.raises(InvalidManifestError, match=re.escape("names the Objective-C files `")):
             fixture.prepare(fixture.resolve(app, architectures=("arm64-v8a",)))
 
     def test_a_lua_debug_app_compiles_only_its_native_libraries(self, tmp_path):
@@ -288,7 +288,7 @@ class AndroidProjectTest:
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"identifier": "com.my-studio.game"})
 
-        with pytest.raises(UnsupportedTarget, match="is no application id of Android"):
+        with pytest.raises(UnsupportedTargetError, match="is no application id of Android"):
             fixture.prepare(fixture.resolve(app))
 
     def test_the_kotlin_and_java_folders_of_the_app_compile_where_they_lie(self, tmp_path):

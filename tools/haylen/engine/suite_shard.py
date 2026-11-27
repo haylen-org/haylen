@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 
-from haylen.core.errors.invalid_option import InvalidOption
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 
 
 @dataclass(frozen=True)
@@ -15,11 +15,11 @@ class SuiteShard:
     def parse(text: str) -> SuiteShard:
         match = re.fullmatch(r"([0-9]+)/([0-9]+)", text)
         if match is None:
-            raise InvalidOption(f'The shard "{text}" is not a part of the tests. Give it as "<index>/<count>", such as "2/4".')
+            raise InvalidOptionError(f'The shard "{text}" is not a part of the tests. Give it as "<index>/<count>", such as "2/4".')
         index = int(match.group(1))
         count = int(match.group(2))
         if not 1 <= index <= count:
-            raise InvalidOption(f'The shard "{text}" names no part of the tests. Its index goes from 1 to its count.')
+            raise InvalidOptionError(f'The shard "{text}" names no part of the tests. Its index goes from 1 to its count.')
         return SuiteShard(index, count)
 
     def takes(self, place: int) -> bool:

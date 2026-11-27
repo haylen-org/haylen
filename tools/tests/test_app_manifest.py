@@ -6,7 +6,7 @@ import pytest
 from haylen.core.app_category import AppCategory
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -56,7 +56,7 @@ class AppManifestTest:
     def test_fails_with_every_problem_and_its_key(self, tmp_path):
         app = ToolingFixture(tmp_path).app({"orientation": "sideways", "window": {"width": "wide", "highDpi": True}, "build": 0})
 
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             AppManifest.load(app)
 
         message = raised.value.message
@@ -71,14 +71,14 @@ class AppManifestTest:
         assert AppManifest.load(fixture.app({}, "uncategorized")).category is None
 
         unknown = fixture.app({"category": "racing"}, "racing")
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             AppManifest.load(unknown)
         values = '"game", "entertainment", "education", "productivity", "utility", "graphics", "music", "video", "social" or "developer"'
         assert f'The key "category" has the unknown value "racing". It is {values}.' in raised.value.message
 
     def test_a_cpp_app_names_its_sources(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
-        with pytest.raises(InvalidManifest, match=re.escape('names its sources in the "cpp" section')):
+        with pytest.raises(InvalidManifestError, match=re.escape('names its sources in the "cpp" section')):
             AppManifest.load(fixture.app({"kind": "cpp"}))
 
         app = fixture.app({"kind": "cpp", "cpp": {"sources": ["src"]}}, "cpp-app")
@@ -109,16 +109,16 @@ class AppManifestTest:
 
     def test_a_lua_app_has_no_cpp_section(self, tmp_path):
         app = ToolingFixture(tmp_path).app({"cpp": {"sources": ["src"]}})
-        with pytest.raises(InvalidManifest, match=re.escape("which only C++ apps have")):
+        with pytest.raises(InvalidManifestError, match=re.escape("which only C++ apps have")):
             AppManifest.load(app)
 
     def test_names_a_folder_without_a_manifest(self, tmp_path):
-        with pytest.raises(InvalidManifest, match=re.escape('holds no "haylen.json"')):
+        with pytest.raises(InvalidManifestError, match=re.escape('holds no "haylen.json"')):
             AppManifest.load(tmp_path)
 
     def test_refuses_text_that_is_not_json(self, tmp_path):
         (tmp_path / AppManifest.FILE).write_text("{", encoding="utf-8")
-        with pytest.raises(InvalidManifest, match=re.escape("is not JSON")):
+        with pytest.raises(InvalidManifestError, match=re.escape("is not JSON")):
             AppManifest.load(tmp_path)
 
     def test_the_document_is_frozen(self, tmp_path):

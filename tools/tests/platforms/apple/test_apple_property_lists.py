@@ -3,7 +3,7 @@ import re
 import pytest
 
 from haylen.core.app_category import AppCategory
-from haylen.core.errors.invalid_contribution import InvalidContribution
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.privacy_manifest import PrivacyManifest
@@ -33,7 +33,7 @@ class ApplePropertyListsTest:
         assert joined == {"SKAdNetworkItems": [{"SKAdNetworkIdentifier": "a"}, {"SKAdNetworkIdentifier": "b"}], "Settings": {"first": 1, "second": 2}}
 
     def test_two_values_of_one_key_name_both_origins(self):
-        with pytest.raises(InvalidContribution, match=re.escape('The key "Settings.mode" is "one" for the template and "two" for "ads"')):
+        with pytest.raises(InvalidContributionError, match=re.escape('The key "Settings.mode" is "one" for the template and "two" for "ads"')):
             PropertyLists.join([("the template", {"Settings": {"mode": "one"}}), ('"ads"', {"Settings": {"mode": "two"}})], "the Info.plist")
 
     def test_the_app_launches_with_the_status_bar_of_haylen_json(self, apple):
@@ -80,7 +80,7 @@ class ApplePropertyListsTest:
 
     def test_an_app_that_sets_another_category_of_its_own_stops_the_preparation(self, apple):
         app = apple.app({"category": "music", "platforms": {"macos": {"infoPlist": {"LSApplicationCategoryType": "public.app-category.games"}}}})
-        with pytest.raises(InvalidContribution, match=r'"LSApplicationCategoryType" is "public.app-category.music" for the engine from .* and "public.app-category.games" for "app"'):
+        with pytest.raises(InvalidContributionError, match=r'"LSApplicationCategoryType" is "public.app-category.music" for the engine from .* and "public.app-category.games" for "app"'):
             apple.prepare(app, "macos")
 
     def test_plugins_and_the_app_add_keys_and_items(self, apple):
@@ -98,13 +98,13 @@ class ApplePropertyListsTest:
         assert info["CFBundleDisplayName"] == "Garden"
         assert info["GCSupportsControllerUserInteraction"] is False
         assert info["UIApplicationSupportsIndirectInputEvents"] is True
-        with pytest.raises(InvalidContribution, match=r'The key "UILaunchStoryboardName" is "LaunchScreen" for the Info\.plist .* and "Own" for "app"'):
+        with pytest.raises(InvalidContributionError, match=r'The key "UILaunchStoryboardName" is "LaunchScreen" for the Info\.plist .* and "Own" for "app"'):
             self.info(apple, {"platforms": {"ios": {"infoPlist": {"UILaunchStoryboardName": "Own"}}}})
 
     def test_a_plugin_that_changes_a_key_of_the_engine_stops_the_preparation(self, apple):
         app = apple.app({"plugins": {"bar": {}}})
         apple.plugin(app, "bar", {"implementations": {"ios": "native"}, "contributions": [{"type": "infoPlist", "platforms": ["ios"], "values": {"UIStatusBarHidden": False}}]})
-        with pytest.raises(InvalidContribution, match=r'"UIStatusBarHidden" is true for the engine from .* and false for "bar"'):
+        with pytest.raises(InvalidContributionError, match=r'"UIStatusBarHidden" is true for the engine from .* and false for "bar"'):
             apple.prepare(app)
 
     def test_the_entitlements_of_plugins_and_the_app_sign_the_app(self, apple):

@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.websocket import WebSocket
 from tests.development.development_fixture import DevelopmentFixture
 
@@ -34,7 +34,7 @@ class WebSocketTest:
         head = bytes([0x80 | WebSocket.TEXT, 0x80 | 127]) + size.to_bytes(8, "big")
         stream = io.BytesIO(head + bytes(16))
 
-        with pytest.raises(DevelopmentFailed, match=f"An app sent a message of {size} bytes"):
+        with pytest.raises(DevelopmentError, match=f"An app sent a message of {size} bytes"):
             WebSocket.read_frame(stream)
         assert stream.tell() == len(head)
 
@@ -44,5 +44,5 @@ class WebSocketTest:
         server = fixture.server()
         part = bytes([WebSocket.TEXT, 6]) + b'{"a":1'
 
-        with pytest.raises(DevelopmentFailed, match="An app sent a message of 12 bytes"):
+        with pytest.raises(DevelopmentError, match="An app sent a message of 12 bytes"):
             server.serve(mock.Mock(), io.BytesIO(part + part))

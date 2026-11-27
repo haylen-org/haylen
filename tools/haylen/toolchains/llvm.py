@@ -3,7 +3,7 @@ import shutil
 from collections.abc import Mapping
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.tool_status import ToolStatus
@@ -42,7 +42,7 @@ class Llvm:
             clangxx = folder / Host.executable("clang++")
             if clang.is_file() and clangxx.is_file():
                 return clang, clangxx
-        raise MissingToolchain(f"No Clang with libFuzzer was found. {Llvm.INSTALL}")
+        raise MissingToolchainError(f"No Clang with libFuzzer was found. {Llvm.INSTALL}")
 
     @staticmethod
     def tool(name: str, context: ToolingContext) -> Path:
@@ -51,13 +51,13 @@ class Llvm:
             return Path(context.process.capture(["xcrun", "--find", name]).strip())
         found = shutil.which(name)
         if found is None:
-            raise MissingToolchain(f'The LLVM tool "{name}" was not found. Install LLVM and add its folder to "PATH" to measure coverage.')
+            raise MissingToolchainError(f'The LLVM tool "{name}" was not found. Install LLVM and add its folder to "PATH" to measure coverage.')
         return Path(found)
 
     @staticmethod
     def status(environment: Mapping[str, str]) -> ToolStatus:
         try:
             _, clangxx = Llvm.fuzzing_compilers(None, environment)
-        except MissingToolchain as error:
+        except MissingToolchainError as error:
             return ToolStatus("Clang with libFuzzer", ToolStatus.Role.HOST, None, None, error.message)
         return ToolStatus("Clang with libFuzzer", ToolStatus.Role.HOST, None, clangxx, None)

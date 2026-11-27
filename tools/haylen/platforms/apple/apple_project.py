@@ -5,8 +5,8 @@ from pathlib import Path
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_package import ReleasePackage
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_contribution import InvalidContribution
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
@@ -124,13 +124,13 @@ class AppleProject:
             for destination, source in Frozen.thaw(settings.get("files", {})).items():
                 key = f"platforms.{section}.files.{destination}"
                 if destination in replaced:
-                    raise InvalidManifest(
+                    raise InvalidManifestError(
                         f'The keys "{replaced[destination]}" and "{key}" of `{self.product.app.origin}` both replace `{destination}`. Keep one of them.', origin=self.product.app.origin
                     )
                 inside = [name for name in files if name == destination or name.startswith(f"{destination}/")]
                 if not inside:
                     known = ", ".join(f'"{name}"' for name in sorted({name.split("/")[0] for name in files}))
-                    raise InvalidManifest(
+                    raise InvalidManifestError(
                         f'The key "{key}" of `{self.product.app.origin}` names `{destination}`, which the template of "{self.target.name}" does not hold. It replaces {known} or a file inside them.',
                         origin=self.product.app.origin,
                     )
@@ -303,7 +303,7 @@ class AppleProject:
         """The development team that signs the apps of devices: the `team` of the `apple` section of `haylen.json`, or the `DEVELOPMENT_TEAM` of its `buildSettings`, or else the team of this machine that the variable `HAYLEN_APPLE_TEAM` names, such as in continuous integration."""
         team = self.named_team() or self.given_settings().get("DEVELOPMENT_TEAM") or self.context.environment.get("HAYLEN_APPLE_TEAM")
         if not team:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The apps of "{self.target.name}" are signed with a development team. Name it in "platforms.apple.team" of `{self.product.app.origin}`, or in the variable "HAYLEN_APPLE_TEAM".',
                 origin=self.product.app.origin,
             )
@@ -334,7 +334,9 @@ class AppleProject:
             path = self.resource(contribution)
             owner = contribution.owners[0]
             if path.name in bundled:
-                raise InvalidContribution(f'The plugins "{bundled[path.name]}" and "{owner}" both place "{path.name}" at the root of the app bundle. Keep only one of them, or rename the file in one.')
+                raise InvalidContributionError(
+                    f'The plugins "{bundled[path.name]}" and "{owner}" both place "{path.name}" at the root of the app bundle. Keep only one of them, or rename the file in one.'
+                )
             bundled[path.name] = owner
             sources.append({"path": str(path), "buildPhase": "resources", "group": "Plugins"})
         for path in self.project.setting(AppleContributions.APPLE_SECTION, "sources", ()):
@@ -360,7 +362,7 @@ class AppleProject:
         names_file = any(parameter.type == "file" and plugin.parameters.get(name) == value for name, parameter in plugin.manifest.parameters.items())
         path = (self.product.app.folder if names_file else contribution.folders[0]) / value
         if not path.exists():
-            raise InvalidContribution(f'The resource of the plugin "{plugin.id}" at `{contribution.origins[0]}` names `{Repository.shown(path)}`, which does not exist.')
+            raise InvalidContributionError(f'The resource of the plugin "{plugin.id}" at `{contribution.origins[0]}` names `{Repository.shown(path)}`, which does not exist.')
         return path
 
     def dependencies(self, native: AppleNativeLibraries.Placement, extensions: Mapping[str, dict]) -> list[dict]:
@@ -377,7 +379,7 @@ class AppleProject:
             path = contribution.folders[0] / str(contribution.fields["path"])
             owner = contribution.owners[0]
             if path.name in shipped:
-                raise InvalidContribution(f'The plugins "{shipped[path.name]}" and "{owner}" both ship the framework "{path.name}". Keep only one of them.')
+                raise InvalidContributionError(f'The plugins "{shipped[path.name]}" and "{owner}" both ship the framework "{path.name}". Keep only one of them.')
             shipped[path.name] = owner
             dependencies.append({"framework": str(path), "embed": bool(contribution.fields["embed"])})
 
@@ -395,7 +397,7 @@ class AppleProject:
             name = str(contribution.fields["name"])
             declared = {"url": str(contribution.fields["url"]), "exactVersion": str(contribution.fields["exactVersion"])}
             if name in packages and packages[name] != declared:
-                raise InvalidContribution(
+                raise InvalidContributionError(
                     f'The plugins "{owners[name]}" and "{contribution.owners[0]}" name two Swift packages "{name}" of different addresses. Use versions of the plugins that agree on the package.'
                 )
             packages[name] = declared

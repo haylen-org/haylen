@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from haylen.core.errors.missing_capability import MissingCapability
+from haylen.core.errors.missing_capability_error import MissingCapabilityError
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.environment_report import EnvironmentReport
 from haylen.platforms.port_description import PortDescription
@@ -29,4 +29,4 @@ class EnginePort(ABC):
 
     def join_sdks(self, request: SdkJoinRequest) -> SdkManifest:
         """Joins SDKs of the port that hold different slices into one SDK in the folder of the request and returns its manifest. A port that declares the capability `join` offers it."""
-        raise MissingCapability(f'The engine port "{self.describe().name}" does not join SDKs, so build every slice of its SDK with one "haylen sdk build".')
+        raise MissingCapabilityError(f'The engine port "{self.describe().name}" does not join SDKs, so build every slice of its SDK with one "haylen sdk build".')

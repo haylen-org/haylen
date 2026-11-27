@@ -4,7 +4,7 @@ import threading
 
 import pytest
 
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.local_server import LocalServer
 from haylen.development.package_handler import PackageHandler
@@ -51,5 +51,5 @@ class PackageServerTest:
         cpp = fixture.tooling.app({"kind": "cpp", "cpp": {"sources": ["src"]}}, "cpp")
         (cpp / "src").mkdir()
 
-        with pytest.raises(DevelopmentFailed, match=r"is a C\+\+ app, which has no package to serve"):
+        with pytest.raises(DevelopmentError, match=r"is a C\+\+ app, which has no package to serve"):
             PackageServer(fixture.context, cpp, "127.0.0.1", 0).serve()

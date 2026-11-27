@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
@@ -66,7 +66,9 @@ class Emscripten:
         name = "node.exe" if Host.system() == "windows" else "node"
         node = next((Emscripten.ROOT / "node").glob(f"*/bin/{name}"), None)
         if node is None:
-            raise MissingToolchain(f'The Emscripten SDK in `{Repository.shown(Emscripten.ROOT)}` holds no Node, which runs the web checks. Install it again with "haylen engine tools --emscripten".')
+            raise MissingToolchainError(
+                f'The Emscripten SDK in `{Repository.shown(Emscripten.ROOT)}` holds no Node, which runs the web checks. Install it again with "haylen engine tools --emscripten".'
+            )
         return node
 
     @staticmethod

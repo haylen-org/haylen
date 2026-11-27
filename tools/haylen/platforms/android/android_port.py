@@ -1,8 +1,8 @@
 import json
 import shutil
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
@@ -63,7 +63,7 @@ class AndroidPort(EnginePort):
         abis = request.architectures or AndroidNdk.ABIS
         unknown = [abi for abi in abis if abi not in AndroidPlatform.ABIS]
         if unknown:
-            raise UnsupportedTarget(f"The engine port of Android builds for {SchemaValidator.choices(list(AndroidNdk.ABIS))}, not for {SchemaValidator.choices(unknown, 'and')}.")
+            raise UnsupportedTargetError(f"The engine port of Android builds for {SchemaValidator.choices(list(AndroidNdk.ABIS))}, not for {SchemaValidator.choices(unknown, 'and')}.")
 
         kept = self.kept_slices(request)
         trees = [self.build_abi(request, abi) for abi in abis]
@@ -152,7 +152,7 @@ class AndroidPort(EnginePort):
         """Publishes the Android libraries of the engine to the Maven repository of the SDK, the `haylen` library with the player of every ABI of the SDK and the Kotlin transport of Varn from where CPM placed it for the native build."""
         varn = tree.cache_value("varn_SOURCE_DIR")
         if varn is None:
-            raise BuildFailed(f'The engine tree `{Repository.shown(tree.folder)}` names no "varn_SOURCE_DIR", so its configure did not finish. Build the SDK again.')
+            raise BuildError(f'The engine tree `{Repository.shown(tree.folder)}` names no "varn_SOURCE_DIR", so its configure did not finish. Build the SDK again.')
         maven = request.folder / AndroidPort.MAVEN_FOLDER
         Folders.remove(maven)
         players = request.folder / AndroidPort.PLAYERS_FOLDER

@@ -3,8 +3,8 @@ import plistlib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_contribution import InvalidContribution
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 
@@ -17,7 +17,7 @@ class PropertyLists:
         try:
             return plistlib.loads(path.read_bytes())
         except plistlib.InvalidFileException as error:
-            raise BuildFailed(f"The file `{Repository.shown(path)}` is not a property list. Write it again as the XML of a property list.") from error
+            raise BuildError(f"The file `{Repository.shown(path)}` is not a property list. Write it again as the XML of a property list.") from error
 
     @staticmethod
     def dumps(values: Mapping[str, object]) -> bytes:
@@ -33,7 +33,7 @@ class PropertyLists:
             PropertyLists.add(joined, Frozen.thaw(values), origin, "", owners, conflicts)
         if conflicts:
             lines = "\n".join(f"  {conflict}" for conflict in conflicts)
-            raise InvalidContribution(f"The values of {subject} conflict:\n{lines}")
+            raise InvalidContributionError(f"The values of {subject} conflict:\n{lines}")
         return joined
 
     @staticmethod

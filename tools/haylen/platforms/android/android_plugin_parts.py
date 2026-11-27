@@ -2,7 +2,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.invalid_contribution import InvalidContribution
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.frozen import Frozen
 from haylen.core.product_inputs import ProductInputs
 from haylen.core.repository import Repository
@@ -41,13 +41,13 @@ class AndroidPluginParts:
         for contribution in project.of_type(AndroidContributions.GRADLE_MODULE):
             owner = contribution.owners[0]
             if any(name == owner for name, _ in modules):
-                raise InvalidContribution(
+                raise InvalidContributionError(
                     f'The plugin "{owner}" gives a second Gradle module at `{contribution.origins[0]}`. A plugin brings one Android library module.', origin=contribution.origins[0]
                 )
             module = contribution.folders[0] / str(contribution.field("path"))
             for needed in ("build.gradle.kts", "src/main/AndroidManifest.xml"):
                 if not (module / needed).is_file():
-                    raise InvalidContribution(
+                    raise InvalidContributionError(
                         f'The Gradle module `{Repository.shown(module)}` of the plugin "{owner}" has no "{needed}". Point "path" of `{contribution.origins[0]}` at an Android library module.',
                         origin=contribution.origins[0],
                     )
@@ -86,7 +86,7 @@ class AndroidPluginParts:
             folder = product.app.folder if AndroidPluginParts.names_app_file(owner, contribution) else contribution.folders[0]
             source = folder / str(contribution.field("from"))
             if not source.exists():
-                raise InvalidContribution(f"The file `{Repository.shown(source)}` that `{contribution.origins[0]}` places in the Android project does not exist.", origin=contribution.origins[0])
+                raise InvalidContributionError(f"The file `{Repository.shown(source)}` that `{contribution.origins[0]}` places in the Android project does not exist.", origin=contribution.origins[0])
             placed.append((str(contribution.field("to")), source))
         return tuple(placed)
 

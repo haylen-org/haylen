@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import IO
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.tooling_context import ToolingContext
@@ -83,13 +83,13 @@ class HeadlessBrowser:
             return None
         return int(lines[0])
 
-    def failure(self, sentence: str) -> BuildFailed:
+    def failure(self, sentence: str) -> BuildError:
         """The error of a start that failed, with the last lines of the output of the browser when it wrote any."""
         self.output.seek(0)
         lines = self.output.read().decode("utf-8", errors="replace").splitlines()
         if not lines:
-            return BuildFailed(f"{sentence} It wrote no output.")
-        return BuildFailed(f"{sentence} The last lines of its output follow.", details="\n".join(lines[-HeadlessBrowser.OUTPUT_LINES :]))
+            return BuildError(f"{sentence} It wrote no output.")
+        return BuildError(f"{sentence} The last lines of its output follow.", details="\n".join(lines[-HeadlessBrowser.OUTPUT_LINES :]))
 
     def __exit__(self, *_: object) -> None:
         if self.process is not None:
@@ -126,7 +126,7 @@ class HeadlessBrowser:
                     raise
                 return
             if time.monotonic() > deadline:
-                raise BuildFailed(
+                raise BuildError(
                     f"The processes of the headless browser of {self.purpose} were still running {HeadlessBrowser.EXIT_SECONDS} seconds after the request to end. End them, and try again."
                 )
             time.sleep(0.1)

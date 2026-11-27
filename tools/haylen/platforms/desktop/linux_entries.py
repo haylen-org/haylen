@@ -1,6 +1,6 @@
 import xml.etree.ElementTree as ElementTree
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.linux_categories import LinuxCategories
 
@@ -37,7 +37,7 @@ class LinuxEntries:
         lines = text.splitlines()
         group = next((index for index, line in enumerate(lines) if line.strip() == "[Desktop Entry]"), None)
         if group is None:
-            raise InvalidManifest(f'The desktop entry `{where}` has no "[Desktop Entry]" group. Give it one.', origin=where)
+            raise InvalidManifestError(f'The desktop entry `{where}` has no "[Desktop Entry]" group. Give it one.', origin=where)
         end = next((index for index in range(group + 1, len(lines)) if lines[index].startswith("[")), len(lines))
         while end > group + 1 and not lines[end - 1].strip():
             end -= 1
@@ -106,9 +106,9 @@ class LinuxEntries:
             component = ElementTree.fromstring(text)
         except ElementTree.ParseError as error:
             line, column = error.position
-            raise InvalidManifest(f"The AppStream metainfo `{where}` is not valid XML. Check line {line}, column {column + 1}.", origin=where) from error
+            raise InvalidManifestError(f"The AppStream metainfo `{where}` is not valid XML. Check line {line}, column {column + 1}.", origin=where) from error
         if component.tag != "component":
-            raise InvalidManifest(f'The AppStream metainfo `{where}` must hold one "component" element.', origin=where)
+            raise InvalidManifestError(f'The AppStream metainfo `{where}` must hold one "component" element.', origin=where)
 
         added = 0
         for element in generated:

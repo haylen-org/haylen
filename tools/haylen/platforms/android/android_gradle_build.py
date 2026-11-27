@@ -2,7 +2,7 @@ import shutil
 from pathlib import Path
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -90,7 +90,7 @@ class AndroidGradleBuild:
     def newest(folder: Path, pattern: str) -> Path:
         found = sorted(folder.glob(pattern), key=lambda path: path.stat().st_mtime) if folder.is_dir() else []
         if not found:
-            raise BuildFailed(f'Gradle built no "{pattern}" into `{Repository.shown(folder)}`, although it succeeded. Build the app again with "--verbose" to see the output of Gradle.')
+            raise BuildError(f'Gradle built no "{pattern}" into `{Repository.shown(folder)}`, although it succeeded. Build the app again with "--verbose" to see the output of Gradle.')
         return found[-1]
 
     @staticmethod
@@ -103,6 +103,6 @@ class AndroidGradleBuild:
             abi = project.target.abi
             found = [path for path in built if abi in path.parts]
             if not found:
-                raise BuildFailed(f'The native build of "{abi}" kept no "{library}" with its symbols, although it succeeded. Build the app again with "--verbose" to see the output of Gradle.')
+                raise BuildError(f'The native build of "{abi}" kept no "{library}" with its symbols, although it succeeded. Build the app again with "--verbose" to see the output of Gradle.')
             files[f"{abi}/{library}"] = found[0]
         return SymbolFiles.place(prepared.folders.symbols, files)

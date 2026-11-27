@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.native.elf_symbols import ElfSymbols
 from haylen.platforms.android.android_verifier import AndroidVerifier
 from haylen.platforms.apple.dsym_symbols import DsymSymbols
@@ -42,7 +42,7 @@ class SymbolsTest:
         assert sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()) == ["App.app.dSYM/Contents/Info.plist", "arm64-v8a/libhaylen-app.so"]
 
     def test_symbols_that_the_build_did_not_make_fail_the_build(self, tmp_path: Path):
-        with pytest.raises(BuildFailed, match="made no symbols"):
+        with pytest.raises(BuildError, match="made no symbols"):
             SymbolFiles.place(tmp_path / "symbols", {"app.debug": tmp_path / "tree" / "app.debug"})
 
     def line_program(self, version: int) -> bytes:
@@ -127,7 +127,7 @@ class SymbolsTest:
         start = data.index(self.line_program(5))
         data[start : start + 4] = struct.pack("<I", 0x7FFFFFF0)
         file.write_bytes(bytes(data))
-        with pytest.raises(BuildFailed, match="are damaged"):
+        with pytest.raises(BuildError, match="are damaged"):
             ElfSymbols().resolve(file)
 
     def test_a_dsym_resolves_the_engine_for_each_architecture_with_the_tools_of_xcode(self, tmp_path: Path):
@@ -220,7 +220,7 @@ class SymbolsTest:
         truncated = tmp_path / "truncated" / "haylen.wasm"
         truncated.parent.mkdir()
         truncated.write_bytes(module.read_bytes()[: second - 2] + b"\x0a\xff\xff\xff")
-        with pytest.raises(BuildFailed, match="is damaged"):
+        with pytest.raises(BuildError, match="is damaged"):
             WasmSymbols(truncated)
 
         symbol_map = tmp_path / "haylen.js.symbols"
@@ -228,7 +228,7 @@ class SymbolsTest:
         source_map = tmp_path / "haylen.wasm.map"
         for mappings in ("!!!", "g" * 40):
             source_map.write_text(json.dumps({"sources": ["Engine.cpp"], "mappings": mappings}), encoding="utf-8")
-            with pytest.raises(BuildFailed, match="are damaged"):
+            with pytest.raises(BuildError, match="are damaged"):
                 WasmSymbols(module).resolve(symbol_map, source_map)
 
         source_map.write_text(json.dumps({"sources": ["Engine.cpp"], "mappings": self.vlq(second) + self.vlq(-1) + self.vlq(0) + self.vlq(0)}), encoding="utf-8")

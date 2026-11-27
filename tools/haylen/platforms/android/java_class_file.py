@@ -1,7 +1,7 @@
 import struct
 from dataclasses import dataclass
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 
 
 @dataclass(frozen=True)
@@ -30,11 +30,11 @@ class JavaClassFile:
     def read(data: bytes, origin: str) -> JavaClassFile:
         """Reads a class file, and fails with its origin when the bytes are no class file."""
         if data[:4] != JavaClassFile.MAGIC:
-            raise BuildFailed(f"The file {origin} is no Java class file. Build the engine SDK again.")
+            raise BuildError(f"The file {origin} is no Java class file. Build the engine SDK again.")
         try:
             return JavaClassFile.parse(data)
         except (struct.error, KeyError, IndexError, UnicodeDecodeError) as error:
-            raise BuildFailed(f"The class file {origin} cannot be read, since it ends early or holds a constant that no class file holds. Build the engine SDK again.") from error
+            raise BuildError(f"The class file {origin} cannot be read, since it ends early or holds a constant that no class file holds. Build the engine SDK again.") from error
 
     @staticmethod
     def parse(data: bytes) -> JavaClassFile:

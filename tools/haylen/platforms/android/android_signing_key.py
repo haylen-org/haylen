@@ -2,8 +2,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.invalid_option import InvalidOption
-from haylen.core.errors.missing_keys import MissingKeys
+from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.errors.missing_keys_error import MissingKeysError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.android.java_properties import JavaProperties
@@ -49,7 +49,9 @@ class AndroidSigningKey:
             values = JavaProperties.read(properties.read_text(encoding="latin-1"))
             missing = [name for name in AndroidSigningKey.VARIABLES if not values.get(name)]
             if missing:
-                raise MissingKeys(f'The file `{Repository.shown(properties)}` has no "{missing[0]}". Create the key again with "haylen app sign --target android --kind {kind} --option force=true".')
+                raise MissingKeysError(
+                    f'The file `{Repository.shown(properties)}` has no "{missing[0]}". Create the key again with "haylen app sign --target android --kind {kind} --option force=true".'
+                )
             return AndroidSigningKey.of(kind, values, properties.parent)
 
         home = Path(environment.get("GRADLE_USER_HOME", Path(environment.get("HOME", Path.home())) / ".gradle"))
@@ -72,7 +74,7 @@ class AndroidSigningKey:
             return key
         properties = ", ".join(f'"haylen.release.{name}"' for name in AndroidSigningKey.VARIABLES)
         variables = ", ".join(f'"HAYLEN_RELEASE_{suffix}"' for suffix in AndroidSigningKey.VARIABLES.values())
-        raise MissingKeys(
+        raise MissingKeysError(
             f'The release build needs the upload key of the app. Create it with "haylen app sign --target android --kind release" and the app folder, or give the Gradle properties {properties} of the Gradle home or the environment variables {variables}.'
         )
 
@@ -85,24 +87,24 @@ class AndroidSigningKey:
     def create(context: ToolingContext, app_folder: Path, kind: str, options: Mapping[str, object]) -> tuple[str, ...]:
         """Creates the key of a build type with `keytool`, exports its certificate as PEM and writes its properties. An existing key stays unless the option `force` replaces it, since an app signed with another key cannot update the installed one."""
         if kind not in AndroidSigningKey.KINDS:
-            raise InvalidOption(f'Android signs with a "release" or a "debug" key, not with a "{kind}" key.')
+            raise InvalidOptionError(f'Android signs with a "release" or a "debug" key, not with a "{kind}" key.')
         unknown = sorted(set(options) - {"alias", "password", "name", "force"})
         if unknown:
-            raise InvalidOption(f'The signing of Android takes the options "alias", "password", "name" and "force", not "{unknown[0]}".')
+            raise InvalidOptionError(f'The signing of Android takes the options "alias", "password", "name" and "force", not "{unknown[0]}".')
         alias = str(options.get("alias") or AndroidSigningKey.DEFAULT_ALIAS)
         password = str(options.get("password") or AndroidSigningKey.DEFAULT_PASSWORD)
         name = str(options.get("name") or AndroidSigningKey.DEFAULT_NAME)
         if len(password) < Keytool.PASSWORD_LENGTH:
-            raise InvalidOption(f'The password of the key needs at least {Keytool.PASSWORD_LENGTH} characters, which "keytool" asks of every keystore.')
+            raise InvalidOptionError(f'The password of the key needs at least {Keytool.PASSWORD_LENGTH} characters, which "keytool" asks of every keystore.')
 
         force = options.get("force", "false")
         if force not in ("true", "false"):
-            raise InvalidOption(f'The option "force" is "true" or "false", not "{force}". Give "--option force=true" to replace an existing key.')
+            raise InvalidOptionError(f'The option "force" is "true" or "false", not "{force}". Give "--option force=true" to replace an existing key.')
 
         files = AndroidSigningKey.files(app_folder, kind)
         existing = [path for path in files.values() if path.exists()]
         if existing and force != "true":
-            raise InvalidOption(
+            raise InvalidOptionError(
                 f'The app already has a {kind} key in `{Repository.shown(existing[0])}`. Keep it, since an app signed with another key cannot update the installed one, or replace it with "--option force=true".'
             )
         keytool = Keytool(context)

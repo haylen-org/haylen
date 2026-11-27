@@ -4,9 +4,9 @@ from haylen.assets.app_shaders import AppShaders
 from haylen.content.content_tool import ContentTool
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
-from haylen.core.errors.missing_capability import MissingCapability
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
+from haylen.core.errors.missing_capability_error import MissingCapabilityError
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.generic_verifier import GenericVerifier
 from haylen.core.product_record import ProductRecord
 from haylen.core.product_request import ProductRequest
@@ -59,7 +59,7 @@ class AppPipeline:
             self.context.terminal.warning(warning)
         try:
             return self.resolver(app).resolve(request)
-        except IncompatibleSdk:
+        except IncompatibleSdkError:
             missing = self.missing_architectures(request) if build_sdk else ()
             if not missing:
                 raise
@@ -72,7 +72,7 @@ class AppPipeline:
         try:
             ContentTool.locate(self.context, self.registry)
             return
-        except IncompatibleSdk:
+        except IncompatibleSdkError:
             hosts = ContentTool.host_targets(self.registry)
             if not hosts:
                 raise
@@ -98,7 +98,7 @@ class AppPipeline:
     def backend(self, product: ResolvedProduct, capability: Capability) -> PlatformBackend:
         target = self.registry.target(product.target_name)
         if capability not in target.platform.capabilities:
-            raise MissingCapability(f'The backend "{target.platform.name}" of "{product.target_name}" does not {capability.value} apps.')
+            raise MissingCapabilityError(f'The backend "{target.platform.name}" of "{product.target_name}" does not {capability.value} apps.')
         return target.backend
 
     def require(self, product: ResolvedProduct, capability: Capability) -> None:
@@ -112,7 +112,7 @@ class AppPipeline:
             report = backend.check_environment(project.target)
             if not report.ready:
                 lines = "\n".join(f"  {problem}" for problem in report.missing)
-                raise MissingToolchain(f'This machine lacks what "{product.target_name}" needs. The command "haylen doctor --target {product.target_name}" shows it too:\n{lines}')
+                raise MissingToolchainError(f'This machine lacks what "{product.target_name}" needs. The command "haylen doctor --target {product.target_name}" shows it too:\n{lines}')
 
     def prepare(self, product: ResolvedProduct) -> PreparedProject:
         backend = self.backend(product, Capability.PREPARE)
@@ -149,5 +149,5 @@ class AppPipeline:
         """Creates a signing key of an app for a target, which needs no resolved project, through the backend of the target when it declares the capability."""
         target = self.registry.target(target_name)
         if Capability.SIGN not in target.platform.capabilities:
-            raise MissingCapability(f'The backend "{target.platform.name}" of "{target_name}" does not create signing keys.')
+            raise MissingCapabilityError(f'The backend "{target.platform.name}" of "{target_name}" does not create signing keys.')
         return target.backend.sign(request)

@@ -1,9 +1,9 @@
 import subprocess
 from collections.abc import Mapping
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.missing_toolchain import MissingToolchain
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.tooling_context import ToolingContext
@@ -27,7 +27,7 @@ class AppleDeviceGpuTests:
     def team(self) -> str:
         team = self.context.environment.get(AppleDeviceGpuTests.TEAM_VARIABLE)
         if not team:
-            raise MissingToolchain(f'The GPU tests of Apple devices are signed with a development team. Set "{AppleDeviceGpuTests.TEAM_VARIABLE}" to its identifier.')
+            raise MissingToolchainError(f'The GPU tests of Apple devices are signed with a development team. Set "{AppleDeviceGpuTests.TEAM_VARIABLE}" to its identifier.')
         return team
 
     def configure_command(self, tree: EngineTree, platform: str, configuration: str) -> list[object]:
@@ -45,9 +45,9 @@ class AppleDeviceGpuTests:
 
     def run(self, platform: str, configuration: str, api: str | None, device: str | None) -> dict[str, object]:
         if Host.system() != "macos":
-            raise UnsupportedTarget(f'The GPU tests of "{platform}" build only on macOS, and this machine runs "{Host.system()}".')
+            raise UnsupportedTargetError(f'The GPU tests of "{platform}" build only on macOS, and this machine runs "{Host.system()}".')
         if not device:
-            raise UnsupportedTarget(f'Name the device with "--device". {UnsupportedTarget.DEVICES_HINT}')
+            raise UnsupportedTargetError(f'Name the device with "--device". {UnsupportedTargetError.DEVICES_HINT}')
         tree = EngineTree(self.context, f"{platform}-gpu-tests-{configuration.lower()}")
         tree.ensure(self.configure_command(tree, platform, configuration))
         tree.build([DesktopGpuTests.TARGET], configuration, "-allowProvisioningUpdates")
@@ -59,10 +59,10 @@ class AppleDeviceGpuTests:
         self.context.process.run([*devicectl, "install", "app", "--device", device, tree.folder / "bin" / "haylen-gpu-tests.app"])
         command, env = AppleDeviceGpuTests.command(device, api, self.context.environment)
         self.context.terminal.step(f'Running the GPU tests on "{api}" on "{device}"' if api else f'Running the GPU tests on every device of the build on "{device}"')
-        failure: BuildFailed | None = None
+        failure: BuildError | None = None
         try:
             self.context.process.run(command, env=env, stream=True)
-        except BuildFailed as error:
+        except BuildError as error:
             failure = error
         finally:
             # The folder exists only once the tests wrote into it, so an app that crashed before has nothing to copy back.
@@ -77,6 +77,6 @@ class AppleDeviceGpuTests:
         problem = GpuTestResults.problem(results)
         GpuTestResults.show_images(output, self.context.terminal)
         if problem:
-            raise BuildFailed(problem)
+            raise BuildError(problem)
         self.context.terminal.success(f'The GPU tests passed on "{device}".')
         return {"tree": str(tree.folder), "target": platform, "device": device, "graphicsApi": api, "output": str(output)}

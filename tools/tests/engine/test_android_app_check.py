@@ -1,6 +1,6 @@
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.engine import android_app_check
 from haylen.engine.android_app_check import AndroidAppCheck
@@ -43,13 +43,13 @@ class AndroidAppCheckTest:
 
     def test_a_crash_of_java_an_error_of_the_engine_and_an_ended_process_fail_the_start(self, tmp_path, monkeypatch):
         crash = ["E/AndroidRuntime: FATAL EXCEPTION: main", "E/AndroidRuntime: java.lang.UnsatisfiedLinkError: No implementation found for void dev.haylen.HaylenActivity.nativeTelevision(boolean)"]
-        with pytest.raises(BuildFailed, match="logged an error while it started: FATAL EXCEPTION: main") as failed:
+        with pytest.raises(BuildError, match="logged an error while it started: FATAL EXCEPTION: main") as failed:
             AndroidAppCheckTest.follow(tmp_path / "crash", monkeypatch, [crash])
         assert "nativeTelevision" in failed.value.details
 
-        with pytest.raises(BuildFailed, match=r"logged an error while it started: \[error\] The app stopped with an error"):
+        with pytest.raises(BuildError, match=r"logged an error while it started: \[error\] The app stopped with an error"):
             AndroidAppCheckTest.follow(tmp_path / "error", monkeypatch, [[AndroidAppCheckTest.DRAWS, "E/haylen  : [error] The app stopped with an error."]])
-        with pytest.raises(BuildFailed, match="stopped while it started"):
+        with pytest.raises(BuildError, match="stopped while it started"):
             AndroidAppCheckTest.follow(tmp_path / "ended", monkeypatch, [[AndroidAppCheckTest.DRAWS]], alive=False)
-        with pytest.raises(BuildFailed, match="did not log the graphics API it draws through within 180 seconds"):
+        with pytest.raises(BuildError, match="did not log the graphics API it draws through within 180 seconds"):
             AndroidAppCheckTest.follow(tmp_path / "silent", monkeypatch, [[AndroidAppCheckTest.STARTS]])

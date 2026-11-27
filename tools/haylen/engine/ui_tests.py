@@ -12,9 +12,9 @@ from haylen.cli.report_printer import ReportPrinter
 from haylen.core.app_manifest import AppManifest
 from haylen.core.app_pipeline import AppPipeline
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.product_request import ProductRequest
@@ -118,11 +118,11 @@ class UiTests:
         """The folder of the app and the folder of its UI tests for a runner, `apple`, `android` or `windows`, which must hold at least one test in the language of the runner."""
         folder = Path(app).expanduser().resolve()
         if not AppManifest.is_app(folder):
-            raise InvalidManifest(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of an app with UI tests.')
+            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of an app with UI tests.')
         language, pattern = UiTests.RUNNERS[runner]
         tests = folder / UiTests.FOLDER / runner
         if not any(tests.glob(pattern)):
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The app `{Repository.shown(folder)}` has no UI tests for "{runner}". Write them in {language} in `{Repository.shown(tests)}`, as the guide of testing describes for "haylen test --ui".'
             )
         return folder, tests
@@ -132,15 +132,15 @@ class UiTests:
         """The development team that signed an app, from what "codesign --display --verbose=2" writes about it."""
         match = UiTests.TEAM.search(description)
         if match is None or match[1] == "not":
-            raise BuildFailed("The app of the device carries no signature of a development team, so its UI test runner cannot be signed for it.")
+            raise BuildError("The app of the device carries no signature of a development team, so its UI test runner cannot be signed for it.")
         return match[1]
 
     def run(self, app: str, platform: str, configuration: str, device: str | None, farm: Sequence[str] = (), classes: Sequence[str] = ()) -> dict[str, object]:
         """Runs the UI tests on the simulator, device or emulator of the platform, or with `farm` on the devices of Device Farm that it names, the classes that `classes` names alone or every class."""
         if farm and platform not in DeviceFarmUiTests.TYPES:
-            raise UnsupportedTarget('Device Farm runs the UI tests of "android" and "ios". Pick one with "--target".')
+            raise UnsupportedTargetError('Device Farm runs the UI tests of "android" and "ios". Pick one with "--target".')
         if farm and classes:
-            raise UnsupportedTarget('Device Farm runs every class of the UI tests, so "--device-farm" takes no "--ui-test".')
+            raise UnsupportedTargetError('Device Farm runs every class of the UI tests, so "--device-farm" takes no "--ui-test".')
         if platform == "android":
             folder, tests = UiTests.tests(app, "android")
             android = AndroidUiTests(self.context, self.pipeline)
@@ -150,9 +150,9 @@ class UiTests:
             return WindowsUiTests(self.context, self.pipeline).run(folder, tests, configuration, device, classes)
         if platform not in UiTests.PLATFORMS and platform not in UiTests.DEVICES and platform not in UiTests.MACS:
             names = ", ".join(f'"{name}"' for name in (*UiTests.PLATFORMS, *UiTests.DEVICES, *UiTests.MACS, "android", "windows"))
-            raise UnsupportedTarget(f'The UI tests run on {names}. Pick one with "--target".')
+            raise UnsupportedTargetError(f'The UI tests run on {names}. Pick one with "--target".')
         if Host.system() != "macos":
-            raise UnsupportedTarget(f'The UI tests of Apple platforms run with Xcode, which needs macOS, and this machine runs "{Host.system()}".')
+            raise UnsupportedTargetError(f'The UI tests of Apple platforms run with Xcode, which needs macOS, and this machine runs "{Host.system()}".')
         folder, tests = UiTests.tests(app, "apple")
 
         # A Mac runs the app that the run built, so the app builds for the processor of this Mac alone.
@@ -195,7 +195,7 @@ class UiTests:
         try:
             with simulators.use(simulator, family, results.folder):
                 self.run_tests_on_simulator(product, info, simulator, scheme, runner, results, classes)
-        except BuildFailed as error:
+        except BuildError as error:
             results.keep(error, self.context.terminal)
             raise
         results.discard()
@@ -223,7 +223,7 @@ class UiTests:
             for identifier in (info["CFBundleIdentifier"], UiTests.RUNNER):
                 subprocess.run(["xcrun", "simctl", "uninstall", udid, identifier], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         if errors:
-            raise BuildFailed(f"The UI tests passed, but the engine logged {len(errors)} errors meanwhile, the first being: {errors[0]}")
+            raise BuildError(f"The UI tests passed, but the engine logged {len(errors)} errors meanwhile, the first being: {errors[0]}")
 
     def answer_on_simulator(self, results: UiTestResults, udid: str, identifier: str, line: str) -> None:
         """Keeps the test that a line of the run ends as failed, and samples the app when a line reports a failure as it happens."""
@@ -279,7 +279,7 @@ class UiTests:
     def run_on_mac(self, product: BuildProduct, platform: str, device: str | None, runner: Path, output: Path, classes: Sequence[str]) -> str:
         """Runs the tests on this Mac. The runner launches the app from the bundle that the run built and ends it after each test, so nothing installs or stays. Its clicks and keys reach the app in front, so the Mac runs nothing else meanwhile, such as on a runner of continuous integration, and the run holds the keys and selects the input sources that a test asks for through `MacKeyboard`, and gives the Mac back its input sources as the run ends. The runner of the Mac runs in a sandbox that writes nowhere outside its container, so its screenshots are attachments of the result bundle of the run, which the run exports into the folder of the screenshots, also when the tests failed."""
         if device is not None:
-            raise UnsupportedTarget(f'The UI tests of "{platform}" run on this Mac, so they take no "--device".')
+            raise UnsupportedTargetError(f'The UI tests of "{platform}" run on this Mac, so they take no "--device".')
         project = (runner / "HaylenUITests.xcodeproj", UiTests.MAC_SCHEME, UiTests.mac_destination(), runner / "derived")
         self.context.terminal.step("Building the UI test runner of the Mac")
         self.context.process.run(UiTests.command("build-for-testing", *project))
@@ -293,7 +293,7 @@ class UiTests:
             UiTestRun(self.context.terminal, answer=answer).run(UiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
         except BaseException as error:
             self.clean_up_failed_mac_run(keyboard, results.bundle, attachments, output)
-            if isinstance(error, BuildFailed):
+            if isinstance(error, BuildError):
                 results.keep(error, self.context.terminal)
             raise
         keyboard.restore()
@@ -305,13 +305,13 @@ class UiTests:
         """Gives the Mac back its input sources and exports the screenshots of a run that failed or stopped, the screenshots only when the runner wrote a result bundle. What fails here only warns, so the failure of the run stays its error, and the screenshots stay in the result bundle."""
         try:
             keyboard.restore()
-        except BuildFailed as error:
+        except BuildError as error:
             self.context.terminal.warning(str(error))
         if not results.exists():
             return
         try:
             self.export_screenshots(results, attachments, output)
-        except BuildFailed as error:
+        except BuildError as error:
             self.context.terminal.warning(f"The screenshots of the UI tests stay in `{Repository.shown(results)}`, since they could not be exported: {error}")
 
     def export_screenshots(self, results: Path, attachments: Path, output: Path) -> None:
@@ -348,7 +348,7 @@ class UiTests:
         results = UiTestResults(runner, platform, target.name, classes, datetime.datetime.now())
         try:
             UiTestRun(self.context.terminal, answer=results.record).run(UiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
-        except BuildFailed as error:
+        except BuildError as error:
             results.keep(error, self.context.terminal)
             raise
         finally:

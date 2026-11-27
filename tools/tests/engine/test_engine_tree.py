@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.engine.engine_tree import EngineTree
@@ -52,10 +52,10 @@ class EngineTreeTest:
 
         # A configure that fails leaves the cache of CMake without the record of a configured tree, so the next command configures again instead of building.
         def fail(command, **_):
-            raise BuildFailed("The configure failed.")
+            raise BuildError("The configure failed.")
 
         monkeypatch.setattr(recorded.context.process, "run", fail)
-        with pytest.raises(BuildFailed):
+        with pytest.raises(BuildError):
             tree.configure(["cmake", "-B", tree.folder])
         assert not tree.is_current()
 

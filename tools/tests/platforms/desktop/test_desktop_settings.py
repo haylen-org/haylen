@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_project import DesktopProject
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
@@ -51,7 +51,7 @@ class DesktopSettingsTest:
         conflicting = fixture.app({"platforms": {"windows": {"executionLevel": "asInvoker", "files": {"resources/app.manifest": "windows/app.manifest"}}}}, "conflicting")
         (conflicting / "windows").mkdir()
         (conflicting / "windows" / "app.manifest").write_text(template.replace('level="asInvoker"', 'level="highestAvailable"'), encoding="utf-8")
-        with pytest.raises(InvalidManifest, match=re.escape('asks for the level "highestAvailable", while "platforms.windows.executionLevel" of')):
+        with pytest.raises(InvalidManifestError, match=re.escape('asks for the level "highestAvailable", while "platforms.windows.executionLevel" of')):
             DesktopSettingsTest.project(fixture, conflicting, "windows")
 
     def test_a_linux_app_takes_its_executable_and_no_oldest_system_version(self, fixture):
@@ -59,5 +59,5 @@ class DesktopSettingsTest:
         assert "Exec=sky-tool" in (project / "resources" / "app.desktop").read_text(encoding="utf-8").splitlines()
 
         app = fixture.app({"platforms": {"linux": {"minimumSystemVersion": "2.31"}}}, "versioned")
-        with pytest.raises(InvalidManifest, match=re.escape('so "platforms.linux.minimumSystemVersion" of')):
+        with pytest.raises(InvalidManifestError, match=re.escape('so "platforms.linux.minimumSystemVersion" of')):
             fixture.resolve(app, "linux")

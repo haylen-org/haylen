@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -24,7 +24,7 @@ class GccCheck:
 
     def run(self, configuration: str) -> dict[str, object]:
         if Host.system() != "linux":
-            raise UnsupportedTarget(f'The option "--compiler gcc" checks the engine with the GCC of a Linux machine, and this machine runs "{Host.system()}". Run it on a Linux machine.')
+            raise UnsupportedTargetError(f'The option "--compiler gcc" checks the engine with the GCC of a Linux machine, and this machine runs "{Host.system()}". Run it on a Linux machine.')
 
         tree = EngineTree(self.context, EngineTree.host_name(configuration, suffix=GccCheck.SUFFIX))
         # The objects keep the file and line of each instruction alone, as the Debug trees of continuous integration do.

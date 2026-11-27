@@ -3,7 +3,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.repository import Repository
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.java_class_file import JavaClassFile
@@ -47,7 +47,7 @@ class AndroidNativeMethods:
         for library in AndroidPlatform.LIBRARIES:
             archive = maven / "dev" / "haylen" / library / version / f"{library}-{version}.aar"
             if not archive.is_file():
-                raise IncompatibleSdk(f'The engine SDK lacks the Android library `{Repository.shown(archive)}`. Build the SDK again with "haylen sdk build --target android".')
+                raise IncompatibleSdkError(f'The engine SDK lacks the Android library `{Repository.shown(archive)}`. Build the SDK again with "haylen sdk build --target android".')
             natives += AndroidNativeMethods.of_library(archive)
         return AndroidNativeMethods(tuple(natives))
 

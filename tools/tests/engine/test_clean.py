@@ -4,7 +4,7 @@ import pytest
 
 from haylen.cli.application import Application
 from haylen.cli.command_session import CommandSession
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from tests.support.recorded_commands import RecordedCommands
@@ -39,7 +39,7 @@ class CleanTest:
         locked.chmod(0o500)
         try:
             monkeypatch.setattr(Repository, "BUILD", tmp_path / "build")
-            with pytest.raises(BuildFailed, match="could not be removed"):
+            with pytest.raises(BuildError, match="could not be removed"):
                 CleanTest.clean(tmp_path)
         finally:
             locked.chmod(0o700)

@@ -7,8 +7,8 @@ from haylen.cli.report_printer import ReportPrinter
 from haylen.core.app_manifest import AppManifest
 from haylen.core.app_pipeline import AppPipeline
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -44,7 +44,7 @@ class AndroidAppCheck:
     def run(self, app: str, configuration: str, requested: str | None) -> dict[str, object]:
         folder = Path(app).expanduser().resolve()
         if not AppManifest.is_app(folder):
-            raise InvalidManifest(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of the app that the check starts.')
+            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of the app that the check starts.')
         device = AndroidTestDevice(self.context, self.sdk, requested)
         request = ProductRequest(folder, AndroidAppCheck.TARGET, Configuration.parse(configuration), Configuration.RELEASE, (device.abi(),))
         product = self.pipeline.build(self.pipeline.prepare(self.pipeline.resolve(request, build_sdk=True)))
@@ -75,9 +75,9 @@ class AndroidAppCheck:
             entries = [entry.groups() for entry in map(AndroidAppCheck.LINE.fullmatch, lines) if entry is not None]
             failure = next((message for level, tag, message in entries if level in AndroidAppCheck.FAILURES.get(tag, ())), None)
             if failure is not None:
-                raise BuildFailed(f'The app "{package}" logged an error while it started: {failure} The last lines of its log follow.', details=details)
+                raise BuildError(f'The app "{package}" logged an error while it started: {failure} The last lines of its log follow.', details=details)
             if not self.launcher.pid(serial, package):
-                raise BuildFailed(f'The app "{package}" stopped while it started. The last lines of its log follow.', details=details)
+                raise BuildError(f'The app "{package}" stopped while it started. The last lines of its log follow.', details=details)
 
             drawn = next((found[1] for _, tag, message in entries if tag == AndroidLauncher.LOG_TAG and (found := AndroidAppCheck.DRAWS_THROUGH.search(message))), None)
             now = time.monotonic()
@@ -86,7 +86,7 @@ class AndroidAppCheck:
             if settled is not None and now >= settled:
                 return drawn
             if settled is None and now > deadline:
-                raise BuildFailed(
+                raise BuildError(
                     f'The app "{package}" did not log the graphics API it draws through within {AndroidAppCheck.START_SECONDS} seconds. The last lines of its log follow.', details=details
                 )
             time.sleep(AndroidAppCheck.POLL_SECONDS)

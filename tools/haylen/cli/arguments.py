@@ -4,8 +4,8 @@ from pathlib import Path
 from haylen.cli.command_session import CommandSession
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.invalid_option import InvalidOption
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
 
@@ -56,7 +56,7 @@ class Arguments:
     def app_folder(arguments: argparse.Namespace) -> Path:
         folder = Path(arguments.app).expanduser().resolve()
         if not AppManifest.is_app(folder):
-            raise InvalidManifest(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of an app, or create one with "haylen new <folder>".')
+            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of an app, or create one with "haylen new <folder>".')
         return folder
 
     @staticmethod
@@ -69,8 +69,8 @@ class Arguments:
         previous = None
         if previous_release is not None:
             if configuration is not Configuration.RELEASE:
-                raise InvalidOption('The option "--previous-release" names the release that a Release build follows, so it takes "--config Release".')
+                raise InvalidOptionError('The option "--previous-release" names the release that a Release build follows, so it takes "--config Release".')
             previous = Path(previous_release).expanduser().resolve()
             if not previous.is_dir():
-                raise InvalidOption(f'The option "--previous-release" names `{previous}`, which is no folder. Name the folder of the protected release that shipped last.')
+                raise InvalidOptionError(f'The option "--previous-release" names `{previous}`, which is no folder. Name the folder of the protected release that shipped last.')
         return ProductRequest(folder, target, configuration, Configuration(arguments.engine_config), architectures, previous)

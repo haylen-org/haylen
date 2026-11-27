@@ -2,7 +2,7 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 
 
 class AndroidTemplate:
@@ -25,7 +25,7 @@ class AndroidTemplate:
         text = path.read_text(encoding="utf-8")
         unknown = sorted(set(AndroidTemplate.TOKEN.findall(text)) - set(tokens))
         if unknown:
-            raise BuildFailed(f'The template file `{path}` holds the token "{unknown[0]}", which the Android backend does not give. Install a tooling whose template and backend match.')
+            raise BuildError(f'The template file `{path}` holds the token "{unknown[0]}", which the Android backend does not give. Install a tooling whose template and backend match.')
         lines = []
         for line in text.splitlines(keepends=True):
             alone = AndroidTemplate.TOKEN.fullmatch(line.strip())

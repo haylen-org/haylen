@@ -1,7 +1,7 @@
 import json
 from collections.abc import Mapping, Sequence
 
-from haylen.core.errors.invalid_contribution import InvalidContribution
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.frozen import Frozen
 from haylen.core.schema_validator import SchemaValidator
 from haylen.platforms.contribution_type import ContributionType
@@ -52,7 +52,7 @@ class ContributionMerger:
 
         if conflicts:
             lines = "\n".join(f"  {conflict}" for conflict in conflicts)
-            raise InvalidContribution(f"The contributions of the app and its plugins conflict:\n{lines}")
+            raise InvalidContributionError(f"The contributions of the app and its plugins conflict:\n{lines}")
         return tuple(merged.values())
 
     @staticmethod

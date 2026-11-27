@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from haylen.core.errors.invalid_option import InvalidOption
-from haylen.core.errors.missing_keys import MissingKeys
+from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.errors.missing_keys_error import MissingKeysError
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
 from haylen.platforms.android.java_properties import JavaProperties
 from haylen.platforms.signing_request import SigningRequest
@@ -42,14 +42,14 @@ class AndroidSigningKeyTest:
         assert given.environment() == {**variables, "HAYLEN_RELEASE_STORE_FILE": str(app / "keys" / "ci.jks")}
 
     def test_a_release_without_a_key_stops_with_the_ways_to_give_one(self, tmp_path):
-        with pytest.raises(MissingKeys, match=re.escape('needs the upload key of the app. Create it with "haylen app sign --target android --kind release"')):
+        with pytest.raises(MissingKeysError, match=re.escape('needs the upload key of the app. Create it with "haylen app sign --target android --kind release"')):
             AndroidSigningKey.release(tmp_path / "app", {"GRADLE_USER_HOME": str(tmp_path / "empty")})
 
     def test_a_short_password_or_an_existing_key_stops_before_anything_changes(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({})
 
-        with pytest.raises(InvalidOption, match="at least 6 characters"):
+        with pytest.raises(InvalidOptionError, match="at least 6 characters"):
             fixture.backend.sign(SigningRequest(app, "release", {"password": "short"}))
         assert not (app / "platform").exists()
 
@@ -57,10 +57,10 @@ class AndroidSigningKeyTest:
         keystore.parent.mkdir(parents=True)
         keystore.write_bytes(b"key")
         for force in ({}, {"force": "false"}):
-            with pytest.raises(InvalidOption, match=r'already has a release key.*"--option force=true"'):
+            with pytest.raises(InvalidOptionError, match=r'already has a release key.*"--option force=true"'):
                 fixture.backend.sign(SigningRequest(app, "release", force))
-        with pytest.raises(InvalidOption, match=re.escape('The option "force" is "true" or "false", not "yes".')):
+        with pytest.raises(InvalidOptionError, match=re.escape('The option "force" is "true" or "false", not "yes".')):
             fixture.backend.sign(SigningRequest(app, "release", {"force": "yes"}))
         assert keystore.read_bytes() == b"key"
-        with pytest.raises(InvalidOption, match='signs with a "release" or a "debug" key'):
+        with pytest.raises(InvalidOptionError, match='signs with a "release" or a "debug" key'):
             fixture.backend.sign(SigningRequest(app, "store", {}))

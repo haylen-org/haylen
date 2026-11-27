@@ -13,11 +13,11 @@ from haylen.cli.commands.doctor import DoctorCommand
 from haylen.content.content_tool import ContentTool
 from haylen.core.app_pipeline import AppPipeline
 from haylen.core.configuration import Configuration
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.invalid_option import InvalidOption
-from haylen.core.errors.missing_capability import MissingCapability
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.errors.missing_capability_error import MissingCapabilityError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
@@ -93,7 +93,7 @@ class CommandsTest:
         fixture.sdk()
         app = fixture.app({})
         session = CommandsTest.session(fixture, monkeypatch)
-        with pytest.raises(MissingCapability, match=re.escape(f'The backend "fake" of "fake" does not {capability} apps.')):
+        with pytest.raises(MissingCapabilityError, match=re.escape(f'The backend "fake" of "fake" does not {capability} apps.')):
             CommandsTest.run(session, [*words[:2], str(app), *words[2:]])
 
     def test_the_release_that_a_build_follows_needs_the_release_configuration(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -105,7 +105,7 @@ class CommandsTest:
         parser, _ = Application.parser()
 
         debug = parser.parse_args(["app", "build", str(app), "--target", "fake", "--previous-release", str(shipped)])
-        with pytest.raises(InvalidOption, match=re.escape('takes "--config Release"')):
+        with pytest.raises(InvalidOptionError, match=re.escape('takes "--config Release"')):
             Arguments.request(debug, session, debug.previous_release)
 
         release = parser.parse_args(["app", "build", str(app), "--target", "fake", "--config", "Release", "--previous-release", str(shipped)])
@@ -267,7 +267,7 @@ class CommandsTest:
         session = CommandSession(fixture.context, False)
         session.registry = BackendRegistry(fixture.context, [("FakeBackend", lambda: FakeBackend)], [("BuildingPort", lambda: BuildingPort)])
         request = ProductRequest(fixture.app({}), "fake", Configuration.DEBUG, Configuration.RELEASE, ("arm64",))
-        with pytest.raises(IncompatibleSdk, match="other engine sources"):
+        with pytest.raises(IncompatibleSdkError, match="other engine sources"):
             session.pipeline.resolve(request, build_sdk=False)
 
         resolved = session.pipeline.resolve(request, build_sdk=True)
@@ -279,7 +279,7 @@ class CommandsTest:
         # A project that fails to resolve, such as one whose plugin does not support the target, fails before any SDK builds.
         broken = fixture.app({"plugins": {"kit": {}}}, name="broken")
         fixture.plugin(broken, "kit", {"implementations": {"elsewhere": "lua"}})
-        with pytest.raises(UnsupportedTarget, match='The plugin "kit" does not support "fake"'):
+        with pytest.raises(UnsupportedTargetError, match='The plugin "kit" does not support "fake"'):
             session.pipeline.resolve(ProductRequest(broken, "fake", Configuration.DEBUG, Configuration.RELEASE, ("x86_64",)), build_sdk=True)
         assert len(requests) == 1
 
@@ -319,7 +319,7 @@ class CommandsTest:
         session = CommandsTest.building_session(fixture, requests)
         request = ProductRequest(fixture.app({}), "fake", Configuration.DEBUG, Configuration.RELEASE, ("arm64",))
 
-        with pytest.raises(IncompatibleSdk, match=re.escape('No installed SDK holds the engine for "fake" on "arm64". Build it with "haylen sdk build --target fake --config Release".')):
+        with pytest.raises(IncompatibleSdkError, match=re.escape('No installed SDK holds the engine for "fake" on "arm64". Build it with "haylen sdk build --target fake --config Release".')):
             session.pipeline.resolve(request, build_sdk=False)
         session.pipeline.resolve(request, build_sdk=True)
 
@@ -334,7 +334,7 @@ class CommandsTest:
         assert PreparationState.read(folders) is None
 
         (tmp_path / PluginLock.FILE).write_text(json.dumps({"plugins": []}), encoding="utf-8")
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             PluginLock.load(tmp_path)
         assert raised.value.message.endswith('is damaged or an older version of Haylen wrote it. Write it again with "haylen plugin update".')
         assert "{" not in raised.value.message
@@ -412,7 +412,7 @@ class CommandsTest:
         debug = fixture.sdk(configuration="Debug")
         session = CommandsTest.session(fixture, monkeypatch)
         session.registry = BackendRegistry(fixture.context, [("FakeBackend", lambda: FakeBackend)], [("FakePort", lambda: FakePort)])
-        with pytest.raises(IncompatibleSdk, match="do not join"):
+        with pytest.raises(IncompatibleSdkError, match="do not join"):
             CommandsTest.run(session, ["sdk", "join", str(release.folder), str(debug.folder)])
-        with pytest.raises(MissingCapability, match='The engine port "fake" does not join SDKs'):
+        with pytest.raises(MissingCapabilityError, match='The engine port "fake" does not join SDKs'):
             CommandsTest.run(session, ["sdk", "join", str(release.folder), str(fixture.sdk(architectures=("arm64",)).folder)])

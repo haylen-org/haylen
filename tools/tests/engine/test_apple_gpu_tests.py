@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.engine.apple_device_gpu_tests import AppleDeviceGpuTests
 from haylen.engine.apple_gpu_tests import AppleGpuTests
@@ -56,7 +56,7 @@ class AppleGpuTestsTest:
             assert f"-DCMAKE_SYSTEM_NAME={system}" in command
             assert f"-DCMAKE_OSX_SYSROOT={sdk}" in command
             assert "-DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM=TEAM123456" in command
-        with pytest.raises(MissingToolchain, match="HAYLEN_APPLE_TEAM"):
+        with pytest.raises(MissingToolchainError, match="HAYLEN_APPLE_TEAM"):
             AppleDeviceGpuTests(RecordedCommands(tmp_path).context).configure_command(tree, "ios", "Debug")
 
     def test_a_device_launches_the_app_and_hands_it_the_variables_of_the_tests_alone(self):
@@ -69,7 +69,7 @@ class AppleGpuTestsTest:
     def test_a_device_needs_its_name(self, tmp_path):
         if Host.system() != "macos":
             pytest.skip("The GPU tests of Apple devices build on macOS.")
-        with pytest.raises(UnsupportedTarget, match="Name the device"):
+        with pytest.raises(UnsupportedTargetError, match="Name the device"):
             AppleDeviceGpuTests(RecordedCommands(tmp_path).context).run("ios", "Debug", None, None)
 
     def test_the_results_of_a_device_say_whether_the_tests_failed_or_never_finished(self, tmp_path):

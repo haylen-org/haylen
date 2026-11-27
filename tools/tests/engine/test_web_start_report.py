@@ -1,6 +1,6 @@
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.engine.web_start_report import WebStartReport
 
 
@@ -47,13 +47,13 @@ class WebStartReportTest:
 
     @staticmethod
     def failure(report: dict) -> str:
-        with pytest.raises(BuildFailed) as failed:
+        with pytest.raises(BuildError) as failed:
             WebStartReport.check(report, "webGpu", WebStartReportTest.PAGE)
         return failed.value.message
 
     @staticmethod
     def loading_failure(report: dict, config: dict = CONFIG) -> str:
-        with pytest.raises(BuildFailed) as failed:
+        with pytest.raises(BuildError) as failed:
             WebStartReport.check_loading(report, config, WebStartReportTest.PAGE)
         return failed.value.message
 
@@ -66,7 +66,7 @@ class WebStartReportTest:
     def test_the_error_screen_of_the_app_fails_the_check_with_its_report_in_the_details(self):
         screen = '[2026-11-16 10:00:00.000] [error] The app stopped with an error\n\nThe chunk "87eb" is not on the device yet, so its file must be downloaded before it is read.'
         report = WebStartReportTest.report(firstFrame=False, log=[*WebStartReportTest.report()["log"], {"level": "error", "text": screen}])
-        with pytest.raises(BuildFailed, match="showed the error screen of the app") as failed:
+        with pytest.raises(BuildError, match="showed the error screen of the app") as failed:
             WebStartReport.check(report, "webGpu", WebStartReportTest.PAGE)
         assert "is not on the device yet" in failed.value.details
 
@@ -124,7 +124,7 @@ class WebStartReportTest:
 
     @staticmethod
     def splash_failure(report: dict) -> str:
-        with pytest.raises(BuildFailed) as failed:
+        with pytest.raises(BuildError) as failed:
             WebStartReport.check_splash(report, WebStartReportTest.PAGE)
         return failed.value.message
 

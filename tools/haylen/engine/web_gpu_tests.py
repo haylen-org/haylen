@@ -1,7 +1,7 @@
 import json
 from urllib.parse import urlencode
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
@@ -46,8 +46,8 @@ class WebGpuTests:
         failures = report["failures"]
         status = report["status"]
         if failures:
-            raise BuildFailed(f'The page of the GPU tests of the web stopped with "{failures[0]}", and its output above shows where.')
+            raise BuildError(f'The page of the GPU tests of the web stopped with "{failures[0]}", and its output above shows where.')
         if status is None:
-            raise BuildFailed(f"The GPU tests of the web did not finish within {WebGpuTests.SECONDS} seconds, and their output above shows the last test that ran.")
+            raise BuildError(f"The GPU tests of the web did not finish within {WebGpuTests.SECONDS} seconds, and their output above shows the last test that ran.")
         if status != 0:
-            raise BuildFailed(f"The GPU tests of the web failed with the status {status}, and their output above shows which tests failed.")
+            raise BuildError(f"The GPU tests of the web failed with the status {status}, and their output above shows which tests failed.")

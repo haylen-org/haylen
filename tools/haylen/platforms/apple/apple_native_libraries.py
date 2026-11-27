@@ -2,7 +2,7 @@ import plistlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
@@ -61,7 +61,7 @@ class AppleNativeLibraries:
         library_path = XcFramework.library(path, self.target.xcframework_platform, self.target.xcframework_variant)
         if library_path is not None:
             return library_path
-        raise UnsupportedTarget(
+        raise UnsupportedTargetError(
             f'The xcframework `{Repository.shown(path)}` of the native library "{library.name}" has no slice for "{self.target.name}". Add that slice to it, or leave "{self.target.platform}" out of the platforms of the library.'
         )
 

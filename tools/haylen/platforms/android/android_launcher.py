@@ -3,8 +3,8 @@ import subprocess
 import threading
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.app_run import AppRun
 from haylen.development.development_reach import DevelopmentReach
@@ -72,7 +72,9 @@ class AndroidLauncher:
         abis = [project.target.abi for project in resolved.projects]
         if abi not in abis:
             built = ", ".join(f'"{name}"' for name in abis)
-            raise UnsupportedTarget(f'The device "{serial}" runs "{abi}", and the app was built for {built}. Build it for the device with "--architecture {abi}", or with every ABI of the target.')
+            raise UnsupportedTargetError(
+                f'The device "{serial}" runs "{abi}", and the app was built for {built}. Build it for the device with "--architecture {abi}", or with every ABI of the target.'
+            )
         name = self.bridge.name(serial)
         package = resolved.app.identifier
         shipped = product.prepared.project / AndroidNativeBuild.PACKAGE
@@ -86,7 +88,7 @@ class AndroidLauncher:
                 self.start(serial, package, run.address)
                 pid = self.pid(serial, package)
                 if not pid:
-                    raise BuildFailed(f'The app "{package}" stopped as soon as it started. Its log stays on the device, which "adb -s {serial} logcat" shows.')
+                    raise BuildError(f'The app "{package}" stopped as soon as it started. Its log stays on the device, which "adb -s {serial} logcat" shows.')
                 run.show(f'{name} ("{serial}")', lambda: self.stop(run, serial, package))
                 threading.Thread(target=self.watch, args=(run, serial, package, pid), daemon=True).start()
                 filters = [f"{AndroidLauncher.LOG_TAG}:V", *(f"{plugin.id}:V" for plugin in resolved.plugins), f"{AndroidLauncher.CRASH_TAG}:E", "*:S"]

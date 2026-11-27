@@ -1,5 +1,5 @@
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.platforms.apple.apple_target import AppleTarget
 
 
@@ -32,7 +32,7 @@ class IosDevices:
     def check(app: AppManifest, target: AppleTarget) -> None:
         """Fails for a target that the devices of the app contradict, which is the Mac Catalyst app of an app without iPads."""
         if target.name == "catalyst" and IosDevices.IPAD not in IosDevices.of(app):
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 f'The Mac Catalyst app is the iPad app on a Mac, and "platforms.ios.devices" of `{app.origin}` names iPhones alone. Add "ipad" to it to build the app for Mac Catalyst.',
                 origin=app.origin,
             )

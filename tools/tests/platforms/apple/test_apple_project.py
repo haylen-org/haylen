@@ -3,9 +3,9 @@ import re
 import pytest
 
 from haylen.core.app_manifest import AppManifest
-from haylen.core.errors.invalid_contribution import InvalidContribution
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.generated_tree import GeneratedTree
@@ -97,7 +97,7 @@ class AppleProjectTest:
         for name, version in (("first", "2.1.0"), ("second", "2.2.0")):
             package = {"type": "swiftPackage", "platforms": ["ios"], "name": "Lens", "url": "https://example.com/lens.git", "exactVersion": version, "products": ["Lens"]}
             apple.plugin(app, name, {"implementations": {"ios": "native"}, "contributions": [package]})
-        with pytest.raises(InvalidContribution, match=r'"first" .* and "second"'):
+        with pytest.raises(InvalidContributionError, match=r'"first" .* and "second"'):
             apple.resolve(app)
 
     def test_a_build_script_runs_on_every_build_only_when_its_plugin_says_so(self, apple):
@@ -116,7 +116,7 @@ class AppleProjectTest:
         app = apple.app({"plugins": {"upload": {}}})
         upload = {"type": "buildScript", "platforms": ["ios"], "name": "Upload", "script": "echo upload", "basedOnDependencyAnalysis": "no"}
         apple.plugin(app, "upload", {"implementations": {"ios": "native"}, "contributions": [upload]})
-        with pytest.raises(UnsupportedTarget) as raised:
+        with pytest.raises(UnsupportedTargetError) as raised:
             apple.resolve(app)
         assert 'has a problem: The key "basedOnDependencyAnalysis" must be true or false.' in raised.value.message
 
@@ -132,12 +132,12 @@ class AppleProjectTest:
 
     def test_files_name_only_paths_of_the_template(self, apple):
         app = apple.app({"platforms": {"apple": {"files": {"project.yml": "haylen.json"}}}})
-        with pytest.raises(InvalidManifest, match=re.escape('"platforms.apple.files.project.yml"')):
+        with pytest.raises(InvalidManifestError, match=re.escape('"platforms.apple.files.project.yml"')):
             apple.prepare(app)
 
     def test_the_oldest_system_version_goes_in_the_section_of_a_platform(self, apple):
         app = apple.app({"platforms": {"apple": {"minimumSystemVersion": "17.0"}}})
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             apple.resolve(app)
         assert (
             'The section "platforms.apple" is named after no platform, so it takes no "minimumSystemVersion", which belongs to one platform. The sections "platforms.catalyst", "platforms.ios", "platforms.macos", "platforms.tvos" and "platforms.visionos" take it.'
@@ -160,7 +160,7 @@ class AppleProjectTest:
         settings = {"SWIFT_VERSION": "5.0", "ARCHS": "x86_64", "IPHONEOS_DEPLOYMENT_TARGET": "12.0", "PRODUCT_BUNDLE_IDENTIFIER": "com.other", "STRIP_STYLE": "debugging"}
         # The devices of iOS build arm64 alone, so the architectures of the target never follow the machine that runs the test.
         app = apple.app({"platforms": {"apple": {"team": "ABCDE12345", "buildSettings": settings}, "ios": {"minimumSystemVersion": "17.0"}}})
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             apple.prepare(app, "ios")
         message = raised.value.message
         origin = apple.resolve(app).app.origin
@@ -194,7 +194,7 @@ class AppleProjectTest:
         settings = AppleFixture.spec(apple.prepare(app, "ios"))["targets"]["App"]["settings"]["base"]
         assert settings["DEVELOPMENT_TEAM"] == "ABCDE12345"
         unsigned = apple.app({}, "unsigned")
-        with pytest.raises(InvalidManifest, match=re.escape('"platforms.apple.team"')):
+        with pytest.raises(InvalidManifestError, match=re.escape('"platforms.apple.team"')):
             apple.prepare(unsigned, "ios")
 
     def test_only_an_app_for_a_device_needs_an_identifier_of_the_developer(self, apple):
@@ -204,7 +204,7 @@ class AppleProjectTest:
             prepared = apple.prepare(app, target)
             assert f"HAYLEN_BUNDLE_IDENTIFIER = {generated}" in (prepared.folders.project / AppleProject.CONFIG).read_text(encoding="utf-8"), target
         for target in ("ios", "tvos", "visionos"):
-            with pytest.raises(InvalidManifest, match=re.escape(f'Signing an app for a device of "{target}" needs an identifier that Apple registers for your team, and')):
+            with pytest.raises(InvalidManifestError, match=re.escape(f'Signing an app for a device of "{target}" needs an identifier that Apple registers for your team, and')):
                 apple.prepare(app, target)
 
     def test_simulators_and_this_mac_sign_ad_hoc(self, apple):

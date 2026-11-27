@@ -5,8 +5,8 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.toolchains.simulator_diagnostics import SimulatorDiagnostics
@@ -41,21 +41,21 @@ class AppleSimulators:
         if requested:
             matches = [device for device in candidates if requested in (device["udid"], device["name"])]
             if not matches:
-                raise UnsupportedTarget(f'No available {family} simulator has the name or identifier "{requested}". {UnsupportedTarget.DEVICES_HINT}')
+                raise UnsupportedTargetError(f'No available {family} simulator has the name or identifier "{requested}". {UnsupportedTargetError.DEVICES_HINT}')
             if family == "iOS" and ipads_only and AppleSimulators.device_kind(matches[0]) != IosDevices.IPAD:
-                raise UnsupportedTarget(
-                    f'The app runs on iPads alone, as "platforms.ios.devices" of its `haylen.json` says, so it does not install on the iPhone simulator "{matches[0]["name"]}". Name an iPad simulator with "--device". {UnsupportedTarget.DEVICES_HINT}'
+                raise UnsupportedTargetError(
+                    f'The app runs on iPads alone, as "platforms.ios.devices" of its `haylen.json` says, so it does not install on the iPhone simulator "{matches[0]["name"]}". Name an iPad simulator with "--device". {UnsupportedTargetError.DEVICES_HINT}'
                 )
             return matches[0]
         if not candidates:
-            raise UnsupportedTarget(f'No {family} simulator is installed. Install the runtime with "xcodebuild -downloadPlatform {AppleSimulators.DOWNLOAD_PLATFORMS[family]}".')
+            raise UnsupportedTargetError(f'No {family} simulator is installed. Install the runtime with "xcodebuild -downloadPlatform {AppleSimulators.DOWNLOAD_PLATFORMS[family]}".')
 
         booted = [device for device in candidates if device["state"] == "Booted"]
         if family != "iOS":
             return (booted or candidates)[0]
         fitting = [device for device in candidates if AppleSimulators.device_kind(device) in devices]
         if not fitting and ipads_only:
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 'The app runs on iPads alone, as "platforms.ios.devices" of its `haylen.json` says, and no iPad simulator is installed. Add one in the Devices and Simulators window of Xcode.'
             )
         first = [device for device in fitting if AppleSimulators.device_kind(device) == devices[0]]
@@ -88,7 +88,7 @@ class AppleSimulators:
                 if family == "iOS":
                     self.wait_for_notification_center(simulator, started)
             yield simulator
-        except BuildFailed:
+        except BuildError:
             if diagnostics is not None:
                 kept.keep(diagnostics, self.state(simulator["udid"]))
             raise
@@ -111,23 +111,23 @@ class AppleSimulators:
         while True:
             try:
                 report = self.context.process.capture(AppleSimulators.log_command(simulator["udid"], time.monotonic() - started))
-            except BuildFailed as error:
+            except BuildError as error:
                 waited = round(time.monotonic() - started)
                 state = self.state(simulator["udid"])
                 if state != "Booted":
                     listed = "the Mac no longer lists it" if state is None else f'the Mac lists it as "{state}"'
-                    raise BuildFailed(
+                    raise BuildError(
                         f'The simulator "{name}" stopped {waited} seconds after its boot, while the run waited for its notification center, and {listed}. Run the command again, which boots it again.',
                         details=error.details,
                     ) from error
-                raise BuildFailed(
+                raise BuildError(
                     f'The unified log of the simulator "{name}" could not be read {waited} seconds after its boot, while the run waited for its notification center, and the simulator is "{state}".',
                     details=error.details,
                 ) from error
             if "initialLoad=1" in report:
                 return
             if time.monotonic() > deadline:
-                raise BuildFailed(
+                raise BuildError(
                     f'The notification center of the simulator "{name}" did not load its apps within {AppleSimulators.NOTIFICATION_SECONDS // 60} minutes of the boot, so an app that installs now would never show a notification. The simulator is "{self.state(simulator["udid"])}". Restart the simulator and run the command again.'
                 )
             time.sleep(AppleSimulators.POLL_SECONDS)

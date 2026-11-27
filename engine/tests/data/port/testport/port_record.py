@@ -2,7 +2,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 
 
@@ -24,7 +24,7 @@ class PortRecord:
     def load(installed: Path) -> PortRecord:
         path = installed / PortRecord.FILE
         if not path.is_file():
-            raise BuildFailed(f'The SDK installed into `{Repository.shown(installed)}` holds no "{PortRecord.FILE.as_posix()}", so the engine was not built with the port. Build the SDK again.')
+            raise BuildError(f'The SDK installed into `{Repository.shown(installed)}` holds no "{PortRecord.FILE.as_posix()}", so the engine was not built with the port. Build the SDK again.')
         document = json.loads(path.read_text(encoding="utf-8"))
         return PortRecord(
             platform=document["platform"],

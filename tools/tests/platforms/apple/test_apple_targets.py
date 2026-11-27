@@ -5,8 +5,8 @@ import pytest
 
 from haylen.core.app_colors import AppColors
 from haylen.core.app_kind import AppKind
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.platforms.apple.apple_engine_port import AppleEnginePort
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_targets import AppleTargets
@@ -47,7 +47,7 @@ class AppleTargetsTest:
         simulator = AppleTargets.of_slice("ios-simulator")
         assert AppleEnginePort.architectures(simulator, None) == ("arm64", "x86_64")
         assert AppleEnginePort.architectures(simulator, ("arm64",)) == ("arm64",)
-        with pytest.raises(UnsupportedTarget, match='"xros-simulator" builds "arm64"'):
+        with pytest.raises(UnsupportedTargetError, match='"xros-simulator" builds "arm64"'):
             AppleEnginePort.architectures(AppleTargets.of_slice("xros-simulator"), ("x86_64",))
 
     def test_simulators_and_this_mac_build_the_architecture_of_this_mac(self):
@@ -59,12 +59,12 @@ class AppleTargetsTest:
         app = apple.app({"plugins": {"shelf": {}}})
         extension = {"type": "appExtension", "platforms": ["catalyst"], "name": "Shelf", "kind": "appExtension", "point": "com.apple.tv-top-shelf", "sources": "shelf"}
         apple.plugin(app, "shelf", {"implementations": {"catalyst": "native"}, "contributions": [extension]})
-        with pytest.raises(UnsupportedTarget, match=r'"appExtension" .* no backend of "catalyst" reads'):
+        with pytest.raises(UnsupportedTargetError, match=r'"appExtension" .* no backend of "catalyst" reads'):
             apple.resolve(app, "catalyst")
 
     def test_a_missing_runtime_names_the_platform_that_xcodebuild_downloads(self, tmp_path):
         recorded = RecordedCommands(tmp_path, answer=lambda command: json.dumps({"devices": {}}))
-        with pytest.raises(UnsupportedTarget, match='"xcodebuild -downloadPlatform visionOS"'):
+        with pytest.raises(UnsupportedTargetError, match='"xcodebuild -downloadPlatform visionOS"'):
             AppleSimulators(recorded.context).find("xrOS", None)
 
     @staticmethod
@@ -80,7 +80,7 @@ class AppleTargetsTest:
                 return "The log of the store of the simulator."
             if "log" in command:
                 if not running:
-                    raise BuildFailed('The command "xcrun" failed with exit code 149.', details="Unable to lookup in current state: Shutdown")
+                    raise BuildError('The command "xcrun" failed with exit code 149.', details="Unable to lookup in current state: Shutdown")
                 return report
             phone = {"udid": "PHONE", "name": "iPhone 18 Pro", "state": "Booted" if running else "Shutdown", "dataPath": str(tmp_path / "data")}
             return json.dumps({"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-27-2": [phone]}})
@@ -104,7 +104,7 @@ class AppleTargetsTest:
         # An app that installs before the notification center loaded its apps never shows a notification, which a runner of CI that builds while the simulator boots showed for minutes.
         recorded = AppleTargetsTest.simulator(tmp_path, monkeypatch, "")
         monkeypatch.setattr(AppleSimulators, "NOTIFICATION_SECONDS", 0)
-        with pytest.raises(BuildFailed, match=r'did not load its apps .* The simulator is "Booted"'), AppleSimulators(recorded.context).booted("iOS", "PHONE"):
+        with pytest.raises(BuildError, match=r'did not load its apps .* The simulator is "Booted"'), AppleSimulators(recorded.context).booted("iOS", "PHONE"):
             pass
         assert recorded.commands[-1] == ["xcrun", "simctl", "shutdown", "PHONE"]
         tvs = {"udid": "TV", "name": "Apple TV", "state": "Shutdown"}
@@ -120,7 +120,7 @@ class AppleTargetsTest:
         simulators = AppleSimulators(recorded.context)
         simulator = simulators.find("iOS", "PHONE")
         kept = tmp_path / "results"
-        with pytest.raises(BuildFailed, match=r'"iPhone 18 Pro" stopped \d+ seconds after its boot, .* the Mac lists it as "Shutdown"') as failure, simulators.use(simulator, "iOS", kept):
+        with pytest.raises(BuildError, match=r'"iPhone 18 Pro" stopped \d+ seconds after its boot, .* the Mac lists it as "Shutdown"') as failure, simulators.use(simulator, "iOS", kept):
             pass
         assert failure.value.details == "Unable to lookup in current state: Shutdown"
         assert ["xcrun", "simctl", "shutdown", "PHONE"] not in recorded.commands
@@ -134,9 +134,9 @@ class AppleTargetsTest:
         stopped = {"now": False}
         recorded = AppleTargetsTest.simulator(tmp_path, monkeypatch, "initialLoad=1", stopped=stopped)
         simulators = AppleSimulators(recorded.context)
-        with pytest.raises(BuildFailed, match=r"The UI tests failed\.$"), simulators.use(simulators.find("iOS", "PHONE"), "iOS"):
+        with pytest.raises(BuildError, match=r"The UI tests failed\.$"), simulators.use(simulators.find("iOS", "PHONE"), "iOS"):
             stopped["now"] = True
-            raise BuildFailed("The UI tests failed.")
+            raise BuildError("The UI tests failed.")
         assert ["xcrun", "simctl", "shutdown", "PHONE"] not in recorded.commands
 
     def test_the_diagnostics_keep_what_the_service_wrote_during_the_run_and_the_crash_reports_of_the_simulator(self, tmp_path):

@@ -9,8 +9,8 @@ import pytest
 from haylen.core.app_category import AppCategory
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.project_resolver import ProjectResolver
 from haylen.core.repository import Repository
 from haylen.native.cmake_app import CMakeApp
@@ -52,7 +52,7 @@ class DesktopProjectTest:
 
     @pytest.mark.parametrize("name", ["app", "Lib"])
     def test_a_linux_executable_takes_no_name_of_the_folders_next_to_it(self, fixture: DesktopFixture, name: str):
-        with pytest.raises(InvalidManifest, match=f'gives the executable "{name.lower()}", which is the name of a folder next to the executable of a Linux app'):
+        with pytest.raises(InvalidManifestError, match=f'gives the executable "{name.lower()}", which is the name of a folder next to the executable of a Linux app'):
             self.prepare(fixture, fixture.app({}, name), "linux")
 
     def test_values_reach_cmake_and_resource_scripts_as_they_are(self, fixture: DesktopFixture):
@@ -78,7 +78,7 @@ class DesktopProjectTest:
         app = DesktopApp.of(AppManifest.load(fixture.app({"version": "1.2", "build": 37}, "built")))
         assert "#define HAYLEN_APP_VERSION_NUMBERS 1, 2, 0, 37" in WindowsResources.header(app, "haylen.json")
         app = DesktopApp.of(AppManifest.load(fixture.app({"version": "1.2", "build": 65536}, "large")))
-        with pytest.raises(InvalidManifest, match=r'The version resource of Windows holds numbers up to 65535, and the "version" "1\.2" or the "build" "65536" of'):
+        with pytest.raises(InvalidManifestError, match=r'The version resource of Windows holds numbers up to 65535, and the "version" "1\.2" or the "build" "65536" of'):
             WindowsResources.header(app, "haylen.json")
 
     def test_the_desktop_entry_of_the_app_wins_and_gains_what_it_lacks(self):
@@ -87,7 +87,7 @@ class DesktopProjectTest:
         completed = entries.complete_entry(own, {"Name": "Sky Garden", "Comment": "Tab\tand\nline", "Exec": "sky-garden"}, "app.desktop")
         assert completed == "# A comment.\n[Desktop Entry]\nType=Application\nName=Garden\nComment=Tab\\tand\\nline\nExec=sky-garden\n\n[Desktop Action New]\nName=New\n"
         assert entries.warnings == ['The key "Name" of `app.desktop` keeps its value "Garden", while "haylen.json" gives "Sky Garden".']
-        with pytest.raises(InvalidManifest, match='has no "\\[Desktop Entry\\]" group'):
+        with pytest.raises(InvalidManifestError, match='has no "\\[Desktop Entry\\]" group'):
             entries.complete_entry("[Desktop Action New]\n", {}, "app.desktop")
 
     def test_the_metainfo_of_the_app_wins_and_gains_the_elements_of_haylen_json(self, fixture: DesktopFixture):
@@ -102,7 +102,7 @@ class DesktopProjectTest:
         assert component.find("url") is None
         assert component.find("launchable").text == "com.haylen.skygarden.desktop"
         assert entries.warnings == ['The element "name" of `app.metainfo.xml` keeps its value "Garden", while "haylen.json" gives "Sky Garden".']
-        with pytest.raises(InvalidManifest, match="is not valid XML"):
+        with pytest.raises(InvalidManifestError, match="is not valid XML"):
             entries.complete_metainfo("<component>", [], "app.metainfo.xml")
 
     def test_the_category_reaches_the_desktop_entry_the_metainfo_and_the_debian_section(self, fixture: DesktopFixture):
@@ -134,7 +134,7 @@ class DesktopProjectTest:
         staged = DesktopFixture.folders(fixture.resolve(app, "linux")).package / AppManifest.FILE
         assert json.loads(staged.read_text(encoding="utf-8"))["identifier"] == generated
 
-        with pytest.raises(InvalidManifest, match=re.escape(f'{ProjectResolver.RELEASE_IDENTIFIER}, and `{AppManifest.load(app).origin}` names no "identifier".')):
+        with pytest.raises(InvalidManifestError, match=re.escape(f'{ProjectResolver.RELEASE_IDENTIFIER}, and `{AppManifest.load(app).origin}` names no "identifier".')):
             fixture.resolve(app, "linux", Configuration.RELEASE)
 
     def test_the_linux_installer_stops_an_app_whose_desktop_entry_lists_no_categories(self, fixture: DesktopFixture):
@@ -147,7 +147,7 @@ class DesktopProjectTest:
         built = BuildProduct(PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), folders.products, "app", (), ())
         request = PackageRequest(DesktopBackend.INSTALLER, fixture.folder / "packages", {})
 
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             DesktopBackend(fixture.context).package(built, request)
         values = ", ".join(f'"{category.value}"' for category in AppCategory)
         assert raised.value.message == f'The Linux installer holds an AppImage, which needs the category of the app, and `{product.app.origin}` names none. Add "category" to it with one of {values}.'
@@ -157,7 +157,7 @@ class DesktopProjectTest:
 
     # CMake 3.28, the oldest that the engine builds with, has no AppImage generator, and its CPack would fail after the .deb with a sentence that names no fix.
     def test_the_linux_installer_stops_a_cpack_older_than_the_appimage_generator(self):
-        with pytest.raises(MissingToolchain) as raised:
+        with pytest.raises(MissingToolchainError) as raised:
             DesktopBackend.require_appimage_generator("cpack version 3.28.3\n")
         assert (
             raised.value.message
@@ -193,7 +193,7 @@ class DesktopProjectTest:
         assert f'haylen_add_app(main CPP WITH_LUA SOURCES [[{(app / "src" / "App.cpp").as_posix()}]] CONTENT "${{HAYLEN_APP_CONTENT}}")' in values
 
         (app / "src" / "AppBridge.mm").write_text("", encoding="utf-8")
-        with pytest.raises(InvalidManifest, match="which compile only on Apple platforms"):
+        with pytest.raises(InvalidManifestError, match="which compile only on Apple platforms"):
             self.prepare(fixture, app, "linux")
 
     @staticmethod

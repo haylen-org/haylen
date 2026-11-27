@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.platforms.launch_request import LaunchRequest
 from haylen.platforms.player import player_backend
@@ -60,7 +60,7 @@ class PlayerBackendTest:
 
     def test_the_player_has_no_release(self, fixture: DesktopFixture):
         product = fixture.resolve(self.app(fixture), "player", Configuration.RELEASE)
-        with pytest.raises(UnsupportedTarget, match='so it has no "Release" configuration'):
+        with pytest.raises(UnsupportedTargetError, match='so it has no "Release" configuration'):
             PlayerBackend(fixture.context).prepare(product, DesktopFixture.folders(product))
 
     def test_the_verification_finds_a_plugin_that_the_staged_package_lacks(self, fixture: DesktopFixture):

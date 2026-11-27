@@ -2,7 +2,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 
 
 class AppleBuildSettings:
@@ -49,7 +49,7 @@ class AppleBuildSettings:
                 problems.append(f'The key "{AppleBuildSettings.KEY}.{name}" is {json.dumps(value)}, while {AppleBuildSettings.RELEASE_OWNER} gives {json.dumps(required)}.')
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
-            raise InvalidManifest(f"The build settings of `{origin}` contradict the values of other owners. Remove the keys, or make them agree:\n{lines}", origin=origin)
+            raise InvalidManifestError(f"The build settings of `{origin}` contradict the values of other owners. Remove the keys, or make them agree:\n{lines}", origin=origin)
 
         settings = {**base, **{name: value for name, value in given.items() if name not in AppleBuildSettings.JOINED}}
         for name in AppleBuildSettings.JOINED:

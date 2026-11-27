@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.clock import Clock
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.engine.android_app_check import AndroidAppCheck
 from haylen.engine.android_gpu_tests import AndroidGpuTests
@@ -116,7 +116,7 @@ class TestCommand(Command):
         # On the web "--graphics-api" names the API of the pages of the checks, and on a desktop it asks for the GPU tests.
         shardable = (target == "web" and not arguments.gpu) or (target in TestCommand.DESKTOPS and not gpu)
         if arguments.shard and (not shardable or arguments.app or arguments.ui or arguments.port):
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 'The option "--shard" splits the engine tests of this machine or the checks of the web, so it takes neither the GPU tests, "--app", "--ui", "--port" nor a "--target" other than a desktop or "web".'
             )
         if arguments.compiler:
@@ -133,42 +133,42 @@ class TestCommand(Command):
                 or arguments.cmake_target
             )
             if others or target != Host.system():
-                raise UnsupportedTarget('The option "--compiler" compiles the engine of this machine with another compiler, so it takes "--config" alone, with no option of the other tests.')
+                raise UnsupportedTargetError('The option "--compiler" compiles the engine of this machine with another compiler, so it takes "--config" alone, with no option of the other tests.')
             return GccCheck(context).run(arguments.config)
         if arguments.libraries:
             others = gpu or arguments.app or arguments.ui or arguments.ui_tests or arguments.device_farm or arguments.port or arguments.sanitizers
             if target != "android" or others:
-                raise UnsupportedTarget(
+                raise UnsupportedTargetError(
                     'The option "--libraries" runs the tests of the Android libraries of the engine alone, so it takes "--target android" with "--config" and "--device", and no option of the other tests.'
                 )
             return AndroidLibraryTests(context).run(arguments.config, arguments.device)
         if arguments.app:
             if target not in ("web", "android", *MacAppCheck.TARGETS):
-                raise UnsupportedTarget(
+                raise UnsupportedTargetError(
                     'The option "--app" checks that an app starts on the web or on Android, or that it quits on this Mac, so it takes "--target web", "android", "macos" or "catalyst".'
                 )
             if arguments.gpu or arguments.ui or arguments.port or arguments.sanitizers:
-                raise UnsupportedTarget('The option "--app" checks that an app starts, so it takes neither "--gpu", "--ui", "--port" nor "--sanitizers".')
+                raise UnsupportedTargetError('The option "--app" checks that an app starts, so it takes neither "--gpu", "--ui", "--port" nor "--sanitizers".')
             if target in MacAppCheck.TARGETS:
                 if arguments.graphics_api is not None:
-                    raise UnsupportedTarget('A Mac app draws through Metal, so "--app" with "--target macos" or "catalyst" takes no "--graphics-api".')
+                    raise UnsupportedTargetError('A Mac app draws through Metal, so "--app" with "--target macos" or "catalyst" takes no "--graphics-api".')
                 return MacAppCheck(context, session.pipeline, Clock(), MacAppCheck.Run).run(arguments.app, target, arguments.config)
             if target == "android":
                 if arguments.graphics_api is not None:
-                    raise UnsupportedTarget('An Android app draws through the first graphics API of its order that starts, so "--app" with "--target android" takes no "--graphics-api".')
+                    raise UnsupportedTargetError('An Android app draws through the first graphics API of its order that starts, so "--app" with "--target android" takes no "--graphics-api".')
                 return AndroidAppCheck(context, session.pipeline).run(arguments.app, arguments.config, arguments.device)
             return WebAppCheck(context, session.pipeline).run(arguments.app, arguments.config, arguments.graphics_api)
         if arguments.ui:
             if gpu or arguments.port:
-                raise UnsupportedTarget('The option "--ui" runs the UI tests of an app, so it takes neither "--gpu", "--graphics-api" nor "--port".')
+                raise UnsupportedTargetError('The option "--ui" runs the UI tests of an app, so it takes neither "--gpu", "--graphics-api" nor "--port".')
             return UiTests(context, session.pipeline).run(arguments.ui, target, arguments.config, arguments.device, arguments.device_farm, arguments.ui_tests)
         if arguments.device_farm:
-            raise UnsupportedTarget('The option "--device-farm" runs the UI tests of an app, so it takes "--ui".')
+            raise UnsupportedTargetError('The option "--device-farm" runs the UI tests of an app, so it takes "--ui".')
         if arguments.ui_tests:
-            raise UnsupportedTarget('The option "--ui-test" picks classes of the UI tests of an app, so it takes "--ui".')
+            raise UnsupportedTargetError('The option "--ui-test" picks classes of the UI tests of an app, so it takes "--ui".')
         if arguments.port:
             if gpu or target != Host.system():
-                raise UnsupportedTarget('The option "--port" builds the test port for this machine, so it takes neither "--gpu", "--graphics-api" nor "--target".')
+                raise UnsupportedTargetError('The option "--port" builds the test port for this machine, so it takes neither "--gpu", "--graphics-api" nor "--target".')
             return PortTest(context).run(arguments.config, arguments.sanitizers)
 
         # The checks of the web draw too, so on the web "--graphics-api" names the API of their pages unless "--gpu" asks for the GPU tests.
@@ -177,7 +177,7 @@ class TestCommand(Command):
                 return WebGpuTests(context).run(arguments.config, arguments.graphics_api)
             return WebChecks(context, session.pipeline).run(arguments.graphics_api, arguments.shard)
         if target not in TestCommand.DESKTOPS and not gpu:
-            raise UnsupportedTarget(f'The target "{target}" runs only the GPU tests. Add "--gpu", or name a graphics API such as "vulkan" with "--graphics-api".')
+            raise UnsupportedTargetError(f'The target "{target}" runs only the GPU tests. Add "--gpu", or name a graphics API such as "vulkan" with "--graphics-api".')
         if target == "android":
             return AndroidGpuTests(context).run(arguments.config, arguments.graphics_api, arguments.device)
         if target in AppleGpuTests.SLICES:
@@ -186,7 +186,7 @@ class TestCommand(Command):
             return AppleDeviceGpuTests(context).run(target, arguments.config, arguments.graphics_api, arguments.device)
 
         if target != Host.system():
-            raise UnsupportedTarget(f'The tests of "{target}" run on a "{target}" machine, and this one runs "{Host.system()}".')
+            raise UnsupportedTargetError(f'The tests of "{target}" run on a "{target}" machine, and this one runs "{Host.system()}".')
         if gpu:
             return DesktopGpuTests(context).run(arguments.config, arguments.sanitizers, arguments.graphics_api)
         return EngineTests(context).run(arguments.config, arguments.sanitizers, arguments.cmake_target or [], arguments.shard)

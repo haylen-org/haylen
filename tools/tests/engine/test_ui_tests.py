@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.engine.android_ui_tests import AndroidUiTests
 from haylen.engine.mac_keyboard import MacKeyboard
 from haylen.engine.ui_test_results import UiTestResults
@@ -83,7 +83,7 @@ class UiTestsTest:
         results.mkdir()
 
         def fail(command, **options):
-            raise BuildFailed('The command "xcrun" failed with exit code 1.')
+            raise BuildError('The command "xcrun" failed with exit code 1.')
 
         recorded.context.process.run = fail
         UiTests(recorded.context, None).clean_up_failed_mac_run(MacKeyboard(tmp_path / "input-source"), results, tmp_path / "attachments", tmp_path)
@@ -107,7 +107,7 @@ class UiTestsTest:
         ):
             results.record(line)
         output = io.StringIO()
-        results.keep(BuildFailed('The command "xcodebuild" failed with exit code 65.'), Terminal(output, output, {}, tmp_path / "test.log"))
+        results.keep(BuildError('The command "xcodebuild" failed with exit code 65.'), Terminal(output, output, {}, tmp_path / "test.log"))
         run = json.loads((results.folder / "run.json").read_text(encoding="utf-8"))
         assert run == {
             "target": "tvos-simulator",
@@ -134,7 +134,7 @@ class UiTestsTest:
         description = "Executable=/build/App.app/App\nAuthority=Apple Development: Someone (ABCDE12345)\nTeamIdentifier=FGHIJ67890\n"
         assert UiTests.team(description) == "FGHIJ67890"
         assert UiTests.signing("FGHIJ67890") == ["-allowProvisioningUpdates", "DEVELOPMENT_TEAM=FGHIJ67890", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
-        with pytest.raises(BuildFailed, match="carries no signature of a development team"):
+        with pytest.raises(BuildError, match="carries no signature of a development team"):
             UiTests.team("Executable=/build/App.app/App\nSignature=adhoc\nTeamIdentifier=not set\n")
 
     def test_the_runner_builds_for_ios_tvos_visionos_and_the_mac_with_the_tests_of_the_app(self):
@@ -151,17 +151,17 @@ class UiTestsTest:
 
     def test_the_ui_tests_take_an_apple_or_android_platform_and_an_app_with_tests_of_its_runner(self, tmp_path):
         tests = UiTests(RecordedCommands(tmp_path).context, None)
-        with pytest.raises(UnsupportedTarget, match='"ios-simulator", "tvos-simulator", "visionos-simulator", "ios", "tvos", "visionos", "macos", "catalyst", "android", "windows"'):
+        with pytest.raises(UnsupportedTargetError, match='"ios-simulator", "tvos-simulator", "visionos-simulator", "ios", "tvos", "visionos", "macos", "catalyst", "android", "windows"'):
             tests.run(str(tmp_path), "web", "Debug", None)
-        with pytest.raises(UnsupportedTarget, match='so "--device-farm" takes no "--ui-test"'):
+        with pytest.raises(UnsupportedTargetError, match='so "--device-farm" takes no "--ui-test"'):
             tests.run(str(tmp_path), "ios", "Debug", None, ["Google Pixel 9"], ["CameraTests"])
         (tmp_path / "haylen.json").write_text("{}", encoding="utf-8")
-        with pytest.raises(InvalidManifest, match=re.escape('has no UI tests for "apple". Write them in Swift')):
+        with pytest.raises(InvalidManifestError, match=re.escape('has no UI tests for "apple". Write them in Swift')):
             UiTests.tests(str(tmp_path), "apple")
         (tmp_path / "ui-tests" / "apple").mkdir(parents=True)
         (tmp_path / "ui-tests" / "apple" / "AppTests.swift").write_text("", encoding="utf-8")
         assert UiTests.tests(str(tmp_path), "apple") == (tmp_path.resolve(), tmp_path.resolve() / "ui-tests" / "apple")
-        with pytest.raises(InvalidManifest, match=re.escape('has no UI tests for "android". Write them in Kotlin')):
+        with pytest.raises(InvalidManifestError, match=re.escape('has no UI tests for "android". Write them in Kotlin')):
             UiTests.tests(str(tmp_path), "android")
 
     def test_the_android_runner_builds_with_the_tests_and_the_identifier_of_the_app_and_instruments_itself(self, tmp_path):

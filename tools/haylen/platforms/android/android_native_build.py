@@ -4,7 +4,7 @@ from pathlib import Path
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.core.app_kind import AppKind
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.native.cmake_app import CMakeApp
@@ -88,7 +88,7 @@ class AndroidNativeBuild:
             for abi in self.abis:
                 built = folder / abi / f"lib{library.name}.so"
                 if not built.is_file():
-                    raise InvalidManifest(
+                    raise InvalidManifestError(
                         f'The native library "{library.name}" has no `{Repository.shown(built)}`. Its Android files are a folder with one subfolder of libraries per ABI, and the app builds for "{abi}".',
                         origin=self.product.app.origin,
                     )

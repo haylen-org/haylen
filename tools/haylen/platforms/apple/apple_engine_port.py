@@ -5,8 +5,8 @@ from pathlib import Path
 from types import MappingProxyType
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.invalid_option import InvalidOption
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
@@ -72,7 +72,7 @@ class AppleEnginePort(EnginePort):
             lua = self.join([path / "lib" / AppleSdkFiles.LUA_LIBRARY_NAME for path in components], joined / AppleSdkFiles.LUA_LIBRARY_NAME)
             built[target.slice] = (target, library, lua)
         if component is None:
-            raise UnsupportedTarget("The request names no slice of the Apple SDK to build.")
+            raise UnsupportedTargetError("The request names no slice of the Apple SDK to build.")
         installed = self.install_headers(component.parent, configuration)
 
         # The libraries of the slices that stay come out of the frameworks before they are made again.
@@ -100,14 +100,14 @@ class AppleEnginePort(EnginePort):
         """Gathers the slices of the SDKs into the frameworks of a new SDK, with the shared files of the first SDK, which every SDK of the same engine sources holds alike."""
         sources = {manifest.folder for manifest in request.manifests}
         if request.folder.resolve() in sources:
-            raise InvalidOption(f"The joined SDK goes into `{Repository.shown(request.folder)}`, which holds one of the SDKs to join. Name another folder.")
+            raise InvalidOptionError(f"The joined SDK goes into `{Repository.shown(request.folder)}`, which holds one of the SDKs to join. Name another folder.")
 
         slices: dict[str, tuple[AppleTarget, Path, Path, tuple[str, ...]]] = {}
         for manifest in request.manifests:
             for entry in manifest.slices:
                 target = AppleTargets.of_system(entry.system, entry.environment)
                 if target.slice in slices:
-                    raise UnsupportedTarget(f'More than one of the SDKs to join holds the slice "{target.slice}". Join SDKs that hold different slices.')
+                    raise UnsupportedTargetError(f'More than one of the SDKs to join holds the slice "{target.slice}". Join SDKs that hold different slices.')
                 library = manifest.folder / entry.libraries[SdkSlice.ENGINE]
                 lua = manifest.folder / entry.libraries[SdkSlice.LUA]
                 slices[target.slice] = (target, library, lua, entry.architectures)
@@ -186,7 +186,7 @@ class AppleEnginePort(EnginePort):
         chosen = tuple(architecture for architecture in target.architectures if architecture in requested)
         if not chosen:
             names = ", ".join(f'"{name}"' for name in target.architectures)
-            raise UnsupportedTarget(f'The slice "{target.slice}" builds {names}, and the request names none of them.')
+            raise UnsupportedTargetError(f'The slice "{target.slice}" builds {names}, and the request names none of them.')
         return chosen
 
     def build_architecture(self, target: AppleTarget, architecture: str, configuration: str) -> Path:

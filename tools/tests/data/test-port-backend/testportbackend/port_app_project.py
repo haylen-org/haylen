@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.platforms.generated_tree import GeneratedTree
@@ -28,7 +28,7 @@ class PortAppProject:
         sdk = product.primary.sdk
         package = sdk.file("cmake")
         if not (package / "haylen-config.cmake").is_file():
-            raise IncompatibleSdk(
+            raise IncompatibleSdkError(
                 f'The SDK `{Repository.shown(sdk.manifest.folder)}` of "{product.target_name}" is incomplete, since its slice names the CMake package `{Repository.shown(package)}`, which holds no "haylen-config.cmake". Build it again with "haylen sdk build --target {product.target_name} --config {sdk.manifest.configuration.value}".'
             )
         return package

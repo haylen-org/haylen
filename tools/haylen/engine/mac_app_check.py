@@ -9,9 +9,9 @@ from haylen.clock import Clock
 from haylen.core.app_manifest import AppManifest
 from haylen.core.app_pipeline import AppPipeline
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
@@ -57,9 +57,9 @@ class MacAppCheck:
     def run(self, app: str, target: str, configuration: str) -> dict[str, object]:
         folder = Path(app).expanduser().resolve()
         if not AppManifest.is_app(folder):
-            raise InvalidManifest(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of the app that the check quits.')
+            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of the app that the check quits.')
         if Host.system() != "macos":
-            raise UnsupportedTarget(f'The quit check of a Mac app runs on a Mac, and this machine runs "{Host.system()}".')
+            raise UnsupportedTargetError(f'The quit check of a Mac app runs on a Mac, and this machine runs "{Host.system()}".')
 
         request = ProductRequest(folder, target, Configuration.parse(configuration), Configuration.RELEASE, (Host.architecture(),))
         product = self.pipeline.build(self.pipeline.prepare(self.pipeline.resolve(request, build_sdk=True)))
@@ -100,11 +100,11 @@ class MacAppCheck:
             except subprocess.TimeoutExpired:
                 return None
 
-        def failed(self, reason: str) -> BuildFailed:
+        def failed(self, reason: str) -> BuildError:
             """The failure with the reason and the last lines of the log of the app, all of them once the app ended."""
             if self.process.poll() is not None:
                 self.reader.join(MacAppCheck.Run.DRAIN_SECONDS)
-            return BuildFailed(f"{reason} The last lines of its log follow.", details="\n".join(self.output))
+            return BuildError(f"{reason} The last lines of its log follow.", details="\n".join(self.output))
 
         def stop(self) -> None:
             if self.process.poll() is None:
@@ -159,7 +159,7 @@ class MacAppCheck:
             return printed.decode("utf-8", errors="replace").strip()
         if run.poll() is not None:
             raise run.failed("The app stopped before the check quit it.")
-        raise BuildFailed(
+        raise BuildError(
             'The check cannot reach the windows of the app, because macOS does not allow it. Allow the app that runs the check, such as the terminal, in "Accessibility" of "Privacy & Security" in System Settings.'
         )
 

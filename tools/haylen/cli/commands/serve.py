@@ -5,7 +5,7 @@ from pathlib import Path
 
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
 from haylen.development.server_options import ServerOptions
 from haylen.development.site_server import SiteServer
@@ -27,7 +27,7 @@ class ServeCommand(Command):
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Path(arguments.folder).expanduser().resolve()
         if not folder.is_dir():
-            raise DevelopmentFailed(f"The folder `{Repository.shown(folder)}` does not exist. Name the folder of a web page.")
+            raise DevelopmentError(f"The folder `{Repository.shown(folder)}` does not exist. Name the folder of a web page.")
 
         with SiteServer(folder, arguments.host, arguments.port, arguments.coep, arguments.coop) as server:
             session.terminal.success(f"Serving `{Repository.shown(folder)}` at `{server.url}`")

@@ -3,8 +3,8 @@ import re
 
 import pytest
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.toolchains.apple_simulators import AppleSimulators
 from tests.platforms.apple.apple_fixture import AppleFixture
@@ -66,12 +66,12 @@ class IosDevicesTest:
         expected = (
             f'The Mac Catalyst app is the iPad app on a Mac, and "platforms.ios.devices" of `{apple.resolve(app).app.origin}` names iPhones alone. Add "ipad" to it to build the app for Mac Catalyst.'
         )
-        with pytest.raises(UnsupportedTarget, match=re.escape(expected)):
+        with pytest.raises(UnsupportedTargetError, match=re.escape(expected)):
             apple.resolve(app, "catalyst")
 
     def test_the_devices_name_iphones_or_ipads_at_least_once(self, apple):
         for devices in ([], ["iphone", "iphone"], ["watch"]):
-            with pytest.raises(InvalidManifest, match=r'In "platforms\.ios"'):
+            with pytest.raises(InvalidManifestError, match=r'In "platforms\.ios"'):
                 apple.resolve(apple.app({"platforms": {"ios": {"devices": devices}}}))
 
     def test_the_device_family_of_the_build_settings_follows_the_devices_of_the_app(self, apple):
@@ -80,7 +80,7 @@ class IosDevicesTest:
         contradicting = apple.app({"platforms": {"apple": {"buildSettings": {"TARGETED_DEVICE_FAMILY": "1"}}}}, "contradicting")
         origin = apple.resolve(contradicting).app.origin
         expected = f'The key "platforms.apple.buildSettings.TARGETED_DEVICE_FAMILY" is "1", while "platforms.ios.devices" of `{origin}` gives "1,2".'
-        with pytest.raises(InvalidManifest, match=re.escape(expected)):
+        with pytest.raises(InvalidManifestError, match=re.escape(expected)):
             apple.prepare(contradicting)
 
     @staticmethod
@@ -98,12 +98,12 @@ class IosDevicesTest:
         assert simulators.find("iOS", None, ("ipad",))["udid"] == "PAD"
         assert simulators.find("iOS", "PAD", ("iphone",))["udid"] == "PAD", "iPadOS runs the apps of iPhones."
         with pytest.raises(
-            UnsupportedTarget, match=re.escape('The app runs on iPads alone, as "platforms.ios.devices" of its `haylen.json` says, so it does not install on the iPhone simulator "iPhone 18".')
+            UnsupportedTargetError, match=re.escape('The app runs on iPads alone, as "platforms.ios.devices" of its `haylen.json` says, so it does not install on the iPhone simulator "iPhone 18".')
         ):
             simulators.find("iOS", "PHONE", ("ipad",))
 
         phones = IosDevicesTest.simulators(tmp_path, phone)
         assert phones.find("iOS", None, ("iphone",))["udid"] == "PHONE"
-        with pytest.raises(UnsupportedTarget, match="no iPad simulator is installed"):
+        with pytest.raises(UnsupportedTargetError, match="no iPad simulator is installed"):
             phones.find("iOS", None, ("ipad",))
         assert IosDevicesTest.simulators(tmp_path, pad).find("iOS", None, ("iphone",))["udid"] == "PAD"

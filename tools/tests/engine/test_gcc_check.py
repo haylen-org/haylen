@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.engine.engine_tree import EngineTree
@@ -19,7 +19,7 @@ class GccCheckTest:
     def test_the_check_runs_on_a_linux_machine_alone(self, tmp_path, monkeypatch):
         for system in ("macos", "windows"):
             monkeypatch.setattr(Host, "system", staticmethod(lambda system=system: system))
-            with pytest.raises(UnsupportedTarget, match=re.escape(f'and this machine runs "{system}". Run it on a Linux machine.')):
+            with pytest.raises(UnsupportedTargetError, match=re.escape(f'and this machine runs "{system}". Run it on a Linux machine.')):
                 GccCheck(RecordedCommands(tmp_path).context).run("Debug")
 
     def test_the_check_compiles_every_object_of_its_tree_with_gcc_and_links_nothing(self, tmp_path, monkeypatch):

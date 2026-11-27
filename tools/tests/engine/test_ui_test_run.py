@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.engine.ui_test_run import UiTestRun
 from tests.support.tooling_fixture import ToolingFixture
@@ -15,7 +15,7 @@ class UiTestRunTest:
     def test_a_runner_that_starts_no_suite_stops_with_a_sentence(self, tmp_path):
         terminal = ToolingFixture(tmp_path).context.terminal
         command = [sys.executable, "-c", "import time; time.sleep(30)"]
-        with pytest.raises(BuildFailed, match=re.escape("The UI test runner started no test within 1 seconds")):
+        with pytest.raises(BuildError, match=re.escape("The UI test runner started no test within 1 seconds")):
             UiTestRun(terminal).run(command, os.environ, start_seconds=1)
 
     def test_a_runner_that_starts_runs_to_its_end(self, tmp_path):
@@ -28,7 +28,7 @@ class UiTestRunTest:
         terminal = ToolingFixture(tmp_path).context.terminal
         failure = "Failed to initialize for UI testing: Timed out while enabling automation mode."
         command = [sys.executable, "-c", f"import sys; print({failure!r}); sys.exit(65)"]
-        with pytest.raises(BuildFailed, match=re.escape('Turn on "Enable UI Automation" in Settings > Developer on the device')):
+        with pytest.raises(BuildError, match=re.escape('Turn on "Enable UI Automation" in Settings > Developer on the device')):
             UiTestRun(terminal).run(command, os.environ, start_seconds=30)
 
     def test_a_run_answers_each_line_and_ends_the_runner_when_an_answer_fails(self, tmp_path):
@@ -40,11 +40,11 @@ class UiTestRunTest:
 
         def fail(line: str) -> None:
             if line == "ask":
-                raise BuildFailed("The answer failed.")
+                raise BuildError("The answer failed.")
 
         command = [sys.executable, "-c", "import time; print('ask', flush=True); time.sleep(30)"]
         started = time.monotonic()
-        with pytest.raises(BuildFailed, match=re.escape("The answer failed.")):
+        with pytest.raises(BuildError, match=re.escape("The answer failed.")):
             UiTestRun(terminal, answer=fail).run(command, os.environ, start_seconds=30)
         assert time.monotonic() - started < 20
 

@@ -2,7 +2,7 @@ import base64
 import hashlib
 from typing import BinaryIO
 
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 
 
 class WebSocket:
@@ -61,4 +61,4 @@ class WebSocket:
     def check_size(size: int) -> None:
         """Fails for a message of more bytes than the largest that an app sends."""
         if size > WebSocket.MAX_MESSAGE:
-            raise DevelopmentFailed(f"An app sent a message of {size} bytes, more than the {WebSocket.MAX_MESSAGE} bytes that the development server takes, so the server closed its connection.")
+            raise DevelopmentError(f"An app sent a message of {size} bytes, more than the {WebSocket.MAX_MESSAGE} bytes that the development server takes, so the server closed its connection.")

@@ -3,8 +3,8 @@ import re
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.engine.device_farm_ui_tests import DeviceFarmUiTests
 from tests.support.recorded_commands import RecordedCommands
 
@@ -20,13 +20,13 @@ class DeviceFarmUiTestsTest:
 
     def test_the_run_takes_the_newest_available_device_of_each_name(self):
         assert DeviceFarmUiTests.selection(DeviceFarmUiTestsTest.DEVICES, ["Google Pixel 9"]) == ["arn:pixel-16"]
-        with pytest.raises(UnsupportedTarget, match=re.escape('Device Farm has no available device named "Samsung Galaxy S24". It offers "Google Pixel 9", "Samsung Galaxy S24".')):
+        with pytest.raises(UnsupportedTargetError, match=re.escape('Device Farm has no available device named "Samsung Galaxy S24". It offers "Google Pixel 9", "Samsung Galaxy S24".')):
             DeviceFarmUiTests.selection(DeviceFarmUiTestsTest.DEVICES, ["Samsung Galaxy S24"])
 
     def test_a_project_that_stays_after_its_deletion_fails_the_run(self, tmp_path):
         remaining = {"projects": [{"arn": "arn:project"}]}
         recorded = RecordedCommands(tmp_path, answer=lambda command: json.dumps(remaining) if "list-projects" in command else "")
-        with pytest.raises(BuildFailed, match=re.escape('The project "arn:project" of Device Farm is still there after its deletion.')):
+        with pytest.raises(BuildError, match=re.escape('The project "arn:project" of Device Farm is still there after its deletion.')):
             DeviceFarmUiTests(recorded.context).delete("arn:project")
         assert recorded.commands[0] == ["aws", "devicefarm", "delete-project", "--arn", "arn:project", "--region", "us-west-2", "--output", "json"]
         remaining["projects"] = []

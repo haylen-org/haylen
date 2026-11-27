@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TextIO
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -75,7 +75,7 @@ class AndroidGpuTests:
         problem = GpuTestResults.problem(output / "results.xml")
         GpuTestResults.show_images(output, self.context.terminal)
         if problem:
-            raise BuildFailed(problem)
+            raise BuildError(problem)
         self.context.terminal.success("The GPU tests of Android passed.")
         return {"tree": str(tree.folder), "abi": abi, "graphicsApi": api, "output": str(output)}
 

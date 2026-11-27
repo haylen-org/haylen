@@ -5,8 +5,8 @@ from types import MappingProxyType
 import pytest
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.incompatible_sdk import IncompatibleSdk
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.target_environment import TargetEnvironment
 from haylen.core.target_id import TargetId
@@ -48,7 +48,7 @@ class DesktopPortTest:
         fixture = ToolingFixture(tmp_path)
         foreign = "windows" if Host.system() != "windows" else "linux"
         request = SdkRequest((f"desktop-{foreign}",), Configuration.RELEASE, None, ToolingFixture.REVISION, tmp_path / "sdk")
-        with pytest.raises(UnsupportedTarget, match="builds only the SDK of this machine"):
+        with pytest.raises(UnsupportedTargetError, match="builds only the SDK of this machine"):
             DesktopPort(fixture.context).build_sdk(request)
         report = DesktopPort(fixture.context).check_environment(f"desktop-{foreign}")
         assert any(f'only on a "{foreign}" machine' in problem for problem in report.problems)
@@ -65,7 +65,7 @@ class DesktopPortTest:
         folder.slice_folder("linux-x86_64")
         manifest = folder.save(DesktopPortTest.slice_of("x86_64", "gnu"), ())
         target = TargetId("linux", "x86_64", "x86_64-linux-gnu", TargetEnvironment.HOST, Configuration.RELEASE, "clang")
-        with pytest.raises(IncompatibleSdk, match=re.escape('is built for the interface "x86_64-linux-gnu" with "gnu", and the target needs "x86_64-linux-gnu" with "clang".')):
+        with pytest.raises(IncompatibleSdkError, match=re.escape('is built for the interface "x86_64-linux-gnu" with "gnu", and the target needs "x86_64-linux-gnu" with "clang".')):
             SdkSelector((manifest,), ToolingFixture.REVISION).select(target, "linux", Configuration.RELEASE, None, ())
 
     def test_the_desktop_port_of_windows_needs_perl_and_nasm_for_openssl(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

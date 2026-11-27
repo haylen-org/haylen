@@ -1,8 +1,8 @@
 from pathlib import Path
 from types import MappingProxyType
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.target_environment import TargetEnvironment
@@ -70,10 +70,10 @@ class PortEngine(EnginePort):
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         foreign = [name for name in request.targets if name != PortEngine.TARGET]
         if foreign:
-            raise UnsupportedTarget(f'The engine port "{PortEngine.NAME}" builds only "{PortEngine.TARGET}", not {", ".join(f'"{name}"' for name in foreign)}.')
+            raise UnsupportedTargetError(f'The engine port "{PortEngine.NAME}" builds only "{PortEngine.TARGET}", not {", ".join(f'"{name}"' for name in foreign)}.')
         architecture = Host.architecture()
         if request.architectures is not None and tuple(request.architectures) != (architecture,):
-            raise UnsupportedTarget(f'The engine port "{PortEngine.NAME}" builds only for the architecture of this machine, "{architecture}".')
+            raise UnsupportedTargetError(f'The engine port "{PortEngine.NAME}" builds only for the architecture of this machine, "{architecture}".')
 
         configuration = request.configuration.value
         tree = EngineSdkTree(self.context, f"{PortEngine.NAME}-{configuration.lower()}")
@@ -90,7 +90,7 @@ class PortEngine(EnginePort):
         for name in record.host_tools:
             path = installed / "bin" / name
             if not path.is_file():
-                raise BuildFailed(f'The SDK installed into `{Repository.shown(installed)}` lacks the host tool "{name}" that its port declares. Build the SDK again.')
+                raise BuildError(f'The SDK installed into `{Repository.shown(installed)}` lacks the host tool "{name}" that its port declares. Build the SDK again.')
             tools.append(HostTool(name, Host.system(), architecture, path.relative_to(request.folder).as_posix()))
         package = EngineSdkTree.package_folder(installed)
         added = SdkSlice(
@@ -121,7 +121,7 @@ class PortEngine(EnginePort):
         """Reads what the CMake port declared into the SDK and refuses an SDK whose port is not the one that this engine port describes."""
         record = PortRecord.load(installed)
         if record.platform != PortEngine.PLATFORM or record.capabilities != PortEngine.CAPABILITIES or not record.app_function:
-            raise BuildFailed(
+            raise BuildError(
                 f'The CMake port of `{Repository.shown(PortEngine.FOLDER)}` declares the platform "{record.platform}" with the capabilities {sorted(record.capabilities)} and the app function "{record.app_function}", while its engine port declares "{PortEngine.PLATFORM}" with {sorted(PortEngine.CAPABILITIES)} and needs an app function. Make "port.cmake" and the engine port agree.'
             )
         return record

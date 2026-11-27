@@ -2,7 +2,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
-from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.errors.build_error import BuildError
 from haylen.core.tooling_context import ToolingContext
 
 
@@ -27,7 +27,7 @@ class AppleFrameworkCheck:
         unused = [framework for framework in frameworks if not undefined & AppleFrameworkCheck.exports(root, framework)]
         if unused:
             names = ", ".join(f'"{name}"' for name in unused)
-            raise BuildFailed(
+            raise BuildError(
                 f'The engine links {names} on the slice of the SDK "{sdk}", while no symbol of `{library}` comes from them. Remove them from the list of the platform in `engine/cmake/haylen-app.cmake`.'
             )
 

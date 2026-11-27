@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.content.protected_release import ProtectedRelease
-from haylen.core.errors.invalid_contribution import InvalidContribution
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.platforms.android.android_template import AndroidTemplate
 from haylen.plugins.merged_contribution import MergedContribution
 
@@ -62,7 +62,7 @@ class AndroidAssetPacks:
         if delivery is not None:
             AndroidAssetPacks.deliver(packs, delivery, content_packs, files, deliveries)
         if len(deliveries) > AndroidAssetPacks.MAXIMUM_PACKS:
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 f'The release needs {len(deliveries)} asset packs, more than the {AndroidAssetPacks.MAXIMUM_PACKS} that Google Play takes. Join named packs of "content.delivery" in "haylen.json", or deliver more content from the content server.'
             )
         return AndroidAssetPacks(deliveries, files)
@@ -93,7 +93,7 @@ class AndroidAssetPacks:
         unknown = [pack for pack in fast if pack not in content_packs]
         if unknown:
             names = ", ".join(f'"{pack}"' for pack in unknown)
-            raise InvalidContribution(
+            raise InvalidContributionError(
                 f'The plugin "{owner}" delivers right after the install the packs {names}, which "content.delivery" of "haylen.json" does not name. List only the packs of the app.',
                 origin=delivery.origins[0],
             )
@@ -102,18 +102,18 @@ class AndroidAssetPacks:
         for pack, folder in sorted(packs.items()):
             name = AndroidAssetPacks.store_name(pack)
             if name in names:
-                raise InvalidContribution(
+                raise InvalidContributionError(
                     f'The packs "{names[name]}" and "{pack}" both become the asset pack "{name}" of Google Play, which names packs with letters, digits and underscores. Rename one of them in "content.delivery" of "haylen.json".'
                 )
             if name in deliveries:
-                raise InvalidContribution(
+                raise InvalidContributionError(
                     f'The pack "{pack}" becomes the asset pack "{name}" of Google Play, which the release already takes for its content shards. Rename the pack in "content.delivery" of "haylen.json".'
                 )
             names[name] = pack
             shards = sorted(path for path in folder.iterdir() if path.is_file())
             size = sum(path.stat().st_size for path in shards)
             if size > AndroidAssetPacks.STORE_PACK_LIMIT:
-                raise UnsupportedTarget(
+                raise UnsupportedTargetError(
                     f'The pack "{pack}" holds {size} bytes, more than the 1.5 GB that Google Play takes in an asset pack. Split its content into several named packs in "content.delivery" of "haylen.json".'
                 )
             kind = "fast-follow" if pack in fast else "on-demand"

@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from haylen.content.protected_release import ProtectedRelease
-from haylen.core.errors.invalid_contribution import InvalidContribution
+from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.resolved_project import ResolvedProject
@@ -31,7 +31,7 @@ class BackgroundAssetPacks:
         unknown = [pack for pack in prefetch if pack not in release.packs]
         if unknown:
             names = ", ".join(f'"{pack}"' for pack in unknown)
-            raise InvalidContribution(
+            raise InvalidContributionError(
                 f'The plugin "{contribution.owners[0]}" downloads the packs {names} with the install, which "content.delivery" of `{project.app.origin}` does not name. List only packs of the app.'
             )
 

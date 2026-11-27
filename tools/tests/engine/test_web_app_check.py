@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.engine.headless_browser import HeadlessBrowser
 from haylen.engine.served_site import ServedSite
 from haylen.engine.web_app_check import WebAppCheck
@@ -49,11 +49,11 @@ class WebAppCheckTest:
     def test_only_the_apis_of_the_web_and_an_app_folder_are_checked(self, tmp_path):
         check = WebAppCheck(RecordedCommands(tmp_path).context, None)
         app = str(WebAppCheckTest.app(tmp_path))
-        with pytest.raises(UnsupportedTarget, match='not "metal"'):
+        with pytest.raises(UnsupportedTargetError, match='not "metal"'):
             check.run(app, "Debug", "metal")
-        with pytest.raises(InvalidManifest, match=r'holds no "haylen\.json"'):
+        with pytest.raises(InvalidManifestError, match=r'holds no "haylen\.json"'):
             check.run(str(tmp_path), "Debug", None)
-        with pytest.raises(UnsupportedTarget, match='The configuration "RelWithDebInfo" is unknown'):
+        with pytest.raises(UnsupportedTargetError, match='The configuration "RelWithDebInfo" is unknown'):
             check.run(app, "RelWithDebInfo", None)
 
     def test_each_api_opens_in_a_browser_of_its_own_and_a_failed_start_still_stops_the_server_and_the_browser(self, tmp_path, monkeypatch):
@@ -73,7 +73,7 @@ class WebAppCheckTest:
 
         reports = {"webGpu": WebAppCheckTest.report(), "webGl2": WebAppCheckTest.report(drawsThrough="webGl2", firstFrame=False, expired=True)}
         recorded = RecordedCommands(tmp_path, answer=lambda command: json.dumps(reports[command[3].rsplit("=", 1)[1]]))
-        with pytest.raises(BuildFailed, match='The page of "Tests" on "webGl2" did not draw the first complete frame'):
+        with pytest.raises(BuildError, match='The page of "Tests" on "webGl2" did not draw the first complete frame'):
             WebAppCheck(recorded.context, pipeline).run(str(WebAppCheckTest.app(tmp_path)), "Release", None)
 
         pages = [command[3] for command in recorded.commands]

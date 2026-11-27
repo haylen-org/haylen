@@ -2,7 +2,7 @@ import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
@@ -55,12 +55,12 @@ class AppImageTools:
         """Returns the tools for the architecture of this machine, downloading the pinned releases again when one of them is missing."""
         architecture = AppImageTools.ARCHITECTURES.get(Host.architecture())
         if architecture is None:
-            raise MissingToolchain(f'The AppImage tools exist for "x86_64" and "arm64", and this machine is "{Host.architecture()}".')
+            raise MissingToolchainError(f'The AppImage tools exist for "x86_64" and "arm64", and this machine is "{Host.architecture()}".')
         tools = AppImageTools.of(architecture)
         if all(path.exists() for path in (tools.appimagetool, tools.runtime, tools.patchelf)):
             return tools
         if Host.system() != "linux":
-            raise MissingToolchain(f'The AppImage tools pack Linux apps on Linux alone, and this machine runs "{Host.system()}".')
+            raise MissingToolchainError(f'The AppImage tools pack Linux apps on Linux alone, and this machine runs "{Host.system()}".')
 
         hashes = AppImageTools.SHA256[architecture]
         folder = AppImageTools.folder()

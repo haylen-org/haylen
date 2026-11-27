@@ -3,8 +3,8 @@ import re
 from pathlib import Path, PureWindowsPath
 
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 from haylen.plugins.plugin_lock import PluginLock
 from haylen.plugins.plugin_manifest import PluginManifest
@@ -37,12 +37,12 @@ class PluginSource:
             folder = copy
 
         if reference.is_external and copy.exists() and folder != copy.resolve():
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The plugin "{reference.id}" comes from `{Repository.shown(folder)}`, while the app folder also holds `{Repository.shown(copy)}`. Delete that folder, or leave "path" and "git" out of "{key}" to use it.'
             )
         manifest = folder / PluginManifest.FILE
         if not manifest.is_file():
-            raise InvalidManifest(f'The key "{key}" names `{Repository.shown(folder)}`, which holds no "{PluginManifest.FILE}". Add the plugin with "haylen plugin add <folder or repository>".')
+            raise InvalidManifestError(f'The key "{key}" names `{Repository.shown(folder)}`, which holds no "{PluginManifest.FILE}". Add the plugin with "haylen plugin add <folder or repository>".')
         return folder
 
     def repository_folder(self, reference: PluginReference, configuration: Configuration) -> Path:
@@ -50,7 +50,7 @@ class PluginSource:
         ref = reference.ref or "HEAD"
         commit = ref if PluginSource.COMMIT.fullmatch(ref) else self.lock.commit(reference.id, reference.git, ref)
         if commit is None and configuration is Configuration.RELEASE:
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'The plugin "{reference.id}" comes from `{reference.git}` at "{ref}", which "{PluginLock.FILE}" does not pin to a commit, and a Release build takes only reproducible plugins. Pin it with "haylen plugin update {reference.id}".'
             )
         checkout = self.checkout(address, commit or ref)
@@ -76,8 +76,8 @@ class PluginSource:
             self.process.run(["git", "-C", checkout, "fetch", "--quiet", "--depth", "1", address, ref])
             self.process.run(["git", "-C", checkout, "checkout", "--quiet", "--force", "FETCH_HEAD"])
             self.process.run(["git", "-C", checkout, "clean", "--quiet", "-ffdx"])
-        except BuildFailed as error:
-            raise BuildFailed(
+        except BuildError as error:
+            raise BuildError(
                 f'The plugin repository `{address}` cannot be fetched at "{ref}". Check the address in "git" and the branch, tag or commit in "ref".',
                 details=error.details,
             ) from error
@@ -99,5 +99,5 @@ class PluginSource:
         folder = (checkout / path).resolve()
         windows = PureWindowsPath(path)
         if windows.anchor or ".." in windows.parts or not folder.is_relative_to(checkout.resolve()):
-            raise InvalidManifest(f'{subject} names the folder "{path}" of a git repository, which leads outside it. Name a folder inside the repository, relative to its root, such as "camera".')
+            raise InvalidManifestError(f'{subject} names the folder "{path}" of a git repository, which leads outside it. Name a folder inside the repository, relative to its root, such as "camera".')
         return folder

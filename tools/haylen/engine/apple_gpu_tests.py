@@ -2,7 +2,7 @@ import contextlib
 from collections.abc import Mapping
 from pathlib import Path
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
@@ -41,7 +41,7 @@ class AppleGpuTests:
 
     def run(self, platform: str, configuration: str, api: str | None, requested: str | None) -> dict[str, object]:
         if Host.system() != "macos":
-            raise UnsupportedTarget(f'The GPU tests of "{platform}" build only on macOS, and this machine runs "{Host.system()}".')
+            raise UnsupportedTargetError(f'The GPU tests of "{platform}" build only on macOS, and this machine runs "{Host.system()}".')
         tree = EngineTree(self.context, f"{platform}-gpu-tests-{configuration.lower()}")
         tree.ensure(AppleGpuTests.configure_command(tree, platform, configuration))
         tree.build([DesktopGpuTests.TARGET], configuration)

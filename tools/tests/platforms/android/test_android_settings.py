@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.java_properties import JavaProperties
 from tests.platforms.android.android_fixture import AndroidFixture
@@ -44,7 +44,7 @@ class AndroidSettingsTest:
     def test_an_activity_attribute_that_contradicts_the_engine_or_the_orientation_stops_with_both_owners(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         attributes = {"launchMode": "standard", "screenOrientation": "fullSensor"}
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             AndroidSettingsTest.project(fixture, {"manifest": {"activityAttributes": attributes}})
         message = raised.value.message
         assert (
@@ -77,9 +77,9 @@ class AndroidSettingsTest:
         _, script, _ = AndroidSettingsTest.project(fixture, {"targetSdkVersion": 35, "minimumSystemVersion": "29"}, name="older")
         assert "targetSdk = 35" in script
 
-        with pytest.raises(InvalidManifest, match=r"The app targets API level 28, from .+ at platforms\.android\.targetSdkVersion, while its oldest API level is 29"):
+        with pytest.raises(InvalidManifestError, match=r"The app targets API level 28, from .+ at platforms\.android\.targetSdkVersion, while its oldest API level is 29"):
             AndroidSettingsTest.project(fixture, {"targetSdkVersion": 28, "minimumSystemVersion": "29"}, name="below")
-        with pytest.raises(InvalidManifest, match=f"while the engine compiles against API level {AndroidContributions.COMPILE_SDK}"):
+        with pytest.raises(InvalidManifestError, match=f"while the engine compiles against API level {AndroidContributions.COMPILE_SDK}"):
             AndroidSettingsTest.project(fixture, {"targetSdkVersion": AndroidContributions.COMPILE_SDK + 1}, name="above")
 
     def test_a_release_shrinks_the_app_unless_it_says_otherwise(self, tmp_path):
@@ -99,7 +99,7 @@ class AndroidSettingsTest:
         assert properties["android.useAndroidX"] == "true"
         assert "kotlin.project.persistent.dir" in properties
 
-        with pytest.raises(InvalidManifest, match=re.escape('The key "platforms.android.gradleProperties.android.useAndroidX" is "false", while the Android backend gives "true".')):
+        with pytest.raises(InvalidManifestError, match=re.escape('The key "platforms.android.gradleProperties.android.useAndroidX" is "false", while the Android backend gives "true".')):
             AndroidSettingsTest.project(fixture, {"gradleProperties": {"android.useAndroidX": False}}, name="without")
 
     def test_the_app_builds_the_abis_that_it_names_which_the_command_narrows(self, tmp_path):
@@ -107,7 +107,7 @@ class AndroidSettingsTest:
         app = fixture.app({"platforms": {"android": {"architectures": ["arm64-v8a"]}}})
         assert [project.target.abi for project in fixture.resolve(app).projects] == ["arm64-v8a"]
         assert fixture.resolve(app).primary.setting_origins()["android"]["architectures"]["value"] == ["arm64-v8a"]
-        with pytest.raises(UnsupportedTarget, match=r'The option "--architecture" names "x86_64", which "platforms\.android\.architectures" of `.+` leaves out\.'):
+        with pytest.raises(UnsupportedTargetError, match=r'The option "--architecture" names "x86_64", which "platforms\.android\.architectures" of `.+` leaves out\.'):
             fixture.resolve(app, architectures=("x86_64",))
-        with pytest.raises(InvalidManifest, match=r'names "mips"'):
+        with pytest.raises(InvalidManifestError, match=r'names "mips"'):
             fixture.resolve(fixture.app({"platforms": {"android": {"architectures": ["mips"]}}}, "mips"))

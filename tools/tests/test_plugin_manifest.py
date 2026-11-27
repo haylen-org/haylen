@@ -1,6 +1,6 @@
 import pytest
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.plugins.implementation import Implementation
 from haylen.plugins.plugin_manifest import PluginManifest
 from tests.support.tooling_fixture import ToolingFixture
@@ -39,7 +39,7 @@ class PluginManifestTest:
             },
         )
 
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             PluginManifest.load(folder)
 
         message = raised.value.message
@@ -52,7 +52,7 @@ class PluginManifestTest:
 
     def test_follows_the_schema(self, tmp_path):
         folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {"interface": 2, "platforms": ["ios"]})
-        with pytest.raises(InvalidManifest) as raised:
+        with pytest.raises(InvalidManifestError) as raised:
             PluginManifest.load(folder)
         assert 'The key "interface" must be 1, not 2.' in raised.value.message
         assert 'The file has the unknown keys "platforms".' in raised.value.message

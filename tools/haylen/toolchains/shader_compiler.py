@@ -1,7 +1,7 @@
 import tempfile
 from pathlib import Path
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.tool_status import ToolStatus
@@ -28,7 +28,7 @@ class ShaderCompiler:
         if named:
             compiler = Path(named)
             if not compiler.is_file():
-                raise MissingToolchain(
+                raise MissingToolchainError(
                     f'The variable "{ShaderCompiler.VARIABLE}" names `{named}`, which is not a build of the Haylen shader compiler. Point it at the executable "haylen-shaderc" or unset it.'
                 )
             return compiler.resolve()

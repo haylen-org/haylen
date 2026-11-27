@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 
 from haylen.core.app_category import AppCategory
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.platforms.android.android_contributions import AndroidContributions
@@ -82,7 +82,7 @@ class AndroidManifestFile:
         ]
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
-            raise InvalidManifest(f"The activity attributes of `{app.origin}` contradict the values of other owners. Remove the keys, or make them agree:\n{lines}", origin=app.origin)
+            raise InvalidManifestError(f"The activity attributes of `{app.origin}` contradict the values of other owners. Remove the keys, or make them agree:\n{lines}", origin=app.origin)
         return {**owned, **{name: AndroidTemplate.xml(str(value)) for name, value in given.items()}}
 
     @staticmethod
@@ -93,7 +93,7 @@ class AndroidManifestFile:
         removed = list(manifest.get("removedPermissions", ()))
         both = sorted(set(added) & set(removed))
         if both:
-            raise InvalidManifest(f'The section "platforms.android.manifest" of `{app.origin}` both adds and removes the permission "{both[0]}". Keep it in one of the lists.', origin=app.origin)
+            raise InvalidManifestError(f'The section "platforms.android.manifest" of `{app.origin}` both adds and removes the permission "{both[0]}". Keep it in one of the lists.', origin=app.origin)
 
         permissions = {name: name for name in AndroidManifestFile.DEFAULT_PERMISSIONS} | added
         lines = [AndroidManifestFile.permission_line(entry) for name, entry in permissions.items() if name not in removed]

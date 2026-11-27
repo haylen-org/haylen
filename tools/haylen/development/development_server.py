@@ -14,7 +14,7 @@ from typing import BinaryIO
 from haylen.assets.app_shaders import AppShaders
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.package_layout import PackageLayout
 from haylen.core.repository import Repository
@@ -332,7 +332,7 @@ class DevelopmentServer:
             self.serve(client, handler.rfile)
         except OSError:
             pass
-        except DevelopmentFailed as error:
+        except DevelopmentError as error:
             client.send(WebSocket.CLOSE, WebSocket.TOO_BIG.to_bytes(2, "big"))
             self.terminal.error(error.message)
         self.drop(client)
@@ -391,7 +391,7 @@ class DevelopmentServer:
     def capture_gpu(self, frames: int) -> list[dict]:
         """Asks every connected app for a GPU capture of its next frames through its developer console, and returns what each app answered: `{"ok": True, "path", "tool", "frames"}` once its capture ended, or `{"ok": False, "error"}`. Each wait has its bound, and an app that does not answer within it counts as failed."""
         if not self.capturing.acquire(blocking=False):
-            raise DevelopmentFailed("Another GPU capture of the apps is running. Capture again once it ends.")
+            raise DevelopmentError("Another GPU capture of the apps is running. Capture again once it ends.")
         try:
             with self.lock:
                 self.lines += 1
@@ -436,7 +436,7 @@ class DevelopmentServer:
 
         try:
             results = self.capture_gpu(frames)
-        except DevelopmentFailed as error:
+        except DevelopmentError as error:
             DevelopmentServer.answer_json(handler, 409, {"error": error.message})
             return
         DevelopmentServer.answer_json(handler, 200, {"results": results})

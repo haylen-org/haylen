@@ -8,7 +8,7 @@ import pytest
 
 from haylen.cli.command_session import CommandSession
 from haylen.cli.commands.app_capture import AppCaptureCommand
-from haylen.core.errors.development_failed import DevelopmentFailed
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.development_handler import DevelopmentHandler
 from haylen.development.development_record import DevelopmentRecord
 from haylen.development.local_server import LocalServer
@@ -39,7 +39,7 @@ class AppCaptureTest:
         session = CommandSession(fixture.context, structured=False)
 
         try:
-            with pytest.raises(DevelopmentFailed, match="No run of the app"):
+            with pytest.raises(DevelopmentError, match="No run of the app"):
                 command.run(arguments, session)
 
             server.start("0.0.0.0", listener.server_address[1], None)
@@ -51,7 +51,7 @@ class AppCaptureTest:
 
             server.close()
             assert not record.exists()
-            with pytest.raises(DevelopmentFailed, match="No run of the app"):
+            with pytest.raises(DevelopmentError, match="No run of the app"):
                 command.run(arguments, session)
         finally:
             listener.shutdown()

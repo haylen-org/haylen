@@ -3,7 +3,7 @@ import re
 import signal
 import subprocess
 
-from haylen.core.errors.unsupported_target import UnsupportedTarget
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.app_run import AppRun
 from haylen.development.development_reach import DevelopmentReach
@@ -66,7 +66,7 @@ class AppleLauncher:
         device = AppleDevices(self.context).device(launch.device, target.name)
         app = product.prepared.product.app
         if target.folder == "ios" and device.system != AppleDevices.IPAD and IosDevices.of(app) == (IosDevices.IPAD,):
-            raise UnsupportedTarget(
+            raise UnsupportedTargetError(
                 f'The app runs on iPads alone, as "platforms.ios.devices" of `{app.origin}` says, so it does not install on the iPhone "{device.name}". Name an iPad with "--device".',
                 origin=app.origin,
             )

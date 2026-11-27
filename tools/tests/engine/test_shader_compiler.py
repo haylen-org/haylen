@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.toolchains.shader_compiler import ShaderCompiler
@@ -153,7 +153,7 @@ add_custom_target(haylen-shaderc ALL COMMAND ${{CMAKE_COMMAND}} -E copy ${{CMAKE
         assert recorded.commands == []
 
         monkeypatch.setattr(ShaderCompiler, "found", {})
-        with pytest.raises(MissingToolchain, match=ShaderCompiler.VARIABLE):
+        with pytest.raises(MissingToolchainError, match=ShaderCompiler.VARIABLE):
             ShaderCompiler.path(RecordedCommands(tmp_path, {ShaderCompiler.VARIABLE: str(tmp_path / "missing")}).context)
 
     def test_the_pins_name_the_archives_of_their_release_and_the_source_of_their_commit(self):

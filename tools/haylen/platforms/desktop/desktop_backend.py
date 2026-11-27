@@ -12,10 +12,10 @@ from haylen.core.app_category import AppCategory
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
-from haylen.core.errors.build_failed import BuildFailed
-from haylen.core.errors.invalid_manifest import InvalidManifest
-from haylen.core.errors.invalid_option import InvalidOption
-from haylen.core.errors.missing_toolchain import MissingToolchain
+from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
@@ -159,7 +159,7 @@ class DesktopBackend(PlatformBackend):
     def check_app(self, app: AppManifest, target: str) -> None:
         """Refuses an oldest system version of Linux, where an app runs on every distribution whose C library is as new as the one of the SDK that builds it."""
         if "minimumSystemVersion" in app.platforms.get("linux", {}):
-            raise InvalidManifest(
+            raise InvalidManifestError(
                 f'A Linux app runs on every distribution whose C library is as new as the one of the SDK that builds it, so "platforms.linux.minimumSystemVersion" of `{app.origin}` has nothing to set. Remove it, and build the SDK on the oldest distribution that the app supports.',
                 origin=app.origin,
             )
@@ -302,18 +302,18 @@ class DesktopBackend(PlatformBackend):
         """Packages a Release build as the installer of its platform with CPack, or lays it out as the depots of Steam."""
         resolved = product.prepared.product
         if resolved.configuration is not Configuration.RELEASE:
-            raise InvalidOption(
+            raise InvalidOptionError(
                 f'The packages of an app ship its Release build, and the build of `{Repository.shown(product.path)}` is "{resolved.configuration.value}". Build the app with "--config Release" first.'
             )
         if request.format == DesktopBackend.INSTALLER:
             return self.installer(product, request)
         if request.format == DesktopBackend.STEAM:
             return self.steam(product, request)
-        raise InvalidOption(f'The backend "{DesktopBackend.NAME}" packages apps as "{DesktopBackend.INSTALLER}" or "{DesktopBackend.STEAM}", not as "{request.format}".')
+        raise InvalidOptionError(f'The backend "{DesktopBackend.NAME}" packages apps as "{DesktopBackend.INSTALLER}" or "{DesktopBackend.STEAM}", not as "{request.format}".')
 
     def installer(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
         if request.options:
-            raise InvalidOption(f'The format "{DesktopBackend.INSTALLER}" takes no options.')
+            raise InvalidOptionError(f'The format "{DesktopBackend.INSTALLER}" takes no options.')
         resolved = product.prepared.product
         folders = product.prepared.folders
         if resolved.platform == "linux":
@@ -334,7 +334,7 @@ class DesktopBackend(PlatformBackend):
             packaged.append(str(request.output / package.name))
             self.context.terminal.success(f"Packaged `{Repository.shown(request.output / package.name)}`.")
         if not packaged:
-            raise BuildFailed(f"CPack made no package in `{Repository.shown(staging)}`. Its output in the log of the command shows why.")
+            raise BuildError(f"CPack made no package in `{Repository.shown(staging)}`. Its output in the log of the command shows why.")
         return tuple(packaged)
 
     @staticmethod
@@ -345,7 +345,7 @@ class DesktopBackend(PlatformBackend):
         if LinuxEntries.has_categories(entry):
             return
         values = ", ".join(f'"{category.value}"' for category in AppCategory)
-        raise InvalidManifest(
+        raise InvalidManifestError(
             f'The Linux installer holds an AppImage, which needs the category of the app, and `{app.origin}` names none. Add "category" to it with one of {values}.',
             origin=app.origin,
         )
@@ -358,7 +358,7 @@ class DesktopBackend(PlatformBackend):
             return
         needed = ".".join(str(part) for part in DesktopBackend.APPIMAGE_CPACK)
         shown = found.group(0) if found is not None else "of an unknown version"
-        raise MissingToolchain(
+        raise MissingToolchainError(
             f'The Linux installer holds an AppImage, which the AppImage generator of CPack makes from CMake {needed} on, and the "cpack" of this machine is {shown}. Install a newer CMake, such as with "pip install cmake", and package the app again.'
         )
 

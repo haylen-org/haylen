@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from haylen.core.errors.invalid_manifest import InvalidManifest
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 
 
@@ -31,11 +31,11 @@ class NativeLibrary:
         where = f'The native library "{name}" of `{origin}`'
         for path in files.values():
             if not path.exists():
-                raise InvalidManifest(f"{where} lists `{Repository.shown(path)}`, which does not exist.", origin=origin)
+                raise InvalidManifestError(f"{where} lists `{Repository.shown(path)}`, which does not exist.", origin=origin)
         if cmake is not None and not (cmake / "CMakeLists.txt").is_file():
-            raise InvalidManifest(f'{where} names the CMake project `{Repository.shown(cmake)}`, which has no "CMakeLists.txt".', origin=origin)
+            raise InvalidManifestError(f'{where} names the CMake project `{Repository.shown(cmake)}`, which has no "CMakeLists.txt".', origin=origin)
         if static and not symbols:
-            raise InvalidManifest(f'{where} links statically, so it lists the symbols that Lua calls in "symbols".', origin=origin)
+            raise InvalidManifestError(f'{where} links statically, so it lists the symbols that Lua calls in "symbols".', origin=origin)
         return NativeLibrary(name, owner, MappingProxyType(files), cmake, platforms, static, symbols)
 
     def ships_to(self, platform: str) -> bool:
