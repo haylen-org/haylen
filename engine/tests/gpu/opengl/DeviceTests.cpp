@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <array>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -9,7 +8,6 @@
 #include <span>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -57,8 +55,37 @@ class OpenGlDeviceTest : public OpenGlTest {
     static constexpr Gl::Int kLoseContextOnReset = 0x8252;
     static constexpr Gl::Enum kTexture2D = 0x0DE1;
 
-    // How many times a test polls a readback, a hundredth of a second apart, before it gives up on the copy.
-    static constexpr int kPollAttempts = 300;
+    // The results of a wait for a fence that signaled, and the longest that a test waits for the GPU to finish a copy, in nanoseconds, which a driver that compiles the shaders of its first copy into an empty cache stays far below.
+    static constexpr Gl::Enum kAlreadySignaled = 0x911A;
+    static constexpr Gl::Enum kConditionSatisfied = 0x911C;
+    static constexpr Gl::Uint64 kCopyTimeout = 60'000'000'000;
+    static constexpr Gl::Int kUnsignaled = 0x9118;
+
+    // A driver that finishes a copy only once the CPU waits for the GPU, as a driver that compiles the shaders of its first copy into an empty cache finishes it later than any count of polls, so a test that only polls never sees the copy finish.
+    static inline bool caughtUp = false;
+    static inline Gl::Enum (*waitForSync)(Gl::Sync, Gl::Bitfield, Gl::Uint64) = nullptr;
+    static inline void (*readSync)(Gl::Sync, Gl::Enum, Gl::Sizei, Gl::Sizei*, Gl::Int*) = nullptr;
+
+    static Gl::Enum waitLate(Gl::Sync sync, Gl::Bitfield flags, Gl::Uint64 timeout) {
+        const Gl::Enum result = waitForSync(sync, flags, timeout);
+        caughtUp = caughtUp || result == kAlreadySignaled || result == kConditionSatisfied;
+        return result;
+    }
+
+    static void readLate(Gl::Sync sync, Gl::Enum name, Gl::Sizei count, Gl::Sizei* length, Gl::Int* values) {
+        readSync(sync, name, count, length, values);
+        if (name == Gl::kSyncStatus && !caughtUp) {
+            *values = kUnsignaled;
+        }
+    }
+
+    static void finishCopiesLate(Gl& gl) {
+        caughtUp = false;
+        waitForSync = gl.clientWaitSync;
+        readSync = gl.getSynciv;
+        gl.clientWaitSync = &waitLate;
+        gl.getSynciv = &readLate;
+    }
 
     // A mapping of a buffer that the context refuses, as a context that runs out of memory does.
     static void* refuseMap(Gl::Enum, Gl::IntPtr, Gl::SizeiPtr, Gl::Bitfield) {
@@ -179,26 +206,27 @@ TEST_P(OpenGlDeviceTest, DrawsThroughAContextThatIsLostWhenTheGpuResets) {
     EXPECT_EQ(strategy, kLoseContextOnReset);
 }
 
-// A copy of a render target whose buffer the context cannot hand over fails with the reason, instead of handing over pixels that it never read.
+// A copy of a render target whose buffer the context cannot hand over fails with the reason, instead of handing over pixels that it never read. Fences signal in order, so once a fence that follows the copy signaled, the first poll finds the copy finished, however long the driver takes for its first copy, which the driver of the test stretches past any count of polls.
 TEST_P(OpenGlDeviceTest, FailsAReadbackWhoseBufferTheContextCannotHandOver) {
     const auto opened = std::make_shared<Context>();
     opened->gl.load(*context, GetParam());
     PixelReadback readback(opened, 0, 4, 4, false);
     opened->gl.getBufferSubData = nullptr;
     opened->gl.mapBufferRange = &refuseMap;
+    finishCopiesLate(opened->gl);
 
-    std::string failure;
-    for (int attempt = 0; attempt < kPollAttempts && failure.empty(); ++attempt) {
-        try {
-            EXPECT_FALSE(readback.poll().has_value());
-        } catch (const std::runtime_error& error) {
-            failure = error.what();
-        }
+    const Gl::Sync following = opened->gl.fenceSync(Gl::kSyncGpuCommandsComplete, 0);
+    ASSERT_NE(following, nullptr);
+    const Gl::Enum waited = opened->gl.clientWaitSync(following, Gl::kSyncFlushCommandsBit, kCopyTimeout);
+    opened->gl.deleteSync(following);
+    ASSERT_TRUE(waited == kAlreadySignaled || waited == kConditionSatisfied) << "The GPU did not finish the copy of the render target within a minute.";
 
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    try {
+        static_cast<void>(readback.poll());
+        FAIL() << "The readback handed over pixels that the context never read.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_STREQ(error.what(), "The GPU could not hand over the pixels of a render target.");
     }
-
-    EXPECT_EQ(failure, "The GPU could not hand over the pixels of a render target.");
 }
 
 // A readback whose device found the context lost ends with the reason, since a lost context may never signal the fence of the copy.
