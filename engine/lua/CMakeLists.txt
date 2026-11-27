@@ -68,6 +68,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/gltf/GltfBinding.cpp
   src/3d/graphics/Camera3DBinding.cpp
   src/3d/graphics/Graphics3DBinding.cpp
+  src/3d/graphics/Mesh3DBinding.cpp
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp
   src/3d/navigation/NavMeshBinding.cpp

@@ -1,6 +1,6 @@
 # 📖 `haylen.graphics3d`
 
-The module `haylen.graphics3d` holds the cameras of 3D, in meters and radians. The [cameras guide](../3d/cameras.md) explains projections, views that keep their shape, physical cameras, depth and how points of the world and of the screen turn into each other.
+The module `haylen.graphics3d` holds the cameras and the meshes of 3D, in meters and radians. The [cameras guide](../3d/cameras.md) explains projections, views that keep their shape, physical cameras, depth and how points of the world and of the screen turn into each other, and the [meshes guide](../3d/meshes.md) explains attributes, indices, submeshes, normals, tangents and dynamic meshes.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -13,6 +13,7 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`graphics3d.newCamera(options)`](#graphics3dnewcameraoptions) | A new camera | [Camera3D](#camera3d) |
+| [`graphics3d.newMesh(options)`](#graphics3dnewmeshoptions) | A new mesh on the GPU | [Mesh3D](#mesh3d) |
 
 ## Camera3D
 
@@ -173,3 +174,105 @@ camera.physical = {}
 print(camera:appliedExposure())
 ```
 
+## Mesh3D
+
+A mesh on the GPU. Its properties read, and `drawRange` also writes:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `vertexCount` | integer | The count of its vertices. |
+| `indexCount` | integer | The count of its indices. |
+| `indexType` | string | `'uint16'` or `'uint32'`. |
+| `layout` | string | `'interleaved'` or `'separatePositions'`. |
+| `dynamic` | boolean | Whether it takes new vertices and indices. |
+| `attributes` | list of strings | The attributes it has on the GPU, such as `{'position', 'normal', 'uv0'}`. |
+| `submeshes` | list of tables | Its submeshes, with `firstIndex`, `indexCount` and `material`. |
+| `lods` | list of tables | Its levels of detail after the first, with `screenSize` and `submeshes`. |
+| `box` | `Box` | The box around its vertices. |
+| `sphere` | `Sphere` | The sphere around its vertices. |
+| `drawRange` | table or `nil` | The indices it draws of every submesh, `firstIndex`, counted from 1, and `indexCount`, or `nil` for all of them. A range past the indices or of triangles that are not whole raises `The draw range of a mesh must take whole triangles within its <count> indices.` |
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local strip = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0), m.vec3(1, 1, 0)}, indices = {1, 2, 3, 3, 2, 4}})
+strip.drawRange = {firstIndex = 1, indexCount = 3}
+```
+
+### graphics3d.newMesh(options)
+
+Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`. An unknown key raises `Unknown option "<key>".`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `positions` | list of `Vec3` or bytes | none | The positions of the vertices, which every mesh needs. Bytes hold three 32-bit floats for each vertex. |
+| `normals` | list of `Vec3` or bytes | none | The normals of the vertices. |
+| `tangents` | list of `Vec4` or bytes | none | The tangents of the vertices with the handedness of the bitangent in `w`. |
+| `uv0` | list of `Vec2` or bytes | none | The first texture coordinates. |
+| `uv1` | list of `Vec2` or bytes | none | The second texture coordinates. |
+| `colors` | list of `Color` or bytes | none | The linear colors of the vertices, four 32-bit floats each in bytes. |
+| `vertices` | table | none | Interleaved bytes of vertices: `data`, the bytes, `stride`, the bytes from one vertex to the next, and `attributes`, the offset in bytes of each attribute in a vertex by its name, `position`, `normal`, `tangent`, `uv0`, `uv1` or `color`. |
+| `indices` | list of integers or bytes | none | The three vertices of each triangle. A list counts the vertices from 1, and bytes count them from 0 in integers of the size of `indexType`, 32 bits when it is not set. Without indices the triangles take the vertices three by three. |
+| `indexType` | string | by the vertex count | `'uint16'` or `'uint32'`, the size of the indices on the GPU and of bytes of indices. Without it, the GPU takes 16 bits for up to 65536 vertices and 32 bits for more. |
+| `submeshes` | list of tables | one over every index | Ranges of triangles, each with `firstIndex`, counted from 1, `indexCount` and `material`, the material slot counted from 1. |
+| `lods` | list of tables | none | The levels of detail after the first, each with `screenSize`, the share of the height of the view below which it draws, and its `submeshes`. |
+| `removeDegenerateTriangles` | boolean | `false` | Takes out the triangles that repeat a vertex or whose corners lie on one line. |
+| `generateNormals` | number | none | Generates the normals with this smoothing angle in radians, from 0 to pi. |
+| `generateTangents` | boolean | `false` | Generates the tangents in the MikkTSpace convention, from the normals and `uv0`. |
+| `dynamic` | boolean | `false` | Whether the mesh takes new vertices and indices after it is made. |
+| `layout` | string | `'interleaved'` | `'interleaved'` or `'separatePositions'`, how the vertex buffers hold the attributes. |
+| `drawRange` | table | none | The indices that the mesh draws, as `mesh.drawRange` takes them. |
+| `label` | string | none | The name of the buffers in the tools that capture frames of the GPU. |
+
+A mesh that a check refuses raises the sentence that names the mistake, such as `A mesh needs the positions of its vertices.`, `The index at place 7 of a mesh names a vertex past the last of its 4 vertices.` or `A mesh draws triangles, so it takes its indices three by three, but it has 5.`, and the other sentences of the [checks of a mesh](../3d/meshes.md#the-checks-of-a-mesh). A list of indices with a 0 raises `A list of the indices of a mesh counts its vertices from 1.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local quad = graphics3d.newMesh({
+    positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(1, 1, 0), m.vec3(0, 1, 0)},
+    uv0 = {m.vec2(0, 1), m.vec2(1, 1), m.vec2(1, 0), m.vec2(0, 0)},
+    indices = {1, 2, 3, 1, 3, 4},
+    generateNormals = math.pi,
+    generateTangents = true,
+})
+print(quad.indexType) -- uint16
+```
+
+### mesh:updateVertices(options)
+
+Writes the attributes of a range of the vertices of a dynamic mesh. The table `options` takes the attributes and `vertices` as `newMesh` does, with every attribute of the mesh and no other, and `first`, the first vertex it writes, counted from 1. A mesh that is not dynamic raises `Only a dynamic mesh takes new vertices. Make the mesh with "dynamic" set to true.`, and vertices past the end of the mesh raise `An update of <count> vertices from the vertex <first> reaches past the <count> vertices of the mesh.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local wave = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true})
+wave:updateVertices({positions = {m.vec3(0, 1.5, 0)}, first = 3})
+```
+
+### mesh:updateIndices(indices, first)
+
+Writes indices of a dynamic mesh from the index at `first`, counted from 1, `1` by default. The indices come as `newMesh` takes them, and bytes in the size of the indices of the mesh. An index that names a vertex past the last one raises `The index at place <place> of an update of a mesh names a vertex past the last of its <count> vertices.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local mesh = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}, dynamic = true})
+mesh:updateIndices({1, 3, 2})
+```
+
+### mesh:setBounds(box)
+
+Gives the mesh the `Box` around its vertices, and the sphere around that box, such as after an update moved its vertices out of the bounds it had. A box that is not finite or whose largest corner lies below its smallest corner raises `The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local mesh = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true})
+mesh:setBounds(m.box({-1, -1, -1}, {2, 2, 1}))
+```

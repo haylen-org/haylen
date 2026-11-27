@@ -1,0 +1,173 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/math/Box.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
+
+namespace haylen::graphics3d {
+
+// The vertices and triangles of a mesh on the CPU, in meters, which a `Mesh3D` takes to the GPU. Each attribute of the vertices lives in an array of its own, as many values as positions, and an attribute without values is one the mesh does not have. The triangles take the indices three by three, or the vertices in order when the mesh has no indices, with front faces that run counter-clockwise. Submeshes split the triangles into ranges, each drawn with the material of its slot, and the levels of detail after the first hold submeshes of their own over the same indices. The fields take any value, and `validate` checks them with a sentence for what is wrong.
+class MeshData3D final {
+  public:
+    // The attributes of a vertex: its position, normal and tangent, whose `w` is the handedness of the bitangent, two sets of texture coordinates, a linear color, and the four joints and weights of a skin.
+    enum class Semantic : std::uint8_t {
+        Position,
+        Normal,
+        Tangent,
+        Uv0,
+        Uv1,
+        Color,
+        Joints,
+        Weights,
+    };
+
+    // The indices of a range of triangles and the material slot that draws them.
+    struct Submesh {
+        std::uint32_t firstIndex = 0;
+        std::uint32_t indexCount = 0;
+        std::uint32_t material = 0;
+
+        friend bool operator==(const Submesh&, const Submesh&) = default;
+    };
+
+    // The offsets that a morph target adds to the positions, normals and tangents of every vertex at its full weight, where an empty array moves nothing.
+    struct MorphTarget {
+        std::string name{};
+        std::vector<math::Vec3> positions{};
+        std::vector<math::Vec3> normals{};
+        std::vector<math::Vec3> tangents{};
+    };
+
+    // A simpler level of the mesh, which draws while the mesh covers less than its share of the height of the view, with submeshes over the indices of the mesh.
+    struct Lod {
+        float screenSize = 0.5F;
+        std::vector<Submesh> submeshes{};
+    };
+
+    // Where one attribute lies in each vertex of interleaved bytes, at its offset in bytes from the start of the vertex.
+    struct VertexStream {
+        Semantic semantic = Semantic::Position;
+        std::size_t offset = 0;
+    };
+
+    std::vector<math::Vec3> positions{};
+    std::vector<math::Vec3> normals{};
+    std::vector<math::Vec4> tangents{};
+    std::vector<math::Vec2> uv0{};
+    std::vector<math::Vec2> uv1{};
+    std::vector<math::Color> colors{};
+    std::vector<std::array<std::uint16_t, 4>> joints{};
+    std::vector<math::Vec4> weights{};
+    std::vector<std::uint32_t> indices{};
+    std::vector<Submesh> submeshes{};
+    std::vector<MorphTarget> morphTargets{};
+    std::vector<Lod> lods{};
+
+    // The box and the sphere around every position, which `recomputeBounds` computes.
+    math::Box box{};
+    math::Sphere sphere{};
+
+    // The bytes that one value of an attribute takes in bytes that the mesh reads: floats of 32 bits, and the joints as integers of 16 bits.
+    [[nodiscard]] static std::size_t getValueSize(Semantic semantic) noexcept;
+
+    [[nodiscard]] std::size_t getVertexCount() const noexcept {
+        return positions.size();
+    }
+
+    // The count of the indices that the triangles take, the vertices in order when the mesh has no indices.
+    [[nodiscard]] std::size_t getIndexCount() const noexcept {
+        return indices.empty() ? positions.size() : indices.size();
+    }
+
+    // The vertex at a corner of the triangles, by the place of the corner among the indices.
+    [[nodiscard]] std::uint32_t getCorner(std::size_t corner) const noexcept {
+        return indices.empty() ? static_cast<std::uint32_t>(corner) : indices[corner];
+    }
+
+    [[nodiscard]] bool has(Semantic semantic) const noexcept;
+
+    // The submeshes of the first level, one over every index when the mesh names none.
+    [[nodiscard]] std::vector<Submesh> getSubmeshes() const;
+
+    // Reads the attributes of the streams from interleaved bytes of vertices that lie `stride` bytes apart, as many vertices as the bytes hold, replacing the values that the mesh held for them. Throws `std::invalid_argument` for a stream that reaches past the stride or bytes that hold no whole vertices.
+    void readVertices(std::span<const std::byte> bytes, std::size_t stride, std::span<const VertexStream> streams);
+
+    // Reads the indices from bytes of integers of 16 or 32 bits, which count the vertices from 0. Throws `std::invalid_argument` for bytes that hold no whole indices.
+    void readIndices(std::span<const std::byte> bytes, gpu::Device::IndexType type);
+
+    // Throws `std::invalid_argument` with a sentence for a mesh without positions, an attribute or a morph target of another count than the positions, a value that is not finite, triangles that are not whole, an index past the last vertex, a submesh past the indices, joints without weights or levels of detail out of order.
+    void validate() const;
+
+    // Throws `std::invalid_argument` as `validate` does for the attributes of the vertices alone: no positions, an attribute of another count than the positions, joints without weights or a value that is not finite. The triangles, the submeshes and the levels of detail stay unchecked, as an update of a range of vertices needs.
+    void validateVertices() const;
+
+    // Takes out the triangles that repeat a vertex or whose corners lie on one line, keeping the order of the others, and moves the ranges of the submeshes and the levels with them. Returns how many it took out.
+    std::size_t removeDegenerateTriangles();
+
+    // Gives each corner of the triangles the normal of the faces around its position whose normals lie within the smoothing angle of its own face, each weighted by the angle of its corner there, so edges sharper than the angle stay sharp. A vertex whose corners take different normals splits into a vertex for each normal. The tangents go, since they follow the normals. Throws `std::invalid_argument` as `validate` does, and for an angle outside 0 to pi.
+    void generateNormals(float smoothingAngle);
+
+    // Computes the tangents of the vertices in the MikkTSpace convention from the positions, the normals and the first texture coordinates, the convention that normal maps are baked in, splitting a vertex whose corners take different tangents. Throws `std::invalid_argument` as `validate` does, and for a mesh without normals or first texture coordinates.
+    void generateTangents();
+
+    void recomputeBounds();
+
+    // Returns the box around the points and the sphere around them from the middle of the box. Throws `std::invalid_argument` for no points.
+    [[nodiscard]] static std::pair<math::Box, math::Sphere> computeBounds(std::span<const math::Vec3> points);
+
+  private:
+    // The value of one attribute at each corner of the triangles.
+    struct CornerValue {
+        std::uint32_t vertex = 0;
+        math::Vec4 value{};
+    };
+
+    [[nodiscard]] std::size_t getCount(Semantic semantic) const noexcept;
+    void readValue(Semantic semantic, std::size_t vertex, const std::byte* source);
+    void resizeAttribute(Semantic semantic, std::size_t count);
+    void checkFinite() const;
+    [[nodiscard]] static bool isFinite(math::Vec2 value) noexcept;
+    [[nodiscard]] static bool isFinite(math::Vec3 value) noexcept;
+    [[nodiscard]] static bool isFinite(math::Vec4 value) noexcept;
+    [[nodiscard]] static bool isFinite(math::Color value) noexcept;
+    void checkSubmeshes(std::span<const Submesh> ranges, std::string_view owner) const;
+
+    // Rebuilds the vertices so each corner takes its value of an attribute, sharing a vertex among the corners of one vertex that take the same value, and writes the values into the normals, or into the tangents for `tangentsOnly`.
+    void splitCorners(std::span<const CornerValue> corners, bool tangentsOnly);
+};
+
+} // namespace haylen::graphics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::MeshData3D::Semantic> {
+    using Value = haylen::graphics3d::MeshData3D::Semantic;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 8> kNames{{{"position", Value::Position}, {"normal", Value::Normal}, {"tangent", Value::Tangent}, {"uv0", Value::Uv0}, {"uv1", Value::Uv1}, {"color", Value::Color}, {"joints", Value::Joints}, {"weights", Value::Weights}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+} // namespace haylen::core

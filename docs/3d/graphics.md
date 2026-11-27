@@ -7,6 +7,7 @@ This guide maps the 3D graphics of Haylen, the module `haylen.graphics3d` and it
 | Part | What it is | Guide |
 | --- | --- | --- |
 | Cameras | A point of view with its projection, viewport, layers and exposure, which turns points of the world into points of a destination and back. | [Cameras](cameras.md) |
+| Meshes | Triangles in meters with the attributes of their vertices, submeshes and levels of detail, checked on the CPU and kept in buffers of the GPU. | [Meshes](meshes.md) |
 
 ## Where the parts live
 

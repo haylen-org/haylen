@@ -1,0 +1,34 @@
+#pragma once
+
+#include <vector>
+
+#include "haylen/math/Vec4.hpp"
+
+struct SMikkTSpaceContext;
+
+namespace haylen::graphics3d {
+
+class MeshData3D;
+
+// Computes tangents in the MikkTSpace convention, the one that normal maps are baked in, for each corner of the triangles of a mesh with positions, normals and first texture coordinates, with the handedness of the bitangent in `w`.
+class TangentSpace3D final {
+  public:
+    [[nodiscard]] static std::vector<math::Vec4> compute(const MeshData3D& mesh);
+
+  private:
+    // What the callbacks of MikkTSpace read and write through its context.
+    struct Work {
+        const MeshData3D* mesh = nullptr;
+        std::vector<math::Vec4>* tangents = nullptr;
+    };
+
+    [[nodiscard]] static const Work& getWork(const SMikkTSpaceContext* context) noexcept;
+    [[nodiscard]] static int getFaceCount(const SMikkTSpaceContext* context);
+    [[nodiscard]] static int getCornerCount(const SMikkTSpaceContext* context, int face);
+    static void getPosition(const SMikkTSpaceContext* context, float position[], int face, int corner);
+    static void getNormal(const SMikkTSpaceContext* context, float normal[], int face, int corner);
+    static void getUv(const SMikkTSpaceContext* context, float uv[], int face, int corner);
+    static void setTangent(const SMikkTSpaceContext* context, const float tangent[], float sign, int face, int corner);
+};
+
+} // namespace haylen::graphics3d

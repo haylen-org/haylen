@@ -207,6 +207,12 @@ class Device {
         UInt32,
     };
 
+    static constexpr std::array<std::pair<std::string_view, IndexType>, 3> kIndexTypeNames{{
+        {"none", IndexType::None},
+        {"uint16", IndexType::UInt16},
+        {"uint32", IndexType::UInt32},
+    }};
+
     enum class BlendFactor : std::uint8_t {
         Zero,
         One,

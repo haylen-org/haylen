@@ -42,6 +42,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/animation/Skeleton3DLuaTests.cpp
   3d/gltf/GltfTests.cpp
   3d/graphics/Camera3DLuaTests.cpp
+  3d/graphics/Mesh3DLuaTests.cpp
   3d/navigation/Navigation3DLuaTests.cpp
   3d/nodes/NodeTree3DTests.cpp
   3d/physics/CharacterTests.cpp

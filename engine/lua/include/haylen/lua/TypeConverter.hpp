@@ -642,6 +642,16 @@ template <> struct EnumNames<haylen::gpu::Device::BufferUpdate> {
     }
 };
 
+template <> struct EnumNames<haylen::gpu::Device::IndexType> {
+    static std::optional<haylen::gpu::Device::IndexType> fromName(std::string_view name) {
+        const auto found = std::ranges::find(haylen::gpu::Device::kIndexTypeNames, name, &std::pair<std::string_view, haylen::gpu::Device::IndexType>::first);
+        return found != haylen::gpu::Device::kIndexTypeNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(haylen::gpu::Device::IndexType value) {
+        return std::ranges::find(haylen::gpu::Device::kIndexTypeNames, value, &std::pair<std::string_view, haylen::gpu::Device::IndexType>::second)->first;
+    }
+};
+
 template <> struct EnumNames<haylen::gpu::Device::TextureType> {
     static std::optional<haylen::gpu::Device::TextureType> fromName(std::string_view name) {
         const auto found = std::ranges::find(haylen::gpu::Device::kTextureTypeNames, name, &std::pair<std::string_view, haylen::gpu::Device::TextureType>::first);

@@ -6,7 +6,7 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.graphics3d`, with the cameras of 3D.
+// Installs `haylen.graphics3d`, with the cameras and meshes of 3D.
 class Graphics3DModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {
