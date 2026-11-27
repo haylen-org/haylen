@@ -8,6 +8,8 @@ set(HAYLEN_DESKTOP @HAYLEN_DESKTOP@)
 set(HAYLEN_PORT_PLATFORM "@HAYLEN_PORT_PLATFORM@")
 set(HAYLEN_PORT_CAPABILITIES "@HAYLEN_PORT_CAPABILITIES@")
 set(HAYLEN_PORT_APP_FUNCTION "@HAYLEN_PORT_APP_FUNCTION@")
+# The folder of the SDK, whose headers the compiles of an app name as `sdk/`, as `haylen_add_app` maps it.
+set(HAYLEN_SDK_DIR "${_haylen_prefix}")
 set(HAYLEN_ENGINE_DIR "${_haylen_prefix}/@HAYLEN_SDK_SHARE_DIR@")
 set(HAYLEN_CMAKE_DIR "${HAYLEN_ENGINE_DIR}/cmake")
 set(HAYLEN_VARN_DATAVIEW_SCRIPT "${HAYLEN_ENGINE_DIR}/platform/web/varn-dataview.js")

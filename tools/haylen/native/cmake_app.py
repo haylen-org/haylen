@@ -5,7 +5,7 @@ from haylen.core.repository import Repository
 
 
 class CMakeApp:
-    """Writes the CMake text that builds the binary of an app with `haylen_add_app` in the projects that backends generate: the kind of the app, the C++ sources of a C++ app with its include folders and definitions and the Lua layer for one that runs Lua, the content that the app ships and, for a release, its bootstrap. Values reach CMake as bracket arguments, which keep every character as it is."""
+    """Writes the CMake text that builds the binary of an app with `haylen_add_app` in the projects that backends generate: the folder of the app, which the binary names as `app/`, the kind of the app, the C++ sources of a C++ app with its include folders and definitions and the Lua layer for one that runs Lua, the content that the app ships and, for a release, its bootstrap. Values reach CMake as bracket arguments, which keep every character as it is."""
 
     # Objective-C compiles only on Apple platforms, whose projects take it from the section `apple`.
     OBJECTIVE_C = frozenset({".m", ".mm"})
@@ -23,8 +23,10 @@ class CMakeApp:
         """The call of `haylen_add_app` for a target, with `content` and `bootstrap` as CMake expressions, the console subsystem of Windows when `console` asks for it, and the include folders and definitions of a C++ app."""
         release = f" BOOTSTRAP {bootstrap}" if bootstrap is not None else ""
         subsystem = " CONSOLE" if console else ""
+        # The binary names the folder of the app as `app/`, which `haylen_add_app` maps.
+        folder = f"set(HAYLEN_APP_SOURCE_DIR {CMakeApp.text(app.folder.as_posix())})"
         if app.kind is AppKind.LUA:
-            return [f"haylen_add_app({target} LUA{subsystem} CONTENT {content}{release})"]
+            return [folder, f"haylen_add_app({target} LUA{subsystem} CONTENT {content}{release})"]
 
         cpp = app.cpp
         files = cpp.files()
@@ -36,7 +38,7 @@ class CMakeApp:
             )
         sources = " ".join(CMakeApp.text(file.as_posix()) for file in files)
         lua = " WITH_LUA" if cpp.lua else ""
-        lines = [f"haylen_add_app({target} CPP{lua}{subsystem} SOURCES {sources} CONTENT {content}{release})"]
+        lines = [folder, f"haylen_add_app({target} CPP{lua}{subsystem} SOURCES {sources} CONTENT {content}{release})"]
         if cpp.include_directories:
             lines.append(f"target_include_directories({target} PRIVATE {' '.join(CMakeApp.text(path.as_posix()) for path in cpp.include_directories)})")
         if cpp.definitions:

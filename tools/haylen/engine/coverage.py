@@ -11,7 +11,8 @@ from haylen.toolchains.llvm import Llvm
 class Coverage:
     """Measures the code coverage of the engine with the source-based coverage of LLVM: it builds the engine tests instrumented in a tree of their own, runs them and writes a report to the terminal and as HTML. The report leaves out the dependencies, the tests and the platform folders that the tests of this machine cannot reach."""
 
-    IGNORED = r"(_deps|\.cache|engine/tests|engine/src/platform/(apple|android|web|windows|linux)|generated)"
+    # The objects name the files of the build tree as `build/...` and those of the dependencies as `deps/...`, as the build guide describes.
+    IGNORED = r"((^|/)(build|deps)/|engine/tests|engine/src/platform/(apple|android|web|windows|linux))"
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context

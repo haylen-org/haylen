@@ -45,6 +45,7 @@ from haylen.platforms.desktop.pdb_symbols import PdbSymbols
 from haylen.platforms.environment_report import EnvironmentReport
 from haylen.platforms.generated_tree import GeneratedTree
 from haylen.platforms.launch_request import LaunchRequest
+from haylen.platforms.machine_folders import MachineFolders
 from haylen.platforms.merge_mode import MergeMode
 from haylen.platforms.override_section import OverrideSection
 from haylen.platforms.package_request import PackageRequest
@@ -242,7 +243,7 @@ class DesktopBackend(PlatformBackend):
         return VerificationReport(tuple(checks))
 
     def symbols(self, product: BuildProduct, layout: DesktopLayout) -> list[VerificationCheck]:
-        """Checks that the executable of a release ships stripped on Linux and that its symbols resolve an address of the engine: the debug file on Linux, whose line tables the tooling reads, and the PDB with DbgHelp on Windows."""
+        """Checks that the executable of a release ships stripped on Linux and that its symbols resolve an address of the engine: the debug file on Linux, whose line tables the tooling reads, and the PDB with DbgHelp on Windows. On Linux the executable and its debug file name no folder of this machine, while MSVC keeps the full paths of the sources of a Windows build, which no documented option maps."""
         folder = product.prepared.folders.symbols
         if product.prepared.product.platform == "windows":
             pdb = folder / f"{layout.executable.stem}.pdb"
@@ -259,6 +260,9 @@ class DesktopBackend(PlatformBackend):
             )
         debug = folder / f"{layout.executable.name}.debug"
         checks.append(SymbolResolution.verify(ElfSymbols().resolve(debug), debug, DesktopBackend.NAME))
+        resolved = product.prepared.product
+        folders = MachineFolders.of(resolved.app.folder, resolved.primary.sdk.manifest.folder, self.context.environment)
+        checks.append(MachineFolders.verify((layout.executable, debug), folders, DesktopBackend.NAME))
         return checks
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
