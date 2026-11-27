@@ -1,4 +1,5 @@
 import re
+from typing import ClassVar
 
 import pytest
 
@@ -15,7 +16,7 @@ from tests.platforms.apple.apple_fixture import AppleFixture
 class AppleProjectTest:
     """The generated Xcode project of an app: written the same way for the same inputs, with one app target that compiles the Apple parts of the plugins for Lua and C++ apps alike, and the files of the app in place of the files of the template."""
 
-    CAMERA = {
+    CAMERA: ClassVar[dict[str, object]] = {
         "implementations": {"ios": "native", "macos": "native"},
         "contributions": [
             {"type": "appleClass", "platforms": ["ios", "macos"], "name": "CameraPlugin"},

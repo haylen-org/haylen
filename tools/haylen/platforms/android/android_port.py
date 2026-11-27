@@ -1,5 +1,6 @@
 import json
 import shutil
+from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -37,7 +38,7 @@ class AndroidPort(EnginePort):
     # The system libraries that the engine lists for Android, which the engine tree writes from `HAYLEN_ANDROID_LIBRARIES` of `engine/cmake/haylen-app.cmake`.
     LIBRARIES_FILE = "haylen-android.json"
     # The libraries that the SDK of an ABI installs into its library folder, by their names.
-    SDK_LIBRARIES = {SdkSlice.ENGINE: "libhaylen.a", SdkSlice.RUNTIME: "libhaylen-runtime.a", SdkSlice.LUA: "libhaylen-lua.a", SdkSlice.PLAYER: "haylen-player.o"}
+    SDK_LIBRARIES: ClassVar[dict[str, str]] = {SdkSlice.ENGINE: "libhaylen.a", SdkSlice.RUNTIME: "libhaylen-runtime.a", SdkSlice.LUA: "libhaylen-lua.a", SdkSlice.PLAYER: "haylen-player.o"}
 
     def describe(self) -> PortDescription:
         target = PortTarget(

@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 from types import MappingProxyType
+from typing import ClassVar
 
 from haylen.core.frozen import Frozen
 from haylen.platforms.apple.ios_devices import IosDevices
@@ -33,10 +34,14 @@ class AppleContributions:
     APPLE_SECTION = "apple"
     PLATFORM_SECTIONS = ("ios", "catalyst", "tvos", "visionos", "macos")
 
-    PATH = {"type": "string", "minLength": 1, "pattern": "^[^/]", "description": "A path relative to the plugin folder."}
-    NAMES = {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": True}
-    VALUES = {"type": "object", "additionalProperties": False, "required": ["values"], "properties": {"values": {"type": "object"}}}
-    SYSTEM_FRAMEWORK = {"type": "string", "pattern": "^[A-Za-z0-9_+.-]+\\.(framework|tbd)$", "description": "A framework or library of the SDK, such as StoreKit.framework or libz.tbd."}
+    PATH: ClassVar[dict[str, object]] = {"type": "string", "minLength": 1, "pattern": "^[^/]", "description": "A path relative to the plugin folder."}
+    NAMES: ClassVar[dict[str, object]] = {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": True}
+    VALUES: ClassVar[dict[str, object]] = {"type": "object", "additionalProperties": False, "required": ["values"], "properties": {"values": {"type": "object"}}}
+    SYSTEM_FRAMEWORK: ClassVar[dict[str, str]] = {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_+.-]+\\.(framework|tbd)$",
+        "description": "A framework or library of the SDK, such as StoreKit.framework or libz.tbd.",
+    }
 
     @staticmethod
     def schema(required: list[str], properties: Mapping[str, object]) -> Mapping[str, object]:

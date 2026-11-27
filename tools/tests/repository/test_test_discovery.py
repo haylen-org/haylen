@@ -1,6 +1,7 @@
 import ast
 import re
 from pathlib import PurePosixPath
+from typing import ClassVar
 
 from haylen.core.repository import Repository
 from tests.support.engine_sources import EngineSources
@@ -14,10 +15,10 @@ class TestDiscoveryTest:
     CALL = re.compile(r"\bgtest_discover_tests\s*\(([^)]*)\)")
     SUITE = re.compile(r"\b(INSTANTIATE_TEST_SUITE_P|INSTANTIATE_TYPED_TEST_SUITE_P|TYPED_TEST_SUITE)\s*\(")
     # The count of the arguments of each macro that makes the runs of a suite with a name generator.
-    NAMED_ARGUMENTS = {"INSTANTIATE_TEST_SUITE_P": 4, "INSTANTIATE_TYPED_TEST_SUITE_P": 4, "TYPED_TEST_SUITE": 3}
+    NAMED_ARGUMENTS: ClassVar[dict[str, int]] = {"INSTANTIATE_TEST_SUITE_P": 4, "INSTANTIATE_TYPED_TEST_SUITE_P": 4, "TYPED_TEST_SUITE": 3}
     KEPT_NAMES = ("NO_PRETTY_TYPES", "NO_PRETTY_VALUES")
     # The suffix of the classes that each folder of pytest tests discovers, from its settings.
-    PYTEST_SUFFIXES = {"tools/tests/": "Test", "ui-tests/windows/": "Tests"}
+    PYTEST_SUFFIXES: ClassVar[dict[str, str]] = {"tools/tests/": "Test", "ui-tests/windows/": "Tests"}
 
     @staticmethod
     def undiscovered_classes(text: str, suffix: str) -> list[str]:

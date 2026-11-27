@@ -1,6 +1,6 @@
 import codecs
 import os
-from typing import TextIO
+from typing import ClassVar, TextIO
 
 
 class KeyReader:
@@ -8,9 +8,9 @@ class KeyReader:
 
     # How long an Escape waits for the rest of the sequence of an arrow or another key that edits, which the terminal sends at once.
     SEQUENCE_SECONDS = 0.05
-    SEQUENCES = {"A": "Up", "B": "Down", "C": "Right", "D": "Left", "H": "Home", "F": "End", "1~": "Home", "7~": "Home", "4~": "End", "8~": "End", "3~": "Delete"}
-    WINDOWS_KEYS = {"H": "Up", "P": "Down", "M": "Right", "K": "Left", "G": "Home", "O": "End", "S": "Delete"}
-    CONTROLS = {"\r": "Enter", "\n": "Enter", "\t": "Tab", "\x7f": "Backspace", "\x08": "Backspace", "\x01": "Home", "\x05": "End", "\x15": "ClearLine"}
+    SEQUENCES: ClassVar[dict[str, str]] = {"A": "Up", "B": "Down", "C": "Right", "D": "Left", "H": "Home", "F": "End", "1~": "Home", "7~": "Home", "4~": "End", "8~": "End", "3~": "Delete"}
+    WINDOWS_KEYS: ClassVar[dict[str, str]] = {"H": "Up", "P": "Down", "M": "Right", "K": "Left", "G": "Home", "O": "End", "S": "Delete"}
+    CONTROLS: ClassVar[dict[str, str]] = {"\r": "Enter", "\n": "Enter", "\t": "Tab", "\x7f": "Backspace", "\x08": "Backspace", "\x01": "Home", "\x05": "End", "\x15": "ClearLine"}
 
     def __init__(self, stream: TextIO) -> None:
         self.stream = stream

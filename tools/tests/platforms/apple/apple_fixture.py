@@ -2,6 +2,7 @@ import json
 import plistlib
 import shutil
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -32,7 +33,7 @@ from tests.support.tooling_fixture import ToolingFixture
 class AppleFixture:
     """Apps, plugins and an installed Apple SDK in a temporary folder for the tests of the Apple backend: an SDK with a slice of every Apple target, whose frameworks are empty folders, a registry with the Apple backend and its engine port, and a context whose native tools never run, so a preparation writes its project and records the commands of XcodeGen and CMake."""
 
-    FRAMEWORKS = {
+    FRAMEWORKS: ClassVar[dict[str, list[str]]] = {
         "iOS": ["UIKit.framework", "Metal.framework"],
         "macCatalyst": ["UIKit.framework", "Metal.framework", "IOKit.framework"],
         "tvOS": ["UIKit.framework", "Metal.framework"],
@@ -40,7 +41,7 @@ class AppleFixture:
         "macOS": ["Cocoa.framework", "Metal.framework"],
     }
     XCODEGEN = Path("/tools/xcodegen")
-    DEFINITIONS = ["IMGUI_DEFINE_MATH_OPERATORS", 'IMGUI_USER_CONFIG="haylen/ui/ImGuiConfig.hpp"']
+    DEFINITIONS: ClassVar[list[str]] = ["IMGUI_DEFINE_MATH_OPERATORS", 'IMGUI_USER_CONFIG="haylen/ui/ImGuiConfig.hpp"']
 
     def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch, environment: dict[str, str] | None = None) -> None:
         monkeypatch.setattr(Repository, "APPS", folder / "apps")

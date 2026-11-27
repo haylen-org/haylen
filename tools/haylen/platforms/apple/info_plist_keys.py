@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from haylen.core.app_category import AppCategory
 from haylen.core.app_manifest import AppManifest
 from haylen.platforms.apple.apple_target import AppleTarget
@@ -24,14 +26,14 @@ class InfoPlistKeys:
         }
     )
     LANDSCAPE = ("UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight")
-    PHONE_ORIENTATIONS = {"landscape": LANDSCAPE, "portrait": ("UIInterfaceOrientationPortrait",), "any": ("UIInterfaceOrientationPortrait", *LANDSCAPE)}
-    PAD_ORIENTATIONS = {
+    PHONE_ORIENTATIONS: ClassVar[dict[str, tuple[str, ...]]] = {"landscape": LANDSCAPE, "portrait": ("UIInterfaceOrientationPortrait",), "any": ("UIInterfaceOrientationPortrait", *LANDSCAPE)}
+    PAD_ORIENTATIONS: ClassVar[dict[str, tuple[str, ...]]] = {
         "landscape": LANDSCAPE,
         "portrait": ("UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"),
         "any": ("UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", *LANDSCAPE),
     }
-    STATUS_BAR_STYLES = {"auto": "UIStatusBarStyleDefault", "light": "UIStatusBarStyleLightContent", "dark": "UIStatusBarStyleDarkContent"}
-    CATEGORIES = {
+    STATUS_BAR_STYLES: ClassVar[dict[str, str]] = {"auto": "UIStatusBarStyleDefault", "light": "UIStatusBarStyleLightContent", "dark": "UIStatusBarStyleDarkContent"}
+    CATEGORIES: ClassVar[dict[AppCategory, str]] = {
         AppCategory.GAME: "public.app-category.games",
         AppCategory.ENTERTAINMENT: "public.app-category.entertainment",
         AppCategory.EDUCATION: "public.app-category.education",

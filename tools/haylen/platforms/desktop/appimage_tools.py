@@ -1,6 +1,7 @@
 import tarfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.folders import Folders
@@ -19,8 +20,8 @@ class AppImageTools:
     PATCHELF_VERSION = "0.19.3"
     RELEASES = "https://github.com"
     # The release assets name the architectures as Linux does.
-    ARCHITECTURES = {"x86_64": "x86_64", "arm64": "aarch64"}
-    SHA256 = {
+    ARCHITECTURES: ClassVar[dict[str, str]] = {"x86_64": "x86_64", "arm64": "aarch64"}
+    SHA256: ClassVar[dict[str, dict[str, str]]] = {
         "x86_64": {
             "appimagetool": "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0",
             "runtime": "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",

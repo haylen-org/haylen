@@ -1,4 +1,5 @@
 import shutil
+from typing import ClassVar
 
 from haylen.core.repository import Repository
 from haylen.plugins.plugin_manifest import PluginManifest
@@ -9,7 +10,7 @@ class RepositoryPluginsTest:
 
     FOLDERS = (Repository.ROOT / "samples", Repository.ENGINE / "tests" / "data")
     TEMPLATE = Repository.TEMPLATES / "plugin"
-    TOKENS = {"{{ID}}": "echo-kit", "{{TITLE}}": "Echo Kit", "{{NAME}}": "EchoKit", "{{PACKAGE}}": "echokit", "{{SYMBOL}}": "echo_kit", "{{MACRO}}": "ECHO_KIT"}
+    TOKENS: ClassVar[dict[str, str]] = {"{{ID}}": "echo-kit", "{{TITLE}}": "Echo Kit", "{{NAME}}": "EchoKit", "{{PACKAGE}}": "echokit", "{{SYMBOL}}": "echo_kit", "{{MACRO}}": "ECHO_KIT"}
 
     def test_every_plugin_of_the_repository_loads(self):
         manifests = sorted(path for folder in RepositoryPluginsTest.FOLDERS for path in folder.rglob(PluginManifest.FILE))

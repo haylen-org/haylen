@@ -7,6 +7,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import ClassVar
 
 from png_image import Image
 from sprite_frame import SpriteFrame
@@ -19,7 +20,7 @@ class SpriteSheets:
     MANIFEST = ROOT / "tools" / "sprite-sheets.json"
     NUMBERED = re.compile(r"^(.*?)[-_ ](\d+)(\.png)?$")
     # The measures of `SpriteFrame.measure` that each pivot keeps across and down.
-    PIVOT_MEASURES = {"base": (1, 0), "foot": (4, 0), "center": (2, 3)}
+    PIVOT_MEASURES: ClassVar[dict[str, tuple[int, ...]]] = {"base": (1, 0), "foot": (4, 0), "center": (2, 3)}
 
     @staticmethod
     def atlas_clips(path: Path) -> dict[str, list[SpriteFrame]]:

@@ -2,6 +2,7 @@ import re
 import shutil
 from pathlib import Path
 from types import MappingProxyType
+from typing import ClassVar
 
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.protected_releases import ProtectedReleases
@@ -75,7 +76,7 @@ class DesktopBackend(PlatformBackend):
     INSTALLER = "installer"
     STEAM = "steam"
     PACKAGES = (".exe", ".deb", ".AppImage")
-    DEVICES = {"windows": "This PC", "linux": "This computer"}
+    DEVICES: ClassVar[dict[str, str]] = {"windows": "This PC", "linux": "This computer"}
     # The symbol files that `haylen_add_app` keeps beside a release: the debug file on Linux and the PDB on Windows.
     SYMBOL_SUFFIXES = (".debug", ".pdb")
     LISTED_SECTIONS = 3
@@ -86,19 +87,19 @@ class DesktopBackend(PlatformBackend):
         PathTool("file", 'Install it with the package "file", such as with "apt install file".'),
         PathTool("dpkg-shlibdeps", 'Install it with the package "dpkg-dev", such as with "apt install dpkg-dev".'),
     )
-    URL_SCHEME = {
+    URL_SCHEME: ClassVar[dict[str, object]] = {
         "type": "object",
         "additionalProperties": False,
         "required": ["scheme"],
         "properties": {"scheme": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9+.-]*$", "description": 'A URL scheme as RFC 3986 spells one, such as "camera-scanner".'}},
     }
-    EXECUTABLE_NAME = {
+    EXECUTABLE_NAME: ClassVar[dict[str, str]] = {
         "type": "string",
         "pattern": "^[a-z0-9][a-z0-9-]*$",
         "description": "The name of the executable and of the packages of the app in lowercase dash-case, the name of the app folder in lowercase dash-case by default.",
     }
     # The settings of each desktop, besides the keys that the core reads.
-    SECTIONS = {
+    SECTIONS: ClassVar[dict[str, object]] = {
         "windows": {
             "type": "object",
             "additionalProperties": False,

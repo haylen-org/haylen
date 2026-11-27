@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from typing import ClassVar
 
 from haylen.core.app_category import AppCategory
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
@@ -14,9 +15,9 @@ class AndroidManifestFile:
     PATH = "app/src/main/AndroidManifest.xml"
     # The permissions of the template, which network access, the network events, the rumble of gamepads and the local network need.
     DEFAULT_PERMISSIONS = ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.VIBRATE")
-    ORIENTATIONS = {"landscape": "sensorLandscape", "portrait": "sensorPortrait", "any": "fullSensor"}
+    ORIENTATIONS: ClassVar[dict[str, str]] = {"landscape": "sensorLandscape", "portrait": "sensorPortrait", "any": "fullSensor"}
     # The features that the app uses without requiring them, which `features` of the section requires or adds to.
-    DEFAULT_FEATURES = {
+    DEFAULT_FEATURES: ClassVar[dict[str, bool]] = {
         "android.hardware.touchscreen": False,
         "android.hardware.screen.portrait": False,
         "android.hardware.screen.landscape": False,
@@ -24,7 +25,7 @@ class AndroidManifestFile:
         "android.hardware.gamepad": False,
     }
     # The attributes of the activity that the engine needs, each with the reason, which `activityAttributes` of the section may repeat but not change.
-    FIXED_ACTIVITY = {
+    FIXED_ACTIVITY: ClassVar[dict[str, tuple[str, ...]]] = {
         "name": ("dev.haylen.HaylenActivity", "the engine, whose activity runs the app,"),
         "configChanges": (
             "orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|touchscreen|density|uiMode|colorMode|locale|layoutDirection|fontScale|fontWeightAdjustment|mcc|mnc",
@@ -34,7 +35,7 @@ class AndroidManifestFile:
         "launchMode": ("singleTop", "the engine, whose single activity keeps the screens of plugins over the app when the launcher brings it back,"),
     }
     # The values of `android:appCategory`, which an app without a category and the other categories of an app leave out.
-    CATEGORIES = {
+    CATEGORIES: ClassVar[dict[AppCategory, str]] = {
         AppCategory.GAME: "game",
         AppCategory.PRODUCTIVITY: "productivity",
         AppCategory.GRAPHICS: "image",

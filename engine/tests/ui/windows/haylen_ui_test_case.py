@@ -51,12 +51,12 @@ class HaylenUiTestCase:
     class Event(ctypes.Union):
         pass
 
-    Event._fields_ = [("mi", MouseInput), ("ki", KeyboardInput)]
+    Event._fields_ = (("mi", MouseInput), ("ki", KeyboardInput))
 
     class Input(ctypes.Structure):
         pass
 
-    Input._fields_ = [("type", wintypes.DWORD), ("event", Event)]
+    Input._fields_ = (("type", wintypes.DWORD), ("event", Event))
 
     class BitmapInfoHeader(ctypes.Structure):
         _fields_ = [

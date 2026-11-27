@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.repository import Repository
 from tests.support.script_scope import ScriptScope
@@ -11,7 +12,7 @@ class ScriptScopeTest:
     """Every script of the repository, of the web runtime, the template of the web backend, the web modules of plugins, the browser checks and the pages that hold scripts, holds classes, its imports and the one entry that the platform dictates, which forwards to a class, so no function, variable or immediately invoked function lives at its top level, and no module imports a module that imports it back, through a file next to it or the module of a plugin. The two sides of the web runtime meet through declared objects: the page side alone writes the API of `Module.haylen`, and the engine side only reads the options that the page sets there."""
 
     # The tokens of the plugin template, which become code once "plugin new" replaces them.
-    TEMPLATE_TOKENS = {"{{ID}}": "sample-plugin", "{{NAME}}": "SamplePlugin", "{{TITLE}}": "Sample Plugin"}
+    TEMPLATE_TOKENS: ClassVar[dict[str, str]] = {"{{ID}}": "sample-plugin", "{{NAME}}": "SamplePlugin", "{{TITLE}}": "Sample Plugin"}
     RUNTIME = Repository.ROOT / "engine" / "platform" / "web" / "haylen-runtime.js"
     PAGE = Repository.ROOT / "engine" / "platform" / "web" / "haylen-page.js"
     WRITES_PAGE_OBJECT = re.compile(r"\b(?:Module\.haylen|this\.options|options)(?:\.\w+)+\s*=[^=]")

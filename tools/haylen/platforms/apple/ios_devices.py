@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from haylen.core.app_manifest import AppManifest
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.platforms.apple.apple_target import AppleTarget
@@ -12,8 +14,8 @@ class IosDevices:
     IPAD = "ipad"
     DEFAULT = (IPHONE, IPAD)
     # The values of `TARGETED_DEVICE_FAMILY` that name each device.
-    FAMILIES = {IPHONE: "1", IPAD: "2"}
-    SCHEMA = {
+    FAMILIES: ClassVar[dict[str, str]] = {IPHONE: "1", IPAD: "2"}
+    SCHEMA: ClassVar[dict[str, object]] = {
         "type": "array",
         "items": {"enum": list(DEFAULT)},
         "minItems": 1,

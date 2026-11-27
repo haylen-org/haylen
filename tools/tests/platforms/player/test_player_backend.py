@@ -1,5 +1,6 @@
 import shutil
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -20,7 +21,7 @@ class PlayerBackendTest:
     class RecordedRun:
         """Stands in for the run of the development tools and records how the backend starts the player."""
 
-        commands: list[tuple[list, dict | None]] = []
+        commands: ClassVar[list[tuple[list, dict | None]]] = []
 
         def __init__(self, context: object, product: object, launch: LaunchRequest, reach: object, shipped: Path) -> None:
             self.developing = launch.development

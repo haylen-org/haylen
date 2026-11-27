@@ -3,6 +3,7 @@ import threading
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.cli.report_printer import ReportPrinter
 from haylen.clock import Clock
@@ -24,7 +25,7 @@ class MacAppCheck:
 
     TARGETS = ("macos", "catalyst")
     # Each way of quitting, with how the steps and the failures of the check name it.
-    WAYS = {"closeButton": "closing its window with the close button", "quitEvent": "quitting it as the Dock does"}
+    WAYS: ClassVar[dict[str, str]] = {"closeButton": "closing its window with the close button", "quitEvent": "quitting it as the Dock does"}
     START_SECONDS = 120
     SETTLE_SECONDS = 3
     QUIT_SECONDS = 10

@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.errors.missing_keys_error import MissingKeysError
@@ -16,7 +17,7 @@ class AndroidSigningKey:
 
     FOLDER = Path("platform") / "android" / "keystore"
     # The values of a key, each with the suffix of its environment variable.
-    VARIABLES = {"storeFile": "STORE_FILE", "storePassword": "STORE_PASSWORD", "keyAlias": "KEY_ALIAS", "keyPassword": "KEY_PASSWORD"}
+    VARIABLES: ClassVar[dict[str, str]] = {"storeFile": "STORE_FILE", "storePassword": "STORE_PASSWORD", "keyAlias": "KEY_ALIAS", "keyPassword": "KEY_PASSWORD"}
     KINDS = ("release", "debug")
     DEFAULT_ALIAS = "upload"
     DEFAULT_PASSWORD = "upload"

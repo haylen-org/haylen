@@ -1,5 +1,6 @@
 import shutil
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
@@ -18,7 +19,7 @@ from haylen.toolchains.linux_toolchain import LinuxToolchain
 class HostNativeLibraries:
     """Places the native libraries of the app and its plugins that ship to the desktop of this machine in one folder, where the desktop player and the executables of desktop apps load them with `native.load`: a prebuilt file as it is, the macOS library of a prebuilt xcframework, or the shared library that the CMake project of a library builds against the native API of the SDK, whose target `haylen::native` gives it `HaylenNative.h` and nlohmann/json. Desktops load every library dynamically."""
 
-    SHARED_LIBRARIES = {"macos": "lib{name}.dylib", "windows": "{name}.dll", "linux": "lib{name}.so"}
+    SHARED_LIBRARIES: ClassVar[dict[str, str]] = {"macos": "lib{name}.dylib", "windows": "{name}.dll", "linux": "lib{name}.so"}
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context

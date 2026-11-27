@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.app_colors import AppColors
 from haylen.core.app_manifest import AppManifest
@@ -10,7 +11,7 @@ class SplashCatalog:
     """Writes `Splash.xcassets`, whose `splash-logo` image and `splash-background` color the launch screens of iOS, iPadOS, Mac Catalyst and tvOS show: the logo of `splash.logo` in `haylen.json` or the logo of the engine, and the background of the splash, or the clear color of the app, with the dark variant of `splash.darkBackground` when the app gives one."""
 
     FOLDER = "Splash.xcassets"
-    INFO = {"info": {"author": "xcode", "version": 1}}
+    INFO: ClassVar[dict[str, object]] = {"info": {"author": "xcode", "version": 1}}
 
     @staticmethod
     def contents(document: dict) -> bytes:

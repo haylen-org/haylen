@@ -1,5 +1,6 @@
 import struct
 from dataclasses import dataclass
+from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
 
@@ -19,7 +20,7 @@ class JavaClassFile:
     CLASS = 7
     # The texts of the constants are modified UTF-8, which equals UTF-8 for the names of classes, methods and descriptors, so only those are decoded.
     # The bytes that each kind of constant holds after its tag, besides the text of a UTF-8 constant, whose length comes first.
-    CONSTANT_SIZES = {3: 4, 4: 4, 5: 8, 6: 8, 7: 2, 8: 2, 9: 4, 10: 4, 11: 4, 12: 4, 15: 3, 16: 2, 17: 4, 18: 4, 19: 2, 20: 2}
+    CONSTANT_SIZES: ClassVar[dict[int, int]] = {3: 4, 4: 4, 5: 8, 6: 8, 7: 2, 8: 2, 9: 4, 10: 4, 11: 4, 12: 4, 15: 3, 16: 2, 17: 4, 18: 4, 19: 2, 20: 2}
     # A long or a double takes two entries of the constant pool.
     WIDE_CONSTANTS = (5, 6)
 

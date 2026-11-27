@@ -7,6 +7,7 @@ import subprocess
 import zipfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.cli.report_printer import ReportPrinter
 from haylen.core.app_manifest import AppManifest
@@ -41,12 +42,12 @@ class UiTests:
     PROJECT = Repository.ENGINE / "tests" / "ui" / "apple"
     FOLDER = "ui-tests"
     # The folder of the tests of each runner inside the folder of the UI tests, with their language and their files.
-    RUNNERS = {"apple": ("Swift", "*.swift"), "android": ("Kotlin", "*.kt"), "windows": ("Python", "test_*.py")}
+    RUNNERS: ClassVar[dict[str, tuple[str, ...]]] = {"apple": ("Swift", "*.swift"), "android": ("Kotlin", "*.kt"), "windows": ("Python", "test_*.py")}
     RUNNER = "com.haylen.uitests.xctrunner"
     # Each simulator platform of the UI tests with the scheme of the runner and the family of its simulators.
-    PLATFORMS = {"ios-simulator": ("iOS", "iOS"), "tvos-simulator": ("tvOS", "tvOS"), "visionos-simulator": ("visionOS", "xrOS")}
+    PLATFORMS: ClassVar[dict[str, tuple[str, ...]]] = {"ios-simulator": ("iOS", "iOS"), "tvos-simulator": ("tvOS", "tvOS"), "visionos-simulator": ("visionOS", "xrOS")}
     # Each device platform of the UI tests with the scheme of the runner.
-    DEVICES = {"ios": "iOS", "tvos": "tvOS", "visionos": "visionOS"}
+    DEVICES: ClassVar[dict[str, str]] = {"ios": "iOS", "tvos": "tvOS", "visionos": "visionOS"}
     # The targets of the apps of this Mac, which the runner of the Mac drives, since a Mac Catalyst app is an app of the Mac too.
     MACS = ("macos", "catalyst")
     MAC_SCHEME = "macOS"

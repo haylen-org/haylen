@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import pytest
 
 from haylen.core.errors.build_error import BuildError
@@ -10,7 +12,7 @@ class WebStartReportTest:
     PAGE = 'The page of "Tests" on "webGpu"'
     SITE = "http://127.0.0.1:8000/"
     # The `config.json` of the site of a protected release with its logo.
-    CONFIG = {"splash": {"logo": "splash.png"}, "release": {"files": ["manifest.hman", "domain.hpak"]}}
+    CONFIG: ClassVar[dict[str, object]] = {"splash": {"logo": "splash.png"}, "release": {"files": ["manifest.hman", "domain.hpak"]}}
 
     @staticmethod
     def state(percent: str | None, starting: bool = False, ended: bool = False, logo: bool | None = True, images: int = 1, bar: bool = True) -> dict:

@@ -2,6 +2,7 @@ import io
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.repository import Repository
@@ -36,7 +37,7 @@ class AndroidNativeMethods:
     ENGINE_PACKAGE = "dev/haylen/"
     CLASSES = "classes.jar"
     # The escapes of JNI names for the characters of binary names that a C name cannot hold.
-    ESCAPES = {"/": "_", "_": "_1", ";": "_2", "[": "_3"}
+    ESCAPES: ClassVar[dict[str, str]] = {"/": "_", "_": "_1", ";": "_2", "[": "_3"}
 
     natives: tuple[Native, ...]
 

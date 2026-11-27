@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.content.protected_release import ProtectedRelease
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
@@ -15,7 +16,7 @@ from haylen.platforms.apple.apple_target import AppleTarget
 class BackgroundAssetPacks:
     """Packs every named pack of the protected release of an app into an asset pack of Background Assets with `ba-package`, when a plugin delivers the packs from the App Store through its `assetPacks` contribution. The packs that it lists in `prefetch` download with the install and every update, the others when the app asks for them, and the shards of each lie in a folder named after the pack, which the plugin finds in the downloaded packs. The archives are for the upload of the app to App Store Connect."""
 
-    SYSTEMS = {"ios": "iOS", "catalyst": "iOS", "tvos": "tvOS", "visionos": "visionOS", "macos": "macOS"}
+    SYSTEMS: ClassVar[dict[str, str]] = {"ios": "iOS", "catalyst": "iOS", "tvos": "tvOS", "visionos": "visionOS", "macos": "macOS"}
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context

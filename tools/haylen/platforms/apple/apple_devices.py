@@ -2,6 +2,7 @@ import json
 import re
 import tempfile
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
@@ -14,10 +15,10 @@ class AppleDevices:
     """The simulators of iOS, tvOS and visionOS that Xcode has on this Mac and the iPhones, iPads, Apple TVs and Apple Vision Pros paired with it, by the identifier that `--device` takes."""
 
     # The simulator target of each family of simulator runtimes and the device target of each platform that devicectl reports.
-    SIMULATOR_TARGETS = {"iOS": "ios-simulator", "tvOS": "tvos-simulator", "xrOS": "visionos-simulator"}
-    DEVICE_TARGETS = {"iOS": "ios", "tvOS": "tvos", "visionOS": "visionos"}
+    SIMULATOR_TARGETS: ClassVar[dict[str, str]] = {"iOS": "ios-simulator", "tvOS": "tvos-simulator", "xrOS": "visionos-simulator"}
+    DEVICE_TARGETS: ClassVar[dict[str, str]] = {"iOS": "ios", "tvOS": "tvos", "visionOS": "visionos"}
     # The system that people know each family of simulator runtimes by, and the one of an iPad, which runs iPadOS from the iOS runtime and the iOS platform.
-    SYSTEMS = {"iOS": "iOS", "tvOS": "tvOS", "xrOS": "visionOS", "visionOS": "visionOS"}
+    SYSTEMS: ClassVar[dict[str, str]] = {"iOS": "iOS", "tvOS": "tvOS", "xrOS": "visionOS", "visionOS": "visionOS"}
     IPAD = "iPadOS"
     # A runtime of simulators names its family and version, such as "iOS-27-2", and a runtime of one device type adds the type after them.
     RUNTIME = re.compile(r"SimRuntime\.([A-Za-z]+)-(\d+(?:-\d+)*)")

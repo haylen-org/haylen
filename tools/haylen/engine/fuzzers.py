@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.engine_tree import EngineTree
@@ -22,7 +24,7 @@ class Fuzzers:
         "haylen-physics-shape-fuzzer",
     )
     # The folders of test files of the repository that seed the corpus of a fuzzer, which libFuzzer reads without writing to them.
-    SEEDS = {"haylen-gltf-fuzzer": ("engine", "tests", "data", "gltf", "content")}
+    SEEDS: ClassVar[dict[str, tuple[str, ...]]] = {"haylen-gltf-fuzzer": ("engine", "tests", "data", "gltf", "content")}
     MAXIMUM_LENGTH = 65536
 
     def __init__(self, context: ToolingContext) -> None:

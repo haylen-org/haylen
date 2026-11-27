@@ -4,6 +4,7 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.cli.report_printer import ReportPrinter
 from haylen.core.app_pipeline import AppPipeline
@@ -37,53 +38,53 @@ class WebChecks:
     DRIVERS = Repository.ENGINE / "tests" / "web"
     GRAPHICS_APIS = ("webGpu", "webGl2")
     # The error screen check: an app that stops with an error at a key, whose page opens in a browser that lets the page write the clipboard, one that refuses it and one without its API, on each graphics API, since a restart makes a new GPU device.
-    ERROR_SCREEN_STEPS = {
+    ERROR_SCREEN_STEPS: ClassVar[dict[str, list[str]]] = {
         "granted": ["ready", "drew on after a canvas of the page", "stopped", "copied", "restarted by the key", "stopped again", "restarted by a click"],
         "refused": ["ready", "stopped", "refused", "restarted by the key"],
         "missing": ["ready", "stopped", "refused", "restarted by the key"],
     }
-    ERROR_SCREEN_BROWSERS = {"granted": "lets the page write the clipboard", "refused": "refuses the clipboard", "missing": "has no clipboard API"}
+    ERROR_SCREEN_BROWSERS: ClassVar[dict[str, str]] = {"granted": "lets the page write the clipboard", "refused": "refuses the clipboard", "missing": "has no clipboard API"}
     # A page that names a graphics API that the engine does not know shows the reason instead of waiting for an app that never starts.
-    UNKNOWN_API_STEPS = ["reported", "shown"]
+    UNKNOWN_API_STEPS: ClassVar[list[str]] = ["reported", "shown"]
     # The wake lock check: an app that keeps the screen on from its start and lets it sleep at a key, in a browser that grants the wake lock, one that refuses it and one without its API, which only warns while the app runs on.
-    WAKE_LOCK_STEPS = {
+    WAKE_LOCK_STEPS: ClassVar[dict[str, list[str]]] = {
         "granted": ["ready", "taken", "released when hidden", "taken when shown", "released when the app lets the screen sleep"],
         "refused": ["ready", "warned", "runs on"],
         "missing": ["ready", "warned", "runs on"],
     }
-    WAKE_LOCK_BROWSERS = {"granted": "grants the wake lock", "refused": "refuses the wake lock", "missing": "has no Screen Wake Lock API"}
+    WAKE_LOCK_BROWSERS: ClassVar[dict[str, str]] = {"granted": "grants the wake lock", "refused": "refuses the wake lock", "missing": "has no Screen Wake Lock API"}
     # The screens check: an app that asks to see every screen at a key, in a browser that grants the permission "window-management", one that denies it and one without the Window Management API.
-    SCREENS_STEPS = {
+    SCREENS_STEPS: ClassVar[dict[str, list[str]]] = {
         "granted": ["ready", "sees every screen"],
         "denied": ["ready", "refused"],
         "missing": ["ready", "unsupported"],
     }
-    SCREENS_BROWSERS = {"granted": "grants every screen", "denied": "denies every screen", "missing": "has no Window Management API"}
+    SCREENS_BROWSERS: ClassVar[dict[str, str]] = {"granted": "grants every screen", "denied": "denies every screen", "missing": "has no Window Management API"}
     # The canvas check: a page in a desktop window of density 2 whose canvas, of a window that `haylen.json` keeps from resizing, fills the page and follows a resize and a move to a screen of density 1, when the first graphics API starts, when the browser offers no WebGPU adapter, so the window of WebGL2 opens on the canvas after the window of WebGPU closed, and in the Worker mode.
-    CANVAS_STEPS = {
+    CANVAS_STEPS: ClassVar[dict[str, list[str]]] = {
         "first": ["ready", "fills the page", "follows a resize", "follows the density"],
         "fallback": ["ready", "fell back to WebGL2", "fills the page", "follows a resize", "follows the density"],
         "worker": ["ready", "fills the page", "follows a resize", "follows the density"],
         "noGraphics": ["showed the failure"],
     }
-    CANVAS_BROWSERS = {
+    CANVAS_BROWSERS: ClassVar[dict[str, str]] = {
         "first": "starts the graphics API of the page",
         "fallback": "offers no WebGPU adapter",
         "worker": "runs the app in the Worker mode",
         "noGraphics": "offers no graphics API to the canvas of the app",
     }
     # The text input check: a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also the second field while the first one edits.
-    TEXT_INPUT_STEPS = ["ready", "the first field took the keys", "the second field took the keys"]
-    TEXT_INPUT_BROWSERS = {"touch": "emulates a phone with a touch screen", "mouse": "clicks with the mouse of a desktop"}
+    TEXT_INPUT_STEPS: ClassVar[list[str]] = ["ready", "the first field took the keys", "the second field took the keys"]
+    TEXT_INPUT_BROWSERS: ClassVar[dict[str, str]] = {"touch": "emulates a phone with a touch screen", "mouse": "clicks with the mouse of a desktop"}
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.
-    GAMEPADS_STEPS = ["ready", "connected two gamepads", "told two gamepads apart", "kept the other in its slot", "reconnected in its place", "pressed again in its place"]
-    GAMEPADS_MODES = {"page": "runs the app on the page", "worker": "runs the app in the Worker mode"}
+    GAMEPADS_STEPS: ClassVar[list[str]] = ["ready", "connected two gamepads", "told two gamepads apart", "kept the other in its slot", "reconnected in its place", "pressed again in its place"]
+    GAMEPADS_MODES: ClassVar[dict[str, str]] = {"page": "runs the app on the page", "worker": "runs the app in the Worker mode"}
     # The fullscreen check: each promise settles once the window reports its mode, and a change that a newer one replaces fails with the code `denied`.
-    FULLSCREEN_STEPS = ["ready", "entered", "heard", "left", "replaced", "replacing", "ends windowed"]
+    FULLSCREEN_STEPS: ClassVar[list[str]] = ["ready", "entered", "heard", "left", "replaced", "replacing", "ends windowed"]
     # The orientation check: a phone held in portrait shows the turn screen of the page over an app that takes landscape while the app runs on, the screen goes away once the phone turns, and the lock of the app replaces the orientation of `haylen.json`.
-    ORIENTATION_STEPS = ["ready", "shown in portrait", "runs under it", "hidden in landscape", "locked portrait", "shown for the lock", "turns freely", "hidden for any"]
+    ORIENTATION_STEPS: ClassVar[list[str]] = ["ready", "shown in portrait", "runs under it", "hidden in landscape", "locked portrait", "shown for the lock", "turns freely", "hidden for any"]
     # The plugin check: a page whose permissions policy governs one feature that its plugin requires, with an error of the page and a plugin whose web module imports the module of the plugin it depends on.
-    PLUGIN_STEPS = [
+    PLUGIN_STEPS: ClassVar[list[str]] = [
         "checked",
         "lacks only the governed feature",
         "fails an error of the page as an exception",
@@ -93,7 +94,7 @@ class WebChecks:
     ]
     # The editor check: a page of the web player of the web SDK in development whose editor builds a project file by file, runs it, reloads, rejects and restores a module, applies a failing batch atomically, keeps the budget of the project, stops code and a finalizer that never end through the execution budget, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, without an error of the page, and a page that names a development server without asking for development runs its app outside development.
     EDITOR_PAGE = "editor-check.html"
-    EDITOR_STEPS = [
+    EDITOR_STEPS: ClassVar[list[str]] = [
         "ready",
         "kept the storage namespace to one tab",
         "hid and showed the canvas",
@@ -116,7 +117,7 @@ class WebChecks:
     ]
     # The same page in the Worker mode, whose runtime runs in a dedicated worker that the page reaches for audio, input, gamepads, the mirror of screen readers, plugins and videos, and whose editor terminates a worker that stopped answering or that has not started.
     WORKER_HOSTING = "hosting=worker"
-    WORKER_STEPS = [
+    WORKER_STEPS: ClassVar[list[str]] = [
         "ready",
         "refused an audio output",
         "prepared input",
@@ -154,7 +155,7 @@ class WebChecks:
     MEMORY_BUFFER_LIMIT = 64 * 1024**2
     MEMORY_SECONDS = 600
     # The loading check: the page of the template, with its logo, a page of the app without "#splash-logo", which shows the bar alone, and the default shell of "haylen_add_app" of the web player, which plays the zipped package of its address.
-    LOADING_APPS = {"web-loading": "with the logo of the template", "web-loading-bar": "without a logo"}
+    LOADING_APPS: ClassVar[dict[str, str]] = {"web-loading": "with the logo of the template", "web-loading-bar": "without a logo"}
     SHELL_PAGE = "haylen.html"
 
     def __init__(self, context: ToolingContext, pipeline: AppPipeline) -> None:

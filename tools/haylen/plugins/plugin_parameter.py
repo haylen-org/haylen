@@ -1,12 +1,13 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import ClassVar
 
 
 @dataclass(frozen=True)
 class PluginParameter:
     """A value that an app gives a plugin in `haylen.json`, with its type, the platforms it applies to and its default. A `file` is a path relative to the app folder."""
 
-    CHECKS = {
+    CHECKS: ClassVar[dict[str, Callable[[object], bool]]] = {
         "string": lambda value: isinstance(value, str),
         "file": lambda value: isinstance(value, str),
         "number": lambda value: isinstance(value, int | float) and not isinstance(value, bool),
@@ -15,7 +16,7 @@ class PluginParameter:
         "array": lambda value: isinstance(value, tuple | list),
         "object": lambda value: isinstance(value, Mapping),
     }
-    TYPE_WORDS = {
+    TYPE_WORDS: ClassVar[dict[str, str]] = {
         "string": "a text",
         "file": "the path of a file",
         "number": "a number",

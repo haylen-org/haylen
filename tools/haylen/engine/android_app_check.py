@@ -2,6 +2,7 @@ import re
 import subprocess
 import time
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.cli.report_printer import ReportPrinter
 from haylen.core.app_manifest import AppManifest
@@ -31,7 +32,7 @@ class AndroidAppCheck:
     # The line that the engine logs once its GPU device started, with the name of its graphics API.
     DRAWS_THROUGH = re.compile(r'The app draws through "([^"]+)"\.')
     # The levels of logcat that fail the check, for the lines of the engine and of the runtime of Java, whose crashes it logs at the level of errors.
-    FAILURES = {AndroidLauncher.LOG_TAG: ("E", "F"), AndroidLauncher.CRASH_TAG: ("E", "F")}
+    FAILURES: ClassVar[dict[str, tuple[str, ...]]] = {AndroidLauncher.LOG_TAG: ("E", "F"), AndroidLauncher.CRASH_TAG: ("E", "F")}
     FILTERS = (f"{AndroidLauncher.LOG_TAG}:V", f"{AndroidLauncher.CRASH_TAG}:E", "*:S")
 
     def __init__(self, context: ToolingContext, pipeline: AppPipeline) -> None:

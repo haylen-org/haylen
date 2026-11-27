@@ -1,5 +1,6 @@
 import re
 from pathlib import PurePosixPath
+from typing import ClassVar
 
 from haylen.core.repository import Repository
 from tests.support.tracked_files import TrackedFiles
@@ -10,7 +11,7 @@ class RepositoryFilesTest:
 
     FONT_SUFFIXES = (".otf", ".ttf", ".woff", ".woff2")
     # The URL of each sibling repository with the files that describe it or pin it.
-    SIBLINGS = {
+    SIBLINGS: ClassVar[dict[str, tuple[str, ...]]] = {
         "github.com/haylen-org/haylen-runner": ("AGENTS.md", "KANBAN.md"),
         "github.com/haylen-org/haylen-plugins": ("AGENTS.md", "KANBAN.md"),
         "github.com/haylen-org/haylen-shader-compiler": ("AGENTS.md", "KANBAN.md", "docs/graphics/shaders.md", "docs/tools/build.md", "engine/cmake/haylen-shader-compiler.json"),

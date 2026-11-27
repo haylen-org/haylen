@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
@@ -17,7 +18,7 @@ class AppShaders:
 
     LIBRARY = Repository.ENGINE / "shaders" / "include"
     # Every material compiles once per kind of draw and once more for lit canvases, and the engine picks the program of a draw by these names.
-    PROGRAMS = {
+    PROGRAMS: ClassVar[dict[str, list[str]]] = {
         "sprite": [],
         "sprite_lit": ["HAYLEN_LIT"],
         "batch": ["HAYLEN_BATCH"],

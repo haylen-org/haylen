@@ -1,6 +1,7 @@
 import json
 from collections.abc import Mapping
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_package import ReleasePackage
@@ -46,9 +47,9 @@ class AppleProject:
     BRIDGING_HEADER = "HaylenBridging.h"
     SPLASH_LOGO = "splash-logo.svg"
     # The SDK that the project names for each platform of Xcode, whose simulator the destination of a build picks.
-    SDKROOTS = {"macOS": "macosx", "iOS": "iphoneos", "tvOS": "appletvos", "visionOS": "xros"}
+    SDKROOTS: ClassVar[dict[str, str]] = {"macOS": "macosx", "iOS": "iphoneos", "tvOS": "appletvos", "visionOS": "xros"}
     # The setting of the oldest system version of each platform of Xcode.
-    DEPLOYMENT_TARGETS = {"macOS": "MACOSX_DEPLOYMENT_TARGET", "iOS": "IPHONEOS_DEPLOYMENT_TARGET", "tvOS": "TVOS_DEPLOYMENT_TARGET", "visionOS": "XROS_DEPLOYMENT_TARGET"}
+    DEPLOYMENT_TARGETS: ClassVar[dict[str, str]] = {"macOS": "MACOSX_DEPLOYMENT_TARGET", "iOS": "IPHONEOS_DEPLOYMENT_TARGET", "tvOS": "TVOS_DEPLOYMENT_TARGET", "visionOS": "XROS_DEPLOYMENT_TARGET"}
     # The files of the template that every target takes from the root of the template, besides the files of the folder of its platform.
     ROOT_FILES = ("main.m", BRIDGING_HEADER)
     # The bootstrap of a Debug build reads the package as it is and stops a build of the project where the preprocessor marks a release, which needs the protected release.

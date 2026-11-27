@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from haylen.core.frozen import Frozen
 from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.property_lists import PropertyLists
@@ -9,7 +11,7 @@ class AppExtension:
     """The XcodeGen target of an app extension that a plugin adds, which builds the sources of the extension with the identity of the app and the bundle identifier of the app followed by the name of the extension in lowercase, with the Info.plist and the entitlements that its contribution gives. The app embeds it."""
 
     # The kinds of app extension with the XcodeGen type of each and the Info.plist key that names its extension point.
-    KINDS = {
+    KINDS: ClassVar[dict[str, tuple[str, ...]]] = {
         "extensionKit": ("extensionkit-extension", "EXAppExtensionAttributes", "EXExtensionPointIdentifier"),
         "appExtension": ("app-extension", "NSExtension", "NSExtensionPointIdentifier"),
     }

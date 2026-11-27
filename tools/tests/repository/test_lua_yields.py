@@ -1,4 +1,5 @@
 import re
+from typing import ClassVar
 
 from haylen.core.repository import Repository
 from tests.support.engine_sources import EngineSources
@@ -11,7 +12,7 @@ class LuaYieldTest:
     FUNCTION = re.compile(r"^[A-Za-z][\w:<>,* &]*?\b(\w+::\w+)\s*\([^;]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{", re.MULTILINE)
     TEST = re.compile(r"\bTEST(?:_F|_P)?\(\s*(\w+)\s*,\s*(\w+)\s*\)")
     # Each function that calls Lua through a continuation or yields, with the test that yields through it.
-    YIELDING = {
+    YIELDING: ClassVar[dict[str, str]] = {
         "ExecutionBudget::callGuarded": "ExecutionBudgetTest.KeepsTheHandlersAndYieldsOfXpcall",
         "Environment::doFileAsText": "YieldTest.PassesThroughDofile",
         "JobsBinding::checkpoint": "YieldTest.PassesThroughJobCheckpoints",

@@ -1,5 +1,6 @@
 from pathlib import Path
 from types import MappingProxyType
+from typing import ClassVar
 
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
@@ -41,8 +42,8 @@ class PlayerBackend(PlatformBackend):
     TARGET = "player"
     SOURCE = "player"
     # The Metal device of macOS records a frame capture only with this variable set when the process starts.
-    METAL_CAPTURE = {"MTL_CAPTURE_ENABLED": "1"}
-    DEVICES = {"macos": "This Mac", "windows": "This PC", "linux": "This computer"}
+    METAL_CAPTURE: ClassVar[dict[str, str]] = {"MTL_CAPTURE_ENABLED": "1"}
+    DEVICES: ClassVar[dict[str, str]] = {"macos": "This Mac", "windows": "This PC", "linux": "This computer"}
 
     def describe(self) -> PlatformDescription:
         system = DesktopSystem.host()

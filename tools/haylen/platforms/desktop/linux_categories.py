@@ -1,10 +1,12 @@
+from typing import ClassVar
+
 from haylen.core.app_category import AppCategory
 
 
 class LinuxCategories:
     """The categories of a Linux app from `category` of `haylen.json`: the main categories of the freedesktop menu specification, each with an additional category where one fits, which the desktop entry and the AppStream metainfo list, and the section of the Debian archive that the `.deb` package declares. An app without a category lists none and takes the section `misc`, which Debian keeps for packages that fit no other section."""
 
-    MENU = {
+    MENU: ClassVar[dict[AppCategory, tuple[str, ...]]] = {
         AppCategory.GAME: ("Game",),
         AppCategory.ENTERTAINMENT: ("AudioVideo",),
         AppCategory.EDUCATION: ("Education",),
@@ -17,7 +19,7 @@ class LinuxCategories:
         AppCategory.DEVELOPER: ("Development",),
     }
     UNCATEGORIZED_DEBIAN_SECTION = "misc"
-    DEBIAN_SECTIONS = {
+    DEBIAN_SECTIONS: ClassVar[dict[AppCategory, str]] = {
         AppCategory.GAME: "games",
         AppCategory.ENTERTAINMENT: "misc",
         AppCategory.EDUCATION: "education",

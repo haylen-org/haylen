@@ -1,4 +1,5 @@
 import re
+from typing import ClassVar
 
 from haylen.core.repository import Repository
 from tests.support.engine_sources import EngineSources
@@ -16,7 +17,7 @@ class AndroidKeepRulesTest:
     # A lookup of JNI with a literal name, which must name no class of the library outside the helpers.
     RAW_LOOKUP = re.compile(r'\b(FindClass|GetMethodID|GetStaticMethodID|GetFieldID|GetStaticFieldID)\s*\([^;]*"' + ENGINE_PACKAGE)
     KEEP = re.compile(r"-keep class ([\w.$]+) \{([^}]*)\}")
-    TYPES = {"V": "void", "Z": "boolean", "B": "byte", "C": "char", "S": "short", "I": "int", "J": "long", "F": "float", "D": "double"}
+    TYPES: ClassVar[dict[str, str]] = {"V": "void", "Z": "boolean", "B": "byte", "C": "char", "S": "short", "I": "int", "J": "long", "F": "float", "D": "double"}
 
     @staticmethod
     def java_type(descriptor: str, start: int) -> tuple[str, int]:

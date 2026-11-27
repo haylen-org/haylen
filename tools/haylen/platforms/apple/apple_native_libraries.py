@@ -1,6 +1,7 @@
 import plistlib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
@@ -21,7 +22,14 @@ class AppleNativeLibraries:
 
     REGISTRY = "HaylenNativeSymbols.mm"
     # The platform that the bundle of a framework names for each SDK of the systems that load frameworks.
-    SUPPORTED_PLATFORMS = {"iphoneos": "iPhoneOS", "iphonesimulator": "iPhoneSimulator", "appletvos": "AppleTVOS", "appletvsimulator": "AppleTVSimulator", "xros": "XROS", "xrsimulator": "XRSimulator"}
+    SUPPORTED_PLATFORMS: ClassVar[dict[str, str]] = {
+        "iphoneos": "iPhoneOS",
+        "iphonesimulator": "iPhoneSimulator",
+        "appletvos": "AppleTVOS",
+        "appletvsimulator": "AppleTVSimulator",
+        "xros": "XROS",
+        "xrsimulator": "XRSimulator",
+    }
 
     @dataclass(frozen=True)
     class Placement:

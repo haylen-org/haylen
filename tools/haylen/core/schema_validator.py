@@ -1,6 +1,7 @@
 import json
 from collections.abc import Iterable, Mapping
 from importlib import resources
+from typing import ClassVar
 
 from jsonschema import Draft202012Validator, ValidationError
 
@@ -11,8 +12,8 @@ from haylen.core.frozen import Frozen
 class SchemaValidator:
     """Checks a JSON document against a JSON Schema and describes every problem as a sentence that names the key and what it takes, so a manifest fails with all its problems at once."""
 
-    RANGE_WORDS = {"minimum": "at least", "exclusiveMinimum": "more than", "maximum": "at most", "exclusiveMaximum": "less than"}
-    TYPE_WORDS = {
+    RANGE_WORDS: ClassVar[dict[str, str]] = {"minimum": "at least", "exclusiveMinimum": "more than", "maximum": "at most", "exclusiveMaximum": "less than"}
+    TYPE_WORDS: ClassVar[dict[str, str]] = {
         "object": "an object",
         "array": "a list",
         "string": "a text",
@@ -22,7 +23,7 @@ class SchemaValidator:
         "null": "null",
     }
     # The schemas ship with the tooling like its code, so a process reads each one once and keeps validating with it while the files change on disk.
-    LOADED: dict[str, SchemaValidator] = {}
+    LOADED: ClassVar[dict[str, SchemaValidator]] = {}
 
     def __init__(self, schema: Mapping[str, object]) -> None:
         plain = Frozen.thaw(schema)

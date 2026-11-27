@@ -1,12 +1,13 @@
 import os
 import platform
+from typing import ClassVar
 
 
 class Host:
     """The machine that runs the tooling, whose system and architecture decide which targets it builds and which host tools it runs."""
 
-    SYSTEMS = {"darwin": "macos"}
-    ARCHITECTURES = {"aarch64": "arm64", "arm64": "arm64", "amd64": "x86_64", "x86_64": "x86_64"}
+    SYSTEMS: ClassVar[dict[str, str]] = {"darwin": "macos"}
+    ARCHITECTURES: ClassVar[dict[str, str]] = {"aarch64": "arm64", "arm64": "arm64", "amd64": "x86_64", "x86_64": "x86_64"}
 
     @staticmethod
     def system() -> str:

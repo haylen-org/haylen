@@ -1,5 +1,6 @@
 import json
 import re
+from typing import ClassVar
 
 import pytest
 
@@ -12,7 +13,7 @@ from tests.support.recorded_commands import RecordedCommands
 class DeviceFarmUiTestsTest:
     """Device Farm runs the tests on the available devices that the request names, the newest system of each, the run keeps the files of every test that did not pass, and it deletes its project and checks that it is gone."""
 
-    DEVICES = [
+    DEVICES: ClassVar[list[dict[str, str]]] = [
         {"arn": "arn:pixel-14", "name": "Google Pixel 9", "os": "14", "availability": "AVAILABLE"},
         {"arn": "arn:pixel-16", "name": "Google Pixel 9", "os": "16", "availability": "HIGHLY_AVAILABLE"},
         {"arn": "arn:galaxy", "name": "Samsung Galaxy S24", "os": "15", "availability": "TEMPORARY_NOT_AVAILABLE"},

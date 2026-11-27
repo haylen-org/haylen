@@ -2,6 +2,7 @@ import json
 import re
 import signal
 import subprocess
+from typing import ClassVar
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
@@ -20,9 +21,9 @@ from haylen.toolchains.apple_simulators import AppleSimulators
 class AppleLauncher:
     """Launches a built Apple app on this Mac, a simulator or a device and follows it until it ends or the developer quits. The engine writes to the standard output of a macOS app and to the unified log elsewhere, which the launcher relays next to the output of the process. A development launch starts the app with the frame capture of Metal, which simulators take through variables that start with `SIMCTL_CHILD_` and devices through the variables of devicectl."""
 
-    CAPTURE = {"MTL_CAPTURE_ENABLED": "1"}
+    CAPTURE: ClassVar[dict[str, str]] = {"MTL_CAPTURE_ENABLED": "1"}
     # A device gives the Mac no stream of its unified log, so the launch asks the process to mirror its records to its error output, which devicectl relays.
-    DEVICE_LOG = {"OS_ACTIVITY_DT_MODE": "YES"}
+    DEVICE_LOG: ClassVar[dict[str, str]] = {"OS_ACTIVITY_DT_MODE": "YES"}
     # A record that the unified log mirrors to the output of a process: its time, the process with its identifiers, the category in brackets and the message.
     DEVICE_RECORD = re.compile(r"\d{4}-\d{2}-\d{2} [\d:.]+[+-]\d{4} .+?\[\d+:\d+\] (?:\[(?P<category>[^\]]*)\] )?(?P<message>.*)")
 

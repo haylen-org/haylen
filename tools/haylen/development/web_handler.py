@@ -3,7 +3,7 @@ import json
 import re
 import urllib.parse
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, ClassVar
 
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.file_range import FileRange
@@ -14,7 +14,7 @@ class WebHandler(http.server.SimpleHTTPRequestHandler):
 
     CONFIG = "/config.json"
 
-    MEDIA_TYPES = {
+    MEDIA_TYPES: ClassVar[dict[str, str]] = {
         ".wasm": "application/wasm",
         ".js": "text/javascript",
         ".mjs": "text/javascript",

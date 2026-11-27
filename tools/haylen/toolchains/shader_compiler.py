@@ -1,5 +1,6 @@
 import tempfile
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.repository import Repository
@@ -14,7 +15,7 @@ class ShaderCompiler:
     SCRIPT = Repository.ENGINE / "cmake" / "haylen-shader-compiler.cmake"
     PIN = Repository.ENGINE / "cmake" / "haylen-shader-compiler.json"
     # The compiler that this command found, which the script of the engine looks up once per command.
-    found: dict[str, Path] = {}
+    found: ClassVar[dict[str, Path]] = {}
 
     @staticmethod
     def path(context: ToolingContext) -> Path:

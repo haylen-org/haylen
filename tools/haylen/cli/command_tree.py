@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from haylen.cli.commands.app_build import AppBuildCommand
 from haylen.cli.commands.app_capture import AppCaptureCommand
 from haylen.cli.commands.app_package import AppPackageCommand
@@ -43,7 +45,7 @@ from haylen.cli.commands.test import TestCommand
 class CommandTree:
     """The commands of the command line, by the words that name them, and the help of the groups that hold them. A command that only some targets serve, such as packaging, asks the backend of its target through the pipeline, so a new platform adds no command."""
 
-    GROUPS = {
+    GROUPS: ClassVar[dict[tuple[str, ...], str]] = {
         ("app",): "Prepare, build, verify, run and package an app for a target.",
         ("engine",): "Configure, build, benchmark, fuzz, measure, format and clean the engine itself, and check that other projects consume it.",
         ("content",): "Build, verify, inspect, compare and publish the protected releases of an app, and show its keys.",

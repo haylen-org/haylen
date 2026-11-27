@@ -1,6 +1,7 @@
 import contextlib
 from collections.abc import Mapping
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
@@ -17,8 +18,8 @@ from haylen.toolchains.apple_simulators import AppleSimulators
 class AppleGpuTests:
     """Builds the GPU tests for an Apple simulator or Mac Catalyst in a tree of their own for the architecture of this Mac and runs them, inside the simulator through simctl or on this Mac. They read the reference images and keep the images of the scenes that differ at their paths on this Mac, whose files the simulators share."""
 
-    SLICES = {"ios-simulator": "ios-simulator", "tvos-simulator": "tvos-simulator", "visionos-simulator": "xros-simulator", "catalyst": AppleSdk.CATALYST}
-    FAMILIES = {"ios-simulator": "iOS", "tvos-simulator": "tvOS", "visionos-simulator": "xrOS"}
+    SLICES: ClassVar[dict[str, str]] = {"ios-simulator": "ios-simulator", "tvos-simulator": "tvos-simulator", "visionos-simulator": "xros-simulator", "catalyst": AppleSdk.CATALYST}
+    FAMILIES: ClassVar[dict[str, str]] = {"ios-simulator": "iOS", "tvos-simulator": "tvOS", "visionos-simulator": "xrOS"}
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context

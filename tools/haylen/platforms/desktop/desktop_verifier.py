@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.configuration import Configuration
 from haylen.core.repository import Repository
@@ -13,7 +14,7 @@ class DesktopVerifier:
 
     SOURCE = "desktop"
     # What the engine needs from the application manifest of a Windows executable, each with the text that shows it in the manifest.
-    WINDOWS_MANIFEST_NEEDS = {
+    WINDOWS_MANIFEST_NEEDS: ClassVar[dict[str, str]] = {
         "the Common Controls of version 6, which give the task dialogs and the controls that native libraries show the current look of Windows": "Microsoft.Windows.Common-Controls",
         "UTF-8 as the code page of the process, which the text of Haylen needs": ">UTF-8</activeCodePage>",
     }

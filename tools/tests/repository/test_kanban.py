@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from typing import ClassVar
 
 from haylen.core.repository import Repository
 from tests.support.markdown_page import MarkdownPage
@@ -9,8 +10,8 @@ class KanbanTest:
     """The board of `KANBAN.md` agrees with its records, which are the source of truth: every active record has one cell in the column of its status and every cell a record, each header counts its cells, the cells of a column follow its order, the active records follow their IDs, every archived record carries its date, and the next ID is above every ID in the file."""
 
     BOARD = Repository.ROOT / "KANBAN.md"
-    COLUMNS = {"TODO": "todo", "DOING": "doing", "BLOCKED": "blocked", "REVIEW": "review", "TESTING": "testing", "DONE": "done"}
-    PRIORITIES = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "🟢"}
+    COLUMNS: ClassVar[dict[str, str]] = {"TODO": "todo", "DOING": "doing", "BLOCKED": "blocked", "REVIEW": "review", "TESTING": "testing", "DONE": "done"}
+    PRIORITIES: ClassVar[dict[str, str]] = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "🟢"}
     HEADER = re.compile(r"^(\w+) \((\d+) tasks?(?:, [^)]+)?\)$")
     CELL = re.compile(r"^\*\*\[KB-(\d+) · (.+?)\]\(#kb-(\d+)\)\*\*<br>(\S+) (\w+) · `([\w-]+)` · (\d+)/10$")
     FIELD = re.compile(r"^- \*\*([\w ]+):\*\* (.*)$")

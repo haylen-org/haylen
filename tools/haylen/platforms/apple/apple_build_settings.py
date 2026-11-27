@@ -1,6 +1,7 @@
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import ClassVar
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 
@@ -19,7 +20,7 @@ class AppleBuildSettings:
     KEY = "platforms.apple.buildSettings"
     JOINED = ("OTHER_LDFLAGS",)
     # The settings of the Release configuration: a release ships without symbols, which stay in a dSYM next to the app for crash reports, and strips the app as it builds, so a release that runs is the one that ships.
-    RELEASE = {"DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym", "DEPLOYMENT_POSTPROCESSING": "YES", "STRIP_INSTALLED_PRODUCT": "YES", "STRIP_STYLE": "all"}
+    RELEASE: ClassVar[dict[str, str]] = {"DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym", "DEPLOYMENT_POSTPROCESSING": "YES", "STRIP_INSTALLED_PRODUCT": "YES", "STRIP_STYLE": "all"}
     RELEASE_OWNER = "the Release configuration, whose apps ship without symbols and keep them in a dSYM,"
 
     @staticmethod

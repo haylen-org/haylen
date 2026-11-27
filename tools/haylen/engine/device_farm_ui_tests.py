@@ -3,6 +3,7 @@ import time
 import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -17,8 +18,8 @@ class DeviceFarmUiTests:
 
     REGION = "us-west-2"
     # The type of the upload of the app and of the runner, and the type of the test, of each platform.
-    TYPES = {"android": ("ANDROID_APP", "INSTRUMENTATION_TEST_PACKAGE", "INSTRUMENTATION"), "ios": ("IOS_APP", "XCTEST_UI_TEST_PACKAGE", "XCTEST_UI")}
-    PLATFORMS = {"android": "ANDROID", "ios": "IOS"}
+    TYPES: ClassVar[dict[str, tuple[str, ...]]] = {"android": ("ANDROID_APP", "INSTRUMENTATION_TEST_PACKAGE", "INSTRUMENTATION"), "ios": ("IOS_APP", "XCTEST_UI_TEST_PACKAGE", "XCTEST_UI")}
+    PLATFORMS: ClassVar[dict[str, str]] = {"android": "ANDROID", "ios": "IOS"}
     UPLOAD_SECONDS = 900
     # The longest that one device runs the tests, which Device Farm bills by the minute.
     JOB_MINUTES = 30

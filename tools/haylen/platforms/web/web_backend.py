@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 from types import MappingProxyType
+from typing import ClassVar
 
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_entry import ReleaseEntry
@@ -57,13 +58,13 @@ class WebBackend(PlatformBackend):
     SITE_FILES = ("index.html", WebProject.LOADER, WebProject.CONFIG, *WebPort.PLAYER_FILES)
     # The symbol map and the source map of the runtime of a release, which `haylen_add_app` keeps beside it in its tree, named after the page and the module that it links.
     SYMBOL_FILES = ("haylen.html.symbols", "haylen.wasm.map")
-    WEB_MODULE = {
+    WEB_MODULE: ClassVar[dict[str, object]] = {
         "type": "object",
         "additionalProperties": False,
         "required": ["path"],
         "properties": {"path": {"type": "string", "minLength": 1, "description": "The ES module of the plugin, relative to the plugin folder, whose folder goes to the site with it."}},
     }
-    SECTION = {
+    SECTION: ClassVar[dict[str, object]] = {
         "type": "object",
         "additionalProperties": False,
         "properties": {

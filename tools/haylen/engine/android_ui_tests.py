@@ -4,6 +4,7 @@ import subprocess
 import tarfile
 from collections.abc import Sequence
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.cli.report_printer import ReportPrinter
 from haylen.core.app_pipeline import AppPipeline
@@ -39,7 +40,7 @@ class AndroidUiTests:
     STARTED = re.compile(r"INSTRUMENTATION_STATUS: (test|class)=")
     FARM_ABI = "arm64-v8a"
     # The secure settings that the run sets while the tests run and gives back afterwards: that the person saw the hint of full screen apps, which covers an app the first time it hides the bars of the system, and that the keyboard of the system shows while a hardware keyboard is attached, as the setting "Use on-screen keyboard" of Android says, since an emulator reports the keyboard of the machine it runs on as one and the tests type as a person does on a phone.
-    SETTINGS = {"immersive_mode_confirmations": "confirmed", "show_ime_with_hard_keyboard": "1"}
+    SETTINGS: ClassVar[dict[str, str]] = {"immersive_mode_confirmations": "confirmed", "show_ime_with_hard_keyboard": "1"}
     # The result that "am instrument" reports when every test passed.
     PASSED = "INSTRUMENTATION_CODE: -1"
     FAILED = "INSTRUMENTATION_STATUS_CODE: -2"
@@ -47,7 +48,7 @@ class AndroidUiTests:
     TURN = re.compile(r"^INSTRUMENTATION_STATUS: haylenTurn=([0-3])$")
     # The reading of the accelerometer that holds the device in each rotation of the display, the push that holds it up in meters per second squared along the axes of the device, so the side that faces down turns the display.
     GRAVITY = 9.80665
-    ACCELERATIONS = {0: (0.0, GRAVITY, 0.0), 1: (GRAVITY, 0.0, 0.0), 2: (0.0, -GRAVITY, 0.0), 3: (-GRAVITY, 0.0, 0.0)}
+    ACCELERATIONS: ClassVar[dict[int, tuple[float, ...]]] = {0: (0.0, GRAVITY, 0.0), 1: (GRAVITY, 0.0, 0.0), 2: (0.0, -GRAVITY, 0.0), 3: (-GRAVITY, 0.0, 0.0)}
     # The answer of the console of the emulator to "sensor get acceleration", such as "acceleration = 0:9.77631:0.812349".
     READING = re.compile(r"^acceleration = (\S+)$", re.MULTILINE)
 

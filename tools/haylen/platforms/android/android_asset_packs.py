@@ -2,6 +2,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.content.protected_release import ProtectedRelease
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
@@ -21,7 +22,7 @@ class AndroidAssetPacks:
     PACK_LIMIT = 1024**3
     CONTENT_NAME = "haylencontent"
     INSTALL_TIME = "install-time"
-    DELIVERIES = {"install-time": "with the app", "fast-follow": "right after the install", "on-demand": "when the app asks for it"}
+    DELIVERIES: ClassVar[dict[str, str]] = {"install-time": "with the app", "fast-follow": "right after the install", "on-demand": "when the app asks for it"}
     # Google Play takes asset packs that deliver after the install of at most 1.5 GB each, and at most 100 asset packs in an app.
     STORE_PACK_LIMIT = 1500 * 1000**2
     MAXIMUM_PACKS = 100

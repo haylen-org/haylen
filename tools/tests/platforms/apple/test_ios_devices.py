@@ -1,5 +1,6 @@
 import json
 import re
+from typing import ClassVar
 
 import pytest
 
@@ -14,8 +15,8 @@ from tests.support.recorded_commands import RecordedCommands
 class IosDevicesTest:
     """The devices that an iOS app runs on, which "platforms.ios.devices" of `haylen.json` names: the device family of the Xcode project, the orientations of each device in the Info.plist, the simulator that a run takes and the Mac Catalyst app, which needs iPads."""
 
-    LANDSCAPE = ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
-    PAD_PORTRAIT = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"]
+    LANDSCAPE: ClassVar[list[str]] = ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+    PAD_PORTRAIT: ClassVar[list[str]] = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"]
 
     @pytest.fixture
     def apple(self, tmp_path, monkeypatch) -> AppleFixture:

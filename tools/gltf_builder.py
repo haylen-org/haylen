@@ -1,6 +1,7 @@
 import base64
 import json
 import struct
+from typing import ClassVar
 
 
 class GltfBuilder:
@@ -10,9 +11,16 @@ class GltfBuilder:
     JSON_CHUNK = 0x4E4F534A
     BINARY_CHUNK = 0x004E4942
     # The struct codes, sizes and numbers of the component types of glTF.
-    COMPONENTS = {"byte": ("b", 1, 5120), "unsignedByte": ("B", 1, 5121), "short": ("h", 2, 5122), "unsignedShort": ("H", 2, 5123), "unsignedInt": ("I", 4, 5125), "float": ("f", 4, 5126)}
+    COMPONENTS: ClassVar[dict[str, tuple[str, int, int]]] = {
+        "byte": ("b", 1, 5120),
+        "unsignedByte": ("B", 1, 5121),
+        "short": ("h", 2, 5122),
+        "unsignedShort": ("H", 2, 5123),
+        "unsignedInt": ("I", 4, 5125),
+        "float": ("f", 4, 5126),
+    }
     # The components and the rows of a column of each accessor type.
-    TYPES = {"SCALAR": (1, 1), "VEC2": (2, 2), "VEC3": (3, 3), "VEC4": (4, 4), "MAT2": (4, 2), "MAT3": (9, 3), "MAT4": (16, 4)}
+    TYPES: ClassVar[dict[str, tuple[int, ...]]] = {"SCALAR": (1, 1), "VEC2": (2, 2), "VEC3": (3, 3), "VEC4": (4, 4), "MAT2": (4, 2), "MAT3": (9, 3), "MAT4": (16, 4)}
     ARRAY_BUFFER = 34962
     ELEMENT_ARRAY_BUFFER = 34963
 

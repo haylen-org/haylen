@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.host import Host
 from haylen.platforms.tool_status import ToolStatus
@@ -10,13 +11,13 @@ class LinuxToolchain:
 
     OS_RELEASE = Path("/etc/os-release")
     # The command that installs Clang with its sanitizer runtimes, lld and the tools of LLVM, for each family of distributions by the `ID` and `ID_LIKE` of `/etc/os-release`.
-    COMMANDS = {
+    COMMANDS: ClassVar[dict[str, str]] = {
         "debian": "sudo apt install clang lld llvm libclang-rt-dev",
         "fedora": "sudo dnf install clang lld llvm compiler-rt",
         "arch": "sudo pacman -S clang lld llvm compiler-rt",
         "suse": "sudo zypper install clang lld llvm",
     }
-    FAMILIES = {"debian": "debian", "ubuntu": "debian", "fedora": "fedora", "rhel": "fedora", "centos": "fedora", "arch": "arch", "suse": "suse", "opensuse": "suse"}
+    FAMILIES: ClassVar[dict[str, str]] = {"debian": "debian", "ubuntu": "debian", "fedora": "fedora", "rhel": "fedora", "centos": "fedora", "arch": "arch", "suse": "suse", "opensuse": "suse"}
     CLANG = "clang"
     CLANGXX = "clang++"
     LLD = "ld.lld"

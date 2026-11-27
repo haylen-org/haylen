@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import ClassVar
 
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.repository import Repository
@@ -11,7 +12,7 @@ class LinkedParts:
     """The parts of the plugins of an app for the test port, the contributions of the type `testPortPart`: the C++ sources of each plugin that the executable of the app compiles in, by their path inside the plugin folder, and the C functions that Lua reaches through `native.load` with the id of the plugin, which the source of the registration registers before `main` runs."""
 
     TYPE = "testPortPart"
-    SCHEMA = {
+    SCHEMA: ClassVar[dict[str, object]] = {
         "type": "object",
         "additionalProperties": False,
         "required": ["sources", "symbols"],

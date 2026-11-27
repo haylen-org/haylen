@@ -1,6 +1,7 @@
 import shutil
 from pathlib import Path
 from types import MappingProxyType
+from typing import ClassVar
 
 from haylen.core.app_kind import AppKind
 from haylen.core.app_manifest import AppManifest
@@ -50,7 +51,7 @@ class PortBackend(PlatformBackend):
     # The runtime of the test port compiles on the desktops, whose machines play its apps.
     HOSTS = frozenset({"macos", "linux", "windows"})
     DEVICE = "This machine, on the test port without a window"
-    SECTION = {
+    SECTION: ClassVar[dict[str, object]] = {
         "type": "object",
         "additionalProperties": False,
         "properties": {

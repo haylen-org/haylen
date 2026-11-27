@@ -2,6 +2,7 @@ import struct
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 
 @dataclass
@@ -10,7 +11,7 @@ class Image:
 
     SIGNATURE = b"\x89PNG\r\n\x1a\n"
     # The bytes of one pixel of each color type that the reader takes: RGB, palette and RGBA.
-    BYTES_PER_PIXEL = {2: 3, 3: 1, 6: 4}
+    BYTES_PER_PIXEL: ClassVar[dict[int, int]] = {2: 3, 3: 1, 6: 4}
 
     width: int
     height: int

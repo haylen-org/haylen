@@ -2,6 +2,7 @@ import json
 import re
 import shutil
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.app_category import AppCategory
 from haylen.core.app_kind import AppKind
@@ -14,8 +15,8 @@ class AppScaffold:
     """Creates a new app from the layers of `templates`: `common` with `haylen.json`, the logo, the bridge handlers of every platform under `native/` and the settings files of a repository, then `lua` or `cpp` with the code of its kind. The app holds no platform project, which every build generates from its backend."""
 
     COMMON = Repository.TEMPLATES / "common"
-    KINDS = {AppKind.LUA: Repository.TEMPLATES / "lua", AppKind.CPP: Repository.TEMPLATES / "cpp"}
-    KIND_WORDS = {AppKind.LUA: "Lua", AppKind.CPP: "C++"}
+    KINDS: ClassVar[dict[AppKind, Path]] = {AppKind.LUA: Repository.TEMPLATES / "lua", AppKind.CPP: Repository.TEMPLATES / "cpp"}
+    KIND_WORDS: ClassVar[dict[AppKind, str]] = {AppKind.LUA: "Lua", AppKind.CPP: "C++"}
     # An identifier is also the application id of Android, whose parts start with a letter and hold letters, digits and underscores.
     IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
     # The Kotlin package of the application class of an app without an identifier, which the identifier of the app names otherwise.

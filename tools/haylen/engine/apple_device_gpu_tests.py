@@ -1,5 +1,6 @@
 import subprocess
 from collections.abc import Mapping
+from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
@@ -16,7 +17,7 @@ from haylen.toolchains.apple_sdk import AppleSdk
 class AppleDeviceGpuTests:
     """Builds the GPU tests of an iOS, tvOS or visionOS device as an app that Xcode signs for the development team that `HAYLEN_APPLE_TEAM` names, installs and launches it with devicectl and copies back its results and the images of the scenes that differ, which the app keeps in the caches of its container, before it uninstalls the app."""
 
-    SLICES = {"ios": "ios", "tvos": "tvos", "visionos": "xros"}
+    SLICES: ClassVar[dict[str, str]] = {"ios": "ios", "tvos": "tvos", "visionos": "xros"}
     APP = "com.haylen.gputests"
     DEVICE_OUTPUT = "Library/Caches/gpu-test-output"
     TEAM_VARIABLE = "HAYLEN_APPLE_TEAM"

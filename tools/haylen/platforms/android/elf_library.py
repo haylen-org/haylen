@@ -1,4 +1,5 @@
 import struct
+from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
 
@@ -8,15 +9,15 @@ class ElfLibrary:
 
     MAGIC = b"\x7fELF"
     # The class of a file in its identification: 32-bit or 64-bit.
-    CLASSES = {1: "32", 2: "64"}
+    CLASSES: ClassVar[dict[int, str]] = {1: "32", 2: "64"}
     # The byte order of a file in its identification, as `struct` writes it.
-    BYTE_ORDERS = {1: "<", 2: ">"}
+    BYTE_ORDERS: ClassVar[dict[int, str]] = {1: "<", 2: ">"}
     DYNAMIC_SYMBOLS = 11
     UNDEFINED = 0
     # For each class, the layout of the fields of the file header from the offset of the section headers on, with the place of that offset, the layout of a section header and the layout of a symbol, with the place of the index of its section.
-    HEADER = {"32": ("IIHHHHH", 32), "64": ("QIHHHHH", 40)}
-    SECTION = {"32": "IIIIIIIIII", "64": "IIQQQQIIQQ"}
-    SYMBOL = {"32": ("IIIBBH", 5), "64": ("IBBHQQ", 3)}
+    HEADER: ClassVar[dict[str, tuple[str, int]]] = {"32": ("IIHHHHH", 32), "64": ("QIHHHHH", 40)}
+    SECTION: ClassVar[dict[str, str]] = {"32": "IIIIIIIIII", "64": "IIQQQQIIQQ"}
+    SYMBOL: ClassVar[dict[str, tuple[str, int]]] = {"32": ("IIIBBH", 5), "64": ("IBBHQQ", 3)}
 
     @staticmethod
     def defined_symbols(data: bytes, origin: str) -> set[str]:

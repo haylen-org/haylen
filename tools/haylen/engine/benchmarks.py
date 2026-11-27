@@ -1,4 +1,5 @@
 import subprocess
+from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -12,7 +13,7 @@ from haylen.terminal import Terminal
 class Benchmarks:
     """Builds a benchmark of the engine in Release in the tree of this machine and runs it here: the sprite benchmark in a window of the player, the benchmarks of the core, algorithms, procedural generation, physics, the UI, rendering, particles, content, glTF models, nodes, animation and 3D animation on the CPU, and the Lua sprite benchmark. The benchmarks that draw run on the null device of the headless host, on the graphics API that `api` names, or once on every API of the build with `every_api`."""
 
-    CPU = {
+    CPU: ClassVar[dict[str, str]] = {
         "core": "haylen-core-benchmark",
         "algorithms": "haylen-algorithm-benchmark",
         "procedural": "haylen-procedural-benchmark",
