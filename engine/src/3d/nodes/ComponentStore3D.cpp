@@ -25,9 +25,7 @@ void ComponentStore3D::add(const Node3D& node, const std::shared_ptr<const Compo
     }
 
     pool->components->add(node, options);
-    pool->places.emplace(node.getKey(), pool->nodes.size());
-    pool->nodes.push_back(node);
-    pool->active.push_back(node.isWorldEnabled() ? 1 : 0);
+    track(*pool, node);
 }
 
 void ComponentStore3D::remove(const Node3D& node, const ComponentType3D& type) {
@@ -46,6 +44,17 @@ bool ComponentStore3D::has(const Node3D& node, const ComponentType3D& type) cons
     (void)tree.check(node);
     const Pool* pool = findPool(type);
     return pool != nullptr && pool->places.contains(node.getKey());
+}
+
+ComponentStore3D::Place ComponentStore3D::locate(const Node3D& node, const ComponentType3D& type) {
+    Pool* pool = findPool(type);
+    if (pool == nullptr) {
+        (void)tree.check(node);
+        throw std::invalid_argument("The node \"" + node.getPath() + "\" holds no \"" + std::string(type.getName()) + "\" component.");
+    }
+
+    const std::size_t index = place(*pool, node);
+    return {.pool = *pool->components, .index = index};
 }
 
 std::vector<std::shared_ptr<const ComponentType3D>> ComponentStore3D::getTypes(const Node3D& node) const {
@@ -175,6 +184,12 @@ std::size_t ComponentStore3D::place(const Pool& pool, const Node3D& node) const 
     return found->second;
 }
 
+void ComponentStore3D::track(Pool& pool, const Node3D& node) {
+    pool.places.emplace(node.getKey(), pool.nodes.size());
+    pool.nodes.push_back(node);
+    pool.active.push_back(node.isWorldEnabled() ? 1 : 0);
+}
+
 // The last component takes the freed place in the pool and in the lists of the store alike.
 void ComponentStore3D::removeAt(Pool& pool, std::size_t index) {
     const std::size_t last = pool.nodes.size() - 1;
@@ -203,8 +218,8 @@ void ComponentStore3D::copyNode(const Node3D& source, const Node3D& copy) {
     for (std::size_t index = 0; index < count; ++index) {
         Pool& pool = pools[index];
         if (const auto found = pool.places.find(source.getKey()); found != pool.places.end()) {
-            const core::Json options = pool.components->save(found->second);
-            add(copy, pool.type, options);
+            pool.components->copy(found->second, copy);
+            track(pool, copy);
         }
     }
 }

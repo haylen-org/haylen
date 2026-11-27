@@ -241,7 +241,7 @@ print(crate.position)
 
 ### node:clone(options)
 
-Copies the node and its descendants with their names, local state, flags, tags and data, and returns the copy of the node. The data table of each node is copied as a new table that holds the same values. The copy goes under the parent of the node, after its children, unless the optional table `options` names another `parent`, a node of the tree or `false` for the root. Listeners are not copied.
+Copies the node and its descendants with their names, local state, flags, tags and data, and returns the copy of the node. The data table of each node is copied as a new table that holds the same values. The copy goes under the parent of the node, after its children, unless the optional table `options` names another `parent`, a node of the tree or `false` for the root. Listeners are not copied. The components of the nodes are copied too, each with its properties and with whatever more its type keeps, as the [guide](../3d/nodes.md#components) explains.
 
 ```lua
 local m = require('haylen.math')

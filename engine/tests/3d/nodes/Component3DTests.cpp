@@ -1,15 +1,22 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstddef>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/3d/nodes/Component3D.hpp"
+#include "haylen/3d/nodes/ComponentPool3D.hpp"
 #include "haylen/3d/nodes/ComponentRegistry3D.hpp"
+#include "haylen/3d/nodes/ComponentStore3D.hpp"
 #include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
@@ -21,6 +28,69 @@ namespace haylen::nodes3d {
 
 class Component3DTest : public ::testing::Test {
   protected:
+    // A type whose components hold what their options do not carry: a resource that many components share, and the number of updates each one ran. It copies both to a clone.
+    class CounterComponent3D final : public ComponentType3D {
+      public:
+        class Pool final : public ComponentPool3D {
+          public:
+            struct Counter {
+                std::string label{};
+                std::shared_ptr<const std::string> resource{};
+                int runs = 0;
+            };
+
+            void add(const Node3D&, const core::Json& options) override {
+                counters.push_back({.label = options.value("label", std::string())});
+            }
+            void remove(std::size_t index) override {
+                counters[index] = counters.back();
+                counters.pop_back();
+            }
+            [[nodiscard]] core::Json get(std::size_t index, std::string_view property) const override {
+                return save(index).at(std::string(property));
+            }
+            void set(std::size_t index, std::string_view, const core::Json& value) override {
+                counters[index].label = value.get<std::string>();
+            }
+            [[nodiscard]] core::Json save(std::size_t index) const override {
+                return {{"label", counters[index].label}};
+            }
+            void copy(std::size_t index, const Node3D&) override {
+                counters.push_back(counters[index]);
+            }
+            void run(Phase, const Batch& batch) override {
+                for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
+                    counters[index].runs += batch.active[index];
+                }
+            }
+
+            std::vector<Counter> counters;
+        };
+
+        [[nodiscard]] std::string_view getName() const noexcept override {
+            return "counter";
+        }
+        [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+            return kPhases;
+        }
+        [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
+            return properties;
+        }
+        [[nodiscard]] std::unique_ptr<ComponentPool3D> createPool(NodeTree3D&) const override {
+            return std::make_unique<Pool>();
+        }
+
+      private:
+        static constexpr std::array<Phase, 1> kPhases{Phase::Update};
+        std::array<Property, 1> properties{Property{.name = "label", .kind = Kind::String, .defaultValue = "", .description = "A name for the counter."}};
+    };
+
+    // The state of the counter of a node, which its typed handle would read the same way.
+    static CounterComponent3D::Pool::Counter& counterOf(const Node3D& node, const ComponentType3D& type) {
+        const ComponentStore3D::Place place = node.getTree().getComponents().locate(node, type);
+        return static_cast<CounterComponent3D::Pool&>(place.pool).counters[place.index];
+    }
+
     static void expectTurned(const Node3D& node, float angle) {
         EXPECT_TRUE(math::Quat::approximately(node.getRotation(), math::Quat::fromAxisAngle(math::Vec3::up(), angle), 1e-4F)) << node.getName();
     }
@@ -104,6 +174,34 @@ TEST_F(Component3DTest, GoesWithItsNodeAndCopiesWithAClone) {
     removed.remove();
     EXPECT_FALSE(removed.isValid());
     EXPECT_EQ(tree->getComponents().size(), 3U);
+}
+
+TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
+    const std::shared_ptr<const ComponentType3D> counter = std::make_shared<CounterComponent3D>();
+    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+    Node3D crate = tree->add({.name = "crate"});
+    const Node3D lid = crate.add({.name = "lid"});
+    (void)crate.addComponent(counter, {{"label", "crate"}});
+    (void)lid.addComponent(spinner, {{"speed", 2.0F}});
+    const auto resource = std::make_shared<const std::string>("wood");
+    counterOf(crate, *counter).resource = resource;
+    tree->getComponents().run(ComponentType3D::Phase::Update, 0.1F);
+    tree->getComponents().run(ComponentType3D::Phase::Update, 0.1F);
+    EXPECT_THROW((void)tree->getComponents().locate(lid, *counter), std::invalid_argument);
+
+    // The clone shares the resource and keeps the count, while the spinner of the lid copies from its options as every type does by default.
+    const Node3D copy = crate.clone();
+    const CounterComponent3D::Pool::Counter& copied = counterOf(copy, *counter);
+    EXPECT_EQ(copied.label, "crate");
+    EXPECT_EQ(copied.resource, resource);
+    EXPECT_EQ(copied.runs, 2);
+    EXPECT_EQ(copy.find("lid").findComponent(spinner).get("speed"), 2.0F);
+
+    // Each copy goes on with its own state.
+    crate.setEnabled(false);
+    tree->getComponents().run(ComponentType3D::Phase::Update, 0.1F);
+    EXPECT_EQ(counterOf(crate, *counter).runs, 2);
+    EXPECT_EQ(counterOf(copy, *counter).runs, 3);
 }
 
 TEST_F(Component3DTest, RunsInThePhasesOfThePluginByTheProcessModeOfTheTree) {

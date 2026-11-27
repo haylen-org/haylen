@@ -20,6 +20,12 @@ class NodeTree3D;
 // The components of the nodes of one tree, one pool for each type that a node of the tree holds. A node holds at most one component of each type. Its components go with it, a clone of the node holds copies of them made from what they save, and they rest while the node is off in the hierarchy.
 class ComponentStore3D final {
   public:
+    // The pool that keeps a component and the index of the component in it, which stays right until a component of the pool goes.
+    struct Place {
+        ComponentPool3D& pool;
+        std::size_t index = 0;
+    };
+
     explicit ComponentStore3D(NodeTree3D& owner) noexcept : tree(owner) {}
 
     ComponentStore3D(const ComponentStore3D&) = delete;
@@ -32,6 +38,9 @@ class ComponentStore3D final {
     void remove(const Node3D& node, const ComponentType3D& type);
 
     [[nodiscard]] bool has(const Node3D& node, const ComponentType3D& type) const;
+
+    // Finds the component of the type that the node holds, so a type reaches the state of one component through its own pool, as a typed handle of the type does. Throws `std::invalid_argument` for a node without one.
+    [[nodiscard]] Place locate(const Node3D& node, const ComponentType3D& type);
 
     // Returns the types of the components of the node, in the order the tree first held each type.
     [[nodiscard]] std::vector<std::shared_ptr<const ComponentType3D>> getTypes(const Node3D& node) const;
@@ -68,6 +77,7 @@ class ComponentStore3D final {
     [[nodiscard]] Pool* findPool(const ComponentType3D& type) noexcept;
     [[nodiscard]] const Pool* findPool(const ComponentType3D& type) const noexcept;
     [[nodiscard]] std::size_t place(const Pool& pool, const Node3D& node) const;
+    void track(Pool& pool, const Node3D& node);
     void removeAt(Pool& pool, std::size_t index);
 
     // The tree calls these as its nodes go, are copied and turn on or off.

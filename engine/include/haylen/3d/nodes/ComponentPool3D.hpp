@@ -37,8 +37,13 @@ class ComponentPool3D {
     [[nodiscard]] virtual core::Json get(std::size_t index, std::string_view property) const = 0;
     virtual void set(std::size_t index, std::string_view property, const core::Json& value) = 0;
 
-    // Returns the options that make the component again, which a clone and saving use.
+    // Returns the options that make the component again, which saving and the default copy use.
     [[nodiscard]] virtual core::Json save(std::size_t index) const = 0;
+
+    // Adds the copy of the component at the index for the node of a clone, after the components of the pool. The clone has every one of its nodes in the tree by then, parents first. A type whose components hold state that its options do not carry, such as a shared resource or what they did so far, overrides it to copy that state too. The default adds the copy from what `save` writes.
+    virtual void copy(std::size_t index, const Node3D& node) {
+        add(node, save(index));
+    }
 
     // Runs every component of the batch in a phase that the type names. A component whose node is off rests.
     virtual void run(ComponentType3D::Phase phase, const Batch& batch) = 0;
