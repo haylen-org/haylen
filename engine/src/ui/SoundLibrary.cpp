@@ -57,17 +57,13 @@ SoundLibrary::File& SoundLibrary::find(std::string_view path) {
 // A load that fails keeps its error, which every play of the sound reports, until a reload brings the sound.
 void SoundLibrary::request(const std::string& path) {
     // clang-format off
-    assets.loadAsync("sound", path, [this, owner = std::weak_ptr<bool>(alive), path](std::shared_ptr<void> asset, std::string error) {
-        if (owner.expired()) {
-            return;
-        }
-
+    assets.loadAsync("sound", path, [this, path](std::shared_ptr<void> asset, std::string error) {
         File& file = files.at(path);
         file.error = std::move(error);
         if (file.error.empty()) {
             file.sound = audio::Sound(std::static_pointer_cast<const audio::SoundData>(asset));
         }
-    });
+    }, core::Json::object(), lifetime.getLifetime());
     // clang-format on
 }
 

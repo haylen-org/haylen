@@ -199,8 +199,8 @@ void ContentManager::bringBackLost() {
     engine.getJobs().run([store = release->getStore(), content, chunks = Updater::getChunks(*content->catalog, Delivery::Required, settings)] {
         const std::size_t lost = store->forgetLostRecords();
         return std::pair(lost, lost > 0 ? Downloader::findMissing(*content->shards, chunks) : std::vector<Catalog::Chunk>{});
-    }, [this, owner = std::weak_ptr(alive), content](core::JobSystem::Result<std::pair<std::size_t, std::vector<Catalog::Chunk>>> found) {
-        if (owner.expired() || !found.isOk() || found.value->first == 0) {
+    }, [this, owner = lifetime.getLifetime(), content](core::JobSystem::Result<std::pair<std::size_t, std::vector<Catalog::Chunk>>> found) {
+        if (owner.isEnded() || !found.isOk() || found.value->first == 0) {
             return;
         }
 
@@ -217,7 +217,7 @@ void ContentManager::bringBackLost() {
         downloader->fetch(content->shards, found.value->second, [this](const ShardReference& pack) { return locate(pack); }, {
             .onProgress = {},
             .onComplete = [this, owner](std::optional<Error> failure) {
-                if (!owner.expired() && failure) {
+                if (!owner.isEnded() && failure) {
                     fail(*failure);
                 }
             },
@@ -254,8 +254,8 @@ void ContentManager::bringBeforeStart(std::vector<std::string> paths, std::funct
 
     // Without a start that waits for required files, as in development, the start holds for these files alone.
     // clang-format off
-    acquire(paths, {}, [this, owner = std::weak_ptr(alive), hold = engine.holdStart(), ready = std::move(ready)](std::optional<Error> failure) mutable {
-        if (owner.expired()) {
+    acquire(paths, {}, [this, owner = lifetime.getLifetime(), hold = engine.holdStart(), ready = std::move(ready)](std::optional<Error> failure) mutable {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -300,8 +300,8 @@ void ContentManager::bringRequired() {
     // clang-format off
     engine.getJobs().run([content, rules = settings, store = release->getStore()] {
         return std::pair(Downloader::findMissing(*content->shards, Updater::getChunks(*content->catalog, Delivery::Required, rules)), store->getAvailableSpace());
-    }, [this, owner = std::weak_ptr(alive), content](core::JobSystem::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) {
-        if (owner.expired()) {
+    }, [this, owner = lifetime.getLifetime(), content](core::JobSystem::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -331,7 +331,7 @@ void ContentManager::bringRequired() {
         downloader->fetch(content->shards, missing, [this](const ShardReference& pack) { return locate(pack); }, {
             .onProgress = [this](const Downloader::Progress& received) { progress = {.receivedBytes = received.receivedBytes, .totalBytes = received.totalBytes}; },
             .onComplete = [this, owner](std::optional<Error> failure) {
-                if (owner.expired()) {
+                if (owner.isEnded()) {
                     return;
                 }
 
@@ -365,8 +365,8 @@ void ContentManager::bringGroupManifest() {
     }
 
     // clang-format off
-    bringAssets({settings.groups}, [this](const Progress& received) { progress = received; }, [this, owner = std::weak_ptr(alive)](std::optional<Error> failure) {
-        if (owner.expired()) {
+    bringAssets({settings.groups}, [this](const Progress& received) { progress = received; }, [this, owner = lifetime.getLifetime()](std::optional<Error> failure) {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -389,8 +389,8 @@ void ContentManager::bringStartFiles() {
 
     if (!wanted.empty()) {
         // clang-format off
-        bringAssets(wanted, [this](const Progress& received) { progress = received; }, [this, owner = std::weak_ptr(alive)](std::optional<Error> failure) {
-            if (owner.expired()) {
+        bringAssets(wanted, [this](const Progress& received) { progress = received; }, [this, owner = lifetime.getLifetime()](std::optional<Error> failure) {
+            if (owner.isEnded()) {
                 return;
             }
 
@@ -430,8 +430,8 @@ void ContentManager::finishStart() {
 
     // The store forgets what no retained content uses before anything new arrives, and the background work begins after that.
     // clang-format off
-    updater->collect([this, owner = std::weak_ptr(alive)](Updater::Collection, std::optional<Error> failure) {
-        if (owner.expired()) {
+    updater->collect([this, owner = lifetime.getLifetime()](Updater::Collection, std::optional<Error> failure) {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -459,8 +459,8 @@ void ContentManager::prefetchRules() {
     // clang-format off
     engine.getJobs().run([content, rules = settings, store = release->getStore()] {
         return std::pair(Downloader::findMissing(*content->shards, Updater::getChunks(*content->catalog, Delivery::Prefetch, rules)), store->getAvailableSpace());
-    }, [this, owner = std::weak_ptr(alive), content](core::JobSystem::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) {
-        if (owner.expired()) {
+    }, [this, owner = lifetime.getLifetime(), content](core::JobSystem::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -486,7 +486,7 @@ void ContentManager::prefetchRules() {
         prefetching = true;
         prefetchRequest = downloader->fetch(content->shards, missing, [this](const ShardReference& pack) { return locate(pack); }, {
             .onComplete = [this, owner](std::optional<Error> failure) {
-                if (owner.expired()) {
+                if (owner.isEnded()) {
                     return;
                 }
 
@@ -526,8 +526,8 @@ void ContentManager::startCheck() {
             return;
         }
 
-        download({}, [this, owner = std::weak_ptr(alive)](std::optional<Error> installFailure) {
-            if (!owner.expired() && installFailure) {
+        download({}, [this, owner = lifetime.getLifetime()](std::optional<Error> installFailure) {
+            if (!owner.isEnded() && installFailure) {
                 checkAgain = true;
             }
         });
@@ -558,8 +558,8 @@ void ContentManager::bringAssets(const std::vector<std::string>& paths, Progress
     // Development has no downloads, and what it brings is there in the next frame, as fast content arrives in a release.
     if (!release || wanted.empty()) {
         // clang-format off
-        engine.getJobs().postToFrame([this, owner = std::weak_ptr(alive), wanted, onProgress = std::move(onProgress), done = std::move(done)] {
-            if (owner.expired()) {
+        engine.getJobs().postToFrame([this, owner = lifetime.getLifetime(), wanted, onProgress = std::move(onProgress), done = std::move(done)] {
+            if (owner.isEnded()) {
                 return;
             }
 
@@ -645,10 +645,10 @@ void ContentManager::askSource(std::string pack, std::shared_ptr<const PackSourc
     // The source answers once, and a source that its connection removes first answers that it does not deliver the pack, in the next frame.
     // clang-format off
     auto answer = std::make_shared<std::function<void(std::optional<std::filesystem::path>, std::optional<Error>)>>();
-    *answer = [this, owner = std::weak_ptr(alive), held = std::weak_ptr(link), request, pack, sources, index, onProgress, done = std::move(done)](std::optional<std::filesystem::path> folder, std::optional<Error> failure) mutable {
+    *answer = [this, owner = lifetime.getLifetime(), held = std::weak_ptr(link), request, pack, sources, index, onProgress, done = std::move(done)](std::optional<std::filesystem::path> folder, std::optional<Error> failure) mutable {
         const std::shared_ptr<PackSourceLink> source = held.lock();
 
-        if (owner.expired() || !done) {
+        if (owner.isEnded() || !done) {
             return;
         }
 
@@ -677,15 +677,15 @@ void ContentManager::askSource(std::string pack, std::shared_ptr<const PackSourc
 
         finish(std::nullopt);
     };
-    link->waiting.emplace(request, [&jobs = engine.getJobs(), owner = std::weak_ptr(alive), answer] {
+    link->waiting.emplace(request, [&jobs = engine.getJobs(), owner = lifetime.getLifetime(), answer] {
         jobs.postToFrame([owner, answer] {
-            if (!owner.expired()) {
+            if (!owner.isEnded()) {
                 (*answer)(std::nullopt, std::nullopt);
             }
         });
     });
-    link->source->acquire(pack, [owner = std::weak_ptr(alive), onProgress](const PackSource::Progress& received) {
-        if (!owner.expired() && onProgress) {
+    link->source->acquire(pack, [owner = lifetime.getLifetime(), onProgress](const PackSource::Progress& received) {
+        if (!owner.isEnded() && onProgress) {
             onProgress({.receivedBytes = received.receivedBytes, .totalBytes = received.totalBytes});
         }
     }, [answer](std::optional<std::filesystem::path> folder, std::optional<Error> failure) {
@@ -719,8 +719,8 @@ void ContentManager::fetchFromServer(std::vector<std::string> wanted, ProgressCa
     // clang-format off
     engine.getJobs().run([content, chunks = std::move(chunks), store = release->getStore()] {
         return std::pair(Downloader::findMissing(*content->shards, chunks), store->getAvailableSpace());
-    }, [this, owner = std::weak_ptr(alive), content, onProgress = std::move(onProgress), done = std::move(done), readIn](core::JobSystem::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) mutable {
-        if (owner.expired()) {
+    }, [this, owner = lifetime.getLifetime(), content, onProgress = std::move(onProgress), done = std::move(done), readIn](core::JobSystem::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) mutable {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -763,8 +763,8 @@ void ContentManager::check(std::function<void(std::optional<Update>, std::option
     status = Status::Checking;
     error.reset();
     // clang-format off
-    updater->check([this, owner = std::weak_ptr(alive), done = std::move(done)](std::optional<UpdateOffer> found, std::optional<Error> failure) {
-        if (owner.expired()) {
+    updater->check([this, owner = lifetime.getLifetime(), done = std::move(done)](std::optional<UpdateOffer> found, std::optional<Error> failure) {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -818,8 +818,8 @@ void ContentManager::installOffer(ProgressCallback onProgress, Completion done) 
         if (onProgress) {
             onProgress(progress);
         }
-    }, [this, owner = std::weak_ptr(alive), done = std::move(done)](std::optional<Error> failure) {
-        if (owner.expired()) {
+    }, [this, owner = lifetime.getLifetime(), done = std::move(done)](std::optional<Error> failure) {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -900,8 +900,8 @@ void ContentManager::startSurvey() {
         }
 
         return counted;
-    }, [this, owner = std::weak_ptr(alive)](core::JobSystem::Result<Survey> counted) {
-        if (owner.expired()) {
+    }, [this, owner = lifetime.getLifetime()](core::JobSystem::Result<Survey> counted) {
+        if (owner.isEnded()) {
             return;
         }
 

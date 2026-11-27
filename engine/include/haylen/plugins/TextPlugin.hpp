@@ -14,6 +14,7 @@
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/plugins/Plugin.hpp"
 #include "haylen/text/BitmapFont.hpp"
@@ -115,7 +116,7 @@ class TextPlugin final : public Plugin {
     bool lookingUp = false;
 
     // Lives from the start of the plugin to its stop, so a lookup that ends after the stop changes nothing.
-    std::shared_ptr<bool> started;
+    core::LifetimeSource running;
     std::map<std::string, CachedImage, std::less<>> images;
     std::unordered_multimap<std::size_t, DrawnText> drawnTexts;
     std::vector<FontName> drawnFonts;

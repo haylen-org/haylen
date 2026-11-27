@@ -69,8 +69,8 @@ void Updater::fetch(const std::string& url, std::uint64_t maximumSize, std::func
     transfers.push_back(transport.fetch({.url = url, .maximumSize = maximumSize}, {
         .onStart = [](const HttpTransport::Start&) {},
         .onBytes = [bytes](std::span<const std::uint8_t> chunk) { bytes->insert(bytes->end(), chunk.begin(), chunk.end()); },
-        .onComplete = [owner = std::weak_ptr(alive), bytes, done = std::move(done)](std::optional<Error> failure) {
-            if (!owner.expired()) {
+        .onComplete = [owner = lifetime.getLifetime(), bytes, done = std::move(done)](std::optional<Error> failure) {
+            if (!owner.isEnded()) {
                 done(std::move(*bytes), std::move(failure));
             }
         },
@@ -129,7 +129,7 @@ void Updater::check(std::function<void(std::optional<UpdateOffer>, std::optional
 void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, bool keyRequested, std::function<void(std::optional<UpdateOffer>, std::optional<Error>)> done) {
     // Verifying, decrypting and measuring the offer runs on the task pool, which also opens the shard files the measure looks into.
     // clang-format off
-    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), releasePackage = release, channelName = channel, rules = settings, generation, manifest, bytes = std::move(bytes), keyRequested, done = std::move(done)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), releasePackage = release, channelName = channel, rules = settings, generation, manifest, bytes = std::move(bytes), keyRequested, done = std::move(done)]() mutable {
         std::optional<UpdateOffer> offer;
         std::optional<Error> failure;
         try {
@@ -163,7 +163,7 @@ void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::v
         // An update encrypted under a key the app does not hold yet asks the key provider for it once, and reads the offer again with it.
         const std::optional<Digest> key = failure && failure->getCode() == Error::Code::UnknownKeyId && !keyRequested ? Digest::fromHex(failure->getDetails().keyId) : std::nullopt;
         pool.postToFrame([this, owner, generation, manifest, bytes = std::move(bytes), key, offer = std::move(offer), failure = std::move(failure), done = std::move(done)]() mutable {
-            if (owner.expired()) {
+            if (owner.isEnded()) {
                 return;
             }
 
@@ -180,9 +180,9 @@ void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::v
 
 void Updater::requestKey(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, const Digest& key, std::function<void(std::optional<UpdateOffer>, std::optional<Error>)> done) {
     // clang-format off
-    release->acquireKey(key, [this, &pool = jobs, owner = std::weak_ptr(alive), generation, manifest, bytes = std::move(bytes), key, done = std::move(done)](bool given) mutable {
+    release->acquireKey(key, [this, &pool = jobs, owner = lifetime.getLifetime(), generation, manifest, bytes = std::move(bytes), key, done = std::move(done)](bool given) mutable {
         pool.postToFrame([this, owner, generation, manifest, bytes = std::move(bytes), key, given, done = std::move(done)]() mutable {
-            if (owner.expired()) {
+            if (owner.isEnded()) {
                 return;
             }
 
@@ -218,7 +218,7 @@ void Updater::install(const UpdateOffer& offer, std::function<void(const Downloa
 
         installed(std::move(failure));
     };
-    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), store = release->getStore(), offer, progress = std::move(progress), done = std::move(done)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), store = release->getStore(), offer, progress = std::move(progress), done = std::move(done)]() mutable {
         const std::uint64_t available = store->getAvailableSpace();
         const std::uint64_t required = getRequiredSpace(offer);
         std::optional<Error> failure;
@@ -233,7 +233,7 @@ void Updater::install(const UpdateOffer& offer, std::function<void(const Downloa
         }
 
         pool.postToFrame([this, owner, failure = std::move(failure), offer = std::move(offer), progress = std::move(progress), done = std::move(done)]() mutable {
-            if (owner.expired()) {
+            if (owner.isEnded()) {
                 return;
             }
 
@@ -245,7 +245,7 @@ void Updater::install(const UpdateOffer& offer, std::function<void(const Downloa
             download = downloader.fetch(offer.content->shards, offer.missing, [this](const ShardReference& pack) { return locate(pack); }, {
                 .onProgress = std::move(progress),
                 .onComplete = [this, owner, offer, done = std::move(done)](std::optional<Error> downloadFailure) mutable {
-                    if (owner.expired()) {
+                    if (owner.isEnded()) {
                         return;
                     }
 
@@ -279,7 +279,7 @@ void Updater::markPending(LocalStore& store, const UpdateOffer& offer) {
 void Updater::commit(const UpdateOffer& offer, std::function<void(std::optional<Error>)> done) const {
     // The manifest and every record go to the disk before the state that names them, so a crash leaves either the earlier content or the new one.
     // clang-format off
-    jobs.schedule([&pool = jobs, owner = std::weak_ptr(alive), store = release->getStore(), channelName = channel, offer, done = std::move(done)]() mutable {
+    jobs.schedule([&pool = jobs, owner = lifetime.getLifetime(), store = release->getStore(), channelName = channel, offer, done = std::move(done)]() mutable {
         std::optional<Error> failure;
         try {
             const Digest id = offer.content->manifest->getId();
@@ -299,7 +299,7 @@ void Updater::commit(const UpdateOffer& offer, std::function<void(std::optional<
         }
 
         pool.postToFrame([owner, failure = std::move(failure), done = std::move(done)]() mutable {
-            if (!owner.expired()) {
+            if (!owner.isEnded()) {
                 done(std::move(failure));
             }
         });
@@ -319,7 +319,7 @@ void Updater::cancel() {
 
 void Updater::collect(std::function<void(Collection, std::optional<Error>)> done) {
     // clang-format off
-    jobs.schedule([&pool = jobs, owner = std::weak_ptr(alive), releasePackage = release, stop = stopping, done = std::move(done)]() mutable {
+    jobs.schedule([&pool = jobs, owner = lifetime.getLifetime(), releasePackage = release, stop = stopping, done = std::move(done)]() mutable {
         Collection collection;
         std::optional<Error> failure;
         try {
@@ -331,7 +331,7 @@ void Updater::collect(std::function<void(Collection, std::optional<Error>)> done
         }
 
         pool.postToFrame([owner, collection, failure = std::move(failure), done = std::move(done)]() mutable {
-            if (!owner.expired()) {
+            if (!owner.isEnded()) {
                 done(collection, std::move(failure));
             }
         });

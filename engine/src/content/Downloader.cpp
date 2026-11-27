@@ -127,9 +127,9 @@ std::uint64_t Downloader::fetch(std::shared_ptr<const ShardSet> shardSet, std::s
 
 void Downloader::loadHeld(std::vector<Digest> storedIds) {
     // clang-format off
-    store->load(storedIds, [this, &pool = jobs, owner = std::weak_ptr(alive), storedIds](bool) {
+    store->load(storedIds, [this, &pool = jobs, owner = lifetime.getLifetime(), storedIds](bool) {
         pool.postToFrame([this, owner, storedIds] {
-            if (owner.expired()) {
+            if (owner.isEnded()) {
                 return;
             }
 
@@ -173,7 +173,7 @@ void Downloader::loadHeld(std::vector<Digest> storedIds) {
 void Downloader::indexShard(Shard& shard) {
     shard.indexing = true;
     // clang-format off
-    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, reference = shard.reference, keys = shard.keys] {
+    jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), localStore = store, reference = shard.reference, keys = shard.keys] {
         std::shared_ptr<const ShardReader> index;
         try {
             if (std::optional<std::vector<std::uint8_t>> bytes = localStore->readShardIndex(reference.shardId)) {
@@ -183,7 +183,7 @@ void Downloader::indexShard(Shard& shard) {
         }
 
         pool.postToFrame([this, owner, reference, index] {
-            if (owner.expired()) {
+            if (owner.isEnded()) {
                 return;
             }
 
@@ -228,7 +228,7 @@ void Downloader::indexShard(Shard& shard) {
 void Downloader::receiveIndex(const Digest& shardId, std::vector<std::uint8_t> bytes) {
     const Shard& shard = shards.at(shardId);
     // clang-format off
-    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, reference = shard.reference, keys = shard.keys, bytes = std::move(bytes)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), localStore = store, reference = shard.reference, keys = shard.keys, bytes = std::move(bytes)]() mutable {
         std::shared_ptr<const ShardReader> index;
         std::optional<Error> failure;
         try {
@@ -239,7 +239,7 @@ void Downloader::receiveIndex(const Digest& shardId, std::vector<std::uint8_t> b
         }
 
         pool.postToFrame([this, owner, shardId = reference.shardId, index, failure] {
-            if (owner.expired()) {
+            if (owner.isEnded()) {
                 return;
             }
 
@@ -259,42 +259,41 @@ void Downloader::receiveIndex(const Digest& shardId, std::vector<std::uint8_t> b
 
 void Downloader::fetchRange(const Digest& shardId, std::uint64_t offset, std::uint64_t size, std::function<void(std::vector<std::uint8_t>, std::optional<Error>)> done) {
     const Shard& shard = shards.at(shardId);
-    auto bytes = std::make_shared<std::vector<std::uint8_t>>();
-    bytes->reserve(static_cast<std::size_t>(size));
-    auto whole = std::make_shared<bool>(false);
+    auto fetch = std::make_shared<Fetch>();
+    fetch->bytes.reserve(static_cast<std::size_t>(size));
     ++statistics.requests;
     // clang-format off
     transport.fetch({.url = shard.url, .offset = offset, .size = size, .fileSize = shard.reference.fileSize}, {
-        .onStart = [this, owner = std::weak_ptr(alive), shardId, whole](const HttpTransport::Start& started) {
-            if (!owner.expired() && started.whole) {
-                *whole = true;
+        .onStart = [this, owner = lifetime.getLifetime(), shardId, fetch](const HttpTransport::Start& started) {
+            if (!owner.isEnded() && started.whole) {
+                fetch->whole = true;
                 beginWhole(shardId);
             }
         },
-        .onBytes = [this, owner = std::weak_ptr(alive), shardId, bytes, whole](std::span<const std::uint8_t> chunk) {
-            if (owner.expired()) {
+        .onBytes = [this, owner = lifetime.getLifetime(), shardId, fetch](std::span<const std::uint8_t> chunk) {
+            if (owner.isEnded()) {
                 return;
             }
 
-            if (*whole) {
+            if (fetch->whole) {
                 receiveWhole(shardId, chunk);
                 return;
             }
 
             statistics.downloadedBytes += chunk.size();
-            bytes->insert(bytes->end(), chunk.begin(), chunk.end());
+            fetch->bytes.insert(fetch->bytes.end(), chunk.begin(), chunk.end());
         },
-        .onComplete = [this, owner = std::weak_ptr(alive), shardId, bytes, whole, done = std::move(done)](std::optional<Error> failure) {
-            if (owner.expired()) {
+        .onComplete = [this, owner = lifetime.getLifetime(), shardId, fetch, done = std::move(done)](std::optional<Error> failure) {
+            if (owner.isEnded()) {
                 return;
             }
 
-            if (*whole) {
+            if (fetch->whole) {
                 finishWhole(shardId, std::move(failure));
                 return;
             }
 
-            done(std::move(*bytes), std::move(failure));
+            done(std::move(fetch->bytes), std::move(failure));
         },
     });
     // clang-format on
@@ -431,8 +430,8 @@ void Downloader::start(std::shared_ptr<Transfer> transfer) {
 
     // clang-format off
     transfer->handle = transport.fetch(std::move(request), {
-        .onStart = [this, owner = std::weak_ptr(alive), transfer, offset](const HttpTransport::Start& started) {
-            if (owner.expired()) {
+        .onStart = [this, owner = lifetime.getLifetime(), transfer, offset](const HttpTransport::Start& started) {
+            if (owner.isEnded()) {
                 return;
             }
 
@@ -457,8 +456,8 @@ void Downloader::start(std::shared_ptr<Transfer> transfer) {
             transfer->buffer.clear();
             transfer->position = offset;
         },
-        .onBytes = [this, owner = std::weak_ptr(alive), transfer](std::span<const std::uint8_t> bytes) {
-            if (owner.expired()) {
+        .onBytes = [this, owner = lifetime.getLifetime(), transfer](std::span<const std::uint8_t> bytes) {
+            if (owner.isEnded()) {
                 return;
             }
 
@@ -469,8 +468,8 @@ void Downloader::start(std::shared_ptr<Transfer> transfer) {
 
             receive(*transfer, bytes);
         },
-        .onComplete = [this, owner = std::weak_ptr(alive), transfer](std::optional<Error> failure) {
-            if (!owner.expired()) {
+        .onComplete = [this, owner = lifetime.getLifetime(), transfer](std::optional<Error> failure) {
+            if (!owner.isEnded()) {
                 finishTransfer(transfer, std::move(failure));
             }
         },
@@ -611,7 +610,7 @@ void Downloader::verify(const Digest& shardId, const Digest& storedId, std::vect
     verifyingBytes += size;
     found->second.verifying = true;
     // clang-format off
-    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, chunk = found->second.chunk, entry, keys = shard.keys, keyId = shard.index->getHeader().keyId, size, record = std::move(record)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), localStore = store, chunk = found->second.chunk, entry, keys = shard.keys, keyId = shard.index->getHeader().keyId, size, record = std::move(record)]() mutable {
         std::optional<Error> failure;
         try {
             const ChunkRecord header = ChunkRecord::parse(std::span(record).first<ChunkRecord::kHeaderSize>());
@@ -629,7 +628,7 @@ void Downloader::verify(const Digest& shardId, const Digest& storedId, std::vect
 
         if (failure) {
             pool.postToFrame([this, owner, storedId = chunk.storedId, size, failure] {
-                if (!owner.expired()) {
+                if (!owner.isEnded()) {
                     verifyingBytes -= size;
                     rejected(storedId, *failure);
                 }
@@ -646,7 +645,7 @@ void Downloader::verify(const Digest& shardId, const Digest& storedId, std::vect
             }
 
             pool.postToFrame([this, owner, storedId, size, writeFailure] {
-                if (!owner.expired()) {
+                if (!owner.isEnded()) {
                     verifyingBytes -= size;
                     stored(storedId, writeFailure);
                 }
@@ -754,7 +753,7 @@ void Downloader::keepRecord(const Digest& shardId, const Digest& keyId, std::uin
     const std::uint64_t size = record.size();
     verifyingBytes += size;
     // clang-format off
-    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, chunk, keys = shards.at(shardId).keys, keyId, header, size, record = std::move(record)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), localStore = store, chunk, keys = shards.at(shardId).keys, keyId, header, size, record = std::move(record)]() mutable {
         std::optional<Error> failure;
         try {
             if (chunk && !header.describes(*chunk)) {
@@ -771,7 +770,7 @@ void Downloader::keepRecord(const Digest& shardId, const Digest& keyId, std::uin
         }
 
         pool.postToFrame([this, owner, storedId = header.storedId, size, failure] {
-            if (!owner.expired()) {
+            if (!owner.isEnded()) {
                 verifyingBytes -= size;
                 stored(storedId, failure);
             }
@@ -943,9 +942,9 @@ void Downloader::complete(std::uint64_t id, std::optional<Error> failure) {
 
     // The callbacks run in a later turn of the loop, so callers never meet them inside their own call.
     // clang-format off
-    auto finish = [&pool = jobs, owner = std::weak_ptr(alive), callbacks = std::move(request.callbacks), progress = request.progress](std::optional<Error> result) mutable {
+    auto finish = [&pool = jobs, owner = lifetime.getLifetime(), callbacks = std::move(request.callbacks), progress = request.progress](std::optional<Error> result) mutable {
         pool.postToFrame([owner, callbacks = std::move(callbacks), progress, result = std::move(result)] {
-            if (owner.expired()) {
+            if (owner.isEnded()) {
                 return;
             }
 

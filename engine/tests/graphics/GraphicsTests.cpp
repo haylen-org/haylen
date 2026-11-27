@@ -18,6 +18,7 @@
 #include "graphics/TextureResource.hpp"
 #include "haylen/2d/graphics/Renderer.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -336,6 +337,13 @@ TEST(DeviceTest, ReadsRenderTargetsAndCapturesTheScreenInLaterFrames) {
     device.readTarget(target, [](std::optional<graphics::Image>, const std::string&) { FAIL() << "A cancelled read reached its callback."; });
     device.cancelReads();
     fixture.frames(2);
+
+    // A read whose owner ended before it finished never reaches its callback.
+    core::LifetimeSource owner;
+    device.readTarget(target, [](std::optional<graphics::Image>, const std::string&) { FAIL() << "A read reached an owner that ended."; }, owner.getLifetime());
+    owner.end();
+    fixture.frames(3);
+    EXPECT_EQ(device.getPendingReadCount(), 0U);
 }
 
 // A compressed format that the device does not sample makes no texture, and the sentence names the format and the graphics API, while a format it samples reaches the GPU device as its levels are.

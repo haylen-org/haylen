@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <utility>
 
@@ -20,6 +21,21 @@ class Lifetime final {
     // Whether the lifetime belongs to an owner, which a lifetime made without a source does not.
     [[nodiscard]] bool hasOwner() const noexcept {
         return state != nullptr;
+    }
+
+    // Returns a callback that calls the one given only while the lifetime has not ended, which a one-shot completion takes so it never reaches an owner that is gone. A lifetime without an owner returns the callback as it is.
+    template <typename... Args> [[nodiscard]] std::function<void(Args...)> guard(std::function<void(Args...)> callback) const {
+        if (!hasOwner()) {
+            return callback;
+        }
+
+        // clang-format off
+        return [lifetime = *this, callback = std::move(callback)](Args... args) {
+            if (!lifetime.isEnded()) {
+                callback(std::forward<Args>(args)...);
+            }
+        };
+        // clang-format on
     }
 
     // Two lifetimes are equal when they come from the same lifetime of the same source, so a lifetime also names the object that owns it.

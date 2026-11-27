@@ -662,7 +662,7 @@ One `Engine` owns every service of one running app: the job system with the Varn
 
 The GPU device, the renderer and the interface keep state of the process, so only one engine runs at a time. Creating another while one runs throws `Only one engine can run at a time. Destroy the engine that runs before creating another.`.
 
-The engine holds the start of an app with `Engine::holdStart` while the content it needs to start downloads behind the update screen. The app then starts in the first frame after the last hold ends.
+The engine holds the start of an app with `Engine::holdStart` while the content it needs to start downloads behind the update screen. A hold is a shared `core::LifetimeSource`, which ends when it ends or when its last copy goes. The app then starts in the first frame after the lifetime of the last hold ends.
 
 ### Shutting down
 

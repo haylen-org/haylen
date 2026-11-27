@@ -22,6 +22,7 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/FrameQueue.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/TweenManager.hpp"
@@ -168,7 +169,7 @@ struct EngineState {
     bool started = false;
 
     // The holds that keep the app from starting, and whether the app waits for them to end.
-    std::vector<std::weak_ptr<void>> startHolds;
+    std::vector<Lifetime> startHolds;
     bool applicationPending = false;
 
     // Whether the app starts, from the start of the engine until the start of the application and the steps it began finished, which the reports of its errors tell.

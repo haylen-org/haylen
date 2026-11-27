@@ -24,6 +24,7 @@
 #include "content/format/ShardIndex.hpp"
 #include "content/format/ShardReference.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -202,6 +203,12 @@ class Downloader final {
     void stored(const Digest& storedId, std::optional<Error> failure);
     void rejected(const Digest& storedId, const Error& error);
     void discardPartial(const Digest& shard, std::uint64_t recordOffset);
+    // The bytes of one range request and whether the server sent the whole shard in their place, which its callbacks share.
+    struct Fetch {
+        std::vector<std::uint8_t> bytes;
+        bool whole = false;
+    };
+
     void fail(const Digest& storedId, const Error& error);
     void fail(std::uint64_t request, const Digest& storedId, const Error& error);
     void complete(std::uint64_t request, std::optional<Error> failure);
@@ -210,7 +217,7 @@ class Downloader final {
     core::JobSystem& jobs;
     HttpTransport& transport;
     std::shared_ptr<LocalStore> store;
-    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    core::LifetimeSource lifetime;
     std::uint64_t nextRequest = 1;
     std::map<std::uint64_t, Request> requests;
     std::unordered_map<Digest, Wanted, Digest::Hash> wanted;

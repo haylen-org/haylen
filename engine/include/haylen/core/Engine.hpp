@@ -90,6 +90,7 @@ class FrameClock;
 class FrameQueue;
 class JobSystem;
 class SceneManager;
+class LifetimeSource;
 class TimerScheduler;
 class TweenManager;
 struct EngineState;
@@ -262,8 +263,8 @@ class Engine final {
     [[nodiscard]] bool isRunning() const noexcept;
     [[nodiscard]] std::uint8_t getExitStatus() const noexcept;
 
-    // Keeps the app from starting until the returned hold ends, while the engine and its plugins run frames, such as while the content the app needs to start downloads. The app starts in the first frame after the last hold ends, or at once when no hold was taken before `start`.
-    [[nodiscard]] std::shared_ptr<void> holdStart();
+    // Keeps the app from starting until the lifetime of the returned hold ends, which happens when its last copy goes or it ends, while the engine and its plugins run frames, such as while the content the app needs to start downloads. The app starts in the first frame after the last hold ends, or at once when no hold was taken before `start`.
+    [[nodiscard]] std::shared_ptr<LifetimeSource> holdStart();
 
     // Whether the app waits for a hold before it starts.
     [[nodiscard]] bool isStartHeld() const noexcept;

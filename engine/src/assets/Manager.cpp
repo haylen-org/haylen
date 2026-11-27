@@ -464,8 +464,8 @@ std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request&
     // clang-format on
 }
 
-void Manager::loadAsync(std::string_view typeName, std::string_view path, Callback callback, const core::Json& options) {
-    startLoad(makeRequest(typeName, path, options), std::move(callback));
+void Manager::loadAsync(std::string_view typeName, std::string_view path, Callback callback, const core::Json& options, core::Lifetime owner) {
+    startLoad(makeRequest(typeName, path, options), owner.guard(std::move(callback)));
 }
 
 void Manager::startLoad(Request request, Callback callback) {
@@ -493,8 +493,8 @@ void Manager::startLoad(Request request, Callback callback) {
 
     // An asset whose bytes are not on the device comes down first, and then loads like any other.
     // clang-format off
-    availability.acquire({loading->path}, {}, [this, owner = std::weak_ptr<bool>(alive), loading, key, &assetType](const std::string& error) {
-        if (owner.expired()) {
+    availability.acquire({loading->path}, {}, [this, owner = lifetime.getLifetime(), loading, key, &assetType](const std::string& error) {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -504,7 +504,7 @@ void Manager::startLoad(Request request, Callback callback) {
         }
 
         jobs.postToFrame([this, owner, key, loading, finalize = assetType.finalize, error] {
-            if (!owner.expired()) {
+            if (!owner.isEnded()) {
                 uploads.push_back({.key = key, .request = loading, .finalize = finalize, .error = error});
             }
         });
@@ -515,9 +515,9 @@ void Manager::startLoad(Request request, Callback callback) {
 void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::string& key, const Type& assetType) {
     // The file is read on the I/O pool, where waiting on the disk blocks no decoding, then decoded on the task pool and queued on the frame thread, where `finalizePending` creates its GPU resources within the upload budget. An asset that streams decodes on the I/O pool as well, since its decoder reads the file.
     // clang-format off
-    const auto deliver = [this, owner = std::weak_ptr<bool>(alive), key, loading, &assetType](std::shared_ptr<void> decoded, std::string error) {
+    const auto deliver = [this, owner = lifetime.getLifetime(), key, loading, &assetType](std::shared_ptr<void> decoded, std::string error) {
         jobs.postToFrame([this, owner, key, loading, &assetType, decoded = std::move(decoded), error = std::move(error)]() mutable {
-            if (!owner.expired()) {
+            if (!owner.isEnded()) {
                 queueUpload({.key = key, .request = loading, .finalize = assetType.finalize, .decoded = std::move(decoded), .error = std::move(error)}, assetType);
             }
         });
@@ -571,8 +571,8 @@ void Manager::queueUpload(Upload upload, const Type& assetType) {
     auto waiting = std::make_shared<Upload>(std::move(upload));
     auto left = std::make_shared<std::size_t>(needed.size());
     // clang-format off
-    const auto arrive = [this, owner = std::weak_ptr<bool>(alive), waiting, left](std::shared_ptr<void> asset, std::string error) {
-        if (owner.expired()) {
+    const auto arrive = [this, owner = lifetime.getLifetime(), waiting, left](std::shared_ptr<void> asset, std::string error) {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -634,7 +634,8 @@ void Manager::readFile(Request& request, bool streamed) const {
     request.bytes = package.readAsset(request.path);
 }
 
-void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback) {
+void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback, core::Lifetime owner) {
+    callback = owner.guard(std::move(callback));
     std::vector<std::string> missing;
     for (std::string& path : paths) {
         std::string normalized = io::Path::normalize(path);
@@ -649,8 +650,8 @@ void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(st
     }
 
     // clang-format off
-    availability.acquire(std::move(missing), {}, [owner = std::weak_ptr<bool>(alive), callback = std::move(callback)](const std::string& error) {
-        if (!owner.expired()) {
+    availability.acquire(std::move(missing), {}, [owner = lifetime.getLifetime(), callback = std::move(callback)](const std::string& error) {
+        if (!owner.isEnded()) {
             callback(error);
         }
     });
@@ -687,11 +688,11 @@ graphics::Texture Manager::texture(std::string_view path, graphics::Texture::Opt
     return graphics::Texture(std::static_pointer_cast<graphics::TextureResource>(load("texture", path, textureOptionsToJson(options))));
 }
 
-void Manager::textureAsync(std::string_view path, std::function<void(graphics::Texture, std::string)> callback, graphics::Texture::Options options) {
+void Manager::textureAsync(std::string_view path, std::function<void(graphics::Texture, std::string)> callback, graphics::Texture::Options options, core::Lifetime owner) {
     // clang-format off
     loadAsync("texture", path, [callback = std::move(callback)](std::shared_ptr<void> asset, std::string error) {
         callback(graphics::Texture(std::static_pointer_cast<graphics::TextureResource>(asset)), std::move(error));
-    }, textureOptionsToJson(options));
+    }, textureOptionsToJson(options), std::move(owner));
     // clang-format on
 }
 
@@ -726,20 +727,20 @@ std::vector<std::uint8_t> Manager::bytes(std::string_view path, std::uint64_t of
     return package.readAssetRange(path, offset, size);
 }
 
-void Manager::bytesAsync(std::string_view path, BytesCallback callback) {
-    readAsync(io::Path::normalize(path), std::nullopt, std::move(callback));
+void Manager::bytesAsync(std::string_view path, BytesCallback callback, core::Lifetime owner) {
+    readAsync(io::Path::normalize(path), std::nullopt, owner.guard(std::move(callback)));
 }
 
-void Manager::bytesAsync(std::string_view path, std::uint64_t offset, std::size_t size, BytesCallback callback) {
-    readAsync(io::Path::normalize(path), std::pair(offset, size), std::move(callback));
+void Manager::bytesAsync(std::string_view path, std::uint64_t offset, std::size_t size, BytesCallback callback, core::Lifetime owner) {
+    readAsync(io::Path::normalize(path), std::pair(offset, size), owner.guard(std::move(callback)));
 }
 
 void Manager::readAsync(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback) {
     auto done = std::make_shared<BytesCallback>(std::move(callback));
     // clang-format off
-    auto read = [this, owner = std::weak_ptr<bool>(alive), path, range, done] {
+    auto read = [this, owner = lifetime.getLifetime(), path, range, done] {
         jobs.run([&files = package, path, range] { return range ? files.readAssetRange(path, range->first, range->second) : files.readAsset(path); }, [owner, done](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
-            if (!owner.expired()) {
+            if (!owner.isEnded()) {
                 (*done)(result.isOk() ? std::move(*result.value) : std::vector<std::uint8_t>{}, std::move(result.error));
             }
         }, {.pool = core::JobSystem::Pool::Io});
@@ -750,8 +751,8 @@ void Manager::readAsync(std::string path, std::optional<std::pair<std::uint64_t,
     }
 
     // Bytes that are not on the device come down first, as for any asynchronous load.
-    availability.acquire({path}, {}, [owner = std::weak_ptr<bool>(alive), read, done](const std::string& error) {
-        if (owner.expired()) {
+    availability.acquire({path}, {}, [owner = lifetime.getLifetime(), read, done](const std::string& error) {
+        if (owner.isEnded()) {
             return;
         }
 
@@ -905,8 +906,8 @@ void Manager::preload(std::string_view name, GroupProgress progress, GroupComple
             target.downloaded = fraction;
             reportGroupProgress(target);
         }
-    }, [this, owner = std::weak_ptr<bool>(alive), groupName, generation, requests = std::move(requests)](const std::string& error) mutable {
-        if (owner.expired() || groups.at(groupName).generation != generation) {
+    }, [this, owner = lifetime.getLifetime(), groupName, generation, requests = std::move(requests)](const std::string& error) mutable {
+        if (owner.isEnded() || groups.at(groupName).generation != generation) {
             return;
         }
 

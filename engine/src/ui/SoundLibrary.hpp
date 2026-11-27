@@ -9,6 +9,7 @@
 
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/ui/Theme.hpp"
 
 namespace haylen::assets {
@@ -59,7 +60,7 @@ class SoundLibrary final {
     std::array<Channel, Theme::kSoundCount> channels{};
 
     // Loads that finish after the library is gone drop their result.
-    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::ui

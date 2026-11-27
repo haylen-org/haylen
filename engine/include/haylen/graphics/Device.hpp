@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -92,7 +93,7 @@ class Device final {
     void copyBuffer(const Buffer& source, std::size_t sourceOffset, const Buffer& destination, std::size_t destinationOffset, std::size_t size);
 
     // Reads a range of a buffer that is a copy source as the frame that asks for it leaves the buffer, at an offset and of a size that are multiples of 4. The copy starts once that frame is submitted, and the callback receives the bytes on the frame thread in a later frame. Throws `std::invalid_argument` for a buffer that is no copy source or a range outside it or not of whole words.
-    void readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, BufferReadCallback done);
+    void readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, BufferReadCallback done, core::Lifetime owner = {});
 
     // Creates a texture of one color, checking the size against the device before any pixel exists.
     [[nodiscard]] Texture createTexture(int width, int height, math::Color fill, Texture::Options options = {});
@@ -166,8 +167,8 @@ class Device final {
     // The bytes of memory that the GPU device holds for later beyond what its objects take.
     [[nodiscard]] std::size_t getSpareBytes() const noexcept;
 
-    // Reads the pixels of a render target as the frame that asks for them renders it, with straight colors and the top row first. The copy starts once that frame is submitted and the GPU finishes it without the frame thread waiting, where the graphics API allows, and the callback receives the image on the frame thread in a later frame, after the task pool turned the copy into straight colors.
-    void readTarget(const RenderTarget& target, ReadCallback done);
+    // Reads the pixels of a render target as the frame that asks for them renders it, with straight colors and the top row first. The copy starts once that frame is submitted and the GPU finishes it without the frame thread waiting, where the graphics API allows, and the callback receives the image on the frame thread in a later frame, after the task pool turned the copy into straight colors. A read whose owner ended by then never calls back, and so does a capture.
+    void readTarget(const RenderTarget& target, ReadCallback done, core::Lifetime owner = {});
 
     // Starts the copies the frame asked for and hands over the finished ones. The engine calls it once per frame, after the frame was submitted.
     void processReads(core::JobSystem& jobs);
@@ -182,7 +183,7 @@ class Device final {
     [[nodiscard]] gpu::Device::CaptureSupport getCaptureSupport() const;
 
     // Records every command of the GPU device into a capture of its capture tool from now until the number of frames was submitted, at the path without its extension, which the tool adds, and hands the path of the file to the callback on the frame thread once the last of them was submitted. Throws `std::invalid_argument` for fewer than one frame, `std::logic_error` while another capture records, and `std::runtime_error` when the device has no capture tool, with what is missing, or the tool refuses to start.
-    void captureFrames(int frames, const std::filesystem::path& path, CaptureCallback done);
+    void captureFrames(int frames, const std::filesystem::path& path, CaptureCallback done, core::Lifetime owner = {});
     [[nodiscard]] bool isCapturing() const noexcept;
 
     // Counts the frame of a capture that records and ends the capture after its last frame. The engine calls it once per frame, after the frame was submitted.

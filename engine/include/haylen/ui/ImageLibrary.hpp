@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -114,7 +115,7 @@ class ImageLibrary final {
     std::array<std::map<std::string, File, std::less<>>, 2> files;
     std::map<std::string, Vector, std::less<>> vectors;
     std::map<std::string, graphics::Texture, std::less<>> named;
-    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    core::LifetimeSource lifetime;
     std::size_t rasterBudget;
     std::size_t rasterBytes = 0;
     std::uint64_t frame = 1;

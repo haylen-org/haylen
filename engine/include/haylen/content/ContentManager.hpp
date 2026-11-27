@@ -18,6 +18,7 @@
 #include "haylen/content/PackSource.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 
 namespace haylen::core {
@@ -252,10 +253,10 @@ class ContentManager final {
     std::unique_ptr<Downloader> downloader;
     std::unique_ptr<Updater> updater;
     std::unique_ptr<UpdateOffer> offer;
-    std::shared_ptr<void> startHold;
+    std::shared_ptr<core::LifetimeSource> startHold;
     core::ScopedConnection recoveryReport;
     std::vector<core::ScopedConnection> listeners;
-    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    core::LifetimeSource lifetime;
     std::set<std::string> broughtInDevelopment;
     std::vector<StartFiles> startFiles;
     PackSources packSources;

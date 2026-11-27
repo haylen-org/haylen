@@ -180,15 +180,11 @@ ImageLibrary::File& ImageLibrary::requestFile(std::string_view path, graphics::T
     File& file = loaded.emplace(std::string(path), File{}).first->second;
 
     // clang-format off
-    assets.textureAsync(path, [this, owner = std::weak_ptr<bool>(alive), key = std::string(path), filter](graphics::Texture texture, std::string error) {
-        if (owner.expired()) {
-            return;
-        }
-
+    assets.textureAsync(path, [this, key = std::string(path), filter](graphics::Texture texture, std::string error) {
         File& entry = files[static_cast<std::size_t>(filter)][key];
         entry.texture = std::move(texture);
         entry.error = std::move(error);
-    }, {.filter = filter});
+    }, {.filter = filter}, lifetime.getLifetime());
     // clang-format on
 
     return file;
@@ -206,15 +202,11 @@ ImageLibrary::Vector& ImageLibrary::requestVector(std::string_view path) {
     Vector& vector = vectors.emplace(std::string(path), Vector{}).first->second;
 
     // clang-format off
-    assets.loadAsync("vectorImage", path, [this, owner = std::weak_ptr<bool>(alive), key = std::string(path)](std::shared_ptr<void> asset, std::string error) {
-        if (owner.expired()) {
-            return;
-        }
-
+    assets.loadAsync("vectorImage", path, [this, key = std::string(path)](std::shared_ptr<void> asset, std::string error) {
         Vector& entry = vectors[key];
         entry.image = asset ? graphics::VectorImage(std::static_pointer_cast<graphics::VectorImageResource>(asset)) : graphics::VectorImage{};
         entry.error = std::move(error);
-    });
+    }, core::Json::object(), lifetime.getLifetime());
     // clang-format on
 
     return vector;
@@ -228,8 +220,8 @@ void ImageLibrary::requestRaster(const std::string& path, Vector& vector, int st
     // clang-format off
     jobs.run([image = vector.image, step] {
         return image.rasterize(getStepScale(step));
-    }, [this, owner = std::weak_ptr<bool>(alive), path, step, image = vector.image](core::JobSystem::Result<graphics::Image> result) {
-        const auto found = owner.expired() ? vectors.end() : vectors.find(path);
+    }, [this, path, step, image = vector.image](core::JobSystem::Result<graphics::Image> result) {
+        const auto found = vectors.find(path);
         if (found == vectors.end() || !(found->second.image == image)) {
             return;
         }
@@ -248,7 +240,7 @@ void ImageLibrary::requestRaster(const std::string& path, Vector& vector, int st
         Raster raster{.texture = device.createTexture(pixels, options), .bytes = pixels.getPixels().size(), .frame = frame};
         rasterBytes += raster.bytes;
         entry.rasters.insert_or_assign(step, std::move(raster));
-    });
+    }, {.owner = lifetime.getLifetime()});
     // clang-format on
 }
 

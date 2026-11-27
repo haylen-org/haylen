@@ -18,6 +18,7 @@
 #include "haylen/content/Delivery.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -82,7 +83,7 @@ class Updater final {
     const core::AppConfig::Content& settings;
     std::string baseUrl;
     std::string channel;
-    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    core::LifetimeSource lifetime;
     std::shared_ptr<std::atomic<bool>> stopping = std::make_shared<std::atomic<bool>>(false);
     std::vector<HttpTransport::Transfer> transfers;
     std::optional<std::uint64_t> download;

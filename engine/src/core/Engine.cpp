@@ -18,6 +18,7 @@
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/LifecycleEvent.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/platform/Event.hpp"
@@ -247,14 +248,14 @@ void Engine::startApplication() {
     current.starting = false;
 }
 
-std::shared_ptr<void> Engine::holdStart() {
-    auto hold = std::make_shared<bool>(true);
-    state->startHolds.push_back(hold);
+std::shared_ptr<LifetimeSource> Engine::holdStart() {
+    auto hold = std::make_shared<LifetimeSource>();
+    state->startHolds.push_back(hold->getLifetime());
     return hold;
 }
 
 bool Engine::isStartHeld() const noexcept {
-    std::erase_if(state->startHolds, [](const std::weak_ptr<void>& hold) { return hold.expired(); });
+    std::erase_if(state->startHolds, [](const Lifetime& hold) { return hold.isEnded(); });
     return !state->startHolds.empty();
 }
 

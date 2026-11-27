@@ -132,7 +132,8 @@ void Device::copyBuffer(const Buffer& source, std::size_t sourceOffset, const Bu
     state->gpu->copyBuffer(source.getGpuBuffer(), sourceOffset, destination.getGpuBuffer(), destinationOffset, size);
 }
 
-void Device::readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, BufferReadCallback done) {
+void Device::readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, BufferReadCallback done, core::Lifetime owner) {
+    done = owner.guard(std::move(done));
     validateRange(buffer, offset, size, "read", true);
     if (!buffer.getUsage().copySource) {
         throw std::invalid_argument("A read copies the bytes of a buffer, so the buffer needs the \"copySource\" usage.");
@@ -602,7 +603,8 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     }
 }
 
-void Device::readTarget(const RenderTarget& target, ReadCallback done) {
+void Device::readTarget(const RenderTarget& target, ReadCallback done, core::Lifetime owner) {
+    done = owner.guard(std::move(done));
     if (!target.isValid()) {
         throw std::invalid_argument("A read needs a valid render target.");
     }
@@ -677,7 +679,8 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
     return state->gpu->getCaptureSupport();
 }
 
-void Device::captureFrames(int frames, const std::filesystem::path& path, CaptureCallback done) {
+void Device::captureFrames(int frames, const std::filesystem::path& path, CaptureCallback done, core::Lifetime owner) {
+    done = owner.guard(std::move(done));
     if (frames < 1) {
         throw std::invalid_argument("A capture records at least 1 frame.");
     }

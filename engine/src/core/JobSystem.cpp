@@ -144,11 +144,7 @@ void JobSystem::postToFrame(std::function<void()> work, Lifetime owner) {
     }
 
     // clang-format off
-    scheduler->mainLoop().post([this, work = std::move(work), owner = std::move(owner)] {
-        if (owner.isEnded()) {
-            return;
-        }
-
+    scheduler->mainLoop().post([this, work = owner.guard(std::move(work))] {
         try {
             work();
         } catch (...) {

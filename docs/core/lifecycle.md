@@ -890,6 +890,8 @@ C++ code sees the same lifecycle through the engine.
 
 An object that registers listeners in C++ keeps a `core::LifetimeSource` as a member and passes its `Lifetime` as the `owner` of each registration. The lifetime ends when the source ends or is destroyed, and from then on a signal, the event bus, the bridge, the timers and the tweens drop what the owner registered the next time it would run, so nothing runs for an owner that is gone. A `Scene::getLifetime()` ends when the scene unloads, and a scene that loads again gives a new one. A `Lifetime` made without a source belongs to no owner and never ends. Copying a lifetime allocates nothing, and any thread may read it. A Lua owner has a lifetime too, which ends when the owner is released or collected, so the native parts of a binding take it as their owner.
 
+What finishes once takes an owner the same way and never calls back after it ended: the asynchronous loads and reads of `assets::Manager`, `loadAsync`, `textureAsync`, `bytesAsync` and `acquireAsync`, the reads and the captures of `graphics::Device`, and the tasks and completions of `JobSystem`. `Lifetime::guard` wraps any other callback so that it runs only while the lifetime lasts.
+
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"

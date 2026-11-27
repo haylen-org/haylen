@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <thread>
 
@@ -57,6 +58,20 @@ TEST(LifetimeTest, CopiesAllocateNothing) {
     const Lifetime copy = lifetime;
     EXPECT_FALSE(copy.isEnded());
     EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+TEST(LifetimeTest, AGuardedCallbackRunsOnlyWhileTheLifetimeLasts) {
+    LifetimeSource source;
+    int calls = 0;
+    const std::function<void(int)> guarded = source.getLifetime().guard(std::function<void(int)>([&calls](int step) { calls += step; }));
+    guarded(2);
+    source.end();
+    guarded(3);
+    EXPECT_EQ(calls, 2);
+
+    const std::function<void(int)> unowned = Lifetime().guard(std::function<void(int)>([&calls](int step) { calls += step; }));
+    unowned(5);
+    EXPECT_EQ(calls, 7);
 }
 
 TEST(LifetimeTest, AnotherThreadSeesTheEnd) {

@@ -18,6 +18,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/LifecycleEvent.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/modules/AssetsModule.hpp"
 #include "haylen/platform/Event.hpp"
@@ -222,6 +223,18 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     assets.textureAsync("pictures/broken.png", [&](haylen::graphics::Texture, std::string message) { imageError = message; });
     ASSERT_TRUE(fixture.frameUntil([&] { return !imageError.empty(); }));
     EXPECT_EQ(imageError, brokenImage);
+
+    // A load whose owner ended before it finished never calls back, while the same load without an owner does.
+    haylen::core::LifetimeSource owner;
+    bool owned = false;
+    bool unowned = false;
+    assets.loadAsync("json", "data/broken.json", [&owned](std::shared_ptr<void>, std::string) { owned = true; }, haylen::core::Json::object(), owner.getLifetime());
+    assets.bytesAsync("images/red.png", [&owned](std::vector<std::uint8_t>, std::string) { owned = true; }, owner.getLifetime());
+    assets.loadAsync("json", "data/broken.json", [&unowned](std::shared_ptr<void>, std::string) { unowned = true; });
+    owner.end();
+    ASSERT_TRUE(fixture.frameUntil([&] { return unowned; }));
+    fixture.frames(2);
+    EXPECT_FALSE(owned);
 }
 
 TEST_F(AssetsManagerTest, SharesOneAssetBetweenBackgroundAndDirectLoads) {

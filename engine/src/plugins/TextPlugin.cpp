@@ -93,7 +93,7 @@ void TextPlugin::start(core::Engine& engine) {
     const std::span<const std::uint8_t> monospace = core::EmbeddedFiles::getMonospaceFont();
     std::shared_ptr<text::Font> mono = std::make_shared<text::TrueTypeFont>(engine.getGraphics(), std::vector<std::uint8_t>(monospace.begin(), monospace.end()));
     systemFonts = std::make_shared<text::SystemFonts>();
-    started = std::make_shared<bool>(true);
+    running.restart();
     registry = std::make_shared<text::RichTextRegistry>(std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getDefaultFont(), .mono = std::move(mono), .systemFonts = systemFonts}));
     assets::Manager& manager = engine.getAssets();
     graphics::Device& device = engine.getGraphics();
@@ -155,7 +155,7 @@ void TextPlugin::stop(core::Engine&) {
     registry->clear();
     images.clear();
     systemFonts.reset();
-    started.reset();
+    running.end();
     lookingUp = false;
 }
 
@@ -180,11 +180,9 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
         [&target = host, codePoints = requested, known = std::move(known)]() mutable {
             return findSystemFaces(target, codePoints, std::move(known));
         },
-        [this, &engine, alive = std::weak_ptr<bool>(started)](core::JobSystem::Result<SystemLookup> lookup) {
-            if (alive.lock()) {
-                addSystemFonts(engine, std::move(lookup));
-            }
-        }, {.pool = core::JobSystem::Pool::Io});
+        [this, &engine](core::JobSystem::Result<SystemLookup> lookup) {
+            addSystemFonts(engine, std::move(lookup));
+        }, {.owner = running.getLifetime(), .pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 

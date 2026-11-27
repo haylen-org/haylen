@@ -15,6 +15,8 @@
 
 #include "haylen/assets/GroupManifest.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -114,10 +116,11 @@ class Manager final {
 
     // Returns the cached asset for the type, path and options, or caches what `make` builds. Composite assets use it to share their dependencies with direct loads.
     std::shared_ptr<void> share(std::string_view type, std::string_view path, const core::Json& options, const std::function<std::shared_ptr<void>(const Request&)>& make);
-    void loadAsync(std::string_view type, std::string_view path, Callback callback, const core::Json& options = core::Json::object());
+    // Loads in the background and calls back on the frame thread with the asset or the error message, unless the owner ended by then. The asynchronous loads and reads below take an owner the same way.
+    void loadAsync(std::string_view type, std::string_view path, Callback callback, const core::Json& options = core::Json::object(), core::Lifetime owner = {});
 
     [[nodiscard]] graphics::Texture texture(std::string_view path, graphics::Texture::Options options = {});
-    void textureAsync(std::string_view path, std::function<void(graphics::Texture, std::string)> callback, graphics::Texture::Options options = {});
+    void textureAsync(std::string_view path, std::function<void(graphics::Texture, std::string)> callback, graphics::Texture::Options options = {}, core::Lifetime owner = {});
     [[nodiscard]] std::shared_ptr<text::Font> font(std::string_view path, text::TrueTypeFont::Options options = {});
 
     // Loads a `.shader` file that `haylen app shaders` compiled, which reloads in place when the file changes.
@@ -132,8 +135,8 @@ class Manager final {
 
     // Read a whole file or a range of it on the I/O pool, after the bytes that are not on the device came down, and call back on the frame thread with the bytes or the error message.
     using BytesCallback = std::function<void(std::vector<std::uint8_t>, std::string)>;
-    void bytesAsync(std::string_view path, BytesCallback callback);
-    void bytesAsync(std::string_view path, std::uint64_t offset, std::size_t size, BytesCallback callback);
+    void bytesAsync(std::string_view path, BytesCallback callback, core::Lifetime owner = {});
+    void bytesAsync(std::string_view path, std::uint64_t offset, std::size_t size, BytesCallback callback, core::Lifetime owner = {});
     [[nodiscard]] std::uint64_t getFileSize(std::string_view path) const;
     [[nodiscard]] bool exists(std::string_view path) const;
     [[nodiscard]] std::vector<std::string> list(std::string_view directory) const;
@@ -169,7 +172,7 @@ class Manager final {
     void cancelAll() noexcept;
 
     // Brings the files of the content folder that are not on the device, such as the files that a model names beside it, and calls back on the frame thread with an error message, empty once every file is on the device. Files that are all on the device call back at once.
-    void acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback);
+    void acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback, core::Lifetime owner = {});
 
     // Throws for an asset whose bytes are not on the device, which a synchronous read never waits for.
     void requireLocal(std::string_view path) const;
@@ -282,7 +285,7 @@ class Manager final {
     Availability availability;
     std::deque<Upload> uploads;
     double uploadBudget = kDefaultUploadBudget;
-    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    core::LifetimeSource lifetime;
     std::shared_ptr<Publisher> publisher;
 };
 
