@@ -135,19 +135,9 @@ TEST_F(MixerLuaTest, SpatializesAndFollowsCameras) {
     EXPECT_NE(fixture->lua("audio.setSpatialization({minDistance = 0})").find("need a minimum distance above 0"), std::string::npos);
     EXPECT_NE(fixture->lua("audio.setSpatialization({range = 3})").find("Unknown option \"range\""), std::string::npos);
 
-    fixture->runLua("camera = require('haylen.graphics2d').newCamera() camera.x = 120 camera.y = 80 audio.followCamera(camera)");
-    EXPECT_EQ(fixture->lua("local x, y = audio.listener() return x .. ',' .. y"), "120.0,80.0");
-    fixture->runLua("camera.x = 300");
-    fixture->frames(1);
-    EXPECT_EQ(fixture->lua("local x = audio.listener() return x"), "300.0");
-
-    // The followed camera stays alive through the registry until the listener lets go of it.
-    fixture->runLua("camera = nil collectgarbage() collectgarbage()");
-    fixture->frames(1);
-    fixture->runLua("audio.followCamera(nil) collectgarbage()");
-    fixture->frames(1);
-    EXPECT_EQ(fixture->lua("local x = audio.listener() return x"), "300.0");
-    EXPECT_NE(fixture->lua("audio.followCamera(hit)").find("haylen.Camera expected"), std::string::npos);
+    // A 2D camera gives the listener that hears what its view shows, at its position plus its offset.
+    fixture->runLua("camera = require('haylen.graphics2d').newCamera() camera.x = 120 camera.y = 80 camera.offset = {10, 0} audio.setListener(camera:audioListener())");
+    EXPECT_EQ(fixture->lua("local listener = audio.listener() return listener.position.x .. ',' .. listener.position.y .. ',' .. listener.position.z"), "130.0,80.0,0.0");
 }
 
 TEST(MixerOutputLuaTest, GuardsTheMasterBusWithALimiterUnlessHaylenJsonTurnsItOff) {

@@ -171,7 +171,7 @@ TEST_F(MixerTest, RejectsValuesThatAreNotFinite) {
     EXPECT_THROW(mixer.setPitch(voice, -1.0F), std::invalid_argument);
     EXPECT_THROW(mixer.setPan(voice, nan), std::invalid_argument);
     EXPECT_THROW(mixer.setPosition(voice, {0.0F, infinity}), std::invalid_argument);
-    EXPECT_THROW(mixer.setListener({nan, 0.0F}), std::invalid_argument);
+    EXPECT_THROW(mixer.setListener({.position = {nan, 0.0F, 0.0F}}), std::invalid_argument);
     EXPECT_THROW(mixer.setBusVolume("sfx", infinity), std::invalid_argument);
     EXPECT_THROW(mixer.setSpatialization({.doppler = 1.0F, .speedOfSound = infinity}), std::invalid_argument);
 
@@ -182,18 +182,18 @@ TEST_F(MixerTest, RejectsValuesThatAreNotFinite) {
 
 TEST_F(MixerTest, PansAndAttenuatesPositionalVoices) {
     mixer.setSpatialization({.minDistance = 100.0F, .maxDistance = 200.0F, .panDistance = 200.0F});
-    mixer.setListener({10.0F, 10.0F});
-    EXPECT_EQ(mixer.getListener(), math::Vec2(10.0F, 10.0F));
+    mixer.setListener({.position = {10.0F, 10.0F, 0.0F}});
+    EXPECT_EQ(mixer.getListener().position, math::Vec3(10.0F, 10.0F, 0.0F));
 
     const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(1.0F)), {.loop = true, .position = math::Vec2{400.0F, 10.0F}});
     EXPECT_EQ(settledPeak(256), 0.0F);
 
-    mixer.setListener({330.0F, 10.0F});
+    mixer.setListener({.position = {330.0F, 10.0F, 0.0F}});
     mixer.update(1.0F / 60.0F);
     EXPECT_GT(settledPeak(256), 0.4F);
 
     mixer.setPosition(voice, {-1000.0F, 10.0F});
-    mixer.setListener({-1150.0F, 10.0F});
+    mixer.setListener({.position = {-1150.0F, 10.0F, 0.0F}});
     mixer.update(1.0F / 60.0F);
     const float mixed = settledPeak(256);
     EXPECT_GT(mixed, 0.0F);

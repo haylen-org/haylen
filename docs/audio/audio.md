@@ -393,7 +393,7 @@ end, {owner = hint})
 
 ## Positional audio
 
-A voice becomes positional when `audio.play` receives `x` or `y`, or when `audio.setPosition` moves it. The listener is a point in the world. It stays at `0, 0` until `audio.setListener(x, y)` moves it or `audio.followCamera(camera)` ties it to a camera. The engine updates every positional voice once per frame, after the scenes update. So it is enough to move the listener and the voices in `update`.
+A voice becomes positional when `audio.play` receives `x` or `y`, or when `audio.setPosition` moves it. The listener is the point in the world that hears. It has a `position`, a `forward` and an `up` that give its right, along which voices pan, and a `velocity` that the Doppler effect reads, and it stays at the origin, facing `-z` with `+y` up, until `audio.setListener(listener)` places it. A 2D world keeps it at `z` 0 with those directions, so its right is `+x`. The engine updates every positional voice once per frame, after the scenes update. So it is enough to place the listener and move the voices in `update`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -408,10 +408,10 @@ scene.push({
     enter = function(self)
         self.player = {x = 0, y = 0}
         self.camera = graphics2d.newCamera()
-        audio.followCamera(self.camera)
     end,
     update = function(self, dt)
         self.camera:follow(self.player.x, self.player.y, dt)
+        audio.setListener(self.camera:audioListener())
     end,
     chop = function(self, tree)
         audio.play(chop, {x = tree.x, y = tree.y, pitchVariation = 0.08})
@@ -419,7 +419,7 @@ scene.push({
 })
 ```
 
-A followed camera moves the listener to its position plus its offset, without its shake. The engine keeps the camera alive while the listener follows it. The call `audio.followCamera(nil)` stops following and leaves the listener where it was.
+The method `camera:audioListener()` of a 2D camera returns the listener that hears what its view shows: at its position plus its offset, without its shake. A listener that moves gives its `velocity` too, so the Doppler effect hears it move, while the engine measures the velocity of each voice from its movement between frames.
 
 Only the volume, the pan and the pitch change with the place. So a positional sound stays a plain stereo sound. When a game wants the muffling of distance or of walls, it adds a lowpass effect to the voice.
 
@@ -437,9 +437,9 @@ The models `'inverse'` and `'exponential'` need a `minDistance` above `0`. They 
 
 ### Pan and the Doppler effect
 
-A voice pans by its horizontal offset from the listener, measured against `panDistance`, and adds its own `pan`. So a voice to the right sounds on the right, and a voice straight above or below the listener stays in the center.
+A voice pans by its offset along the right of the listener, measured against `panDistance`, and adds its own `pan`. So a voice to the right sounds on the right, and a voice straight above or below the listener of a 2D world stays in the center.
 
-The Doppler effect is the rise in pitch of a sound that comes closer and the fall of one that moves away. It is on when `doppler` is above `0`. The engine measures how fast the listener and each voice move toward each other along the line between them. It takes that from their movement between frames, so an app only moves them. The new pitch is `(speedOfSound + doppler * listenerSpeed) / (speedOfSound - doppler * voiceSpeed)`, where each speed counts toward the other side. It stays within two octaves up or down. The function `audio.pitch(voice)` keeps returning the pitch the app set, without the shift.
+The Doppler effect is the rise in pitch of a sound that comes closer and the fall of one that moves away. It is on when `doppler` is above `0`. The engine takes how fast the listener and each voice move toward each other along the line between them: the `velocity` that the app gives the listener, and the movement of each voice between frames, so an app only moves the voices. The new pitch is `(speedOfSound + doppler * listenerSpeed) / (speedOfSound - doppler * voiceSpeed)`, where each speed counts toward the other side. It stays within two octaves up or down. The function `audio.pitch(voice)` keeps returning the pitch the app set, without the shift.
 
 ```lua
 local assets = require('haylen.assets')
@@ -448,7 +448,7 @@ local scene = require('haylen.scene')
 
 -- A car drives past the listener from left to right and its pitch drops as it passes.
 audio.setSpatialization({doppler = 1, speedOfSound = 3430})
-audio.setListener(0, 0)
+audio.setListener({})
 local car = audio.play(assets.load('sfx/car.ogg'), {loop = true, x = -2000, y = 100})
 
 scene.push({
@@ -708,7 +708,7 @@ return sound
 
 The rest of the game completes the picture:
 
-- The file `systems/game.lua` moves the listener to the player every frame with `audio.setListener`, and keeps the default distances of 100 and 1500 world units.
+- The file `systems/game.lua` places the listener on the player every frame with `audio.setListener`, and keeps the default distances of 100 and 1500 world units.
 - The file `systems/preferences.lua` turns the two volume sliders of the settings screen into bus volumes. The music slider sets the `music` bus, and the effects slider sets `sfx`, `ui` and `ambience`. The sliders call it on every frame they move, and the values reach storage when the settings screen closes.
 - The file `content/preload.json` preloads the interface sounds in the `boot` group and the menu music as a stream in the `menu` group. It preloads the effects, the jingles, the ambience and the other tracks in the `gameplay` group, so no sound loads in the middle of a run.
 

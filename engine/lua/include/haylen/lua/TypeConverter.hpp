@@ -29,6 +29,7 @@
 #include "haylen/2d/graphics/SpriteEffect.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
+#include "haylen/audio/Listener.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -482,6 +483,14 @@ template <> struct Converter<haylen::graphics2d::SpriteEffect> {
 template <> struct Converter<haylen::math::FloatRange> {
     static void push(lua_State* L, haylen::math::FloatRange value);
     static haylen::math::FloatRange read(lua_State* L, int index);
+};
+
+// A listener of audio accepts a table with `position`, `forward`, `up` and `velocity`, each a `Vec3` or what a `Vec3` accepts, where the keys it leaves out take the defaults of `audio::Listener`, and pushes as a table with the four fields.
+template <> struct Converter<haylen::audio::Listener> {
+    static constexpr std::array<std::string_view, 4> kFields{"position", "forward", "up", "velocity"};
+
+    static void push(lua_State* L, const haylen::audio::Listener& value);
+    static haylen::audio::Listener read(lua_State* L, int index);
 };
 
 } // namespace haylen::lua

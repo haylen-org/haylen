@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/audio/Effect.hpp"
+#include "haylen/audio/Listener.hpp"
 #include "haylen/audio/OutputSettings.hpp"
 #include "haylen/audio/Session.hpp"
 #include "haylen/audio/Sound.hpp"
@@ -21,13 +22,10 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
 class JobSystem;
-}
-
-namespace haylen::graphics2d {
-class Camera;
 }
 
 namespace haylen::platform {
@@ -159,7 +157,7 @@ class Mixer final {
         std::optional<float> loopEnd{};
     };
 
-    // How positional voices fade, pan and shift in pitch with their place relative to the listener. The fade models are those of OpenAL between the minimum and the maximum distance: linear reaches silence at the maximum distance with a rolloff of 1, inverse and exponential keep fading more slowly and stop at the maximum distance. A voice pans by its horizontal offset over the pan distance, and a Doppler factor above 0 shifts the pitch of voices that move toward or away from the listener, with the speed of sound in world units per second.
+    // How positional voices fade, pan and shift in pitch with their place relative to the listener. The fade models are those of OpenAL between the minimum and the maximum distance: linear reaches silence at the maximum distance with a rolloff of 1, inverse and exponential keep fading more slowly and stop at the maximum distance. A voice pans by its offset along the right of the listener over the pan distance, and a Doppler factor above 0 shifts the pitch of voices that move toward or away from the listener, with the speed of sound in world units per second.
     struct Spatialization {
         enum class Model : std::uint8_t {
             Linear,
@@ -179,10 +177,11 @@ class Mixer final {
         static constexpr float kMaxDopplerPitch = 4.0F;
 
         [[nodiscard]] float getGain(float distance) const noexcept;
-        [[nodiscard]] float getPan(math::Vec2 offset) const noexcept;
+        // Returns the pan of a voice at the offset from the listener, whose right axis is `right`.
+        [[nodiscard]] float getPan(math::Vec3 offset, math::Vec3 right) const noexcept;
 
         // Returns the pitch ratio of a voice at the offset from the listener, which stays within two octaves up or down.
-        [[nodiscard]] float getDopplerPitch(math::Vec2 offset, math::Vec2 listenerVelocity, math::Vec2 voiceVelocity) const noexcept;
+        [[nodiscard]] float getDopplerPitch(math::Vec3 offset, math::Vec3 listenerVelocity, math::Vec3 voiceVelocity) const noexcept;
     };
 
     // What a bus plays right now, for debug statistics. The counts cover the voices that play through the bus itself, and `processing` tells whether its process mode runs in the current pause state.
@@ -278,11 +277,9 @@ class Mixer final {
     void setProcessPaused(bool value);
     [[nodiscard]] bool isProcessPaused() const noexcept;
 
-    void setListener(math::Vec2 position);
-    [[nodiscard]] math::Vec2 getListener() const noexcept;
-
-    // Moves the listener to the camera position and offset on every update, without its shake, until null stops it. The camera must outlive the following.
-    void followCamera(const graphics2d::Camera* camera) noexcept;
+    // Places the listener, which hears from the next update. Throws `std::invalid_argument` for a position or a velocity that is not finite, or a forward and an up that are not finite, have no length or run along each other.
+    void setListener(const Listener& value);
+    [[nodiscard]] const Listener& getListener() const noexcept;
 
     // Throws `std::invalid_argument` for distances outside 0 <= minimum < maximum, a minimum of 0 with the inverse or exponential model, a negative rolloff or Doppler factor, or a pan distance or speed of sound that is not positive.
     void setSpatialization(const Spatialization& value);

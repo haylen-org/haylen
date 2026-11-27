@@ -5,7 +5,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
 
@@ -177,10 +176,10 @@ void MixerState::apply(Voice& voice) const {
     float pan = voice.pan;
     float pitch = voice.pitch;
     if (voice.position) {
-        const math::Vec2 offset = *voice.position - listener;
+        const math::Vec3 offset = math::Vec3{voice.position->x, voice.position->y, 0.0F} - listener.position;
         gain = spatialization.getGain(offset.getLength());
-        pan += spatialization.getPan(offset);
-        pitch *= spatialization.getDopplerPitch(offset, listenerVelocity, voice.velocity);
+        pan += spatialization.getPan(offset, listenerRight);
+        pitch *= spatialization.getDopplerPitch(offset, listener.velocity, {voice.velocity.x, voice.velocity.y, 0.0F});
     }
 
     ma_sound_set_volume(&voice.handle, voice.volume * gain);
@@ -254,14 +253,8 @@ void MixerState::releaseFinished() {
 }
 
 void MixerState::spatialize(float deltaSeconds) {
-    if (camera != nullptr) {
-        listener = camera->position + camera->offset;
-    }
-
-    // Velocities come from the movement since the last update, and an update without elapsed time sees everything at rest.
+    // Velocities come from the movement since the last update, and an update without elapsed time sees every voice at rest.
     const float rate = deltaSeconds > 0.0F ? 1.0F / deltaSeconds : 0.0F;
-    listenerVelocity = (listener - lastListener) * rate;
-    lastListener = listener;
 
     for (const std::unique_ptr<Voice>& voice : voices) {
         if (!voice->position) {

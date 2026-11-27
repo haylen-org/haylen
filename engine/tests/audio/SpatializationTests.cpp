@@ -1,10 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <stdexcept>
 
 #include "audio/MixerFixture.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::audio {
 
@@ -36,25 +37,27 @@ TEST_F(SpatializationTest, AttenuationModelsFollowOpenAL) {
     EXPECT_NEAR(exponential.getGain(5000.0F), 1.0F / 121.0F, 1e-6F);
 }
 
-TEST_F(SpatializationTest, PansByTheHorizontalOffset) {
+// A voice pans by its offset along the right of the listener, which is `+x` for a listener of a 2D world and `+z` for one that faces `+x`.
+TEST_F(SpatializationTest, PansByTheOffsetAlongTheRightOfTheListener) {
     const Mixer::Spatialization settings{.panDistance = 500.0F};
-    EXPECT_EQ(settings.getPan({250.0F, 999.0F}), 0.5F);
-    EXPECT_EQ(settings.getPan({-1000.0F, 0.0F}), -1.0F);
-    EXPECT_EQ(settings.getPan({0.0F, -300.0F}), 0.0F);
+    EXPECT_EQ(settings.getPan({250.0F, 999.0F, 0.0F}, math::Vec3::right()), 0.5F);
+    EXPECT_EQ(settings.getPan({-1000.0F, 0.0F, 0.0F}, math::Vec3::right()), -1.0F);
+    EXPECT_EQ(settings.getPan({0.0F, -300.0F, 0.0F}, math::Vec3::right()), 0.0F);
+    EXPECT_EQ(settings.getPan({0.0F, 0.0F, 250.0F}, {0.0F, 0.0F, 1.0F}), 0.5F);
 }
 
 TEST_F(SpatializationTest, DopplerShiftsThePitchOfApproachingVoices) {
     Mixer::Spatialization settings{.doppler = 1.0F, .speedOfSound = 340.0F};
-    const math::Vec2 right{100.0F, 0.0F};
-    EXPECT_NEAR(settings.getDopplerPitch(right, {}, {-34.0F, 0.0F}), 340.0F / 306.0F, 1e-5F);
-    EXPECT_NEAR(settings.getDopplerPitch(right, {}, {34.0F, 0.0F}), 340.0F / 374.0F, 1e-5F);
-    EXPECT_NEAR(settings.getDopplerPitch(right, {34.0F, 0.0F}, {}), 374.0F / 340.0F, 1e-5F);
-    EXPECT_EQ(settings.getDopplerPitch(right, {}, {0.0F, 50.0F}), 1.0F);
-    EXPECT_EQ(settings.getDopplerPitch({}, {}, {-34.0F, 0.0F}), 1.0F);
-    EXPECT_EQ(settings.getDopplerPitch(right, {}, {-1000.0F, 0.0F}), Mixer::Spatialization::kMaxDopplerPitch);
-    EXPECT_EQ(settings.getDopplerPitch(right, {-1000.0F, 0.0F}, {}), Mixer::Spatialization::kMinDopplerPitch);
+    const math::Vec3 right{100.0F, 0.0F, 0.0F};
+    EXPECT_NEAR(settings.getDopplerPitch(right, {}, {-34.0F, 0.0F, 0.0F}), 340.0F / 306.0F, 1e-5F);
+    EXPECT_NEAR(settings.getDopplerPitch(right, {}, {34.0F, 0.0F, 0.0F}), 340.0F / 374.0F, 1e-5F);
+    EXPECT_NEAR(settings.getDopplerPitch(right, {34.0F, 0.0F, 0.0F}, {}), 374.0F / 340.0F, 1e-5F);
+    EXPECT_EQ(settings.getDopplerPitch(right, {}, {0.0F, 50.0F, 0.0F}), 1.0F);
+    EXPECT_EQ(settings.getDopplerPitch({}, {}, {-34.0F, 0.0F, 0.0F}), 1.0F);
+    EXPECT_EQ(settings.getDopplerPitch(right, {}, {-1000.0F, 0.0F, 0.0F}), Mixer::Spatialization::kMaxDopplerPitch);
+    EXPECT_EQ(settings.getDopplerPitch(right, {-1000.0F, 0.0F, 0.0F}, {}), Mixer::Spatialization::kMinDopplerPitch);
     settings.doppler = 0.0F;
-    EXPECT_EQ(settings.getDopplerPitch(right, {}, {-34.0F, 0.0F}), 1.0F);
+    EXPECT_EQ(settings.getDopplerPitch(right, {}, {-34.0F, 0.0F, 0.0F}), 1.0F);
 }
 
 TEST_F(SpatializationTest, MovingVoicesPlayFasterAsTheyApproach) {
@@ -74,27 +77,31 @@ TEST_F(SpatializationTest, MovingVoicesPlayFasterAsTheyApproach) {
     EXPECT_NEAR(mixer.getCursor(voice) - start, 0.5F, 0.02F);
 }
 
-TEST_F(SpatializationTest, TheListenerFollowsACamera) {
-    graphics2d::Camera camera;
-    camera.position = {300.0F, 40.0F};
-    camera.offset = {10.0F, 0.0F};
-    camera.addTrauma(1.0F);
-    camera.update(0.1F);
-    mixer.followCamera(&camera);
-    EXPECT_EQ(mixer.getListener(), math::Vec2(310.0F, 40.0F));
-
+// The listener hears from where the app places it, and the Doppler effect reads the velocity the app gives it.
+TEST_F(SpatializationTest, TheListenerHearsFromItsPlaceAndMovesAtItsVelocity) {
     mixer.play(makeTone(toFrames(1.0F)), {.loop = true, .position = math::Vec2{3000.0F, 40.0F}});
     mixer.update(1.0F / 60.0F);
     EXPECT_EQ(settledPeak(256), 0.0F);
-    camera.position = {2990.0F, 40.0F};
+
+    mixer.setListener({.position = {3000.0F, 40.0F, 0.0F}});
     mixer.update(1.0F / 60.0F);
-    EXPECT_EQ(mixer.getListener(), math::Vec2(3000.0F, 40.0F));
+    EXPECT_EQ(mixer.getListener().position, (math::Vec3{3000.0F, 40.0F, 0.0F}));
     EXPECT_NEAR(settledPeak(256), 0.5F, 0.01F);
 
-    mixer.followCamera(nullptr);
-    camera.position = {};
-    mixer.update(1.0F / 60.0F);
-    EXPECT_EQ(mixer.getListener(), math::Vec2(3000.0F, 40.0F));
+    mixer.setSpatialization({.maxDistance = 2000.0F, .doppler = 1.0F, .speedOfSound = 1000.0F});
+    const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(4.0F)), {.position = math::Vec2{3500.0F, 40.0F}});
+    mixer.setListener({.position = {3000.0F, 40.0F, 0.0F}, .velocity = {250.0F, 0.0F, 0.0F}});
+    mixer.update(0.1F);
+    const float start = mixer.getCursor(voice);
+    peak(toFrames(0.5F));
+    EXPECT_NEAR(mixer.getCursor(voice) - start, 0.625F, 0.02F);
+}
+
+TEST_F(SpatializationTest, RefusesAListenerWithoutDirections) {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_THROW(mixer.setListener({.position = {nan, 0.0F, 0.0F}}), std::invalid_argument);
+    EXPECT_THROW(mixer.setListener({.forward = {}}), std::invalid_argument);
+    EXPECT_THROW(mixer.setListener({.forward = math::Vec3::up()}), std::invalid_argument);
 }
 
 TEST_F(SpatializationTest, RejectsInvalidSettings) {

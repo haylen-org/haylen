@@ -531,6 +531,29 @@ haylen::graphics2d::SpriteEffect Converter<haylen::graphics2d::SpriteEffect>::re
     return effect;
 }
 
+void Converter<haylen::audio::Listener>::push(lua_State* L, const haylen::audio::Listener& value) {
+    lua_createtable(L, 0, 4);
+    Stack::push(L, value.position);
+    lua_setfield(L, -2, "position");
+    Stack::push(L, value.forward);
+    lua_setfield(L, -2, "forward");
+    Stack::push(L, value.up);
+    lua_setfield(L, -2, "up");
+    Stack::push(L, value.velocity);
+    lua_setfield(L, -2, "velocity");
+}
+
+haylen::audio::Listener Converter<haylen::audio::Listener>::read(lua_State* L, int index) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    Table::checkFields(L, index, {kFields});
+    haylen::audio::Listener listener;
+    Table::readField(L, index, "position", listener.position);
+    Table::readField(L, index, "forward", listener.forward);
+    Table::readField(L, index, "up", listener.up);
+    Table::readField(L, index, "velocity", listener.velocity);
+    return listener;
+}
+
 void Converter<haylen::math::FloatRange>::push(lua_State* L, haylen::math::FloatRange value) {
     lua_createtable(L, 2, 0);
     Stack::push(L, value.min);

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/2d/graphics/DrawOrder.hpp"
+#include "haylen/audio/Listener.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -131,6 +132,9 @@ class Camera final {
     // Returns the color the flash covers the view with now, transparent once it faded.
     [[nodiscard]] math::Color getFlash() const noexcept;
     [[nodiscard]] math::Vec2 getRenderPosition() const noexcept;
+
+    // Returns the listener of audio that hears from the place the camera looks at, its position plus its offset at `z` 0 and without its shake, with the directions of a 2D world, so `audio.setListener` makes it hear what the view shows.
+    [[nodiscard]] audio::Listener getAudioListener() const noexcept;
     [[nodiscard]] float getRenderRotation() const noexcept;
     [[nodiscard]] math::Rect getViewRect(const math::Rect& screen) const noexcept {
         return viewport.value_or(screen);

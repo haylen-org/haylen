@@ -986,6 +986,25 @@ scene.push({
 })
 ```
 
+### camera:audioListener()
+
+Returns the listener of audio that hears what the view shows, a table that [`audio.setListener`](audio.md#audiosetlistenerlistener) takes: its `position` is the position of the camera plus its offset at `z` 0, without its shake, with the directions of a 2D world, whose right is `+x`, and a `velocity` of zero, which a camera that moves sets itself for the Doppler effect.
+
+```lua
+local audio = require('haylen.audio')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+
+scene.push({
+    update = function(self, dt)
+        camera:follow(640, 360, dt)
+        audio.setListener(camera:audioListener())
+    end,
+})
+```
+
 ### camera:viewTransform()
 
 Returns the `Transform2D` from [`haylen.math`](math.md) that maps world coordinates to view coordinates, where 0, 0 is the top-left corner of the view, with the zoom, rotation, offset and shake. Its inverse maps view coordinates back to the world.

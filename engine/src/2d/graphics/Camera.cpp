@@ -276,6 +276,11 @@ math::Vec2 Camera::getRenderPosition() const noexcept {
     return pixelSnap ? math::Vec2::round(shaken * zoom) / zoom : shaken;
 }
 
+audio::Listener Camera::getAudioListener() const noexcept {
+    const math::Vec2 heard = position + offset;
+    return {.position = {heard.x, heard.y, 0.0F}};
+}
+
 float Camera::getRenderRotation() const noexcept {
     return ignoreRotation ? 0.0F : getViewRotation() + shakeAngle;
 }

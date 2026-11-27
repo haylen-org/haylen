@@ -700,56 +700,47 @@ end
 
 A positional voice has a place in the world. It fades with its distance to the listener, pans by its side of the listener and can shift its pitch while it moves. The engine updates every positional voice once per frame, after the scenes update. The [audio guide](../audio/audio.md#positional-audio) explains the fade models and the Doppler effect.
 
-### audio.setListener(x, y)
+### audio.setListener(listener)
 
-Moves the listener, the point that hears, to a place in the world. It starts at `0, 0`. A coordinate that is not finite raises `Audio needs a finite position.`.
+Places the listener, the point that hears, from the table `listener`:
 
-```lua
-local audio = require('haylen.audio')
-local scene = require('haylen.scene')
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `position` | `Vec3` | `(0, 0, 0)` | Where the listener stands, in the units of the world. A 2D world keeps `z` at `0`. |
+| `forward` | `Vec3` | `(0, 0, -1)` | The direction the listener faces. |
+| `up` | `Vec3` | `(0, 1, 0)` | The up axis of the listener, which with `forward` gives its right, along which voices pan. |
+| `velocity` | `Vec3` | `(0, 0, 0)` | How fast the listener moves, in units of the world per second, which the Doppler effect reads. |
 
-local player = {x = 0, y = 0}
-
-scene.push({
-    update = function(self, dt)
-        player.x = player.x + 100 * dt
-        audio.setListener(player.x, player.y)
-    end,
-})
-```
-
-### audio.listener()
-
-Returns the place of the listener as two numbers.
-
-```lua
-local audio = require('haylen.audio')
-
-local x, y = audio.listener()
-print(x, y)
-```
-
-### audio.followCamera(camera)
-
-Moves the listener to a [`Camera`](graphics2d.md#camera) on every frame, at its position plus its offset and without its shake. The engine keeps the camera alive while the listener follows it. The call `audio.followCamera(nil)` stops following and leaves the listener where it is. A value that is not a camera raises a bad argument error with `haylen.Camera expected`.
+The keys that the table leaves out take their defaults, so `audio.setListener({})` puts the listener back where it starts, and the method [`camera:audioListener()`](graphics2d.md#cameraaudiolistener) of a 2D camera gives the listener that hears what its view shows. An unknown key raises `Unknown option "<key>".`, and a listener that cannot hear raises `The listener of audio needs a finite position and velocity, and a forward and an up that are finite, not zero and not along each other.`
 
 ```lua
 local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
         self.camera = graphics2d.newCamera()
-        audio.followCamera(self.camera)
     end,
     update = function(self, dt)
         self.camera:follow(400, 300, dt)
-    end,
-    exit = function(self)
-        audio.followCamera(nil)
+        audio.setListener(self.camera:audioListener())
     end,
 })
+
+audio.setListener({position = m.vec3(0, 1.7, 0), forward = m.vec3(1, 0, 0), velocity = m.vec3(2, 0, 0)})
+```
+
+### audio.listener()
+
+Returns the listener as a table with `position`, `forward`, `up` and `velocity`.
+
+```lua
+local audio = require('haylen.audio')
+
+local listener = audio.listener()
+print(listener.position.x, listener.position.y)
 ```
 
 ### audio.setSpatialization(settings)
@@ -1215,7 +1206,7 @@ end)
 | `Audio needs a finite pitch above 0.` | The function `audio.play` or `audio.setPitch` got a pitch of `0` or less, or one that is not finite. |
 | `Audio needs a finite pan.` | The function `audio.play` or `audio.setPan` got a pan that is not finite. |
 | `Audio needs a finite start time.` | The function `audio.play` or `audio.playMusic` got a `startAt` that is not finite. |
-| `Audio needs a finite position.` | The function `audio.play`, `audio.setPosition` or `audio.setListener` got a coordinate that is not finite. |
+| `Audio needs a finite position.` | The function `audio.play` or `audio.setPosition` got a coordinate that is not finite. |
 | `Audio needs a finite cursor.` | The function `audio.setCursor` got a time that is not finite. |
 | `Audio needs a finite bus volume.` | The function `audio.setBusVolume` got a volume that is not finite. |
 | `Audio needs a fade from 0 to 86400 seconds.` | A fade is below `0`, longer than a day or not a number: the `fadeIn` of `audio.play`, the `fade` of `audio.playMusic`, or the fade of `audio.stop`, `audio.stopAll`, `audio.stopMusic` or `audio.setBusVolume`. |
@@ -1247,6 +1238,5 @@ end)
 | `A limiter threshold must be above 0 and at most 1.` | A limiter got a threshold out of range. |
 | `A limiter release must be from 0 to 10 seconds.` | A limiter got a release out of range. |
 | `audio effect expected` | A function that takes an effect got another value. It comes inside a bad argument error. |
-| `haylen.Camera expected` | The function `audio.followCamera` got a value that is not a camera. It comes inside a bad argument error. |
 | `expected a non-negative integer` | A voice id or the seed of `audio.seedVariation` is negative. It comes inside a bad argument error. |
 | `The type "haylen.Sound" has no member "<name>".` | The code read a member that a sound does not have. |

@@ -25,6 +25,20 @@ class CameraTest : public ::testing::Test {
     static constexpr math::Rect kScreen{0.0F, 0.0F, 200.0F, 100.0F};
 };
 
+// A camera hears from the place its view shows, its position plus its offset in the plane of the world, without its shake, with the right of the listener along `+x`.
+TEST_F(CameraTest, GivesTheListenerOfWhatItsViewShows) {
+    Camera camera;
+    camera.position = {300.0F, 40.0F};
+    camera.offset = {10.0F, 0.0F};
+    camera.addTrauma(1.0F);
+    camera.update(0.1F);
+
+    const audio::Listener listener = camera.getAudioListener();
+    EXPECT_EQ(listener.position, (math::Vec3{310.0F, 40.0F, 0.0F}));
+    EXPECT_EQ(math::Vec3::cross(listener.forward, listener.up), math::Vec3::right());
+    EXPECT_EQ(listener.velocity, math::Vec3{});
+}
+
 TEST_F(CameraTest, FollowsThroughTheDeadZoneSmoothingAndLimits) {
     Camera camera;
     camera.limits = math::Rect{0.0F, 0.0F, 1000.0F, 1000.0F};

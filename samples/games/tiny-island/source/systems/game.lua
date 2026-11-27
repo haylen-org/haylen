@@ -496,7 +496,7 @@ function game:update(dt)
 
     local x, y = self.player:position()
     self.camera:follow(x, y, dt)
-    audio.setListener(x, y)
+    audio.setListener({position = m.vec3(x, y, 0)})
     self.camera:update(dt)
 end
 

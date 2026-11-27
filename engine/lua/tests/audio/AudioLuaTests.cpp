@@ -60,8 +60,10 @@ TEST_F(AudioLuaTest, PlaysSoundsFromLua) {
 
     fixture.runLua("audio.createBus('steps', 'sfx') audio.createBus('voices') audio.setBusVolume('steps', 0.3, 0.5) audio.setBusMuted('voices', true)");
     EXPECT_EQ(fixture.lua("return audio.busVolume('steps') > 0.29 and audio.busMuted('voices') and #audio.buses() == 7"), "true");
-    fixture.runLua("audio.setListener(5, 6) audio.setSpatialization({minDistance = 10, maxDistance = 20})");
-    EXPECT_EQ(fixture.lua("local x, y = audio.listener() return x .. ',' .. y"), "5.0,6.0");
+    fixture.runLua("audio.setListener({position = {5, 6, 0}, velocity = {1, 0, 0}}) audio.setSpatialization({minDistance = 10, maxDistance = 20})");
+    EXPECT_EQ(fixture.lua("local listener = audio.listener() return listener.position.x .. ',' .. listener.position.y .. ' ' .. listener.velocity.x .. ' ' .. listener.forward.z .. ' ' .. listener.up.y"), "5.0,6.0 1.0 -1.0 1.0");
+    EXPECT_NE(fixture.lua("audio.setListener({place = {0, 0, 0}})").find("Unknown option \"place\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("audio.setListener({forward = {0, 1, 0}})").find("The listener of audio needs a finite position and velocity, and a forward and an up that are finite, not zero and not along each other."), std::string::npos);
 
     EXPECT_EQ(fixture.lua("audio.setLimit(hit, {voices = 2, cooldown = 0.5, steal = 'quietest'}) local limit = audio.limit(hit) return limit.voices .. ' ' .. limit.cooldown .. ' ' .. limit.steal"), "2 0.5 quietest");
     EXPECT_EQ(fixture.lua("local first = audio.play(hit, {priority = 255}) local second = audio.play(hit) return tostring(audio.active(first)) .. ' ' .. tostring(audio.active(second))"), "true false");

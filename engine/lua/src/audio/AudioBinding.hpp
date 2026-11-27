@@ -60,9 +60,6 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 4> kSoundFields{"stream", "format", "sampleRate", "channels"};
     static constexpr std::array<std::string_view, 7> kSpatializationFields{"model", "minDistance", "maxDistance", "rolloff", "panDistance", "doppler", "speedOfSound"};
 
-    // The registry key of the camera the listener follows, which keeps the camera alive while it is followed.
-    static constexpr const char* kCameraKey = "haylen.audio.camera";
-
     [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);
     [[nodiscard]] static std::vector<std::shared_ptr<haylen::audio::Effect>> readEffects(lua_State* L);
     static void pushEffects(lua_State* L, const std::vector<std::shared_ptr<haylen::audio::Effect>>& effects);
@@ -114,7 +111,6 @@ class AudioBinding final {
     static int busStats(lua_State* L);
     static int setListener(lua_State* L);
     static int listener(lua_State* L);
-    static int followCamera(lua_State* L);
     static int setSpatialization(lua_State* L);
     static int spatialization(lua_State* L);
     static int sampleRate(lua_State* L);

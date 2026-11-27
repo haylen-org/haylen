@@ -12,7 +12,6 @@
 #include "audio/MixerState.hpp"
 #include "audio/SoundData.hpp"
 #include "audio/StreamSource.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -46,20 +45,20 @@ float Mixer::Spatialization::getGain(float distance) const noexcept {
     return 1.0F;
 }
 
-float Mixer::Spatialization::getPan(math::Vec2 offset) const noexcept {
-    return std::clamp(offset.x / panDistance, -1.0F, 1.0F);
+float Mixer::Spatialization::getPan(math::Vec3 offset, math::Vec3 right) const noexcept {
+    return std::clamp(math::Vec3::dot(offset, right) / panDistance, -1.0F, 1.0F);
 }
 
-float Mixer::Spatialization::getDopplerPitch(math::Vec2 offset, math::Vec2 listenerVelocity, math::Vec2 voiceVelocity) const noexcept {
+float Mixer::Spatialization::getDopplerPitch(math::Vec3 offset, math::Vec3 listenerVelocity, math::Vec3 voiceVelocity) const noexcept {
     const float distance = offset.getLength();
     if (doppler <= 0.0F || distance <= 0.0F) {
         return 1.0F;
     }
 
     // Speeds along the line from the listener to the voice, positive when the two approach each other.
-    const math::Vec2 direction = offset / distance;
-    const float listenerApproach = math::Vec2::dot(listenerVelocity, direction) * doppler;
-    const float voiceApproach = -math::Vec2::dot(voiceVelocity, direction) * doppler;
+    const math::Vec3 direction = offset / distance;
+    const float listenerApproach = math::Vec3::dot(listenerVelocity, direction) * doppler;
+    const float voiceApproach = -math::Vec3::dot(voiceVelocity, direction) * doppler;
     const float remaining = speedOfSound - voiceApproach;
     const float ratio = remaining > 0.0F ? (speedOfSound + listenerApproach) / remaining : kMaxDopplerPitch;
     return std::clamp(ratio, kMinDopplerPitch, kMaxDopplerPitch);
@@ -549,21 +548,20 @@ bool Mixer::isProcessPaused() const noexcept {
     return state->processPaused;
 }
 
-void Mixer::setListener(math::Vec2 position) {
-    requirePosition(position);
-    state->listener = position;
-}
-
-math::Vec2 Mixer::getListener() const noexcept {
-    return state->listener;
-}
-
-void Mixer::followCamera(const graphics2d::Camera* camera) noexcept {
-    state->camera = camera;
-    if (camera != nullptr) {
-        state->listener = camera->position + camera->offset;
-        state->lastListener = state->listener;
+// The right of the listener is the cross product of its forward and its up, which pans the voices.
+void Mixer::setListener(const Listener& value) {
+    const math::Vec3 right = math::Vec3::cross(value.forward, value.up);
+    const bool finite = value.position.isFinite() && value.velocity.isFinite() && value.forward.isFinite() && value.up.isFinite();
+    if (!finite || right.isZero() || !right.isFinite()) {
+        throw std::invalid_argument("The listener of audio needs a finite position and velocity, and a forward and an up that are finite, not zero and not along each other.");
     }
+
+    state->listener = value;
+    state->listenerRight = right.getNormalized();
+}
+
+const Listener& Mixer::getListener() const noexcept {
+    return state->listener;
 }
 
 void Mixer::setSpatialization(const Spatialization& value) {

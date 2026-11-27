@@ -64,13 +64,10 @@ void AudioPlugin::update(core::Engine& engine, float) {
     }
 }
 
-void AudioPlugin::stop(core::Engine& engine) {
+void AudioPlugin::stop(core::Engine&) {
     listeners.clear();
     deviceConnection.disconnect();
     mixer = nullptr;
-
-    // A camera that Lua holds goes away with the Lua state.
-    engine.getAudio().followCamera(nullptr);
 }
 
 bool AudioPlugin::isAnimating() const {

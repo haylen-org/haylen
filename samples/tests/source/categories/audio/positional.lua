@@ -4,6 +4,7 @@ local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local m = require('haylen.math')
 local particles2d = require('haylen.particles2d')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
@@ -17,7 +18,7 @@ local Positional = haylen.class('Positional', AudioTest)
 Positional.code = [[
 audio.setSpatialization({model = 'inverse', minDistance = 200, maxDistance = 1500, rolloff = 1})
 audio.setSpatialization({panDistance = 900, doppler = 1})  -- Keys left out keep their values.
-audio.followCamera(camera)  -- Or audio.setListener(x, y).
+audio.setListener(camera:audioListener())  -- Every frame, or {position = m.vec3(x, y, 0)}.
 local fire = audio.play(crackle, {bus = 'ambience', loop = true, x = -760, y = -300})
 audio.setPosition(hum, x, y)  -- A moving sound pans and gets the Doppler pitch.]]
 
@@ -55,7 +56,6 @@ function Positional:enter()
     end
     self.following = true
     audio.setSpatialization({doppler = 1})
-    audio.followCamera(self.world)
 
     self.emitters = {
         {name = 'Campfire', kind = 'fire', x = -760, y = -300, voice = audio.play(sounds.get('audio/ambient/fire-loop.ogg'), {bus = 'ambience', loop = true, x = -760, y = -300})},
@@ -95,7 +95,6 @@ function Positional:enter()
     controls[#controls + 1] = ui.formField{label = 'Speed of the hum', ui.slider{id = 'orbit', min = 0, max = 1500, step = 50, value = self.orbitSpeed, showValue = true, decimals = 0, onChange = function(event) self.orbitSpeed = event.value end}}
     controls[#controls + 1] = ui.toggle{id = 'follow', text = 'Listener on the camera', checked = true, onChange = function(event)
         self.following = event.checked
-        audio.followCamera(event.checked and self.world or nil)
     end}
     self:frame({
         hint = 'Walk with the arrows, WASD, a stick or the directional pad, with the touch stick, or click where to go.',
@@ -114,8 +113,7 @@ function Positional:exit()
             audio.stop(emitter.voice, 0.3)
         end
     end
-    audio.followCamera(nil)
-    audio.setListener(0, 0)
+    audio.setListener({})
     audio.setSpatialization(self.defaults)
     input.clearVirtual()
 end
@@ -192,6 +190,11 @@ function Positional:update(dt)
     self.x = math.max(-1800, math.min(1800, self.x + wx * kWalk * dt))
     self.y = math.max(-1300, math.min(1300, self.y + wy * kWalk * dt))
     self.world.x, self.world.y = self.x, self.y
+    if self.following then
+        local listener = self.world:audioListener()
+        listener.velocity = m.vec3(wx * kWalk, wy * kWalk, 0)
+        audio.setListener(listener)
+    end
 
     local hum = self.emitters[4]
     self.angle = self.angle + self.orbitSpeed / kOrbit * dt
@@ -200,7 +203,8 @@ function Positional:update(dt)
     local cutter = self.emitters[3]
     cutter.swing = cutter.swing and cutter.swing + dt
 
-    local lx, ly = audio.listener()
+    local heard = audio.listener().position
+    local lx, ly = heard.x, heard.y
     hum.heard = self:dopplerPitch(hum, lx, ly, dt)
     local orbit = self.orbitSpeed == 0 and 'The hum rests on its ring, so it keeps its own pitch' or 'The hum circles the middle, so the Doppler effect raises its pitch as it comes and lowers it as it goes'
     self:status(string.format('The listener stands at %.0f, %.0f, with %s around it. %s.', lx, ly, AudioTest.count(audio.voiceCount(), 'voice', 'voices'), orbit))
@@ -216,7 +220,8 @@ function Positional:drawWorld()
     graphics2d.drawStroke(self.orbitPath, {width = 3 * unit, color = Positional.orbitColor, closed = true, dashes = {18 * unit, 14 * unit}, layer = 1})
     graphics2d.drawText(nil, 'The hum circles on this ring', 0, kOrbit + 16 * unit, {size = 20 * unit, color = '#FFC9A0FF', anchor = {0.5, 0}, outlineWidth = 3 * unit, outlineColor = '#FF15172A', layer = 6})
 
-    local lx, ly = audio.listener()
+    local heard = audio.listener().position
+    local lx, ly = heard.x, heard.y
     graphics2d.drawRing(lx, ly, settings.minDistance, 3 * unit, Test.green, {layer = 1})
     graphics2d.drawRing(lx, ly, settings.maxDistance, 3 * unit, Test.red, {layer = 1})
     for side = -1, 1, 2 do

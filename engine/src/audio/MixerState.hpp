@@ -29,10 +29,6 @@ namespace haylen::core {
 class JobSystem;
 }
 
-namespace haylen::graphics2d {
-class Camera;
-}
-
 namespace haylen::platform {
 class AudioStream;
 }
@@ -155,7 +151,7 @@ struct MixerState {
     // Releases the voices that finished and the tails that rang out.
     void releaseFinished();
 
-    // Follows the camera, measures the velocities of the listener and of positional voices over the elapsed seconds and applies their spatialization.
+    // Measures the velocities of positional voices over the elapsed seconds and applies their spatialization.
     void spatialize(float deltaSeconds);
 
     // Stops the voice over the fade, at least the declick ramp.
@@ -188,10 +184,8 @@ struct MixerState {
     Mixer::VoiceId nextVoice = 1;
     Mixer::VoiceId musicVoice = 0;
     bool outputMuted = false;
-    math::Vec2 listener{};
-    math::Vec2 lastListener{};
-    math::Vec2 listenerVelocity{};
-    const graphics2d::Camera* camera = nullptr;
+    Listener listener{};
+    math::Vec3 listenerRight = math::Vec3::right();
     Mixer::Spatialization spatialization;
     math::Random random;
     bool processPaused = false;
