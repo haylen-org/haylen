@@ -56,14 +56,14 @@ Simulation& World::getSimulation() const {
     return *simulation;
 }
 
-Body World::createBody(const Body::Options& options) {
+Body World::addBody(const Body::Options& options) {
     Simulation& simulated = getSimulation();
     options.validate(backendName);
 
     Body::Options resolved = options;
     resolved.rotation = options.rotation.getNormalized();
     resolved.enhancedInternalEdgeRemoval = options.enhancedInternalEdgeRemoval.value_or(settings.enhancedInternalEdgeRemoval);
-    const std::optional<Simulation::BodyId> id = simulated.createBody(resolved);
+    const std::optional<Simulation::BodyId> id = simulated.addBody(resolved);
     if (!id) {
         throw std::length_error("The 3D physics world holds \"maxBodies\" bodies already. Raise \"maxBodies\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world, or destroy bodies it no longer needs.");
     }
@@ -148,13 +148,13 @@ void World::checkJointBodies(Joint::Type type, const Body& first, const std::opt
     }
 }
 
-Joint World::createJoint(Joint::Type type, const Body& first, const std::optional<Body>& second, const Joint::Options& options) {
+Joint World::addJoint(Joint::Type type, const Body& first, const std::optional<Body>& second, const Joint::Options& options) {
     Simulation& simulated = getSimulation();
     checkJointBodies(type, first, second, options);
     JointValidator::checkOptions(type, options);
 
     const std::optional<Simulation::BodyId> secondId = second ? std::optional<Simulation::BodyId>(second->getId()) : std::nullopt;
-    const Simulation::JointId id = simulated.createJoint(type, first.getId(), secondId, options);
+    const Simulation::JointId id = simulated.addJoint(type, first.getId(), secondId, options);
     if (options.breakForce || options.breakTorque) {
         breakables.push_back({.id = id, .limits = {.force = options.breakForce, .torque = options.breakTorque}});
     }

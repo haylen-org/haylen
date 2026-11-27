@@ -220,7 +220,7 @@ void Simulation::applyShape(BodyId id) {
     applyMass(id);
 }
 
-std::optional<Simulation::BodyId> Simulation::createBody(const Body::Options& options) {
+std::optional<Simulation::BodyId> Simulation::addBody(const Body::Options& options) {
     Record record;
     takeShape(record, options.shape);
     record.mass = options.mass;
@@ -670,7 +670,7 @@ void Simulation::collectActiveBodies(std::vector<BodyId>& ids) const {
     }
 }
 
-Simulation::JointId Simulation::createJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) {
+Simulation::JointId Simulation::addJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) {
     return joints.create(type, first, second, options);
 }
 

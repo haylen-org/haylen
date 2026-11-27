@@ -68,7 +68,7 @@ class BackendRegistryTest : public ::testing::Test {
             }
 
             // The worlds of these tests hold no bodies, so every call about one is a defect of the world.
-            [[nodiscard]] std::optional<BodyId> createBody(const Body::Options&) override {
+            [[nodiscard]] std::optional<BodyId> addBody(const Body::Options&) override {
                 throw std::logic_error(kNoBodies);
             }
             void destroyBody(BodyId) override {
@@ -176,7 +176,7 @@ class BackendRegistryTest : public ::testing::Test {
             void setBodyFilter(BodyId, const CollisionFilter&) override {
                 throw std::logic_error(kNoBodies);
             }
-            [[nodiscard]] JointId createJoint(Joint::Type, BodyId, std::optional<BodyId>, const Joint::Options&) override {
+            [[nodiscard]] JointId addJoint(Joint::Type, BodyId, std::optional<BodyId>, const Joint::Options&) override {
                 throw std::logic_error(kNoBodies);
             }
             void destroyJoint(JointId) override {

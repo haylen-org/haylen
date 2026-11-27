@@ -151,7 +151,7 @@ class Body final {
     // Destroys the body with the joints that hold it. Destroying a destroyed body does nothing.
     void destroy();
 
-    // A static body never moves, a kinematic body moves only as its velocity or `moveTo` says, and a dynamic body moves by every force and contact. Throws `std::invalid_argument` when the shape does not suit the type, as `World::createBody` says.
+    // A static body never moves, a kinematic body moves only as its velocity or `moveTo` says, and a dynamic body moves by every force and contact. Throws `std::invalid_argument` when the shape does not suit the type, as `World::addBody` says.
     [[nodiscard]] Type getType() const;
     void setType(Type value);
     [[nodiscard]] MotionQuality getMotionQuality() const;
@@ -238,7 +238,7 @@ class Body final {
     [[nodiscard]] CollisionFilter getFilter() const;
     void setFilter(const CollisionFilter& value);
 
-    // Replaces the shape and takes the mass of the new shape unless the mass was set. Throws `std::invalid_argument` as `World::createBody` does for the shape.
+    // Replaces the shape and takes the mass of the new shape unless the mass was set. Throws `std::invalid_argument` as `World::addBody` does for the shape.
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> getShape() const;
     void setShape(std::shared_ptr<const CollisionShape3D> value);
 

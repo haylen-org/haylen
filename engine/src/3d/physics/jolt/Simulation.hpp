@@ -37,7 +37,7 @@ class Simulation final : public physics3d::Simulation {
     [[nodiscard]] WorldStats getStats() const override;
     [[nodiscard]] std::uint64_t computeStateHash() const override;
 
-    [[nodiscard]] std::optional<BodyId> createBody(const Body::Options& options) override;
+    [[nodiscard]] std::optional<BodyId> addBody(const Body::Options& options) override;
     void destroyBody(BodyId id) override;
     [[nodiscard]] bool isBodyValid(BodyId id) const noexcept override;
     [[nodiscard]] std::size_t getBodySlot(BodyId id) const noexcept override;
@@ -74,7 +74,7 @@ class Simulation final : public physics3d::Simulation {
     void setChildTransform(BodyId id, std::size_t index, const Body::Transform& value) override;
     void collectActiveBodies(std::vector<BodyId>& ids) const override;
 
-    [[nodiscard]] JointId createJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) override;
+    [[nodiscard]] JointId addJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) override;
     void destroyJoint(JointId id) override;
     [[nodiscard]] bool isJointValid(JointId id) const noexcept override;
     [[nodiscard]] Joint::Type getJointType(JointId id) const override;

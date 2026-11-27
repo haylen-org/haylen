@@ -14,7 +14,7 @@
 
 namespace haylen::lua::physics3d {
 
-// Installs the `Body3D` class of `haylen.physics3d` and reads the options that `world:createBody` takes. The data of a body lives in the state table of its world, keyed by the id of the body. Children count from one like a Lua array.
+// Installs the `Body3D` class of `haylen.physics3d` and reads the options that `world:addBody` takes. The data of a body lives in the state table of its world, keyed by the id of the body. Children count from one like a Lua array.
 class BodyBinding final {
   public:
     static void install(lua_State* L);

@@ -154,10 +154,10 @@ A shape belongs to the backend that made it, the one that new worlds take, and o
 
 ## Bodies
 
-A body is an object of a world. It has a shape, a place, a rotation, and velocities when it moves. The method `world:createBody` makes one with the shape it collides with.
+A body is an object of a world. It has a shape, a place, a rotation, and velocities when it moves. The method `world:addBody` makes one with the shape it collides with.
 
 ```lua
-local crate = world:createBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 4, 0}})
+local crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 4, 0}})
 ```
 
 A body has one of three types:
@@ -199,8 +199,8 @@ The option `locks` keeps axes still. A body locked on `z` and around `x` and `y`
 The friction says how much a body grips what it slides on, and the restitution how much it bounces. When two bodies touch, their frictions and their restitutions combine by a rule: the average, the minimum, the product or the maximum. Of the rules of the two bodies, the later one in that order wins, so a ball of rubber with the rule `maximum` bounces on any floor, and an ice block with the rule `minimum` slides on any floor.
 
 ```lua
-world:createBody({shape = ball, restitution = 0.8, restitutionCombine = 'maximum'})
-world:createBody({shape = ice, friction = 0.02, frictionCombine = 'minimum'})
+world:addBody({shape = ball, restitution = 0.8, restitutionCombine = 'maximum'})
+world:addBody({shape = ice, friction = 0.02, frictionCombine = 'minimum'})
 ```
 
 ### Sensors and bodies that leave the world
@@ -214,7 +214,7 @@ A body that is not enabled leaves the simulation with its state, so nothing touc
 A body that takes a mutable compound gets a copy of its own, so the bodies that take one compound change their children apart. The methods `body:addChild`, `body:removeChild` and `body:setChildTransform` change the children of the copy, and the body keeps its place in the world while its center of mass moves.
 
 ```lua
-local ship = world:createBody({shape = physics3d.newCompound({{shape = hull}}, {mutable = true})})
+local ship = world:addBody({shape = physics3d.newCompound({{shape = hull}}, {mutable = true})})
 ship:addChild(physics3d.newBox({4, 0.2, 1}), {2.5, 0, 0})
 ```
 
@@ -224,11 +224,11 @@ A body in Lua and in C++ is a handle, which stays cheap to copy. A handle knows 
 
 ## Joints
 
-A joint holds two bodies together, or one body to the world, such as the hinge of a door, the axle of a wheel or the shoulder of a ragdoll. The method `world:createJoint` makes one from its type, its bodies and its points and axes in world space as the bodies stand.
+A joint holds two bodies together, or one body to the world, such as the hinge of a door, the axle of a wheel or the shoulder of a ragdoll. The method `world:addJoint` makes one from its type, its bodies and its points and axes in world space as the bodies stand.
 
 ```lua
-local door = world:createBody({shape = physics3d.newBox({1, 2, 0.1}), position = {0.5, 1, 0}})
-world:createJoint('hinge', door, nil, {point = {0, 1, 0}, lower = 0, upper = math.pi / 2})
+local door = world:addBody({shape = physics3d.newBox({1, 2, 0.1}), position = {0.5, 1, 0}})
+world:addJoint('hinge', door, nil, {point = {0, 1, 0}, lower = 0, upper = math.pi / 2})
 ```
 
 | Joint | Suits |
@@ -251,7 +251,7 @@ The two bodies of a joint do not collide with each other unless `collideConnecte
 A joint breaks when its force or torque in a step passes its `breakForce` or `breakTorque`. The world destroys it after that step and calls `world.onJointBreak` once for it, so a bridge that collapses or a chain that snaps runs the effects of the app at the moment it breaks.
 
 ```lua
-local glue = world:createJoint('fixed', plank, beam, {point = {2, 3, 0}, breakForce = 20000})
+local glue = world:addJoint('fixed', plank, beam, {point = {2, 3, 0}, breakForce = 20000})
 world.onJointBreak = function(joint, info)
     if joint == glue then
         sounds.crack:play()
@@ -278,8 +278,8 @@ The list `categories` of the section `physics3d` of `haylen.json` names up to 32
 ```
 
 ```lua
-world:createBody({shape = hero, category = 'player', mask = {'ground', 'enemy', 'pickup'}})
-world:createBody({shape = coin, category = 'pickup', mask = 'player', sensor = true})
+world:addBody({shape = hero, category = 'player', mask = {'ground', 'enemy', 'pickup'}})
+world:addBody({shape = coin, category = 'pickup', mask = 'player', sensor = true})
 ```
 
 The group decides before the category and the mask. Bodies that share a negative group never collide, such as the parts of one ragdoll or one vehicle, while each ragdoll takes a group of its own so the ragdolls still hit each other. Bodies that share a positive group always collide, even when their masks leave each other out.
@@ -317,7 +317,7 @@ const std::uint64_t wind = world.addStepHook(haylen::physics3d::World::StepPhase
 A body moves in jumps of one step, so a body faster than its own size in one step can jump over a thin wall. A body of motion quality `linearCast` sweeps its shape from where it was to where it goes and stops at the first surface, so a bullet or a fast ball never passes a wall. Give it to fast bodies alone, since a sweep costs more than a jump. A world that steps at a low rate also gains from more `collisionSteps`.
 
 ```lua
-world:createBody({shape = bullet, motionQuality = 'linearCast', linearVelocity = {300, 0, 0}})
+world:addBody({shape = bullet, motionQuality = 'linearCast', linearVelocity = {300, 0, 0}})
 ```
 
 ### Bodies bump on the edges inside a mesh

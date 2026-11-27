@@ -54,7 +54,7 @@ class Simulation {
     [[nodiscard]] virtual std::uint64_t computeStateHash() const = 0;
 
     // Makes a body of options that the world checked, whose unset internal edge removal it set, and returns its id, or nothing when the world holds `maxBodies` already.
-    [[nodiscard]] virtual std::optional<BodyId> createBody(const Body::Options& options) = 0;
+    [[nodiscard]] virtual std::optional<BodyId> addBody(const Body::Options& options) = 0;
     virtual void destroyBody(BodyId id) = 0;
     [[nodiscard]] virtual bool isBodyValid(BodyId id) const noexcept = 0;
 
@@ -106,7 +106,7 @@ class Simulation {
     virtual void setChildTransform(BodyId id, std::size_t index, const Body::Transform& value) = 0;
 
     // Makes a joint of options that the world checked, between the first body and the second one or the world, whose `joints` the world checked to be live joints of the right types. A body that is destroyed takes its joints with it.
-    [[nodiscard]] virtual JointId createJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) = 0;
+    [[nodiscard]] virtual JointId addJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) = 0;
     virtual void destroyJoint(JointId id) = 0;
     [[nodiscard]] virtual bool isJointValid(JointId id) const noexcept = 0;
     [[nodiscard]] virtual Joint::Type getJointType(JointId id) const = 0;

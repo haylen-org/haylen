@@ -55,8 +55,8 @@ class WorldBinding final {
     [[nodiscard]] static std::span<float> readTransformValues(lua_State* L, int index);
 
     static int step(lua_State* L);
-    static int createBody(lua_State* L);
-    static int createJoint(lua_State* L);
+    static int addBody(lua_State* L);
+    static int addJoint(lua_State* L);
     static int getJointBreakCallback(lua_State* L);
     static int setJointBreakCallback(lua_State* L);
 

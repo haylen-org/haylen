@@ -28,7 +28,7 @@ class CollisionFilter3DTest : public ::testing::Test {
 
     // A floor of the ground category whose top lies at zero.
     void addFloor(World& world) const {
-        world.createBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}), .position = {0.0F, -0.5F, 0.0F}, .filter = {.category = kGround}});
+        world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}), .position = {0.0F, -0.5F, 0.0F}, .filter = {.category = kGround}});
     }
 
     static void run(World& world, int steps) {
@@ -60,12 +60,12 @@ TEST_F(CollisionFilter3DTest, CollidesWhenEachCategoryMeetsTheOtherMaskUnlessAGr
 TEST_F(CollisionFilter3DTest, LetsOnlyTheBodiesWhoseFiltersMeetStandOnEachOther) {
     World world({}, backend);
     addFloor(world);
-    const Body standing = world.createBody({.shape = crate, .position = {-4.0F, 2.0F, 0.0F}, .filter = {.category = kPlayer, .mask = kGround}});
-    const Body falling = world.createBody({.shape = crate, .position = {0.0F, 2.0F, 0.0F}, .filter = {.category = kGhost, .mask = kPlayer}});
-    const Body lower = world.createBody({.shape = crate, .position = {4.0F, 0.5F, 0.0F}, .filter = {.category = kPlayer, .group = -1}});
-    const Body upper = world.createBody({.shape = crate, .position = {4.0F, 2.0F, 0.0F}, .filter = {.category = kPlayer, .group = -1}});
-    const Body held = world.createBody({.shape = crate, .position = {8.0F, 0.5F, 0.0F}, .filter = {.category = kPlayer, .mask = kGround, .group = 2}});
-    const Body holder = world.createBody({.shape = crate, .position = {8.0F, 2.0F, 0.0F}, .filter = {.category = kGhost, .mask = 0, .group = 2}});
+    const Body standing = world.addBody({.shape = crate, .position = {-4.0F, 2.0F, 0.0F}, .filter = {.category = kPlayer, .mask = kGround}});
+    const Body falling = world.addBody({.shape = crate, .position = {0.0F, 2.0F, 0.0F}, .filter = {.category = kGhost, .mask = kPlayer}});
+    const Body lower = world.addBody({.shape = crate, .position = {4.0F, 0.5F, 0.0F}, .filter = {.category = kPlayer, .group = -1}});
+    const Body upper = world.addBody({.shape = crate, .position = {4.0F, 2.0F, 0.0F}, .filter = {.category = kPlayer, .group = -1}});
+    const Body held = world.addBody({.shape = crate, .position = {8.0F, 0.5F, 0.0F}, .filter = {.category = kPlayer, .mask = kGround, .group = 2}});
+    const Body holder = world.addBody({.shape = crate, .position = {8.0F, 2.0F, 0.0F}, .filter = {.category = kGhost, .mask = 0, .group = 2}});
     run(world, 120);
     EXPECT_GT(standing.getPosition().y, 0.4F);
     EXPECT_LT(falling.getPosition().y, -2.0F);
@@ -77,7 +77,7 @@ TEST_F(CollisionFilter3DTest, LetsOnlyTheBodiesWhoseFiltersMeetStandOnEachOther)
 TEST_F(CollisionFilter3DTest, ChangesTheFilterOfABodyWhileItLives) {
     World world({}, backend);
     addFloor(world);
-    Body body = world.createBody({.shape = crate, .position = {0.0F, 0.5F, 0.0F}, .filter = {.category = kPlayer}});
+    Body body = world.addBody({.shape = crate, .position = {0.0F, 0.5F, 0.0F}, .filter = {.category = kPlayer}});
     run(world, 60);
     EXPECT_GT(body.getPosition().y, 0.4F);
 

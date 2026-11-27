@@ -163,9 +163,9 @@ world.velocitySteps = 14
 
 ## Body3D
 
-A `Body3D`, named `haylen.Body3D` in messages, is an object of a world that collides with its shape. The method [`world:createBody`](#worldcreatebodyoptions) makes one. Every member but `valid` and `destroy` raises `The 3D physics body was destroyed.` once the body is gone, and `The 3D physics world of the body was destroyed.` once its world is gone. Two values of the same body compare equal with `==`. The [guide](../3d/physics.md#bodies) explains the types of bodies and how they move.
+A `Body3D`, named `haylen.Body3D` in messages, is an object of a world that collides with its shape. The method [`world:addBody`](#worldaddbodyoptions) makes one. Every member but `valid` and `destroy` raises `The 3D physics body was destroyed.` once the body is gone, and `The 3D physics world of the body was destroyed.` once its world is gone. Two values of the same body compare equal with `==`. The [guide](../3d/physics.md#bodies) explains the types of bodies and how they move.
 
-### world:createBody(options)
+### world:addBody(options)
 
 Makes a body and returns it. The table `options` needs `shape`, and every other option is optional. An unknown key raises `Unknown option "<key>".`, and a value out of its range raises a sentence that names it, such as `The linear damping of a 3D body must be a finite number of zero or more.`.
 
@@ -204,8 +204,8 @@ Makes a body and returns it. The table `options` needs `shape`, and every other 
 local physics3d = require('haylen.physics3d')
 
 local world = physics3d.newWorld({owner = self})
-world:createBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
-local crate = world:createBody({shape = physics3d.newBox({1, 1, 1}, {density = 600}), position = {0, 4, 0}, friction = 0.6})
+world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
+local crate = world:addBody({shape = physics3d.newBox({1, 1, 1}, {density = 600}), position = {0, 4, 0}, friction = 0.6})
 ```
 
 ### body:applyForce(force, point)
@@ -268,7 +268,7 @@ Takes the mass, inertia and center of mass from the shape and its density again,
 Adds a child to the own copy of a mutable compound that the body took, at the position and rotation in the space of the body, and returns its index. A body whose shape is no mutable compound raises an error.
 
 ```lua
-local ship = world:createBody({shape = physics3d.newCompound({{shape = hull}}, {mutable = true})})
+local ship = world:addBody({shape = physics3d.newCompound({{shape = hull}}, {mutable = true})})
 local wing = ship:addChild(physics3d.newBox({4, 0.2, 1}), {2.5, 0, 0})
 ```
 
@@ -337,7 +337,7 @@ tween.to(door, 0.8, {rotation = m.fromAxisAngle(m.up(), math.pi / 2)}, {ease = '
 
 | Message | Cause |
 | --- | --- |
-| `A 3D body needs the option "shape", such as "physics3d.newBox({1, 1, 1})".` | The options of `world:createBody` hold no shape. |
+| `A 3D body needs the option "shape", such as "physics3d.newBox({1, 1, 1})".` | The options of `world:addBody` hold no shape. |
 | `A dynamic 3D body needs a shape with a volume, and a mesh has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.` | A dynamic body with a mesh, a heightfield or a plane. |
 | `A dynamic 3D body locked on every axis never moves. Make it static, or leave one axis free.` | Locks on all six axes of a dynamic body. |
 | `A static 3D body never moves, so it takes no velocity. Make it kinematic to move it.` | A velocity given to a static body. |
@@ -526,9 +526,9 @@ print(crate.kind, crate.mass, crate.bounds.max.y) -- box 600.0 0.5
 
 ## Joint3D
 
-A `Joint3D`, named `haylen.Joint3D` in messages, holds two bodies of a world together, or one body to the world. The method [`world:createJoint`](#worldcreatejointtype-first-second-options) makes one. Every member but `valid` and `destroy` raises `The 3D physics joint was destroyed.` once the joint or one of its bodies is gone. A member that the type of the joint lacks raises a sentence that names the types that have it, such as `Only the joints "hinge" have an angle, and this joint is "fixed".`. Two values of the same joint compare equal with `==`. The [guide](../3d/physics.md#joints) explains which joint suits which object.
+A `Joint3D`, named `haylen.Joint3D` in messages, holds two bodies of a world together, or one body to the world. The method [`world:addJoint`](#worldaddjointtype-first-second-options) makes one. Every member but `valid` and `destroy` raises `The 3D physics joint was destroyed.` once the joint or one of its bodies is gone. A member that the type of the joint lacks raises a sentence that names the types that have it, such as `Only the joints "hinge" have an angle, and this joint is "fixed".`. Two values of the same joint compare equal with `==`. The [guide](../3d/physics.md#joints) explains which joint suits which object.
 
-### world:createJoint(type, first, second, options)
+### world:addJoint(type, first, second, options)
 
 Makes a joint of the type between the bodies `first` and `second`, or between `first` and the world when `second` is `nil`, and returns it. Every point and axis is in world space as the bodies stand when the joint is made. The angles, positions, limits and motors measure the second body against the first, and the body against the world in a joint to the world.
 
@@ -576,8 +576,8 @@ Makes a joint of the type between the bodies `first` and `second`, or between `f
 | `breakForce`, `breakTorque` | number | none | The force in newtons or the torque in newton meters that breaks the joint, as [Breaking joints](#breaking-joints) describes. |
 
 ```lua
-local door = world:createBody({shape = physics3d.newBox({1, 2, 0.1}), position = {0.5, 1, 0}})
-local hinge = world:createJoint('hinge', door, nil, {point = {0, 1, 0}, axis = {0, 1, 0}, normal = {1, 0, 0}, lower = 0, upper = math.pi / 2})
+local door = world:addBody({shape = physics3d.newBox({1, 2, 0.1}), position = {0.5, 1, 0}})
+local hinge = world:addJoint('hinge', door, nil, {point = {0, 1, 0}, axis = {0, 1, 0}, normal = {1, 0, 0}, lower = 0, upper = math.pi / 2})
 ```
 
 ### Springs

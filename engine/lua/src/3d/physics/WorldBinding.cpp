@@ -101,8 +101,8 @@ void WorldBinding::dispatchJointBreaks(lua_State* L, int worldIndex) {
     }
 }
 
-// Makes a joint with `createJoint(type, first, second, options)`, where `second` is `nil` for a joint that holds its body to the world.
-int WorldBinding::createJoint(lua_State* L) {
+// Makes a joint with `addJoint(type, first, second, options)`, where `second` is `nil` for a joint that holds its body to the world.
+int WorldBinding::addJoint(lua_State* L) {
     World& world = check(L);
     const auto type = lua::Stack::read<haylen::physics3d::Joint::Type>(L, 2);
     const haylen::physics3d::Body first = lua::Userdata::check<ScriptedBody>(L, 3).body;
@@ -111,7 +111,7 @@ int WorldBinding::createJoint(lua_State* L) {
         second = lua::Userdata::check<ScriptedBody>(L, 4).body;
     }
 
-    const haylen::physics3d::Joint joint = world.createJoint(type, first, second, JointBinding::readOptions(L, 5));
+    const haylen::physics3d::Joint joint = world.addJoint(type, first, second, JointBinding::readOptions(L, 5));
     JointBinding::push(L, 1, joint);
     return 1;
 }
@@ -135,10 +135,10 @@ int WorldBinding::setJointBreakCallback(lua_State* L) {
     return 0;
 }
 
-// Makes a body with `createBody({shape, ...})`.
-int WorldBinding::createBody(lua_State* L) {
+// Makes a body with `addBody({shape, ...})`.
+int WorldBinding::addBody(lua_State* L) {
     World& world = check(L);
-    const haylen::physics3d::Body body = world.createBody(BodyBinding::readOptions(L, 2));
+    const haylen::physics3d::Body body = world.addBody(BodyBinding::readOptions(L, 2));
     Physics3DBinding::pushBody(L, 1, body);
     return 1;
 }
@@ -250,7 +250,7 @@ int WorldBinding::getActiveBodyCount(lua_State* L) {
 }
 
 void WorldBinding::install(lua_State* L) {
-    lua::ClassBuilder<World>(L).function("step", &lua::Binding::native<&step>).function("createBody", &lua::Binding::native<&createBody>).function("createJoint", &lua::Binding::native<&createJoint>).property("onJointBreak", &lua::Binding::native<&getJointBreakCallback>, &lua::Binding::native<&setJointBreakCallback>).function("readTransforms", &lua::Binding::native<&readTransforms>).function("writeTransforms", &lua::Binding::native<&writeTransforms>).property("interpolate", &lua::Binding::native<&isInterpolating>).property("enhancedInternalEdgeRemoval", &lua::Binding::native<&hasEnhancedInternalEdgeRemoval>, &lua::Binding::native<&setEnhancedInternalEdgeRemoval>).function("destroy", &lua::Binding::native<&destroy>).property("destroyed", &isDestroyed).function("stats", &lua::Binding::native<&stats>).function("stateHash", &lua::Binding::native<&stateHash>).property("backend", &getBackend).property("bodyCount", &getBodyCount).property("activeBodyCount", &getActiveBodyCount).property("gravity", &get<&World::getGravity>, &lua::Binding::native<&set<&World::setGravity, haylen::math::Vec3>>).property("collisionSteps", &get<&World::getCollisionSteps>, &lua::Binding::native<&set<&World::setCollisionSteps, int>>).property("velocitySteps", &get<&World::getVelocitySteps>, &lua::Binding::native<&set<&World::setVelocitySteps, int>>).property("positionSteps", &get<&World::getPositionSteps>, &lua::Binding::native<&set<&World::setPositionSteps, int>>).property("sleepEnabled", &get<&World::isSleepEnabled>, &lua::Binding::native<&set<&World::setSleepEnabled, bool>>).property("timeBeforeSleep", &get<&World::getTimeBeforeSleep>, &lua::Binding::native<&set<&World::setTimeBeforeSleep, float>>).property("sleepVelocity", &get<&World::getSleepVelocity>, &lua::Binding::native<&set<&World::setSleepVelocity, float>>).property("speculativeContactDistance", &get<&World::getSpeculativeContactDistance>, &lua::Binding::native<&set<&World::setSpeculativeContactDistance, float>>).property("penetrationSlop", &get<&World::getPenetrationSlop>, &lua::Binding::native<&set<&World::setPenetrationSlop, float>>).property("restitutionThreshold", &get<&World::getRestitutionThreshold>, &lua::Binding::native<&set<&World::setRestitutionThreshold, float>>).property("maxBodies", &getLimit<&WorldSettings::maxBodies>).property("maxBodyPairs", &getLimit<&WorldSettings::maxBodyPairs>).property("maxContactConstraints", &getLimit<&WorldSettings::maxContactConstraints>).property("threads", &getLimit<&WorldSettings::threads>).property("temporaryMemory", &getLimit<&WorldSettings::temporaryMemory>).install();
+    lua::ClassBuilder<World>(L).function("step", &lua::Binding::native<&step>).function("addBody", &lua::Binding::native<&addBody>).function("addJoint", &lua::Binding::native<&addJoint>).property("onJointBreak", &lua::Binding::native<&getJointBreakCallback>, &lua::Binding::native<&setJointBreakCallback>).function("readTransforms", &lua::Binding::native<&readTransforms>).function("writeTransforms", &lua::Binding::native<&writeTransforms>).property("interpolate", &lua::Binding::native<&isInterpolating>).property("enhancedInternalEdgeRemoval", &lua::Binding::native<&hasEnhancedInternalEdgeRemoval>, &lua::Binding::native<&setEnhancedInternalEdgeRemoval>).function("destroy", &lua::Binding::native<&destroy>).property("destroyed", &isDestroyed).function("stats", &lua::Binding::native<&stats>).function("stateHash", &lua::Binding::native<&stateHash>).property("backend", &getBackend).property("bodyCount", &getBodyCount).property("activeBodyCount", &getActiveBodyCount).property("gravity", &get<&World::getGravity>, &lua::Binding::native<&set<&World::setGravity, haylen::math::Vec3>>).property("collisionSteps", &get<&World::getCollisionSteps>, &lua::Binding::native<&set<&World::setCollisionSteps, int>>).property("velocitySteps", &get<&World::getVelocitySteps>, &lua::Binding::native<&set<&World::setVelocitySteps, int>>).property("positionSteps", &get<&World::getPositionSteps>, &lua::Binding::native<&set<&World::setPositionSteps, int>>).property("sleepEnabled", &get<&World::isSleepEnabled>, &lua::Binding::native<&set<&World::setSleepEnabled, bool>>).property("timeBeforeSleep", &get<&World::getTimeBeforeSleep>, &lua::Binding::native<&set<&World::setTimeBeforeSleep, float>>).property("sleepVelocity", &get<&World::getSleepVelocity>, &lua::Binding::native<&set<&World::setSleepVelocity, float>>).property("speculativeContactDistance", &get<&World::getSpeculativeContactDistance>, &lua::Binding::native<&set<&World::setSpeculativeContactDistance, float>>).property("penetrationSlop", &get<&World::getPenetrationSlop>, &lua::Binding::native<&set<&World::setPenetrationSlop, float>>).property("restitutionThreshold", &get<&World::getRestitutionThreshold>, &lua::Binding::native<&set<&World::setRestitutionThreshold, float>>).property("maxBodies", &getLimit<&WorldSettings::maxBodies>).property("maxBodyPairs", &getLimit<&WorldSettings::maxBodyPairs>).property("maxContactConstraints", &getLimit<&WorldSettings::maxContactConstraints>).property("threads", &getLimit<&WorldSettings::threads>).property("temporaryMemory", &getLimit<&WorldSettings::temporaryMemory>).install();
 }
 
 } // namespace haylen::lua::physics3d

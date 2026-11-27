@@ -154,8 +154,8 @@ TEST(Physics3DLuaTest, MakesBodiesThatFallRestAndKeepTheirData) {
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
         world = physics3d.newWorld()
-        floor = world:createBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
-        ball = world:createBody({shape = physics3d.newSphere(0.25), position = {0, 3, 0}, friction = 0.4, restitutionCombine = 'maximum'})
+        floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
+        ball = world:addBody({shape = physics3d.newSphere(0.25), position = {0, 3, 0}, friction = 0.4, restitutionCombine = 'maximum'})
         ball.data = {name = 'marble'}
         for i = 1, 240 do world:step(1 / 60) end
     )");
@@ -173,14 +173,14 @@ TEST(Physics3DLuaTest, PushesMovesAndTeleportsBodies) {
         physics3d = require('haylen.physics3d')
         m = require('haylen.math')
         world = physics3d.newWorld({gravity = {0, 0, 0}})
-        crate = world:createBody({shape = physics3d.newBox({1, 1, 1}), mass = 2, linearDamping = 0, angularDamping = 0})
+        crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), mass = 2, linearDamping = 0, angularDamping = 0})
         crate:applyImpulse({4, 0, 0})
         crate:applyImpulse({0, 0, 1}, {0.5, 0, 0})
         speed = crate.linearVelocity.x
         spin = crate.angularVelocity.y
         crate:setTransform({0, 9, 0}, m.fromAxisAngle({0, 1, 0}, 1))
         turned = crate.rotation.y
-        platform = world:createBody({type = 'kinematic', shape = physics3d.newBox({4, 0.5, 4})})
+        platform = world:addBody({type = 'kinematic', shape = physics3d.newBox({4, 0.5, 4})})
         platform:moveTo({1, 0, 0}, m.quat(), 0.5)
         world:step(1 / 60)
         crate.locks = {x = true, rotationY = true}
@@ -201,9 +201,9 @@ TEST(Physics3DLuaTest, TweensTheTransformOfABodyNatively) {
         tween = require('haylen.tween')
         m = require('haylen.math')
         world = physics3d.newWorld({gravity = {0, 0, 0}})
-        door = world:createBody({type = 'kinematic', shape = physics3d.newBox({1, 2, 0.1})})
+        door = world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 2, 0.1})})
         tween.to(door, 1, {position = m.vec3(4, 0, 0), rotation = m.fromAxisAngle({0, 1, 0}, math.pi / 2)})
-        gone = world:createBody({type = 'kinematic', shape = physics3d.newSphere(1)})
+        gone = world:addBody({type = 'kinematic', shape = physics3d.newSphere(1)})
         tween.to(gone, 1, {position = m.vec3(0, 5, 0)})
         gone:destroy()
     )");
@@ -225,7 +225,7 @@ TEST(Physics3DLuaTest, ReadsAndWritesTheTransformsOfManyBodiesThroughABuffer) {
         world = physics3d.newWorld({gravity = {0, 0, 0}, interpolate = true})
         ball = physics3d.newSphere(0.5)
         bodies = {}
-        for i = 1, 3 do bodies[i] = world:createBody({shape = ball, position = {i, 0, 0}, linearVelocity = {0, 6, 0}, linearDamping = 0}) end
+        for i = 1, 3 do bodies[i] = world:addBody({shape = ball, position = {i, 0, 0}, linearVelocity = {0, 6, 0}, linearDamping = 0}) end
         world:step(1 / 60)
         world:step(1 / 60)
         buffer = collections.newFloatBuffer(22)
@@ -251,8 +251,8 @@ TEST(Physics3DLuaTest, ChangesTheChildrenOfTheOwnCompoundOfABody) {
         world = physics3d.newWorld({gravity = {0, 0, 0}})
         crate = physics3d.newBox({1, 1, 1})
         ship = physics3d.newCompound({{shape = crate}}, {mutable = true})
-        first = world:createBody({shape = ship})
-        second = world:createBody({shape = ship, position = {10, 0, 0}})
+        first = world:addBody({shape = ship})
+        second = world:addBody({shape = ship, position = {10, 0, 0}})
         index = first:addChild(crate, {2, 0, 0})
         first:setChildTransform(2, {0, 2, 0}, require('haylen.math').quat())
     )");
@@ -270,19 +270,19 @@ TEST(Physics3DLuaTest, RefusesBodiesThatTheirOptionsDoNotSuitAndHandlesThatOutli
         physics3d = require('haylen.physics3d')
         world = physics3d.newWorld()
         ball = physics3d.newSphere(0.5)
-        body = world:createBody({shape = ball})
+        body = world:addBody({shape = ball})
         body.data = 'kept'
         body:destroy()
         other = physics3d.newWorld()
-        stranger = other:createBody({shape = ball})
+        stranger = other:addBody({shape = ball})
         other:destroy()
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:createBody({}) end) return message:match('A 3D.*')"), "A 3D body needs the option \"shape\", such as \"physics3d.newBox({1, 1, 1})\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:createBody({shape = ball, spin = 1}) end) return message:match('Unknown.*')"), "Unknown option \"spin\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:createBody({shape = ball, type = 'flying'}) end) return tostring(message:find('flying') ~= nil)"), "true");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:createBody({shape = physics3d.newPlane({0, 1, 0}, 0)}) end) return message:match('A dynamic.*')"), "A dynamic 3D body needs a shape with a volume, and a plane has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addBody({}) end) return message:match('A 3D.*')"), "A 3D body needs the option \"shape\", such as \"physics3d.newBox({1, 1, 1})\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addBody({shape = ball, spin = 1}) end) return message:match('Unknown.*')"), "Unknown option \"spin\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addBody({shape = ball, type = 'flying'}) end) return tostring(message:find('flying') ~= nil)"), "true");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addBody({shape = physics3d.newPlane({0, 1, 0}, 0)}) end) return message:match('A dynamic.*')"), "A dynamic 3D body needs a shape with a volume, and a plane has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return body.position end) return tostring(body.valid) .. ' ' .. message:match('The 3D.*')"), "false The 3D physics body was destroyed.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return stranger.mass end) return message:match('The 3D.*')"), "The 3D physics world of the body was destroyed.");
 }
@@ -294,9 +294,9 @@ TEST(Physics3DLuaTest, FiltersCollisionsByTheCategoriesOfHaylenJson) {
         physics3d = require('haylen.physics3d')
         world = physics3d.newWorld()
         crate = physics3d.newBox({1, 1, 1})
-        world:createBody({type = 'static', shape = physics3d.newBox({40, 1, 40}), position = {0, -0.5, 0}, category = 'ground'})
-        hero = world:createBody({shape = crate, position = {-3, 1, 0}, category = 'player', mask = {'ground', 'player'}})
-        ghost = world:createBody({shape = crate, position = {3, 1, 0}, category = 'ghost', mask = 'player'})
+        world:addBody({type = 'static', shape = physics3d.newBox({40, 1, 40}), position = {0, -0.5, 0}, category = 'ground'})
+        hero = world:addBody({shape = crate, position = {-3, 1, 0}, category = 'player', mask = {'ground', 'player'}})
+        ghost = world:addBody({shape = crate, position = {3, 1, 0}, category = 'ghost', mask = 'player'})
         for i = 1, 90 do world:step(1 / 60) end
     )");
     // clang-format on
@@ -316,8 +316,8 @@ TEST(Physics3DLuaTest, HoldsBodiesWithJointsAndReportsEachBreakOnce) {
         m = require('haylen.math')
         world = physics3d.newWorld({sleepEnabled = false})
         crate = physics3d.newBox({1, 1, 1})
-        lamp = world:createBody({shape = crate, position = {0, -1, 0}})
-        cord = world:createJoint('fixed', lamp, nil, {point = {0, -0.5, 0}, breakForce = 2 * lamp.mass * m.standardGravity})
+        lamp = world:addBody({shape = crate, position = {0, -1, 0}})
+        cord = world:addJoint('fixed', lamp, nil, {point = {0, -0.5, 0}, breakForce = 2 * lamp.mass * m.standardGravity})
         breaks = {}
         world.onJointBreak = function(joint, info)
             breaks[#breaks + 1] = string.format('%s %s %s %s', tostring(joint == cord), tostring(info.first == lamp), tostring(info.second), tostring(info.force > 0))
@@ -326,8 +326,8 @@ TEST(Physics3DLuaTest, HoldsBodiesWithJointsAndReportsEachBreakOnce) {
         before = #breaks
         lamp:applyForce({0, -4 * lamp.mass * m.standardGravity, 0})
         for i = 1, 20 do world:step(1 / 60) end
-        door = world:createBody({shape = physics3d.newBox({2, 0.2, 0.2}), position = {1, 3, 0}})
-        hinge = world:createJoint('hinge', door, nil, {point = {0, 3, 0}, lower = -0.5, upper = 0.5, motor = {state = 'velocity', targetVelocity = 1, maxTorque = 50}, limitSpring = {frequency = 20, damping = 1}})
+        door = world:addBody({shape = physics3d.newBox({2, 0.2, 0.2}), position = {1, 3, 0}})
+        hinge = world:addJoint('hinge', door, nil, {point = {0, 3, 0}, lower = -0.5, upper = 0.5, motor = {state = 'velocity', targetVelocity = 1, maxTorque = 50}, limitSpring = {frequency = 20, damping = 1}})
         for i = 1, 60 do world:step(1 / 60) end
     )");
     // clang-format on
@@ -338,7 +338,7 @@ TEST(Physics3DLuaTest, HoldsBodiesWithJointsAndReportsEachBreakOnce) {
     EXPECT_EQ(fixture.lua("return tostring(math.abs(hinge.angle) <= 0.55) .. ' ' .. tostring(hinge.second)"), "true nil");
     EXPECT_EQ(fixture.lua("hinge:setLimits(-1, 1) hinge.motor = {state = 'off'} hinge.breakTorque = 1000 return hinge.upper .. ' ' .. hinge.motor.state .. ' ' .. hinge.breakTorque"), "1.0 off 1000.0");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return hinge.ratio end) return message:match('Only.*')"), "Only the joints \"gear\", \"rackAndPinion\", \"pulley\" have a ratio, and this joint is \"hinge\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:createJoint('hinge', door, nil, {spin = 1}) end) return message:match('Unknown.*')"), "Unknown option \"spin\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addJoint('hinge', door, nil, {spin = 1}) end) return message:match('Unknown.*')"), "Unknown option \"spin\".");
 }
 
 TEST(Physics3DLuaTest, MakesSixDofPathAndGearJointsFromTables) {
@@ -349,11 +349,11 @@ TEST(Physics3DLuaTest, MakesSixDofPathAndGearJointsFromTables) {
         m = require('haylen.math')
         world = physics3d.newWorld({gravity = {0, 0, 0}})
         crate = physics3d.newBox({1, 1, 1})
-        base = world:createBody({type = 'static', shape = crate, position = {0, -5, 0}})
-        slider = world:createBody({shape = crate})
-        six = world:createJoint('sixDof', slider, nil, {axis = {1, 0, 0}, normal = {0, 1, 0}, axes = {x = {mode = 'limited', lower = -1, upper = 1}, y = {mode = 'fixed'}, z = {mode = 'fixed'}, rotationX = {mode = 'fixed'}, rotationY = {mode = 'fixed'}, rotationZ = {mode = 'fixed'}}})
-        cart = world:createBody({shape = crate, position = {0, 10, 0}})
-        rail = world:createJoint('path', base, cart, {path = m.spline3d({m.vec3(0, 10, 0), m.vec3(5, 10, 0)}), pathRotation = 'free', motor = {state = 'position', targetPosition = 0.5}})
+        base = world:addBody({type = 'static', shape = crate, position = {0, -5, 0}})
+        slider = world:addBody({shape = crate})
+        six = world:addJoint('sixDof', slider, nil, {axis = {1, 0, 0}, normal = {0, 1, 0}, axes = {x = {mode = 'limited', lower = -1, upper = 1}, y = {mode = 'fixed'}, z = {mode = 'fixed'}, rotationX = {mode = 'fixed'}, rotationY = {mode = 'fixed'}, rotationZ = {mode = 'fixed'}}})
+        cart = world:addBody({shape = crate, position = {0, 10, 0}})
+        rail = world:addJoint('path', base, cart, {path = m.spline3d({m.vec3(0, 10, 0), m.vec3(5, 10, 0)}), pathRotation = 'free', motor = {state = 'position', targetPosition = 0.5}})
         for i = 1, 120 do world:step(1 / 60) end
         six:setAxis('x', {mode = 'free', motor = {state = 'velocity', targetVelocity = 2}})
         for i = 1, 30 do world:step(1 / 60) end
@@ -363,7 +363,7 @@ TEST(Physics3DLuaTest, MakesSixDofPathAndGearJointsFromTables) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return string.format('%s %s %.1f %s', six.type, six:axis('x').mode, slider.linearVelocity.x, six:axis('y').mode)"), "sixDof free 2.0 fixed");
     EXPECT_EQ(fixture.lua("return string.format('%s %.1f %.1f', rail.type, rail.fraction, cart.x)"), "path 0.5 2.5");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:createJoint('sixDof', slider, nil, {axes = {w = {}}}) end) return message:match('The axes.*')"), "The axes of a 3D joint are \"x\", \"y\", \"z\", \"rotationX\", \"rotationY\" and \"rotationZ\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addJoint('sixDof', slider, nil, {axes = {w = {}}}) end) return message:match('The axes.*')"), "The axes of a 3D joint are \"x\", \"y\", \"z\", \"rotationX\", \"rotationY\" and \"rotationZ\".");
 }
 
 } // namespace haylen::lua::physics3d

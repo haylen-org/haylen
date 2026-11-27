@@ -17,7 +17,7 @@ struct ScriptedJoint {
     haylen::physics3d::Joint joint;
 };
 
-// Installs the `Joint3D` class of `haylen.physics3d` and reads the options that `world:createJoint` takes, whose springs, motors and axes are tables.
+// Installs the `Joint3D` class of `haylen.physics3d` and reads the options that `world:addJoint` takes, whose springs, motors and axes are tables.
 class JointBinding final {
   public:
     static void install(lua_State* L);

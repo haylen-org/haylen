@@ -172,14 +172,14 @@ class PhysicsBenchmark final {
         const std::shared_ptr<const physics3d::CollisionShape3D> floor = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {30.0F, 1.0F, 30.0F}}});
         const std::shared_ptr<const physics3d::CollisionShape3D> wall = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {1.0F, 20.0F, 30.0F}}});
         const std::shared_ptr<const physics3d::CollisionShape3D> crate = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.5F, 0.5F, 0.5F}}});
-        world.createBody({.type = physics3d::Body::Type::Static, .shape = floor, .position = {0.0F, -0.5F, 0.0F}});
-        world.createBody({.type = physics3d::Body::Type::Static, .shape = wall, .position = {-15.0F, 10.0F, 0.0F}});
-        world.createBody({.type = physics3d::Body::Type::Static, .shape = wall, .position = {15.0F, 10.0F, 0.0F}});
+        world.addBody({.type = physics3d::Body::Type::Static, .shape = floor, .position = {0.0F, -0.5F, 0.0F}});
+        world.addBody({.type = physics3d::Body::Type::Static, .shape = wall, .position = {-15.0F, 10.0F, 0.0F}});
+        world.addBody({.type = physics3d::Body::Type::Static, .shape = wall, .position = {15.0F, 10.0F, 0.0F}});
         std::vector<physics3d::Body> bodies;
         bodies.reserve(static_cast<std::size_t>(count));
         for (int index = 0; index < count; ++index) {
             const math::Vec3 position{static_cast<float>(index % 20) * 0.9F - 9.0F, 1.0F + static_cast<float>(index / 400) * 0.9F, static_cast<float>((index / 20) % 20) * 0.9F - 9.0F};
-            bodies.push_back(world.createBody({.shape = crate, .position = position}));
+            bodies.push_back(world.addBody({.shape = crate, .position = position}));
         }
 
         return bodies;
@@ -200,8 +200,8 @@ class PhysicsBenchmark final {
         std::optional<physics3d::Body> previous;
         for (int index = 0; index < 100; ++index) {
             const float x = static_cast<float>(index) * 0.5F;
-            const physics3d::Body body = world->createBody({.shape = link, .position = {x, 20.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, math::Math::kPi * 0.5F)});
-            world->createJoint(physics3d::Joint::Type::Point, body, previous, {.point = {x - 0.25F, 20.0F, 0.0F}});
+            const physics3d::Body body = world->addBody({.shape = link, .position = {x, 20.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, math::Math::kPi * 0.5F)});
+            world->addJoint(physics3d::Joint::Type::Point, body, previous, {.point = {x - 0.25F, 20.0F, 0.0F}});
             previous = body;
         }
 

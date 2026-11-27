@@ -54,8 +54,8 @@ class Joint3DTest : public ::testing::Test {
 
 TEST_F(Joint3DTest, KeepsAHingeWithinItsLimitsUnderAStrongTorque) {
     World world({.gravity = {}}, backend);
-    Body door = world.createBody({.shape = plank, .position = {1.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
-    const Joint hinge = world.createJoint(Joint::Type::Hinge, door, std::nullopt, {.point = {}, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -0.5F, .upper = 0.5F});
+    Body door = world.addBody({.shape = plank, .position = {1.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
+    const Joint hinge = world.addJoint(Joint::Type::Hinge, door, std::nullopt, {.point = {}, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -0.5F, .upper = 0.5F});
     EXPECT_EQ(hinge.getType(), Joint::Type::Hinge);
     EXPECT_FALSE(hinge.getSecond().has_value());
     for (int step = 0; step < 120; ++step) {
@@ -71,8 +71,8 @@ TEST_F(Joint3DTest, KeepsAHingeWithinItsLimitsUnderAStrongTorque) {
 
 TEST_F(Joint3DTest, KeepsABallJointInsideItsConeUnderStress) {
     World world({}, backend);
-    Body weight = world.createBody({.shape = crate, .position = {0.0F, -2.0F, 0.0F}});
-    const Joint ball = world.createJoint(Joint::Type::SwingTwist, weight, std::nullopt, {.point = {0.0F, 0.0F, 0.0F}, .axis = {0.0F, -1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .halfConeAngle = 0.3F, .planeHalfConeAngle = 0.3F});
+    Body weight = world.addBody({.shape = crate, .position = {0.0F, -2.0F, 0.0F}});
+    const Joint ball = world.addJoint(Joint::Type::SwingTwist, weight, std::nullopt, {.point = {0.0F, 0.0F, 0.0F}, .axis = {0.0F, -1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .halfConeAngle = 0.3F, .planeHalfConeAngle = 0.3F});
     for (int step = 0; step < 180; ++step) {
         weight.applyForce({weight.getMass() * math::Math::kStandardGravity, 0.0F, weight.getMass() * 0.5F * math::Math::kStandardGravity});
         world.step(kStep);
@@ -86,8 +86,8 @@ TEST_F(Joint3DTest, KeepsABallJointInsideItsConeUnderStress) {
 
 TEST_F(Joint3DTest, BreaksAJointOnceWhenItsLoadPassesTheLimit) {
     World world({.sleepEnabled = false}, backend);
-    Body weight = world.createBody({.shape = crate, .position = {0.0F, -1.0F, 0.0F}});
-    const Joint joint = world.createJoint(Joint::Type::Fixed, weight, std::nullopt, {.point = {0.0F, -0.5F, 0.0F}, .breakForce = 2.0F * weight.getMass() * math::Math::kStandardGravity});
+    Body weight = world.addBody({.shape = crate, .position = {0.0F, -1.0F, 0.0F}});
+    const Joint joint = world.addJoint(Joint::Type::Fixed, weight, std::nullopt, {.point = {0.0F, -0.5F, 0.0F}, .breakForce = 2.0F * weight.getMass() * math::Math::kStandardGravity});
     run(world, 30);
     EXPECT_TRUE(joint.isValid());
     EXPECT_TRUE(world.getJointBreaks().empty());
@@ -110,10 +110,10 @@ TEST_F(Joint3DTest, BreaksAJointOnceWhenItsLoadPassesTheLimit) {
 
 TEST_F(Joint3DTest, DrivesHingesAndSlidersWithTheirMotors) {
     World world({.gravity = {}}, backend);
-    Body wheel = world.createBody({.shape = make(CollisionShape3D::Cylinder{.height = 0.2F, .radius = 0.5F}), .angularDamping = 0.0F});
-    Joint axle = world.createJoint(Joint::Type::Hinge, wheel, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .motor = {.state = Joint::MotorState::Velocity, .targetVelocity = 3.0F}});
-    Body carriage = world.createBody({.shape = crate, .position = {0.0F, 3.0F, 0.0F}});
-    Joint rail = world.createJoint(Joint::Type::Slider, carriage, std::nullopt, {.point = {0.0F, 3.0F, 0.0F}, .axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}, .lower = -2.0F, .upper = 2.0F});
+    Body wheel = world.addBody({.shape = make(CollisionShape3D::Cylinder{.height = 0.2F, .radius = 0.5F}), .angularDamping = 0.0F});
+    Joint axle = world.addJoint(Joint::Type::Hinge, wheel, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .motor = {.state = Joint::MotorState::Velocity, .targetVelocity = 3.0F}});
+    Body carriage = world.addBody({.shape = crate, .position = {0.0F, 3.0F, 0.0F}});
+    Joint rail = world.addJoint(Joint::Type::Slider, carriage, std::nullopt, {.point = {0.0F, 3.0F, 0.0F}, .axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}, .lower = -2.0F, .upper = 2.0F});
     rail.setMotor({.state = Joint::MotorState::Position, .targetPosition = 1.5F, .spring = {.frequency = 4.0F, .damping = 1.0F}});
     run(world, 180);
     EXPECT_NEAR(wheel.getAngularVelocity().y, 3.0F, 0.05F);
@@ -130,14 +130,14 @@ TEST_F(Joint3DTest, DrivesHingesAndSlidersWithTheirMotors) {
 
 TEST_F(Joint3DTest, KeepsDistancesPointsAndPulleysAsTheyWereMade) {
     World world({}, backend);
-    const Body anchor = world.createBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, 5.0F, 0.0F}});
-    Body swinging = world.createBody({.shape = crate, .position = {2.0F, 5.0F, 0.0F}});
-    const Joint rope = world.createJoint(Joint::Type::Distance, anchor, swinging, {.point = {0.0F, 5.0F, 0.0F}, .secondPoint = math::Vec3{2.0F, 5.0F, 0.0F}, .lower = 1.0F, .upper = 2.0F});
-    Body pinned = world.createBody({.shape = crate, .position = {6.0F, 5.0F, 0.0F}});
-    world.createJoint(Joint::Type::Point, pinned, std::nullopt, {.point = {6.5F, 5.5F, 0.0F}});
-    Body left = world.createBody({.shape = crate, .position = {-4.0F, 2.0F, 0.0F}});
-    Body right = world.createBody({.shape = crate, .position = {-2.0F, 2.0F, 0.0F}, .mass = 2000.0F});
-    const Joint pulley = world.createJoint(Joint::Type::Pulley, left, right, {.point = {-4.0F, 2.5F, 0.0F}, .secondPoint = math::Vec3{-2.0F, 2.5F, 0.0F}, .fixedPoint = {-4.0F, 6.0F, 0.0F}, .secondFixedPoint = {-2.0F, 6.0F, 0.0F}});
+    const Body anchor = world.addBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, 5.0F, 0.0F}});
+    Body swinging = world.addBody({.shape = crate, .position = {2.0F, 5.0F, 0.0F}});
+    const Joint rope = world.addJoint(Joint::Type::Distance, anchor, swinging, {.point = {0.0F, 5.0F, 0.0F}, .secondPoint = math::Vec3{2.0F, 5.0F, 0.0F}, .lower = 1.0F, .upper = 2.0F});
+    Body pinned = world.addBody({.shape = crate, .position = {6.0F, 5.0F, 0.0F}});
+    world.addJoint(Joint::Type::Point, pinned, std::nullopt, {.point = {6.5F, 5.5F, 0.0F}});
+    Body left = world.addBody({.shape = crate, .position = {-4.0F, 2.0F, 0.0F}});
+    Body right = world.addBody({.shape = crate, .position = {-2.0F, 2.0F, 0.0F}, .mass = 2000.0F});
+    const Joint pulley = world.addJoint(Joint::Type::Pulley, left, right, {.point = {-4.0F, 2.5F, 0.0F}, .secondPoint = math::Vec3{-2.0F, 2.5F, 0.0F}, .fixedPoint = {-4.0F, 6.0F, 0.0F}, .secondFixedPoint = {-2.0F, 6.0F, 0.0F}});
     for (int step = 0; step < 120; ++step) {
         world.step(kStep);
         ASSERT_LE(rope.getLength(), 2.0F + 0.02F);
@@ -153,14 +153,14 @@ TEST_F(Joint3DTest, KeepsDistancesPointsAndPulleysAsTheyWereMade) {
 
 TEST_F(Joint3DTest, FreesLimitsAndFixesTheAxesOfASixDofJoint) {
     World world({}, backend);
-    Body hanging = world.createBody({.shape = crate, .position = {0.0F, 0.0F, 0.0F}});
+    Body hanging = world.addBody({.shape = crate, .position = {0.0F, 0.0F, 0.0F}});
     Joint::Options options{.axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}};
     for (Joint::AxisSettings& axis : options.axes) {
         axis.mode = Joint::AxisMode::Fixed;
     }
 
     options.axes[static_cast<std::size_t>(Joint::Axis::Y)] = {.mode = Joint::AxisMode::Limited, .lower = -1.0F, .upper = 0.0F};
-    Joint six = world.createJoint(Joint::Type::SixDof, hanging, std::nullopt, options);
+    Joint six = world.addJoint(Joint::Type::SixDof, hanging, std::nullopt, options);
     run(world, 120);
     EXPECT_NEAR(hanging.getPosition().y, -1.0F, 0.03F);
     EXPECT_NEAR(hanging.getPosition().x, 0.0F, 1.0e-3F);
@@ -174,19 +174,19 @@ TEST_F(Joint3DTest, FreesLimitsAndFixesTheAxesOfASixDofJoint) {
 
 TEST_F(Joint3DTest, MovesABodyAlongItsPathAndGearsTwoHingesTogether) {
     World world({.gravity = {}}, backend);
-    const Body track = world.createBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, -5.0F, 0.0F}});
-    Body cart = world.createBody({.shape = crate, .position = {0.0F, 0.0F, 0.0F}});
+    const Body track = world.addBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, -5.0F, 0.0F}});
+    Body cart = world.addBody({.shape = crate, .position = {0.0F, 0.0F, 0.0F}});
     const math::Spline3D path({{0.0F, 0.0F, 0.0F}, {4.0F, 0.0F, 0.0F}, {8.0F, 2.0F, 0.0F}});
-    Joint rail = world.createJoint(Joint::Type::Path, track, cart, {.motor = {.state = Joint::MotorState::Position, .targetPosition = 1.0F, .spring = {.frequency = 2.0F, .damping = 1.0F}}, .path = path});
+    Joint rail = world.addJoint(Joint::Type::Path, track, cart, {.motor = {.state = Joint::MotorState::Position, .targetPosition = 1.0F, .spring = {.frequency = 2.0F, .damping = 1.0F}}, .path = path});
     run(world, 240);
     EXPECT_NEAR(rail.getFraction(), 1.0F, 0.02F);
     EXPECT_NEAR(math::Vec3::distance(cart.getPosition(), {8.0F, 2.0F, 0.0F}), 0.0F, 0.2F);
 
-    Body driver = world.createBody({.shape = make(CollisionShape3D::Cylinder{.height = 0.2F, .radius = 0.5F}), .position = {20.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
-    Body driven = world.createBody({.shape = make(CollisionShape3D::Cylinder{.height = 0.2F, .radius = 1.0F}), .position = {22.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
-    const Joint first = world.createJoint(Joint::Type::Hinge, driver, std::nullopt, {.point = {20.0F, 0.0F, 0.0F}, .motor = {.state = Joint::MotorState::Velocity, .targetVelocity = 4.0F}});
-    const Joint second = world.createJoint(Joint::Type::Hinge, driven, std::nullopt, {.point = {22.0F, 0.0F, 0.0F}});
-    const Joint gear = world.createJoint(Joint::Type::Gear, driver, driven, {.ratio = 2.0F, .joints = {first, second}});
+    Body driver = world.addBody({.shape = make(CollisionShape3D::Cylinder{.height = 0.2F, .radius = 0.5F}), .position = {20.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
+    Body driven = world.addBody({.shape = make(CollisionShape3D::Cylinder{.height = 0.2F, .radius = 1.0F}), .position = {22.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
+    const Joint first = world.addJoint(Joint::Type::Hinge, driver, std::nullopt, {.point = {20.0F, 0.0F, 0.0F}, .motor = {.state = Joint::MotorState::Velocity, .targetVelocity = 4.0F}});
+    const Joint second = world.addJoint(Joint::Type::Hinge, driven, std::nullopt, {.point = {22.0F, 0.0F, 0.0F}});
+    const Joint gear = world.addJoint(Joint::Type::Gear, driver, driven, {.ratio = 2.0F, .joints = {first, second}});
     run(world, 180);
     EXPECT_NEAR(std::abs(driven.getAngularVelocity().y) * 2.0F, std::abs(driver.getAngularVelocity().y), 0.1F);
     EXPECT_FLOAT_EQ(gear.getRatio(), 2.0F);
@@ -194,12 +194,12 @@ TEST_F(Joint3DTest, MovesABodyAlongItsPathAndGearsTwoHingesTogether) {
 
 TEST_F(Joint3DTest, LetsTheBodiesOfAJointCollideOnlyWhenItSaysSo) {
     World world({.gravity = {}}, backend);
-    Body first = world.createBody({.shape = crate});
-    Body second = world.createBody({.shape = crate, .position = {0.5F, 0.0F, 0.0F}});
-    world.createJoint(Joint::Type::Slider, first, second, {.axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}});
-    Body third = world.createBody({.shape = crate, .position = {0.0F, 10.0F, 0.0F}});
-    Body fourth = world.createBody({.shape = crate, .position = {0.5F, 10.0F, 0.0F}});
-    world.createJoint(Joint::Type::Slider, third, fourth, {.axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}, .collideConnected = true});
+    Body first = world.addBody({.shape = crate});
+    Body second = world.addBody({.shape = crate, .position = {0.5F, 0.0F, 0.0F}});
+    world.addJoint(Joint::Type::Slider, first, second, {.axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}});
+    Body third = world.addBody({.shape = crate, .position = {0.0F, 10.0F, 0.0F}});
+    Body fourth = world.addBody({.shape = crate, .position = {0.5F, 10.0F, 0.0F}});
+    world.addJoint(Joint::Type::Slider, third, fourth, {.axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}, .collideConnected = true});
     run(world, 60);
     EXPECT_NEAR(second.getPosition().x - first.getPosition().x, 0.5F, 0.02F);
     EXPECT_GT(fourth.getPosition().x - third.getPosition().x, 0.95F);
@@ -207,35 +207,35 @@ TEST_F(Joint3DTest, LetsTheBodiesOfAJointCollideOnlyWhenItSaysSo) {
 
 TEST_F(Joint3DTest, EndsTheJointsOfABodyWithItAndRefusesWhatItCannotHold) {
     World world({}, backend);
-    Body first = world.createBody({.shape = crate});
-    Body second = world.createBody({.shape = crate, .position = {2.0F, 0.0F, 0.0F}});
-    const Joint joint = world.createJoint(Joint::Type::Hinge, first, second, {.point = {1.0F, 0.0F, 0.0F}});
+    Body first = world.addBody({.shape = crate});
+    Body second = world.addBody({.shape = crate, .position = {2.0F, 0.0F, 0.0F}});
+    const Joint joint = world.addJoint(Joint::Type::Hinge, first, second, {.point = {1.0F, 0.0F, 0.0F}});
     second.destroy();
     EXPECT_FALSE(joint.isValid());
     EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(joint.getAngle()); }), "The 3D physics joint was destroyed.");
 
-    Body third = world.createBody({.shape = crate, .position = {4.0F, 0.0F, 0.0F}});
-    const Joint glue = world.createJoint(Joint::Type::Fixed, first, third);
+    Body third = world.addBody({.shape = crate, .position = {4.0F, 0.0F, 0.0F}});
+    const Joint glue = world.addJoint(Joint::Type::Fixed, first, third);
     EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(glue.getAngle()); }), "Only the joints \"hinge\" have an angle, and this joint is \"fixed\".");
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.createJoint(Joint::Type::Fixed, first, first); }), "A 3D joint holds two different bodies, or one body and the world.");
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.createJoint(Joint::Type::Hinge, first, third, {.lower = 1.0F, .upper = 0.0F}); }), "The limits of a 3D joint must be finite numbers, the lower one not above the upper one.");
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.createJoint(Joint::Type::Hinge, first, third, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}}); }), "The normal of a 3D joint must stand at a right angle to its axis.");
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.createJoint(Joint::Type::Gear, first, third, {.joints = {glue, glue}}); }), "A joint of the type \"gear\" takes as its joints two live hinges of its own world.");
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.createJoint(Joint::Type::Path, first, third); }), "A path joint needs the option \"path\", a spline of two points or more.");
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.createJoint(Joint::Type::Pulley, first, std::nullopt); }), "A joint of the type \"pulley\" needs a second body.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Fixed, first, first); }), "A 3D joint holds two different bodies, or one body and the world.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Hinge, first, third, {.lower = 1.0F, .upper = 0.0F}); }), "The limits of a 3D joint must be finite numbers, the lower one not above the upper one.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Hinge, first, third, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}}); }), "The normal of a 3D joint must stand at a right angle to its axis.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Gear, first, third, {.joints = {glue, glue}}); }), "A joint of the type \"gear\" takes as its joints two live hinges of its own world.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Path, first, third); }), "A path joint needs the option \"path\", a spline of two points or more.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Pulley, first, std::nullopt); }), "A joint of the type \"pulley\" needs a second body.");
 
     World other({}, backend);
-    const Body stranger = other.createBody({.shape = crate});
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.createJoint(Joint::Type::Fixed, first, stranger); }), "A 3D joint holds live bodies of its own world.");
+    const Body stranger = other.addBody({.shape = crate});
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addJoint(Joint::Type::Fixed, first, stranger); }), "A 3D joint holds live bodies of its own world.");
 }
 
 TEST_F(Joint3DTest, StepsJointsWithBreakLimitsWithoutAllocating) {
     World world({.sleepEnabled = false}, backend);
     std::vector<Body> links;
     for (int index = 0; index < 10; ++index) {
-        links.push_back(world.createBody({.shape = crate, .position = {static_cast<float>(index) * 1.1F, 0.0F, 0.0F}}));
+        links.push_back(world.addBody({.shape = crate, .position = {static_cast<float>(index) * 1.1F, 0.0F, 0.0F}}));
         const std::optional<Body> previous = index > 0 ? std::optional<Body>(links[static_cast<std::size_t>(index) - 1]) : std::nullopt;
-        world.createJoint(Joint::Type::Point, links.back(), previous, {.point = {static_cast<float>(index) * 1.1F - 0.55F, 0.0F, 0.0F}, .breakForce = 1.0e9F});
+        world.addJoint(Joint::Type::Point, links.back(), previous, {.point = {static_cast<float>(index) * 1.1F - 0.55F, 0.0F, 0.0F}, .breakForce = 1.0e9F});
     }
 
     run(world, 2);
