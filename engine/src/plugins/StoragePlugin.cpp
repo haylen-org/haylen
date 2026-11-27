@@ -53,7 +53,7 @@ core::Json StoragePlugin::getStoredBusPreference(const core::Json& group, const 
 }
 
 void StoragePlugin::start(core::Engine& engine) {
-    jobs = &engine.getJobs();
+    operations = std::make_unique<core::SerialQueue>(engine.getJobs(), core::JobSystem::Pool::Io);
     saveSlots = std::make_unique<storage::SaveSlots>(engine.getStorage());
     preferences = std::make_unique<storage::Preferences>(engine.getStorage());
     resumeState = std::make_unique<storage::ResumeState>(engine.getStorage());
@@ -109,8 +109,8 @@ void StoragePlugin::writeResumeState(storage::ResumeState& state, bool kept) noe
 
 // The preferences are saved even when a waiting operation failed, whose error reaches the engine afterwards. The state of the navigation outlives a restart, such as one after a change of the code, and a normal stop drops it.
 void StoragePlugin::stop(core::Engine& engine) {
-    const std::exception_ptr failure = runOperations(*operations);
-    jobs = nullptr;
+    const std::exception_ptr failure = operations ? operations->drain() : nullptr;
+    operations.reset();
 
     if (preferences && available) {
         saveQuietly(*preferences);
@@ -124,53 +124,11 @@ void StoragePlugin::stop(core::Engine& engine) {
 }
 
 void StoragePlugin::queueOperation(std::function<void()> operation) {
-    if (jobs == nullptr) {
+    if (!operations) {
         throw std::logic_error("The storage plugin has not started.");
     }
 
-    bool schedule = false;
-    {
-        const std::scoped_lock lock(operations->mutex);
-        operations->waiting.push_back(std::move(operation));
-        schedule = !std::exchange(operations->scheduled, true);
-    }
-
-    if (schedule) {
-        // clang-format off
-        jobs->schedule([queue = operations] {
-            if (const std::exception_ptr failure = runOperations(*queue)) {
-                std::rethrow_exception(failure);
-            }
-        }, {.pool = core::JobSystem::Pool::Io});
-        // clang-format on
-    }
-}
-
-std::exception_ptr StoragePlugin::runOperations(Operations& queue) {
-    std::exception_ptr failure;
-    std::unique_lock lock(queue.mutex);
-    queue.idle.wait(lock, [&queue] { return !queue.running; });
-    queue.running = true;
-    while (!queue.waiting.empty()) {
-        std::function<void()> operation = std::move(queue.waiting.front());
-        queue.waiting.pop_front();
-        lock.unlock();
-
-        try {
-            operation();
-        } catch (...) {
-            if (!failure) {
-                failure = std::current_exception();
-            }
-        }
-
-        lock.lock();
-    }
-
-    queue.running = false;
-    queue.scheduled = false;
-    queue.idle.notify_all();
-    return failure;
+    operations->post(std::move(operation));
 }
 
 storage::SaveSlots& StoragePlugin::getSaveSlots() {

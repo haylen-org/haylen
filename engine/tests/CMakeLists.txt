@@ -125,6 +125,7 @@ set(HAYLEN_TEST_SOURCES
   core/LogTests.cpp
   core/MessagePackTests.cpp
   core/SceneManagerTests.cpp
+  core/SerialQueueTests.cpp
   core/SignalTests.cpp
   core/TweenTests.cpp
   debug/ConsoleTests.cpp

@@ -422,6 +422,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/SceneLoad.cpp
   src/core/SceneManager.cpp
   src/core/ScheduledTask.cpp
+  src/core/SerialQueue.cpp
   src/core/TaskHandle.cpp
   src/core/TaskStore.cpp
   src/core/Timeline.cpp

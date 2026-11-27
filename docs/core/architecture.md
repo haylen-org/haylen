@@ -35,7 +35,7 @@ This table names the main classes of each folder. The headers of a folder list a
 
 | Folder | What it holds |
 | --- | --- |
-| `core` | `Engine`, with the error screen it draws when a script fails, and `Application`. `Scene`, `SceneLoad`, `SceneView`, `LoadingView` and `SceneManager`, with the `TransitionEffect` interface. `ProcessMode`, `AppConfig`, `FrameClock`, `FrameQueue`, `JobSystem` with `TaskHandle`, `InplaceFunction` and `FunctionRef`, `TimerScheduler` and `MotionReduction`. The tweens: `Tween`, `PropertyTween`, `Timeline`, `TweenManager`, `TweenTrack`, `PropertyTrack`, `TweenProperty`, `TweenValue` and `TweenMotion`. `Signal` with `Connection`, `ScopedConnection` and `ConnectionScope`, `Lifetime` with `LifetimeSource`, and `EventBus` with `LifecycleEvent`. The containers `ObjectPool`, `RingBuffer` and `FloatBuffer`. `Log`, `Json` with `JsonValidator`, `JsonNumber` and `JsonBytes`, `MessagePack`, `Utf8` and `Version`. |
+| `core` | `Engine`, with the error screen it draws when a script fails, and `Application`. `Scene`, `SceneLoad`, `SceneView`, `LoadingView` and `SceneManager`, with the `TransitionEffect` interface. `ProcessMode`, `AppConfig`, `FrameClock`, `FrameQueue`, `JobSystem` with `TaskHandle`, `InplaceFunction`, `FunctionRef` and `SerialQueue`, `TimerScheduler` and `MotionReduction`. The tweens: `Tween`, `PropertyTween`, `Timeline`, `TweenManager`, `TweenTrack`, `PropertyTrack`, `TweenProperty`, `TweenValue` and `TweenMotion`. `Signal` with `Connection`, `ScopedConnection` and `ConnectionScope`, `Lifetime` with `LifetimeSource`, and `EventBus` with `LifecycleEvent`. The containers `ObjectPool`, `RingBuffer` and `FloatBuffer`. `Log`, `Json` with `JsonValidator`, `JsonNumber` and `JsonBytes`, `MessagePack`, `Utf8` and `Version`. |
 | `ai` | `StateMachine`, `BehaviorTree` with its `Blackboard`, `UtilitySelector` with `ResponseCurve`, and `InfluenceMap`, which Lua sees as `haylen.ai`. |
 | `plugins` | The `Plugin` interface, `PluginRegistry`, every built-in plugin and the `LiveObjects` that the 2D plugins keep their live objects in. |
 | `math` | `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane`, `Transform3D`, `DualQuat`, the 3D shapes `Ray3D`, `Segment3D`, `Box`, `Sphere`, `Obb`, `Capsule`, `Triangle` and `Frustum` with `Geometry3D` and `RayHit3D`, `Rect`, `Insets`, `Color` with `ColorSpace` and `Photometry`, `Transform2D`, `FloatRange`, `Random`, `Noise2D`, `Noise3D`, `Easing` with `EasingCurve`, `Geometry2D` with `Circle`, `Segment2D`, `Polygon`, `Ray2D`, `Raycast` and `RayHit2D`, `MarchingSquares`, `Spline2D`, the 3D curves `Spline3D`, `CurvePath3D` with `CurveFrame`, `NurbsSurface` and `NurbsVolume`, `Spring`, `ShuffleBag`, `WeightedChoice`, `PoissonDisk2D`, `PoissonDisk3D`, the filters `LowPassFilter`, `MovingAverage`, `MedianFilter`, `HampelFilter` and `KalmanFilter`, and the scalar helpers of `Math`. |
@@ -588,6 +588,22 @@ void buildLevel(haylen::core::Engine& engine, std::vector<float>& heights, std::
 ```
 
 An exception never escapes a task. The job system hands it to the frame thread, where it becomes an engine error, and the task ends as failed.
+
+A `core::SerialQueue` runs work on one pool one at a time, in the order it was posted, from any thread, so operations on the same files never overlap and reach the disk in order. Each work it posts is a task that runs after the one posted before it. A work that fails does not stop the ones after it, and its failure reaches the frame thread as an engine error. Its `drain` returns once everything posted finished, running on the calling thread the work that no worker started, and hands back a failure that the frame thread did not report yet. The storage plugin runs the asynchronous calls of `haylen.storage` on a serial queue of the I/O pool and drains it when it stops, so a save started just before the app quits still reaches the disk.
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/SerialQueue.hpp"
+#include "haylen/storage/UserStorage.hpp"
+
+void saveTwice(haylen::core::Engine& engine, haylen::core::SerialQueue& saves) {
+    haylen::storage::UserStorage& storage = engine.getStorage();
+    saves.post([&storage] { storage.writeText("progress.txt", "Level 1"); });
+
+    // The second write starts once the first one finished, so the file ends with it.
+    saves.post([&storage] { storage.writeText("progress.txt", "Level 2"); });
+}
+```
 
 While a trace records, a job runs with the `TraceRecorder` of the trace as the recorder of its thread, and so does the frame thread. A `debug::TraceSpan` records into the recorder of its thread for as long as it lives, named by what it does and to what, such as `decode sprites/hero.png`, and records nothing on a thread without one. The package names each whole read with a span, and the asset manager names the decode and the creation of each asset. So the [traces](../lua-api/debug.md#traces) show each load by its file and its steps.
 

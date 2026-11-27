@@ -1,23 +1,16 @@
 #pragma once
 
-#include <condition_variable>
-#include <deque>
-#include <exception>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <string_view>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/SerialQueue.hpp"
 #include "haylen/plugins/Plugin.hpp"
 #include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/ResumeState.hpp"
 #include "haylen/storage/SaveSlots.hpp"
-
-namespace haylen::core {
-class JobSystem;
-}
 
 namespace haylen::plugins {
 
@@ -48,18 +41,6 @@ class StoragePlugin final : public Plugin {
     void applyEnginePreferences(core::Engine& engine);
 
   private:
-    // The operations waiting for the I/O pool, shared with the pool jobs that run them. The flag `running` marks the thread that runs them now, and `scheduled` a pool job that will.
-    struct Operations {
-        std::mutex mutex;
-        std::condition_variable idle;
-        std::deque<std::function<void()>> waiting;
-        bool scheduled = false;
-        bool running = false;
-    };
-
-    // Runs the waiting operations one at a time, after the thread that runs them already, if any, finished. An operation that throws does not stop the others, and the first failure is returned once the queue is idle.
-    [[nodiscard]] static std::exception_ptr runOperations(Operations& queue);
-
     // Writes pending preferences from shutdown paths, where a failure must not escape.
     static void saveQuietly(storage::Preferences& target) noexcept;
 
@@ -75,8 +56,8 @@ class StoragePlugin final : public Plugin {
     // Returns the value of the bus in the group stored under the key, or null when it is absent, and rejects a value of another JSON type.
     [[nodiscard]] static core::Json getStoredBusPreference(const core::Json& group, const std::string& key, const std::string& bus, core::Json::value_t type);
 
-    std::shared_ptr<Operations> operations = std::make_shared<Operations>();
-    core::JobSystem* jobs = nullptr;
+    // The operations on the I/O pool, from the start of the plugin to its stop.
+    std::unique_ptr<core::SerialQueue> operations;
 
     // Whether the storage of the app takes files, which the storage of a screen that belongs to no app and of a page that another tab holds refuse, so the plugin neither loads nor saves.
     bool available = false;
