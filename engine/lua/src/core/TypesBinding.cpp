@@ -16,13 +16,15 @@
 namespace haylen::lua::core {
 
 void TypesBinding::pushProperty(lua_State* L, const haylen::core::TypeDescriptor::Property& property) {
-    lua_createtable(L, 0, 10);
+    lua_createtable(L, 0, 11);
     lua::Stack::push(L, property.getName());
     lua_setfield(L, -2, "name");
     lua::Stack::push(L, property.isEnum() ? std::string_view("enum") : haylen::core::Variant::kindName(property.getKind()));
     lua_setfield(L, -2, "kind");
     lua::Stack::push(L, property.isReadOnly());
     lua_setfield(L, -2, "readOnly");
+    lua::Stack::push(L, property.isNullable());
+    lua_setfield(L, -2, "nullable");
 
     const haylen::core::TypeDescriptor::Flags& flags = property.getFlags();
     lua::Stack::push(L, flags.serialize);

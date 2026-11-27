@@ -62,9 +62,10 @@ class TypeDescriptor final {
         using EnumName = std::string_view (*)(std::int64_t value);
         using EnumValue = std::optional<std::int64_t> (*)(std::string_view name);
 
-        // How a property reads and writes its value on an object of the type that declares it. A property without a writer is read-only, and an integer property with enum functions holds an enum.
+        // How a property reads and writes its value on an object of the type that declares it. A property without a writer is read-only, an integer property with enum functions holds an enum, and a nullable property also holds null.
         struct Access {
             Variant::Kind kind = Variant::Kind::Null;
+            bool nullable = false;
             const std::type_info* objectType = nullptr;
             Reader reader = nullptr;
             Writer writer = nullptr;
@@ -100,6 +101,9 @@ class TypeDescriptor final {
         [[nodiscard]] bool isEnum() const noexcept {
             return access.enumName != nullptr;
         }
+        [[nodiscard]] bool isNullable() const noexcept {
+            return access.nullable;
+        }
 
         // Returns the type that declares the property, which may be a base of the type it was found through.
         [[nodiscard]] const TypeDescriptor& getOwner() const noexcept {
@@ -110,7 +114,7 @@ class TypeDescriptor final {
         [[nodiscard]] std::string_view getEnumName(std::int64_t value) const;
         [[nodiscard]] std::optional<std::int64_t> findEnumValue(std::string_view value) const;
 
-        // Reads and writes the property of an object of its owner type. A write takes a value of the kind of the property, the name of a value of an enum and a number for an integer when the number has no fraction. Both throw `std::invalid_argument` for a value it cannot take, and a write throws `std::logic_error` for a read-only property.
+        // Reads and writes the property of an object of its owner type. A write takes a value of the kind of the property, null for a nullable property, the name of a value of an enum and a number for an integer when the number has no fraction. Both throw `std::invalid_argument` for a value it cannot take, and a write throws `std::logic_error` for a read-only property.
         [[nodiscard]] Variant read(const void* object) const;
         void write(void* object, const Variant& value) const;
 

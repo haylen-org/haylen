@@ -69,6 +69,11 @@ class TypeRegistryTest : public ::testing::Test {
         std::int64_t count = 3;
     };
 
+    struct Area {
+        float width = 2.0F;
+        float height = 1.0F;
+    };
+
     class Marker final : public Counter, public Label {
       public:
         [[nodiscard]] float getZoom() const noexcept {
@@ -97,7 +102,9 @@ class TypeRegistryTest : public ::testing::Test {
         static void describe(TypeBuilder<Marker>& type);
 
         math::Vec2 position{1.0F, 2.0F};
-        Marker* target = nullptr;
+        const Marker* target = nullptr;
+        std::optional<float> limit;
+        Area area;
 
       private:
         float zoom = 1.0F;
@@ -174,6 +181,8 @@ void TypeRegistryTest::Marker::describe(TypeBuilder<Marker>& type) {
         .field<&Marker::position>("position", {.flags = {.serialize = true, .animate = true}, .unit = "meters"})
         .field<&Marker::count>("count")
         .field<&Marker::target>("target")
+    .field<&Marker::limit>("limit")
+    .nested<&Marker::area, &Area::width>("width")
         .property<&Marker::getZoom, &Marker::setZoom>("zoom", {.flags = {.animate = true, .inspect = true}, .range = TypeDescriptor::Range{.min = 0.5, .max = 4.0, .step = 0.5}})
         .property<&Marker::getMode, &Marker::setMode>("mode")
         .property<&Marker::isAlive>("alive")
@@ -189,7 +198,7 @@ TEST_F(TypeRegistryTest, DescribesFieldsPropertiesAndMethods) {
     EXPECT_TRUE(type.getEventName().empty());
     ASSERT_NE(type.getBase(), nullptr);
     EXPECT_EQ(type.getBase()->getName(), "TestLabel");
-    EXPECT_EQ(type.getProperties().size(), 6U);
+    EXPECT_EQ(type.getProperties().size(), 8U);
     EXPECT_EQ(type.getMethods().size(), 2U);
 
     EXPECT_EQ(property("position").getKind(), Variant::Kind::Vec2);
@@ -199,6 +208,9 @@ TEST_F(TypeRegistryTest, DescribesFieldsPropertiesAndMethods) {
     EXPECT_EQ(property("target").getKind(), Variant::Kind::Object);
     EXPECT_EQ(property("target").getObjectType(), &typeid(Marker));
     EXPECT_EQ(property("zoom").getKind(), Variant::Kind::Number);
+    EXPECT_EQ(property("limit").getKind(), Variant::Kind::Number);
+    EXPECT_TRUE(property("limit").isNullable());
+    EXPECT_FALSE(property("zoom").isNullable());
     EXPECT_EQ(property("zoom").getRange(), (TypeDescriptor::Range{.min = 0.5, .max = 4.0, .step = 0.5}));
     EXPECT_TRUE(property("mode").isEnum());
     EXPECT_EQ(property("mode").getEnumName(1), "running");
@@ -227,7 +239,17 @@ TEST_F(TypeRegistryTest, ReadsAndWritesThroughTheDescriptor) {
     Marker other;
     type.write(&object, property("target"), Variant::of(&other));
     EXPECT_EQ(object.target, &other);
-    EXPECT_EQ(type.read(&object, property("target")).to<Marker*>(), &other);
+    EXPECT_EQ(type.read(&object, property("target")).to<const Marker*>(), &other);
+
+    EXPECT_TRUE(type.read(&object, property("limit")).isNil());
+    type.write(&object, property("limit"), Variant::fromNumber(5.0));
+    EXPECT_EQ(object.limit, 5.0F);
+    type.write(&object, property("limit"), Variant());
+    EXPECT_FALSE(object.limit.has_value());
+
+    type.write(&object, property("width"), Variant::fromNumber(6.0));
+    EXPECT_EQ(object.area.width, 6.0F);
+    EXPECT_EQ(type.read(&object, property("width")), Variant::fromNumber(6.0));
 
     const TypeDescriptor::Method* scaled = type.findMethod("scaled");
     ASSERT_NE(scaled, nullptr);
@@ -284,6 +306,7 @@ TEST_F(TypeRegistryTest, RefusesTypesThatCannotRegister) {
 TEST_F(TypeRegistryTest, RefusesValuesAndObjectsThatAPropertyCannotTake) {
     Marker object;
     const TypeDescriptor& type = marker();
+    EXPECT_EQ(messageOf([&] { type.write(&object, property("zoom"), Variant()); }), "The property \"zoom\" of \"TestMarker\" takes a value of the kind \"number\", not \"null\".");
     EXPECT_EQ(messageOf([&] { type.write(&object, property("zoom"), Variant::fromString("wide")); }), "The property \"zoom\" of \"TestMarker\" takes a value of the kind \"number\", not \"string\".");
     EXPECT_EQ(messageOf([&] { type.write(&object, property("count"), Variant::fromNumber(1.5)); }), "The property \"count\" of \"TestMarker\" takes a whole number.");
     EXPECT_EQ(messageOf([&] { type.write(&object, property("mode"), Variant::fromString("flying")); }), "The property \"mode\" of \"TestMarker\" has no value named \"flying\".");

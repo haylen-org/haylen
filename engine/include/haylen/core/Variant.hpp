@@ -37,10 +37,10 @@ class Variant final {
         Object,
     };
 
-    // A reference to an object of a C++ type, which the registry describes when the type is registered.
+    // A reference to an object of a C++ type that a value reads but never changes, such as the scene of an event. A null pointer refers to no object.
     struct Object {
         const std::type_info* type = nullptr;
-        void* pointer = nullptr;
+        const void* pointer = nullptr;
 
         [[nodiscard]] bool operator==(const Object&) const noexcept = default;
     };
@@ -91,10 +91,12 @@ class Variant final {
     [[nodiscard]] math::Color getColor() const;
     [[nodiscard]] Object getObject() const;
 
-    // Returns the kind that holds values of the C++ type, or nothing for a type that no kind holds. Every arithmetic type is a number or an integer, an enum with names is an integer and a pointer is an object.
+    // Returns the kind that holds values of the C++ type, or nothing for a type that no kind holds. Every arithmetic type is a number or an integer, an enum with names is an integer, a pointer to a class is an object, and an optional value is the kind of its value, which an empty optional reads as null.
     template <typename Value> [[nodiscard]] static constexpr std::optional<Kind> kindOf() noexcept {
         using Plain = std::remove_cvref_t<Value>;
-        if constexpr (std::is_same_v<Plain, bool>) {
+        if constexpr (isOptional<Plain>()) {
+            return kindOf<typename Plain::value_type>();
+        } else if constexpr (std::is_same_v<Plain, bool>) {
             return Kind::Bool;
         } else if constexpr (std::is_floating_point_v<Plain>) {
             return Kind::Number;
@@ -114,7 +116,7 @@ class Variant final {
             return Kind::Quat;
         } else if constexpr (std::is_same_v<Plain, math::Color>) {
             return Kind::Color;
-        } else if constexpr (std::is_pointer_v<Plain> && !std::is_const_v<std::remove_pointer_t<Plain>> && std::is_class_v<std::remove_pointer_t<Plain>>) {
+        } else if constexpr (std::is_pointer_v<Plain> && std::is_class_v<std::remove_pointer_t<Plain>>) {
             return Kind::Object;
         } else {
             return std::nullopt;
@@ -125,7 +127,9 @@ class Variant final {
     template <typename Value> [[nodiscard]] static Variant of(const Value& value) {
         using Plain = std::remove_cvref_t<Value>;
         static_assert(kindOf<Plain>().has_value(), "No kind of value holds this type.");
-        if constexpr (std::is_same_v<Plain, bool>) {
+        if constexpr (isOptional<Plain>()) {
+            return value.has_value() ? of(*value) : Variant();
+        } else if constexpr (std::is_same_v<Plain, bool>) {
             return fromBool(value);
         } else if constexpr (std::is_floating_point_v<Plain>) {
             return fromNumber(static_cast<double>(value));
@@ -146,15 +150,17 @@ class Variant final {
         } else if constexpr (std::is_same_v<Plain, math::Color>) {
             return fromColor(value);
         } else {
-            return fromObject(Object{.type = &typeid(std::remove_pointer_t<Plain>), .pointer = value});
+            return fromObject(Object{.type = &typeid(std::remove_cv_t<std::remove_pointer_t<Plain>>), .pointer = value});
         }
     }
 
-    // Reads the value as a C++ value of a type that `kindOf` knows. Throws `std::invalid_argument` for a value of another kind, an integer out of the range of the type and an object of another type.
+    // Reads the value as a C++ value of a type that `kindOf` knows, where an object reads as a pointer to a constant object and null reads as an empty optional. Throws `std::invalid_argument` for a value of another kind, an integer out of the range of the type and an object of another type.
     template <typename Value> [[nodiscard]] Value to() const {
         using Plain = std::remove_cvref_t<Value>;
         static_assert(kindOf<Plain>().has_value() && !std::is_same_v<Plain, std::string_view>, "No kind of value holds this type.");
-        if constexpr (std::is_same_v<Plain, bool>) {
+        if constexpr (isOptional<Plain>()) {
+            return isNil() ? Plain() : Plain(to<typename Plain::value_type>());
+        } else if constexpr (std::is_same_v<Plain, bool>) {
             return getBool();
         } else if constexpr (std::is_floating_point_v<Plain>) {
             return static_cast<Plain>(getNumber());
@@ -175,9 +181,19 @@ class Variant final {
         } else if constexpr (std::is_same_v<Plain, math::Color>) {
             return getColor();
         } else {
+            static_assert(std::is_const_v<std::remove_pointer_t<Plain>>, "A value reads an object as a pointer to a constant object.");
             const Object object = getObject();
-            requireObjectType(object, typeid(std::remove_pointer_t<Plain>));
+            requireObjectType(object, typeid(std::remove_cv_t<std::remove_pointer_t<Plain>>));
             return static_cast<Plain>(object.pointer);
+        }
+    }
+
+    // Whether the C++ type is a `std::optional`, whose empty value a variant holds as null.
+    template <typename Value> [[nodiscard]] static constexpr bool isOptional() noexcept {
+        if constexpr (requires { typename Value::value_type; }) {
+            return std::is_same_v<Value, std::optional<typename Value::value_type>>;
+        } else {
+            return false;
         }
     }
 

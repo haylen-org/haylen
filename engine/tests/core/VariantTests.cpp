@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -27,8 +28,13 @@ TEST(VariantTest, HoldsOneValueOfEachKind) {
     math::Vec3 target;
     const Variant object = Variant::of(&target);
     EXPECT_EQ(object.getKind(), Variant::Kind::Object);
-    EXPECT_EQ(object.to<math::Vec3*>(), &target);
-    EXPECT_THROW((void)object.to<math::Vec4*>(), std::invalid_argument);
+    EXPECT_EQ(object.to<const math::Vec3*>(), &target);
+    EXPECT_THROW((void)object.to<const math::Vec4*>(), std::invalid_argument);
+
+    EXPECT_TRUE(Variant::of(std::optional<float>()).isNil());
+    EXPECT_EQ(Variant::of(std::optional<float>(2.0F)).getNumber(), 2.0);
+    EXPECT_EQ(Variant().to<std::optional<float>>(), std::nullopt);
+    EXPECT_EQ(Variant::fromNumber(3.0).to<std::optional<float>>(), 3.0F);
 }
 
 // Scripts and files do not tell an integer from a number, so each reads the other where no value is lost.

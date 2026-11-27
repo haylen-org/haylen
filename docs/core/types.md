@@ -12,7 +12,7 @@ The engine owns one `core::TypeRegistry`, which `Engine::getTypes()` returns. It
 - Its properties, each with the kind of its value, a getter and an optional setter, and its marks.
 - Its methods, which the console calls.
 
-A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color` and `object`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a reference to an object of a registered C++ type, valid while the call that hands it out runs.
+A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color` and `object`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a C++ type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it.
 
 ## Registering a type
 
@@ -55,7 +55,7 @@ void SpinnerPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
-A type that derives from a registered type names it with `base<Base>()` and takes its properties and methods. A handle whose object may go away, such as a physics body, names the const member function that tells whether it is still usable with `validity<&Body::isValid>()`, and nothing reads such an object once it is not.
+A field of a field, such as one value of the settings that an event carries, registers with `nested<&Event::settings, &Settings::textScale>("textScale")`. A type that derives from a registered type names it with `base<Base>()` and takes its properties and methods. A handle whose object may go away, such as a physics body, names the const member function that tells whether it is still usable with `validity<&Body::isValid>()`, and nothing reads such an object once it is not.
 
 The registry refuses a name that does not start with an uppercase letter or holds anything but letters and digits, a name or a C++ type that is registered already, a base that is not registered yet and a property or method that the type or its bases declare twice.
 

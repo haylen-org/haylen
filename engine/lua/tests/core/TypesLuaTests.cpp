@@ -66,7 +66,7 @@ TEST_F(TypesLuaTest, ListsTheRegisteredTypes) {
 }
 
 TEST_F(TypesLuaTest, DescribesATypeWithItsPropertiesAndMethods) {
-    EXPECT_EQ(fixture.lua("local probe = types.describe('TestProbe') local radius = probe.properties[1] return table.concat({probe.name, probe.category, radius.name, radius.kind, tostring(radius.animate), tostring(radius.inspect), tostring(radius.serialize), tostring(radius.readOnly), radius.range.min .. '-' .. radius.range.max, radius.unit, probe.methods[1].name .. '/' .. probe.methods[1].arity}, ' ')"), "TestProbe object radius number true true false false 0.0-10.0 meters reset/0");
+    EXPECT_EQ(fixture.lua("local probe = types.describe('TestProbe') local radius = probe.properties[1] return table.concat({probe.name, probe.category, radius.name, radius.kind, tostring(radius.animate), tostring(radius.inspect), tostring(radius.serialize), tostring(radius.readOnly), tostring(radius.nullable), radius.range.min .. '-' .. radius.range.max, radius.unit, probe.methods[1].name .. '/' .. probe.methods[1].arity}, ' ')"), "TestProbe object radius number true true false false false 0.0-10.0 meters reset/0");
     EXPECT_EQ(fixture.lua("local beacon = types.describe('TestBeacon') return beacon.base .. ' ' .. #beacon.properties .. ' ' .. beacon.properties[1].kind .. ' ' .. #beacon.methods"), "TestProbe 1 vec2 0");
     EXPECT_EQ(fixture.lua("local pinged = types.describe('TestPinged') return pinged.category .. ' ' .. pinged.eventName .. ' ' .. tostring(pinged.base)"), "event testPinged nil");
     EXPECT_EQ(fixture.lua("return tostring(types.describe('Missing'))"), "nil");

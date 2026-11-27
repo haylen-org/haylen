@@ -48,17 +48,31 @@ template <typename T> class TypeBuilder final {
         return *this;
     }
 
-    // Declares a public data member as a property. A constant member or a `std::string_view` is read-only.
+    // Declares a public data member as a property. A constant member, a `std::string_view` and a pointer to an object that is not constant are read-only, as optional ones are.
     template <auto Member> TypeBuilder& field(std::string propertyName, TypeDescriptor::PropertyOptions options = {}) {
         using Field = typename FunctionTraits<decltype(Member)>::Field;
         using Plain = std::remove_cv_t<Field>;
-        constexpr bool kWritable = !std::is_const_v<Field> && !std::is_same_v<Plain, std::string_view>;
+        constexpr bool kWritable = !std::is_const_v<Field> && !isReadOnlyValue<Plain>();
         TypeDescriptor::Property::Writer writer = nullptr;
         if constexpr (kWritable) {
             writer = &writeField<Member>;
         }
 
         definition.properties.emplace_back(std::move(propertyName), accessOf<Plain>(&readField<Member>, writer), std::move(options));
+        return *this;
+    }
+
+    // Declares a public data member of a public data member as a property, such as a field of the settings that an event carries.
+    template <auto Outer, auto Inner> TypeBuilder& nested(std::string propertyName, TypeDescriptor::PropertyOptions options = {}) {
+        using Field = typename FunctionTraits<decltype(Inner)>::Field;
+        using Plain = std::remove_cv_t<Field>;
+        constexpr bool kWritable = !std::is_const_v<Field> && !std::is_const_v<typename FunctionTraits<decltype(Outer)>::Field> && !isReadOnlyValue<Plain>();
+        TypeDescriptor::Property::Writer writer = nullptr;
+        if constexpr (kWritable) {
+            writer = &writeNested<Outer, Inner>;
+        }
+
+        definition.properties.emplace_back(std::move(propertyName), accessOf<Plain>(&readNested<Outer, Inner>, writer), std::move(options));
         return *this;
     }
 
@@ -70,6 +84,7 @@ template <typename T> class TypeBuilder final {
 
     // Declares a property through a const getter and a setter that takes one value.
     template <auto Getter, auto Setter> TypeBuilder& property(std::string propertyName, TypeDescriptor::PropertyOptions options = {}) {
+        static_assert(!isMutableObject<GetterValue<Getter>>(), "A property that writes an object takes a pointer to a constant object.");
         static_assert(std::is_same_v<GetterValue<Getter>, Stored<SetterValue<Setter>>>, "The getter and the setter of a property take the same type.");
         definition.properties.emplace_back(std::move(propertyName), accessOf<GetterValue<Getter>>(&readGetter<Getter>, &writeSetter<Setter>), std::move(options));
         return *this;
@@ -95,20 +110,36 @@ template <typename T> class TypeBuilder final {
     // A `std::string_view` argument reads from the string that the variant holds.
     template <typename Argument> using Stored = std::conditional_t<std::is_same_v<std::remove_cvref_t<Argument>, std::string_view>, std::string, std::remove_cvref_t<Argument>>;
 
+    // An optional value describes the value it holds, and a pointer describes the type it points to.
     template <typename Value> [[nodiscard]] static TypeDescriptor::Property::Access accessOf(TypeDescriptor::Property::Reader reader, TypeDescriptor::Property::Writer writer) {
-        constexpr std::optional<Variant::Kind> kKind = Variant::kindOf<Value>();
+        constexpr bool kOptional = Variant::isOptional<Value>();
+        using Held = typename std::conditional_t<kOptional, Value, std::optional<Value>>::value_type;
+        constexpr std::optional<Variant::Kind> kKind = Variant::kindOf<Held>();
         static_assert(kKind.has_value(), "A property holds a value that a variant holds.");
-        TypeDescriptor::Property::Access access{.kind = *kKind, .reader = reader, .writer = writer};
+        TypeDescriptor::Property::Access access{.kind = *kKind, .nullable = kOptional, .reader = reader, .writer = writer};
         if constexpr (*kKind == Variant::Kind::Object) {
-            access.objectType = &typeid(std::remove_pointer_t<Value>);
+            access.objectType = &typeid(std::remove_cv_t<std::remove_pointer_t<Held>>);
         }
 
-        if constexpr (std::is_enum_v<Value>) {
-            access.enumName = &enumNameOf<Value>;
-            access.enumValue = &enumValueOf<Value>;
+        if constexpr (std::is_enum_v<Held>) {
+            access.enumName = &enumNameOf<Held>;
+            access.enumValue = &enumValueOf<Held>;
         }
 
         return access;
+    }
+
+    template <typename Value> [[nodiscard]] static constexpr bool isMutableObject() noexcept {
+        return std::is_pointer_v<Value> && !std::is_const_v<std::remove_pointer_t<Value>>;
+    }
+
+    // A variant cannot write a view of a text, which points into storage that it does not own, or a pointer to an object that it may change.
+    template <typename Value> [[nodiscard]] static constexpr bool isReadOnlyValue() noexcept {
+        if constexpr (Variant::isOptional<Value>()) {
+            return isReadOnlyValue<typename Value::value_type>();
+        } else {
+            return std::is_same_v<Value, std::string_view> || isMutableObject<Value>();
+        }
     }
 
     template <typename Base> [[nodiscard]] static void* upcastTo(void* object) noexcept {
@@ -128,6 +159,14 @@ template <typename T> class TypeBuilder final {
     template <auto Member> static void writeField(void* object, const Variant& value) {
         using Field = std::remove_cv_t<typename FunctionTraits<decltype(Member)>::Field>;
         static_cast<T*>(object)->*Member = value.to<Field>();
+    }
+
+    template <auto Outer, auto Inner> [[nodiscard]] static Variant readNested(const void* object) {
+        return Variant::of((static_cast<const T*>(object)->*Outer).*Inner);
+    }
+    template <auto Outer, auto Inner> static void writeNested(void* object, const Variant& value) {
+        using Field = std::remove_cv_t<typename FunctionTraits<decltype(Inner)>::Field>;
+        (static_cast<T*>(object)->*Outer).*Inner = value.to<Field>();
     }
 
     template <auto Getter> [[nodiscard]] static Variant readGetter(const void* object) {

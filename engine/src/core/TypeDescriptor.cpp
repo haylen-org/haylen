@@ -40,6 +40,10 @@ void TypeDescriptor::Property::write(void* object, const Variant& value) const {
 // Scripts and files do not always tell an integer from a number, and they name the values of enums, so a write takes those forms too.
 Variant TypeDescriptor::Property::convert(const Variant& value) const {
     const Variant::Kind given = value.getKind();
+    if (access.nullable && given == Variant::Kind::Null) {
+        return value;
+    }
+
     if (isEnum() && given == Variant::Kind::String) {
         const std::optional<std::int64_t> found = findEnumValue(value.getString());
         if (!found) {
