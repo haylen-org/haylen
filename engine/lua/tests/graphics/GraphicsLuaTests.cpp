@@ -10,6 +10,7 @@
 #include "gpu/NullDevice.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::lua::graphics {
 
@@ -153,7 +154,7 @@ TEST(GraphicsLuaTest, CreatesTexturesFromTheBytesOfImageFiles) {
 
 // WebP images of the package load as textures and images like any other image, by their extension.
 TEST(GraphicsLuaTest, LoadsWebpImagesLikeAnyImage) {
-    const std::string webp = test::TestFiles::toText(test::TestFiles::read(std::filesystem::path(HAYLEN_TEST_IMAGES) / "checker-lossless.webp"));
+    const std::string webp = test::TestFiles::toText(test::TestFiles::read(test::TestPaths::getData() / "images" / "checker-lossless.webp"));
     test::LuaFixture fixture({{"content/images/hero.webp", webp}});
     fixture.runLua("assets = require('haylen.assets') graphics = require('haylen.graphics')");
     EXPECT_EQ(fixture.lua("local texture = assets.texture('images/hero.webp') return texture.width .. 'x' .. texture.height"), "16x16");

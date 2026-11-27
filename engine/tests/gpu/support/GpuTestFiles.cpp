@@ -1,13 +1,15 @@
 #include "gpu/support/GpuTestFiles.hpp"
 
+#include "support/TestPaths.hpp"
+
 namespace haylen::test {
 
 std::filesystem::path GpuTestFiles::getReferencesDirectory() {
-    return HAYLEN_GPU_REFERENCES_DIR;
+    return TestPaths::getData() / "gpu";
 }
 
 std::filesystem::path GpuTestFiles::getOutputDirectory() {
-    return HAYLEN_GPU_TEST_OUTPUT;
+    return TestPaths::getGpuTestOutput();
 }
 
 } // namespace haylen::test

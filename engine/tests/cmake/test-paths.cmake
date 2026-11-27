@@ -1,0 +1,13 @@
+# Writes the paths that a test program reads when it starts, pairs of a key and a path, into `<program>-paths.json` next to the program, which `test::TestPaths` reads. No compile definition carries a path of the tree, since a cache of compiled objects that several trees share hashes a compile without the folder of its tree and would hand one tree an object that names the files of another.
+function(haylen_write_test_paths target)
+  set(document "{")
+  set(separator "")
+  set(pairs ${ARGN})
+  while(pairs)
+    list(POP_FRONT pairs key value)
+    string(APPEND document "${separator}\n  \"${key}\": \"${value}\"")
+    set(separator ",")
+  endwhile()
+  string(APPEND document "\n}\n")
+  file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_BASE_NAME:${target}>-paths.json" CONTENT "${document}")
+endfunction()

@@ -18,6 +18,7 @@
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 #include "support/ZipArchives.hpp"
 
 namespace haylen::core {
@@ -42,7 +43,7 @@ class AppIdentifierTest : public ::testing::Test {
 
 // The tooling tests the same cases of `engine/tests/data/app-identifiers.json`, so an app has one identifier in the tooling and in every player.
 TEST_F(AppIdentifierTest, ComposesTheIdentifiersThatTheToolingComposes) {
-    const Json cases = Json::parse(test::TestFiles::readText(HAYLEN_TEST_APP_IDENTIFIERS));
+    const Json cases = Json::parse(test::TestFiles::readText(test::TestPaths::getData() / "app-identifiers.json"));
     ASSERT_FALSE(cases.empty());
     for (const Json& entry : cases) {
         const std::string location = entry.at("location").get<std::string>();

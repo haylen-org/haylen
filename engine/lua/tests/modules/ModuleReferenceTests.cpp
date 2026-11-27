@@ -14,6 +14,7 @@
 
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::lua {
 
@@ -33,7 +34,7 @@ class ModuleReferenceTest : public ::testing::Test {
 
     static std::map<std::string, Page> readPages() {
         std::map<std::string, Page> pages;
-        for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::path(HAYLEN_DOCS_DIR) / "lua-api")) {
+        for (const auto& entry : std::filesystem::directory_iterator(test::TestPaths::getDocs() / "lua-api")) {
             if (entry.path().extension() != ".md" || entry.path().filename() == "README.md") {
                 continue;
             }

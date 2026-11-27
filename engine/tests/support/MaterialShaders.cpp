@@ -6,6 +6,7 @@
 
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::test {
 
@@ -14,10 +15,10 @@ std::vector<std::uint8_t> MaterialShaders::compile(const std::string& name, cons
     const TemporaryDirectory app;
     app.write("haylen.json", R"({"name": "Shaders", "identifier": "com.haylen.shaders", "version": "1.0.0"})");
     app.write("content/shaders/" + name + ".glsl", source);
-    const Poco::Process::Env env{{"HAYLEN_SHADER_COMPILER", HAYLEN_SHADER_COMPILER}};
+    const Poco::Process::Env env{{"HAYLEN_SHADER_COMPILER", TestPaths::getShaderCompiler().string()}};
 
-    const std::vector<std::string> arguments{"run", "--project", HAYLEN_TOOLING_ROOT, "--frozen", "haylen", "app", "shaders", app.getPath().string()};
-    if (Poco::Process::launch(HAYLEN_UV, arguments, "", nullptr, nullptr, nullptr, env).wait() != 0) {
+    const std::vector<std::string> arguments{"run", "--project", TestPaths::getToolingRoot().string(), "--frozen", "haylen", "app", "shaders", app.getPath().string()};
+    if (Poco::Process::launch(TestPaths::getUv().string(), arguments, "", nullptr, nullptr, nullptr, env).wait() != 0) {
         throw std::runtime_error("The command \"haylen app shaders\" failed.");
     }
 

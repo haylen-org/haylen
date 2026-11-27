@@ -102,15 +102,21 @@ elseif(ANDROID)
     COMMAND "${CMAKE_STRIP}" --strip-debug "$<TARGET_FILE:haylen-gpu-tests>" -o "${CMAKE_BINARY_DIR}/bin/stripped/libhaylen-gpu-tests.so"
     VERBATIM
   )
-else()
-  # The simulators of iOS and tvOS run the tests as a plain executable that `simctl spawn` starts, never as an app bundle.
-  set_target_properties(haylen-gpu-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>" MACOSX_BUNDLE OFF)
-  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/GpuTestFiles.cpp")
+elseif(EMSCRIPTEN)
+  # The page preloads the reference images into its files and reads the images of the scenes that differ from them, at folders of their own.
+  set_target_properties(haylen-gpu-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/web/GpuTestFiles.cpp")
   target_link_libraries(haylen-gpu-tests PRIVATE GTest::gtest_main)
-  target_compile_definitions(haylen-gpu-tests PRIVATE HAYLEN_GPU_REFERENCES_DIR="${haylen_tests_dir}/data/gpu" HAYLEN_GPU_TEST_OUTPUT="${CMAKE_BINARY_DIR}/gpu-test-output")
+else()
+  # The simulators of iOS and tvOS run the tests as a plain executable that `simctl spawn` starts, never as an app bundle, which finds the reference images and its output folder in the paths file next to it, as the program of a machine does.
+  set_target_properties(haylen-gpu-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>" MACOSX_BUNDLE OFF)
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/GpuTestFiles.cpp" "${haylen_tests_dir}/support/TestPaths.cpp" "${haylen_tests_dir}/support/TestProgram.cpp")
+  target_link_libraries(haylen-gpu-tests PRIVATE GTest::gtest)
+  include("${haylen_tests_dir}/cmake/test-paths.cmake")
+  haylen_write_test_paths(haylen-gpu-tests data "${haylen_tests_dir}/data" gpuTestOutput "${CMAKE_BINARY_DIR}/gpu-test-output")
 endif()
 
-# On the web the tests run in the page of `tests/web/gpu-tests.html`, which names the API through the environment and reads the images of the scenes that differ from their files as the runtime exits, before the files close. They wait for the GPU in turns of the event loop of the browser through the promise integration of WebAssembly, and read the reference images that the page preloads at their paths on this machine.
+# On the web the tests run in the page of `tests/web/gpu-tests.html`, which names the API through the environment and reads the images of the scenes that differ from their files as the runtime exits, before the files close. They wait for the GPU in turns of the event loop of the browser through the promise integration of WebAssembly, and read the reference images that the page preloads into the folder `/gpu` of its files.
 if(EMSCRIPTEN)
   target_link_options(haylen-gpu-tests PRIVATE
     -sJSPI
@@ -118,7 +124,7 @@ if(EMSCRIPTEN)
     -sALLOW_MEMORY_GROWTH=1
     -sSTACK_SIZE=1048576
     "-sEXPORTED_RUNTIME_METHODS=[ENV,FS,addOnExit]"
-    "--preload-file=${haylen_tests_dir}/data/gpu@${haylen_tests_dir}/data/gpu"
+    "--preload-file=${haylen_tests_dir}/data/gpu@/gpu"
   )
   set_property(TARGET haylen-gpu-tests APPEND PROPERTY LINK_DEPENDS "${haylen_tests_dir}/web/gpu-tests.html")
   add_custom_command(TARGET haylen-gpu-tests POST_BUILD

@@ -156,7 +156,7 @@ endforeach()
 add_custom_target(haylen-sdk ALL DEPENDS "${engine_library}" "${runtime_library}" "${lua_library}")
 add_dependencies(haylen-sdk haylen-player)
 
-# The package config receives what the engine target carries for its users, with the ImGui configuration pointing at its installed copy.
+# The package config receives what the engine target carries for its users, and names the ImGui configuration itself by its path in the include folder, whose quotes the list of definitions cannot carry.
 set(HAYLEN_SDK_DEPENDENCIES "")
 if("Threads::Threads" IN_LIST engine_externals)
   set(HAYLEN_SDK_DEPENDENCIES "find_dependency(Threads)")
@@ -224,7 +224,6 @@ install(FILES "${engine_library}" "${runtime_library}" "${lua_library}" DESTINAT
 install(FILES "$<TARGET_OBJECTS:haylen-player>" DESTINATION "${CMAKE_INSTALL_LIBDIR}" RENAME "${HAYLEN_SDK_PLAYER_FILE}" COMPONENT haylen-sdk)
 install(FILES "${sdk}/haylen-config.cmake" "${sdk}/haylen-config-version.cmake" DESTINATION "${HAYLEN_SDK_CONFIG_DIR}" COMPONENT haylen-sdk)
 install(DIRECTORY "${HAYLEN_ENGINE_DIR}/include/" "${HAYLEN_ENGINE_DIR}/lua/include/" "${HAYLEN_GENERATED_INCLUDE_DIR}/" "${nlohmann_json_SOURCE_DIR}/include/" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)
-install(FILES "${HAYLEN_ENGINE_DIR}/src/ui/ImGuiConfig.hpp" "${HAYLEN_ENGINE_DIR}/src/ui/ImGuiAssert.hpp" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/haylen/ui" COMPONENT haylen-sdk)
 install(FILES "${imgui_SOURCE_DIR}/imgui.h" "${imgui_SOURCE_DIR}/imconfig.h" "${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.h" "${lua_include}/lua.h" "${lua_include}/luaconf.h" "${lua_include}/lualib.h" "${lua_include}/lauxlib.h" "${varn_SOURCE_DIR}/include/lua.hpp"
   DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" COMPONENT haylen-sdk)
 # The data views of the bridge are those of Varn, so C++ apps, native libraries and the Objective-C and Swift of apps include the headers of Varn that describe them.

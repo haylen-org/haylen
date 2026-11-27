@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ImGuiAssert.hpp"
+#include "haylen/ui/ImGuiAssert.hpp"
 
 // ImGui reads fonts through the HarfBuzz loader of the engine, so the reader it ships, which trusts the bytes of a font, stays out of the build.
 #define IMGUI_DISABLE_STB_TRUETYPE

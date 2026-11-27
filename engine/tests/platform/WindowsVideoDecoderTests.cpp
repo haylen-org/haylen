@@ -7,6 +7,7 @@
 
 #include "io/FileReader.hpp"
 #include "platform/windows/WindowsVideoDecoder.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::platform {
 
@@ -16,7 +17,7 @@ class WindowsVideoDecoderTest : public ::testing::Test {
     static constexpr int kMaxFrames = 10000;
 
     [[nodiscard]] static std::shared_ptr<io::PackageReader> open(const char* name) {
-        return std::make_shared<io::FileReader>(std::filesystem::path(HAYLEN_TEST_VIDEO) / name, name);
+        return std::make_shared<io::FileReader>(test::TestPaths::getData() / "video" / name, name);
     }
 };
 
@@ -57,7 +58,7 @@ TEST_F(WindowsVideoDecoderTest, DecodesPicturesAndSoundOfAClip) {
 }
 
 TEST_F(WindowsVideoDecoderTest, RefusesFilesThatAreNoVideo) {
-    EXPECT_THROW(WindowsVideoDecoder(std::make_shared<io::FileReader>(std::filesystem::path(HAYLEN_TEST_AUDIO) / "tone.ogg", "tone.ogg"), "tone.ogg"), std::runtime_error);
+    EXPECT_THROW(WindowsVideoDecoder(std::make_shared<io::FileReader>(test::TestPaths::getData() / "audio" / "tone.ogg", "tone.ogg"), "tone.ogg"), std::runtime_error);
 }
 
 } // namespace haylen::platform

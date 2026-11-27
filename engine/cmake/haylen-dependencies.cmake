@@ -530,8 +530,9 @@ add_library(haylen-imgui STATIC
   "${CMAKE_CURRENT_LIST_DIR}/../src/ui/ImGuiAssert.cpp"
 )
 target_include_directories(haylen-imgui SYSTEM PUBLIC "${imgui_SOURCE_DIR}" "${imgui_SOURCE_DIR}/misc/cpp")
-target_include_directories(haylen-imgui PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src")
-target_compile_definitions(haylen-imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_DEFINE_MATH_OPERATORS IMGUI_USE_WCHAR32 "IMGUI_USER_CONFIG=\"${CMAKE_CURRENT_LIST_DIR}/../src/ui/ImGuiConfig.hpp\"")
+# Dear ImGui includes its configuration of the engine by the path inside the public include folder, which the SDK installs at the same path, so no compile definition carries a folder of the tree.
+target_include_directories(haylen-imgui PUBLIC "${CMAKE_CURRENT_LIST_DIR}/../include")
+target_compile_definitions(haylen-imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_DEFINE_MATH_OPERATORS IMGUI_USE_WCHAR32 "IMGUI_USER_CONFIG=\"haylen/ui/ImGuiConfig.hpp\"")
 
 add_library(haylen-miniaudio STATIC "${CMAKE_CURRENT_LIST_DIR}/../src/audio/MiniaudioImpl.c")
 target_include_directories(haylen-miniaudio SYSTEM PUBLIC "${miniaudio_SOURCE_DIR}")

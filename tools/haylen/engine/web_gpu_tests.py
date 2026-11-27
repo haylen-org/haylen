@@ -15,6 +15,8 @@ class WebGpuTests:
     """Builds the GPU tests for the browser in a tree of their own and runs them in a page of a headless browser, whose WebGPU and WebGL2 draw through SwiftShader on a machine without a GPU for them, on every device of the build or on the one that a graphics API names. The run fails when the tests fail or do not finish in time, and when the page stops or throws at any moment, even after the tests finished."""
 
     DRIVER = Repository.ENGINE / "tests" / "web" / "gpu-tests.mjs"
+    # The folder of the files of the page where the tests keep the images of the scenes that differ, which the driver writes into the output folder of the tree.
+    PAGE_OUTPUT = "/gpu-test-output"
     SECONDS = 1200
 
     def __init__(self, context: ToolingContext) -> None:
@@ -32,7 +34,7 @@ class WebGpuTests:
         report.unlink(missing_ok=True)
         with ServedSite(tree.folder / "bin") as site, HeadlessBrowser(self.context, HeadlessBrowser.SOFTWARE_GPU, "the GPU tests of the web") as debugging:
             self.context.terminal.step(f'Running the GPU tests of the web on "{api}"' if api else "Running the GPU tests of the web on every device of the build")
-            page = site.page("?" + urlencode({"api": api or "", "output": output.as_posix()}), "gpu-tests.html")
+            page = site.page("?" + urlencode({"api": api or "", "output": WebGpuTests.PAGE_OUTPUT}), "gpu-tests.html")
             self.context.process.run([Emscripten.node(), WebGpuTests.DRIVER, str(debugging), page, str(WebGpuTests.SECONDS), output, report], stream=True)
         WebGpuTests.check(json.loads(report.read_text(encoding="utf-8")))
         self.context.terminal.success("The GPU tests of the web passed.")

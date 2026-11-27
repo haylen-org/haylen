@@ -17,6 +17,7 @@
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::lua::platform {
 
@@ -91,7 +92,7 @@ TEST_F(NativeLuaTest, CallsValuesStructsTextAndBuffersOfALoadedLibrary) {
     prepare(fixture);
     // clang-format off
     fixture.runLua(std::string(R"(
-        local byPath = native.load([[)") + HAYLEN_NATIVE_TEST_LIBRARY + R"(]])
+        local byPath = native.load([[)") + test::TestPaths::getNativeTestLibrary().generic_string() + R"(]])
         local sum = lib.native_test_point_add(ffi.new('NativeTestPoint', {1, 2}), ffi.new('NativeTestPoint', {x = 10, y = 20}))
         local rect = ffi.new('NativeTestRect', {origin = {5, 5}, width = 10, height = 4})
         lib.native_test_rect_grow(rect, 2)

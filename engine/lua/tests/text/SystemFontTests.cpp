@@ -16,6 +16,7 @@
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::lua::text {
 
@@ -23,7 +24,7 @@ namespace haylen::lua::text {
 class SystemFontTest : public ::testing::Test {
   protected:
     void SetUp() override {
-        fixture.host().addSystemFont(U"日本語", std::string(HAYLEN_TEST_FONTS) + "/mplus-1p-regular.ttf");
+        fixture.host().addSystemFont(U"日本語", (test::TestPaths::getData() / "fonts" / "mplus-1p-regular.ttf").string());
     }
 
     [[nodiscard]] haylen::text::SystemFonts& systemFonts() {
@@ -114,7 +115,7 @@ TEST_F(SystemFontTest, RefusesFacesTheEngineCannotDrawAndReadsThemOnce) {
     const std::vector<std::uint8_t> bitmaps = test::FontCollection::addTable(test::FontCollection::read("mplus-1p-regular.ttf"), 0x43424454U);
     test::TestFiles::write(folder / "bitmaps.ttf", bitmaps);
     fixture.host().addSystemFont(U"한글", folder / "bitmaps.ttf");
-    fixture.host().addSystemFont(U"ก", std::string(HAYLEN_TEST_FONTS) + "/crimson-text-regular.ttf");
+    fixture.host().addSystemFont(U"ก", (test::TestPaths::getData() / "fonts" / "crimson-text-regular.ttf").string());
 
     const std::shared_ptr<haylen::text::FontFamily> family = defaultFamily();
     EXPECT_TRUE(family->layout("한ก", {.size = 32.0F})->waitingForFonts);

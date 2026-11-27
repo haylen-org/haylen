@@ -7,11 +7,12 @@
 #include <string>
 
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::test {
 
 std::vector<std::uint8_t> FontCollection::read(std::string_view name) {
-    return TestFiles::read(std::filesystem::path(HAYLEN_TEST_FONTS) / name);
+    return TestFiles::read(TestPaths::getData() / "fonts" / name);
 }
 
 std::vector<std::uint8_t> FontCollection::build(std::span<const std::vector<std::uint8_t>> fonts) {

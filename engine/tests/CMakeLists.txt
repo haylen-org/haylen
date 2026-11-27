@@ -1,6 +1,7 @@
 set(HAYLEN_TEST_SOURCES
   support/AllocationTrackerTests.cpp
   support/TemporaryDirectoryTests.cpp
+  support/TestPathsTests.cpp
   2d/animation/AnimatedBatchTests.cpp
   2d/animation/AtlasBuilderTests.cpp
   2d/animation/Animation2DTests.cpp
@@ -281,13 +282,15 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/ReleaseFixture.cpp
   support/TemporaryDirectory.cpp
   support/TestFiles.cpp
+  support/TestPaths.cpp
+  support/TestProgram.cpp
   support/UiFixture.cpp
   support/ZipArchives.cpp
 )
 
 # The tests of the platform layer of SDL compile the translation of its events, the controllers, which virtual controllers of SDL stand in for, and the requests of fullscreen, which need no window.
 add_library(haylen-test-support OBJECT ${HAYLEN_TEST_SUPPORT_SOURCES})
-target_link_libraries(haylen-test-support PUBLIC haylen::engine haylen-content-writer haylen::headless haylen::gpu SDL3::SDL3-static haylen-harfbuzz haylen-miniaudio haylen-stb haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static Poco::Net GTest::gtest_main)
+target_link_libraries(haylen-test-support PUBLIC haylen::engine haylen-content-writer haylen::headless haylen::gpu SDL3::SDL3-static haylen-harfbuzz haylen-miniaudio haylen-stb haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static Poco::Net GTest::gtest)
 # The tests reach into the engine's private headers on purpose, to check internals the public API hides.
 target_include_directories(haylen-test-support PUBLIC "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
 haylen_enable_warnings(haylen-test-support)
@@ -309,7 +312,9 @@ if(NOT WIN32)
 endif()
 # The shader tests compile a material with `haylen app shaders`, the way apps compile theirs, running the tooling of the checkout through uv, the font tests read subsets of open fonts in `data/fonts` that keep the characters the tests use, the audio tests read short tones made for them in `data/audio`, in every compressed format the engine decodes, and the video tests read a clip made for them in `data/video`, the glTF tests read the files of `data/gltf`, which `tools/gltf-fixtures.py` writes, and the WebP tests read the images of `data/images`.
 find_program(HAYLEN_UV uv REQUIRED)
-target_compile_definitions(haylen-test-support PUBLIC HAYLEN_UV="${HAYLEN_UV}" HAYLEN_TOOLING_ROOT="${HAYLEN_ENGINE_DIR}/.." HAYLEN_SHADER_COMPILER="${HAYLEN_SHADERC}" HAYLEN_TEST_APP_IDENTIFIERS="${CMAKE_CURRENT_LIST_DIR}/data/app-identifiers.json" HAYLEN_TEST_FONTS="${CMAKE_CURRENT_LIST_DIR}/data/fonts" HAYLEN_TEST_AUDIO="${CMAKE_CURRENT_LIST_DIR}/data/audio" HAYLEN_TEST_VIDEO="${CMAKE_CURRENT_LIST_DIR}/data/video" HAYLEN_TEST_GLTF="${CMAKE_CURRENT_LIST_DIR}/data/gltf" HAYLEN_TEST_IMAGES="${CMAKE_CURRENT_LIST_DIR}/data/images" HAYLEN_DOCS_DIR="${HAYLEN_ENGINE_DIR}/../docs")
+# The checkout is the folder that holds the engine, without a separator at its end, so the paths that start from it join with one separator.
+cmake_path(GET HAYLEN_ENGINE_DIR PARENT_PATH haylen_checkout_dir)
+set(haylen_test_paths uv "${HAYLEN_UV}" toolingRoot "${haylen_checkout_dir}" shaderCompiler "${HAYLEN_SHADERC}" data "${CMAKE_CURRENT_LIST_DIR}/data" docs "${haylen_checkout_dir}/docs")
 # On Windows the tests also run the decoder of Media Foundation, the font fallback of DirectWrite and the reader of the accessibility settings, which need no window, on the clip made for the tests in `data/video`.
 if(WIN32)
   target_sources(haylen-tests PRIVATE platform/WindowsAccessibilityTests.cpp platform/WindowsFontsTests.cpp platform/WindowsSettingsTests.cpp platform/WindowsVideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFonts.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFontText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsSettings.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsVideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsPackageStream.cpp")
@@ -347,7 +352,7 @@ target_include_directories(haylen-native-test PRIVATE "${HAYLEN_ENGINE_DIR}/incl
 target_link_libraries(haylen-native-test PRIVATE nlohmann_json::nlohmann_json Threads::Threads)
 haylen_enable_warnings(haylen-native-test)
 add_dependencies(haylen-tests haylen-native-test)
-target_compile_definitions(haylen-test-support PUBLIC HAYLEN_NATIVE_TEST_LIBRARY="$<TARGET_FILE:haylen-native-test>" HAYLEN_NATIVE_SEARCH_FOLDER="${CMAKE_CURRENT_BINARY_DIR}/native-search")
+list(APPEND haylen_test_paths nativeTestLibrary "$<TARGET_FILE:haylen-native-test>" nativeSearchFolder "${CMAKE_CURRENT_BINARY_DIR}/native-search")
 
 # The desktop player keeps a folder of its own, so the library goes next to it too, where the tests of native libraries in the test project load it by name.
 if(TARGET haylen AND TARGET haylen-headless)
@@ -357,15 +362,21 @@ if(TARGET haylen AND TARGET haylen-headless)
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:haylen-native-test>" "${player_folder}"
     VERBATIM
   )
-  target_compile_definitions(haylen-test-support PUBLIC HAYLEN_PLAYER_FOLDER="${player_folder}" HAYLEN_HEADLESS_PLAYER_FOLDER="$<TARGET_FILE_DIR:haylen-headless>")
+  target_compile_definitions(haylen-test-support PUBLIC HAYLEN_TEST_PLAYERS)
+  list(APPEND haylen_test_paths playerFolder "${player_folder}" headlessPlayerFolder "$<TARGET_FILE_DIR:haylen-headless>")
 endif()
+
+# The programs of the tests of the core and of Lua find these files and folders in the paths file that the build writes next to them.
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/test-paths.cmake")
+haylen_write_test_paths(haylen-tests ${haylen_test_paths})
+haylen_write_test_paths(haylen-lua-tests ${haylen_test_paths})
 
 # The links of a Ninja build run in the pool of links, which the memory of the machine sizes, so a build that links many large programs at once never runs the machine out of memory.
 if(CMAKE_GENERATOR STREQUAL "Ninja")
   add_test(NAME LinkJobsTest.LinksRunInThePoolOfLinks COMMAND "${CMAKE_COMMAND}" "-DTREE=${CMAKE_BINARY_DIR}" "-DDEPTH=${haylen_link_jobs}" -P "${CMAKE_CURRENT_LIST_DIR}/cmake/link-pool-check.cmake")
 endif()
 
-# Every test runs with a time limit far above the slowest one, so a test that hangs fails alone and the rest of the suite still runs. The tests find their data through absolute paths, so discovery and every test run in the build tree and write nothing into the sources. The name of a test never holds the printed value of its parameter, which some compilers print as the raw bytes of an object, so it stays the same on every compiler and in every build.
+# Every test runs with a time limit far above the slowest one, so a test that hangs fails alone and the rest of the suite still runs. The tests find their data through the paths file next to their program, so discovery and every test run in the build tree and write nothing into the sources. The name of a test never holds the printed value of its parameter, which some compilers print as the raw bytes of an object, so it stays the same on every compiler and in every build.
 include(GoogleTest)
 gtest_discover_tests(haylen-tests
   DISCOVERY_TIMEOUT 60

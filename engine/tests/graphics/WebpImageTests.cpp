@@ -9,13 +9,14 @@
 
 #include "haylen/graphics/Image.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::graphics {
 
 class WebpImageTest : public ::testing::Test {
   protected:
     [[nodiscard]] static std::vector<std::uint8_t> file(const std::string& name) {
-        return test::TestFiles::read(std::filesystem::path(HAYLEN_TEST_IMAGES) / name);
+        return test::TestFiles::read(test::TestPaths::getData() / "images" / name);
     }
 
     // The sentence of the failure of a decode, or an empty text when the bytes decode.

@@ -12,6 +12,7 @@
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::lua::ui {
 
@@ -19,7 +20,7 @@ namespace haylen::lua::ui {
 class UiLuaFontTest : public ::testing::Test {
   protected:
     [[nodiscard]] static std::string readTestFont(const std::string& name) {
-        return test::TestFiles::readText(std::filesystem::path(HAYLEN_TEST_FONTS) / name);
+        return test::TestFiles::readText(test::TestPaths::getData() / "fonts" / name);
     }
 };
 

@@ -34,7 +34,7 @@ class GpuTests {
         this.finish(null);
     }
 
-    // The page wrote the images under the same path that the output folder has on this machine, and kept them in a plain object as its runtime exited.
+    // The page kept the images by their paths inside its output folder, in a plain object, as its runtime exited.
     async writeDifferences(output) {
         const differences = (await this.session.evaluate("GpuTestsPage.differences")) ?? {};
         for (const [name, data] of Object.entries(differences)) {

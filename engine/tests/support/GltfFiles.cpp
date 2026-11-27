@@ -5,11 +5,12 @@
 #include <string>
 
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::test {
 
 std::filesystem::path GltfFiles::getFolder() {
-    return HAYLEN_TEST_GLTF;
+    return TestPaths::getData() / "gltf";
 }
 
 std::map<std::string, std::string> GltfFiles::getPackageFiles() {
