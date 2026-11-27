@@ -11,6 +11,8 @@
 #include "core/TweenRig.hpp"
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
 #include "haylen/core/Timeline.hpp"
@@ -265,7 +267,8 @@ TEST(TweenManagerTest, PlaysEasedProgressWithDelayAndCallbacks) {
     EXPECT_THROW(rig.tweens.add(nullptr), std::invalid_argument);
     EXPECT_THROW(PropertyTween(0.0F), std::invalid_argument);
     EXPECT_THROW(tween->addTrack(nullptr), std::invalid_argument);
-    EXPECT_THROW(PropertyTrack(&box, {"x"}, {}, [](const TweenValue&) {}, TweenProperty::to(1.0)), std::invalid_argument);
+    EXPECT_THROW(PropertyTrack(box.lifetime.getLifetime(), {"x"}, {}, [](const TweenValue&) { return true; }, TweenProperty::to(1.0)), std::invalid_argument);
+    EXPECT_THROW(PropertyTrack(Lifetime(), {"x"}, [] { return TweenValue(0.0); }, [](const TweenValue&) { return true; }, TweenProperty::to(1.0)), std::invalid_argument);
     EXPECT_FLOAT_EQ(tween->getEase().apply(0.5F), 0.25F);
 }
 
@@ -476,11 +479,10 @@ TEST(TweenManagerTest, CallbacksThatKillTheTweenStopItWhereItIs) {
 
     // A loop callback that lets the target go stops the tween before it rewinds the target for the next loop.
     TweenRig::Box abandoned;
-    bool alive = true;
     auto releasing = std::make_shared<PropertyTween>(1.0F);
-    releasing->addTrack(TweenRig::numberTrack(abandoned, TweenProperty::to(10.0), [&alive] { return alive; }));
+    releasing->addTrack(TweenRig::numberTrack(abandoned, TweenProperty::to(10.0)));
     releasing->setRepeatCount(2);
-    releasing->getCallbacks().loop = [&alive](int) { alive = false; };
+    releasing->getCallbacks().loop = [&abandoned](int) { abandoned.lifetime.end(); };
     rig.tweens.add(releasing);
 
     rig.step(1.5);
@@ -540,7 +542,7 @@ TEST(TweenManagerTest, PlaysTweensThatProjectsDefine) {
     rig.tweens.add(custom);
     rig.step(0.5);
 
-    rig.tweens.killTarget(&box);
+    rig.tweens.killTarget(box.lifetime.getLifetime());
     rig.tweens.overwrite(*rig.tweenX(box, 1.0F, TweenProperty::to(1.0), false));
     rig.step(0.5);
     EXPECT_TRUE(custom->isAlive());
@@ -692,7 +694,7 @@ TEST(TweenManagerTest, ActsOnTagsTargetsAndOverwrites) {
     EXPECT_FALSE(old->isAlive());
     EXPECT_TRUE(other->isAlive());
 
-    rig.tweens.killTarget(&second);
+    rig.tweens.killTarget(second.lifetime.getLifetime());
     EXPECT_FALSE(other->isAlive());
     auto hud = rig.tweenX(second, 1.0F, TweenProperty::to(10.0), false);
     hud->setTag("hud");
@@ -709,17 +711,37 @@ TEST(TweenManagerTest, ActsOnTagsTargetsAndOverwrites) {
 TEST(TweenManagerTest, StopsWhenTheTargetDies) {
     TweenRig rig;
     TweenRig::Box box;
-    bool alive = true;
     auto tween = std::make_shared<PropertyTween>(1.0F);
-    tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(10.0), [&alive] { return alive; }));
+    tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(10.0)));
     rig.tweens.add(tween);
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
-    alive = false;
+    box.lifetime.end();
     rig.step(0.25);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
     EXPECT_FALSE(tween->isAlive());
     EXPECT_THROW(tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(1.0))), std::logic_error);
+}
+
+TEST(TweenManagerTest, KillsARootTweenWhoseOwnerEnded) {
+    TweenRig rig;
+    TweenRig::Box box;
+    LifetimeSource owner;
+    int kills = 0;
+    const std::shared_ptr<PropertyTween> tween = rig.tweenX(box, 1.0F, TweenProperty::to(10.0));
+    tween->setOwner(owner.getLifetime());
+    tween->getCallbacks().kill = [&kills] { ++kills; };
+    rig.step(0.5);
+    EXPECT_DOUBLE_EQ(box.x, 5.0);
+
+    // A paused tween ends with its owner too.
+    tween->pause();
+    owner.end();
+    rig.step(0.25);
+    EXPECT_DOUBLE_EQ(box.x, 5.0);
+    EXPECT_FALSE(tween->isAlive());
+    EXPECT_EQ(kills, 1);
+    EXPECT_EQ(rig.tweens.size(), 0U);
 }
 
 TEST(TweenManagerTest, SpeedBasedTweensFindTheirDuration) {
@@ -915,7 +937,7 @@ TEST(TimelineTest, RejectsInvalidChildrenAndKillsTheirTweens) {
     EXPECT_FLOAT_EQ(timeline->getDuration(), 1.0F);
 
     rig.tweens.add(timeline);
-    rig.tweens.killTarget(&box);
+    rig.tweens.killTarget(box.lifetime.getLifetime());
     EXPECT_EQ(kills, 2);
     EXPECT_TRUE(timeline->isAlive());
     timeline->kill();

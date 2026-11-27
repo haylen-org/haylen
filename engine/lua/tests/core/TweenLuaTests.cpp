@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <lua.hpp>
 
 #include <string>
 #include <string_view>
@@ -7,6 +8,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TweenManager.hpp"
+#include "runtime/Owners.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::core {
@@ -594,6 +596,30 @@ TEST(LuaThreadTest, CallbacksRegisteredInCoroutinesRunAfterTheCoroutineEnds) {
     fixture.frames(4, 0.1);
     EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("collectgarbage() return table.concat(fired, ',')"), "timer,tween");
+}
+
+// A target that its owner releases, as a scene table that unloads, stops the tweens of that target, and the tweens it takes after the release are its tweens again for "killTarget".
+TEST(TweenLuaTest, AReleasedTargetStopsItsTweensAndTakesNewOnes) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        tween = require('haylen.tween')
+        box = {x = 0}
+        before = tween.to(box, 1, {x = 100})
+    )");
+    // clang-format on
+    fixture.frames(1, 0.25);
+
+    lua_State* L = fixture.lua();
+    lua_getglobal(L, "box");
+    lua::Owners::release(L, -1);
+    lua_pop(L, 1);
+    fixture.runLua("held = box.x");
+    fixture.frames(1, 0.25);
+    EXPECT_EQ(fixture.lua("return tostring(before.alive) .. ' ' .. tostring(box.x == held and held > 0)"), "false true");
+
+    fixture.runLua("after = tween.to(box, 1, {x = 0}) tween.killTarget(box) tween.killTarget(5)");
+    EXPECT_EQ(fixture.lua("return tostring(after.alive) .. ' ' .. tween.size()"), "false 0");
 }
 
 } // namespace haylen::lua::core

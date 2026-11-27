@@ -86,8 +86,8 @@ void PropertyTween::renderLoop(float loopTime, float, int loops, bool) {
     }
 }
 
-bool PropertyTween::killTarget(const void* target) {
-    const bool animates = std::any_of(tracks.begin(), tracks.end(), [target](const std::unique_ptr<TweenTrack>& track) { return track->getTarget() == target; });
+bool PropertyTween::killTarget(const Lifetime& target) {
+    const bool animates = std::any_of(tracks.begin(), tracks.end(), [&target](const std::unique_ptr<TweenTrack>& track) { return track->getTarget() == target; });
     if (animates) {
         kill();
     }

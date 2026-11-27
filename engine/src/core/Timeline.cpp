@@ -314,7 +314,7 @@ void Timeline::killChildren() {
     }
 }
 
-bool Timeline::killTarget(const void* target) {
+bool Timeline::killTarget(const Lifetime& target) {
     const WalkGuard guard(*this);
 
     for (std::size_t index = 0; index < children.size(); ++index) {

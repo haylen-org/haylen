@@ -98,8 +98,8 @@ class TweenBinding final {
     [[nodiscard]] static std::string_view componentsOf(lua::NativeProperty::Kind kind) noexcept;
     [[nodiscard]] static haylen::core::TweenValue readNativeField(const NativeField& field);
     [[nodiscard]] static haylen::core::TweenValue readNative(const std::vector<NativeField>& fields);
-    static void writeNativeNumber(const NativeField& field, float number);
-    static void writeNative(const std::vector<NativeField>& fields, const haylen::core::TweenValue& value);
+    [[nodiscard]] static bool writeNativeNumber(const NativeField& field, float number);
+    [[nodiscard]] static bool writeNative(const std::vector<NativeField>& fields, const haylen::core::TweenValue& value);
     static void checkTarget(lua_State* L);
     static int startValues(lua_State* L, haylen::core::TweenProperty::Mode mode);
     static void requireVector(lua_State* L, const haylen::core::TweenValue& current, const char* kind);

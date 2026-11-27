@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
@@ -124,6 +125,14 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
         return tag;
     }
 
+    // The manager kills a root tween whose owner ended at its next update, before it writes again, and runs its kill callback.
+    void setOwner(Lifetime value) noexcept {
+        owner = std::move(value);
+    }
+    [[nodiscard]] const Lifetime& getOwner() const noexcept {
+        return owner;
+    }
+
     // A tween lets go of its callbacks once it is killed, so what they hold, such as a function that refers back to the tween, goes with it.
     void setCallbacks(Callbacks value) {
         callbacks = std::make_shared<Callbacks>(std::move(value));
@@ -225,7 +234,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     virtual void releasePlayback() noexcept;
 
     // Kills the tween when it animates the target, or the tweens of a timeline that do. Returns whether the tween itself was killed.
-    virtual bool killTarget(const void* target);
+    virtual bool killTarget(const Lifetime& target);
 
     // Gives up the fields that a newer tween now animates on the same targets, killing whatever is left with nothing to animate.
     virtual void yieldTo(const PropertyTween& newer);
@@ -267,6 +276,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     std::shared_ptr<Callbacks> callbacks;
     std::function<ProcessMode()> parentMode;
     std::string tag;
+    Lifetime owner;
     TweenManager* manager = nullptr;
     Timeline* parent = nullptr;
     std::size_t group = 0;

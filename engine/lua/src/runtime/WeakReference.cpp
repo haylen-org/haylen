@@ -20,7 +20,7 @@ void WeakReference::pushTable(lua_State* L) {
 }
 
 // Keys come from a counter in slot 0 of the weak table, which numbers never leave.
-WeakReference::WeakReference(lua_State* L, int index) : state(Runtime::getMainThread(L)), identity(lua_topointer(L, index)) {
+WeakReference::WeakReference(lua_State* L, int index) : state(Runtime::getMainThread(L)) {
     const int value = lua_absindex(L, index);
     const int type = lua_type(L, value);
     if (type != LUA_TTABLE && type != LUA_TUSERDATA) {

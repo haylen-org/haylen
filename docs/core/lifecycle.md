@@ -882,12 +882,13 @@ C++ code sees the same lifecycle through the engine.
 | The signal `lowMemory` | Follows the memory warnings with their `platform::Event::MemoryLevel`. |
 | `platform::System::getPowerSaving()`, `getThermalState()`, `getTimeZone()` | The power saving mode, the thermal state and the time zone, as `haylen.system` reads them. |
 | `TimerScheduler::after`, `every` and their `Options` | Start a timer with a process mode, `unscaled` and an `owner`, and return the `core::Connection` that cancels it and that pauses it while it is blocked. |
-| `setProcessMode`, `setUnscaledTime` and `setFixedStep` of a tween | Give a tween its process mode, its clock and its step. |
+| `setProcessMode`, `setUnscaled`, `setFixedStep` and `setOwner` of a tween | Give a tween its process mode, its clock, its step and the owner whose end kills it. |
+| `PropertyTrack` | Animates a native value of a target that the `Lifetime` of the target names, so a tween stops before it writes into a target that ended. |
 | `Engine::getEvents()` | The event bus. `core::LifecycleEvent` names every engine event. |
 | `core::Lifetime` and `core::LifetimeSource` | The owner of what C++ registers, which ends with the object that keeps the source. |
 | `core::ConnectionScope` | A member that ends every connection it holds when its owner is destroyed. |
 
-An object that registers listeners in C++ keeps a `core::LifetimeSource` as a member and passes its `Lifetime` as the `owner` of each registration. The lifetime ends when the source ends or is destroyed, and from then on a signal, the event bus, the bridge and the timers drop what the owner registered the next time it would run, so nothing runs for an owner that is gone. A `Scene::getLifetime()` ends when the scene unloads, and a scene that loads again gives a new one. A `Lifetime` made without a source belongs to no owner and never ends. Copying a lifetime allocates nothing, and any thread may read it. A Lua owner has a lifetime too, which ends when the owner is released or collected, so the native parts of a binding take it as their owner.
+An object that registers listeners in C++ keeps a `core::LifetimeSource` as a member and passes its `Lifetime` as the `owner` of each registration. The lifetime ends when the source ends or is destroyed, and from then on a signal, the event bus, the bridge, the timers and the tweens drop what the owner registered the next time it would run, so nothing runs for an owner that is gone. A `Scene::getLifetime()` ends when the scene unloads, and a scene that loads again gives a new one. A `Lifetime` made without a source belongs to no owner and never ends. Copying a lifetime allocates nothing, and any thread may read it. A Lua owner has a lifetime too, which ends when the owner is released or collected, so the native parts of a binding take it as their owner.
 
 ```cpp
 #include "haylen/core/Engine.hpp"

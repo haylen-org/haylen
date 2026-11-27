@@ -23,7 +23,6 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/ScriptedScene.hpp"
-#include "runtime/WeakReference.hpp"
 #include "varn/async/Promise.h"
 
 namespace haylen::lua {
@@ -226,6 +225,7 @@ void TweenBinding::start(lua_State* L, const std::shared_ptr<haylen::core::Tween
     engine.getTweens().add(tween);
 
     if (owner != 0) {
+        tween->setOwner(lua::Owners::getLifetime(L, owner));
         lua::Owners::add(L, owner, tween->getConnection());
     }
 
@@ -405,53 +405,48 @@ haylen::core::TweenValue TweenBinding::readNative(const std::vector<NativeField>
     return haylen::math::Vec2{x, y};
 }
 
-void TweenBinding::writeNativeNumber(const NativeField& field, float number) {
+bool TweenBinding::writeNativeNumber(const NativeField& field, float number) {
     lua::NativeProperty::Values values{};
-    (void)field.property->read(field.storage, values);
+    if (!field.property->read(field.storage, values)) {
+        return false;
+    }
+
     values[static_cast<std::size_t>(std::max(field.component, 0))] = number;
-    (void)field.property->write(field.storage, values);
+    return field.property->write(field.storage, values);
 }
 
-void TweenBinding::writeNative(const std::vector<NativeField>& fields, const haylen::core::TweenValue& value) {
+// Returns whether the value reached the object, which a released object no longer takes.
+bool TweenBinding::writeNative(const std::vector<NativeField>& fields, const haylen::core::TweenValue& value) {
     if (fields.size() == 2) {
         const haylen::math::Vec2 vector = value.getVector();
-        writeNativeNumber(fields[0], vector.x);
-        writeNativeNumber(fields[1], vector.y);
-        return;
+        const bool wroteX = writeNativeNumber(fields[0], vector.x);
+        const bool wroteY = writeNativeNumber(fields[1], vector.y);
+        return wroteX && wroteY;
     }
 
     const NativeField& field = fields.front();
+    lua::NativeProperty::Values values{};
     switch (value.getKind()) {
     case haylen::core::TweenValue::Kind::Number:
-        writeNativeNumber(field, static_cast<float>(value.getNumber()));
-        return;
-    case haylen::core::TweenValue::Kind::Vector: {
-        lua::NativeProperty::Values values{};
+        return writeNativeNumber(field, static_cast<float>(value.getNumber()));
+    case haylen::core::TweenValue::Kind::Vector:
         lua::NativeProperty::pack(value.getVector(), values);
-        (void)field.property->write(field.storage, values);
-        return;
-    }
-    case haylen::core::TweenValue::Kind::Color: {
-        lua::NativeProperty::Values values{};
+        return field.property->write(field.storage, values);
+    case haylen::core::TweenValue::Kind::Color:
         lua::NativeProperty::pack(value.getColor(), values);
-        (void)field.property->write(field.storage, values);
-        return;
-    }
-    case haylen::core::TweenValue::Kind::Vector3: {
-        lua::NativeProperty::Values values{};
+        return field.property->write(field.storage, values);
+    case haylen::core::TweenValue::Kind::Vector3:
         lua::NativeProperty::pack(value.getVector3(), values);
-        (void)field.property->write(field.storage, values);
-        return;
-    }
-    case haylen::core::TweenValue::Kind::Rotation: {
-        lua::NativeProperty::Values values{};
+        return field.property->write(field.storage, values);
+    case haylen::core::TweenValue::Kind::Rotation:
         lua::NativeProperty::pack(value.getRotation(), values);
-        (void)field.property->write(field.storage, values);
-        return;
-    }
+        return field.property->write(field.storage, values);
     case haylen::core::TweenValue::Kind::Text:
-        return;
+        break;
     }
+
+    // No native property holds text, so a text value reaches nothing.
+    return false;
 }
 
 haylen::core::TweenValue TweenBinding::readCurrent(Builder& builder, const std::vector<std::string>& names) {
@@ -497,18 +492,12 @@ haylen::core::TweenValue TweenBinding::readLike(lua_State* L, int index, const h
 void TweenBinding::addProperty(Builder& builder, const std::vector<std::string>& names, haylen::core::TweenProperty property) {
     lua_State* L = builder.state;
     if (std::optional<std::vector<NativeField>> fields = findNativeFields(L, builder.target, names)) {
-        // A native property is animated without running Lua, and the weak reference only tells whether the object still exists.
-        auto reference = std::make_shared<lua::WeakReference>(L, builder.target);
-        const NativeField first = fields->front();
+        // A native property is animated without running Lua, and the lifetime of the object as an owner ends when the collector takes it, so the track never writes into storage that is gone.
         // clang-format off
-        builder.tween->addTrack(std::make_unique<haylen::core::PropertyTrack>(lua_topointer(L, builder.target), names,
+        builder.tween->addTrack(std::make_unique<haylen::core::PropertyTrack>(lua::Owners::getLifetime(L, builder.target), names,
             [fields = *fields] { return readNative(fields); },
-            [fields = *fields](const haylen::core::TweenValue& value) { writeNative(fields, value); },
-            std::move(property),
-            [reference, first] {
-                lua::NativeProperty::Values values{};
-                return reference->isAlive() && first.property->read(first.storage, values);
-            }));
+            [fields = *fields](const haylen::core::TweenValue& value) { return writeNative(fields, value); },
+            std::move(property)));
         // clang-format on
 
         return;
@@ -973,9 +962,14 @@ int TweenBinding::getTimeScale(lua_State* L) {
     return 1;
 }
 
+// Only a table or a userdata can be the target of a tween, so any other value has no tween to kill.
 int TweenBinding::killTarget(lua_State* L) {
     luaL_checkany(L, 1);
-    lua::Runtime::getEngine(L).getTweens().killTarget(lua_topointer(L, 1));
+    const int type = lua_type(L, 1);
+    if (type == LUA_TTABLE || type == LUA_TUSERDATA) {
+        lua::Runtime::getEngine(L).getTweens().killTarget(lua::Owners::getLifetime(L, 1));
+    }
+
     return 0;
 }
 

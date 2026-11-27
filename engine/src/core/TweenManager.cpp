@@ -69,6 +69,11 @@ void TweenManager::advanceAll(const FrameClock& clock, bool fixed) {
         const std::size_t count = tweens.size();
         for (std::size_t index = 0; index < count; ++index) {
             Tween& tween = *tweens[index];
+            if (tween.manager == this && tween.isAlive() && tween.getOwner().isEnded()) {
+                tween.kill();
+                continue;
+            }
+
             if (tween.manager != this || !tween.isPlaying() || tween.isFixedStep() != fixed || !clock.canProcess(tween.resolveProcessMode())) {
                 continue;
             }
@@ -155,7 +160,7 @@ void TweenManager::overwrite(const PropertyTween& tween) {
     }
 }
 
-void TweenManager::killTarget(const void* target) {
+void TweenManager::killTarget(const Lifetime& target) {
     for (const auto* list : {&tweens, &pending}) {
         const std::vector<std::shared_ptr<Tween>> snapshot = *list;
         for (const std::shared_ptr<Tween>& candidate : snapshot) {

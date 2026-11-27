@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TweenProperty.hpp"
 #include "haylen/core/TweenTrack.hpp"
 #include "haylen/core/TweenValue.hpp"
@@ -13,7 +14,7 @@
 
 namespace haylen::lua::core {
 
-// A tween track that writes fields of a Lua table or object by plain assignment: fields named by a path such as `position.x`, and pairs of number fields that together hold one `Vec2`, such as `x` and `y`. It holds the target weakly and every read and write runs in one protected call per frame.
+// A tween track that writes fields of a Lua table or object by plain assignment: fields named by a path such as `position.x`, and pairs of number fields that together hold one `Vec2`, such as `x` and `y`. It holds the target weakly, its target is the lifetime of the target as an owner, which ends when the target is released or collected, and every read and write runs in one protected call per frame.
 class ScriptedTrack final : public haylen::core::TweenTrack {
   public:
     // The parts of a field name such as `position.x`.
@@ -32,8 +33,8 @@ class ScriptedTrack final : public haylen::core::TweenTrack {
     void render(float progress, int loops) override;
     [[nodiscard]] bool isAlive() const override;
     [[nodiscard]] float getDistance() const override;
-    [[nodiscard]] const void* getTarget() const noexcept override {
-        return target.getIdentity();
+    [[nodiscard]] const haylen::core::Lifetime& getTarget() const noexcept override {
+        return lifetime;
     }
     [[nodiscard]] std::vector<std::string> getFields() const override;
     bool release(std::string_view field) override;
@@ -55,6 +56,7 @@ class ScriptedTrack final : public haylen::core::TweenTrack {
 
     lua_State* state;
     lua::WeakReference target;
+    haylen::core::Lifetime lifetime;
     std::vector<Field> fields;
 };
 

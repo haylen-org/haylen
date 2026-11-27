@@ -17,11 +17,6 @@ class WeakReference final {
     [[nodiscard]] bool push(lua_State* L) const;
     [[nodiscard]] bool isAlive() const;
 
-    // Returns the identity of the value, which stays unique while it is alive.
-    [[nodiscard]] const void* getIdentity() const noexcept {
-        return identity;
-    }
-
   private:
     static constexpr const char* kTable = "haylen.weakReferences";
 
@@ -29,7 +24,6 @@ class WeakReference final {
 
     lua_State* state;
     lua_Integer key = 0;
-    const void* identity;
 };
 
 } // namespace haylen::lua

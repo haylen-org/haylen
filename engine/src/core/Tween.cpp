@@ -115,7 +115,7 @@ void Tween::prepare() {}
 
 void Tween::killChildren() {}
 
-bool Tween::killTarget(const void*) {
+bool Tween::killTarget(const Lifetime&) {
     return false;
 }
 

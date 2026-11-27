@@ -9,10 +9,11 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::core {
 
-ScriptedTrack::ScriptedTrack(lua_State* L, int object) : state(lua::Runtime::getMainThread(L)), target(L, object) {}
+ScriptedTrack::ScriptedTrack(lua_State* L, int object) : state(lua::Runtime::getMainThread(L)), target(L, object), lifetime(lua::Owners::getLifetime(L, object)) {}
 
 std::string ScriptedTrack::join(const Path& path) {
     std::string name;
@@ -256,7 +257,7 @@ void ScriptedTrack::render(float progress, int loops) {
 }
 
 bool ScriptedTrack::isAlive() const {
-    return target.isAlive();
+    return !lifetime.isEnded() && target.isAlive();
 }
 
 float ScriptedTrack::getDistance() const {

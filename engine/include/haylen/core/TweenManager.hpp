@@ -42,7 +42,7 @@ class TweenManager final {
     void overwrite(const PropertyTween& tween);
 
     // Kills every tween, or tween inside a timeline, that animates the target.
-    void killTarget(const void* target);
+    void killTarget(const Lifetime& target);
 
     // Acts on every root tween with the tag.
     void killTag(std::string_view tag);

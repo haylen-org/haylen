@@ -19,6 +19,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
 #include "haylen/core/TimerScheduler.hpp"
@@ -83,6 +84,7 @@ class CoreBenchmark final {
   private:
     struct Box {
         double x = 0.0;
+        core::LifetimeSource lifetime{};
     };
 
     static constexpr int kAssets = 1000;
@@ -213,9 +215,12 @@ class CoreBenchmark final {
         for (Box& box : boxes) {
             auto tween = std::make_shared<core::PropertyTween>(1000.0F);
             // clang-format off
-            tween->addTrack(std::make_unique<core::PropertyTrack>(&box, std::vector<std::string>{"x"},
+            tween->addTrack(std::make_unique<core::PropertyTrack>(box.lifetime.getLifetime(), std::vector<std::string>{"x"},
                 [&box] { return core::TweenValue(box.x); },
-                [&box](const core::TweenValue& value) { box.x = value.getNumber(); },
+                [&box](const core::TweenValue& value) {
+                    box.x = value.getNumber();
+                    return true;
+                },
                 core::TweenProperty::to(100.0)));
             // clang-format on
             tweens.add(std::move(tween));

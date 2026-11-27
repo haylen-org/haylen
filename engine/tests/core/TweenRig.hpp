@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
 #include "haylen/core/TweenManager.hpp"
@@ -19,10 +20,11 @@ namespace haylen::core {
 // Plays tweens on a clock that accepts long frames, so a test can jump through time in one step.
 class TweenRig final {
   public:
-    // A target of the tweens, with a number and a vector to animate.
+    // A target of the tweens, with a number and a vector to animate, whose lifetime ends with it.
     struct Box {
         double x = 0.0;
         math::Vec2 position{};
+        LifetimeSource lifetime{};
     };
 
     void step(double seconds) {
@@ -42,8 +44,13 @@ class TweenRig final {
         return tween;
     }
 
-    static std::unique_ptr<PropertyTrack> numberTrack(Box& box, TweenProperty property, std::function<bool()> alive = {}) {
-        return std::make_unique<PropertyTrack>(&box, std::vector<std::string>{"x"}, [&box] { return TweenValue(box.x); }, [&box](const TweenValue& value) { box.x = value.getNumber(); }, std::move(property), std::move(alive));
+    static std::unique_ptr<PropertyTrack> numberTrack(Box& box, TweenProperty property) {
+        // clang-format off
+        return std::make_unique<PropertyTrack>(box.lifetime.getLifetime(), std::vector<std::string>{"x"}, [&box] { return TweenValue(box.x); }, [&box](const TweenValue& value) {
+            box.x = value.getNumber();
+            return true;
+        }, std::move(property));
+        // clang-format on
     }
 
     FrameClock clock{1.0 / 60.0, 100.0};

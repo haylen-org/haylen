@@ -6,9 +6,13 @@
 
 namespace haylen::core {
 
-PropertyTrack::PropertyTrack(const void* owner, std::vector<std::string> names, Getter read, Setter write, TweenProperty value, std::function<bool()> alive) : target(owner), fields(std::move(names)), getter(std::move(read)), setter(std::move(write)), property(std::move(value)), aliveCheck(std::move(alive)) {
+PropertyTrack::PropertyTrack(Lifetime owner, std::vector<std::string> names, Getter read, Setter write, TweenProperty value) : target(std::move(owner)), fields(std::move(names)), getter(std::move(read)), setter(std::move(write)), property(std::move(value)) {
     if (!getter || !setter) {
         throw std::invalid_argument("A property track needs a getter and a setter.");
+    }
+
+    if (!target.hasOwner()) {
+        throw std::invalid_argument("A property track needs the lifetime of its target.");
     }
 }
 
@@ -18,12 +22,12 @@ void PropertyTrack::begin() {
 
 void PropertyTrack::render(float progress, int loops) {
     if (!released) {
-        setter(property.evaluate(progress, loops));
+        reachable = setter(property.evaluate(progress, loops));
     }
 }
 
 bool PropertyTrack::isAlive() const {
-    return !aliveCheck || aliveCheck();
+    return reachable && !target.isEnded();
 }
 
 float PropertyTrack::getDistance() const {
