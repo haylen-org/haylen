@@ -84,6 +84,7 @@ class Simulation final : public physics3d::Simulation {
     void setChildTransform(BodyId id, std::size_t index, const Body::Transform& value) override;
     void collectActiveBodies(std::vector<BodyId>& ids) const override;
     [[nodiscard]] std::unique_ptr<CharacterMotion3D> createCharacter(const Character3D::Options& options) override;
+    [[nodiscard]] std::unique_ptr<RigidCharacterMotion3D> createRigidCharacter(const RigidCharacter3D::Options& options) override;
 
     [[nodiscard]] math::Box getBounds() const override;
     [[nodiscard]] std::optional<Hit> castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const override;
@@ -129,8 +130,8 @@ class Simulation final : public physics3d::Simulation {
         return layers;
     }
 
-    // A body that a character made in the physics system joins the bodies of the simulation with the shape it took and the events and materials that a body starts with, and leaves them before the character takes it out of the physics system.
-    void adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<const physics3d::CollisionShape3D> shape);
+    // A body that a character made in the physics system joins the bodies of the simulation with the shape it took, the mass it was given and the events and materials that a body starts with, and leaves them before the character takes it out of the physics system.
+    void adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<const physics3d::CollisionShape3D> shape, std::optional<float> mass);
     void setCharacterBodyShape(BodyId id, std::shared_ptr<const physics3d::CollisionShape3D> shape);
     void releaseCharacterBody(BodyId id);
 

@@ -11,6 +11,7 @@
 #include "3d/physics/ForceField3DBinding.hpp"
 #include "3d/physics/Grabber3DBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
+#include "3d/physics/RigidCharacter3DBinding.hpp"
 #include "3d/physics/World3DQueryBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/core/Engine.hpp"
@@ -121,6 +122,7 @@ void Physics3DBinding::install(lua_State* L) {
     ForceField3DBinding::install(L);
     Grabber3DBinding::install(L);
     Character3DBinding::install(L);
+    RigidCharacter3DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics3d", &open);
 }
 

@@ -6,6 +6,7 @@
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -14,15 +15,6 @@ namespace haylen::physics3d {
 // The motion of a character, which the simulation of a backend makes for `Character3D`. The character checks every value before it reaches the motion and calls it on the thread that steps the world, between steps, so a motion trusts its input.
 class CharacterMotion3D {
   public:
-    // The ground in the terms of `Character3D::Ground`, with the id of the body of the simulation.
-    struct Ground {
-        Character3D::GroundState state = Character3D::GroundState::InAir;
-        math::Vec3 position{};
-        math::Vec3 normal{};
-        math::Vec3 velocity{};
-        std::optional<std::uint32_t> body{};
-    };
-
     CharacterMotion3D() = default;
     virtual ~CharacterMotion3D() = default;
 
@@ -37,7 +29,7 @@ class CharacterMotion3D {
 
     [[nodiscard]] virtual Body::Transform getTransform() const = 0;
     virtual void setTransform(const Body::Transform& value) = 0;
-    [[nodiscard]] virtual Ground getGround() const = 0;
+    [[nodiscard]] virtual CharacterGround3D::Found getGround() const = 0;
 
     // Switches to a solid shape of the backend unless it overlaps the geometry around the character, and tells whether it switched.
     [[nodiscard]] virtual bool setShape(const std::shared_ptr<const CollisionShape3D>& value) = 0;

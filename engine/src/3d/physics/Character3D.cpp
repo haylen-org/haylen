@@ -1,26 +1,16 @@
 #include "haylen/3d/physics/Character3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <format>
 #include <stdexcept>
 
+#include "3d/physics/CharacterChecks3D.hpp"
 #include "3d/physics/QueryValidator3D.hpp"
 #include "haylen/3d/physics/CharacterMotion3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 
 namespace haylen::physics3d {
-
-const std::array<std::pair<std::string_view, Character3D::GroundState>, 4> Character3D::kGroundStateNames{{{"onGround", GroundState::OnGround}, {"onSteepGround", GroundState::OnSteepGround}, {"notSupported", GroundState::NotSupported}, {"inAir", GroundState::InAir}}};
-
-std::optional<Character3D::GroundState> Character3D::groundStateFromName(std::string_view name) noexcept {
-    const auto found = std::ranges::find(kGroundStateNames, name, &std::pair<std::string_view, GroundState>::first);
-    return found != kGroundStateNames.end() ? std::optional(found->second) : std::nullopt;
-}
-
-std::string_view Character3D::groundStateName(GroundState value) noexcept {
-    return std::ranges::find(kGroundStateNames, value, &std::pair<std::string_view, GroundState>::second)->first;
-}
 
 Character3D::Character3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
@@ -28,9 +18,9 @@ Character3D::Character3D(World& owner, Options settings) : world(owner), options
     }
 
     check(options);
-    checkShape(options.shape);
+    CharacterChecks3D::checkShape(world, options.shape);
     if (options.innerShape != nullptr) {
-        checkShape(options.innerShape);
+        CharacterChecks3D::checkShape(world, options.innerShape);
     }
 
     QueryValidator3D::checkTransform({.position = options.position, .rotation = options.rotation});
@@ -60,14 +50,8 @@ void Character3D::destroy() noexcept {
 }
 
 void Character3D::check(const Options& value) const {
-    const float upLength = value.up.getLength();
-    if (!std::isfinite(upLength) || std::abs(upLength - 1.0F) > 1.0e-3F) {
-        throw std::invalid_argument("The \"up\" direction of a 3D character must be a vector of length one.");
-    }
-
-    if (!std::isfinite(value.maxSlopeAngle) || value.maxSlopeAngle < 0.0F || value.maxSlopeAngle > math::Math::kPi * 0.5F) {
-        throw std::invalid_argument("The \"maxSlopeAngle\" of a 3D character must be an angle from 0 to a quarter turn, in radians.");
-    }
+    CharacterChecks3D::checkUp(value.up);
+    CharacterChecks3D::checkSlope(value.maxSlopeAngle);
 
     const std::array<float, 7> sizes{value.stepHeight, value.floorDistance, value.mass, value.strength, value.padding, value.recoverySpeed, value.predictiveDistance};
     if (!std::ranges::all_of(sizes, [](float each) { return std::isfinite(each) && each >= 0.0F; })) {
@@ -76,20 +60,6 @@ void Character3D::check(const Options& value) const {
 
     if (value.recoverySpeed > 1.0F) {
         throw std::invalid_argument("The \"recoverySpeed\" of a 3D character is the share of an overlap that a step resolves, from 0 to 1.");
-    }
-}
-
-void Character3D::checkShape(const std::shared_ptr<const CollisionShape3D>& value) const {
-    if (value == nullptr) {
-        throw std::invalid_argument("A 3D character needs a shape, such as a capsule.");
-    }
-
-    if (value->getBackendName() != world.getBackendName()) {
-        throw std::invalid_argument(std::format("The shape of a 3D character was made by the 3D physics backend \"{}\", and the world takes only shapes of its own backend \"{}\".", value->getBackendName(), world.getBackendName()));
-    }
-
-    if (!value->isSolid()) {
-        throw std::invalid_argument(std::format("A 3D character needs a shape with a volume, and a {} has none. Give it a capsule or a compound of convex shapes.", CollisionShape3D::kindName(value->getKind())));
     }
 }
 
@@ -128,8 +98,8 @@ void Character3D::update(float deltaSeconds) {
     }
 
     motion->refreshGround();
-    const CharacterMotion3D::Ground ground = motion->getGround();
-    const bool held = ground.state == GroundState::OnGround;
+    const CharacterGround3D::Found ground = motion->getGround();
+    const bool held = ground.state == CharacterGround3D::State::OnGround;
     const bool walking = held && math::Vec3::dot(velocity, options.up) <= 0.0F;
     const math::Vec3 carried = held ? ground.velocity : math::Vec3{};
     const math::Vec3 gravity = options.gravity ? world.getGravity() : math::Vec3{};
@@ -173,18 +143,9 @@ void Character3D::setTransform(const Body::Transform& value) {
     motion->setTransform({.position = value.position, .rotation = value.rotation.getNormalized()});
 }
 
-Character3D::Ground Character3D::getGround() const {
+CharacterGround3D Character3D::getGround() const {
     requireLive();
-    const CharacterMotion3D::Ground ground = motion->getGround();
-    Ground result{.state = ground.state, .position = ground.position, .normal = ground.normal, .velocity = ground.velocity};
-    if (ground.body) {
-        const Body standingOn{&world, world.getKey(), *ground.body};
-        if (standingOn.isValid()) {
-            result.body = standingOn;
-        }
-    }
-
-    return result;
+    return CharacterGround3D::resolve(world, motion->getGround());
 }
 
 std::optional<Body> Character3D::getBody() const {
@@ -193,12 +154,12 @@ std::optional<Body> Character3D::getBody() const {
 }
 
 bool Character3D::isOnGround() const {
-    return getGround().state == GroundState::OnGround;
+    return getGround().state == CharacterGround3D::State::OnGround;
 }
 
 bool Character3D::setShape(std::shared_ptr<const CollisionShape3D> value) {
     requireLive();
-    checkShape(value);
+    CharacterChecks3D::checkShape(world, value);
     if (!motion->setShape(value)) {
         return false;
     }

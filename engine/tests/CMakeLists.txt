@@ -76,6 +76,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/HelperTests.cpp
   3d/physics/JointTests.cpp
   3d/physics/QueryTests.cpp
+  3d/physics/RigidCharacterTests.cpp
   3d/physics/WorldTests.cpp
   3d/physics/jolt/SimulationTests.cpp
   3d/spatial/GridRayTests.cpp

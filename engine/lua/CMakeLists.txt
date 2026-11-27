@@ -75,11 +75,13 @@ set(HAYLEN_LUA_SOURCES
   src/3d/physics/BodyBinding.cpp
   src/3d/physics/Cast3DBinding.cpp
   src/3d/physics/Character3DBinding.cpp
+  src/3d/physics/CharacterGround3DBinding.cpp
   src/3d/physics/CollisionShape3DBinding.cpp
   src/3d/physics/ForceField3DBinding.cpp
   src/3d/physics/Grabber3DBinding.cpp
   src/3d/physics/JointBinding.cpp
   src/3d/physics/Physics3DBinding.cpp
+  src/3d/physics/RigidCharacter3DBinding.cpp
   src/3d/physics/World3DQueryBinding.cpp
   src/3d/physics/WorldBinding.cpp
   src/3d/spatial/MeshBvhBinding.cpp

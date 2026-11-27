@@ -1,0 +1,46 @@
+#pragma once
+
+#include <Jolt/Jolt.h>
+
+#include <Jolt/Physics/Character/Character.h>
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+
+#include "3d/physics/jolt/Simulation.hpp"
+#include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
+
+namespace haylen::physics3d::jolt {
+
+// The motion of a rigid character by a character of Jolt, a dynamic body of the simulation with its rotation locked, which the solver moves and which finds the ground under it after each step.
+class DynamicCharacter3D final : public RigidCharacterMotion3D {
+  public:
+    DynamicCharacter3D(Simulation& owner, const RigidCharacter3D::Options& options);
+    ~DynamicCharacter3D() override;
+
+    DynamicCharacter3D(const DynamicCharacter3D&) = delete;
+    DynamicCharacter3D& operator=(const DynamicCharacter3D&) = delete;
+
+    void findGround() override;
+    [[nodiscard]] math::Vec3 getVelocity() const override;
+    void setVelocity(math::Vec3 value) override;
+    [[nodiscard]] Body::Transform getTransform() const override;
+    void setTransform(const Body::Transform& value) override;
+    [[nodiscard]] CharacterGround3D::Found getGround() const override;
+    [[nodiscard]] bool setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
+    void configure(const RigidCharacter3D::Options& value) override;
+    [[nodiscard]] std::optional<std::uint32_t> getBodyId() const override;
+
+  private:
+    // How far from the character the ground may lie and still hold it, and how deep a new shape may overlap the geometry, in meters.
+    static constexpr float kGroundDistance = 0.05F;
+    static constexpr float kShapeOverlap = 0.03F;
+
+    [[nodiscard]] bool hasBody() const noexcept;
+
+    Simulation& simulation;
+    JPH::Ref<JPH::Character> character;
+};
+
+} // namespace haylen::physics3d::jolt

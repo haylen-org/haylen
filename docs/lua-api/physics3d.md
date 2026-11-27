@@ -798,6 +798,60 @@ hero:destroy()
 | `padding`, `predictiveDistance` | number | read | The options of the same names. |
 | `valid` | boolean | read | Whether the character and its world live. |
 
+## RigidCharacter3D
+
+A `RigidCharacter3D`, named `haylen.RigidCharacter3D` in messages, is a character that is a dynamic body of its world with its rotation locked, so the solver moves it: gravity pulls it, bodies push it and it pushes them by its mass. After every step it finds the ground it stands on, as a [`Character3D`](#character3d) does, and its members read like those of a `Character3D`. It neither walks stairs nor sticks to the floor, which a `Character3D` does. The [guide](../3d/physics.md#characters) explains which one suits what. Every member but `valid` and `destroy` raises `The 3D rigid character was destroyed.` once it is gone, and `The 3D physics world of the rigid character was destroyed.` once its world is gone.
+
+### world:addRigidCharacter(options)
+
+Makes a rigid character of the world. The table `options` needs `shape`, and an unknown key raises `Unknown option "<key>".`. Without a shape it raises `A 3D rigid character needs the option "shape", such as "physics3d.newCapsule(1.8, 0.3)".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | CollisionShape3D | required | The shape, which needs a volume. A compound that lifts a capsule by half its height puts the feet of the character at its position. |
+| `position`, `rotation` | Vec3, Quat | the origin, no turn | Where the character starts. |
+| `up` | Vec3 | `{0, 1, 0}` | The up direction, a unit vector. |
+| `maxSlopeAngle` | number | 50 degrees in radians | The steepest slope the character stands on. |
+| `mass`, `friction`, `gravityScale` | number | `70`, `0.2`, `1` | The mass in kilograms, the friction and the gravity scale of its body. |
+| `category`, `mask` | string, integer or list | the first category, every category | The categories of its body and of the bodies it collides with. |
+
+- A mass of zero or less, or a friction or gravity scale that is negative, raises `The mass of a 3D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.`.
+- The up direction, the slope and the shape raise the sentences of [`world:addCharacter`](#worldaddcharacteroptions).
+
+```lua
+local crate = world:addRigidCharacter({shape = standing, position = {0, 1, 0}, mass = 80})
+
+function scene:fixedUpdate(seconds)
+    local move = input.vector('move') * 4
+    crate.velocity = {move.x, crate.velocity.y, move.y}
+    self.world:step(seconds)
+end
+```
+
+### rigidCharacter:setShape(shape)
+
+Switches to another shape unless the new shape overlaps the geometry around the character, and returns whether it switched, as [`character:setShape`](#charactersetshapeshape) does.
+
+### rigidCharacter:ground()
+
+Returns where the character stands, the table of [`character:ground`](#characterground), as the last step left it.
+
+### rigidCharacter:destroy()
+
+Takes the body of the character out of the world at once. Destroying a destroyed character does nothing.
+
+### RigidCharacter3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `velocity` | Vec3 | read and write | The velocity of its body, which gravity and contacts change in every step, so an app that walks it keeps the vertical part that gravity gave it. |
+| `position`, `rotation` | Vec3, Quat | read and write | Where the character stands. Writing teleports it. |
+| `onGround` | boolean | read | Whether the character stands on ground it can climb. |
+| `shape` | CollisionShape3D | read | The shape, which `setShape` changes. |
+| `body` | Body3D | read | Its dynamic body, whose mass, friction, gravity scale, category, mask, events and data change through it, while destroying it or changing its type or shape raises `The body of a 3D character belongs to the character. Change it through the character.`. |
+| `up`, `maxSlopeAngle` | | read and write | The options of the same names. |
+| `valid` | boolean | read | Whether the character and its world live. |
+
 ## Body3D
 
 A `Body3D`, named `haylen.Body3D` in messages, is an object of a world that collides with its shape. The method [`world:addBody`](#worldaddbodyoptions) makes one. Every member but `valid` and `destroy` raises `The 3D physics body was destroyed.` once the body is gone, and `The 3D physics world of the body was destroyed.` once its world is gone. Two values of the same body compare equal with `==`. The [guide](../3d/physics.md#bodies) explains the types of bodies and how they move.

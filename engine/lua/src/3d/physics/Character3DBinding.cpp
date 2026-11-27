@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/CharacterGround3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -148,23 +149,10 @@ int Character3DBinding::isOnGround(lua_State* L) {
 
 // Returns `{state, position, normal, velocity, body}`, where `body` is `nil` without a body under the character.
 int Character3DBinding::ground(lua_State* L) {
-    const Character3D::Ground standing = check(L).getGround();
-    lua_createtable(L, 0, 5);
-    lua::Stack::push(L, standing.state);
-    lua_setfield(L, -2, "state");
-    lua::Stack::push(L, standing.position);
-    lua_setfield(L, -2, "position");
-    lua::Stack::push(L, standing.normal);
-    lua_setfield(L, -2, "normal");
-    lua::Stack::push(L, standing.velocity);
-    lua_setfield(L, -2, "velocity");
-    if (standing.body) {
-        lua_getiuservalue(L, 1, 1);
-        Physics3DBinding::pushBody(L, -1, *standing.body);
-        lua_remove(L, -2);
-        lua_setfield(L, -2, "body");
-    }
-
+    const haylen::physics3d::CharacterGround3D standing = check(L).getGround();
+    lua_getiuservalue(L, 1, 1);
+    CharacterGround3DBinding::push(L, -1, standing);
+    lua_remove(L, -2);
     return 1;
 }
 

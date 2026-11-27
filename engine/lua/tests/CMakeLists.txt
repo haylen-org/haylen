@@ -47,6 +47,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/physics/HelperTests.cpp
   3d/physics/Physics3DTests.cpp
   3d/physics/QueryTests.cpp
+  3d/physics/RigidCharacterTests.cpp
   3d/spatial/Spatial3DLuaTests.cpp
   ai/DecisionLuaTests.cpp
   ai/StateMachineTests.cpp

@@ -264,6 +264,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/Body.cpp
   src/3d/physics/CastBodies3D.cpp
   src/3d/physics/Character3D.cpp
+  src/3d/physics/CharacterChecks3D.cpp
+  src/3d/physics/CharacterGround3D.cpp
   src/3d/physics/CollisionCategories.cpp
   src/3d/physics/CollisionShape3D.cpp
   src/3d/physics/ContactListener3D.cpp
@@ -276,6 +278,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/QueryValidator3D.cpp
   src/3d/physics/RayBatch3D.cpp
   src/3d/physics/Raycast3D.cpp
+  src/3d/physics/RigidCharacter3D.cpp
   src/3d/physics/ShapeCast3D.cpp
   src/3d/physics/World.cpp
   src/3d/physics/WorldSettings.cpp
@@ -285,6 +288,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/jolt/CollisionShape3D.cpp
   src/3d/physics/jolt/ContactFilter.cpp
   src/3d/physics/jolt/ContactRecorder3D.cpp
+  src/3d/physics/jolt/DynamicCharacter3D.cpp
+  src/3d/physics/jolt/GroundReader3D.cpp
   src/3d/physics/jolt/IgnoredBodies3D.cpp
   src/3d/physics/jolt/InnerBodies3D.cpp
   src/3d/physics/jolt/Joints.cpp

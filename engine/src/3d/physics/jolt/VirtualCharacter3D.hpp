@@ -30,7 +30,7 @@ class VirtualCharacter3D final : public CharacterMotion3D {
     void refreshGround() override;
     [[nodiscard]] Body::Transform getTransform() const override;
     void setTransform(const Body::Transform& value) override;
-    [[nodiscard]] Ground getGround() const override;
+    [[nodiscard]] CharacterGround3D::Found getGround() const override;
     [[nodiscard]] bool setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
     void configure(const Character3D::Options& value) override;
     [[nodiscard]] std::optional<std::uint32_t> getBodyId() const override;

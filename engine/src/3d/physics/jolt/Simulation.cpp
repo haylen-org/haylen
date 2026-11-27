@@ -13,6 +13,7 @@
 #include "3d/physics/jolt/BodyEvents3D.hpp"
 #include "3d/physics/jolt/CollisionShape3D.hpp"
 #include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/DynamicCharacter3D.hpp"
 #include "3d/physics/jolt/Materials.hpp"
 #include "3d/physics/jolt/StateHasher.hpp"
 #include "3d/physics/jolt/VirtualCharacter3D.hpp"
@@ -164,7 +165,7 @@ bool Simulation::isCharacterBody(BodyId id) const noexcept {
     return slot < records.size() && records[slot].character;
 }
 
-void Simulation::adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<const physics3d::CollisionShape3D> shape) {
+void Simulation::adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<const physics3d::CollisionShape3D> shape, std::optional<float> mass) {
     const BodyId body = id.GetIndexAndSequenceNumber();
     JPH::Body& joltBody = getBody(body);
     const Body::Options defaults{};
@@ -179,6 +180,7 @@ void Simulation::adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<const
 
     Record record;
     record.shape = std::move(shape);
+    record.mass = mass;
     record.character = true;
     records[slot] = std::move(record);
 }
@@ -752,6 +754,10 @@ void Simulation::collectActiveBodies(std::vector<BodyId>& ids) const {
 
 std::unique_ptr<CharacterMotion3D> Simulation::createCharacter(const Character3D::Options& options) {
     return std::make_unique<VirtualCharacter3D>(*this, allocator, characters, options);
+}
+
+std::unique_ptr<RigidCharacterMotion3D> Simulation::createRigidCharacter(const RigidCharacter3D::Options& options) {
+    return std::make_unique<DynamicCharacter3D>(*this, options);
 }
 
 math::Box Simulation::getBounds() const {

@@ -18,6 +18,7 @@
 #include "haylen/3d/physics/ContactListener3D.hpp"
 #include "haylen/3d/physics/ContactPoint3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/math/Box.hpp"
@@ -219,6 +220,9 @@ class Simulation {
 
     // Makes the motion of a character of options that the character checked, which collides with the bodies whose category its mask takes and with the other characters of the simulation.
     [[nodiscard]] virtual std::unique_ptr<CharacterMotion3D> createCharacter(const Character3D::Options& options) = 0;
+
+    // Makes the motion of a rigid character of options that the character checked, a dynamic body of the simulation with its rotation locked.
+    [[nodiscard]] virtual std::unique_ptr<RigidCharacterMotion3D> createRigidCharacter(const RigidCharacter3D::Options& options) = 0;
 
     // Fills `ids` with the bodies that are awake, in the storage it holds, so a world that keeps the vector allocates nothing once it grew.
     virtual void collectActiveBodies(std::vector<BodyId>& ids) const = 0;

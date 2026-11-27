@@ -4,6 +4,7 @@
 
 #include "3d/physics/jolt/CollisionShape3D.hpp"
 #include "3d/physics/jolt/Converter.hpp"
+#include "3d/physics/jolt/GroundReader3D.hpp"
 #include "3d/physics/jolt/QueryFilter.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -30,7 +31,7 @@ VirtualCharacter3D::VirtualCharacter3D(Simulation& owner, StepAllocator& memory,
     character = new JPH::CharacterVirtual(&settings, Converter::toJolt(options.position), Converter::toJolt(options.rotation), &system);
     const JPH::BodyID inner = character->GetInnerBodyID();
     if (!inner.IsInvalid()) {
-        simulation.adoptCharacterBody(inner, innerShape);
+        simulation.adoptCharacterBody(inner, innerShape, std::nullopt);
         JPH::BodyLockWrite lock(system.GetBodyLockInterfaceNoLock(), inner);
         InnerBodies3D::mark(lock.GetBody());
     }
@@ -98,29 +99,8 @@ void VirtualCharacter3D::setTransform(const Body::Transform& value) {
     refreshContacts();
 }
 
-CharacterMotion3D::Ground VirtualCharacter3D::getGround() const {
-    Ground ground{.position = Converter::fromJolt(character->GetGroundPosition()), .normal = Converter::fromJolt(character->GetGroundNormal()), .velocity = Converter::fromJolt(character->GetGroundVelocity())};
-    switch (character->GetGroundState()) {
-    case JPH::CharacterBase::EGroundState::OnGround:
-        ground.state = Character3D::GroundState::OnGround;
-        break;
-    case JPH::CharacterBase::EGroundState::OnSteepGround:
-        ground.state = Character3D::GroundState::OnSteepGround;
-        break;
-    case JPH::CharacterBase::EGroundState::NotSupported:
-        ground.state = Character3D::GroundState::NotSupported;
-        break;
-    case JPH::CharacterBase::EGroundState::InAir:
-        ground.state = Character3D::GroundState::InAir;
-        break;
-    }
-
-    const JPH::BodyID body = character->GetGroundBodyID();
-    if (!body.IsInvalid()) {
-        ground.body = body.GetIndexAndSequenceNumber();
-    }
-
-    return ground;
+CharacterGround3D::Found VirtualCharacter3D::getGround() const {
+    return GroundReader3D::read(*character);
 }
 
 // The new shape may overlap the geometry by a little more than the padding, which the next move resolves, as standing up from a crouch next to a wall does.
