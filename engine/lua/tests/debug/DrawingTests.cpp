@@ -14,6 +14,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -96,6 +97,33 @@ TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
     drawer.disconnect();
     (void)drawFrame(texture);
     EXPECT_TRUE(kinds.empty());
+    EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds", "physics"}));
+}
+
+// A drawer whose owner ended draws no more and leaves after the next canvas, while a drawer without an owner stays until its connection ends.
+TEST_F(DebugDrawingTest, ADrawerWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) {
+    haylen::plugins::DebugPlugin& plugin = getPlugin();
+    haylen::core::LifetimeSource owner;
+    int owned = 0;
+    int unowned = 0;
+    const haylen::core::Connection ownedDrawer = plugin.addDrawer("marks", [&owned](haylen::graphics2d::Renderer&) { ++owned; }, owner.getLifetime());
+    haylen::core::Connection unownedDrawer = plugin.addDrawer("marks", [&unowned](haylen::graphics2d::Renderer&) { ++unowned; });
+    const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
+    plugin.setDrawing("marks", true);
+    (void)drawFrame(texture);
+    EXPECT_GT(owned, 0);
+    EXPECT_GT(unowned, 0);
+
+    owner.end();
+    const int ownedBefore = owned;
+    const int unownedBefore = unowned;
+    (void)drawFrame(texture);
+    EXPECT_EQ(owned, ownedBefore);
+    EXPECT_GT(unowned, unownedBefore);
+    EXPECT_FALSE(ownedDrawer.isConnected());
+    EXPECT_TRUE(unownedDrawer.isConnected());
+
+    unownedDrawer.disconnect();
     EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds", "physics"}));
 }
 

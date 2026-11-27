@@ -53,7 +53,7 @@ void Bridge::HandlerEntry::disconnect() {
     bridge = nullptr;
 }
 
-core::Connection Bridge::registerHandler(std::string method, Handler handler) {
+core::Connection Bridge::registerHandler(std::string method, Handler handler, core::Lifetime owner) {
     if (method.empty() || !handler) {
         throw std::invalid_argument("A platform handler needs a method name and a function.");
     }
@@ -62,6 +62,7 @@ core::Connection Bridge::registerHandler(std::string method, Handler handler) {
     entry->bridge = this;
     entry->method = method;
     entry->handler = std::move(handler);
+    entry->owner = std::move(owner);
 
     std::shared_ptr<HandlerEntry>& registered = handlers[std::move(method)];
     if (registered) {
@@ -74,7 +75,7 @@ core::Connection Bridge::registerHandler(std::string method, Handler handler) {
 
 bool Bridge::hasHandler(std::string_view method) const {
     const auto found = handlers.find(std::string(method));
-    return found != handlers.end() && !found->second->blocked;
+    return found != handlers.end() && found->second->isConnected() && !found->second->blocked;
 }
 
 std::uint64_t Bridge::call(std::string_view method, const Payload& params, Callback callback, std::optional<std::chrono::steady_clock::duration> timeout) {
@@ -123,7 +124,13 @@ void Bridge::send(std::string_view method, const Payload& params) {
 }
 
 void Bridge::start(std::uint64_t id, std::string_view method, const Payload& params, std::span<const varn::dataview::DataView> views, Reply reply) {
-    const auto found = handlers.find(std::string(method));
+    auto found = handlers.find(std::string(method));
+    if (found != handlers.end() && found->second->owner.isEnded()) {
+        found->second->bridge = nullptr;
+        handlers.erase(found);
+        found = handlers.end();
+    }
+
     if (found == handlers.end() || found->second->blocked) {
         dispatcher(id, method, params.json.dump(), params.buffers, views);
         return;

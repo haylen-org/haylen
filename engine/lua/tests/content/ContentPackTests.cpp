@@ -16,6 +16,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -97,6 +98,16 @@ TEST_F(ContentPackTest, FailsALoadWhoseSourceFailsOrGoesAway) {
     slow->answer();
     engine->frame(1.0 / 60.0);
     EXPECT_FALSE(engine->getContent().isLocal("expansion/island.json"));
+
+    // A source whose owner ended is never asked again.
+    haylen::core::LifetimeSource owner;
+    const auto owned = std::make_shared<test::StorePackSource>();
+    owned->install("expansion", shipped.getPath() / "packs" / "expansion");
+    const haylen::core::Connection ownedConnection = engine->getContent().addPackSource(owned, owner.getLifetime());
+    owner.end();
+    EXPECT_NE(loadIsland(), "");
+    EXPECT_EQ(owned->getRequests(), 0);
+    EXPECT_FALSE(ownedConnection.isConnected());
 }
 
 TEST_F(ContentPackTest, TakesPacksFromTheSourcesThatLuaGives) {

@@ -21,6 +21,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/Monitor.hpp"
@@ -647,6 +648,32 @@ TEST(StatsTest, DrawsTheDebugWindowsInTheirOwnColorsWhateverTheTheme) {
     EXPECT_NE(theme, own);
     EXPECT_TRUE(drawn(own));
     EXPECT_FALSE(drawn(theme));
+}
+
+// A monitor whose owner ended samples no more and leaves after the next frame, while a monitor without an owner stays until its connection ends.
+TEST(StatsTest, AMonitorWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) {
+    test::LuaFixture fixture;
+    haylen::plugins::DebugPlugin& plugin = fixture.engine().getPlugin<haylen::plugins::DebugPlugin>();
+    haylen::core::LifetimeSource owner;
+    int samples = 0;
+    int unownedSamples = 0;
+    const haylen::core::Connection monitor = plugin.addMonitor("owned", [&samples] { return ++samples * 1.0; }, owner.getLifetime());
+    haylen::core::Connection unowned = plugin.addMonitor("unowned", [&unownedSamples] { return ++unownedSamples * 1.0; });
+    fixture.frames(2);
+    EXPECT_EQ(samples, 2);
+    EXPECT_EQ(unownedSamples, 2);
+
+    owner.end();
+    fixture.frames(2);
+    EXPECT_EQ(samples, 2);
+    EXPECT_EQ(unownedSamples, 4);
+    ASSERT_EQ(MonitorReader::list(plugin).size(), 1U);
+    EXPECT_EQ(MonitorReader::list(plugin)[0]->getName(), "unowned");
+    EXPECT_FALSE(monitor.isConnected());
+    EXPECT_TRUE(unowned.isConnected());
+
+    unowned.disconnect();
+    EXPECT_TRUE(MonitorReader::list(plugin).empty());
 }
 
 } // namespace haylen::lua::debug

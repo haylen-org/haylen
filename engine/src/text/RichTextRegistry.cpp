@@ -25,7 +25,7 @@ void RichTextRegistry::registerBuiltInEffects() {
     effects.insert_or_assign("pulse", &Effect::pulse);
 }
 
-core::Connection RichTextRegistry::registerEffect(std::string name, Effect::Function effect) {
+core::Connection RichTextRegistry::registerEffect(std::string name, Effect::Function effect, core::Lifetime owner) {
     if (name.empty() || name.find_first_of(" =[]/") != std::string::npos) {
         throw std::invalid_argument("A text effect name must be a single word, not \"" + name + "\".");
     }
@@ -42,10 +42,23 @@ core::Connection RichTextRegistry::registerEffect(std::string name, Effect::Func
         throw std::invalid_argument("The text effect \"" + name + "\" needs a function.");
     }
 
+    // The effects whose owner ended leave first, so their names are free again.
+    std::vector<std::shared_ptr<EffectEntry>> ended;
+    for (const auto& [registered, entry] : registrations) {
+        if (entry->owner.isEnded()) {
+            ended.push_back(entry);
+        }
+    }
+
+    for (const std::shared_ptr<EffectEntry>& entry : ended) {
+        entry->disconnect();
+    }
+
     auto entry = std::make_shared<EffectEntry>();
     entry->registry = this;
     entry->name = name;
     entry->effect = std::move(effect);
+    entry->owner = std::move(owner);
 
     std::shared_ptr<EffectEntry>& registered = registrations[name];
     if (registered) {
@@ -55,7 +68,7 @@ core::Connection RichTextRegistry::registerEffect(std::string name, Effect::Func
     registered = entry;
     // clang-format off
     effects.insert_or_assign(std::move(name), [running = std::shared_ptr<const EffectEntry>(entry)](Effect::Glyph& glyph, const Effect::Parameters& parameters) {
-        if (!running->blocked) {
+        if (!running->blocked && !running->owner.isEnded()) {
             running->effect(glyph, parameters);
         }
     });
@@ -79,16 +92,23 @@ void RichTextRegistry::EffectEntry::disconnect() {
 
 const Effect::Function* RichTextRegistry::findEffect(std::string_view name) const noexcept {
     const auto found = effects.find(name);
-    return found != effects.end() ? &found->second : nullptr;
+    return found != effects.end() && !isEnded(name) ? &found->second : nullptr;
 }
 
 std::vector<std::string> RichTextRegistry::getEffectNames() const {
     std::vector<std::string> names;
     for (const auto& [name, effect] : effects) {
-        names.push_back(name);
+        if (!isEnded(name)) {
+            names.push_back(name);
+        }
     }
 
     return names;
+}
+
+bool RichTextRegistry::isEnded(std::string_view name) const noexcept {
+    const auto found = registrations.find(name);
+    return found != registrations.end() && found->second->owner.isEnded();
 }
 
 void RichTextRegistry::registerIcon(std::string name, Icon icon) {

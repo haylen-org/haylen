@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -32,8 +33,8 @@ class RichTextRegistry final {
         return family;
     }
 
-    // Registers an effect under a tag name, replacing an effect the app registered before, until the connection that the registration returns ends. Markup tags and built-in effects keep their names. Rich text whose markup took the effect keeps it, and runs nothing for it while its connection is blocked.
-    core::Connection registerEffect(std::string name, Effect::Function effect);
+    // Registers an effect under a tag name, replacing an effect the app registered before, until the connection that the registration returns ends. Markup tags and built-in effects keep their names. Rich text whose markup took the effect keeps it, and from the next frame it builds runs nothing for it while its connection is blocked or once its owner ended. An effect whose owner ended reads as absent and leaves the next time an effect registers.
+    core::Connection registerEffect(std::string name, Effect::Function effect, core::Lifetime owner = {});
     [[nodiscard]] const Effect::Function* findEffect(std::string_view name) const noexcept;
     [[nodiscard]] std::vector<std::string> getEffectNames() const;
 
@@ -51,11 +52,12 @@ class RichTextRegistry final {
         RichTextRegistry* registry = nullptr;
         std::string name;
         Effect::Function effect;
+        core::Lifetime owner;
         bool blocked = false;
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override {
-            return registry != nullptr;
+            return registry != nullptr && !owner.isEnded();
         }
         void setBlocked(bool value) override {
             blocked = value;
@@ -66,6 +68,9 @@ class RichTextRegistry final {
     };
 
     void registerBuiltInEffects();
+
+    // Whether the effect of the name was registered by an owner that ended.
+    [[nodiscard]] bool isEnded(std::string_view name) const noexcept;
 
     std::shared_ptr<FontFamily> family;
     std::map<std::string, Effect::Function, std::less<>> effects;

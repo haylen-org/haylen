@@ -25,7 +25,7 @@ void Console::Entry::disconnect() {
 }
 
 // Names are single words, so a line always starts with the name of its command.
-core::Connection Console::addCommand(Command command) {
+core::Connection Console::addCommand(Command command, core::Lifetime owner) {
     if (command.name.empty() || std::ranges::any_of(command.name, [](char character) { return character == ' ' || character == '\t' || character == '"'; })) {
         throw std::invalid_argument(std::format("The command name \"{}\" is not one word. Name a command with letters, digits and symbols without spaces or quotes.", command.name));
     }
@@ -40,10 +40,12 @@ core::Connection Console::addCommand(Command command) {
         throw std::invalid_argument(std::format("The command \"{}\" has a required argument after an optional one. Put the optional arguments last.", command.name));
     }
 
+    removeEnded();
     removeCommand(command.name);
     auto entry = std::make_shared<Entry>();
     entry->console = this;
     entry->command = std::move(command);
+    entry->owner = std::move(owner);
     const auto position = std::ranges::upper_bound(entries, entry->command.name, {}, [](const std::shared_ptr<Entry>& item) -> const std::string& { return item->command.name; });
     entries.insert(position, entry);
     return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
@@ -64,15 +66,30 @@ bool Console::hasCommand(std::string_view name) const {
 }
 
 std::shared_ptr<Console::Entry> Console::find(std::string_view name) const {
-    const auto found = std::ranges::find(entries, name, [](const std::shared_ptr<Entry>& entry) -> std::string_view { return entry->command.name; });
+    const auto found = std::ranges::find_if(entries, [name](const std::shared_ptr<Entry>& entry) { return entry->isConnected() && entry->command.name == name; });
     return found == entries.end() ? nullptr : *found;
+}
+
+void Console::removeEnded() {
+    // clang-format off
+    std::erase_if(entries, [](const std::shared_ptr<Entry>& entry) {
+        if (!entry->owner.isEnded()) {
+            return false;
+        }
+
+        entry->console = nullptr;
+        return true;
+    });
+    // clang-format on
 }
 
 std::vector<const Console::Command*> Console::getCommands() const {
     std::vector<const Command*> commands;
     commands.reserve(entries.size());
     for (const std::shared_ptr<Entry>& entry : entries) {
-        commands.push_back(&entry->command);
+        if (entry->isConnected()) {
+            commands.push_back(&entry->command);
+        }
     }
 
     return commands;
@@ -81,6 +98,7 @@ std::vector<const Console::Command*> Console::getCommands() const {
 // The handler may remove its own command, so the entry stays alive until it returns.
 Console::Result Console::run(std::string_view line) {
     try {
+        removeEnded();
         const std::vector<Token> tokens = split(line);
         if (tokens.empty()) {
             return {.ok = true, .output = {}};

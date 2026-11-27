@@ -10,6 +10,7 @@
 
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
@@ -305,6 +306,29 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
     EXPECT_THROW(registry()->registerEffect("wave", [](Effect::Glyph&, const Effect::Parameters&) {}), std::invalid_argument);
     EXPECT_THROW(registry()->registerEffect("b", [](Effect::Glyph&, const Effect::Parameters&) {}), std::invalid_argument);
     EXPECT_THROW(registry()->registerEffect("gradient", [](Effect::Glyph&, const Effect::Parameters&) {}), std::invalid_argument);
+
+    // An effect whose owner ended reads as absent for new markup and frees its name for the next registration, and the text that took it shows plain glyphs from its next frame, while an effect without an owner stays until its connection ends.
+    core::LifetimeSource owner;
+    const core::Connection hiding = registry()->registerEffect("hide", [](Effect::Glyph& glyph, const Effect::Parameters&) { glyph.visible = false; }, owner.getLifetime());
+    core::Connection unowned = registry()->registerEffect("blank", [](Effect::Glyph& glyph, const Effect::Parameters&) { glyph.visible = false; });
+    RichText hidden = make("[hide]ab[/hide][blank]cd[/blank]");
+    EXPECT_FALSE(glyphOf(hidden.getFrame(), U'a').visible);
+    EXPECT_FALSE(glyphOf(hidden.getFrame(), U'c').visible);
+    owner.end();
+    EXPECT_EQ(registry()->findEffect("hide"), nullptr);
+    hidden.update(1.0F / 60.0F);
+    EXPECT_TRUE(glyphOf(hidden.getFrame(), U'a').visible);
+    EXPECT_FALSE(glyphOf(hidden.getFrame(), U'c').visible);
+    EXPECT_THROW((void)make("[hide]ab[/hide]"), std::invalid_argument);
+    EXPECT_FALSE(hiding.isConnected());
+    EXPECT_TRUE(unowned.isConnected());
+    EXPECT_NE(registry()->findEffect("blank"), nullptr);
+
+    const core::Connection again = registry()->registerEffect("hide", [](Effect::Glyph&, const Effect::Parameters&) {});
+    EXPECT_NE(registry()->findEffect("hide"), nullptr);
+    EXPECT_NE(registry()->findEffect("blank"), nullptr);
+    unowned.disconnect();
+    EXPECT_EQ(registry()->findEffect("blank"), nullptr);
 }
 
 // The attributes of an effect take only finite numbers, so an infinite or undefined amplitude is reported like any other value that is no number.

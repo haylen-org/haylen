@@ -12,6 +12,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
 
 namespace haylen::debug {
 
@@ -51,8 +52,8 @@ class Console final {
 
     Console();
 
-    // Adds a command, replacing the one with the same name. Disconnecting the connection removes it.
-    core::Connection addCommand(Command command);
+    // Adds a command, replacing the one with the same name. Disconnecting the connection removes it, and a command whose owner ended reads as absent and leaves the next time a command runs or is added.
+    core::Connection addCommand(Command command, core::Lifetime owner = {});
     bool removeCommand(std::string_view name);
     [[nodiscard]] bool hasCommand(std::string_view name) const;
 
@@ -78,11 +79,12 @@ class Console final {
     struct Entry final : core::Connection::Link {
         Console* console = nullptr;
         Command command;
+        core::Lifetime owner;
         bool blocked = false;
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override {
-            return console != nullptr;
+            return console != nullptr && !owner.isEnded();
         }
         void setBlocked(bool value) override {
             blocked = value;
@@ -98,7 +100,11 @@ class Console final {
     [[nodiscard]] static std::string_view describeKind(Kind kind) noexcept;
     [[nodiscard]] static std::string_view describePosition(std::size_t index) noexcept;
 
+    // Finds the command of the name whose owner did not end.
     [[nodiscard]] std::shared_ptr<Entry> find(std::string_view name) const;
+
+    // Drops the commands whose owner ended.
+    void removeEnded();
     [[nodiscard]] std::string help(const core::Json& arguments) const;
 
     std::vector<std::shared_ptr<Entry>> entries;

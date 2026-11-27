@@ -88,8 +88,8 @@ class Bridge final {
     Bridge(const Bridge&) = delete;
     Bridge& operator=(const Bridge&) = delete;
 
-    // Handlers registered in C++ take precedence over the native dispatcher for their method, until the connection that the registration returns ends or a later registration of the method replaces them. A blocked handler leaves its method to native code. Their reply may come later from any thread, even after the bridge is gone.
-    core::Connection registerHandler(std::string method, Handler handler);
+    // Handlers registered in C++ take precedence over the native dispatcher for their method, until the connection that the registration returns ends, its owner ends or a later registration of the method replaces them. A blocked handler leaves its method to native code, and so does one whose owner ended, which leaves the bridge the next time its method is called. Their reply may come later from any thread, even after the bridge is gone.
+    core::Connection registerHandler(std::string method, Handler handler, core::Lifetime owner = {});
     [[nodiscard]] bool hasHandler(std::string_view method) const;
 
     // A call with a timeout fails with the code `timeout` when no answer arrived in time, and native code hears that it was given up. The caller keeps the views of the parameters alive until the call returns. Throws `std::invalid_argument` for an empty method name, parameters that refer to a buffer they lack, or a token that names no live view.
@@ -142,11 +142,12 @@ class Bridge final {
         Bridge* bridge = nullptr;
         std::string method;
         Handler handler;
+        core::Lifetime owner;
         bool blocked = false;
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override {
-            return bridge != nullptr;
+            return bridge != nullptr && !owner.isEnded();
         }
         void setBlocked(bool value) override {
             blocked = value;

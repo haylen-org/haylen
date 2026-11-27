@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "haylen/core/JsonBytes.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "platform/BridgeRelay.hpp"
@@ -622,6 +623,24 @@ TEST(BridgeTest, GathersTheBatchedEventsOfAFrameIntoOneList) {
     core::Connection gps = bridge.on("gps.fix", [&](const Bridge::Payload& payload) { fixes.push_back(payload.json); });
     bridge.pump();
     EXPECT_EQ(fixes, (std::vector<core::Json>{core::Json::parse("[0, 1, 2]"), core::Json::parse("[3, 4, 5]")}));
+}
+
+// A handler whose owner ended leaves its method to native code, which the next call reaches.
+TEST(BridgeTest, AHandlerWhoseOwnerEndedLeavesItsMethodToNativeCode) {
+    std::vector<std::string> dispatched;
+    Bridge bridge([&dispatched](std::uint64_t, std::string_view method, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) { dispatched.emplace_back(method); }, [](std::uint64_t, std::string_view) {});
+    core::LifetimeSource owner;
+    int handled = 0;
+    const core::Connection connection = bridge.registerHandler("app.greet", [&handled](const Bridge::Payload&, const Bridge::Reply&) { ++handled; }, owner.getLifetime());
+    bridge.send("app.greet", {});
+    EXPECT_TRUE(bridge.hasHandler("app.greet"));
+
+    owner.end();
+    EXPECT_FALSE(bridge.hasHandler("app.greet"));
+    bridge.send("app.greet", {});
+    EXPECT_EQ(handled, 1);
+    EXPECT_EQ(dispatched, (std::vector<std::string>{"app.greet"}));
+    EXPECT_FALSE(connection.isConnected());
 }
 
 } // namespace haylen::platform

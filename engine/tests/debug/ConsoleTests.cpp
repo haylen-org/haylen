@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/debug/Console.hpp"
 
 namespace haylen::debug {
@@ -74,6 +75,32 @@ TEST_F(ConsoleTest, FailsWithTheErrorOfAHandlerAndRemovesCommandsWithTheirConnec
     EXPECT_EQ(console.run("help gold").output, "gold <integer> [word]\nAdds gold.");
     EXPECT_TRUE(console.removeCommand("gold"));
     EXPECT_FALSE(gold.isConnected());
+}
+
+TEST_F(ConsoleTest, ACommandWhoseOwnerEndedIsGoneForTheNextLine) {
+    haylen::core::LifetimeSource owner;
+    int calls = 0;
+    // clang-format off
+    const haylen::core::Connection owned = console.addCommand({.name = "owned", .help = "Counts.", .parameters = {}, .handler = [&calls](const haylen::core::Json&) {
+        ++calls;
+        return std::string();
+    }}, owner.getLifetime());
+    // clang-format on
+    EXPECT_TRUE(console.run("owned").ok);
+    EXPECT_TRUE(console.hasCommand("owned"));
+
+    owner.end();
+    EXPECT_FALSE(console.hasCommand("owned"));
+    EXPECT_FALSE(std::ranges::any_of(console.getCommands(), [](const Console::Command* command) { return command->name == "owned"; }));
+    const Console::Result result = console.run("owned");
+    EXPECT_FALSE(result.ok);
+    EXPECT_EQ(result.output, "There is no command \"owned\". Type \"help\" to list the commands.");
+    EXPECT_EQ(calls, 1);
+    EXPECT_FALSE(owned.isConnected());
+
+    // The command of the fixture has no owner, so it stays until its connection ends.
+    EXPECT_TRUE(console.hasCommand("gold"));
+    EXPECT_TRUE(console.run("gold 5").ok);
 }
 
 } // namespace haylen::debug

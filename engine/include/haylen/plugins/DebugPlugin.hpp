@@ -19,6 +19,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/RingBuffer.hpp"
 #include "haylen/debug/Breadcrumb.hpp"
@@ -114,8 +115,8 @@ class DebugPlugin final : public Plugin {
     [[nodiscard]] std::vector<std::string> getDrawings() const;
     void readDrawingNames(std::vector<std::string>& names) const;
 
-    // Adds a drawer to a drawing by name, which several drawers may share, and disconnecting the connection removes it.
-    core::Connection addDrawer(std::string name, Drawer drawer);
+    // Adds a drawer to a drawing by name, which several drawers may share, and disconnecting the connection removes it. A drawer whose owner ended draws no more and leaves after the next drawing pass.
+    core::Connection addDrawer(std::string name, Drawer drawer, core::Lifetime lifetime = {});
 
     void setDrawKey(std::optional<input::Key> value) noexcept {
         drawKey = value;
@@ -134,8 +135,8 @@ class DebugPlugin final : public Plugin {
     [[nodiscard]] debug::Stats captureStats(core::Engine& engine) const;
     void updateStats(core::Engine& engine, debug::Stats& stats) const;
 
-    // Adds a monitor sampled once per frame, replacing the monitor with the same name. Disconnecting the connection removes the monitor, and blocking it holds the value and history without sampling.
-    core::Connection addMonitor(std::string name, debug::Monitor::Sampler sampler);
+    // Adds a monitor sampled once per frame, replacing the monitor with the same name. Disconnecting the connection removes the monitor, and blocking it holds the value and history without sampling. A monitor whose owner ended samples no more and leaves after the next sampling pass.
+    core::Connection addMonitor(std::string name, debug::Monitor::Sampler sampler, core::Lifetime lifetime = {});
     bool removeMonitor(std::string_view name);
     void readMonitors(std::vector<std::shared_ptr<debug::Monitor>>& registered) const;
 
@@ -222,11 +223,12 @@ class DebugPlugin final : public Plugin {
     struct MonitorEntry final : core::Connection::Link {
         DebugPlugin* plugin = nullptr;
         std::shared_ptr<debug::Monitor> monitor;
+        core::Lifetime owner;
         bool blocked = false;
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override {
-            return plugin != nullptr;
+            return plugin != nullptr && !owner.isEnded();
         }
         void setBlocked(bool value) override {
             blocked = value;
@@ -241,11 +243,12 @@ class DebugPlugin final : public Plugin {
         DebugPlugin* plugin = nullptr;
         std::string name;
         Drawer drawer;
+        core::Lifetime owner;
         bool blocked = false;
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override {
-            return plugin != nullptr;
+            return plugin != nullptr && !owner.isEnded();
         }
         void setBlocked(bool value) override {
             blocked = value;

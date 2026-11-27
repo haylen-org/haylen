@@ -148,11 +148,12 @@ void DebugPlugin::DrawerEntry::disconnect() {
     }
 }
 
-core::Connection DebugPlugin::addDrawer(std::string name, Drawer drawer) {
+core::Connection DebugPlugin::addDrawer(std::string name, Drawer drawer, core::Lifetime lifetime) {
     auto entry = std::make_shared<DrawerEntry>();
     entry->plugin = this;
     entry->name = std::move(name);
     entry->drawer = std::move(drawer);
+    entry->owner = std::move(lifetime);
     drawers.push_back(entry);
     return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
 }
@@ -173,6 +174,17 @@ void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer& render
 
     snapshot.clear();
     drawerSnapshot = std::move(snapshot);
+
+    // clang-format off
+    std::erase_if(drawers, [](const std::shared_ptr<DrawerEntry>& entry) {
+        if (!entry->owner.isEnded()) {
+            return false;
+        }
+
+        entry->plugin = nullptr;
+        return true;
+    });
+    // clang-format on
 
     if (drawings.contains(kBoundsDrawing)) {
         renderer.drawBounds(*engine.getDefaultFont(), kBoundsColor, kBoundsLabelSize);
@@ -300,9 +312,10 @@ void DebugPlugin::MonitorEntry::disconnect() {
     }
 }
 
-core::Connection DebugPlugin::addMonitor(std::string name, debug::Monitor::Sampler sampler) {
+core::Connection DebugPlugin::addMonitor(std::string name, debug::Monitor::Sampler sampler, core::Lifetime lifetime) {
     auto entry = std::make_shared<MonitorEntry>();
     entry->monitor = std::make_shared<debug::Monitor>(std::move(name), std::move(sampler));
+    entry->owner = std::move(lifetime);
     removeMonitor(entry->monitor->getName());
     entry->plugin = this;
     monitors.push_back(entry);
@@ -755,6 +768,7 @@ void DebugPlugin::endFrame(core::Engine& engine) {
 
     snapshot.clear();
     monitorSnapshot = std::move(snapshot);
+    removeMonitors([](const MonitorEntry& entry) { return entry.owner.isEnded(); });
 }
 
 } // namespace haylen::plugins

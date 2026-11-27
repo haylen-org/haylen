@@ -18,6 +18,7 @@
 #include "haylen/content/PackSource.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 
@@ -139,8 +140,8 @@ class ContentManager final {
     // Reads the shards of a pack from a folder where a store installed them while the app runs, such as an asset pack that a store delivered on demand, so its assets load from then on. In development the folder of the app holds every pack, so it does nothing. Throws `std::runtime_error` for a path that is no folder.
     void addPackFolder(const std::filesystem::path& folder);
 
-    // Adds a source of packs, which the manager asks after the sources before it for a pack that an asset needs, before the content server, and returns the connection that removes it. A source that the connection removes while it delivers counts as one that does not deliver the pack.
-    core::Connection addPackSource(std::shared_ptr<PackSource> source);
+    // Adds a source of packs, which the manager asks after the sources before it for a pack that an asset needs, before the content server, and returns the connection that removes it. A source whose owner ended leaves the next time a pack is wanted. A source that the connection or its owner removes while it delivers counts as one that does not deliver the pack.
+    core::Connection addPackSource(std::shared_ptr<PackSource> source, core::Lifetime owner = {});
 
     // Brings the assets that the device lacks, by their paths relative to `content`, and calls back once all of them are on the device and readable, for a load that follows: the assets of packs from the sources of packs first, and the rest from the content server. Throws `std::invalid_argument` for an asset that does not exist.
     void acquire(const std::vector<std::string>& paths, ProgressCallback onProgress, Completion done);
@@ -182,11 +183,11 @@ class ContentManager final {
     // A source of packs as the manager holds it. Removing it answers the requests that wait for it as not delivered, and its late answers change nothing.
     class PackSourceLink final : public core::Connection::Link {
       public:
-        explicit PackSourceLink(std::shared_ptr<PackSource> value) : source(std::move(value)) {}
+        PackSourceLink(std::shared_ptr<PackSource> value, core::Lifetime sourceOwner) : source(std::move(value)), owner(std::move(sourceOwner)) {}
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override {
-            return source != nullptr;
+            return source != nullptr && !owner.isEnded();
         }
         void setBlocked(bool value) override {
             blocked = value;
@@ -196,6 +197,7 @@ class ContentManager final {
         }
 
         std::shared_ptr<PackSource> source;
+        core::Lifetime owner;
         std::map<std::uint64_t, std::function<void()>> waiting;
         bool blocked = false;
     };
