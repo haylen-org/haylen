@@ -19,14 +19,13 @@
 #include "2d/graphics/RendererState.hpp"
 #include "2d/graphics/TextPainter.hpp"
 #include "2d/lighting/ShadowMap.hpp"
-#include "graphics/DeviceState.hpp"
-#include "graphics/TextureResource.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -125,20 +124,20 @@ float Renderer::lowestPoint(std::span<const math::Vec2> points) noexcept {
 
 Renderer::Renderer(graphics::Device& device, core::JobSystem& jobs) : state(std::make_unique<RendererState>(device, jobs)) {
     constexpr std::array<float, 8> kCorners = {0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F};
-    state->quad = device.getGpu().makeBuffer({.data = std::as_bytes(std::span(kCorners)), .usage = {.vertex = true}, .label = "haylen-quad"});
+    state->quad = device.own(device.getGpu().makeBuffer({.data = std::as_bytes(std::span(kCorners)), .usage = {.vertex = true}, .label = "haylen-quad"}));
 
     constexpr std::uint16_t kFull = 65535;
     const std::array<GpuInstance, 2> screen{
         GpuInstance{.position = {0.0F, 0.0F}, .size = {1.0F, 1.0F}, .uv = {0, 0, kFull, kFull}, .color = 0xFFFFFFFFU, .flash = 0, .rotation = 0.0F, .parameters = {0, 0, 0, 0}, .pivot = {0.0F, 0.0F}},
         GpuInstance{.position = {0.0F, 0.0F}, .size = {1.0F, 1.0F}, .uv = {0, kFull, kFull, 0}, .color = 0xFFFFFFFFU, .flash = 0, .rotation = 0.0F, .parameters = {0, 0, 0, 0}, .pivot = {0.0F, 0.0F}},
     };
-    state->screen = device.getGpu().makeBuffer({.data = std::as_bytes(std::span(screen)), .usage = {.vertex = true}, .label = "haylen-screen"});
+    state->screen = device.own(device.getGpu().makeBuffer({.data = std::as_bytes(std::span(screen)), .usage = {.vertex = true}, .label = "haylen-screen"}));
     state->loadPrograms();
 
-    // Light maps hold light in floating point where the device renders and blends it, so lights can brighten the scene beyond its unlit colors.
+    // Light maps hold light in floating point where the device renders, blends and filters it, so lights can brighten the scene beyond its unlit colors.
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     const gpu::Device::FormatSupport& halfFloat = capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float);
-    state->lightFormat = halfFloat.render && halfFloat.blend ? gpu::Device::PixelFormat::Rgba16Float : device.getState().offscreenFormat;
+    state->lightFormat = halfFloat.render && halfFloat.blend && halfFloat.filter ? gpu::Device::PixelFormat::Rgba16Float : device.getOffscreenFormat();
 
     state->transparent = device.createTexture(graphics::Image(1, 1), {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
     state->light = device.createTexture(graphics::Image(RendererState::kLightTextureSize, RendererState::kLightTextureSize, radialFalloff(RendererState::kLightTextureSize)), {.filter = graphics::Texture::Filter::Linear});
@@ -147,27 +146,7 @@ Renderer::Renderer(graphics::Device& device, core::JobSystem& jobs) : state(std:
     state->metaball = device.createTexture(graphics::Image(RendererState::kMetaballTextureSize, RendererState::kMetaballTextureSize, metaballKernel(RendererState::kMetaballTextureSize)), {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
 }
 
-// The programs of the packages go to the device graveyard with the packages, and the objects of the renderer go at once.
-Renderer::~Renderer() {
-    gpu::Device& gpu = state->getGpu();
-    for (const auto& [key, pipeline] : state->pipelines) {
-        gpu.destroy(pipeline);
-    }
-
-    for (graphics::Shader& package : state->packages) {
-        package.getResource()->release();
-    }
-
-    if (state->shadowImage.isValid()) {
-        gpu.destroy(state->shadowImage);
-    }
-
-    for (const gpu::Device::Buffer buffer : {state->quad, state->screen, state->instanceBuffer, state->vertexBuffer, state->indexBuffer, state->lightBuffer}) {
-        if (buffer.isValid()) {
-            gpu.destroy(buffer);
-        }
-    }
-}
+Renderer::~Renderer() = default;
 
 void Renderer::beginFrame(const graphics::Viewport& viewport, math::Color clearColor) {
     ++state->frame;
@@ -554,7 +533,7 @@ void Renderer::addMesh(const graphics::Texture& texture, std::span<const MeshVer
     }
 
     const graphics::Texture& used = texture.isValid() ? texture : state->white;
-    const bool flipped = used.getResource()->flipped;
+    const bool flipped = used.getResource()->isFlipped();
     std::vector<GpuVertex>& packed = state->scratchVertices;
     packed.clear();
     FrameStorage::reserveFor(packed, vertices.size());
@@ -578,7 +557,7 @@ void Renderer::drawStroke(std::span<const math::Vec2> points, const Stroke& stro
     }
 
     const graphics::Texture& used = stroke.texture.isValid() ? stroke.texture : state->white;
-    state->strokes.build(points, stroke, state->getPixelSize(), used.getSize(), used.getResource()->flipped);
+    state->strokes.build(points, stroke, state->getPixelSize(), used.getSize(), used.getResource()->isFlipped());
     state->addMesh(used, state->strokes.getVertices(), state->strokes.getIndices(), order);
 }
 
@@ -1196,7 +1175,7 @@ void Renderer::visitDrawn(const DrawnVisitor& visitor) const {
             const bool named = quad == item.first || item.count == stride;
             const std::size_t texture = item.program == Program::Batch ? state->instances[quad + 1].getDataTexture() : 0;
             const graphics::TextureResource* drawn = texture == 0 ? item.texture : state->shades[item.shade].batchTextures[texture - 1];
-            visitor({.corners = state->instances[quad].getCorners(), .label = named ? std::string_view(drawn->label) : std::string_view()});
+            visitor({.corners = state->instances[quad].getCorners(), .label = named ? std::string_view(drawn->getLabel()) : std::string_view()});
         }
     }
 }
@@ -1293,12 +1272,11 @@ StaticSpriteBatch Renderer::createStaticBatch(const graphics::Texture& texture, 
     }
 
     auto resource = std::make_shared<StaticBatchResource>();
-    resource->buffer = state->getGpu().makeBuffer({.data = std::as_bytes(std::span(packed)), .usage = {.vertex = true}, .label = "haylen-static-batch"});
+    resource->buffer = state->device.own(state->getGpu().makeBuffer({.data = std::as_bytes(std::span(packed)), .usage = {.vertex = true}, .label = "haylen-static-batch"}));
     resource->count = sprites.size();
     resource->tracked.setBytes(packed.size() * sizeof(GpuInstance));
     resource->texture = texture;
     resource->bounds = bounds;
-    resource->graveyard = state->device.getState().graveyard;
     return StaticSpriteBatch(std::move(resource));
 }
 

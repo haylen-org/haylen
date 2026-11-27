@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -15,13 +16,14 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
-#include "graphics/TextureResource.hpp"
 #include "haylen/2d/graphics/Renderer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
 #include "support/AllocationTracker.hpp"
@@ -209,6 +211,46 @@ TEST(ImageTest, BleedsColorsIntoTransparentPixelsAndHalvesByAlpha) {
     EXPECT_EQ(graphics::Image::decodeFor(png, {.mipmaps = true}).getMipmaps().size(), 2U);
 }
 
+// An owner hands what a renderer made to the graveyard of the device, once, when it goes, and a moved owner hands it over only from its new place, while the device destroys it at the end of the frame.
+TEST(DeviceTest, OwnsTheObjectsThatRenderersMake) {
+    graphics::Device device(std::make_unique<gpu::NullDevice>());
+    gpu::Device& gpu = device.getGpu();
+    std::vector<gpu::Device::Pool> pools;
+    // clang-format off
+    const auto buffers = [&]() {
+        gpu.readPools(pools);
+        return std::ranges::find(pools, std::string_view("buffers"), &gpu::Device::Pool::name)->used;
+    };
+    // clang-format on
+    const int before = buffers();
+    {
+        graphics::GpuObject<gpu::Device::Buffer> first = device.own(gpu.makeBuffer({.size = 64, .usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic}));
+        graphics::GpuObject<gpu::Device::Buffer> second = std::move(first);
+        EXPECT_FALSE(first.isValid());
+        EXPECT_TRUE(second.isValid());
+        device.collectGarbage();
+        EXPECT_EQ(buffers(), before + 1);
+    }
+
+    EXPECT_EQ(buffers(), before + 1);
+    device.collectGarbage();
+    EXPECT_EQ(buffers(), before);
+}
+
+// A texture that a renderer keeps for the frame outlives its last handle until the frame ends, and goes then.
+TEST(DeviceTest, KeepsTexturesForTheFrameThatDrawsThem) {
+    graphics::Device device(std::make_unique<gpu::NullDevice>());
+    graphics::Texture texture = device.createTexture(2, 2, math::Color::white());
+    const std::weak_ptr<graphics::TextureResource> watched = texture.getResource();
+    device.retain(texture);
+    device.retain(texture);
+    texture = {};
+    EXPECT_FALSE(watched.expired());
+
+    device.collectGarbage();
+    EXPECT_TRUE(watched.expired());
+}
+
 TEST(DeviceTest, MakesTexturesWithMipmaps) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
@@ -262,9 +304,9 @@ TEST(DeviceTest, MakesRenderTargetsOfSeveralColorsADepthAndSamples) {
     const std::size_t color = 8 * 4 * 8;
     const std::size_t samples = (8 * 4 * 8 * 4) + (8 * 4 * 4 * 4);
     const graphics::RenderTarget kept = device.createRenderTarget(8, 4, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}, .depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4});
-    EXPECT_EQ(kept.getTexture().getResource()->tracked.getBytes(), color + samples);
+    EXPECT_EQ(kept.getTexture().getResource()->getBytes(), color + samples);
     const graphics::RenderTarget memoryless = device.createRenderTarget(8, 4, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}, .depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4, .memoryless = true});
-    EXPECT_EQ(memoryless.getTexture().getResource()->tracked.getBytes(), color);
+    EXPECT_EQ(memoryless.getTexture().getResource()->getBytes(), color);
 }
 
 // A render target refuses what the device cannot draw, with a sentence that names the format, the samples or the depth resolve and the graphics API.
@@ -458,9 +500,9 @@ TEST(DeviceTest, FiltersLinearTexturesWithMipmapsAnisotropically) {
     const graphics::Texture painted = device.createTexture(image, {.filter = graphics::Texture::Filter::Linear});
     const graphics::Texture flat = device.createTexture(image, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const graphics::Texture pixels = device.createTexture(image, {.filter = graphics::Texture::Filter::Nearest});
-    EXPECT_EQ(gpu.getSamplerDesc(painted.getResource()->sampler).maxAnisotropy, 16);
-    EXPECT_EQ(gpu.getSamplerDesc(flat.getResource()->sampler).maxAnisotropy, 1);
-    EXPECT_EQ(gpu.getSamplerDesc(pixels.getResource()->sampler).maxAnisotropy, 1);
+    EXPECT_EQ(gpu.getSamplerDesc(painted.getResource()->getSampler()).maxAnisotropy, 16);
+    EXPECT_EQ(gpu.getSamplerDesc(flat.getResource()->getSampler()).maxAnisotropy, 1);
+    EXPECT_EQ(gpu.getSamplerDesc(pixels.getResource()->getSampler()).maxAnisotropy, 1);
 }
 
 // Dynamic textures change in place and reach the GPU once per frame, with the last pixels they received however many updates the frame made.
@@ -473,7 +515,7 @@ TEST(DeviceTest, UploadsEachChangedDynamicTextureOncePerFrame) {
     fixture.frames(1);
     const graphics::Texture atlas = device.createDynamicDistanceTexture(4, 2, std::vector<std::uint16_t>(8, 0), {.filter = graphics::Texture::Filter::Linear});
     const graphics::Texture image = device.createDynamicTexture(2, 2, math::Color::white());
-    const std::uint64_t atlasImage = atlas.getResource()->image.id;
+    const std::uint64_t atlasImage = atlas.getResource()->getImage().id;
     EXPECT_EQ(atlas.getOptions().filter, graphics::Texture::Filter::Linear);
     EXPECT_EQ(image.getSize(), math::Vec2(2.0F, 2.0F));
 
@@ -490,7 +532,7 @@ TEST(DeviceTest, UploadsEachChangedDynamicTextureOncePerFrame) {
     EXPECT_EQ(gpu.getLastFrame().imageWrites, 1);
     EXPECT_EQ(gpu.getLastFrame().imageWriteBytes, 16U);
     EXPECT_EQ(fixture.engine().getRenderer2D().getStats().uploadedBytes, 16U);
-    EXPECT_EQ(atlas.getResource()->image.id, atlasImage);
+    EXPECT_EQ(atlas.getResource()->getImage().id, atlasImage);
 
     fixture.frames(1);
     EXPECT_EQ(gpu.getLastFrame().imageWrites, 0);
@@ -498,7 +540,8 @@ TEST(DeviceTest, UploadsEachChangedDynamicTextureOncePerFrame) {
     // A dynamic texture that takes a new size keeps its handle and stays dynamic, and its new pixels wait for the next frame.
     device.replaceTexture(image, graphics::Image(3, 1, math::Color::white()));
     EXPECT_EQ(image.getSize(), math::Vec2(3.0F, 1.0F));
-    EXPECT_EQ(image.getResource()->staged.front().pixels.size(), 12U);
+    fixture.frames(1);
+    EXPECT_EQ(gpu.getLastFrame().imageWriteBytes, 12U);
     device.updateTexture(image, std::vector<std::uint8_t>(12, 7));
     fixture.frames(1);
     EXPECT_EQ(gpu.getLastFrame().imageWrites, 1);
@@ -519,7 +562,8 @@ TEST(DeviceTest, UploadsEachChangedDynamicTextureOncePerFrame) {
 TEST(DeviceTest, UploadsOnlyTheRegionOfADynamicTextureThatChanged) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
-    const gpu::NullDevice& gpu = fixture.host().getGpu();
+    gpu::NullDevice& gpu = fixture.host().getGpu();
+    gpu.setRecordingWrites(true);
     const graphics::Texture texture = device.createDynamicTexture(4, 4, math::Color::white());
     fixture.frames(1);
 
@@ -530,26 +574,30 @@ TEST(DeviceTest, UploadsOnlyTheRegionOfADynamicTextureThatChanged) {
 
     device.updateTexture(texture, pixels, {1, 2, 2, 1});
     const std::vector<std::uint8_t> row{36, 37, 38, 39, 40, 41, 42, 43};
-    EXPECT_EQ(texture.getResource()->staged.front().pixels, row);
     fixture.frames(1);
     EXPECT_EQ(gpu.getLastFrame().imageWrites, 1);
     EXPECT_EQ(gpu.getLastFrame().imageWriteBytes, 8U);
+    ASSERT_EQ(gpu.getLastWrites().size(), 1U);
+    EXPECT_EQ(gpu.getLastWrites().front().region, (graphics::Device::Region{1, 2, 2, 1}));
+    EXPECT_TRUE(std::ranges::equal(gpu.getLastWrites().front().pixels, std::as_bytes(std::span(row))));
     EXPECT_EQ(fixture.engine().getRenderer2D().getStats().uploadedBytes, 8U);
 
     device.updateTexture(texture, pixels, {0, 0, 1, 1});
     pixels[60] = 200;
     device.updateTexture(texture, pixels, {3, 3, 1, 1});
-    EXPECT_EQ(texture.getResource()->staged.front().region, (graphics::Device::Region{0, 0, 4, 4}));
-    EXPECT_EQ(texture.getResource()->staged.front().pixels, pixels);
     fixture.frames(1);
     EXPECT_EQ(gpu.getLastFrame().imageWriteBytes, 64U);
+    ASSERT_EQ(gpu.getLastWrites().size(), 1U);
+    EXPECT_EQ(gpu.getLastWrites().front().region, (graphics::Device::Region{0, 0, 4, 4}));
+    EXPECT_TRUE(std::ranges::equal(gpu.getLastWrites().front().pixels, std::as_bytes(std::span(pixels))));
 
     // A texture that takes a new size while a region waits sends its new pixels whole.
     device.updateTexture(texture, pixels, {2, 2, 2, 2});
     device.replaceTexture(texture, graphics::Image(2, 1, math::Color::white()));
-    EXPECT_EQ(texture.getResource()->staged.front().region, (graphics::Device::Region{0, 0, 2, 1}));
     fixture.frames(1);
     EXPECT_EQ(gpu.getLastFrame().imageWriteBytes, 8U);
+    ASSERT_EQ(gpu.getLastWrites().size(), 1U);
+    EXPECT_EQ(gpu.getLastWrites().front().region, (graphics::Device::Region{0, 0, 2, 1}));
 
     const std::vector<std::uint8_t> small(8);
     EXPECT_THROW(device.updateTexture(texture, small, {1, 0, 2, 1}), std::invalid_argument);
@@ -612,7 +660,11 @@ TEST(DeviceTest, UpdatesDynamicTexturesEveryFrameWithoutAllocating) {
     const std::size_t updated = measure(true);
     EXPECT_EQ(fixture.engine().getRenderer2D().getStats().uploadedBytes, pixels.size());
     EXPECT_EQ(updated, measure(false));
-    EXPECT_EQ(texture.getResource()->staged.front().pixels.capacity(), 0U);
+
+    // The frames without a change gave the staging memory back, so the next change takes it again.
+    const test::AllocationTracker restaged;
+    device.updateTexture(texture, pixels);
+    EXPECT_GE(restaged.getLargest(), pixels.size());
 }
 
 TEST(ViewportTest, FitLetterboxesAndConvertsCoordinates) {

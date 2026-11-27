@@ -17,9 +17,9 @@
 #include <hb.h>
 
 #include "core/EmbeddedFiles.hpp"
-#include "graphics/TextureResource.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -264,7 +264,7 @@ TEST(FontTest, UploadsOnlyTheRegionOfTheGlyphsThatTheDrawsOfAFrameAdded) {
     text::TrueTypeFont font(fixture.engine().getGraphics(), std::vector<std::uint8_t>(data.begin(), data.end()));
     fixture.frames(1);
     const graphics::Texture page = font.getPage(0);
-    const std::uint64_t image = page.getResource()->image.id;
+    const std::uint64_t image = page.getResource()->getImage().id;
 
     std::optional<math::Rect> added;
     for (const char* line : {"Harbor", "Lighthouse", "Quay 42", "Market", "Pier & dock", "Zephyr"}) {
@@ -288,7 +288,7 @@ TEST(FontTest, UploadsOnlyTheRegionOfTheGlyphsThatTheDrawsOfAFrameAdded) {
     EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 1);
     EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWriteBytes, regionBytes);
     EXPECT_LT(regionBytes, pageBytes);
-    EXPECT_EQ(font.getPage(0).getResource()->image.id, image);
+    EXPECT_EQ(font.getPage(0).getResource()->getImage().id, image);
 
     // A frame that draws glyphs the atlas already holds sends nothing.
     (void)font.layout("Harbor", {.size = 24.0F});

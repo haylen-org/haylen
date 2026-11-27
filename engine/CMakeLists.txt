@@ -488,23 +488,28 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/BlendMode.cpp
   src/graphics/Buffer.cpp
   src/graphics/BufferResource.cpp
+  src/graphics/CaptureRequest.cpp
   src/graphics/Device.cpp
   src/graphics/DeviceState.cpp
+  src/graphics/GpuObject.cpp
   src/graphics/Gradient.cpp
   src/graphics/ImageFilters.cpp
   src/graphics/ImagePalette.cpp
   src/graphics/ImagePlaceholder.cpp
   src/graphics/Image.cpp
   src/graphics/PixelMemory.cpp
+  src/graphics/Readbacks.cpp
   src/graphics/RenderTarget.cpp
   src/graphics/RenderTargetResource.cpp
   src/graphics/ResourceGraveyard.cpp
+  src/graphics/SamplerCache.cpp
   src/graphics/Shader.cpp
   src/graphics/ShaderPackageError.cpp
   src/graphics/ShaderResource.cpp
   src/graphics/SvgDocument.cpp
   src/graphics/Texture.cpp
   src/graphics/TextureResource.cpp
+  src/graphics/TextureUploads.cpp
   src/graphics/VectorImage.cpp
   src/graphics/VectorImageResource.cpp
   src/graphics/Video.cpp

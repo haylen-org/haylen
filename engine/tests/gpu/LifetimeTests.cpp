@@ -194,7 +194,7 @@ TEST_P(GpuLifetimeTest, MakesProgramsThatItPreparedAhead) {
     prepared.getResource()->prepare(device(), jobs);
 
     const std::array<Device::ColorTarget, 1> formats{};
-    const Device::Pipeline pipeline = device().makePipeline({.program = prepared.getResource()->getProgram(device(), "plane").program, .colors = formats, .label = "haylen-test-prepared"});
+    const Device::Pipeline pipeline = device().makePipeline({.program = prepared.getResource()->getProgram(device(), "plane").program.get(), .colors = formats, .label = "haylen-test-prepared"});
     const Device::Image target = makeTarget(kSize, kSize);
     const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
     device().beginPass({.colors = colors});
@@ -205,7 +205,7 @@ TEST_P(GpuLifetimeTest, MakesProgramsThatItPreparedAhead) {
     EXPECT_TRUE(isNear(read(target, kSize, kSize).at(4, 4), {0.0F, 1.0F, 0.0F, 1.0F}));
 
     device().destroy(pipeline);
-    device().destroy(prepared.getResource()->getProgram(device(), "plane").program);
+    device().destroy(prepared.getResource()->getProgram(device(), "plane").program.get());
     prepared.getResource()->compiled.clear();
 }
 

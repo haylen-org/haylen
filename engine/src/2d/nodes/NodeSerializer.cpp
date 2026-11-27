@@ -6,7 +6,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include "graphics/TextureResource.hpp"
 #include "haylen/2d/nodes/NodeTree.hpp"
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/core/JsonNumber.hpp"
@@ -369,11 +368,11 @@ Node NodeSerializer::loadNode(NodeTree& tree, const Node& parent, const core::Js
 }
 
 std::string NodeSerializer::texturePath(const graphics::Texture& texture, std::string_view node) {
-    if (texture.getResource()->label.empty()) {
+    if (texture.getLabel().empty()) {
         throw std::invalid_argument("The node \"" + std::string(node) + "\" shows a texture that no package path names, so it cannot be saved.");
     }
 
-    return texture.getResource()->label;
+    return std::string(texture.getLabel());
 }
 
 void NodeSerializer::writeTexture(core::Json& object, const graphics::Texture& texture, std::string_view node) {

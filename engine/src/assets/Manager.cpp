@@ -12,7 +12,6 @@
 #include <utility>
 
 #include "graphics/ShaderResource.hpp"
-#include "graphics/TextureResource.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonNumber.hpp"
@@ -20,6 +19,7 @@
 #include "haylen/debug/TraceSpan.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -231,9 +231,9 @@ Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphi
         },
         .finalize = [this](std::shared_ptr<void> decoded, const Request& request) -> std::shared_ptr<void> {
             const graphics::Image& image = *std::static_pointer_cast<graphics::Image>(decoded);
-            const std::shared_ptr<graphics::TextureResource> texture = device.createTexture(image, textureOptionsFromJson(request.options)).getResource();
-            texture->label = request.path;
-            return texture;
+            const graphics::Texture texture = device.createTexture(image, textureOptionsFromJson(request.options));
+            device.setTextureLabel(texture, request.path);
+            return texture.getResource();
         },
         .reload = [this](const std::shared_ptr<void>& asset, Request& request) {
             device.replaceTexture(graphics::Texture(std::static_pointer_cast<graphics::TextureResource>(asset)), graphics::Image::decodeFor(request.bytes, textureOptionsFromJson(request.options), request.path));
@@ -278,13 +278,13 @@ Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphi
         },
         .decode = [this](Request& request) -> std::shared_ptr<void> {
             const graphics::Shader shader = graphics::Shader::parse(request.bytes, request.path);
-            shader.getResource()->prepare(device.getGpu(), jobs);
+            shader.prepare(device, jobs);
             return shader.getResource();
         },
         .finalize = [](std::shared_ptr<void> decoded, const Request&) { return decoded; },
         .reload = [this](const std::shared_ptr<void>& asset, Request& request) {
             const graphics::Shader fresh = graphics::Shader::parse(request.bytes, request.path);
-            fresh.getResource()->prepare(device.getGpu(), jobs);
+            fresh.prepare(device, jobs);
             graphics::Shader(std::static_pointer_cast<graphics::ShaderResource>(asset)).replace(fresh);
         },
     });

@@ -5,8 +5,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "graphics/TextureResource.hpp"
 #include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics2d {
 
@@ -22,8 +22,8 @@ void SpriteBatch::checkTextures(std::span<const graphics::Texture> images) {
     }
 
     checkTextureCount(images.size());
-    const graphics::Texture::Options& options = images.front().getResource()->options;
-    if (!std::ranges::all_of(images, [&options](const graphics::Texture& image) { return image.getResource()->options == options; })) {
+    const graphics::Texture::Options& options = images.front().getResource()->getOptions();
+    if (!std::ranges::all_of(images, [&options](const graphics::Texture& image) { return image.getResource()->getOptions() == options; })) {
         throw std::invalid_argument("The textures of a sprite batch share their filter, wrap and mipmaps, since they draw with one sampler.");
     }
 }

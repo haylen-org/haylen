@@ -9,7 +9,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics {
-struct TextureResource;
+class TextureResource;
 }
 
 namespace haylen::graphics2d {

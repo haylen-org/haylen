@@ -12,7 +12,7 @@
 
 namespace haylen::graphics {
 
-struct TextureResource;
+class TextureResource;
 
 // Shared handle to a GPU texture. The GPU resource is released on the frame thread after the last handle goes away.
 class Texture final {

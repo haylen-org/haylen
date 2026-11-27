@@ -4,7 +4,9 @@
 #include <stdexcept>
 #include <utility>
 
+#include "graphics/DeviceState.hpp"
 #include "graphics/ShaderResource.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
 
 namespace haylen::graphics {
@@ -62,6 +64,10 @@ Shader Shader::parse(std::span<const std::uint8_t> bytes, std::string_view file)
 }
 
 const ShaderResource& Shader::getChecked() const {
+    return getWritable();
+}
+
+ShaderResource& Shader::getWritable() const {
     if (!resource) {
         throw std::logic_error("The shader handle is empty.");
     }
@@ -103,6 +109,35 @@ bool Shader::hasProgram(std::string_view name) const {
 
 std::uint32_t Shader::getVersion() const {
     return getChecked().version;
+}
+
+// The programs of a shader go to the graveyard of the device that made them, once its contents change or its last handle goes.
+const Shader::Program& Shader::getProgram(Device& device, std::string_view program) const {
+    ShaderResource& shader = getWritable();
+    if (shader.graveyard.expired()) {
+        shader.graveyard = device.state->graveyard;
+    }
+
+    return shader.getProgram(device.getGpu(), program);
+}
+
+std::optional<int> Shader::findAttribute(std::string_view program, std::string_view input) const {
+    const ShaderResource::Attribute* attribute = getChecked().getInfo(program).findAttribute(input);
+    return attribute != nullptr ? std::optional(attribute->location) : std::nullopt;
+}
+
+void Shader::prepare(Device& device, core::JobSystem& jobs) const {
+    getChecked().prepare(device.getGpu(), jobs);
+}
+
+gpu::Device::Pipeline Shader::findPipeline(std::uint64_t key) const {
+    const ShaderResource& shader = getChecked();
+    const auto found = shader.pipelines.find(key);
+    return found != shader.pipelines.end() ? found->second.get() : gpu::Device::Pipeline{};
+}
+
+gpu::Device::Pipeline Shader::keepPipeline(std::uint64_t key, GpuObject<gpu::Device::Pipeline> pipeline) const {
+    return getWritable().pipelines.insert_or_assign(key, std::move(pipeline)).first->second.get();
 }
 
 void Shader::replace(const Shader& fresh) {

@@ -7,10 +7,12 @@
 #include <vector>
 
 #include "2d/graphics/GpuInstance.hpp"
-#include "graphics/TextureResource.hpp"
+#include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Insets.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -163,19 +165,22 @@ TEST_F(NineSliceTest, LeavesOutSliversOfRoundingError) {
 // Pieces in pixels become texture coordinates of their texture at every size, and the rows of render targets that start at the bottom flip.
 TEST_F(NineSliceTest, TurnsPiecesIntoTextureCoordinatesAtEverySize) {
     const auto decode = [](std::uint16_t value, int size) { return static_cast<float>(value) / 65535.0F * static_cast<float>(size); };
+    gpu::Device::Capabilities bottomFirst = gpu::NullDevice::getDefaultCapabilities();
+    bottomFirst.originTopLeft = false;
+    graphics::Device topFirstDevice(std::make_unique<gpu::NullDevice>());
+    graphics::Device bottomFirstDevice(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, bottomFirst));
     for (const int size : {16, 1024, 4096, 16384}) {
-        graphics::TextureResource resource;
-        resource.width = size;
-        resource.height = size / 2;
+        const graphics::RenderTarget upright = topFirstDevice.createRenderTarget(size, size / 2);
         const math::Rect piece{static_cast<float>(size) * 0.25F + 1.0F, 3.0F, 7.0F, static_cast<float>(size / 4)};
-        const GpuInstance packed = GpuInstance::make(resource, {.source = piece});
+        const GpuInstance packed = GpuInstance::make(*upright.getTexture().getResource(), {.source = piece});
         EXPECT_NEAR(decode(packed.uv[0], size), piece.getLeft(), 0.25F) << size;
         EXPECT_NEAR(decode(packed.uv[2], size), piece.getRight(), 0.25F) << size;
         EXPECT_NEAR(decode(packed.uv[1], size / 2), piece.getTop(), 0.25F) << size;
         EXPECT_NEAR(decode(packed.uv[3], size / 2), piece.getBottom(), 0.25F) << size;
 
-        resource.flipped = true;
-        const GpuInstance flipped = GpuInstance::make(resource, {.source = piece});
+        const graphics::RenderTarget turned = bottomFirstDevice.createRenderTarget(size, size / 2);
+        ASSERT_TRUE(turned.getTexture().getResource()->isFlipped());
+        const GpuInstance flipped = GpuInstance::make(*turned.getTexture().getResource(), {.source = piece});
         EXPECT_NEAR(decode(flipped.uv[1], size / 2), static_cast<float>(size / 2) - piece.getTop(), 0.25F) << size;
         EXPECT_NEAR(decode(flipped.uv[3], size / 2), static_cast<float>(size / 2) - piece.getBottom(), 0.25F) << size;
     }

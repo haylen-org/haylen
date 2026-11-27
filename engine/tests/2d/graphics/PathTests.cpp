@@ -13,11 +13,11 @@
 #include "2d/graphics/PolygonMesh.hpp"
 #include "2d/graphics/RendererState.hpp"
 #include "2d/graphics/StrokeBuilder.hpp"
-#include "graphics/TextureResource.hpp"
 #include "haylen/2d/graphics/Path.hpp"
 #include "haylen/2d/graphics/Renderer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "support/AllocationTracker.hpp"
@@ -289,7 +289,7 @@ TEST(PathDrawTest, TintsPlacesAndFlipsTheTrianglesOfAPath) {
     const std::array<GpuVertex, 3> vertices{GpuVertex{{0.0F, 0.0F}, {0.0F, 0.25F}, 0xFFFFFFFFU}, GpuVertex{{10.0F, 0.0F}, {1.0F, 0.25F}, 0x80FFFFFFU}, GpuVertex{{0.0F, 10.0F}, {0.0F, 1.0F}, 0x00FFFFFFU}};
     const std::array<std::uint32_t, 3> indices{0, 1, 2};
     const haylen::graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(8, 8);
-    const bool flipped = target.getTexture().getResource()->flipped;
+    const bool flipped = target.getTexture().getResource()->isFlipped();
 
     state.addTintedMesh(target.getTexture(), vertices, indices, haylen::math::Color{1.0F, 0.0F, 0.0F, 0.5F}, haylen::math::Transform2D::compose({50.0F, 20.0F}, 0.0F, {2.0F, 2.0F}), {});
     ASSERT_EQ(state.vertices.size(), 3U);

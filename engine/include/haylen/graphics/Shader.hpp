@@ -11,9 +11,15 @@
 #include <vector>
 
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/GpuObject.hpp"
+
+namespace haylen::core {
+class JobSystem;
+}
 
 namespace haylen::graphics {
 
+class Device;
 struct ShaderResource;
 
 // Shared handle to a custom shader: a `.shader` package that the Haylen shader compiler writes from a source in the Haylen shader language, with the code of every program for every shader language and the reflection of the uniforms and textures of its own. The engine creates the GPU program for the language of the device the first time a draw needs it, and a reloaded file updates every handle.
@@ -55,6 +61,15 @@ class Shader final {
         gpu::Device::SampleType sampleType = gpu::Device::SampleType::Float;
     };
 
+    // A program of the shader made on the GPU device, with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws fill and leave the others empty: its fragment uniform blocks, its textures, and every sampler it declares with the texture whose sampler it takes.
+    struct Program {
+        GpuObject<gpu::Device::Program> program;
+        std::array<std::uint32_t, gpu::Device::kMaxBlocks> blockSizes{};
+        std::vector<int> blocks;
+        std::vector<int> textures;
+        std::vector<std::pair<int, int>> samplers;
+    };
+
     Shader() = default;
     explicit Shader(std::shared_ptr<ShaderResource> value) noexcept : resource(std::move(value)) {}
 
@@ -83,6 +98,19 @@ class Shader final {
     // Grows every time the shader takes new contents.
     [[nodiscard]] std::uint32_t getVersion() const;
 
+    // Returns the program of the name made on the GPU device of the graphics device, making it the first time a draw needs it. Throws `std::invalid_argument` when the shader has no such program or no code of it for the language of the device, and `std::runtime_error` when the device rejects it.
+    [[nodiscard]] const Program& getProgram(Device& device, std::string_view program) const;
+
+    // Returns the location of the vertex input of the name in the program, or nothing when the program reads no such input.
+    [[nodiscard]] std::optional<int> findAttribute(std::string_view program, std::string_view input) const;
+
+    // Starts compiling the stages of every program for the language of the device on the I/O pool, where the device compiles stages when a program is made, so the first draws wait less.
+    void prepare(Device& device, core::JobSystem& jobs) const;
+
+    // The pipelines that renderers made from the programs of the shader, by a key of their own, which go with the programs when the contents of the shader change. A key holds the program it was made from, so no two renderers share a key.
+    [[nodiscard]] gpu::Device::Pipeline findPipeline(std::uint64_t key) const;
+    gpu::Device::Pipeline keepPipeline(std::uint64_t key, GpuObject<gpu::Device::Pipeline> pipeline) const;
+
     // Takes the programs and reflection of another shader, as when its file changes, so every handle to this one draws with them.
     void replace(const Shader& fresh);
 
@@ -97,6 +125,7 @@ class Shader final {
     static const std::array<std::string_view, 9> kUniformTypeNames;
 
     [[nodiscard]] const ShaderResource& getChecked() const;
+    [[nodiscard]] ShaderResource& getWritable() const;
 
     std::shared_ptr<ShaderResource> resource;
 };

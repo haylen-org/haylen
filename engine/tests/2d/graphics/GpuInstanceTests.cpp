@@ -3,18 +3,21 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <memory>
 
 #include "2d/graphics/GpuInstance.hpp"
-#include "graphics/TextureResource.hpp"
+#include "gpu/NullDevice.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics2d {
 
 // The sprite shaders shorten a tilted quad by the fourth parameter byte, so the byte holds how much the cosine of the tilt takes from its height, the same for a tilt toward or away from the viewer.
 TEST(GpuInstanceTest, PacksHowMuchATiltShortensASprite) {
-    graphics::TextureResource resource;
-    resource.width = 16;
-    resource.height = 16;
+    graphics::Device device(std::make_unique<gpu::NullDevice>());
+    const graphics::Texture texture = device.createTexture(16, 16, math::Color::white());
+    const graphics::TextureResource& resource = *texture.getResource();
     EXPECT_EQ(GpuInstance::make(resource, {}).parameters[3], 0);
     EXPECT_EQ(GpuInstance::make(resource, {.tilt = math::Math::kPi / 3.0F}).parameters[3], 128);
     EXPECT_EQ(GpuInstance::make(resource, {.tilt = -math::Math::kPi / 3.0F}).parameters[3], 128);
@@ -23,9 +26,9 @@ TEST(GpuInstanceTest, PacksHowMuchATiltShortensASprite) {
 
 // A source inside the texture keeps all 16 bits for each coordinate, and a source past the texture spreads them over the smallest range of whole textures that holds it, from 0, or centered on 0 when it starts before the texture, which the sprite shaders read back from the bits of the first parameter byte above the flips.
 TEST(GpuInstanceTest, PacksSourcesThatReachPastTheTexture) {
-    graphics::TextureResource resource;
-    resource.width = 64;
-    resource.height = 64;
+    graphics::Device device(std::make_unique<gpu::NullDevice>());
+    const graphics::Texture texture = device.createTexture(64, 64, math::Color::white());
+    const graphics::TextureResource& resource = *texture.getResource();
     // clang-format off
     const auto decode = [](const GpuInstance& packed) {
         const int range = (packed.parameters[0] >> 3U) & 0x0FU;

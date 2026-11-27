@@ -1,14 +1,17 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <thread>
 #include <vector>
 
-#include "graphics/TextureResource.hpp"
+#include "gpu/NullDevice.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
 #include "haylen/plugins/PlatformPlugin.hpp"
@@ -35,6 +38,13 @@ class VideoStreamTest : public ::testing::Test {
         return frame;
     }
 
+    // The write of the last upload into the image of the texture, or null when the upload wrote nothing there.
+    [[nodiscard]] static const gpu::NullDevice::WrittenRegion* findWrite(test::EngineFixture& fixture, const haylen::graphics::Texture& texture) {
+        const std::vector<gpu::NullDevice::WrittenRegion>& writes = fixture.host().getGpu().getLastWrites();
+        const auto found = std::ranges::find(writes, texture.getResource()->getImage(), &gpu::NullDevice::WrittenRegion::image);
+        return found != writes.end() ? &*found : nullptr;
+    }
+
     [[nodiscard]] static std::size_t getStride(int width) {
         return static_cast<std::size_t>(width) * 4 + 4;
     }
@@ -42,6 +52,7 @@ class VideoStreamTest : public ::testing::Test {
 
 TEST_F(VideoStreamTest, UploadsOnlyTheNewestFrameAndResizesInPlace) {
     test::EngineFixture fixture;
+    fixture.host().getGpu().setRecordingWrites(true);
     haylen::graphics::Device& device = fixture.engine().getGraphics();
     VideoStream stream(VideoStream::Format::Bgra8, 2, 1);
     const haylen::graphics::Texture texture = stream.getTexture(device);
@@ -65,7 +76,11 @@ TEST_F(VideoStreamTest, UploadsOnlyTheNewestFrameAndResizesInPlace) {
     EXPECT_FALSE(stream.update(device));
     EXPECT_EQ(stream.getFrameCount(), 1U);
     EXPECT_EQ(heard, std::vector<double>{3.0});
-    EXPECT_EQ(texture.getResource()->staged.front().pixels, (std::vector<std::uint8_t>{5, 4, 3, 255, 5, 4, 3, 255}));
+    const std::vector<std::uint8_t> newest{5, 4, 3, 255, 5, 4, 3, 255};
+    fixture.frames(1);
+    const gpu::NullDevice::WrittenRegion* written = findWrite(fixture, texture);
+    ASSERT_NE(written, nullptr);
+    EXPECT_TRUE(std::ranges::equal(written->pixels, std::as_bytes(std::span(newest))));
 
     // A frame of another size resizes the texture that every handle shares.
     const std::vector<std::byte> larger = makeFrame(3, 2, 9);
@@ -82,9 +97,10 @@ TEST_F(VideoStreamTest, UploadsOnlyTheNewestFrameAndResizesInPlace) {
     const haylen::graphics::Texture again = stream.getTexture(device);
     EXPECT_NE(again, texture);
     EXPECT_EQ(again.getSize(), haylen::math::Vec2(3.0F, 2.0F));
-    ASSERT_NE(again.getResource(), nullptr);
-    ASSERT_FALSE(again.getResource()->staged.front().pixels.empty());
-    EXPECT_EQ(again.getResource()->staged.front().pixels.front(), 11U);
+    fixture.frames(1);
+    const gpu::NullDevice::WrittenRegion* first = findWrite(fixture, again);
+    ASSERT_NE(first, nullptr);
+    EXPECT_EQ(first->pixels.front(), std::byte{11});
 
     EXPECT_THROW(stream.push(larger.data(), 0, 2, getStride(3), 0.0), std::invalid_argument);
     EXPECT_THROW(stream.push(larger.data(), 3, 2, 8, 0.0), std::invalid_argument);

@@ -6,7 +6,7 @@
 #include "haylen/2d/graphics/SpriteData.hpp"
 
 namespace haylen::graphics {
-struct TextureResource;
+class TextureResource;
 }
 
 namespace haylen::graphics2d {

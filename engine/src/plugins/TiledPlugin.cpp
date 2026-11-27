@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "graphics/TextureResource.hpp"
 #include "haylen/2d/tiled/AutoMapper.hpp"
 #include "haylen/2d/tiled/Map.hpp"
 #include "haylen/2d/tiled/PropertyTypes.hpp"
@@ -20,6 +19,7 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 

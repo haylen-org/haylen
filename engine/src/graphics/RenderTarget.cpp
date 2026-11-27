@@ -34,4 +34,20 @@ const RenderTarget::Options& RenderTarget::getOptions() const noexcept {
     return resource ? resource->options : kEmpty;
 }
 
+gpu::Device::Image RenderTarget::getColorAttachment(std::size_t index) const {
+    if (!resource || index >= resource->textures.size()) {
+        throw std::out_of_range(std::format("The render target has no color {}.", index + 1));
+    }
+
+    return resource->getColorAttachment(index);
+}
+
+gpu::Device::Image RenderTarget::getDepthAttachment() const noexcept {
+    return resource ? resource->getDepthAttachment() : gpu::Device::Image{};
+}
+
+bool RenderTarget::losesSamples() const noexcept {
+    return resource && resource->losesSamples();
+}
+
 } // namespace haylen::graphics

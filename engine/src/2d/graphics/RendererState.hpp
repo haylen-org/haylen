@@ -27,6 +27,8 @@
 #include "2d/graphics/LitTargets.hpp"
 #include "2d/graphics/MeshFringe.hpp"
 #include "2d/graphics/MetaballDraw.hpp"
+#include "2d/graphics/PassLayout2D.hpp"
+#include "2d/graphics/PassTarget2D.hpp"
 #include "2d/graphics/PolygonMesh.hpp"
 #include "2d/graphics/Presentation.hpp"
 #include "2d/graphics/Program.hpp"
@@ -36,9 +38,6 @@
 #include "2d/graphics/TextPainter.hpp"
 #include "2d/graphics/VectorAtlas.hpp"
 #include "2d/lighting/ShadowMap.hpp"
-#include "graphics/PassLayout.hpp"
-#include "graphics/PassTarget.hpp"
-#include "graphics/ShaderResource.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
@@ -49,6 +48,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -59,7 +59,7 @@ class JobSystem;
 }
 
 namespace haylen::graphics {
-struct TextureResource;
+class TextureResource;
 } // namespace haylen::graphics
 
 namespace haylen::graphics2d {
@@ -121,18 +121,18 @@ struct RendererState {
     graphics::Texture metaball;
     // A transparent texel, which the composite of a canvas whose draws take the lights alike reads as its emission.
     graphics::Texture transparent;
-    gpu::Device::Buffer quad;
+    graphics::GpuObject<gpu::Device::Buffer> quad;
 
     // Two instances that cover the unit square, the second with its rows flipped for render targets that start at the bottom, which post-processing materials draw with.
-    gpu::Device::Buffer screen;
+    graphics::GpuObject<gpu::Device::Buffer> screen;
 
     // The packages of the programs of the renderer, read from the engine when it starts, and their pipelines.
     std::vector<graphics::Shader> packages;
-    std::unordered_map<std::uint64_t, gpu::Device::Pipeline> pipelines;
+    std::unordered_map<std::uint64_t, graphics::GpuObject<gpu::Device::Pipeline>> pipelines;
     gpu::Device::PixelFormat lightFormat = gpu::Device::PixelFormat::Rgba8;
 
     // One row of the shadow atlas per shadowed light of the frame, written every frame that draws lights.
-    gpu::Device::Image shadowImage;
+    graphics::GpuObject<gpu::Device::Image> shadowImage;
     int shadowRows = 0;
     std::vector<float> shadowTexels;
 
@@ -185,7 +185,6 @@ struct RendererState {
     std::vector<graphics::RenderTarget> groupTargets;
     std::size_t groupTargetsUsed = 0;
     std::vector<graphics::RenderTarget> fields;
-    std::vector<std::shared_ptr<graphics::TextureResource>> retained;
     std::vector<std::shared_ptr<StaticBatchResource>> retainedBatches;
     std::vector<std::shared_ptr<MaterialResource>> retainedMaterials;
 
@@ -206,13 +205,13 @@ struct RendererState {
     std::vector<std::pair<LightDraw*, const Canvas*>> shadowCasts;
     std::vector<const Canvas*> orderedCanvases;
 
-    gpu::Device::Buffer instanceBuffer;
+    graphics::GpuObject<gpu::Device::Buffer> instanceBuffer;
     std::size_t instanceCapacity = 0;
-    gpu::Device::Buffer vertexBuffer;
+    graphics::GpuObject<gpu::Device::Buffer> vertexBuffer;
     std::size_t vertexCapacity = 0;
-    gpu::Device::Buffer indexBuffer;
+    graphics::GpuObject<gpu::Device::Buffer> indexBuffer;
     std::size_t indexCapacity = 0;
-    gpu::Device::Buffer lightBuffer;
+    graphics::GpuObject<gpu::Device::Buffer> lightBuffer;
     std::size_t lightCapacity = 0;
 
     // The streaming buffers above count as one `RendererBuffers` object with their bytes in the debug statistics.
@@ -326,14 +325,14 @@ struct RendererState {
     [[nodiscard]] static gpu::Device::Blend blendState(graphics::BlendMode::Type mode) noexcept;
 
     // Returns the pipeline of a program, blend mode and pass target, creating it on first use. The light program takes the blend of the light instead.
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(Program program, std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& layout);
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout);
 
     // Returns the pipeline of a material for the program it replaces, which lives with the material's shader, and the program with its bind slots.
-    [[nodiscard]] gpu::Device::Pipeline getMaterialPipeline(MaterialResource& material, Program program, std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& layout);
-    [[nodiscard]] const graphics::ShaderResource::Compiled& getMaterialProgram(MaterialResource& material, Program program, graphics::PassTarget target);
+    [[nodiscard]] gpu::Device::Pipeline getMaterialPipeline(MaterialResource& material, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout);
+    [[nodiscard]] const graphics::Shader::Program& getMaterialProgram(MaterialResource& material, Program program, PassTarget2D target);
 
     // Grows a stream buffer to hold at least the needed number of elements.
-    void ensureBuffer(gpu::Device::Buffer& buffer, std::size_t& capacity, std::size_t needed, std::size_t elementSize, bool isIndexBuffer);
+    void ensureBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffer, std::size_t& capacity, std::size_t needed, std::size_t elementSize, bool isIndexBuffer);
 
     // Reads the packages of the programs of the renderer and starts compiling them in the background, so the first draws that make them do not wait for a cold compiler.
     void loadPrograms();
@@ -381,10 +380,10 @@ struct RendererState {
     static const std::array<Input, 3> kMeshInputs;
     static const std::array<Input, 1> kQuadInputs;
 
-    [[nodiscard]] const graphics::ShaderResource::Compiled& getProgram(Program program, bool lit);
-    [[nodiscard]] static std::uint64_t pipelineKey(Program program, std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& layout) noexcept;
+    [[nodiscard]] const graphics::Shader::Program& getProgram(Program program, bool lit);
+    [[nodiscard]] static std::uint64_t pipelineKey(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) noexcept;
     [[nodiscard]] static gpu::Device::Blend lightBlend(std::uint8_t blend) noexcept;
-    [[nodiscard]] static const char* materialProgramName(Program program, graphics::PassTarget target);
+    [[nodiscard]] static const char* materialProgramName(Program program, PassTarget2D target);
 
     [[nodiscard]] math::Vec2 getAxisPixels();
     [[nodiscard]] static bool reachesInto(const FadeEdge& edge, const math::Rect& area) noexcept;
@@ -396,10 +395,10 @@ struct RendererState {
     [[nodiscard]] std::uint32_t pushShade(Shade shade, const Material& material);
     [[nodiscard]] static Layout describeLayout(Program program);
     [[nodiscard]] static std::span<const Input> getPairedInputs(Program program) noexcept;
-    [[nodiscard]] Targets describeTargets(std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& layout) const;
+    [[nodiscard]] Targets describeTargets(std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) const;
 
     // Makes a pipeline of a program of a package with the layout of a program of the renderer and the colors of a pass target.
-    [[nodiscard]] gpu::Device::Pipeline makePipeline(const graphics::ShaderResource& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& layout, std::string_view label);
+    [[nodiscard]] gpu::Device::Pipeline makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::string_view label);
 };
 
 } // namespace haylen::graphics2d

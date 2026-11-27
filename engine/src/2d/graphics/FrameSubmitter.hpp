@@ -12,9 +12,9 @@
 #include "2d/graphics/DrawItem.hpp"
 #include "2d/graphics/GpuInstance.hpp"
 #include "2d/graphics/LitTargets.hpp"
+#include "2d/graphics/PassLayout2D.hpp"
+#include "2d/graphics/PassTarget2D.hpp"
 #include "2d/graphics/Program.hpp"
-#include "graphics/PassLayout.hpp"
-#include "graphics/PassTarget.hpp"
 #include "haylen/2d/graphics/PostProcess.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -26,7 +26,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics {
-struct TextureResource;
+class TextureResource;
 } // namespace haylen::graphics
 
 namespace haylen::graphics2d {
@@ -212,7 +212,7 @@ class FrameSubmitter final {
     void appendCanvas(const std::vector<std::uint32_t>& order, bool distortion, std::uint32_t& expected, bool& inOrder);
     void upload();
     void writeInstances(std::span<const GpuInstance> data, std::size_t offset);
-    void writeBuffer(gpu::Device::Buffer& buffer, std::size_t& capacity, std::span<const std::byte> data, std::size_t elementSize, bool indexBuffer);
+    void writeBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffer, std::size_t& capacity, std::span<const std::byte> data, std::size_t elementSize, bool indexBuffer);
 
     // Applies the values of a uniform block of the applied pipeline.
     template <typename Block> void applyBlock(int slot, const Block& block);
@@ -228,22 +228,22 @@ class FrameSubmitter final {
     void renderPresentations();
 
     // Draws the world and screen canvases of a destination, the screen or a capture, into the pass, which draws into the image, or into the swapchain without one.
-    void drawCanvases(std::size_t capture, graphics::PassTarget pass, const graphics::RenderTarget* image);
+    void drawCanvases(std::size_t capture, PassTarget2D pass, const graphics::RenderTarget* image);
 
     // Draws the image of the screen into the swapchain one pixel to one pixel.
-    void drawScreenImage(graphics::PassTarget pass);
+    void drawScreenImage(PassTarget2D pass);
 
     // Draws the finished image of a composited canvas into the pass: the composite, or the last post-processing material over the image before it.
-    void drawFinal(const Canvas& canvas, graphics::PassTarget pass);
+    void drawFinal(const Canvas& canvas, PassTarget2D pass);
 
     // The clear colors of color images are premultiplied by their alpha, like everything drawn into them.
     void beginOffscreenPass(const graphics::RenderTarget& renderTarget, std::optional<math::Color> clear);
 
     // Begins the pass and keeps the format and the sample count of its color, which the pipelines of its draws take.
-    void openPass(const gpu::Device::PassDesc& desc, const graphics::PassLayout& layout);
+    void openPass(const gpu::Device::PassDesc& desc, const PassLayout2D& layout);
     void beginLitPass(const LitTargets& targets, math::Color clear);
     void endPass();
-    void composite(const Canvas& canvas, graphics::PassTarget pass, Stage stage);
+    void composite(const Canvas& canvas, PassTarget2D pass, Stage stage);
 
     // Draws the source into the target with the filter program, which shrinks it to half its size, keeping what passes the threshold when it is not negative, or blurs it along the step in texels of the source, writing only the pixels of the region of the target when it has one.
     void filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect>& region = std::nullopt, bool keeps = false);
@@ -261,16 +261,16 @@ class FrameSubmitter final {
 
     // Returns the texels of a size of the chain that a region of the image covers, the ones it touches.
     [[nodiscard]] static std::optional<math::Rect> getChainRegion(const std::optional<math::Rect>& region, const std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t index) noexcept;
-    void drawPostMaterial(std::size_t shadeIndex, const graphics::Texture& image, graphics::PassTarget pass);
+    void drawPostMaterial(std::size_t shadeIndex, const graphics::Texture& image, PassTarget2D pass);
 
     [[nodiscard]] math::Rect getClipScissor(const Canvas& canvas, std::uint32_t clip, const math::Rect& passRect) const noexcept;
     [[nodiscard]] bool showsPixels(const Canvas& canvas, std::uint32_t clip, const math::Rect& passRect) const noexcept;
     void applyClip(const Canvas& canvas, std::uint32_t clip, const math::Rect& passRect);
 
     // Draws the commands of a canvas into the pass, which draws into the image, or into the swapchain without one, where no glass draws.
-    void drawCommands(const Canvas& canvas, std::size_t begin, std::size_t end, graphics::PassTarget pass, const math::Rect& passRect, const graphics::RenderTarget* image);
+    void drawCommands(const Canvas& canvas, std::size_t begin, std::size_t end, PassTarget2D pass, const math::Rect& passRect, const graphics::RenderTarget* image);
     [[nodiscard]] static bool isPaired(Program program) noexcept;
-    [[nodiscard]] gpu::Device::Bindings makeBindings(const Command& command, const Shade& shade, graphics::PassTarget pass);
+    [[nodiscard]] gpu::Device::Bindings makeBindings(const Command& command, const Shade& shade, PassTarget2D pass);
     void drawImageBlend(const Command& command, const Matrix& matrix);
     void drawBackdrop(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect& passRect);
     void drawGlass(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect& passRect);
@@ -296,13 +296,13 @@ class FrameSubmitter final {
     [[nodiscard]] TextureForm getTextureForm(const graphics::TextureResource& texture) const noexcept;
 
     // Applies the uniforms of how a command is shaded: the lighting of lit passes, with how its blend covers the emission, the surface and the info, and the values of its material.
-    void applyShade(const Shade& shade, graphics::PassTarget pass, Program program, graphics::BlendMode::Type blend);
+    void applyShade(const Shade& shade, PassTarget2D pass, Program program, graphics::BlendMode::Type blend);
 
     // Binds the textures of a batch program without a material, every one with the sampler of the first.
-    void bindBatch(gpu::Device::Bindings& bindings, const Shade& shade, const graphics::TextureResource& texture, graphics::PassTarget pass);
+    void bindBatch(gpu::Device::Bindings& bindings, const Shade& shade, const graphics::TextureResource& texture, PassTarget2D pass);
 
     // Binds the textures and samplers of a material program, where slot 0 takes the texture of the draw and the slots of the textures of a batch take the others.
-    void bindMaterial(gpu::Device::Bindings& bindings, const Shade& shade, const graphics::TextureResource& texture, graphics::PassTarget pass, Program program);
+    void bindMaterial(gpu::Device::Bindings& bindings, const Shade& shade, const graphics::TextureResource& texture, PassTarget2D pass, Program program);
 
     // Returns the texture a slot of a material program takes: a texture of the material, a texture of the batch, the texture of the draw for slot 0 or white.
     [[nodiscard]] const graphics::TextureResource& getMaterialTexture(const Shade& shade, const graphics::TextureResource& texture, Program program, int slot) const;
@@ -317,7 +317,7 @@ class FrameSubmitter final {
     std::size_t commandFloor = 0;
     bool identity = true;
     bool passOpen = false;
-    graphics::PassLayout passLayout{};
+    PassLayout2D passLayout{};
 
     // The pixels of the shadow atlas that the shadowed lights of the frame cast, which reach the GPU with the dynamic textures.
     std::optional<gpu::Device::ImageWrite> shadowWrite;

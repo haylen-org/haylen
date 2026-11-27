@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "graphics/TextureResource.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
 
@@ -42,11 +42,11 @@ std::string_view Texture::typeName(gpu::Device::TextureType value) noexcept {
 }
 
 int Texture::getWidth() const noexcept {
-    return resource ? resource->width : 0;
+    return resource ? resource->getWidth() : 0;
 }
 
 int Texture::getHeight() const noexcept {
-    return resource ? resource->height : 0;
+    return resource ? resource->getHeight() : 0;
 }
 
 math::Vec2 Texture::getSize() const noexcept {
@@ -54,39 +54,39 @@ math::Vec2 Texture::getSize() const noexcept {
 }
 
 std::uint32_t Texture::getId() const noexcept {
-    return resource ? resource->id : 0;
+    return resource ? resource->getId() : 0;
 }
 
 Texture::Options Texture::getOptions() const noexcept {
-    return resource ? resource->options : Options{};
+    return resource ? resource->getOptions() : Options{};
 }
 
 gpu::Device::PixelFormat Texture::getFormat() const noexcept {
-    return resource ? resource->format : gpu::Device::PixelFormat::Rgba8;
+    return resource ? resource->getFormat() : gpu::Device::PixelFormat::Rgba8;
 }
 
 gpu::Device::TextureType Texture::getType() const noexcept {
-    return resource ? resource->type : gpu::Device::TextureType::Flat;
+    return resource ? resource->getType() : gpu::Device::TextureType::Flat;
 }
 
 int Texture::getLayers() const noexcept {
-    return resource && resource->type != gpu::Device::TextureType::Volume ? resource->layers : 1;
+    return resource && resource->getType() != gpu::Device::TextureType::Volume ? resource->getLayers() : 1;
 }
 
 int Texture::getDepth() const noexcept {
-    return resource && resource->type == gpu::Device::TextureType::Volume ? resource->layers : 1;
+    return resource && resource->getType() == gpu::Device::TextureType::Volume ? resource->getLayers() : 1;
 }
 
 int Texture::getMipLevels() const noexcept {
-    return resource ? resource->mipLevels : 1;
+    return resource ? resource->getMipLevels() : 1;
 }
 
 bool Texture::isView() const noexcept {
-    return resource && resource->viewed;
+    return resource && resource->isView();
 }
 
 std::string_view Texture::getLabel() const noexcept {
-    return resource ? std::string_view(resource->label) : std::string_view();
+    return resource ? resource->getLabel() : std::string_view();
 }
 
 } // namespace haylen::graphics

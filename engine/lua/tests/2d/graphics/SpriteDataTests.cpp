@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "2d/graphics/GpuInstance.hpp"
-#include "graphics/TextureResource.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
@@ -19,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/FrameRenderer.hpp"
@@ -88,7 +88,7 @@ TEST_F(SpriteDataTest, DrawsTheSpritesOfSeveralTexturesInOneCall) {
 
     // A drawn sprite of the batch names the texture it draws from.
     std::vector<std::string> labels;
-    textures[1].getResource()->label = "middle.png";
+    fixture.engine().getGraphics().setTextureLabel(textures[1], "middle.png");
     haylen::graphics2d::Renderer& renderer = fixture.engine().getRenderer2D();
     renderer.beginScreen();
     renderer.drawBatch(textures, std::span(sprites).first(1), std::span(data).subspan(1, 1));

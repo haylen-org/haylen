@@ -33,7 +33,7 @@ std::string_view Buffer::getLabel() const noexcept {
 }
 
 gpu::Device::Buffer Buffer::getGpuBuffer() const noexcept {
-    return resource ? resource->buffer : gpu::Device::Buffer{};
+    return resource ? resource->buffer.get() : gpu::Device::Buffer{};
 }
 
 } // namespace haylen::graphics

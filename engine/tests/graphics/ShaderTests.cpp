@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
-#include "graphics/DeviceState.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/core/Engine.hpp"
@@ -247,7 +246,7 @@ TEST_F(ShaderTest, NamesTheLanguageAProgramLacks) {
     gpu::NullDevice metal(gpu::Device::Language::MetalMacos);
     shader.getResource()->prepare(metal, jobs);
     EXPECT_EQ(metal.getPreparedPrograms(), 1);
-    EXPECT_NE(shader.getResource()->getProgram(metal, "sprite").program.id, 0U);
+    EXPECT_NE(shader.getResource()->getProgram(metal, "sprite").program.get().id, 0U);
 }
 
 // The SPIR-V target holds each module as the Base64 text of its words and names the descriptor set and the binding of every slot, which reach the device as they are.
@@ -262,7 +261,7 @@ TEST_F(ShaderTest, DecodesTheSpirvModulesAndTheirDescriptorSets) {
     const graphics::Shader shader = graphics::Shader::parse(test::TestFiles::bytes(document.dump()));
 
     gpu::NullDevice vulkan(gpu::Device::Language::Spirv);
-    const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, "sprite").program);
+    const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, "sprite").program.get());
     EXPECT_EQ(record.vertexBytes, 8U);
     EXPECT_EQ(record.fragmentBytes, 8U);
     ASSERT_EQ(record.blocks.size(), 1U);
@@ -299,7 +298,7 @@ TEST_F(ShaderTest, ReplacesTheSpirvModulesWhenItReloads) {
     shader.replace(graphics::Shader::parse(test::TestFiles::bytes(document.dump())));
 
     gpu::NullDevice vulkan(gpu::Device::Language::Spirv);
-    const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, "sprite").program);
+    const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, "sprite").program.get());
     EXPECT_EQ(record.vertexBytes, 12U);
     EXPECT_EQ(record.fragmentBytes, 12U);
 }
@@ -317,7 +316,7 @@ TEST_F(ShaderTest, DecodesTheCodeOfAPortAndItsBindings) {
 
     gpu::NullDevice port(gpu::Device::Language::Port, gpu::NullDevice::getDefaultCapabilities(), gpu::Device::Api::Port);
     EXPECT_EQ(port.getApi(), gpu::Device::Api::Port);
-    const gpu::NullDevice::ProgramRecord& record = port.getProgramRecord(shader.getResource()->getProgram(port, "sprite").program);
+    const gpu::NullDevice::ProgramRecord& record = port.getProgramRecord(shader.getResource()->getProgram(port, "sprite").program.get());
     EXPECT_EQ(record.vertexBytes, 4U);
     EXPECT_EQ(record.fragmentBytes, 4U);
     ASSERT_EQ(record.blocks.size(), 1U);
@@ -344,8 +343,7 @@ TEST_F(ShaderTest, ReportsAFullShaderPool) {
     try {
         while (shaders.size() <= static_cast<std::size_t>(gpu::NullDevice::kProgramPoolSize)) {
             shaders.push_back(graphics::Shader::parse(test::TestFiles::bytes(kSmallShader)));
-            shaders.back().getResource()->graveyard = device.getState().graveyard;
-            (void)shaders.back().getResource()->getProgram(device.getGpu(), "sprite");
+            (void)shaders.back().getProgram(device, "sprite");
         }
     } catch (const std::runtime_error& failure) {
         error = failure.what();

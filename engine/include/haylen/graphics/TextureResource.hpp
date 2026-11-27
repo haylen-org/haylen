@@ -1,0 +1,126 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/debug/ObjectCounter.hpp"
+#include "haylen/debug/TrackedObject.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/Texture.hpp"
+
+namespace haylen::graphics {
+
+class Device;
+class TextureUploads;
+struct DeviceState;
+
+// The GPU objects behind a texture handle, which renderers read to bind the texture and which go to the graveyard of the device when the last handle goes away. The debug statistics count textures and render target images apart, with the bytes of their pixels. Only the graphics device makes and changes them.
+class TextureResource final {
+  public:
+    static debug::ObjectCounter& textures;
+    static debug::ObjectCounter& targets;
+
+    explicit TextureResource(debug::ObjectCounter& kind = textures) noexcept : tracked(kind) {}
+
+    TextureResource(const TextureResource&) = delete;
+    TextureResource& operator=(const TextureResource&) = delete;
+
+    [[nodiscard]] gpu::Device::Image getImage() const noexcept {
+        return image.get();
+    }
+    [[nodiscard]] gpu::Device::Sampler getSampler() const noexcept {
+        return sampler;
+    }
+
+    // Whether the GPU stores the bottom row of the image first, as it does for the render targets of a device whose first row is its bottom row, so draws that sample it turn it upright.
+    [[nodiscard]] bool isFlipped() const noexcept {
+        return flipped;
+    }
+    [[nodiscard]] int getWidth() const noexcept {
+        return width;
+    }
+    [[nodiscard]] int getHeight() const noexcept {
+        return height;
+    }
+    [[nodiscard]] std::uint32_t getId() const noexcept {
+        return id;
+    }
+    [[nodiscard]] const Texture::Options& getOptions() const noexcept {
+        return options;
+    }
+    [[nodiscard]] gpu::Device::PixelFormat getFormat() const noexcept {
+        return format;
+    }
+    [[nodiscard]] gpu::Device::TextureType getType() const noexcept {
+        return type;
+    }
+
+    // The layers of the image as the GPU device counts them, the faces of cubes and the slices of a volume included, and its mip levels.
+    [[nodiscard]] int getLayers() const noexcept {
+        return layers;
+    }
+    [[nodiscard]] int getMipLevels() const noexcept {
+        return mipLevels;
+    }
+    [[nodiscard]] bool isView() const noexcept {
+        return viewed != nullptr;
+    }
+    [[nodiscard]] bool isDynamic() const noexcept {
+        return dynamic;
+    }
+    [[nodiscard]] std::string_view getLabel() const noexcept {
+        return label;
+    }
+
+    // The bytes of GPU memory that the texture holds, with the samples and the attachments without a texture of the render target of its first color, as the debug statistics count them.
+    [[nodiscard]] std::size_t getBytes() const noexcept {
+        return tracked.getBytes();
+    }
+
+  private:
+    friend class Device;
+    friend class TextureUploads;
+    friend struct DeviceState;
+
+    // The pixels of the region of the first mip level of one layer that changed since the last upload, row after row, while the layer waits for it.
+    struct StagedLayer {
+        gpu::Device::Region region{};
+        std::vector<std::uint8_t> pixels;
+        bool pending = false;
+    };
+
+    // The texture that a view shows a range of, which lives as long as its views and goes to the graveyard after them.
+    std::shared_ptr<TextureResource> viewed;
+    GpuObject<gpu::Device::Image> image;
+    gpu::Device::Sampler sampler;
+    int width = 0;
+    int height = 0;
+    std::uint32_t id = 0;
+    Texture::Options options{};
+    gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8;
+    bool flipped = false;
+    gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
+    int layers = 1;
+    int mipLevels = 1;
+
+    // The path of a texture the assets loaded from the package, which debug drawings name it by.
+    std::string label;
+
+    // The frame of the graphics device until whose end a renderer keeps the texture alive, which keeps it once however many draws use it.
+    std::uint64_t retainedFrame = 0;
+
+    // A dynamic texture changes in place, and keeps the pixels that changed in each layer since the last upload until the device sends them. The staging memory stays while the texture changes every frame, such as a video, and goes after a frame without a change. A texture whose image the GPU fills with its smaller mip levels generates them after each upload of its first level, and a texture of layers made from pixels goes through the same upload once.
+    bool dynamic = false;
+    bool generatesMipmaps = false;
+    bool pending = false;
+    std::uint64_t uploadedAt = 0;
+    std::vector<StagedLayer> staged;
+    debug::TrackedObject tracked;
+};
+
+} // namespace haylen::graphics

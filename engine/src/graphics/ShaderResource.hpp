@@ -15,6 +15,7 @@
 #include "graphics/ResourceGraveyard.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 
 namespace haylen::core {
@@ -104,15 +105,6 @@ struct ShaderResource {
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
     };
 
-    // A GPU program with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws fill and leave the others empty: its fragment uniform blocks, its textures, and every sampler it declares with the texture whose sampler it takes.
-    struct Compiled {
-        gpu::Device::Program program;
-        std::array<std::uint32_t, gpu::Device::kMaxBlocks> blockSizes{};
-        std::vector<int> blocks;
-        std::vector<int> textures;
-        std::vector<std::pair<int, int>> samplers;
-    };
-
     // The uniform blocks and textures of the shader library, which the engine fills itself and materials never list.
     static constexpr std::array<std::string_view, 3> kEngineBlocks{"haylen_vs_params", "haylen_draw_params", "haylen_lit_params"};
     static constexpr std::array<std::string_view, 8> kEngineTextures{"sprite_texture", "sprite_texture_1", "sprite_texture_2", "sprite_texture_3", "sprite_texture_4", "sprite_texture_5", "sprite_texture_6", "sprite_texture_7"};
@@ -127,20 +119,19 @@ struct ShaderResource {
     std::unordered_map<std::size_t, std::vector<std::byte>> modules;
     std::unordered_map<std::string, ProgramInfo> programs;
     std::uint32_t version = 1;
-    std::unordered_map<std::string, Compiled> compiled;
-    std::unordered_map<std::uint64_t, gpu::Device::Pipeline> pipelines;
+    std::unordered_map<std::string, Shader::Program> compiled;
+    std::unordered_map<std::uint64_t, GpuObject<gpu::Device::Pipeline>> pipelines;
     std::weak_ptr<ResourceGraveyard> graveyard;
 
     ShaderResource() = default;
     ShaderResource(const ShaderResource&) = delete;
     ShaderResource& operator=(const ShaderResource&) = delete;
-    ~ShaderResource();
 
     // Reads and checks a package against itself and the binding limits of every GPU device. Throws `std::invalid_argument` with what is wrong.
     void read(const core::Json& document);
 
     // Returns the GPU program, creating it on first use. Throws `std::invalid_argument` when the package has no such program or no code of it for the language of the device, and `std::runtime_error` when the device rejects it.
-    [[nodiscard]] const Compiled& getProgram(gpu::Device& device, std::string_view program);
+    [[nodiscard]] const Shader::Program& getProgram(gpu::Device& device, std::string_view program);
     [[nodiscard]] const ProgramInfo& getInfo(std::string_view program) const;
 
     // Starts compiling the stages of every program for the language of the device on the I/O pool, where the device compiles stages when a program is made, so the first draws wait less.

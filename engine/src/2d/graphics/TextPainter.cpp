@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "2d/graphics/FrameStorage.hpp"
-#include "graphics/TextureResource.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/text/Font.hpp"
 
 namespace haylen::graphics2d {

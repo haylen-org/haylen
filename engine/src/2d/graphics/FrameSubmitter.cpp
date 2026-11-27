@@ -11,12 +11,10 @@
 #include "2d/graphics/MaterialResource.hpp"
 #include "2d/graphics/RendererState.hpp"
 #include "2d/graphics/StaticBatchResource.hpp"
-#include "graphics/DeviceState.hpp"
-#include "graphics/RenderTargetResource.hpp"
-#include "graphics/TextureResource.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics2d {
 
@@ -211,7 +209,7 @@ LitTargets& FrameSubmitter::getLitTargets(std::size_t index, math::Vec2 size, co
     }
 
     if (canvas.isLit() && !targets.light.isValid()) {
-        targets.light = state.device.getState().createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear}, {.colors = {state.lightFormat}});
+        targets.light = state.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear}, {.colors = {state.lightFormat}});
     }
 
     if (canvas.isLit() && !canvas.uniformLighting && !targets.info.isValid()) {
@@ -294,11 +292,7 @@ void FrameSubmitter::castShadows() {
     const std::size_t rows = std::max<std::size_t>(casts.size(), 1);
     if (state.shadowRows < static_cast<int>(rows)) {
         state.shadowRows = static_cast<int>(std::bit_ceil(static_cast<unsigned>(std::max<std::size_t>(rows, 8))));
-        if (state.shadowImage.isValid()) {
-            state.device.getState().graveyard->bury(state.shadowImage);
-        }
-
-        state.shadowImage = state.getGpu().makeImage({.width = lighting2d::ShadowMap::kRowTexels, .height = state.shadowRows, .format = gpu::Device::PixelFormat::R32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-shadow-atlas"});
+        state.shadowImage = state.device.own(state.getGpu().makeImage({.width = lighting2d::ShadowMap::kRowTexels, .height = state.shadowRows, .format = gpu::Device::PixelFormat::R32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-shadow-atlas"}));
     }
 
     FrameStorage::reserveFor(state.shadowTexels, rows * lighting2d::ShadowMap::kRowTexels);
@@ -316,7 +310,7 @@ void FrameSubmitter::castShadows() {
 
     // The rows of the lights of the frame go to the GPU with the dynamic textures of the frame, and the rows past them, which no light of the frame samples, keep what they held.
     const gpu::Device::Region region{0, 0, lighting2d::ShadowMap::kRowTexels, static_cast<int>(rows)};
-    shadowWrite = gpu::Device::ImageWrite{.image = state.shadowImage, .region = region, .pixels = std::as_bytes(std::span(state.shadowTexels))};
+    shadowWrite = gpu::Device::ImageWrite{.image = state.shadowImage.get(), .region = region, .pixels = std::as_bytes(std::span(state.shadowTexels))};
     state.stats.uploadedBytes += shadowWrite->pixels.size();
     state.stats.shadows = casts.size();
 }
@@ -464,17 +458,17 @@ void FrameSubmitter::writeInstances(std::span<const GpuInstance> data, std::size
         return;
     }
 
-    state.getGpu().writeBuffer(state.instanceBuffer, offset * sizeof(GpuInstance), std::as_bytes(data));
+    state.getGpu().writeBuffer(state.instanceBuffer.get(), offset * sizeof(GpuInstance), std::as_bytes(data));
     state.stats.uploadedBytes += data.size_bytes();
 }
 
-void FrameSubmitter::writeBuffer(gpu::Device::Buffer& buffer, std::size_t& capacity, std::span<const std::byte> data, std::size_t elementSize, bool indexBuffer) {
+void FrameSubmitter::writeBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffer, std::size_t& capacity, std::span<const std::byte> data, std::size_t elementSize, bool indexBuffer) {
     if (data.empty()) {
         return;
     }
 
     state.ensureBuffer(buffer, capacity, data.size() / elementSize, elementSize, indexBuffer);
-    state.getGpu().writeBuffer(buffer, 0, data);
+    state.getGpu().writeBuffer(buffer.get(), 0, data);
     state.stats.uploadedBytes += data.size();
 }
 
@@ -503,16 +497,16 @@ void FrameSubmitter::renderFields(const Canvas& canvas) {
     for (std::size_t index = canvas.metaballBegin; index < canvas.metaballEnd; ++index) {
         const MetaballDraw& draw = state.metaballs[index];
         beginOffscreenPass(state.fields[draw.field], math::Color::transparent());
-        state.getGpu().applyPipeline(state.getPipeline(Program::Sprite, static_cast<std::uint8_t>(graphics::BlendMode::Type::Additive), graphics::PassTarget::Offscreen, passLayout));
+        state.getGpu().applyPipeline(state.getPipeline(Program::Sprite, static_cast<std::uint8_t>(graphics::BlendMode::Type::Additive), PassTarget2D::Offscreen, passLayout));
         applyUniforms(matrix, graphics::BlendMode::Type::Additive, state.fields[draw.field].getSize());
         applyDraw(0, {}, getTextureForm(kernel));
 
         gpu::Device::Bindings bindings;
-        bindings.vertexBuffers[0] = state.quad;
-        bindings.vertexBuffers[1] = state.instanceBuffer;
+        bindings.vertexBuffers[0] = state.quad.get();
+        bindings.vertexBuffers[1] = state.instanceBuffer.get();
         bindings.vertexOffsets[1] = static_cast<int>((splatBase + draw.first) * sizeof(GpuInstance));
-        bindings.textures[RendererState::kSpriteTexture] = kernel.image;
-        bindings.samplers[RendererState::kSpriteSampler] = kernel.sampler;
+        bindings.textures[RendererState::kSpriteTexture] = kernel.getImage();
+        bindings.samplers[RendererState::kSpriteSampler] = kernel.getSampler();
         state.getGpu().applyBindings(bindings);
         state.getGpu().draw(0, 4, static_cast<int>(draw.count));
         ++state.stats.drawCalls;
@@ -526,7 +520,7 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
             const math::Rect rect = state.getPassRect(canvas);
             beginOffscreenPass(canvas.target, canvas.options.clear.value_or(math::Color::transparent()).getPremultiplied());
             state.getGpu().applyViewport(rect);
-            drawCommands(canvas, canvas.sceneBegin, canvas.sceneEnd, graphics::PassTarget::Offscreen, rect, &canvas.target);
+            drawCommands(canvas, canvas.sceneBegin, canvas.sceneEnd, PassTarget2D::Offscreen, rect, &canvas.target);
             endPass();
         }
 
@@ -541,7 +535,7 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
     if (canvas.distortEnd > canvas.distortBegin) {
         const PostProcess& post = canvas.options.postProcess ? *canvas.options.postProcess : kNoPostProcess;
         beginOffscreenPass(targets.distortion, math::Color::transparent());
-        drawCommands(canvas, canvas.distortBegin, canvas.distortEnd, graphics::PassTarget::Offscreen, full, &targets.distortion);
+        drawCommands(canvas, canvas.distortBegin, canvas.distortEnd, PassTarget2D::Offscreen, full, &targets.distortion);
         endPass();
         blurInto(targets.distortion, targets.distortionBlur, -1.0F, post.distortion * kBendDeviation / kBlurDeviation * full.width / std::max(canvas.viewSize.x, 1.0F));
     }
@@ -549,11 +543,11 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
     // The draws of a canvas whose draws take the lights alike color its scene as they would without light, which is what the color image of a lit pass holds.
     if (canvas.isLit() && !canvas.uniformLighting) {
         beginLitPass(targets, clear);
-        drawCommands(canvas, canvas.sceneBegin, canvas.sceneEnd, graphics::PassTarget::LitScene, full, &targets.scene);
+        drawCommands(canvas, canvas.sceneBegin, canvas.sceneEnd, PassTarget2D::LitScene, full, &targets.scene);
         endPass();
     } else {
         beginOffscreenPass(targets.scene, clear);
-        drawCommands(canvas, canvas.sceneBegin, canvas.sceneEnd, graphics::PassTarget::Offscreen, full, &targets.scene);
+        drawCommands(canvas, canvas.sceneBegin, canvas.sceneEnd, PassTarget2D::Offscreen, full, &targets.scene);
         endPass();
     }
 
@@ -568,7 +562,7 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
         const math::Rect rect = state.getPassRect(canvas);
         beginOffscreenPass(canvas.target, clear);
         state.getGpu().applyViewport(rect);
-        drawFinal(canvas, graphics::PassTarget::Offscreen);
+        drawFinal(canvas, PassTarget2D::Offscreen);
         endPass();
     }
 }
@@ -578,7 +572,7 @@ void FrameSubmitter::renderLights(const Canvas& canvas, const LitTargets& target
     beginOffscreenPass(targets.light, *canvas.options.ambientLight);
     const Matrix matrix = projection(canvas.view, canvas.viewSize);
     const LightParams vertex{.viewProjection = matrix};
-    const gpu::Device::Sampler nearest = state.device.getState().getSampler({.filter = graphics::Texture::Filter::Nearest});
+    const gpu::Device::Sampler nearest = state.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
 
     const bool uniform = canvas.uniformLighting;
     std::size_t first = canvas.lightBegin;
@@ -598,18 +592,18 @@ void FrameSubmitter::renderLights(const Canvas& canvas, const LitTargets& target
 
         const Program shaded = shadowed ? Program::ShadowedLight : Program::Light;
         const Program program = uniform ? (shadowed ? Program::ShadowedUniformLight : Program::UniformLight) : shaded;
-        state.getGpu().applyPipeline(state.getPipeline(program, static_cast<std::uint8_t>(light.blend), graphics::PassTarget::LightMap, passLayout));
+        state.getGpu().applyPipeline(state.getPipeline(program, static_cast<std::uint8_t>(light.blend), PassTarget2D::LightMap, passLayout));
         gpu::Device::Bindings bindings;
-        bindings.vertexBuffers[0] = state.quad;
-        bindings.vertexBuffers[1] = state.lightBuffer;
+        bindings.vertexBuffers[0] = state.quad.get();
+        bindings.vertexBuffers[1] = state.lightBuffer.get();
         bindings.vertexOffsets[1] = static_cast<int>(first * sizeof(LightInstance));
-        bindings.textures[RendererState::kLightShape] = shape.image;
-        bindings.textures[RendererState::kLightShadow] = state.shadowImage;
-        bindings.samplers[RendererState::kLightShapeSampler] = shape.sampler;
+        bindings.textures[RendererState::kLightShape] = shape.getImage();
+        bindings.textures[RendererState::kLightShadow] = state.shadowImage.get();
+        bindings.samplers[RendererState::kLightShapeSampler] = shape.getSampler();
         bindings.samplers[RendererState::kLightShadowSampler] = nearest;
         if (!uniform) {
-            bindings.textures[RendererState::kLightSurface] = targets.surface.getTexture().getResource()->image;
-            bindings.textures[RendererState::kLightInfo] = targets.info.getTexture().getResource()->image;
+            bindings.textures[RendererState::kLightSurface] = targets.surface.getTexture().getResource()->getImage();
+            bindings.textures[RendererState::kLightInfo] = targets.info.getTexture().getResource()->getImage();
             bindings.samplers[RendererState::kLightSurfaceSampler] = nearest;
         }
 
@@ -638,7 +632,7 @@ void FrameSubmitter::renderPostChain(Canvas& canvas, LitTargets& targets) {
     if (staged) {
         const PostProcess& post = *canvas.options.postProcess;
         beginOffscreenPass(targets.post[0], math::Color::transparent());
-        composite(canvas, graphics::PassTarget::Offscreen, Stage::First);
+        composite(canvas, PassTarget2D::Offscreen, Stage::First);
         endPass();
 
         const float pixels = targets.post[0].getSize().x / std::max(canvas.viewSize.x, 1.0F);
@@ -655,19 +649,19 @@ void FrameSubmitter::renderPostChain(Canvas& canvas, LitTargets& targets) {
         }
 
         beginOffscreenPass(targets.post[1], math::Color::transparent());
-        composite(canvas, graphics::PassTarget::Offscreen, Stage::Finish);
+        composite(canvas, PassTarget2D::Offscreen, Stage::Finish);
         endPass();
         current = 1;
     } else {
         beginOffscreenPass(targets.post[0], math::Color::transparent());
-        composite(canvas, graphics::PassTarget::Offscreen, Stage::Whole);
+        composite(canvas, PassTarget2D::Offscreen, Stage::Whole);
         endPass();
     }
 
     const std::size_t count = canvas.options.postProcess->materials.size();
     for (std::size_t index = 0; index + 1 < count; ++index) {
         beginOffscreenPass(targets.post[1 - current], math::Color::transparent());
-        drawPostMaterial(canvas.postShade + index, targets.post[current].getTexture(), graphics::PassTarget::Offscreen);
+        drawPostMaterial(canvas.postShade + index, targets.post[current].getTexture(), PassTarget2D::Offscreen);
         endPass();
         current = 1 - current;
     }
@@ -678,18 +672,18 @@ void FrameSubmitter::renderPostChain(Canvas& canvas, LitTargets& targets) {
 void FrameSubmitter::renderCapture(std::size_t index) {
     const Capture& capture = state.captures[index];
     beginOffscreenPass(capture.target, capture.clear.getPremultiplied());
-    drawCanvases(index + 1, graphics::PassTarget::Offscreen, &capture.target);
+    drawCanvases(index + 1, PassTarget2D::Offscreen, &capture.target);
     endPass();
 }
 
 // The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, and a transparent window holds premultiplied colors. A screen whose canvases hold glass draws them into its image first, which the glass reads, and the swapchain pass draws that image.
 void FrameSubmitter::renderSwapchain() {
     const math::Color clear = transparent ? state.clearColor.getPremultiplied() : state.clearColor.withAlpha(1.0F);
-    const graphics::PassTarget pass = transparent ? graphics::PassTarget::TransparentSwapchain : graphics::PassTarget::Swapchain;
+    const PassTarget2D pass = transparent ? PassTarget2D::TransparentSwapchain : PassTarget2D::Swapchain;
     const bool imaged = state.screenImage.isValid();
     if (imaged) {
         beginOffscreenPass(state.screenImage, clear);
-        drawCanvases(0, graphics::PassTarget::Offscreen, &state.screenImage);
+        drawCanvases(0, PassTarget2D::Offscreen, &state.screenImage);
         endPass();
     }
 
@@ -715,10 +709,10 @@ void FrameSubmitter::renderPresentations() {
         const float fit = std::min(presentation.size.x / image.x, presentation.size.y / image.y);
         const math::Vec2 shown{std::round(image.x * fit), std::round(image.y * fit)};
         state.getGpu().applyViewport({std::round((presentation.size.x - shown.x) * 0.5F), std::round((presentation.size.y - shown.y) * 0.5F), shown.x, shown.y});
-        state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), graphics::PassTarget::Swapchain, passLayout));
+        state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Swapchain, passLayout));
         gpu::Device::Bindings bindings;
-        bindings.textures[RendererState::kFilterSource] = presentation.target.getTexture().getResource()->image;
-        bindings.samplers[0] = state.device.getState().getSampler({.filter = shown == image ? graphics::Texture::Filter::Nearest : graphics::Texture::Filter::Linear});
+        bindings.textures[RendererState::kFilterSource] = presentation.target.getTexture().getResource()->getImage();
+        bindings.samplers[0] = state.device.getSampler({.filter = shown == image ? graphics::Texture::Filter::Nearest : graphics::Texture::Filter::Linear});
         state.getGpu().applyBindings(bindings);
         const FilterParams params{.settings = {2.0F, 0.0F, state.getGpu().getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F}, .offset = {}};
         applyTurn();
@@ -729,12 +723,12 @@ void FrameSubmitter::renderPresentations() {
     }
 }
 
-void FrameSubmitter::drawScreenImage(graphics::PassTarget pass) {
+void FrameSubmitter::drawScreenImage(PassTarget2D pass) {
     state.getGpu().applyViewport({0.0F, 0.0F, state.screenImage.getSize().x, state.screenImage.getSize().y});
     state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), pass, passLayout));
     gpu::Device::Bindings bindings;
-    bindings.textures[RendererState::kFilterSource] = state.screenImage.getTexture().getResource()->image;
-    bindings.samplers[0] = state.device.getState().getSampler({.filter = graphics::Texture::Filter::Nearest});
+    bindings.textures[RendererState::kFilterSource] = state.screenImage.getTexture().getResource()->getImage();
+    bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     state.getGpu().applyBindings(bindings);
 
     const FilterParams params{.settings = {2.0F, 0.0F, state.getGpu().getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F}, .offset = {}};
@@ -745,7 +739,7 @@ void FrameSubmitter::drawScreenImage(graphics::PassTarget pass) {
 }
 
 // Draws the world and screen canvases of a destination, the screen or a capture, by their order and then in the order they began, which is their place in the list of canvases. A stable sort would take a buffer of its own in some standard libraries.
-void FrameSubmitter::drawCanvases(std::size_t capture, graphics::PassTarget pass, const graphics::RenderTarget* image) {
+void FrameSubmitter::drawCanvases(std::size_t capture, PassTarget2D pass, const graphics::RenderTarget* image) {
     std::vector<const Canvas*>& ordered = state.orderedCanvases;
     ordered.clear();
     for (const Canvas& canvas : state.canvases) {
@@ -771,7 +765,7 @@ void FrameSubmitter::drawCanvases(std::size_t capture, graphics::PassTarget pass
     }
 }
 
-void FrameSubmitter::drawFinal(const Canvas& canvas, graphics::PassTarget pass) {
+void FrameSubmitter::drawFinal(const Canvas& canvas, PassTarget2D pass) {
     if (!canvas.hasPostMaterials()) {
         composite(canvas, pass, canvas.isStaged() ? Stage::Finish : Stage::Whole);
         return;
@@ -783,17 +777,18 @@ void FrameSubmitter::drawFinal(const Canvas& canvas, graphics::PassTarget pass) 
 
 // A pass without a clear color keeps what the target holds, such as a canvas that goes on after a group read what lies below it. A pass draws into the first color of a render target, into its samples when it has several, which resolve into its texture as the pass ends and stay for a later pass unless the target is memoryless, and leaves its other colors and its depth as they are.
 void FrameSubmitter::beginOffscreenPass(const graphics::RenderTarget& renderTarget, std::optional<math::Color> clear) {
-    const graphics::RenderTargetResource& target = *renderTarget.getResource();
-    gpu::Device::ColorAttachment attachment{.image = target.getColorAttachment(0), .load = clear ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = clear.value_or(math::Color::transparent())};
-    if (!target.samples.empty()) {
-        attachment.store = target.options.memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
-        attachment.resolve = target.textures.front().getResource()->image;
+    const graphics::RenderTarget::Options& options = renderTarget.getOptions();
+    const graphics::Texture& texture = renderTarget.getTexture();
+    gpu::Device::ColorAttachment attachment{.image = renderTarget.getColorAttachment(0), .load = clear ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = clear.value_or(math::Color::transparent())};
+    if (options.samples > 1) {
+        attachment.store = options.memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
+        attachment.resolve = texture.getResource()->getImage();
     }
 
-    openPass({.colors = std::span(&attachment, 1), .label = "haylen-offscreen-pass"}, {.color = target.textures.front().getResource()->format, .samples = target.options.samples});
+    openPass({.colors = std::span(&attachment, 1), .label = "haylen-offscreen-pass"}, {.color = texture.getFormat(), .samples = options.samples});
 }
 
-void FrameSubmitter::openPass(const gpu::Device::PassDesc& desc, const graphics::PassLayout& layout) {
+void FrameSubmitter::openPass(const gpu::Device::PassDesc& desc, const PassLayout2D& layout) {
     state.getGpu().beginPass(desc);
     passOpen = true;
     passLayout = layout;
@@ -812,17 +807,17 @@ void FrameSubmitter::beginFilterPass(const graphics::RenderTarget& destination, 
         return;
     }
 
-    const gpu::Device::ColorAttachment attachment{.image = destination.getTexture().getResource()->image, .load = gpu::Device::Load::DontCare};
+    const gpu::Device::ColorAttachment attachment{.image = destination.getTexture().getResource()->getImage(), .load = gpu::Device::Load::DontCare};
     openPass({.colors = std::span(&attachment, 1), .label = "haylen-region-pass"}, {});
 }
 
 // The info image starts with the light mask 1 and the layer 0 of draws that set neither, so lights reach the background like such a draw.
 void FrameSubmitter::beginLitPass(const LitTargets& targets, math::Color clear) {
     const std::array<gpu::Device::ColorAttachment, 4> attachments{{
-        {.image = targets.scene.getTexture().getResource()->image, .clear = clear},
-        {.image = targets.emission.getTexture().getResource()->image, .clear = math::Color(0.0F, 0.0F, 0.0F, 0.0F)},
-        {.image = targets.surface.getTexture().getResource()->image, .clear = math::Color(0.5F, 0.5F, 0.0F, 0.0F)},
-        {.image = targets.info.getTexture().getResource()->image, .clear = math::Color(static_cast<float>(kBackgroundLightMask) / 255.0F, static_cast<float>(kBackgroundLayer + 128) / 255.0F, 0.0F, 0.0F)},
+        {.image = targets.scene.getTexture().getResource()->getImage(), .clear = clear},
+        {.image = targets.emission.getTexture().getResource()->getImage(), .clear = math::Color(0.0F, 0.0F, 0.0F, 0.0F)},
+        {.image = targets.surface.getTexture().getResource()->getImage(), .clear = math::Color(0.5F, 0.5F, 0.0F, 0.0F)},
+        {.image = targets.info.getTexture().getResource()->getImage(), .clear = math::Color(static_cast<float>(kBackgroundLightMask) / 255.0F, static_cast<float>(kBackgroundLayer + 128) / 255.0F, 0.0F, 0.0F)},
     }};
     openPass({.colors = attachments, .label = "haylen-lit-scene-pass"}, {});
 }
@@ -833,7 +828,7 @@ void FrameSubmitter::endPass() {
 }
 
 // The first stage reads the scene, the light, the emission and the distortion map, and the finish reads the image of the first stage, or its blur, and the bloom. The textures a stage leaves out bind the scene, which the shader never reads.
-void FrameSubmitter::composite(const Canvas& canvas, graphics::PassTarget pass, Stage stage) {
+void FrameSubmitter::composite(const Canvas& canvas, PassTarget2D pass, Stage stage) {
     const LitTargets& targets = state.litTargets[canvas.litIndex];
     const PostProcess& post = canvas.options.postProcess ? *canvas.options.postProcess : kNoPostProcess;
     const bool lit = canvas.isLit() && stage != Stage::Finish;
@@ -841,7 +836,7 @@ void FrameSubmitter::composite(const Canvas& canvas, graphics::PassTarget pass, 
     const bool blooms = canvas.hasBloom() && stage != Stage::First;
     const bool grades = post.colorLut.isValid() && stage != Stage::First;
     const graphics::RenderTarget& image = stage != Stage::Finish ? targets.scene : (canvas.hasBlur() ? targets.blur.front()[0] : targets.post[0]);
-    const auto viewOf = [](const graphics::RenderTarget& used) { return used.getTexture().getResource()->image; };
+    const auto viewOf = [](const graphics::RenderTarget& used) { return used.getTexture().getResource()->getImage(); };
 
     // A canvas without distortion, chromatic aberration, bloom, blur or a lookup texture takes the program without those steps, and one without lighting also the program without the light map.
     const bool effects = distorts || blooms || grades || stage != Stage::Whole || post.chromaticAberration > 0.0F;
@@ -850,11 +845,11 @@ void FrameSubmitter::composite(const Canvas& canvas, graphics::PassTarget pass, 
     gpu::Device::Bindings bindings;
     bindings.textures[RendererState::kCompositeScene] = viewOf(image);
     bindings.textures[RendererState::kCompositeLight] = viewOf(lit ? targets.light : image);
-    bindings.textures[RendererState::kCompositeEmission] = lit && canvas.uniformLighting ? state.transparent.getResource()->image : viewOf(lit ? targets.emission : image);
+    bindings.textures[RendererState::kCompositeEmission] = lit && canvas.uniformLighting ? state.transparent.getResource()->getImage() : viewOf(lit ? targets.emission : image);
     bindings.textures[RendererState::kCompositeDistortion] = viewOf(distorts ? targets.distortionBlur.front()[0] : image);
     bindings.textures[RendererState::kCompositeBloom] = viewOf(blooms ? targets.bloom.front()[0] : image);
-    bindings.textures[RendererState::kCompositeLut] = grades ? post.colorLut.getResource()->image : viewOf(image);
-    bindings.samplers[0] = state.device.getState().getSampler({.filter = graphics::Texture::Filter::Linear});
+    bindings.textures[RendererState::kCompositeLut] = grades ? post.colorLut.getResource()->getImage() : viewOf(image);
+    bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Linear});
     state.getGpu().applyBindings(bindings);
 
     const float stageFlag = stage == Stage::Whole ? 0.0F : (stage == Stage::First ? 1.0F : 2.0F);
@@ -881,14 +876,14 @@ void FrameSubmitter::composite(const Canvas& canvas, graphics::PassTarget pass, 
 void FrameSubmitter::filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect>& region, bool keeps) {
     const math::Vec2 size = source.getSize();
     beginFilterPass(destination, region, keeps);
-    state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), graphics::PassTarget::Offscreen, passLayout));
+    state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
     if (region) {
         state.getGpu().applyScissor(*region);
     }
 
     gpu::Device::Bindings bindings;
-    bindings.textures[RendererState::kFilterSource] = source.getTexture().getResource()->image;
-    bindings.samplers[0] = state.device.getState().getSampler({.filter = graphics::Texture::Filter::Linear});
+    bindings.textures[RendererState::kFilterSource] = source.getTexture().getResource()->getImage();
+    bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Linear});
     state.getGpu().applyBindings(bindings);
 
     const bool shrinks = step.isZero();
@@ -905,14 +900,14 @@ void FrameSubmitter::filter(const graphics::RenderTarget& source, const graphics
 
 void FrameSubmitter::copy(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, const std::optional<math::Rect>& region, bool keeps) {
     beginFilterPass(destination, region, keeps);
-    state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), graphics::PassTarget::Offscreen, passLayout));
+    state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
     if (region) {
         state.getGpu().applyScissor(*region);
     }
 
     gpu::Device::Bindings bindings;
-    bindings.textures[RendererState::kFilterSource] = source.getTexture().getResource()->image;
-    bindings.samplers[0] = state.device.getState().getSampler({.filter = graphics::Texture::Filter::Nearest});
+    bindings.textures[RendererState::kFilterSource] = source.getTexture().getResource()->getImage();
+    bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     state.getGpu().applyBindings(bindings);
     const FilterParams params{.settings = {2.0F, 0.0F, state.getGpu().getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F}, .offset = {}};
     applyTurn();
@@ -970,7 +965,7 @@ std::optional<math::Rect> FrameSubmitter::getChainRegion(const std::optional<mat
 }
 
 // A post-processing material draws the image as one sprite over the unit square, which covers the viewport of the pass.
-void FrameSubmitter::drawPostMaterial(std::size_t shadeIndex, const graphics::Texture& image, graphics::PassTarget pass) {
+void FrameSubmitter::drawPostMaterial(std::size_t shadeIndex, const graphics::Texture& image, PassTarget2D pass) {
     const Shade& shade = state.shades[shadeIndex];
     const graphics::TextureResource& resource = *image.getResource();
     state.getGpu().applyPipeline(state.getMaterialPipeline(*shade.material, Program::Sprite, static_cast<std::uint8_t>(graphics::BlendMode::Type::Premultiplied), pass, passLayout));
@@ -979,9 +974,9 @@ void FrameSubmitter::drawPostMaterial(std::size_t shadeIndex, const graphics::Te
     applyShade(shade, pass, Program::Sprite, graphics::BlendMode::Type::Premultiplied);
 
     gpu::Device::Bindings bindings;
-    bindings.vertexBuffers[0] = state.quad;
-    bindings.vertexBuffers[1] = state.screen;
-    bindings.vertexOffsets[1] = resource.flipped ? static_cast<int>(sizeof(GpuInstance)) : 0;
+    bindings.vertexBuffers[0] = state.quad.get();
+    bindings.vertexBuffers[1] = state.screen.get();
+    bindings.vertexOffsets[1] = resource.isFlipped() ? static_cast<int>(sizeof(GpuInstance)) : 0;
     bindMaterial(bindings, shade, resource, pass, Program::Sprite);
     state.getGpu().applyBindings(bindings);
     state.getGpu().draw(0, 4, 1);
@@ -1026,7 +1021,7 @@ void FrameSubmitter::applyClip(const Canvas& canvas, std::uint32_t clip, const m
     state.getGpu().applyScissor(getClipScissor(canvas, clip, passRect));
 }
 
-void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::size_t end, graphics::PassTarget pass, const math::Rect& passRect, const graphics::RenderTarget* image) {
+void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::size_t end, PassTarget2D pass, const math::Rect& passRect, const graphics::RenderTarget* image) {
     const Matrix matrix = gpu::SurfaceTurn::turnClip(projection(canvas.view, canvas.viewSize), state.getGpu().getPassTurns());
     gpu::Device::Pipeline currentPipeline;
     graphics::TextureResource* currentTexture = nullptr;
@@ -1143,24 +1138,24 @@ bool FrameSubmitter::isPaired(Program program) noexcept {
 }
 
 // A paired program reads the record after each instance through a second buffer of the same instances.
-gpu::Device::Bindings FrameSubmitter::makeBindings(const Command& command, const Shade& shade, graphics::PassTarget pass) {
+gpu::Device::Bindings FrameSubmitter::makeBindings(const Command& command, const Shade& shade, PassTarget2D pass) {
     gpu::Device::Bindings bindings;
     if (command.program == Program::Mesh) {
-        bindings.vertexBuffers[0] = state.vertexBuffer;
-        bindings.indexBuffer = state.indexBuffer;
+        bindings.vertexBuffers[0] = state.vertexBuffer.get();
+        bindings.indexBuffer = state.indexBuffer.get();
     } else {
-        bindings.vertexBuffers[0] = state.quad;
-        bindings.vertexBuffers[1] = command.batch != nullptr ? command.batch->buffer : state.instanceBuffer;
+        bindings.vertexBuffers[0] = state.quad.get();
+        bindings.vertexBuffers[1] = command.batch != nullptr ? command.batch->buffer.get() : state.instanceBuffer.get();
         bindings.vertexOffsets[1] = static_cast<int>(command.first * sizeof(GpuInstance));
     }
 
     if (isPaired(command.program)) {
-        bindings.vertexBuffers[2] = state.instanceBuffer;
+        bindings.vertexBuffers[2] = state.instanceBuffer.get();
         bindings.vertexOffsets[2] = static_cast<int>((command.first + 1) * sizeof(GpuInstance));
     }
 
     if (command.program == Program::Recolor) {
-        bindings.textures[RendererState::kPartMask] = shade.partMask->image;
+        bindings.textures[RendererState::kPartMask] = shade.partMask->getImage();
     }
 
     if (shade.material != nullptr) {
@@ -1168,10 +1163,10 @@ gpu::Device::Bindings FrameSubmitter::makeBindings(const Command& command, const
     } else if (command.program == Program::Batch) {
         bindBatch(bindings, shade, *command.texture, pass);
     } else {
-        bindings.textures[RendererState::kSpriteTexture] = command.texture->image;
-        bindings.samplers[RendererState::kSpriteSampler] = command.texture->sampler;
-        if (pass == graphics::PassTarget::LitScene && command.program == Program::Sprite) {
-            bindings.textures[RendererState::kNormalTexture] = (shade.normalMap != nullptr ? shade.normalMap : state.white.getResource().get())->image;
+        bindings.textures[RendererState::kSpriteTexture] = command.texture->getImage();
+        bindings.samplers[RendererState::kSpriteSampler] = command.texture->getSampler();
+        if (pass == PassTarget2D::LitScene && command.program == Program::Sprite) {
+            bindings.textures[RendererState::kNormalTexture] = (shade.normalMap != nullptr ? shade.normalMap : state.white.getResource().get())->getImage();
         }
     }
 
@@ -1185,10 +1180,10 @@ void FrameSubmitter::drawImageBlend(const Command& command, const Matrix& matrix
     const graphics::TextureResource& to = *blend.to.getResource();
 
     gpu::Device::Bindings bindings;
-    bindings.vertexBuffers[0] = state.quad;
-    bindings.textures[RendererState::kBlendFrom] = from.image;
-    bindings.textures[RendererState::kBlendTo] = to.image;
-    bindings.samplers[0] = from.sampler;
+    bindings.vertexBuffers[0] = state.quad.get();
+    bindings.textures[RendererState::kBlendFrom] = from.getImage();
+    bindings.textures[RendererState::kBlendTo] = to.getImage();
+    bindings.samplers[0] = from.getSampler();
     state.getGpu().applyBindings(bindings);
 
     BlendVertexParams vertex{.viewProjection = matrix};
@@ -1202,14 +1197,14 @@ void FrameSubmitter::drawImageBlend(const Command& command, const Matrix& matrix
     applyBlock(RendererState::kVertexBlock, vertex);
     applyDraw(command.fade, {}, getTextureForm(from));
 
-    const float flips = (from.flipped ? 1.0F : 0.0F) + (to.flipped ? 2.0F : 0.0F);
+    const float flips = (from.isFlipped() ? 1.0F : 0.0F) + (to.isFlipped() ? 2.0F : 0.0F);
     const float rows = draw.rows.getLength();
     const float columns = draw.columns.getLength();
     const BlendFragmentParams fragment{
         .settings = {static_cast<float>(blend.pattern), blend.progress, blend.reversed ? 1.0F : 0.0F, blend.angle},
         .shape = {blend.center.x, blend.center.y, blend.cellSize, blend.blockSize},
         .color = {blend.color.r, blend.color.g, blend.color.b, blend.color.a},
-        .image = {static_cast<float>(from.width), static_cast<float>(from.height), columns > 0.0F ? rows / columns : 1.0F, flips},
+        .image = {static_cast<float>(from.getWidth()), static_cast<float>(from.getHeight()), columns > 0.0F ? rows / columns : 1.0F, flips},
         .fade = {draw.opacity, draw.straighten ? 1.0F : 0.0F, draw.dither, 0.0F},
     };
     applyBlock(RendererState::kFragmentBlock, fragment);
@@ -1224,18 +1219,18 @@ void FrameSubmitter::drawBackdrop(const Canvas& canvas, const Command& command, 
     copy(targets.scene, targets.backdrop);
     beginOffscreenPass(targets.scene, std::nullopt);
     state.getGpu().applyViewport(passRect);
-    state.getGpu().applyPipeline(state.getPipeline(Program::Backdrop, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), graphics::PassTarget::Offscreen, passLayout));
+    state.getGpu().applyPipeline(state.getPipeline(Program::Backdrop, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
     applyClip(canvas, command.clip, passRect);
 
     const BlendDraw& draw = state.blends[command.first];
     const graphics::TextureResource& image = *draw.blend.from.getResource();
     const graphics::TextureResource& mask = *draw.blend.to.getResource();
     gpu::Device::Bindings bindings;
-    bindings.vertexBuffers[0] = state.quad;
-    bindings.textures[RendererState::kBackdropImage] = image.image;
-    bindings.textures[RendererState::kBackdropMask] = mask.image;
-    bindings.textures[RendererState::kBackdropCopy] = targets.backdrop.getTexture().getResource()->image;
-    bindings.samplers[0] = image.sampler;
+    bindings.vertexBuffers[0] = state.quad.get();
+    bindings.textures[RendererState::kBackdropImage] = image.getImage();
+    bindings.textures[RendererState::kBackdropMask] = mask.getImage();
+    bindings.textures[RendererState::kBackdropCopy] = targets.backdrop.getTexture().getResource()->getImage();
+    bindings.samplers[0] = image.getSampler();
     state.getGpu().applyBindings(bindings);
 
     BackdropVertexParams vertex{.viewProjection = matrix};
@@ -1250,7 +1245,7 @@ void FrameSubmitter::drawBackdrop(const Canvas& canvas, const Command& command, 
     const float mode = static_cast<float>(static_cast<int>(command.blend) - static_cast<int>(graphics::BlendMode::Type::Overlay));
     const BackdropFragmentParams fragment{
         .settings = {mode, draw.blend.progress, draw.blend.reversed ? 1.0F : 0.0F, draw.opacity},
-        .flips = {image.flipped ? 1.0F : 0.0F, mask.flipped ? 1.0F : 0.0F, 0.0F, 0.0F},
+        .flips = {image.isFlipped() ? 1.0F : 0.0F, mask.isFlipped() ? 1.0F : 0.0F, 0.0F, 0.0F},
     };
     applyBlock(RendererState::kFragmentBlock, fragment);
     state.getGpu().draw(0, 4, 1);
@@ -1419,7 +1414,7 @@ void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, con
     const GlassTargets& targets = state.glassTargets[draw.targets];
     const Shade& shade = state.shades[command.shade];
     const auto blend = static_cast<std::uint8_t>(command.blend);
-    const graphics::PassTarget pass = graphics::PassTarget::Offscreen;
+    const PassTarget2D pass = PassTarget2D::Offscreen;
     state.getGpu().applyPipeline(shade.material != nullptr ? state.getMaterialPipeline(*shade.material, Program::Glass, blend, pass, passLayout) : state.getPipeline(Program::Glass, blend, pass, passLayout));
     applyClip(canvas, command.clip, passRect);
     const graphics::TextureResource& behind = *targets.image.getTexture().getResource();
@@ -1428,14 +1423,14 @@ void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, con
     applyShade(shade, pass, Program::Glass, command.blend);
 
     gpu::Device::Bindings bindings;
-    bindings.vertexBuffers[0] = state.quad;
-    bindings.vertexBuffers[1] = state.instanceBuffer;
+    bindings.vertexBuffers[0] = state.quad.get();
+    bindings.vertexBuffers[1] = state.instanceBuffer.get();
     bindings.vertexOffsets[1] = static_cast<int>((glassBase + draw.instance) * sizeof(GpuInstance));
     if (shade.material != nullptr) {
         bindMaterial(bindings, shade, behind, pass, Program::Glass);
     } else {
-        bindings.textures[RendererState::kSpriteTexture] = behind.image;
-        bindings.samplers[RendererState::kSpriteSampler] = behind.sampler;
+        bindings.textures[RendererState::kSpriteTexture] = behind.getImage();
+        bindings.samplers[RendererState::kSpriteSampler] = behind.getSampler();
         const Glass& glass = draw.glass;
         const GlassParams params{
             .look = {glass.saturation, glass.brightness, glass.refraction, glass.rim},
@@ -1455,9 +1450,9 @@ void FrameSubmitter::drawMetaball(const Command& command, const Matrix& matrix) 
     const graphics::TextureResource& field = *state.fields[draw.field].getTexture().getResource();
 
     gpu::Device::Bindings bindings;
-    bindings.vertexBuffers[0] = state.quad;
-    bindings.textures[RendererState::kMetaballField] = field.image;
-    bindings.samplers[0] = field.sampler;
+    bindings.vertexBuffers[0] = state.quad.get();
+    bindings.textures[RendererState::kMetaballField] = field.getImage();
+    bindings.samplers[0] = field.getSampler();
     state.getGpu().applyBindings(bindings);
 
     MetaballVertexParams vertex{.viewProjection = matrix};
@@ -1465,7 +1460,7 @@ void FrameSubmitter::drawMetaball(const Command& command, const Matrix& matrix) 
     vertex.area[1] = draw.area.y;
     vertex.area[2] = draw.area.width;
     vertex.area[3] = draw.area.height;
-    vertex.field[0] = field.flipped ? 1.0F : 0.0F;
+    vertex.field[0] = field.isFlipped() ? 1.0F : 0.0F;
     vertex.field[1] = RendererState::expectsPremultiplied(command.blend) ? 1.0F : 0.0F;
     applyBlock(RendererState::kVertexBlock, vertex);
     applyDraw(command.fade, {}, getTextureForm(field));
@@ -1524,12 +1519,12 @@ FrameSubmitter::TextureForm FrameSubmitter::getTextureForm(const graphics::Textu
         return TextureForm::White;
     }
 
-    return texture.options.mipmaps.value_or(false) ? TextureForm::Levels : TextureForm::SingleLevel;
+    return texture.getOptions().mipmaps.value_or(false) ? TextureForm::Levels : TextureForm::SingleLevel;
 }
 
 // Alpha and opaque draws cover the surface and the info by straight alpha and premultiplied draws by premultiplied alpha, while adding, multiplying and screen draws leave them, and multiplying draws also leave the emission.
-void FrameSubmitter::applyShade(const Shade& shade, graphics::PassTarget pass, Program program, graphics::BlendMode::Type blend) {
-    if (pass == graphics::PassTarget::LitScene) {
+void FrameSubmitter::applyShade(const Shade& shade, PassTarget2D pass, Program program, graphics::BlendMode::Type blend) {
+    if (pass == PassTarget2D::LitScene) {
         using Mode = graphics::BlendMode::Type;
         const float covers = blend == Mode::Alpha || blend == Mode::Opaque ? 1.0F : (blend == Mode::Premultiplied ? 2.0F : 0.0F);
         const LitParams lit{
@@ -1544,7 +1539,7 @@ void FrameSubmitter::applyShade(const Shade& shade, graphics::PassTarget pass, P
     }
 
     // Each uniform block of the material shader that the program declares takes its part of the copied values.
-    const graphics::ShaderResource::Compiled& made = state.getMaterialProgram(*shade.material, program, pass);
+    const graphics::Shader::Program& made = state.getMaterialProgram(*shade.material, program, pass);
     std::size_t offset = shade.uniformBegin;
     for (const graphics::Shader::Block& block : shade.material->shader.getBlocks()) {
         if (std::find(made.blocks.begin(), made.blocks.end(), block.slot) != made.blocks.end()) {
@@ -1555,26 +1550,26 @@ void FrameSubmitter::applyShade(const Shade& shade, graphics::PassTarget pass, P
     }
 }
 
-void FrameSubmitter::bindBatch(gpu::Device::Bindings& bindings, const Shade& shade, const graphics::TextureResource& texture, graphics::PassTarget pass) {
-    bindings.textures[RendererState::kSpriteTexture] = texture.image;
+void FrameSubmitter::bindBatch(gpu::Device::Bindings& bindings, const Shade& shade, const graphics::TextureResource& texture, PassTarget2D pass) {
+    bindings.textures[RendererState::kSpriteTexture] = texture.getImage();
     for (std::size_t index = 0; index < shade.batchTextures.size(); ++index) {
-        bindings.textures[RendererState::kBatchTextures + index] = shade.batchTextures[index]->image;
+        bindings.textures[RendererState::kBatchTextures + index] = shade.batchTextures[index]->getImage();
     }
 
-    bindings.samplers[RendererState::kSpriteSampler] = texture.sampler;
-    if (pass == graphics::PassTarget::LitScene) {
-        bindings.textures[RendererState::kNormalTexture] = (shade.normalMap != nullptr ? shade.normalMap : state.white.getResource().get())->image;
+    bindings.samplers[RendererState::kSpriteSampler] = texture.getSampler();
+    if (pass == PassTarget2D::LitScene) {
+        bindings.textures[RendererState::kNormalTexture] = (shade.normalMap != nullptr ? shade.normalMap : state.white.getResource().get())->getImage();
     }
 }
 
-void FrameSubmitter::bindMaterial(gpu::Device::Bindings& bindings, const Shade& shade, const graphics::TextureResource& texture, graphics::PassTarget pass, Program program) {
-    const graphics::ShaderResource::Compiled& made = state.getMaterialProgram(*shade.material, program, pass);
+void FrameSubmitter::bindMaterial(gpu::Device::Bindings& bindings, const Shade& shade, const graphics::TextureResource& texture, PassTarget2D pass, Program program) {
+    const graphics::Shader::Program& made = state.getMaterialProgram(*shade.material, program, pass);
     for (const int slot : made.textures) {
-        bindings.textures[static_cast<std::size_t>(slot)] = getMaterialTexture(shade, texture, program, slot).image;
+        bindings.textures[static_cast<std::size_t>(slot)] = getMaterialTexture(shade, texture, program, slot).getImage();
     }
 
     for (const auto& [sampler, view] : made.samplers) {
-        bindings.samplers[static_cast<std::size_t>(sampler)] = getMaterialTexture(shade, texture, program, view).sampler;
+        bindings.samplers[static_cast<std::size_t>(sampler)] = getMaterialTexture(shade, texture, program, view).getSampler();
     }
 }
 

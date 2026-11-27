@@ -43,6 +43,13 @@ class RenderTarget final {
     [[nodiscard]] const Texture& getDepthTexture() const noexcept;
 
     [[nodiscard]] const Options& getOptions() const noexcept;
+
+    // The image that a pass draws the color at the index into, its samples when the target has several and its texture otherwise, and the image of the depth attachment, the samples or the attachment without a texture when the target has them, the texture of the depth otherwise and none without depth, which renderers name in the attachments of their passes.
+    [[nodiscard]] gpu::Device::Image getColorAttachment(std::size_t index) const;
+    [[nodiscard]] gpu::Device::Image getDepthAttachment() const noexcept;
+
+    // Whether a pass into the target loses its samples once it ends, as a memoryless target with several samples does, so no later pass keeps what an earlier one drew there.
+    [[nodiscard]] bool losesSamples() const noexcept;
     [[nodiscard]] int getWidth() const noexcept {
         return getTexture().getWidth();
     }

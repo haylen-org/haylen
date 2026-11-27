@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <span>
 
-#include "graphics/TextureResource.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "math/HalfFloat.hpp"
@@ -39,13 +39,13 @@ std::uint8_t GpuInstance::signedByte(float value, float scale) noexcept {
 }
 
 GpuInstance GpuInstance::make(const graphics::TextureResource& texture, const SpriteInstance& sprite) noexcept {
-    const auto width = static_cast<float>(texture.width);
-    const auto height = static_cast<float>(texture.height);
+    const auto width = static_cast<float>(texture.getWidth());
+    const auto height = static_cast<float>(texture.getHeight());
     const math::Rect source = sprite.source.isEmpty() ? math::Rect{0.0F, 0.0F, width, height} : sprite.source;
 
     float top = source.getTop() / height;
     float bottom = source.getBottom() / height;
-    if (texture.flipped) {
+    if (texture.isFlipped()) {
         top = 1.0F - top;
         bottom = 1.0F - bottom;
     }

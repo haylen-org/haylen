@@ -393,13 +393,28 @@ void NullDevice::writeImages(std::span<const ImageWrite> writes) {
 
     imagesWritten = true;
 
+    std::size_t bytes = 0;
     for (const ImageWrite& write : writes) {
         ImageRules::checkWrite(getImage(write.image), write);
         ++currentFrame.imageWrites;
         currentFrame.imageWriteBytes += write.pixels.size();
+        bytes += write.pixels.size();
     }
 
     ImageRules::checkDistinctWrites(writes);
+    if (!recordingWrites) {
+        return;
+    }
+
+    // The pixels of every write are kept together, so their spans hold while the storage holds still.
+    writtenPixels.resize(bytes);
+    writtenRegions.clear();
+    std::size_t offset = 0;
+    for (const ImageWrite& write : writes) {
+        std::ranges::copy(write.pixels, writtenPixels.begin() + static_cast<std::ptrdiff_t>(offset));
+        writtenRegions.push_back({.image = write.image, .layer = write.layer, .region = write.region, .pixels = std::span(writtenPixels).subspan(offset, write.pixels.size())});
+        offset += write.pixels.size();
+    }
 }
 
 void NullDevice::generateMipmaps(Image image) {

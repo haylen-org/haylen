@@ -23,7 +23,7 @@ platform layer                    the window, the frames, the input and gpu::Sur
 | Scripts and apps | `haylen.graphics2d`, `haylen.ui` and the C++ API | Record draws into canvases. They see design units, colors, textures and materials, never a graphics API. |
 | Renderer2D | `engine/src/2d/graphics/` | Sorts and batches the draws of a frame, uploads their data once and turns them into passes and draws of the device. |
 | Renderer3D | A future `engine/src/3d/graphics/` | Does not exist yet. It will draw through the same `graphics::Device` and `gpu::Device` as the 2D renderer, so both share textures, render targets and the window. |
-| `graphics::Device` | `engine/src/graphics/Device.cpp` | Owns the GPU device of the app. It makes textures, font atlases and render targets, keeps the graveyard of released objects and reads render targets back for the renderers of every dimension. |
+| `graphics::Device` | `engine/src/graphics/Device.cpp` | Owns the GPU device of the app. It makes textures, font atlases and render targets, keeps the graveyard of released objects, reads render targets back and gives every renderer, of every dimension and of plugins alike, its samplers, its owners of GPU objects and the textures it keeps for a frame, as [the graphics device of the renderers](#the-graphics-device-of-the-renderers) describes. |
 | `gpu::Device` | `engine/include/haylen/gpu/Device.hpp` | The RHI. Each graphics API has a device in `engine/src/gpu/<api>/` that implements it with the native API alone. |
 | Platform layer | `engine/src/platform/sdl/`, `engine/src/platform/worker/`, `engine/src/platform/android/` | Opens the window, hands the device a `gpu::Surface` with the native handles of the window, runs the frames and tells the device when the window changes size, goes away or comes back. |
 
@@ -48,6 +48,28 @@ local haylen = require('haylen')
 local log = require('haylen.log')
 
 log.info('This frame draws through ' .. haylen.graphicsApi .. '.')
+```
+
+## The graphics device of the renderers
+
+Every renderer, the built-in ones and the renderers of plugins, reaches the GPU through the same public API of `graphics`, so a plugin can draw anything the built-in renderers draw. The `graphics::Device` of the engine owns the `gpu::Device` and gives each renderer what it needs besides the RHI itself:
+
+- `getGpu()` returns the `gpu::Device` that the renderer records its passes and draws into.
+- `getSampler(options)` returns the sampler that every texture with the `Texture::Options` shares, checked against the device.
+- `getOffscreenFormat()` names the format of the offscreen images that renderers draw into before the screen.
+- `createRenderTarget(width, height, options, attachments)` makes a render target with its colors, its depth, its samples and its resolves, and `RenderTarget::getColorAttachment`, `getDepthAttachment` and `losesSamples` name the images that a pass draws into.
+- `retain(texture)` keeps a texture alive until the frame ends with `collectGarbage`, once however many draws use it, so a draw recorded in the frame never loses its texture before the frame is submitted.
+- `own(handle)` wraps an image, a buffer, a program or a pipeline that the renderer made in a `graphics::GpuObject`, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it.
+
+The handle of a texture holds a `graphics::TextureResource`, whose accessors give the image, the sampler, the format, the type, the mip levels and whether the GPU stores its rows from the bottom, which renderers bind. A `graphics::Shader` makes its programs on the device with `getProgram(device, name)`, finds the vertex inputs of a program with `findAttribute`, compiles ahead with `prepare` and keeps the pipelines that renderers make from its programs under their own keys with `findPipeline` and `keepPipeline`, which go with the programs once the shader changes.
+
+```cpp
+const haylen::graphics::Shader::Program& made = shader.getProgram(device, "mesh3d");
+haylen::graphics::GpuObject<haylen::gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = colors}));
+haylen::gpu::Device::Bindings bindings;
+bindings.textures[0] = texture.getResource()->getImage();
+bindings.samplers[0] = device.getSampler(texture.getOptions());
+device.retain(texture);
 ```
 
 ## Objects
@@ -322,7 +344,7 @@ A `FormatSupport` holds seven values:
 | `mipmaps` | The dynamic images and render targets of the format generate their smaller mip levels on the GPU with `generateMipmaps`. |
 | `sampleCounts` | The sample counts that render targets and depth stencil images of the format take, as bits whose values are the counts, so `5` holds one sample and four. A color format that takes more samples than one also resolves into an image of one sample. |
 
-For example, the light map of lit canvases is `Rgba16Float` only when that format renders and blends, as the [lighting section](../2d/graphics.md#lighting) explains.
+For example, the light map of lit canvases is `Rgba16Float` only when that format renders, blends and filters, as the [lighting section](../2d/graphics.md#lighting) explains.
 
 ## Pixel formats
 

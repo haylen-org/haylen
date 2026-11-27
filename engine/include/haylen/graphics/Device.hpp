@@ -14,6 +14,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
+#include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -104,6 +105,9 @@ class Device final {
     // Returns the white texture of one pixel of the kind, with the six faces of a cube and of one cube of a cube array, which the texture slots of that kind of a material sample when the material leaves them unset. It is made the first time it is asked for.
     [[nodiscard]] const Texture& getWhiteTexture(gpu::Device::TextureType type);
 
+    // Names the texture by the path of the package it came from, which debug drawings show and saved node trees keep.
+    void setTextureLabel(const Texture& texture, std::string_view label);
+
     // Replaces the pixels and size of an existing texture. Every handle to it sees the new contents from the next draw, and a dynamic texture stays dynamic.
     void replaceTexture(const Texture& texture, const Image& image);
 
@@ -155,7 +159,7 @@ class Device final {
     // The seconds of frames that the memory the GPU device holds for later must stop growing before the device gives it back.
     static constexpr double kTrimDelay = 2.0;
 
-    // Destroys GPU resources whose last handle was released, at a point where no pending draw can use them.
+    // Ends the frame of the device: it lets go of the textures that the frame kept and destroys the GPU resources whose last handle was released, at a point where no pending draw can use them.
     void collectGarbage();
 
     // Follows the memory that the GPU device holds for later through the seconds of a frame, and trims the device once that memory stopped growing for `kTrimDelay`, so what a burst of loads and releases left behind goes back to the system while a frame that draws what the frame before drew trims nothing.
@@ -194,15 +198,25 @@ class Device final {
 
     [[nodiscard]] gpu::Device& getGpu() noexcept;
 
-    [[nodiscard]] DeviceState& getState() noexcept {
-        return *state;
-    }
+    // Returns the sampler that every texture with the options shares, checked against the device as the options of a texture are, making it on first use. The renderers bind it with the images they sample.
+    [[nodiscard]] gpu::Device::Sampler getSampler(Texture::Options options);
+
+    // The pixel format of the offscreen images that the renderers draw into before they reach the screen.
+    [[nodiscard]] gpu::Device::PixelFormat getOffscreenFormat() const noexcept;
+
+    // Keeps the texture alive until the frame ends with `collectGarbage`, once however many draws ask, so a renderer that records a draw of it in a frame keeps it until it submitted the frame, even after its last handle goes.
+    void retain(const Texture& texture);
+
+    // Wraps an object that a renderer made on the GPU device in its owner, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it.
+    template <typename Handle> [[nodiscard]] GpuObject<Handle> own(Handle handle) const noexcept;
 
   private:
+    // A shader makes its programs on the GPU device with the graveyard of the device.
+    friend class Shader;
+
     static void validateSize(int width, int height, int limit);
     void validateBuffer(std::size_t size, bool data, const Buffer::Options& options) const;
     static void validateRange(const Buffer& buffer, std::size_t offset, std::size_t size, std::string_view action, bool wholeWords);
-    void processBufferReads();
     static void validateDistances(int width, int height, std::span<const std::uint16_t> distances, int limit);
     void validateData(const TextureData& data, Texture::Options options) const;
     void validateShape(const TextureData& data) const;

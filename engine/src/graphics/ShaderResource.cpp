@@ -14,10 +14,6 @@
 
 namespace haylen::graphics {
 
-ShaderResource::~ShaderResource() {
-    release();
-}
-
 const ShaderResource::Attribute* ShaderResource::ProgramInfo::findAttribute(std::string_view attribute) const noexcept {
     const auto found = std::ranges::find(attributes, attribute, &Attribute::name);
     return found == attributes.end() ? nullptr : &*found;
@@ -459,7 +455,7 @@ void ShaderResource::describe(const ProgramInfo& program, gpu::Device::Language 
     }
 }
 
-const ShaderResource::Compiled& ShaderResource::getProgram(gpu::Device& device, std::string_view program) {
+const Shader::Program& ShaderResource::getProgram(gpu::Device& device, std::string_view program) {
     const std::string key(program);
     if (const auto found = compiled.find(key); found != compiled.end()) {
         return found->second;
@@ -476,8 +472,8 @@ const ShaderResource::Compiled& ShaderResource::getProgram(gpu::Device& device, 
     Described described;
     describe(info, device.getLanguage(), label, described);
 
-    Compiled made;
-    made.program = device.makeProgram(described.desc);
+    Shader::Program made;
+    made.program = GpuObject<gpu::Device::Program>(graveyard, device.makeProgram(described.desc));
     for (const Block& block : info.blocks) {
         made.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
 
@@ -517,18 +513,8 @@ void ShaderResource::prepare(gpu::Device& device, core::JobSystem& jobs) const {
     }
 }
 
+// The pipelines go before the programs they were made from, and the graveyard destroys them in that order too.
 void ShaderResource::release() noexcept {
-    const std::shared_ptr<ResourceGraveyard> owner = graveyard.lock();
-    if (owner) {
-        for (const auto& [key, pipeline] : pipelines) {
-            owner->bury(pipeline);
-        }
-
-        for (const auto& [key, made] : compiled) {
-            owner->bury(made.program);
-        }
-    }
-
     pipelines.clear();
     compiled.clear();
 }

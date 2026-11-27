@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
-#include "graphics/TextureResource.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonNumber.hpp"
@@ -21,6 +20,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/text/FontFamily.hpp"

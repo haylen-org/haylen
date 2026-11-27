@@ -12,12 +12,9 @@
 #include "2d/graphics/MaterialResource.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/ImageInfo.hpp"
-#include "graphics/DeviceState.hpp"
-#include "graphics/RenderTargetResource.hpp"
-#include "graphics/ShaderResource.hpp"
-#include "graphics/TextureResource.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics2d {
 
@@ -243,11 +240,7 @@ void RendererState::retain(const graphics::Texture& texture) {
 }
 
 void RendererState::keep(const graphics::Texture& texture) {
-    graphics::TextureResource& resource = *texture.getResource();
-    if (resource.retainEpoch != epoch) {
-        resource.retainEpoch = epoch;
-        FrameStorage::append(retained, texture.getResource());
-    }
+    device.retain(texture);
 }
 
 void RendererState::retain(const std::shared_ptr<StaticBatchResource>& batch) {
@@ -274,10 +267,10 @@ void RendererState::openCanvas(Canvas next) {
 
     if (!next.isComposited() && next.kind == Canvas::Kind::Target) {
         next.destination = next.target.getTexture().getResource().get();
-        next.losesSamples = next.target.getResource()->losesSamples();
+        next.losesSamples = next.target.losesSamples();
     } else if (!next.isComposited() && next.capture != 0) {
         next.destination = captures[next.capture - 1].target.getTexture().getResource().get();
-        next.losesSamples = captures[next.capture - 1].target.getResource()->losesSamples();
+        next.losesSamples = captures[next.capture - 1].target.losesSamples();
     }
 
     FrameStorage::append(canvases, std::move(next));
@@ -363,7 +356,6 @@ void RendererState::resetFrame() noexcept {
     lights.clear();
     segments.clear();
     metaballs.clear();
-    retained.clear();
     retainedBatches.clear();
     retainedMaterials.clear();
     epoch = ++submissions;
@@ -551,7 +543,7 @@ void RendererState::requireReadable(const graphics::TextureResource* texture) {
 }
 
 void RendererState::requireColors(const graphics::TextureResource* texture) {
-    if (texture != nullptr && gpu::ImageInfo::isDepth(texture->format)) {
+    if (texture != nullptr && gpu::ImageInfo::isDepth(texture->getFormat())) {
         throw std::invalid_argument("A draw takes a depth texture only through a material texture of the sample type \"depth\".");
     }
 }
@@ -673,7 +665,7 @@ void RendererState::addInstances(Program program, const DrawOrder& order, const 
 
 void RendererState::addShape(const Shape& shape, const DrawOrder& order) {
     const graphics::Texture& texture = shape.texture.isValid() ? shape.texture : white;
-    const GpuInstance packed = GpuInstance::makeShape(shape, getPixelSize() + shape.softness * 0.5F, texture.getResource()->flipped);
+    const GpuInstance packed = GpuInstance::makeShape(shape, getPixelSize() + shape.softness * 0.5F, texture.getResource()->isFlipped());
     const math::Vec2 half = shape.bounds.getSize() * 0.5F;
     const float lowest = shape.bounds.getCenter().y + std::fabs(std::sin(shape.rotation)) * half.x + std::fabs(std::cos(shape.rotation)) * half.y;
     addInstances(Program::Shape, order, texture, std::span(&packed, 1), lowest);
@@ -743,7 +735,7 @@ void RendererState::addMesh(const graphics::Texture& texture, std::span<const Gp
 }
 
 void RendererState::addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color tint, const math::Transform2D& transform, const DrawOrder& order) {
-    const bool flipped = texture.getResource()->flipped;
+    const bool flipped = texture.getResource()->isFlipped();
     const std::uint32_t rgb = tint.toRgba8() & 0x00FFFFFFU;
     const float alpha = std::clamp(tint.a, 0.0F, 1.0F);
     std::vector<GpuVertex>& packed = scratchVertices;
@@ -759,7 +751,7 @@ void RendererState::addTintedMesh(const graphics::Texture& texture, std::span<co
 }
 
 // The program, the blend, the target and the color format and sample count of the pass each take a byte of the key, so no value of one reaches the bits of another.
-std::uint64_t RendererState::pipelineKey(Program program, std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& layout) noexcept {
+std::uint64_t RendererState::pipelineKey(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) noexcept {
     const std::uint64_t format = static_cast<std::uint64_t>(layout.color) << 24U;
     const std::uint64_t samples = static_cast<std::uint64_t>(layout.samples) << 32U;
     return static_cast<std::uint64_t>(program) | (static_cast<std::uint64_t>(blend) << 8U) | (static_cast<std::uint64_t>(target) << 16U) | format | samples;
@@ -893,26 +885,26 @@ std::span<const RendererState::Input> RendererState::getPairedInputs(Program pro
     return kBatchInputs;
 }
 
-RendererState::Targets RendererState::describeTargets(std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& layout) const {
+RendererState::Targets RendererState::describeTargets(std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) const {
     using Mode = graphics::BlendMode::Type;
     const auto mode = static_cast<Mode>(blend);
-    const gpu::Device::PixelFormat offscreen = device.getState().offscreenFormat;
+    const gpu::Device::PixelFormat offscreen = device.getOffscreenFormat();
     Targets targets;
     switch (target) {
-    case graphics::PassTarget::Swapchain:
+    case PassTarget2D::Swapchain:
         // The swapchain of an opaque window keeps the alpha of its clear, so no blend can let the desktop through.
         targets.colors[0] = {.writeMask = gpu::Device::ColorMask::Rgb, .blend = blendState(mode)};
         return targets;
-    case graphics::PassTarget::TransparentSwapchain:
+    case PassTarget2D::TransparentSwapchain:
         targets.colors[0] = {.blend = blendState(mode)};
         return targets;
-    case graphics::PassTarget::Offscreen:
+    case PassTarget2D::Offscreen:
         targets.colors[0] = {.format = layout.color, .blend = blendState(mode)};
         return targets;
-    case graphics::PassTarget::LightMap:
+    case PassTarget2D::LightMap:
         targets.colors[0] = {.format = lightFormat, .writeMask = gpu::Device::ColorMask::Rgb, .blend = lightBlend(blend)};
         return targets;
-    case graphics::PassTarget::LitScene:
+    case PassTarget2D::LitScene:
         break;
     }
 
@@ -926,22 +918,21 @@ RendererState::Targets RendererState::describeTargets(std::uint8_t blend, graphi
 }
 
 // Every input of the layout reads the vertex attribute of the program that has its name, wherever the compiler placed it.
-gpu::Device::Pipeline RendererState::makePipeline(const graphics::ShaderResource& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& passLayout, std::string_view label) {
+gpu::Device::Pipeline RendererState::makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& passLayout, std::string_view label) {
     const Layout layout = describeLayout(program);
     const Targets targets = describeTargets(blend, target, passLayout);
-    const graphics::ShaderResource::ProgramInfo& info = package.getInfo(programName);
     std::array<gpu::Device::VertexAttribute, gpu::Device::kMaxAttributes> attributes{};
     std::size_t count = 0;
     for (const Input& input : layout.inputs) {
-        const graphics::ShaderResource::Attribute* attribute = info.findAttribute(input.name);
-        if (attribute == nullptr) {
-            throw std::invalid_argument(std::format("The program \"{}/{}\" has no vertex input \"{}\". Compile it again with the shader library of this engine.", package.name, programName, input.name));
+        const std::optional<int> location = package.findAttribute(programName, input.name);
+        if (!location) {
+            throw std::invalid_argument(std::format("The program \"{}/{}\" has no vertex input \"{}\". Compile it again with the shader library of this engine.", package.getName(), programName, input.name));
         }
 
-        attributes[count++] = {.location = attribute->location, .buffer = input.buffer, .offset = input.offset, .format = input.format};
+        attributes[count++] = {.location = *location, .buffer = input.buffer, .offset = input.offset, .format = input.format};
     }
 
-    const bool swapchain = target == graphics::PassTarget::Swapchain || target == graphics::PassTarget::TransparentSwapchain;
+    const bool swapchain = target == PassTarget2D::Swapchain || target == PassTarget2D::TransparentSwapchain;
     return getGpu().makePipeline({
         .program = made,
         .buffers = std::span(layout.buffers.data(), layout.bufferCount),
@@ -959,37 +950,36 @@ void RendererState::loadPrograms() {
     packages.clear();
     for (const auto bytes : kPackages) {
         graphics::Shader package = graphics::Shader::parse(bytes());
-        package.getResource()->graveyard = device.getState().graveyard;
-        package.getResource()->prepare(getGpu(), jobs);
+        package.prepare(device, jobs);
         packages.push_back(std::move(package));
     }
 }
 
-const graphics::ShaderResource::Compiled& RendererState::getProgram(Program program, bool lit) {
+const graphics::Shader::Program& RendererState::getProgram(Program program, bool lit) {
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
     if (lit && source.lit.empty()) {
         throw std::logic_error("The program has no version for lit canvases.");
     }
 
-    return packages[source.package].getResource()->getProgram(getGpu(), lit ? source.lit : source.program);
+    return packages[source.package].getProgram(device, lit ? source.lit : source.program);
 }
 
-gpu::Device::Pipeline RendererState::getPipeline(Program program, std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& layout) {
+gpu::Device::Pipeline RendererState::getPipeline(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) {
     const std::uint64_t key = pipelineKey(program, blend, target, layout);
     if (const auto found = pipelines.find(key); found != pipelines.end()) {
-        return found->second;
+        return found->second.get();
     }
 
-    const bool lit = target == graphics::PassTarget::LitScene;
+    const bool lit = target == PassTarget2D::LitScene;
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
-    const graphics::ShaderResource::Compiled& made = getProgram(program, lit);
-    const gpu::Device::Pipeline created = makePipeline(*packages[source.package].getResource(), lit ? source.lit : source.program, made.program, program, blend, target, layout, "haylen-pipeline");
-    pipelines.emplace(key, created);
+    const graphics::Shader::Program& made = getProgram(program, lit);
+    const gpu::Device::Pipeline created = makePipeline(packages[source.package], lit ? source.lit : source.program, made.program.get(), program, blend, target, layout, "haylen-pipeline");
+    pipelines.emplace(key, device.own(created));
     return created;
 }
 
-const char* RendererState::materialProgramName(Program program, graphics::PassTarget target) {
-    const bool lit = target == graphics::PassTarget::LitScene;
+const char* RendererState::materialProgramName(Program program, PassTarget2D target) {
+    const bool lit = target == PassTarget2D::LitScene;
     switch (program) {
     case Program::Sprite:
         return lit ? "sprite_lit" : "sprite";
@@ -1024,53 +1014,43 @@ const char* RendererState::materialProgramName(Program program, graphics::PassTa
     throw std::logic_error("Materials only replace the sprite, batch, text, mesh, shape and glass programs.");
 }
 
-const graphics::ShaderResource::Compiled& RendererState::getMaterialProgram(MaterialResource& material, Program program, graphics::PassTarget target) {
-    // The shader hands its GPU objects to the device graveyard once it changes or goes away.
-    graphics::ShaderResource& shader = *material.shader.getResource();
-    if (shader.graveyard.expired()) {
-        shader.graveyard = device.getState().graveyard;
-    }
-
-    const graphics::ShaderResource::Compiled& made = shader.getProgram(getGpu(), materialProgramName(program, target));
+const graphics::Shader::Program& RendererState::getMaterialProgram(MaterialResource& material, Program program, PassTarget2D target) {
+    const graphics::Shader& shader = material.shader;
+    const graphics::Shader::Program& made = shader.getProgram(device, materialProgramName(program, target));
 
     // The renderer fills the blocks of the shader library itself, so a shader compiled with another version of the library cannot draw.
-    const bool lit = target == graphics::PassTarget::LitScene;
+    const bool lit = target == PassTarget2D::LitScene;
     if (made.blockSizes[kVertexBlock] != kVertexBlockSize || made.blockSizes[kDrawBlock] != kDrawBlockSize || (lit && made.blockSizes[kLitBlock] != kLitBlockSize)) {
-        throw std::invalid_argument(std::format("The shader \"{}\" was compiled with another version of the shader library. Compile it again with \"haylen app shaders\".", shader.name));
+        throw std::invalid_argument(std::format("The shader \"{}\" was compiled with another version of the shader library. Compile it again with \"haylen app shaders\".", shader.getName()));
     }
 
     return made;
 }
 
-gpu::Device::Pipeline RendererState::getMaterialPipeline(MaterialResource& material, Program program, std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& layout) {
-    graphics::ShaderResource& shader = *material.shader.getResource();
+gpu::Device::Pipeline RendererState::getMaterialPipeline(MaterialResource& material, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) {
+    const graphics::Shader& shader = material.shader;
     const std::uint64_t key = pipelineKey(program, blend, target, layout);
-    if (const auto found = shader.pipelines.find(key); found != shader.pipelines.end()) {
-        return found->second;
+    if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
+        return found;
     }
 
     const char* programName = materialProgramName(program, target);
-    const graphics::ShaderResource::Compiled& made = getMaterialProgram(material, program, target);
-    const std::string label = std::format("{}/{}", shader.name, programName);
-    const gpu::Device::Pipeline created = makePipeline(shader, programName, made.program, program, blend, target, layout, label);
-    shader.pipelines.emplace(key, created);
-    return created;
+    const graphics::Shader::Program& made = getMaterialProgram(material, program, target);
+    const std::string label = std::format("{}/{}", shader.getName(), programName);
+    return shader.keepPipeline(key, device.own(makePipeline(shader, programName, made.program.get(), program, blend, target, layout, label)));
 }
 
-void RendererState::ensureBuffer(gpu::Device::Buffer& buffer, std::size_t& capacity, std::size_t needed, std::size_t elementSize, bool isIndexBuffer) {
+// The buffer it grows from goes to the graveyard of the device, since the frames in flight may still read it.
+void RendererState::ensureBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffer, std::size_t& capacity, std::size_t needed, std::size_t elementSize, bool isIndexBuffer) {
     if (needed <= capacity) {
         return;
-    }
-
-    if (buffer.isValid()) {
-        device.getState().graveyard->bury(buffer);
     }
 
     const std::size_t grown = std::max<std::size_t>(needed + needed / 2, 1024);
     bufferBytes += (grown - capacity) * elementSize;
     buffersTracked.setBytes(bufferBytes);
     capacity = grown;
-    buffer = getGpu().makeBuffer({.size = capacity * elementSize, .usage = {.vertex = !isIndexBuffer, .index = isIndexBuffer}, .update = gpu::Device::BufferUpdate::Stream, .label = isIndexBuffer ? "haylen-index-buffer" : "haylen-vertex-buffer"});
+    buffer = device.own(getGpu().makeBuffer({.size = capacity * elementSize, .usage = {.vertex = !isIndexBuffer, .index = isIndexBuffer}, .update = gpu::Device::BufferUpdate::Stream, .label = isIndexBuffer ? "haylen-index-buffer" : "haylen-vertex-buffer"}));
 }
 
 } // namespace haylen::graphics2d

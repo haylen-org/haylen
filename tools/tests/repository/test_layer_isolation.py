@@ -44,6 +44,13 @@ class LayerIsolationTest:
         depending = sorted(name for name, text in EngineSources.read().items() if folder.match(name) and dimension.search(text))
         assert depending == [], f"These files of the GPU devices or of graphics include a header of 2D or 3D: {depending}."
 
+    def test_2d_and_3d_reach_graphics_through_its_public_headers(self):
+        # A renderer of a plugin sees only the public headers of graphics, so the built-in renderers take nothing more.
+        folder = re.compile(r"engine/(?:src|tests)/[23]d/")
+        private = re.compile(r'#\s*include\s*"graphics/')
+        reaching = sorted(name for name, text in EngineSources.read().items() if folder.match(name) and private.search(text))
+        assert reaching == [], f"These files of 2D or 3D include a private header of graphics: {reaching}."
+
     def test_the_3d_renderer_depends_on_no_physics_or_navigation(self):
         folder = re.compile(r"engine/(?:include/haylen|src)/3d/graphics/")
         simulation = re.compile(r'#\s*include\s*"(?:haylen/)?3d/(?:physics|navigation)/')

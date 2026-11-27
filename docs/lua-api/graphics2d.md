@@ -3943,7 +3943,7 @@ scene.push({
 
 ### graphics2d.hdrLighting()
 
-Tells whether light maps hold light in floating point, which lets lights brighter than 1 brighten the scene beyond its unlit colors. It is `true` where the GPU device renders and blends floating-point targets, and otherwise light stops at 1.
+Tells whether light maps hold light in floating point, which lets lights brighter than 1 brighten the scene beyond its unlit colors. It is `true` where the GPU device renders, blends and filters floating-point targets, and otherwise light stops at 1.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

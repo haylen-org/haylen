@@ -189,6 +189,22 @@ class NullDevice final : public Device {
         return capturedFrames;
     }
 
+    // A region that the last call of `writeImages` wrote, with its pixels, which stay until the next call. The device keeps them only while a test records writes, so the copies never count among the allocations of the engine that other tests measure.
+    struct WrittenRegion {
+        Image image{};
+        int layer = 0;
+        Region region{};
+        std::span<const std::byte> pixels{};
+    };
+
+    void setRecordingWrites(bool value) noexcept {
+        recordingWrites = value;
+    }
+
+    [[nodiscard]] const std::vector<WrittenRegion>& getLastWrites() const noexcept {
+        return writtenRegions;
+    }
+
     // What the frame committed last did, and how many programs were prepared ahead of being made.
     [[nodiscard]] const FrameRecord& getLastFrame() const noexcept {
         return lastFrame;
@@ -354,6 +370,11 @@ class NullDevice final : public Device {
     bool imagesWritten = false;
     bool mipmapsGenerated = false;
     FrameRecord lastFrame;
+
+    // The pixels and the regions of the last call of `writeImages`, in storage that the next call reuses.
+    bool recordingWrites = false;
+    std::vector<std::byte> writtenPixels;
+    std::vector<WrittenRegion> writtenRegions;
 };
 
 } // namespace haylen::gpu

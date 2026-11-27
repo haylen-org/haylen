@@ -1001,7 +1001,7 @@ TEST(RendererTest, KeepsAPipelineForEveryProgramAndBlend) {
     for (std::size_t later = 16; later < RendererState::kProgramCount; ++later) {
         const auto program = static_cast<Program>(later);
         const auto earlier = static_cast<Program>(later - 16);
-        EXPECT_NE(state.getPipeline(program, alpha, graphics::PassTarget::Offscreen, {}), state.getPipeline(earlier, additive, graphics::PassTarget::Offscreen, {})) << later;
+        EXPECT_NE(state.getPipeline(program, alpha, PassTarget2D::Offscreen, {}), state.getPipeline(earlier, additive, PassTarget2D::Offscreen, {})) << later;
     }
 }
 
