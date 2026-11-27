@@ -211,6 +211,10 @@ sound.blocked = false
 jumped:emit()
 ```
 
+## ObjectEvents
+
+An `ObjectEvents`, named `haylen.ObjectEvents` in messages, holds the listeners of the events of a bound object, which its method `on(event, listener, options)` connects, such as [`world:on`](physics3d.md#worldonevent-listener-options) of a 3D physics world. The object keeps it for itself, so an app never holds one. It has no methods or properties, and each listener ends with the `Connection` that `on` returns or with its owner.
+
 ## C++
 
 C++ code uses the typed `core::Signal` template, which has the same priorities, `once` listeners, owners and blocking. A slot whose option `queue` is the frame queue of the engine runs at the end of the frame, like a deferred listener. A `core::ScopedConnection`, which code makes from a connection only explicitly, disconnects its listener when it is destroyed, and a `core::ConnectionScope` disconnects every connection it holds.

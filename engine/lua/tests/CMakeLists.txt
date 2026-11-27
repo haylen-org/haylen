@@ -159,6 +159,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   platform/WindowLuaTests.cpp
   platform/WindowTests.cpp
   runtime/ConfigTests.cpp
+  runtime/ObjectEventsTests.cpp
   runtime/ToolkitTests.cpp
   runtime/YieldTests.cpp
   storage/StorageTests.cpp

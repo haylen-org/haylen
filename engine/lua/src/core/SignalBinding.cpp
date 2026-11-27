@@ -11,6 +11,7 @@
 #include "haylen/core/FrameQueue.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/ObjectEvents.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -298,6 +299,7 @@ int SignalBinding::connectionSetBlocked(lua_State* L) {
 
 void SignalBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::core::Connection>(L).function("disconnect", &lua::Binding::native<&connectionDisconnect>).property("connected", &connectionConnected).property("blocked", &connectionBlocked, &lua::Binding::native<&connectionSetBlocked>).install();
+    lua::ClassBuilder<lua::ObjectEvents>(L).install();
     lua::ClassBuilder<ScriptedSignal>(L).function("connect", &lua::Binding::native<&connectFunction>).function("emit", &lua::Binding::native<&emit>).function("clear", &clear).property("size", &size).property("emissionCount", &emissionCount).property("name", &name).property("blocked", &blocked, &setBlocked).install();
     lua::Binding::preload(L, "haylen.signal", &open);
 }

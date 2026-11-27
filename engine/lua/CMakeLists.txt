@@ -211,6 +211,7 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/Module.cpp
   src/runtime/Modules.cpp
   src/runtime/NativeProperty.cpp
+  src/runtime/ObjectEvents.cpp
   src/runtime/Owners.cpp
   src/runtime/Promise.cpp
   src/runtime/Reference.cpp

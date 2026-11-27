@@ -737,6 +737,7 @@ A C++ project can add Lua modules of its own, backed by a plugin of its own, whi
 | `Runtime.hpp` | `Runtime::getEngine(L)`, which reaches the engine from a binding, `Runtime::getMainThread` for callbacks that outlive their coroutine, `Runtime::protectedCall`, `Runtime::protectedRun`, `Runtime::runChunk`, `Runtime::runReporting`, `Runtime::reportError` and `Runtime::captureError`. |
 | `Reference.hpp` | `Reference`, which keeps a Lua value alive from C++. |
 | `JsonConverter.hpp` | `JsonConverter::push` and `JsonConverter::read`, which move JSON between C++ and Lua tables. |
+| `ObjectEvents.hpp` | `ObjectEvents`, the events of a bound object, which its method `on(event, listener, options)` connects to with `ObjectEvents::connect`, with the owner of each listener and the one sentence for an event the object lacks, and which its binding calls with `ObjectEvents::dispatch`. |
 | `Promise.hpp` | `Promise`, a result that a Lua task awaits and that native code settles later, from any thread, with `Promise::isSettled`, and `Promise::isPromise`, which recognizes any Varn promise on the stack. |
 | `TypeConverter.hpp` | The bindings of engine types such as `math::Vec2`, `math::Rect`, `math::Color`, `graphics::Texture` and `graphics2d::Sprite`, so bindings take and return them. |
 | `Application.hpp` | `Application`, the application that runs `source/main.lua`. |

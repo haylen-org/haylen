@@ -248,15 +248,15 @@ A limit keeps a hinge, a slider or a twist between two values. Its spring soften
 
 The two bodies of a joint do not collide with each other unless `collideConnected` says so, so the parts of a ragdoll overlap at their joints without pushing apart.
 
-A joint breaks when its force or torque in a step passes its `breakForce` or `breakTorque`. The world destroys it after that step and calls `world.onJointBreak` once for it, so a bridge that collapses or a chain that snaps runs the effects of the app at the moment it breaks.
+A joint breaks when its force or torque in a step passes its `breakForce` or `breakTorque`. The world destroys it after that step and reports the event `jointBreak` of `world:on` once for it, so a bridge that collapses or a chain that snaps runs the effects of the app at the moment it breaks.
 
 ```lua
 local glue = world:addJoint('fixed', plank, beam, {point = {2, 3, 0}, breakForce = 20000})
-world.onJointBreak = function(joint, info)
+world:on('jointBreak', function(joint, info)
     if joint == glue then
         sounds.crack:play()
     end
-end
+end, {owner = self})
 ```
 
 ### Joints that stretch or shake

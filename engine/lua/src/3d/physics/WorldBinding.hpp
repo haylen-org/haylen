@@ -2,12 +2,17 @@
 
 #include <lua.hpp>
 
+#include <array>
+#include <cstdint>
 #include <span>
+#include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/lua/ObjectEvents.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -23,8 +28,14 @@ class WorldBinding final {
     static void resetState(lua_State* L, int index);
 
   private:
-    // The field of the state table of a world that holds its callback of joint breaks.
-    static constexpr const char* kJointBreakField = "onJointBreak";
+    // The events of a world, which `world:on` connects to and `world:step` reports in this order once the world advanced.
+    enum class Event : std::uint8_t {
+        JointBreak,
+    };
+
+    static constexpr std::array<std::pair<std::string_view, Event>, 1> kEventNames{{
+        {"jointBreak", Event::JointBreak},
+    }};
 
     // Returns the live world of the first argument, and raises an error once it was destroyed.
     [[nodiscard]] static haylen::physics3d::World& check(lua_State* L);
@@ -57,10 +68,12 @@ class WorldBinding final {
     static int step(lua_State* L);
     static int addBody(lua_State* L);
     static int addJoint(lua_State* L);
-    static int getJointBreakCallback(lua_State* L);
-    static int setJointBreakCallback(lua_State* L);
+    static int on(lua_State* L);
 
-    // Calls `onJointBreak` for each joint that the last step broke, with a copy of the breaks, since a callback may step the world again.
+    // Returns the events of the world at the index.
+    [[nodiscard]] static lua::ObjectEvents& getEvents(lua_State* L, int worldIndex);
+
+    // Calls the listeners of `jointBreak` for each joint that the last step broke, with a copy of the breaks, since a listener may step the world again.
     static void dispatchJointBreaks(lua_State* L, int worldIndex);
     static int readTransforms(lua_State* L);
     static int writeTransforms(lua_State* L);

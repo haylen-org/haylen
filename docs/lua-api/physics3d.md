@@ -82,6 +82,26 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
+### world:on(event, listener, options)
+
+Connects the function `listener` to an event of the world and returns its `Connection`, whose `disconnect` ends it. A step calls the listeners of its events once the world advanced, and the listeners of an event run in the order they connected. A listener that connects while an event runs hears the events from the next one.
+
+| Event | Listener | When |
+| --- | --- | --- |
+| `jointBreak` | `function(joint, info)` | A step broke a joint, as [Breaking joints](#breaking-joints) describes. |
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | The owner that ends the listener when it ends. |
+
+A name that the world lacks raises `The 3D physics world has no event "<name>". Its only event is "jointBreak".`, and an unknown option raises `Unknown option "<key>".`.
+
+```lua
+world:on('jointBreak', function(joint, info)
+    print('A joint broke with a force of', info.force)
+end, {owner = self})
+```
+
 ### world:readTransforms(bodies, buffer, first, interpolated)
 
 Copies the position and rotation of every body of the list `bodies` into the `FloatBuffer` `buffer`, seven floats for each body in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. With `interpolated` set to `true` in a world made with `interpolate`, the transforms lie between the last two steps by the interpolation of the frame clock. One call syncs thousands of models with their bodies, without a call of Lua for each body.
@@ -148,7 +168,6 @@ local hash = world:stateHash()
 | `temporaryMemory` | integer | read | The option `temporaryMemory`, which stays for the life of the world. |
 | `interpolate` | boolean | read | The option `interpolate`, which stays for the life of the world. |
 | `enhancedInternalEdgeRemoval` | boolean | read and write | The option `enhancedInternalEdgeRemoval`, which the bodies made from then on take. |
-| `onJointBreak` | function or nil | read and write | The function that hears each joint that a step breaks, as [Breaking joints](#breaking-joints) describes. |
 | `backend` | string | read | The name of the backend that simulates the world. |
 | `bodyCount` | integer | read | The bodies of the world. |
 | `activeBodyCount` | integer | read | The bodies that are awake. |
@@ -594,12 +613,12 @@ wheel.motor = {state = 'velocity', targetVelocity = 12, maxTorque = 400}
 
 ### Breaking joints
 
-A joint with `breakForce` or `breakTorque` is destroyed by the first step that loads it past one of them, and the world calls `world.onJointBreak` once for it, after the step, with the joint and a table `{first, second, force, torque}`, where `second` is `nil` for a joint to the world. The joint is no longer valid in the callback, and it still compares equal with the values of it that the app keeps.
+A joint with `breakForce` or `breakTorque` is destroyed by the first step that loads it past one of them, and the world reports the event `jointBreak` of [`world:on`](#worldonevent-listener-options) once for it, after the step, with the joint and a table `{first, second, force, torque}`, where `second` is `nil` for a joint to the world. The joint is no longer valid in the listener, and it still compares equal with the values of it that the app keeps.
 
 ```lua
-world.onJointBreak = function(joint, info)
+world:on('jointBreak', function(joint, info)
     print('A joint broke with a force of', info.force)
-end
+end)
 ```
 
 ### joint:setLimits(lower, upper)
