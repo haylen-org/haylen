@@ -446,7 +446,8 @@ int UiBinding::mount(lua_State* L) {
 
     // A GUI owned by a scene of the stack belongs to that scene, so it shows and leaves with it.
     const std::shared_ptr<const haylen::core::Scene> scene = owner != 0 ? lua::ScriptedScene::find(L, owner) : nullptr;
-    getPlugin(L).mount(created, layer, scene);
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
+    getPlugin(L).mount(created, layer, scene, lifetime);
 
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::MountLink>(getPlugin(L), created));

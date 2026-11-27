@@ -288,6 +288,7 @@ void UiPlugin::publishAccessibility(core::Engine& engine) {
 
 // The navigation moves on with the real time of the UI, after the events of the GUIs, so a screen that a handler pushes starts its transition in this frame.
 void UiPlugin::update(core::Engine& engine, float) {
+    unmountEnded();
     deliverEvents();
     if (std::exchange(backRequested, false)) {
         navigation->goBack();
@@ -810,12 +811,27 @@ std::shared_ptr<ui::Gui> UiPlugin::createGui(const core::Json& tree, ui::Placeme
     return std::make_shared<ui::Gui>(components, tree, placement);
 }
 
-void UiPlugin::mount(std::shared_ptr<ui::Gui> gui, int layer, const std::shared_ptr<const core::Scene>& scene) {
+void UiPlugin::mount(std::shared_ptr<ui::Gui> gui, int layer, const std::shared_ptr<const core::Scene>& scene, core::Lifetime lifetime) {
     if (gui && gui->getPlacement() == ui::Placement::Region) {
         throw std::invalid_argument("Only the navigation mounts a GUI of the region placement, as the GUI of a screen.");
     }
 
-    add({.gui = std::move(gui), .scene = scene, .scened = scene != nullptr, .layer = layer});
+    add({.gui = std::move(gui), .lifetime = std::move(lifetime), .scene = scene, .scened = scene != nullptr, .layer = layer});
+}
+
+// Unmounting runs listeners that may mount and unmount GUIs, so the GUIs that leave are taken first, into storage that the next update reuses.
+void UiPlugin::unmountEnded() {
+    for (const Mounted& entry : guis) {
+        if (entry.lifetime.isEnded()) {
+            ended.push_back(entry.gui);
+        }
+    }
+
+    for (const std::shared_ptr<ui::Gui>& gui : ended) {
+        unmount(*gui);
+    }
+
+    ended.clear();
 }
 
 // The GUI of a screen of a stack belongs to the scene of the GUI of its area and draws right after that GUI, and the GUI of a presentation belongs to no scene and draws above every other GUI.

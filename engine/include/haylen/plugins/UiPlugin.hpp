@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/plugins/Plugin.hpp"
@@ -86,8 +87,8 @@ class UiPlugin final : public Plugin {
 
     [[nodiscard]] std::shared_ptr<ui::Gui> createGui(const core::Json& tree, ui::Placement placement = ui::Placement::Safe) const;
 
-    // GUIs draw in layer order, and GUIs on the same layer in the order they were mounted. A GUI of a scene draws only while its scene shows and goes into the image of its scene during a transition, so it travels with its scene, while a GUI of no scene draws above the scenes the app runs, on the screen above a transition too, where it takes no input until the transition ends. Mounting and unmounting publish `guiMounted` and `guiUnmounted` with the shared pointer of the GUI. A GUI whose collections bind cells refuses to unmount. Throws `std::invalid_argument` for a GUI of the region placement, which only the navigation mounts as the GUI of a screen.
-    void mount(std::shared_ptr<ui::Gui> gui, int layer = 0, const std::shared_ptr<const core::Scene>& scene = nullptr);
+    // GUIs draw in layer order, and GUIs on the same layer in the order they were mounted. A GUI of a scene draws only while its scene shows and goes into the image of its scene during a transition, so it travels with its scene, while a GUI of no scene draws above the scenes the app runs, on the screen above a transition too, where it takes no input until the transition ends. Mounting and unmounting publish `guiMounted` and `guiUnmounted` with the shared pointer of the GUI. A GUI whose collections bind cells refuses to unmount. A GUI whose owner ended unmounts at the start of the next update. Throws `std::invalid_argument` for a GUI of the region placement, which only the navigation mounts as the GUI of a screen.
+    void mount(std::shared_ptr<ui::Gui> gui, int layer = 0, const std::shared_ptr<const core::Scene>& scene = nullptr, core::Lifetime lifetime = {});
 
     // Throws `std::invalid_argument` for a region whose GUI is not mounted or has no node with the id.
     void checkRegion(const ui::Region& region) const;
@@ -172,6 +173,7 @@ class UiPlugin final : public Plugin {
 
     struct Mounted {
         std::shared_ptr<ui::Gui> gui;
+        core::Lifetime lifetime{};
         std::weak_ptr<const core::Scene> scene{};
         bool scened = false;
         int layer = 0;
@@ -213,6 +215,9 @@ class UiPlugin final : public Plugin {
     void perform(const platform::Accessibility::Request& request);
     void publishAccessibility(core::Engine& engine);
     void deliverEvents();
+
+    // Unmounts the GUIs whose owner ended.
+    void unmountEnded();
     void deliver(ui::Gui& gui, const ui::Event& event);
     void deliverAtOnce(ui::Gui& gui, const ui::Event& event);
     void prepareGuis();
@@ -261,6 +266,7 @@ class UiPlugin final : public Plugin {
 
     // The GUIs whose events the update delivers and those a view draws, kept between frames so they allocate nothing.
     std::vector<Mounted> delivering;
+    std::vector<std::shared_ptr<ui::Gui>> ended;
     std::vector<const Mounted*> drawnGuis;
     std::vector<const ui::Gui*> shownGuis;
 
