@@ -104,6 +104,7 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     current.accessibility = std::make_unique<platform::Accessibility>(host, current.events);
     current.screens = std::make_unique<platform::Screens>(host, *current.platform, [this] { return getAppState(); });
     current.renderer = std::make_unique<graphics2d::Renderer2D>(*current.graphics, *current.jobs);
+    current.screenCanvas = std::make_unique<graphics2d::ScreenCanvas2D>(*current.renderer);
     current.assets = std::make_unique<assets::Manager>(*current.package, *current.jobs, *current.graphics, current.events);
     current.content = std::make_unique<content::ContentManager>(*this, current.package, current.config);
 
@@ -191,6 +192,7 @@ Engine::~Engine() {
     current.audio.reset();
     current.assets.reset();
     current.defaultFont.reset();
+    current.screenCanvas.reset();
     current.renderer.reset();
     current.graphics->collectGarbage();
     current.graphics.reset();
@@ -657,9 +659,8 @@ void Engine::render(std::size_t plugins) {
     if (capturing) {
         try {
             current.renderer->endCapture();
-            current.renderer->beginScreen();
-            const math::Rect visible = current.viewport.getVisibleRect();
-            current.renderer->draw({.texture = current.screenImage.getTexture(), .position = visible.getMin(), .size = visible.getSize(), .pivot = {0.0F, 0.0F}, .order = {.blend = graphics::BlendMode::Type::Premultiplied}});
+            current.screenCanvas->begin({});
+            current.screenCanvas->drawImage(current.screenImage.getTexture(), current.viewport.getVisibleRect(), graphics::BlendMode::Type::Premultiplied);
         } catch (const std::exception& exception) {
             reportError(exception);
         }
@@ -715,8 +716,8 @@ void Engine::paintStatusBar(math::Color color) {
     }
 
     const math::Rect visible = viewport.getVisibleRect();
-    current.renderer->beginScreen();
-    current.renderer->drawRect({visible.x, visible.y, visible.width, covered / viewport.getPixelsPerUnit().y}, color);
+    current.screenCanvas->begin({});
+    current.screenCanvas->drawRect({visible.x, visible.y, visible.width, covered / viewport.getPixelsPerUnit().y}, color);
 }
 
 // Each view renders its scenes, with the drawing of the plugins in the current view and the interface of the plugins in every view. During a transition the views before the last one go into their own images, and the last one draws the effect on the screen before its own scenes.
@@ -1582,6 +1583,10 @@ graphics::Device& Engine::getGraphics() noexcept {
 
 graphics2d::Renderer2D& Engine::getRenderer2D() noexcept {
     return *state->renderer;
+}
+
+graphics::ScreenCanvas& Engine::getScreenCanvas() noexcept {
+    return *state->screenCanvas;
 }
 
 audio::Mixer& Engine::getAudio() noexcept {

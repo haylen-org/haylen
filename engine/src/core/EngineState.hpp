@@ -12,6 +12,7 @@
 
 #include "core/ErrorScreen.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/ScreenCanvas2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/content/ContentManager.hpp"
@@ -89,6 +90,7 @@ struct EngineState {
     std::unique_ptr<platform::Accessibility> accessibility;
     std::unique_ptr<platform::Screens> screens;
     std::unique_ptr<graphics2d::Renderer2D> renderer;
+    std::unique_ptr<graphics2d::ScreenCanvas2D> screenCanvas;
 
     // The callbacks of the screen captures the next frame takes, those of the frame that renders now, and the image the frame renders into while it is captured.
     std::vector<graphics::Device::ReadCallback> screenCaptures;

@@ -32,6 +32,7 @@
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Spline2D.hpp"
@@ -131,6 +132,30 @@ TEST(Renderer2DTest, DrawsPrimitivesMeshesTextAndNineSlices) {
     EXPECT_GT(stats.indices, 0U);
     EXPECT_GT(stats.sprites, 20U);
     EXPECT_GT(stats.uploadedBytes, 0U);
+}
+
+// The canvas of the screen that the parts of the engine without a dimension draw on opens screen canvases of the 2D renderer at their order and draws into them.
+TEST(Renderer2DTest, DrawsTheScreenCanvasOfTheEngine) {
+    test::EngineFixture fixture;
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
+    int order = 0;
+
+    // clang-format off
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
+        graphics::ScreenCanvas& canvas = current.getScreenCanvas();
+        canvas.begin({.order = 7});
+        order = current.getRenderer2D().getCanvasOptions().order;
+        canvas.drawPanel({.bounds = {0.0F, 0.0F, 40.0F, 20.0F}, .radius = 4.0F, .color = math::Color::white(), .borderWidth = 1.0F, .borderColor = math::Color::black()});
+        canvas.pushClip(canvas.getBounds());
+        canvas.drawImage(texture, {10.0F, 10.0F, 8.0F, 8.0F}, graphics::BlendMode::Type::Premultiplied);
+        canvas.drawText(*current.getDefaultFont(), "Error", {4.0F, 4.0F}, {.size = 16.0F});
+        canvas.popClip();
+    });
+    // clang-format on
+
+    EXPECT_EQ(order, 7);
+    EXPECT_GE(stats.canvases, 1U);
+    EXPECT_GT(stats.sprites, 2U);
 }
 
 // A lit pass blends its color, emission, surface and info alike in every blend mode, which OpenGL and WebGL2 need, so adding, multiplying and screen draws keep the lights of what lies below them through the shader instead of through masks.

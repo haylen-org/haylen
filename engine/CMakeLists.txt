@@ -111,6 +111,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/Renderer2D.cpp
   src/2d/graphics/RendererState.cpp
   src/2d/graphics/SceneTransition.cpp
+  src/2d/graphics/ScreenCanvas2D.cpp
   src/2d/graphics/Shape.cpp
   src/2d/graphics/SpriteBatch.cpp
   src/2d/graphics/SpriteEffect.cpp

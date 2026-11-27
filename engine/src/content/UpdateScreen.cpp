@@ -4,9 +4,9 @@
 #include <array>
 #include <format>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
@@ -84,19 +84,19 @@ std::string UpdateScreen::getStatus() const {
 }
 
 void UpdateScreen::render() {
-    graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+    graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getDefaultFont();
     const float unit = getUnit();
     const math::Rect safe = engine.getViewport().getSafeRect();
     const math::Color textColor = getTextColor();
     const math::Vec2 center = safe.getCenter();
 
-    renderer.beginScreen();
-    renderer.drawRect(renderer.getCanvasBounds(), engine.getConfig().splash.background);
+    canvas.begin({});
+    canvas.drawRect(canvas.getBounds(), engine.getConfig().splash.background);
 
     float y = center.y - (kTitleSize + kGap * 2.0F) * unit;
     const text::Style title{.size = kTitleSize * unit, .color = textColor, .align = text::Alignment::Center};
-    renderer.drawText(font, engine.getConfig().name, {center.x, y}, title);
+    canvas.drawText(font, engine.getConfig().name, {center.x, y}, title);
     y += font.getLineHeight(title.size) + kGap * unit;
 
     const float barWidth = std::min(kBarWidth * unit, safe.width - kMargin * 2.0F * unit);
@@ -106,11 +106,11 @@ void UpdateScreen::render() {
     if (!hasFailed()) {
         // The bar is a pill, and its fill starts as a dot as wide as the bar is tall, so both keep round ends.
         const float radius = bar.height * 0.5F;
-        renderer.drawShape({.bounds = bar, .radii = {radius, radius, radius, radius}, .color = kTrackColor});
+        canvas.drawPanel({.bounds = bar, .radius = radius, .color = kTrackColor});
 
         if (fraction > 0.0F) {
             const float filled = std::max(bar.width * std::min(fraction, 1.0F), bar.height);
-            renderer.drawShape({.bounds = {bar.x, bar.y, filled, bar.height}, .radii = {radius, radius, radius, radius}, .color = kBarColor});
+            canvas.drawPanel({.bounds = {bar.x, bar.y, filled, bar.height}, .radius = radius, .color = kBarColor});
         }
     }
 
@@ -118,7 +118,7 @@ void UpdateScreen::render() {
 
     const text::Style status{.size = kBodySize * unit, .color = hasFailed() ? kErrorColor : textColor, .align = text::Alignment::Center, .maxWidth = safe.width - kMargin * 2.0F * unit};
     const std::string statusText = getStatus();
-    renderer.drawText(font, statusText, {center.x, y}, status);
+    canvas.drawText(font, statusText, {center.x, y}, status);
     y += font.measure(statusText, status).y + kGap * 1.5F * unit;
 
     retryButton = {};
@@ -129,21 +129,21 @@ void UpdateScreen::render() {
     }
 
     const float half = canQuit() ? (kGap * 0.5F + 80.0F) * unit : 0.0F;
-    retryButton = drawButton(renderer, font, {center.x - half, y}, "Try again", Action::Retry, unit);
+    retryButton = drawButton(canvas, font, {center.x - half, y}, "Try again", Action::Retry, unit);
 
     if (canQuit()) {
-        quitButton = drawButton(renderer, font, {center.x + half, y}, "Quit", Action::Quit, unit);
+        quitButton = drawButton(canvas, font, {center.x + half, y}, "Quit", Action::Quit, unit);
     }
 }
 
-math::Rect UpdateScreen::drawButton(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const {
+math::Rect UpdateScreen::drawButton(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const {
     const text::Style style{.size = kBodySize * unit, .color = math::Color::fromHex(0xF2F4F8FFU)};
     const math::Vec2 size = font.measure(label, style);
     const float width = std::max(size.x + kGap * 2.0F * unit, 140.0F * unit);
     const math::Rect button{center.x - width * 0.5F, center.y, width, kButtonHeight * unit};
     const float radius = kButtonRadius * unit;
-    renderer.drawShape({.bounds = button, .radii = {radius, radius, radius, radius}, .color = kButtonColor, .borderWidth = action == focused ? std::max(2.0F, 2.0F * unit) : 0.0F, .borderColor = kBarColor});
-    renderer.drawText(font, label, {button.x + (width - size.x) * 0.5F, button.y + (button.height - size.y) * 0.5F}, style);
+    canvas.drawPanel({.bounds = button, .radius = radius, .color = kButtonColor, .borderWidth = action == focused ? std::max(2.0F, 2.0F * unit) : 0.0F, .borderColor = kBarColor});
+    canvas.drawText(font, label, {button.x + (width - size.x) * 0.5F, button.y + (button.height - size.y) * 0.5F}, style);
     return button;
 }
 

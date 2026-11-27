@@ -1,6 +1,6 @@
 # 🖌️ Rendering
 
-This guide covers what every renderer of Haylen draws through: the GPU device of each graphics API, the pixel density of the window, textures with their filters, mipmaps and compressed formats, render targets, reading pixels back and the pools of GPU objects. The renderer of 2D, with its canvases, cameras, batching and effects, has the [2D graphics guide](../2d/graphics.md), and the [`haylen.graphics` reference](../lua-api/graphics.md) lists every function of textures and render targets.
+This guide covers what every renderer of Haylen draws through: the GPU device of each graphics API, the canvas of the screen that the parts of the engine without a dimension draw on, the pixel density of the window, textures with their filters, mipmaps and compressed formats, render targets, reading pixels back and the pools of GPU objects. The renderer of 2D, with its canvases, cameras, batching and effects, has the [2D graphics guide](../2d/graphics.md), and the [`haylen.graphics` reference](../lua-api/graphics.md) lists every function of textures and render targets.
 
 ## The GPU device
 
@@ -17,6 +17,30 @@ local graphics = require('haylen.graphics')
 local log = require('haylen.log')
 
 log.info('This device draws through ' .. graphics.apiName() .. '.')
+```
+
+## The canvas of the screen
+
+The parts of the engine that know no dimension, such as the error screen, the update screen of the content, the compact statistics and the progress of the hold that leaves an app, draw on the screen through `graphics::ScreenCanvas` of `haylen/graphics/ScreenCanvas.hpp`, which `Engine::getScreenCanvas()` returns. A plugin draws on the screen the same way. The method `begin` opens a canvas of the screen at an `order`, and the draws after it go there: rectangles and their outlines, lines, panels with rounded corners and a border, text, whole images and clips, in the design units of the visible area that `getBounds` returns. The 2D renderer draws it through `graphics2d::ScreenCanvas2D`, as screen canvases of its own.
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/ScreenCanvas.hpp"
+#include "haylen/plugins/Plugin.hpp"
+
+class Banner final : public haylen::plugins::Plugin {
+  public:
+    [[nodiscard]] std::string_view getName() const noexcept override {
+        return "banner";
+    }
+
+    void renderOverlay(haylen::core::Engine& engine) override {
+        haylen::graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
+        canvas.begin({.order = 100});
+        const haylen::math::Rect bounds = canvas.getBounds();
+        canvas.drawPanel({.bounds = {bounds.x + 16.0F, bounds.y + 16.0F, 240.0F, 48.0F}, .radius = 12.0F, .color = haylen::math::Color::fromHex(0x161925E6U)});
+    }
+};
 ```
 
 ## Pixel density

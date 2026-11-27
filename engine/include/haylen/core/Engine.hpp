@@ -56,8 +56,9 @@ class Profiler;
 }
 
 namespace haylen::graphics {
+class ScreenCanvas;
 class Viewport;
-}
+} // namespace haylen::graphics
 
 namespace haylen::graphics2d {
 class Renderer2D;
@@ -422,6 +423,9 @@ class Engine final {
 
     [[nodiscard]] graphics::Device& getGraphics() noexcept;
     [[nodiscard]] graphics2d::Renderer2D& getRenderer2D() noexcept;
+
+    // The canvas of the screen that the parts of the engine without a dimension draw on, such as the error screen and the compact statistics.
+    [[nodiscard]] graphics::ScreenCanvas& getScreenCanvas() noexcept;
     [[nodiscard]] audio::Mixer& getAudio() noexcept;
     [[nodiscard]] graphics::Viewport& getViewport() noexcept;
     [[nodiscard]] input::Input& getInput() noexcept;

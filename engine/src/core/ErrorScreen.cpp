@@ -7,10 +7,10 @@
 #include <memory>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Version.hpp"
+#include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/io/Package.hpp"
@@ -467,66 +467,66 @@ void ErrorScreen::handleEvent(const platform::Event& event) {
     }
 }
 
-float ErrorScreen::drawLine(graphics2d::Renderer2D& renderer, text::Font& font, std::string_view text, math::Vec2 position, const text::Style& style) const {
-    renderer.drawText(font, text, position, style);
+float ErrorScreen::drawLine(graphics::ScreenCanvas& canvas, text::Font& font, std::string_view text, math::Vec2 position, const text::Style& style) const {
+    canvas.drawText(font, text, position, style);
     return font.measure(text, style).y;
 }
 
 void ErrorScreen::render() {
-    graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+    graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getDefaultFont();
     const float unit = getUnit();
     const math::Rect safe = engine.getViewport().getSafeRect().inset(math::Insets::uniform(kMargin * unit));
 
-    renderer.beginScreen();
-    renderer.drawRect(renderer.getCanvasBounds(), kBackgroundColor);
+    canvas.begin({});
+    canvas.drawRect(canvas.getBounds(), kBackgroundColor);
 
     // The footer keeps its place at the bottom, and the content scrolls in the area above it.
-    const float footerTop = drawFooter(renderer, font, safe, unit);
+    const float footerTop = drawFooter(canvas, font, safe, unit);
     const math::Rect content = math::Rect::fromMinMax(safe.getMin(), {safe.getRight(), std::max(safe.y, footerTop - kGap * unit)});
     page = content.height;
     scroll = std::clamp(scroll, 0.0F, maxScroll);
 
-    renderer.pushClip(content);
-    const float height = drawContent(renderer, font, {content.x, content.y - scroll}, content.width, unit);
-    renderer.popClip();
+    canvas.pushClip(content);
+    const float height = drawContent(canvas, font, {content.x, content.y - scroll}, content.width, unit);
+    canvas.popClip();
     maxScroll = std::max(0.0F, height - content.height);
     publishAccessibility(content);
 }
 
 // Each text records where it showed, which its element covers for screen readers.
-float ErrorScreen::drawContent(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 origin, float width, float unit) {
+float ErrorScreen::drawContent(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float width, float unit) {
     const float gap = kGap * unit;
     float y = origin.y;
     partBounds.fill({});
 
     const auto part = [this](Part which) -> math::Rect& { return partBounds[static_cast<std::size_t>(which)]; };
-    float drawn = drawLine(renderer, font, kTitle, {origin.x, y}, {.size = kTitleSize * unit, .color = kTitleColor});
+    float drawn = drawLine(canvas, font, kTitle, {origin.x, y}, {.size = kTitleSize * unit, .color = kTitleColor});
     part(Part::Title) = {origin.x, y, width, drawn};
     y += drawn + gap * 0.3F;
 
-    drawn = drawLine(renderer, font, getDetails(), {origin.x, y}, {.size = kSmallSize * unit, .color = kMutedColor});
+    drawn = drawLine(canvas, font, getDetails(), {origin.x, y}, {.size = kSmallSize * unit, .color = kMutedColor});
     part(Part::Details) = {origin.x, y, width, drawn};
     y += drawn + gap;
 
-    drawn = drawLine(renderer, font, expandTabs(error.getMessage()), {origin.x, y}, {.size = kMessageSize * unit, .color = kTextColor, .maxWidth = width});
+    drawn = drawLine(canvas, font, expandTabs(error.getMessage()), {origin.x, y}, {.size = kMessageSize * unit, .color = kTextColor, .maxWidth = width});
     part(Part::Message) = {origin.x, y, width, drawn};
     y += drawn + gap * 0.5F;
 
     if (!error.getFile().empty()) {
-        drawn = drawLine(renderer, font, getLocation(), {origin.x, y}, {.size = kBodySize * unit, .color = kAccentColor});
+        drawn = drawLine(canvas, font, getLocation(), {origin.x, y}, {.size = kBodySize * unit, .color = kAccentColor});
         part(Part::Location) = {origin.x, y, width, drawn};
         y += drawn + gap;
     }
 
     if (!excerpt.empty()) {
-        drawn = drawExcerpt(renderer, font, {origin.x, y}, width, unit);
+        drawn = drawExcerpt(canvas, font, {origin.x, y}, width, unit);
         part(Part::Excerpt) = {origin.x, y, width, drawn};
         y += drawn + gap;
     }
 
     if (!error.getFrames().empty()) {
-        drawn = drawStack(renderer, font, {origin.x, y}, unit);
+        drawn = drawStack(canvas, font, {origin.x, y}, unit);
         part(Part::Stack) = {origin.x, y, width, drawn};
         y += drawn;
     }
@@ -613,28 +613,28 @@ void ErrorScreen::publishAccessibility(const math::Rect& content) {
 }
 
 // Line numbers sit right-aligned in a column of their own, so the code starts at the same place on every line, and the error line is highlighted.
-float ErrorScreen::drawExcerpt(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 origin, float width, float unit) const {
+float ErrorScreen::drawExcerpt(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float width, float unit) const {
     const text::Style code{.size = kBodySize * unit, .color = kCodeColor};
     const float padding = kPadding * unit;
     const float lineHeight = font.getLineHeight(code.size) * code.lineSpacing;
     const float numberWidth = font.measure(std::to_string(excerpt.back().number), code).x;
     const float codeX = origin.x + padding * 2.5F + numberWidth;
     const float height = lineHeight * static_cast<float>(excerpt.size()) + padding * 2.0F;
-    renderer.drawRect({origin.x, origin.y, width, height}, kPanelColor);
+    canvas.drawRect({origin.x, origin.y, width, height}, kPanelColor);
 
     float y = origin.y + padding;
     for (const SourceLine& line : excerpt) {
         const bool failing = line.number == error.getLine();
         if (failing) {
-            renderer.drawRect({origin.x, y, width, lineHeight}, kHighlightColor);
+            canvas.drawRect({origin.x, y, width, lineHeight}, kHighlightColor);
         }
 
         text::Style numberStyle = code;
         numberStyle.color = failing ? kTitleColor : kMutedColor;
         const std::string number = std::to_string(line.number);
         const float numberX = origin.x + padding + numberWidth - font.measure(number, numberStyle).x;
-        renderer.drawText(font, number, {numberX, y}, numberStyle);
-        renderer.drawText(font, line.text, {codeX, y}, code);
+        canvas.drawText(font, number, {numberX, y}, numberStyle);
+        canvas.drawText(font, line.text, {codeX, y}, code);
         y += lineHeight;
     }
 
@@ -642,13 +642,13 @@ float ErrorScreen::drawExcerpt(graphics2d::Renderer2D& renderer, text::Font& fon
 }
 
 // The stack shows the location of every frame in one column and the function in the next, innermost first.
-float ErrorScreen::drawStack(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 origin, float unit) const {
+float ErrorScreen::drawStack(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float unit) const {
     const text::Style heading{.size = kSmallSize * unit, .color = kMutedColor};
     const text::Style location{.size = kBodySize * unit, .color = kTextColor};
     const text::Style function{.size = kBodySize * unit, .color = kMutedColor};
     const float lineHeight = font.getLineHeight(location.size) * location.lineSpacing;
 
-    float y = origin.y + drawLine(renderer, font, "Stack", origin, heading) + kGap * unit * 0.4F;
+    float y = origin.y + drawLine(canvas, font, "Stack", origin, heading) + kGap * unit * 0.4F;
     float columnWidth = 0.0F;
     for (const core::AppError::Frame& frame : error.getFrames()) {
         columnWidth = std::max(columnWidth, font.measure(frame.getLocation(), location).x);
@@ -656,8 +656,8 @@ float ErrorScreen::drawStack(graphics2d::Renderer2D& renderer, text::Font& font,
 
     const float functionX = origin.x + columnWidth + kGap * unit;
     for (const core::AppError::Frame& frame : error.getFrames()) {
-        renderer.drawText(font, frame.getLocation(), {origin.x, y}, location);
-        renderer.drawText(font, frame.function, {functionX, y}, function);
+        canvas.drawText(font, frame.getLocation(), {origin.x, y}, location);
+        canvas.drawText(font, frame.function, {functionX, y}, function);
         y += lineHeight;
     }
 
@@ -665,7 +665,7 @@ float ErrorScreen::drawStack(graphics2d::Renderer2D& renderer, text::Font& font,
 }
 
 // Keyboards see the key of each action in front of its label, touch devices get plain buttons, and gamepads see the focused button outlined. Every button answers to a click or a tap.
-math::Rect ErrorScreen::drawAction(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const {
+math::Rect ErrorScreen::drawAction(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const {
     const text::Style style{.size = kBodySize * unit, .color = kTextColor};
     const float padding = kPadding * unit;
     const float height = kButtonHeight * unit;
@@ -674,44 +674,44 @@ math::Rect ErrorScreen::drawAction(graphics2d::Renderer2D& renderer, text::Font&
     const bool keyboard = !gamepad && !isTouchDevice();
     const float keyWidth = keyboard ? font.measure(key, style).x + padding * 1.6F : 0.0F;
     const math::Rect button{position.x, position.y, keyWidth + labelSize.x + padding * 2.0F, height};
-    renderer.drawRect(button, kButtonColor);
+    canvas.drawRect(button, kButtonColor);
 
     if (gamepad && action == focused) {
-        renderer.drawRectOutline(button, std::max(2.0F, 2.0F * unit), kAccentColor);
+        canvas.drawRectOutline(button, std::max(2.0F, 2.0F * unit), kAccentColor);
     }
 
     float x = button.x + padding;
     const float textY = button.y + (height - labelSize.y) * 0.5F;
     if (keyboard) {
         const float keySize = height - padding;
-        renderer.drawRect({x - padding * 0.4F, button.y + padding * 0.5F, keyWidth - padding * 0.4F, keySize}, kKeyColor);
-        renderer.drawText(font, key, {x + padding * 0.2F, textY}, style);
+        canvas.drawRect({x - padding * 0.4F, button.y + padding * 0.5F, keyWidth - padding * 0.4F, keySize}, kKeyColor);
+        canvas.drawText(font, key, {x + padding * 0.2F, textY}, style);
         x += keyWidth;
     }
 
-    renderer.drawText(font, label, {x, textY}, style);
+    canvas.drawText(font, label, {x, textY}, style);
     return button;
 }
 
-float ErrorScreen::drawFooter(graphics2d::Renderer2D& renderer, text::Font& font, const math::Rect& area, float unit) {
+float ErrorScreen::drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect& area, float unit) {
     const float gap = kGap * unit;
     const float buttonsTop = area.getBottom() - kButtonHeight * unit;
-    copyButton = drawAction(renderer, font, {area.x, buttonsTop}, Action::Copy, "C", getCopyLabel(), unit);
-    restartButton = drawAction(renderer, font, {copyButton.getRight() + gap, buttonsTop}, Action::Restart, "R", "Restart app", unit);
-    backButton = engine.isRecoverable() ? drawAction(renderer, font, {restartButton.getRight() + gap, buttonsTop}, Action::Back, "Esc", "Back to the app", unit) : math::Rect{};
+    copyButton = drawAction(canvas, font, {area.x, buttonsTop}, Action::Copy, "C", getCopyLabel(), unit);
+    restartButton = drawAction(canvas, font, {copyButton.getRight() + gap, buttonsTop}, Action::Restart, "R", "Restart app", unit);
+    backButton = engine.isRecoverable() ? drawAction(canvas, font, {restartButton.getRight() + gap, buttonsTop}, Action::Back, "Esc", "Back to the app", unit) : math::Rect{};
     const float closeLeft = (engine.isRecoverable() ? backButton.getRight() : restartButton.getRight()) + gap;
-    closeButton = engine.isLaunched() ? drawAction(renderer, font, {closeLeft, buttonsTop}, Action::Close, "Q", "Close app", unit) : math::Rect{};
+    closeButton = engine.isLaunched() ? drawAction(canvas, font, {closeLeft, buttonsTop}, Action::Close, "Q", "Close app", unit) : math::Rect{};
 
     float top = buttonsTop - gap;
     if (isInDevelopment()) {
         const text::Style hint{.size = kSmallSize * unit, .color = kMutedColor};
         const std::string_view text = canResume ? "Save a fix to resume the app." : "Saving a file of the app restarts it.";
         top -= font.measure(text, hint).y;
-        renderer.drawText(font, text, {area.x, top}, hint);
+        canvas.drawText(font, text, {area.x, top}, hint);
         top -= gap * 0.6F;
     }
 
-    renderer.drawLine({area.x, top}, {area.getRight(), top}, std::max(1.0F, unit), kButtonColor);
+    canvas.drawLine({area.x, top}, {area.getRight(), top}, std::max(1.0F, unit), kButtonColor);
     return top;
 }
 

@@ -7,7 +7,6 @@
 #include <limits>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -16,6 +15,7 @@
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/Profiler.hpp"
+#include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
@@ -132,7 +132,7 @@ void StatsDisplay::drawCompact(core::Engine& engine, const graphics2d::Renderer2
         return;
     }
 
-    graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+    graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getDefaultFont();
     const float unit = engine.getWindow().getDpiScale() / engine.getViewport().getPixelsPerUnit().y;
     const text::Style style{.size = kTextSize * unit, .color = math::Color::fromHex(0xE8F0FFFFU)};
@@ -148,11 +148,11 @@ void StatsDisplay::drawCompact(core::Engine& engine, const graphics2d::Renderer2
     const math::Rect panel{safe.x + kMargin * unit, safe.getBottom() - kMargin * unit - size.y, size.x, size.y};
 
     // The highest canvas order keeps the display above every canvas of the app.
-    renderer.beginScreen({.order = std::numeric_limits<int>::max()});
-    renderer.drawRect(panel, math::Color::fromHex(0x0B0F18C0U));
+    canvas.begin({.order = std::numeric_limits<int>::max()});
+    canvas.drawRect(panel, math::Color::fromHex(0x0B0F18C0U));
 
     for (std::size_t index = 0; index < lineCount; ++index) {
-        renderer.drawText(font, lines[index], {panel.x + padding, panel.y + padding + lineHeight * static_cast<float>(index)}, style);
+        canvas.drawText(font, lines[index], {panel.x + padding, panel.y + padding + lineHeight * static_cast<float>(index)}, style);
     }
 }
 
