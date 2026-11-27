@@ -13,10 +13,9 @@ from tests.support.extension_environment import ExtensionEnvironment
 
 @pytest.mark.port
 class ExternalPortTest:
-    """The proof that a platform joins Haylen from outside it. An engine port and a backend that are not part of the tooling, installed from copies outside the repository into an environment of their own, build the SDK of the engine, then prepare, build, verify and run a Lua app with a plugin and a file of content, without any change of the command line, the core or another backend, and every failure that such a platform meets stops with its typed error and its sentence. It builds the engine, so it runs only when asked for with `-m port`, as the job `port` of continuous integration does, with the jobs of `HAYLEN_JOBS`."""
+    """The proof that a platform joins Haylen from outside it. The engine port and the backend of the test port, which are not part of the tooling and are installed from a copy outside the repository into an environment of their own, build the SDK of the engine, then prepare, build, verify and run a Lua app with a plugin and a file of content, without any change of the command line, the core or another backend, and every failure that such a platform meets stops with its typed error and its sentence. It builds the engine, so it runs only when asked for with `-m port`, as the job `port` of continuous integration does, with the jobs of `HAYLEN_JOBS`."""
 
     PORT = Repository.ENGINE / "tests" / "data" / "port"
-    BACKEND = Repository.ROOT / "tools" / "tests" / "data" / "test-port-backend"
     APP = Repository.ROOT / "tools" / "tests" / "data" / "test-port-app"
     # The command line, the core and the internal backends, which no external platform may need to change, and the project that installs them.
     TOOLING = Repository.ROOT / "tools" / "haylen"
@@ -45,13 +44,12 @@ class ExternalPortTest:
     @pytest.fixture(scope="class")
     @classmethod
     def installed(cls, tooling: str, tmp_path_factory: pytest.TempPathFactory) -> ExtensionEnvironment:
-        """The environment with the tooling of the checkout and the copies of the engine port, which reads its CMake port from its own folder and installs in editable mode, and of the backend, which installs as a wheel."""
+        """The environment with the tooling of the checkout and a copy of the test port, whose package holds the engine port and the backend and installs in editable mode, since the engine port reads the CMake port from its own folder."""
         ExternalPortTest.require(ExternalPortTest.TOOLS)
         folder = tmp_path_factory.mktemp("external-port")
         port = shutil.copytree(ExternalPortTest.PORT, folder / "port", ignore=ExternalPortTest.IGNORED)
-        backend = shutil.copytree(ExternalPortTest.BACKEND, folder / "backend", ignore=ExternalPortTest.IGNORED)
         environment = ExtensionEnvironment(folder / "environment")
-        environment.create((port,), (backend,))
+        environment.create((port,), ())
         return environment
 
     @pytest.fixture(scope="class")
@@ -71,7 +69,7 @@ class ExternalPortTest:
         target = doctor["targets"][0]
         assert doctor["problems"] == []
         assert target["backend"] == "test-port"
-        assert target["port"] == '"test-port" 1.0.0 builds the engine for it as "test-port-host".'
+        assert target["port"] == f'"test-port" {Repository.engine_version()} builds the engine for it as "test-port-host".'
 
         installed_slice = sdk["slices"][0]
         assert sdk["port"] == "test-port"
@@ -111,13 +109,13 @@ class ExternalPortTest:
 
     def test_a_backend_of_another_contract_version_stops_every_command_that_needs_it(self, tmp_path: Path):
         ExternalPortTest.require(("uv",))
-        variant = shutil.copytree(ExternalPortTest.BACKEND, tmp_path / "backend", ignore=ExternalPortTest.IGNORED)
-        source = variant / "testportbackend" / "port_backend.py"
+        variant = shutil.copytree(ExternalPortTest.PORT, tmp_path / "port", ignore=ExternalPortTest.IGNORED)
+        source = variant / "testport" / "port_backend.py"
         text = source.read_text(encoding="utf-8")
         assert text.count("Contract.BACKEND,") == 1
         source.write_text(text.replace("Contract.BACKEND,", "Contract.BACKEND + 1,"), encoding="utf-8")
         environment = ExtensionEnvironment(tmp_path / "environment")
-        environment.create((), (variant,))
+        environment.create((variant,), ())
 
         failure = ExtensionEnvironment.error(environment.haylen("doctor", "--target", ExternalPortTest.TARGET, "--json"))
         assert failure["code"] == "incompatibleExtension"
@@ -151,7 +149,7 @@ class ExternalPortTest:
         incomplete = {
             "format": 1,
             "port": "test-port",
-            "portVersion": "1.0.0",
+            "portVersion": Repository.engine_version(),
             "engineVersion": Repository.engine_version(),
             "revision": Repository.engine_revision(),
             "configuration": "Release",

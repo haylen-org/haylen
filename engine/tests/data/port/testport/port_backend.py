@@ -34,16 +34,16 @@ from haylen.platforms.product_folders import ProductFolders
 from haylen.platforms.target_description import TargetDescription
 from haylen.platforms.verification_report import VerificationReport
 from haylen.toolchains.build_tools import BuildTools
-from testportbackend.linked_parts import LinkedParts
-from testportbackend.port_app_project import PortAppProject
-from testportbackend.port_verifier import PortVerifier
+from testport.linked_parts import LinkedParts
+from testport.port_app_project import PortAppProject
+from testport.port_verifier import PortVerifier
 
 
 class PortBackend(PlatformBackend):
     """The backend of the target `test-port`, which a developer installs into the environment of the tooling from outside it, like the backend of a platform whose SDK is private. It builds a Lua app against the SDK of whichever engine port builds the engine of the system `test-port`, through a CMake project that calls `haylen_add_app` and links the parts of the plugins of the type `testPortPart`, copies the executable with its content into the products of the app, verifies the executable, its content and its parts, and runs it on this machine, where the test port plays it without a window. It builds the Debug configuration, which ships the package as it is."""
 
     NAME = "test-port"
-    VERSION = "1.0.0"
+    VERSION = Repository.engine_version()
     TARGET = "test-port"
     SYSTEM = "test-port"
     TOOLCHAIN = "test-port-cc"

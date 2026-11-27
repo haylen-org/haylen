@@ -6,10 +6,10 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class VersionTest:
-    """The file `engine/VERSION` holds the version of Haylen, and every build and test takes it from there, so a new version changes one file and the `pyproject.toml` that repeats it. The guides and the plan, which show the output of commands and tell of releases, may show it as text."""
+    """The file `engine/VERSION` holds the version of Haylen, and every build and test takes it from there, so a new version changes one file and the `pyproject.toml` of each Python package of the repository, the tooling and the test port, which repeats it and builds with the one build backend of the tooling. The guides and the plan, which show the output of commands and tell of releases, may show it as text."""
 
     # The files that hold the version, and the pages whose text shows it in the output of commands.
-    HOLDERS = ("engine/VERSION", "pyproject.toml", "uv.lock")
+    HOLDERS = ("engine/VERSION", "pyproject.toml", "uv.lock", "engine/tests/data/port/pyproject.toml")
     SHOWN = ("AGENTS.md", "KANBAN.md", "docs/")
 
     @staticmethod
@@ -18,10 +18,20 @@ class VersionTest:
         copy = re.compile(rf"(?<![\w.]){re.escape(version)}(?![\w]|\.\d)")
         return [number for number, line in enumerate(text.splitlines(), 1) if copy.search(line)]
 
-    def test_the_tooling_package_carries_the_version_of_the_engine(self):
-        # The build backend of uv reads the version of the package only from its own file, so it repeats the version that `engine/VERSION` holds.
-        project = tomllib.loads((Repository.ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-        assert project["project"]["version"] == Repository.engine_version()
+    @staticmethod
+    def project(name: str) -> dict:
+        return tomllib.loads((Repository.ROOT / name).read_text(encoding="utf-8"))
+
+    def test_every_package_carries_the_version_of_the_engine(self):
+        # The build backend of uv reads the version of a package only from its own file, so each one repeats the version that `engine/VERSION` holds.
+        names = TrackedFiles.names("pyproject.toml", "*/pyproject.toml")
+        assert len(names) > 1
+        assert {name: VersionTest.project(name)["project"]["version"] for name in names} == dict.fromkeys(names, Repository.engine_version())
+
+    def test_every_package_builds_with_the_build_backend_of_the_tooling(self):
+        names = TrackedFiles.names("pyproject.toml", "*/pyproject.toml")
+        backend = VersionTest.project("pyproject.toml")["build-system"]
+        assert {name: VersionTest.project(name)["build-system"] for name in names} == dict.fromkeys(names, backend)
 
     def test_no_other_file_copies_the_version(self):
         version = Repository.engine_version()

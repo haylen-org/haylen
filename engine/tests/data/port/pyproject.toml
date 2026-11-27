@@ -1,7 +1,7 @@
 [project]
 name = "haylen-test-port"
-version = "1.0.0"
-description = "The engine port of the test port, which builds the engine SDK of the platform test-port from the CMake port of its folder."
+version = "0.0.1"
+description = "The test port as a platform from outside the tooling: the engine port that builds the engine SDK of the platform test-port from the CMake port of its folder, and the backend that builds, verifies and runs Lua apps against that SDK."
 license = "MIT"
 requires-python = ">=3.15"
 dependencies = ["haylen"]
@@ -9,8 +9,11 @@ dependencies = ["haylen"]
 [project.entry-points."haylen.engine_ports"]
 test-port = "testport.port_engine:PortEngine"
 
+[project.entry-points."haylen.backends"]
+test-port = "testport.port_backend:PortBackend"
+
 [build-system]
-requires = ["uv_build>=0.9,<0.13"]
+requires = ["uv_build>=0.13.9,<0.14"]
 build-backend = "uv_build"
 
 # The package lies next to the CMake port that it builds, whose files it reads from the folder of this project, so it installs in editable mode from its checkout.

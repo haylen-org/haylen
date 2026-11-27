@@ -26,7 +26,7 @@ class PortEngine(EnginePort):
     """The engine port of the platform `test-port`, which a developer installs into the environment of the tooling from outside it: it builds the engine with the CMake port of the folder of its project, whose runtime plays apps without a window on the machine that builds them through a device of the API `port`, and installs the SDK of the architecture of this machine with the capabilities, the app function and the shader tool that the CMake port declares. It reads the CMake port from the folder of its project, so it installs in editable mode from its checkout."""
 
     NAME = "test-port"
-    VERSION = "1.0.0"
+    VERSION = Repository.engine_version()
     TARGET = "test-port-host"
     PLATFORM = "test-port"
     TOOLCHAIN = "test-port-cc"

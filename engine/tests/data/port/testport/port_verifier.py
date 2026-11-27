@@ -3,7 +3,7 @@ from pathlib import Path
 from haylen.core.repository import Repository
 from haylen.platforms.build_product import BuildProduct
 from haylen.platforms.verification_check import VerificationCheck
-from testportbackend.linked_parts import LinkedParts
+from testport.linked_parts import LinkedParts
 
 
 class PortVerifier:

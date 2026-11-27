@@ -5,7 +5,7 @@ from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.platforms.generated_tree import GeneratedTree
-from testportbackend.linked_parts import LinkedParts
+from testport.linked_parts import LinkedParts
 
 
 @dataclass(frozen=True)
