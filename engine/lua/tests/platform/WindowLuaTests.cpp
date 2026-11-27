@@ -2,6 +2,7 @@
 
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/AppConfig.hpp"
@@ -9,6 +10,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/math/Polygon.hpp"
+#include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "support/LuaFixture.hpp"
@@ -286,13 +288,27 @@ TEST(WindowLuaTest, StartsDragsAndHearsTheDesktop) {
     fixture.runLua("window = require('haylen.window') window.startDrag() window.startDrag()");
     EXPECT_EQ(fixture.host().getDragCount(), 2);
 
-    // Scenes hear the moves of the window and the changes of the displays among their events.
-    fixture.runLua("heard = {} require('haylen.scene').push({event = function(self, event) heard[#heard + 1] = event.type end})");
+    // Scripts hear each new position of the window and each display that connects on the event bus, while the hooks of scenes hear only input.
+    // clang-format off
+    fixture.runLua(R"(
+        heard = {}
+        local events = require('haylen.events')
+        events.on('windowMoved', function(moved) heard[#heard + 1] = 'windowMoved ' .. moved.x .. ' ' .. moved.y end)
+        events.on('displayConnected', function(added) heard[#heard + 1] = 'displayConnected ' .. added.display end)
+        require('haylen.scene').push({event = function(self, event) heard[#heard + 1] = 'scene ' .. event.type end})
+    )");
+    // clang-format on
     fixture.frames(1);
+
+    fixture.host().setFrame({40.0F, 60.0F, 640.0F, 480.0F});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
+    std::vector<haylen::platform::Display> displays = fixture.host().getDisplays();
+    displays.push_back({.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .workArea = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .scale = 1.0F, .refreshRate = 60.0F});
+    fixture.host().setDisplays(std::move(displays));
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "windowMoved displaysChanged");
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "windowMoved 40.0 60.0 displayConnected side-id");
 }
 
 } // namespace haylen::lua::platform

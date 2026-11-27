@@ -16,7 +16,6 @@
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
-#include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -369,6 +368,25 @@ class Engine final {
         }
     };
 
+    // The system interrupted the app, such as with a phone call or another app that took the audio focus, or the interruption ended. The engine has already made the app inactive or active again as the focus allows.
+    struct InterruptionBegan {
+        static void describe(TypeBuilder<InterruptionBegan>& type) {
+            type.name("InterruptionBegan").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct InterruptionEnded {
+        static void describe(TypeBuilder<InterruptionEnded>& type) {
+            type.name("InterruptionEnded").category(TypeDescriptor::Category::Event);
+        }
+    };
+
+    // The audio services of the system restarted, such as the media services of iOS, which left every output silent.
+    struct AudioServicesReset {
+        static void describe(TypeBuilder<AudioServicesReset>& type) {
+            type.name("AudioServicesReset").category(TypeDescriptor::Category::Event);
+        }
+    };
+
     Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application);
     ~Engine();
 
@@ -516,7 +534,7 @@ class Engine final {
     // The arguments that the launch of the process gave the app, every argument after `--` of its command line, such as the test that a UI test opens. An app that another app launched has none.
     [[nodiscard]] std::span<const std::string> getLaunchArguments() const noexcept;
 
-    // Pauses the game: pausable scenes, autoloads, timers and tweens stop, those that run when paused start, and fixed steps stop accumulating. It tells the scenes it stops or starts, emits pausedChanged and publishes the paused or unpaused event.
+    // Pauses the game: pausable scenes, autoloads, timers and tweens stop, those that run when paused start, and fixed steps stop accumulating. It tells the scenes it stops or starts and publishes the event `Paused` or `Unpaused`.
     void setPaused(bool value);
     [[nodiscard]] bool isPaused() const noexcept;
 
@@ -587,15 +605,6 @@ class Engine final {
     // The color that the engine paints behind the status bar while it shows, over everything the app drew there, or none to leave what the app drew. Only the visible area of the viewport takes it, so the clear color shows where letterbox bars cover the top of the screen.
     void setStatusBarColor(std::optional<math::Color> value) noexcept;
     [[nodiscard]] std::optional<math::Color> getStatusBarColor() const noexcept;
-
-    Signal<const core::AppError&> errorRaised;
-    Signal<bool> pausedChanged;
-    Signal<AppState> appStateChanged;
-    Signal<> resized;
-    Signal<> quitRequested;
-
-    // Fires when the platform reports memory pressure, with its level. Assets live only while something holds them, so this is when the app unloads preload groups and drops what it can rebuild.
-    Signal<platform::Event::MemoryLevel> lowMemory;
 
   private:
     // Registers the events that the engine and the services it owns publish.

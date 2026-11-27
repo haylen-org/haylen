@@ -597,20 +597,6 @@ void InputBinding::pushEvent(lua_State* L, const haylen::platform::Event& event)
         lua::Stack::push(L, event.textAction);
         lua_setfield(L, -2, "action");
         return;
-    case haylen::platform::Event::Type::KeyboardChanged: {
-        const haylen::math::Rect area = haylen::math::Rect::fromMinMax(viewport.toDesign(event.keyboardFrame.getMin()), viewport.toDesign(event.keyboardFrame.getMax()));
-        lua::Stack::push(L, area);
-        lua_setfield(L, -2, "frame");
-        return;
-    }
-    case haylen::platform::Event::Type::NetworkChanged:
-        lua::Stack::push(L, event.online);
-        lua_setfield(L, -2, "online");
-        return;
-    case haylen::platform::Event::Type::LowMemory:
-        lua::Stack::push(L, haylen::platform::Event::memoryLevelName(event.memoryLevel));
-        lua_setfield(L, -2, "level");
-        return;
     default:
         return;
     }

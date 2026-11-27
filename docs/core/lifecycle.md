@@ -26,7 +26,7 @@ Then every frame runs the same steps. The [architecture guide](architecture.md#t
     - During a scene transition, the scenes before and after the change each draw into an image of their own, with the GUIs they own. The loading view and the autoloads draw with the current scenes, and the transition effect draws the two images on the screen. The GUIs of no scene draw with the current scenes too, except during an effect that shows both scenes, such as a slide, where they draw on the screen above the effect, so a HUD of an autoload stays in place while the scenes move. The screens of an app move inside a scene, through the [navigation](../ui/navigation.md), and not through scene changes.
 5. Events queued with `events.post` and deferred signal listeners run.
 
-Platform events, such as keys, touches and focus changes, arrive between frames. The autoloads get them first and then the top scene, as the [scene reference](../lua-api/scene.md#events) describes.
+The input of the player, such as keys and touches, arrives between frames. The autoloads get it first and then the top scene, as the [scene reference](../lua-api/scene.md#events) describes. Every other fact of the platform, such as a change of the focus, reaches the listeners of the [event bus](../lua-api/events.md#engine-events).
 
 When the app stops, the engine does these steps in order:
 
@@ -89,6 +89,8 @@ The engine names every moment of the system, of the app and of its screen with o
 | The network comes or goes. | `networkOnline`, `networkOffline` | [`haylen.networkState()`](../lua-api/haylen.md#haylennetworkstate) |
 | The accessibility settings change. | `accessibilitySettingsChanged` | [`accessibility.settings()`](../lua-api/accessibility.md#accessibilitysettings) |
 | The system takes the audio and gives it back, or the output moves. | `audioInterrupted`, `audioResumed`, `audioRouteChanged` | [`audio.interrupted()`](../lua-api/audio.md#audiointerrupted) |
+| The system interrupts the app, such as another app that takes the audio focus on Android, and gives it back. | `interruptionBegan`, `interruptionEnded` | `'inactive'` while it lasts and the window has the focus. |
+| The audio services of the system restart and the engine opens the audio device again. | `audioServicesReset` | [`audio.restartOutput()`](../lua-api/audio.md#audiorestartoutput) |
 | The window is minimized and restored, or a phone, a tablet, a TV or a browser hides the app and shows it again. | `appBackground` and `appActive` | `'background'` while it hides. A desktop window that hides without being minimized, such as with Command+H, only makes the app `'inactive'`. |
 | The window changes size, orientation, fold, safe area or display. | `windowResized`, `windowOrientationChanged`, `windowFoldChanged`, `windowSafeAreaChanged`, `windowDisplayChanged` | [`haylen.window`](../lua-api/window.md) and [`haylen.viewport`](../lua-api/viewport.md) |
 | A display connects, disconnects or changes. | `displayConnected`, `displayDisconnected`, `displayChanged` | [`haylen.display`](../lua-api/display.md) |
@@ -355,6 +357,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `keyboardShown`, `keyboardHidden` | The keyboard notifications of UIKit while a text field edits. |
 | `networkOnline`, `networkOffline` | The path monitor of the Network framework. |
 | `audioInterrupted`, `audioResumed` | The interruptions of the audio session, such as a phone call, an alarm or Siri. |
+| `audioServicesReset` | The media services of the audio session that restart. |
 | `audioRouteChanged` | The route changes of the audio session, such as headphones unplugged. |
 | `systemThemeChanged`, `batteryChanged` | The trait collection of the app and the battery of the device, as [`haylen.system`](../lua-api/system.md#platforms) describes. |
 | `powerSavingChanged`, `timeZoneChanged` | The low power mode of `NSProcessInfo` and the time zone of the system. |
@@ -381,6 +384,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `keyboardShown`, `keyboardHidden` | Never, because the keyboard of tvOS is a screen of the system over the app, which covers no part of it. |
 | `networkOnline`, `networkOffline` | The path monitor of the Network framework. |
 | `audioInterrupted`, `audioResumed` | The interruptions of the audio session. |
+| `audioServicesReset` | The media services of the audio session that restart. |
 | `audioRouteChanged` | The route changes of the audio session. |
 | `systemThemeChanged`, `batteryChanged` | The trait collection of the app. `batteryChanged` never fires, since a TV runs on mains power. |
 | `powerSavingChanged`, `timeZoneChanged` | The time zone of the system. `powerSavingChanged` never fires, since a TV has no low power mode. |
@@ -408,6 +412,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `keyboardShown`, `keyboardHidden` | Never, because the keyboard of visionOS floats apart from the window of the app and covers none of it. |
 | `networkOnline`, `networkOffline` | The path monitor of the Network framework. |
 | `audioInterrupted`, `audioResumed` | The interruptions of the audio session. |
+| `audioServicesReset` | The media services of the audio session that restart. |
 | `audioRouteChanged` | The route changes of the audio session. |
 | `systemThemeChanged`, `batteryChanged` | The trait collection of the app, whose changes visionOS reports to a handler that a view registers, and the battery of the device, as [`haylen.system`](../lua-api/system.md#platforms) describes. |
 | `powerSavingChanged`, `timeZoneChanged` | The low power mode of `NSProcessInfo` and the time zone of the system. |
@@ -434,6 +439,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `keyboardShown`, `keyboardHidden` | Never, because a Mac has no keyboard on the screen. |
 | `networkOnline`, `networkOffline` | The path monitor of the Network framework. |
 | `audioInterrupted`, `audioResumed` | The interruptions of the audio session, which the Mac rarely sends. |
+| `audioServicesReset` | The media services of the audio session that restart. |
 | `audioRouteChanged` | The route changes of the audio session. |
 | `systemThemeChanged`, `batteryChanged` | The trait collection of the app and the power sources of the Mac, as [`haylen.system`](../lua-api/system.md#platforms) describes. |
 | `powerSavingChanged`, `timeZoneChanged` | The low power mode of `NSProcessInfo` and the time zone of the system. |
@@ -462,6 +468,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `keyboardShown`, `keyboardHidden` | The insets of the input method while a text field edits. |
 | `networkOnline`, `networkOffline` | The connectivity manager, with the permission `ACCESS_NETWORK_STATE`. |
 | `audioInterrupted`, `audioResumed` | The audio focus, which another app takes for a call, an alarm or its own sound. |
+| `interruptionBegan`, `interruptionEnded` | The audio focus, which another app takes and gives back, as the activity reports it. |
 | `audioRouteChanged` | The AAudio stream that the system moves to another output. |
 | `systemThemeChanged`, `batteryChanged` | The night mode of the configuration and the battery broadcast, as [`haylen.system`](../lua-api/system.md#platforms) describes. |
 | `powerSavingChanged`, `timeZoneChanged` | The battery saver of the power manager and the broadcast of a new time zone, heard while the activity lives. |
@@ -748,7 +755,7 @@ Autoloads are Lua modules that load before the first scene and live for the whol
 | Hook | When it runs |
 | --- | --- |
 | `start` | Once, right after the module loads. |
-| `event` | For every platform event, before the top scene. Input events arrive only when its process mode runs. |
+| `event` | For every input event of the player, before the top scene, only when its process mode runs. |
 | `fixedUpdate` | For every fixed step, after the top scene, when its process mode runs. |
 | `update` | Once per frame, before the scenes update, when its process mode runs. |
 | `render`, `renderUi` | Every frame, after the scenes of the same pass. |
@@ -872,14 +879,14 @@ C++ code sees the same lifecycle through the engine.
 
 | C++ | What it does |
 | --- | --- |
-| `Engine::getAppState()` and the signal `appStateChanged` | Follow the app states. |
+| `Engine::getAppState()` and the events `Engine::AppActive`, `AppInactive` and `AppBackground` | Follow the app states. |
 | `Engine::isAppCovered()` | Tells whether native UI covers the app. |
 | `Engine::getScreens()` | Opens the screens of plugins. |
 | `Engine::getReservedInsets()` | Returns the edges that native views reserve, in framebuffer pixels. |
-| `Engine::setPaused`, `Engine::isPaused` and the signal `pausedChanged` | Control the pause. |
+| `Engine::setPaused`, `Engine::isPaused` and the events `Engine::Paused` and `Unpaused` | Control the pause. |
 | `Engine::setLifecycle` | Changes the lifecycle options. |
 | `Engine::setBackgroundAudio`, `Engine::isBackgroundAudio` | Turn the sound that plays in the background off and on within what the app declared to the system, as `audio.setBackground` does. |
-| The signal `lowMemory` | Follows the memory warnings with their `platform::Event::MemoryLevel`. |
+| The event `Engine::AppLowMemory` | Follows the memory warnings with their `platform::Event::MemoryLevel`. |
 | `platform::System::getPowerSaving()`, `getThermalState()`, `getTimeZone()` | The power saving mode, the thermal state and the time zone, as `haylen.system` reads them. |
 | `TimerScheduler::after`, `every` and their `Options` | Start a timer with a process mode, `unscaled` and an `owner`, and return the `core::Connection` that cancels it and that pauses it while it is blocked. |
 | `setProcessMode`, `setUnscaled`, `setFixedStep` and `setOwner` of a tween | Give a tween its process mode, its clock, its step and the owner whose end kills it. |

@@ -142,7 +142,7 @@ Every subsystem of the engine is a plugin. A plugin derives from `haylen::plugin
 | Hook | When it runs |
 | --- | --- |
 | `start(core::Engine&)` | Once, when the engine starts or when the plugin is added to a running engine. |
-| `event(core::Engine&, const Event&)` | For every platform event, the lifecycle events `Suspended`, `Resumed`, `Resized`, `FocusGained`, `FocusLost`, `QuitRequested` and `LowMemory` included. |
+| `event(core::Engine&, const Event&)` | For every input event of the player: keys, text, the mouse and touches. Every other fact of the platform reaches the plugin as an event of the bus, which the plugin listens to from its `start`. |
 | `beginFrame(core::Engine&, float)` | At the start of every frame that is not in the background, after asynchronous results arrive and before any update. |
 | `fixedUpdate(core::Engine&, float)` | Zero or more times per frame, once per fixed step. |
 | `update(core::Engine&, float)` | Once per frame, with the scaled frame time, before the scenes update. |
@@ -500,7 +500,7 @@ window.setRedraw('always')
 
 ### Events between frames
 
-Platform events arrive between frames through `Engine::handleEvent`. The mouse and the fingers first reach the app as the device that the app asked for, which may turn one event into several, and the scroll speed of the app scales every scroll. Input then converts positions to design coordinates. Lifecycle events update the app state and emit the engine signals `appStateChanged`, `resized`, `quitRequested` and `lowMemory`, with the matching events on the `EventBus`. Then every plugin and the top scene receive the event, even when a listener of the engine event failed. So a plugin that keeps data, such as the preferences, still saves it when the app goes to the background.
+Platform events arrive between frames through `Engine::handleEvent`. The mouse and the fingers first reach the app as the device that the app asked for, which may turn one event into several, and the scroll speed of the app scales every scroll. Input then converts positions to design coordinates. The other events of the platform update the state of the engine and publish one event of the bus each, such as `Engine::AppBackground`, whose listeners run in the order of their priorities: the plugins that act before the app, at `EventBus::kBeforeApp`, such as the audio that resumes and the UI that follows the focus, then the app, then the plugins that act after it, at `EventBus::kAfterApp`, such as the storage that saves what the listeners of the app changed. An event of a C++ type reaches every listener even when one of them fails, so a plugin that keeps data still saves it when the app goes to the background. Then the input of the player reaches every plugin and the top scene.
 
 ### Errors
 
@@ -508,7 +508,7 @@ An exception that app code throws during an update, a draw, the submission or an
 
 1. It keeps the first error as a `core::AppError` and logs its report as plain text.
 2. It hands the JSON report to the host and to the error handlers of native libraries.
-3. It emits `errorRaised` and queues the event `appErrorRaised`.
+3. It queues the event `appErrorRaised`.
 4. From then on it skips the fixed steps, the updates, scene events and the draw hooks of scenes and plugins, and draws the error screen instead.
 
 Varn's event loop, the bridge, `beginFrame` and `endFrame` keep running, so the hot reload plugin and the web page can restart the app.

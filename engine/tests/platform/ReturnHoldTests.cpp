@@ -58,7 +58,7 @@ TEST_F(ReturnHoldTest, IgnoresShortPressesAndKeysThatAWindowStoppedHearing) {
     }
 
     returnHold.handleEvent(key(Event::Type::KeyDown), 1.0F);
-    returnHold.handleEvent({.type = Event::Type::FocusLost}, 1.0F);
+    returnHold.cancel();
     EXPECT_FALSE(hold(ReturnHold::kSeconds * 2.0F));
 }
 

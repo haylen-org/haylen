@@ -67,6 +67,15 @@ void UiPlugin::start(core::Engine& engine) {
     engine.getTypes().add<GuiUnmounted>();
     owner = &engine;
     backend = std::make_unique<ui::Backend>(engine.getGraphics(), engine.getWindow(), engine.getSystem(), core::EmbeddedFiles::getDefaultFont(), core::EmbeddedFiles::getMonospaceFont());
+
+    // The UI follows the focus of the window and the on-screen keyboard before the listeners of the app hear of them.
+    core::EventBus& bus = engine.getEvents();
+    const core::EventBus::Options first{.priority = core::EventBus::kBeforeApp};
+    listeners.add(bus.on<core::Engine::WindowFocusGained>([this](const core::Engine::WindowFocusGained&, core::EventBus::Event&) { backend->setFocused(true); }, first));
+    listeners.add(bus.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { backend->setFocused(false); }, first));
+    listeners.add(bus.on<core::Engine::KeyboardShown>([this](const core::Engine::KeyboardShown& keyboard, core::EventBus::Event&) { backend->setKeyboardArea({keyboard.x, keyboard.y, keyboard.width, keyboard.height}); }, first));
+    listeners.add(bus.on<core::Engine::KeyboardHidden>([this](const core::Engine::KeyboardHidden&, core::EventBus::Event&) { backend->setKeyboardArea({}); }, first));
+
     safeAreaVisible = engine.getConfig().debug.showSafeArea;
     scaling = engine.getConfig().uiScaling;
     // clang-format off
@@ -105,6 +114,7 @@ void UiPlugin::start(core::Engine& engine) {
 }
 
 void UiPlugin::stop(core::Engine& engine) {
+    listeners.clear();
     if (context) {
         context->releaseControls(engine.getVirtualInput());
     }

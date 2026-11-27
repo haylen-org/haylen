@@ -12,11 +12,18 @@ EventBus::~EventBus() {
     clear();
 }
 
+// An event of a C++ type is a fact of the engine, a plugin or the app, which reaches every listener even when one of them fails. An event that a script declared runs its listeners as the script calls them, so a failure stops the emit and reaches the script.
 bool EventBus::State::deliver(const TypeDescriptor& type, const void* value, std::string_view channel) {
     Event event(type, channel, value);
     Listeners* found = type.getId() < listeners.size() ? listeners[type.getId()].get() : nullptr;
-    if (found != nullptr && !found->empty()) {
-        ++heard;
+    if (found == nullptr || found->empty()) {
+        return false;
+    }
+
+    ++heard;
+    if (type.getType() != nullptr) {
+        found->emitToAll(event);
+    } else {
         found->emit(event);
     }
 

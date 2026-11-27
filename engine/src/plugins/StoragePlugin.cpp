@@ -6,11 +6,11 @@
 
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/input/ActionMap.hpp"
-#include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
@@ -76,22 +76,31 @@ void StoragePlugin::start(core::Engine& engine) {
             core::Log::warning("{}", error.what());
         }
     }
+
+    // The plugin hears the app going to the background after the listeners of the app, so what they changed is saved with the rest before the engine makes the files durable, and it hears the app coming back after them too.
+    core::EventBus& events = engine.getEvents();
+    const core::EventBus::Options last{.priority = core::EventBus::kAfterApp};
+    listeners.add(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { keepAway(); }, last));
+    listeners.add(events.on<core::Engine::AppActive>([this](const core::Engine::AppActive&, core::EventBus::Event&) { comeBack(); }, last));
+    listeners.add(events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { comeBack(); }, last));
 }
 
-// The engine handles the suspension before its plugins, so the listeners of `appBackground` have run, and what they changed is saved with the rest.
-void StoragePlugin::event(core::Engine&, const platform::Event& event) {
-    if (!preferences || !available) {
+void StoragePlugin::keepAway() noexcept {
+    away = true;
+    saveQuietly(*preferences);
+    writeResumeState(*resumeState, true);
+    writeResumeState(*navigationState, true);
+}
+
+// An app that loses the focus in the foreground never went away, so only a return from the background removes the resume state.
+void StoragePlugin::comeBack() noexcept {
+    if (!away) {
         return;
     }
 
-    if (event.type == platform::Event::Type::Suspended) {
-        saveQuietly(*preferences);
-        writeResumeState(*resumeState, true);
-        writeResumeState(*navigationState, true);
-    } else if (event.type == platform::Event::Type::Resumed) {
-        writeResumeState(*resumeState, false);
-        writeResumeState(*navigationState, false);
-    }
+    away = false;
+    writeResumeState(*resumeState, false);
+    writeResumeState(*navigationState, false);
 }
 
 // The app goes on whether a resume state reached the disk or not, as it would without one.
@@ -109,6 +118,7 @@ void StoragePlugin::writeResumeState(storage::ResumeState& state, bool kept) noe
 
 // The preferences are saved even when a waiting operation failed, whose error reaches the engine afterwards. The state of the navigation outlives a restart, such as one after a change of the code, and a normal stop drops it.
 void StoragePlugin::stop(core::Engine& engine) {
+    listeners.clear();
     const std::exception_ptr failure = operations ? operations->drain() : nullptr;
     operations.reset();
 

@@ -178,6 +178,7 @@ TEST_F(InputLuaTest, DeliversEventsToScenesInDesignCoordinates) {
     engine.handleEvent({.type = haylen::platform::Event::Type::MouseScroll, .scroll = {1.0F, 0.0F}});
     engine.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchBegan, {5.0F, 5.0F}));
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
+    engine.handleEvent({.type = haylen::platform::Event::Type::MouseLeave});
     engine.handleEvent({.type = haylen::platform::Event::Type::MouseMove, .modifiers = {.control = true, .alt = true}, .position = {30.0F, 40.0F}, .delta = {3.0F, -4.0F}});
 
     EXPECT_EQ(lua("return events[1].type .. ' ' .. events[1].key .. ' ' .. tostring(events[1]['repeat'])"), "keyDown a false");
@@ -186,7 +187,7 @@ TEST_F(InputLuaTest, DeliversEventsToScenesInDesignCoordinates) {
     EXPECT_EQ(lua("return events[3].type .. ' ' .. events[3].button .. ' ' .. events[3].x .. ',' .. events[3].y"), "mouseDown left 20.0,40.0");
     EXPECT_EQ(lua("return events[4].scrollX .. ' ' .. tostring(events[4].precise)"), "1.0 false");
     EXPECT_EQ(lua("local t = events[5].touches[1] return t.id .. ' ' .. t.x .. ' ' .. tostring(t.changed)"), "7 10.0 true");
-    EXPECT_EQ(lua("return events[6].type .. ' ' .. tostring(events[6].modifiers)"), "focusLost nil");
+    EXPECT_EQ(lua("return events[6].type .. ' ' .. tostring(events[6].modifiers)"), "mouseLeave nil") << "A change of the focus reaches the bus, not the event hook of a scene.";
     EXPECT_EQ(lua("local e = events[7] return e.x .. ',' .. e.y .. ' ' .. e.dx .. ',' .. e.dy .. ' ' .. tostring(e.button) .. ' ' .. tostring(e.modifiers.control and e.modifiers.alt)"), "60.0,80.0 6.0,-8.0 nil true");
 }
 

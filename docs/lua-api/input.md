@@ -2095,7 +2095,7 @@ scene.push({
 
 ## Events
 
-A scene with an `event(self, e)` hook receives every platform event as a table, as soon as it arrives and before the frame that uses it. The field `type` names the event, and the other fields depend on the type. Positions and movements are in design coordinates. Key, character, mouse and touch events also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held when the event happened.
+A scene with an `event(self, e)` hook receives every input event of the player as a table, as soon as it arrives and before the frame that uses it. The changes of the window and the system, such as the app going to the background, reach the listeners of [`haylen.events`](events.md#engine-events) instead. The field `type` names the event, and the other fields depend on the type. Positions and movements are in design coordinates. Key, character, mouse and touch events also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held when the event happened.
 
 | Type | Fields |
 | --- | --- |
@@ -2107,10 +2107,7 @@ A scene with an `event(self, e)` hook receives every platform event as a table, 
 | `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger with `id`, `x`, `y` and `changed`, which is `true` for the fingers that this event is about. |
 | `'textEdited'` | The field `field` is the id of the text field, a field of the UI or the one of [`input.editText`](#inputedittextoptions). The field `text` is what its native field holds, `selectionStart` and `selectionEnd` are the selection in code points, and `compositionStart` and `compositionEnd` are the text that an input method still composes, present only while it composes. |
 | `'textAction'` | The field `field` is the id of the text field, and `action` is `'submit'`, `'next'`, `'cancel'` or `'dismissed'`. |
-| `'keyboardChanged'` | The field `frame` is the rectangle that the on-screen keyboard covers, empty while it is hidden. |
-| `'networkChanged'` | The field `online` tells whether the device has a network. |
-| `'lowMemory'` | The field `level` is `'warning'` or `'critical'`. |
-| `'mouseEnter'`, `'mouseLeave'`, `'resized'`, `'suspended'`, `'resumed'`, `'focusGained'`, `'focusLost'`, `'quitRequested'`, `'interruptionBegan'`, `'interruptionEnded'`, `'windowMoved'`, `'displaysChanged'`, `'audioServicesReset'` | No other fields. |
+| `'mouseEnter'`, `'mouseLeave'` | No other fields. |
 
 The name `repeat` is a word of Lua, so read it as `e['repeat']`.
 
@@ -2131,8 +2128,8 @@ scene.push({
                     print('Finger ' .. touch.id .. ' at ' .. touch.x .. ', ' .. touch.y .. '.')
                 end
             end
-        elseif e.type == 'focusLost' then
-            print('The window lost the focus.')
+        elseif e.type == 'mouseLeave' then
+            print('The mouse left the window.')
         end
     end,
 })

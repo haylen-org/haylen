@@ -24,6 +24,7 @@ class Plugin {
 
     virtual void start(core::Engine& engine);
     virtual void stop(core::Engine& engine);
+    // Hears the input of the player, keys, text, the mouse and touches, as the platform reports it. Every other fact, such as the app going to the background, reaches the plugin as an event of the event bus, which the plugin listens to from its `start`.
     virtual void event(core::Engine& engine, const platform::Event& event);
     virtual void beginFrame(core::Engine& engine, float deltaSeconds);
     virtual void fixedUpdate(core::Engine& engine, float stepSeconds);

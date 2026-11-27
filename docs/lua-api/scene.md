@@ -23,7 +23,7 @@ A scene is any Lua table. It may define hooks, which are functions that the engi
 | `paused` | When the game pause stops the scene, by its process mode. | `self` |
 | `unpaused` | When the game pause lets the scene run again, by its process mode. | `self` |
 | `reloaded` | In development, after a save reloaded Lua modules in place. Every scene of the stack hears it, from the bottom up, as [`haylen.hotReload`](hot-reload.md#the-reloaded-hook) describes. | `self` and a table with `modules` and `paths`, the names and the files of the reloaded modules. |
-| `event` | For every platform event, on the top scene only. Input events arrive only while its process mode runs and no change holds input back. No event arrives while the error screen shows. | `self` and the event table that [platform events](#platform-events) describes. |
+| `event` | For every input event of the player, on the top scene only. Input events arrive only while its process mode runs and no change holds input back. No event arrives while the error screen shows. | `self` and the event table that [input events](#input-events) describes. |
 | `fixedUpdate` | On the top scene, once for each fixed step of the frame, which may be zero or several times. It runs only while its process mode runs and no scene covers it. | `self` and the length of a fixed step in seconds, which [`haylen.fixedStep()`](haylen.md#haylenfixedstep) returns. |
 | `update` | On the top scene, once per frame, while its process mode runs and no scene covers it. | `self` and the scaled time of the frame in seconds. |
 | `render` | On every visible scene, from the bottom up. | `self` |
@@ -796,11 +796,11 @@ timer.after(0.1, function() events.emit('checkpoint', 2) end)
 
 ## Events
 
-A scene hears two kinds of events: the platform events, through its hook `event`, and the scene events, which the scenes publish on the event bus.
+A scene hears two kinds of events: the input of the player, through its hook `event`, and the events of the event bus, such as the scene events and the changes of the window and the system.
 
-### Platform events
+### Input events
 
-The hook `event` of the top scene receives one table for every platform event, after the autoloads received it. Its field `type` names the event, and the other fields depend on the type. Positions and movements are in design units, the same space the app draws in. The events of keys, characters, the mouse buttons, mouse moves, scrolls and touches also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held during the event.
+The hook `event` of the top scene receives one table for every input event of the player, after the autoloads received it. Its field `type` names the event, and the other fields depend on the type. Positions and movements are in design units, the same space the app draws in. The events of keys, characters, the mouse buttons, mouse moves, scrolls and touches also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held during the event.
 
 | `type` | Other fields and meaning |
 | --- | --- |
@@ -811,20 +811,10 @@ The hook `event` of the top scene receives one table for every platform event, a
 | `'mouseScroll'` | The fields `scrollX` and `scrollY` are the scroll, with positive values for scrolling to the left and up. They are points of the screen when `precise` is `true`, as a trackpad reports them, and steps of a wheel otherwise. |
 | `'mouseEnter'`, `'mouseLeave'` | No other fields. |
 | `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger as a table with `id`, `x`, `y` and `changed`. The field `changed` is `true` for the fingers that caused the event. |
-| `'resized'` | No other fields. |
-| `'suspended'`, `'resumed'` | No other fields. The app went to the background or came back. |
-| `'focusGained'`, `'focusLost'` | No other fields. |
-| `'quitRequested'` | No other fields. The player asked to close the window, or to quit the app through its menu, Command+Q or the Dock on macOS. |
-| `'lowMemory'` | The field `level` is `'warning'` or `'critical'`. The platform is short of memory. |
 | `'textEdited'` | The field `field` is the id of the text field, `text` what its native field holds now, and `selectionStart` and `selectionEnd` the selection. The fields `compositionStart` and `compositionEnd` exist only while an input method composes. The UI applies the edits of its own fields, and the app applies those of [`input.editText`](input.md#inputedittextoptions). |
 | `'textAction'` | The field `field` is the id of the text field, and `action` is `'submit'`, `'next'`, `'cancel'` or `'dismissed'`. The UI applies the actions of its own fields. |
-| `'keyboardChanged'` | The field `frame` is the rectangle that the on-screen keyboard covers, empty while it is hidden. |
-| `'networkChanged'` | The field `online` tells whether the device has a network. |
-| `'interruptionBegan'`, `'interruptionEnded'` | No other fields. The system interrupted the app, such as for a phone call, or gave it back. |
-| `'windowMoved'`, `'displaysChanged'` | No other fields. The desktop window moved, or the displays of the device changed. The events `windowMoved`, `displayConnected`, `displayDisconnected` and `displayChanged` of [`haylen.events`](events.md#engine-events) report them with their details. |
-| `'audioServicesReset'` | No other fields. The audio services of iOS, tvOS or Mac Catalyst restarted, and the engine opened the audio device again. |
 
-The name `repeat` is a keyword of Lua, so read it as `event['repeat']`. The [key names](input.md#key-names) of `haylen.input` list every value of `key`. Gameplay reads input through the action map of [`haylen.input`](input.md), and these events suit text entry and pointer tracking best. Changes of the app, such as going to the background, also reach the listeners of [`haylen.events`](events.md#engine-events), which is the better place to react to them.
+The name `repeat` is a keyword of Lua, so read it as `event['repeat']`. The [key names](input.md#key-names) of `haylen.input` list every value of `key`. Gameplay reads input through the action map of [`haylen.input`](input.md), and these events suit text entry and pointer tracking best. Changes of the app, the window and the system, such as going to the background, a new size of the window or a warning of low memory, reach the listeners of [`haylen.events`](events.md#engine-events).
 
 ```lua
 local scene = require('haylen.scene')

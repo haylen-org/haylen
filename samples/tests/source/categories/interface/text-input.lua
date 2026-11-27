@@ -45,7 +45,7 @@ function TextInput:enter()
         content = {self:columns()},
     }
     self:listen('keyboardShown', function(frame)
-        self:record(string.format('Keyboard shown, top at %.0f', frame.y))
+        self:record(string.format('Keyboard shown, top at %.0f, %.0f x %.0f', frame.y, frame.width, frame.height))
     end)
     self:listen('keyboardHidden', function()
         self:record('Keyboard hidden')
@@ -109,8 +109,6 @@ end
 function TextInput:event(event)
     if event.type == 'textAction' then
         self:record('Text action "' .. event.action .. '"')
-    elseif event.type == 'keyboardChanged' then
-        self:record(string.format('Keyboard frame %.0f x %.0f', event.frame.width, event.frame.height))
     elseif self.plain and not ui.usingKeyboard() then
         if event.type == 'character' then
             self.typed = self.typed .. event.character

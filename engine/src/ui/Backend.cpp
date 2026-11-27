@@ -577,24 +577,23 @@ void Backend::handleEvent(const platform::Event& event, const graphics::Viewport
     case platform::Event::Type::TextAction:
         handleTextAction(event);
         break;
-    case platform::Event::Type::KeyboardChanged: {
-        const math::Vec2 min = toUi(viewport.toDesign(event.keyboardFrame.getMin()));
-        const math::Vec2 max = toUi(viewport.toDesign(event.keyboardFrame.getMax()));
-        textSession->setKeyboardFrame(math::Rect::fromMinMax(min, max));
-        break;
-    }
-    case platform::Event::Type::FocusGained:
-        io.AddFocusEvent(true);
-        break;
-    case platform::Event::Type::FocusLost:
-        // A window that loses the focus never hears the fingers leave the trackpad, so they count as gone.
-        io.AddFocusEvent(false);
-        scrollArbiter->addWheel({}, true, platform::Event::ScrollPhase::Ended);
-        break;
     default:
         handlePointer(event, viewport);
         break;
     }
+}
+
+// A window that loses the focus never hears the fingers leave the trackpad, so they count as gone.
+void Backend::setFocused(bool value) {
+    makeCurrent();
+    ImGui::GetIO().AddFocusEvent(value);
+    if (!value) {
+        scrollArbiter->addWheel({}, true, platform::Event::ScrollPhase::Ended);
+    }
+}
+
+void Backend::setKeyboardArea(const math::Rect& designArea) {
+    textSession->setKeyboardFrame(designArea.isEmpty() ? math::Rect{} : math::Rect::fromMinMax(toUi(designArea.getMin()), toUi(designArea.getMax())));
 }
 
 // The mouse that a finger drives for the app never reaches ImGui, which follows the finger itself, so a drag of the finger scrolls the area under it.

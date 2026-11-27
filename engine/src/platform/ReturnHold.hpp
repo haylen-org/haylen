@@ -25,6 +25,9 @@ class ReturnHold final {
     // Follows the keys and the fingers of an event, whose positions take the scale of pixels to the points of the screen.
     void handleEvent(const Event& event, float pointScale);
 
+    // Forgets the keys and the fingers that hold, for a window that lost the focus or went to the background and hears none of them end.
+    void cancel() noexcept;
+
     // Counts the seconds that passed while a hold lasts, with whether the back button of the platform or of a gamepad is held, and returns whether the hold just completed.
     [[nodiscard]] bool update(float seconds, bool backHeld);
 

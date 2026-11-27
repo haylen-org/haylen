@@ -73,6 +73,7 @@ class Scene {
     virtual void paused(Engine& engine);
     virtual void unpaused(Engine& engine);
 
+    // Hears the input of the player while the scene is on top, and the events of the bus carry every other fact.
     virtual void event(Engine& engine, const platform::Event& event);
     virtual void fixedUpdate(Engine& engine, float stepSeconds);
     virtual void update(Engine& engine, float deltaSeconds);

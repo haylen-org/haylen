@@ -14,9 +14,14 @@ NativeEvents.interval = 100
 NativeEvents.wait = 3
 NativeEvents.kept = 30
 
+-- The events of the engine that tell what the platform reported, with the sentence that each one shows.
 NativeEvents.platformEvents = {
-    focusGained = true, focusLost = true, suspended = true, resumed = true, lowMemory = true, quitRequested = true,
-    networkChanged = true, interruptionBegan = true, interruptionEnded = true, keyboardChanged = true, resized = true,
+    {'windowFocusGained', 'The window has the focus.'}, {'windowFocusLost', 'The window lost the focus.'},
+    {'appBackground', 'The app went to the background.'}, {'appActive', 'The app is active.'}, {'appInactive', 'The app is inactive.'},
+    {'appLowMemory', 'The device is short of memory.'}, {'appQuitRequested', 'The person asked to quit.'},
+    {'networkOnline', 'The network is online.'}, {'networkOffline', 'The network is offline.'},
+    {'interruptionBegan', 'The system interrupted the app.'}, {'interruptionEnded', 'The interruption ended.'},
+    {'keyboardShown', 'The keyboard showed.'}, {'keyboardHidden', 'The keyboard went away.'}, {'windowResized', 'The window changed its size.'},
 }
 
 function NativeEvents:enter()
@@ -25,6 +30,9 @@ function NativeEvents:enter()
     self.ticks = {}
     self.emitted = 0
     -- Bridge listeners stay connected until they are disconnected, so the scene keeps them and disconnects them on exit.
+    for _, entry in ipairs(NativeEvents.platformEvents) do
+        self:listen(entry[1], function() self:logEvent(entry[1], entry[2]) end)
+    end
     self.connections = {
         platformSample.onTick(function(payload) self.ticks[#self.ticks + 1] = payload end),
         platformSample.onActivity(function(payload) self.results:set('activity', 'pass', 'Native code reports the activity of the app', string.format('%s sent "platform-sample.activity" with the state "%s".', tostring(payload.source), tostring(payload.state))) end),
@@ -118,14 +126,11 @@ function NativeEvents.waitFor(condition, seconds)
     return condition()
 end
 
--- The platform reports these events to the top scene as soon as they arrive, and the list shows the newest first.
-function NativeEvents:event(event)
-    if not NativeEvents.platformEvents[event.type] then
-        return
-    end
+-- The engine publishes these events as soon as the platform reports them, and the list shows the newest first.
+function NativeEvents:logEvent(name, sentence)
     self.logged = self.logged + 1
-    local detail = event.type == 'networkChanged' and (event.online and 'The network is online.' or 'The network is offline.') or 'At frame ' .. haylen.frameIndex() .. '.'
-    table.insert(self.system, 1, {id = 'event-' .. self.logged, text = 'Event "' .. event.type .. '"', caption = os.date('%H:%M:%S') .. '  ' .. detail})
+    local detail = sentence .. ' At frame ' .. haylen.frameIndex() .. '.'
+    table.insert(self.system, 1, {id = 'event-' .. self.logged, text = 'Event "' .. name .. '"', caption = os.date('%H:%M:%S') .. '  ' .. detail})
     self.system[NativeEvents.kept + 1] = nil
     self:set('systemEvents', {items = self.system})
     self:set('systemEmpty', {visible = false})

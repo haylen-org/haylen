@@ -251,10 +251,6 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
     std::vector<std::string> log;
-    const haylen::core::ScopedConnection states(engine.appStateChanged.connect([&](haylen::core::Engine::AppState state) { log.push_back("state " + std::to_string(static_cast<int>(state))); }));
-    const haylen::core::ScopedConnection resized(engine.resized.connect([&] { log.emplace_back("resized"); }));
-    const haylen::core::ScopedConnection quit(engine.quitRequested.connect([&] { log.emplace_back("quit"); }));
-
     const test::EventLog events(engine, log, {"appActive", "appInactive", "appBackground", "windowResized", "windowFocusLost", "windowFocusGained", "appQuitRequested"});
 
     engine.getInput().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A}, engine.getViewport());
@@ -265,7 +261,7 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
         engine.handleEvent({.type = type});
     }
 
-    EXPECT_EQ(log, (std::vector<std::string>{"windowFocusLost", "state 1", "appInactive", "windowFocusGained", "state 0", "appActive", "state 2", "appBackground", "windowFocusGained", "state 0", "appActive", "resized", R"(windowResized {"height":1080.0,"width":1920.0})", "quit", "appQuitRequested"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"windowFocusLost", "appInactive", "windowFocusGained", "appActive", "appBackground", "windowFocusGained", "appActive", R"(windowResized {"height":1080.0,"width":1920.0})", "appQuitRequested"}));
     EXPECT_FALSE(engine.getInput().isKeyDown(haylen::input::Key::A));
     EXPECT_FALSE(engine.getVirtualInput().isButtonDown("jump"));
     EXPECT_EQ(fixture.host().getPersistCount(), persisted + 1) << "Going to the background makes the files of the app durable.";
@@ -275,8 +271,8 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
 TEST_F(EngineTest, TreatsInterruptionsAsInactiveTime) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
-    std::vector<haylen::core::Engine::AppState> states;
-    const haylen::core::ScopedConnection connection(engine.appStateChanged.connect([&](haylen::core::Engine::AppState state) { states.push_back(state); }));
+    std::vector<std::string> states;
+    const test::EventLog events(engine, states, {"appActive", "appInactive", "appBackground", "interruptionBegan", "interruptionEnded"});
 
     // A phone call keeps the app inactive even when its window gets the focus back, and going away and back keeps the interruption until it ends.
     for (const haylen::platform::Event::Type type : {haylen::platform::Event::Type::InterruptionBegan, haylen::platform::Event::Type::FocusLost, haylen::platform::Event::Type::FocusGained, haylen::platform::Event::Type::Suspended, haylen::platform::Event::Type::Resumed}) {
@@ -286,7 +282,7 @@ TEST_F(EngineTest, TreatsInterruptionsAsInactiveTime) {
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Inactive);
     engine.handleEvent({.type = haylen::platform::Event::Type::InterruptionEnded});
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
-    EXPECT_EQ(states, (std::vector{haylen::core::Engine::AppState::Inactive, haylen::core::Engine::AppState::Background, haylen::core::Engine::AppState::Inactive, haylen::core::Engine::AppState::Active}));
+    EXPECT_EQ(states, (std::vector<std::string>{"appInactive", "interruptionBegan", "appBackground", "appInactive", "appActive", "interruptionEnded"}));
 
     // An interruption that ends while the window has no focus leaves the app inactive until the focus returns.
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
@@ -490,7 +486,6 @@ TEST_F(EngineTest, PausesTheGame) {
     std::vector<std::string> log;
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
-    const haylen::core::ScopedConnection paused(engine.pausedChanged.connect([&](bool value) { log.push_back(value ? "paused" : "resumed"); }));
     engine.getEvents().on<haylen::core::Engine::Paused>([&](const haylen::core::Engine::Paused&, haylen::core::EventBus::Event&) { log.emplace_back("event paused"); });
     engine.getEvents().on<haylen::core::Engine::Unpaused>([&](const haylen::core::Engine::Unpaused&, haylen::core::EventBus::Event&) { log.emplace_back("event unpaused"); });
     auto game = std::make_shared<test::RecordingScene>("game", log);
@@ -509,7 +504,7 @@ TEST_F(EngineTest, PausesTheGame) {
     engine.setPaused(false);
     fixture.frames(1);
     EXPECT_EQ(game->updates, 2);
-    EXPECT_EQ(log, (std::vector<std::string>{"game:load", "game:enter", "game:enterTransitionFinished", "game:paused", "paused", "event paused", "game:unpaused", "resumed", "event unpaused"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"game:load", "game:enter", "game:enterTransitionFinished", "game:paused", "event paused", "game:unpaused", "event unpaused"}));
 }
 
 TEST_F(EngineTest, ReportsLowMemoryToTheApp) {
@@ -520,11 +515,11 @@ TEST_F(EngineTest, ReportsLowMemoryToTheApp) {
     EXPECT_EQ(assets.getCachedCount(), 1U);
 
     std::vector<haylen::platform::Event::MemoryLevel> warnings;
-    const haylen::core::ScopedConnection lowMemory(fixture.engine().lowMemory.connect([&](haylen::platform::Event::MemoryLevel level) { warnings.push_back(level); }));
+    const haylen::core::ScopedConnection lowMemory(fixture.engine().getEvents().on<haylen::core::Engine::AppLowMemory>([&](const haylen::core::Engine::AppLowMemory& memory, haylen::core::EventBus::Event&) { warnings.push_back(memory.level); }));
     // clang-format off
     fixture.runLua(R"(
         levels = {}
-        require('haylen.scene').push({event = function(_, event) if event.type == 'lowMemory' then levels[#levels + 1] = 'scene ' .. event.level end end})
+        require('haylen.scene').push({event = function(_, event) levels[#levels + 1] = 'scene ' .. event.type end})
         require('haylen.events').on('appLowMemory', function(data) levels[#levels + 1] = 'app ' .. data.level end)
     )");
     // clang-format on
@@ -533,7 +528,7 @@ TEST_F(EngineTest, ReportsLowMemoryToTheApp) {
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::LowMemory, .memoryLevel = haylen::platform::Event::MemoryLevel::Warning});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::LowMemory, .memoryLevel = haylen::platform::Event::MemoryLevel::Critical});
     EXPECT_EQ(warnings, (std::vector<haylen::platform::Event::MemoryLevel>{haylen::platform::Event::MemoryLevel::Warning, haylen::platform::Event::MemoryLevel::Critical}));
-    EXPECT_EQ(fixture.lua("return table.concat(levels, ', ')"), "app warning, scene warning, app critical, scene critical");
+    EXPECT_EQ(fixture.lua("return table.concat(levels, ', ')"), "app warning, app critical") << "A fact of the system reaches the scenes on the bus, and their event hook hears only input.";
     EXPECT_EQ(assets.releaseUnused(), 0U) << "The warning already pruned the entries of released assets.";
 }
 
@@ -580,7 +575,7 @@ TEST_F(EngineTest, ReportsErrorsAndKeepsRendering) {
     // clang-format on
 
     std::string reported;
-    const haylen::core::ScopedConnection connection(fixture.engine().errorRaised.connect([&](const haylen::core::AppError& error) { reported = error.what(); }));
+    const haylen::core::ScopedConnection connection(fixture.engine().getEvents().on<haylen::core::Engine::AppErrorRaised>([&](const haylen::core::Engine::AppErrorRaised& raised, haylen::core::EventBus::Event&) { reported = raised.error.what(); }));
     fixture.frames(1);
     fixture.engine().reportError("first failure");
     fixture.engine().reportError("second failure");

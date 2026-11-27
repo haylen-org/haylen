@@ -794,7 +794,6 @@ void Engine::dispatchEvent(const platform::Event& event) {
             // The frame on screen no longer fits the window, so a covered app draws it once more. A window without area keeps the size that the app knows, which hears the next size with an area.
             current.coveredFrameDrawn = false;
             if (hasWindowArea()) {
-                resized.emit();
                 const math::Vec2 size = current.host.getFramebufferSize();
                 current.events.emit(WindowResized{.width = size.x, .height = size.y});
             }
@@ -824,10 +823,15 @@ void Engine::dispatchEvent(const platform::Event& event) {
             // An interruption of the system, such as a phone call or another app taking the audio focus, makes a foreground app inactive until it ends.
             current.interrupted = true;
             refreshForegroundState();
+            current.events.emit(InterruptionBegan{});
             break;
         case platform::Event::Type::InterruptionEnded:
             current.interrupted = false;
             refreshForegroundState();
+            current.events.emit(InterruptionEnded{});
+            break;
+        case platform::Event::Type::AudioServicesReset:
+            current.events.emit(AudioServicesReset{});
             break;
         case platform::Event::Type::KeyboardChanged:
             publishKeyboard(event.keyboardFrame);
@@ -865,13 +869,11 @@ void Engine::dispatchEvent(const platform::Event& event) {
             break;
         }
         case platform::Event::Type::QuitRequested:
-            quitRequested.emit();
             current.events.emit(AppQuitRequested{});
             break;
         case platform::Event::Type::LowMemory:
             // The GPU device gives back what it holds for later once the assets and the listeners of the app released what they could.
             current.assets->releaseUnused();
-            lowMemory.emit(event.memoryLevel);
             current.events.emit(AppLowMemory{.level = event.memoryLevel});
             current.graphics->trim();
             break;
@@ -882,7 +884,11 @@ void Engine::dispatchEvent(const platform::Event& event) {
         reportError(exception);
     }
 
-    // The plugins hear the event also when a listener of the engine event failed, so a plugin that keeps data, such as the preferences, still saves it when the app goes to the background.
+    // The plugins and the top scene hear the input of the player, also when a listener of an engine event failed, and every other fact reaches them as an event of the bus.
+    if (!event.isInput()) {
+        return;
+    }
+
     try {
         for (std::size_t index = 0, plugins = current.startedPlugins.size(); index < plugins; ++index) {
             current.startedPlugins[index]->event(*this, event);
@@ -945,8 +951,6 @@ void Engine::setAppState(AppState value) {
     }
 
     applyStateMute();
-
-    appStateChanged.emit(value);
 
     switch (value) {
     case AppState::Active:
@@ -1069,7 +1073,6 @@ void Engine::setPaused(bool value) {
 
     current.clock.setPaused(value);
     current.scenes->notifyPauseChange(value);
-    pausedChanged.emit(value);
     if (value) {
         current.events.emit(Paused{});
         return;
@@ -1393,7 +1396,6 @@ void Engine::showError(const core::AppError& error, bool resumable) {
     const Json report = getErrorRecord();
     current.host.reportError(report);
     platform::NativeApi::reportError(report);
-    errorRaised.emit(current.errorScreen->getError());
     current.events.post(AppErrorRaised{.error = current.errorScreen->getError(), .phase = current.errorPhase});
 }
 
@@ -1698,6 +1700,9 @@ void Engine::registerEvents(TypeRegistry& types) {
     types.add<GamepadDisconnected>();
     types.add<NetworkOnline>();
     types.add<NetworkOffline>();
+    types.add<InterruptionBegan>();
+    types.add<InterruptionEnded>();
+    types.add<AudioServicesReset>();
     SceneManager::registerEvents(types);
     platform::Displays::registerEvents(types);
     platform::Outputs::registerEvents(types);

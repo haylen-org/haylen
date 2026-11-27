@@ -429,9 +429,9 @@ scene.push({
 
 The arrow keys and the stick steer the same ball where no gamepad has sensors, which is how the desktop player tries a tilt game. The [reference](../lua-api/input.md#gamepad-motion) lists the axes and units of every reading and what each platform reads.
 
-### Platform events
+### Input events
 
-A scene with an `event(self, e)` hook receives every platform event as a table as soon as it arrives, such as `keyDown`, `mouseDown`, `touchBegan`, `focusLost` or `suspended`. A screen that remaps keys uses it to take the next key the player presses, whatever the action map says. To react when the app leaves the foreground, listen to the lifecycle events instead, such as `appBackground`, as the [lifecycle guide](../core/lifecycle.md#app-states) explains. The reference lists [every event](../lua-api/input.md#events) with its fields.
+A scene with an `event(self, e)` hook receives every input event of the player as a table as soon as it arrives, such as `keyDown`, `mouseDown`, `touchBegan` or `textEdited`. A screen that remaps keys uses it to take the next key the player presses, whatever the action map says. To react when the app leaves the foreground, listen to the lifecycle events instead, such as `appBackground`, as the [lifecycle guide](../core/lifecycle.md#app-states) explains. The reference lists [every event](../lua-api/input.md#events) with its fields.
 
 ```lua
 local input = require('haylen.input')

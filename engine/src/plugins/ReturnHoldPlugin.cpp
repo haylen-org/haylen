@@ -6,6 +6,7 @@
 #include "haylen/2d/graphics/Renderer.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Color.hpp"
@@ -15,6 +16,16 @@
 #include "platform/Host.hpp"
 
 namespace haylen::plugins {
+
+void ReturnHoldPlugin::start(core::Engine& engine) {
+    core::EventBus& events = engine.getEvents();
+    listeners.add(events.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { hold.cancel(); }));
+    listeners.add(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { hold.cancel(); }));
+}
+
+void ReturnHoldPlugin::stop(core::Engine&) {
+    listeners.clear();
+}
 
 void ReturnHoldPlugin::event(core::Engine& engine, const platform::Event& event) {
     if (engine.isLaunched()) {

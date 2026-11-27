@@ -499,7 +499,7 @@ The system can take the audio away, for a phone call, an alarm, Siri or another 
 
 An interruption that ends while the app is not active waits until the app is active again, because iOS gives the audio back only to an active app. When the system still refuses the audio at that moment, the interruption ends all the same. The app then goes on [without an audio output](#without-an-audio-output) until the system gives the audio back.
 
-When the output moves to another device, such as headphones that are unplugged, the engine publishes `audioRouteChanged`. A music player pauses its track there. When iOS, tvOS or Mac Catalyst reset their media services, every audio output of the app falls silent. The runtime reports this as the platform event `audioServicesReset`, and the engine opens the audio device again, as `audio.restartOutput()` does.
+When the output moves to another device, such as headphones that are unplugged, the engine publishes `audioRouteChanged`. A music player pauses its track there. When iOS, tvOS or Mac Catalyst reset their media services, every audio output of the app falls silent. The engine publishes this as the event `audioServicesReset` and opens the audio device again, as `audio.restartOutput()` does.
 
 ```lua
 local audio = require('haylen.audio')
@@ -523,9 +523,9 @@ end)
 Interruptions reach the engine in two ways, and both take the same path:
 
 - The miniaudio device reports the interruptions and route changes of the iOS audio session, and the route changes of AAudio.
-- The platform reports what the device cannot see as the platform events `interruptionBegan` and `interruptionEnded`. These also make the app inactive while they last.
+- The platform reports what the device cannot see, which the engine publishes as the events `interruptionBegan` and `interruptionEnded`. These also make the app inactive while they last.
 
-On Android the activity turns the audio focus into those platform events. A loss of focus, lasting or short, begins an interruption. A gain of focus ends it, including the focus that the activity asks for again when it comes back to the foreground. A short loss that lets the app duck does not interrupt the audio, since the system lowers its volume instead. When the device and the platform report the same interruption, the engine pauses and resumes once and publishes each event once. C++ hosts report device events of their own with `Mixer::reportDeviceEvent`, from any thread.
+On Android the activity turns the audio focus into those events. A loss of focus, lasting or short, begins an interruption. A gain of focus ends it, including the focus that the activity asks for again when it comes back to the foreground. A short loss that lets the app duck does not interrupt the audio, since the system lowers its volume instead. When the device and the platform report the same interruption, the engine pauses and resumes once and publishes each event once. C++ hosts report device events of their own with `Mixer::reportDeviceEvent`, from any thread.
 
 ### The background
 

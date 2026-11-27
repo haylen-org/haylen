@@ -53,6 +53,16 @@ class EventBusTest : public ::testing::Test {
         // clang-format on
     }
 
+    // Records its name and fails, as a listener of any event.
+    [[nodiscard]] static auto failing(std::vector<std::string>& calls, std::string name) {
+        // clang-format off
+        return [&calls, name](auto&&...) {
+            calls.push_back(name);
+            throw std::runtime_error(name + " failed");
+        };
+        // clang-format on
+    }
+
     void SetUp() override {
         registry.add<Damage>();
         registry.add<Loaded>();
@@ -168,6 +178,30 @@ TEST_F(EventBusTest, OwnersClearAndStatistics) {
     bus.readTopics(topics);
     ASSERT_EQ(topics.size(), 1U);
     EXPECT_EQ(topics[0].name, "testDamage");
+}
+
+// An event of a C++ type is a fact that every listener hears, so a listener that fails keeps no other from hearing it, and the first failure reaches the emitter at the end. An event without a C++ type, which a script runs as it calls it, stops at a failure.
+TEST_F(EventBusTest, EventsOfCppTypesReachEveryListenerPastAFailure) {
+    std::vector<std::string> calls;
+    bus.on<Damage>(failing(calls, "first"), {.priority = 2});
+    bus.on<Damage>(failing(calls, "second"), {.priority = 1});
+    bus.on<Damage>([&](const Damage&, EventBus::Event&) { calls.emplace_back("third"); });
+
+    try {
+        bus.emit(Damage{});
+        FAIL() << "The failure of a listener reaches the emitter.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_STREQ(error.what(), "first failed");
+    }
+
+    EXPECT_EQ(calls, (std::vector<std::string>{"first", "second", "third"}));
+
+    const TypeDescriptor& declared = registry.add(TypeDescriptor::Definition{.name = "TestScripted", .category = TypeDescriptor::Category::Event});
+    calls.clear();
+    bus.on(declared, failing(calls, "failing"), {.priority = 1});
+    bus.on(declared, [&](EventBus::Event&) { calls.emplace_back("skipped"); });
+    EXPECT_THROW((void)bus.emit(declared, nullptr), std::runtime_error);
+    EXPECT_EQ(calls, (std::vector<std::string>{"failing"}));
 }
 
 TEST_F(EventBusTest, RefusesTypesThatAreNotRegisteredEvents) {

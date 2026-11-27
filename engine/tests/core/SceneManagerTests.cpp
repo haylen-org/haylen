@@ -1124,9 +1124,8 @@ TEST_F(SceneManagerTest, ProcessModesInheritDownTheStack) {
     const int before = settings->updates;
     fixture.frames(1);
     engine.handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::A});
-    engine.handleEvent({.type = platform::Event::Type::Resized});
     EXPECT_EQ(settings->updates, before);
-    EXPECT_EQ(log.back(), "settings:event");
+    EXPECT_EQ(std::ranges::count(log, "settings:event"), 0);
     log.clear();
     engine.setPaused(true);
     fixture.frames(1);

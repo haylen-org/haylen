@@ -21,7 +21,7 @@
 
 namespace haylen::core {
 
-// Publishes the events of the engine, its plugins and the app. Every event is a value of a C++ type that the type registry holds as an event, such as `Engine::WindowResized`, and C++ listens by that type and reads the value as it is. Scripts listen by the event name of the type, such as `windowResized`, and read the registered fields of the value. Listeners run by descending priority, can listen to one channel or to all of them, can filter events and can consume an event so later listeners skip it. Events are delivered at once on the frame thread, or queued from any thread and delivered at the end of the frame. Emitting an event allocates nothing.
+// Publishes the events of the engine, its plugins and the app. Every event is a value of a C++ type that the type registry holds as an event, such as `Engine::WindowResized`, and C++ listens by that type and reads the value as it is. Scripts listen by the event name of the type, such as `windowResized`, and read the registered fields of the value. Listeners run by descending priority, can listen to one channel or to all of them, can filter events and can consume an event so later listeners skip it. Events are delivered at once on the frame thread, or queued from any thread and delivered at the end of the frame. An event of a C++ type reaches every listener even when one of them throws, and the first failure reaches the code that emitted it once the last listener ran. Emitting an event allocates nothing.
 class EventBus final {
   public:
     class Event final {

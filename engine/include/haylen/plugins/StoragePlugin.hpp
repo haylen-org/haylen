@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/plugins/Plugin.hpp"
@@ -22,7 +23,6 @@ class StoragePlugin final : public Plugin {
     }
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
-    void event(core::Engine& engine, const platform::Event& event) override;
 
     [[nodiscard]] storage::SaveSlots& getSaveSlots();
     [[nodiscard]] storage::Preferences& getPreferences();
@@ -47,6 +47,10 @@ class StoragePlugin final : public Plugin {
     // Writes a resume state while the app is away, or removes it, where a failure is logged and the app goes on.
     static void writeResumeState(storage::ResumeState& state, bool kept) noexcept;
 
+    // Saves what the app changed and keeps its resume states when it goes to the background, and removes them when it comes back.
+    void keepAway() noexcept;
+    void comeBack() noexcept;
+
     // Tells whether a stored value is absent or of the JSON type, where any number counts as a float.
     [[nodiscard]] static bool hasStoredType(const core::Json& value, core::Json::value_t type) noexcept;
 
@@ -58,9 +62,11 @@ class StoragePlugin final : public Plugin {
 
     // The operations on the I/O pool, from the start of the plugin to its stop.
     std::unique_ptr<core::SerialQueue> operations;
+    core::ConnectionScope listeners;
 
     // Whether the storage of the app takes files, which the storage of a screen that belongs to no app and of a page that another tab holds refuse, so the plugin neither loads nor saves.
     bool available = false;
+    bool away = false;
     std::unique_ptr<storage::SaveSlots> saveSlots;
     std::unique_ptr<storage::Preferences> preferences;
     std::unique_ptr<storage::ResumeState> resumeState;

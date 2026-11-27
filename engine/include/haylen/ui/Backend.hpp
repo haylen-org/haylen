@@ -80,6 +80,12 @@ class Backend final {
 
     void handleEvent(const platform::Event& event, const graphics::Viewport& viewport);
 
+    // Follows the focus of the window, which the engine publishes as `windowFocusGained` and `windowFocusLost`.
+    void setFocused(bool value);
+
+    // Follows the area of the on-screen keyboard in design units, empty while it is hidden, which the engine publishes as `keyboardShown` and `keyboardHidden`.
+    void setKeyboardArea(const math::Rect& designArea);
+
     // Starts a frame over the visible area of the viewport. A frame the app left open, which happens when a script fails halfway, is closed first.
     void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation);
 

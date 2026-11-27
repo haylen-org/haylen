@@ -1,5 +1,6 @@
 #pragma once
 
+#include "haylen/core/ConnectionScope.hpp"
 #include "haylen/plugins/Plugin.hpp"
 #include "platform/ReturnHold.hpp"
 
@@ -17,6 +18,8 @@ class ReturnHoldPlugin final : public Plugin {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "returnHold";
     }
+    void start(core::Engine& engine) override;
+    void stop(core::Engine& engine) override;
     void event(core::Engine& engine, const platform::Event& event) override;
     void beginFrame(core::Engine& engine, float deltaSeconds) override;
     void renderOverlay(core::Engine& engine) override;
@@ -32,6 +35,7 @@ class ReturnHoldPlugin final : public Plugin {
 
     platform::Host& host;
     platform::ReturnHold hold;
+    core::ConnectionScope listeners;
 };
 
 } // namespace haylen::plugins

@@ -8,14 +8,14 @@
 namespace haylen::platform {
 
 // The keys and fingers that a window stops hearing while it is away never end, so they stop counting.
+void ReturnHold::cancel() noexcept {
+    escapeHeld = false;
+    pauseHeld = false;
+    fingers.clear();
+}
+
 void ReturnHold::handleEvent(const Event& event, float pointScale) {
     switch (event.type) {
-    case Event::Type::FocusLost:
-    case Event::Type::Suspended:
-        escapeHeld = false;
-        pauseHeld = false;
-        fingers.clear();
-        return;
     case Event::Type::KeyDown:
     case Event::Type::KeyUp:
         if (event.key == input::Key::Escape) {

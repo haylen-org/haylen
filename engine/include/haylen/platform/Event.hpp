@@ -120,7 +120,7 @@ struct Event {
         return found != kMemoryLevelNames.end() ? std::optional(found->second) : std::nullopt;
     }
 
-    // Returns whether the event is player input: keys, text, mouse buttons, movement and scrolling, touches and the edits of native text fields.
+    // Returns whether the event is player input: keys, text, mouse buttons, movement and scrolling, the pointer entering or leaving the window, touches and the edits of native text fields. Every other event is a fact of the window or the system, which the engine publishes on its event bus.
     [[nodiscard]] bool isInput() const noexcept {
         switch (type) {
         case Type::KeyDown:
@@ -130,6 +130,8 @@ struct Event {
         case Type::MouseUp:
         case Type::MouseMove:
         case Type::MouseScroll:
+        case Type::MouseEnter:
+        case Type::MouseLeave:
         case Type::TouchBegan:
         case Type::TouchMoved:
         case Type::TouchEnded:

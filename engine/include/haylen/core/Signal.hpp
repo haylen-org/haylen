@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <iterator>
 #include <memory>
@@ -71,32 +72,15 @@ template <typename... Args> class Signal final {
     }
 
     void emit(Args... args) {
-        State& current = *state;
-        ++current.emissions;
+        deliver(nullptr, args...);
+    }
 
-        if (current.blocked) {
-            return;
-        }
-
-        // The list is walked by index up to its size when the emit started, and it only shrinks once the outermost emit ends.
-        const EmitGuard guard(state);
-        const std::size_t count = current.entries.size();
-        for (std::size_t index = 0; index < count; ++index) {
-            Entry* entry = current.entries[index].get();
-            if (!entry->connected || entry->blocked) {
-                continue;
-            }
-
-            if (entry->owner.isEnded()) {
-                entry->disconnect();
-                continue;
-            }
-
-            if (entry->once) {
-                entry->disconnect();
-            }
-
-            entry->slot(args...);
+    // Calls every slot even when one of them throws an exception of the standard library, and rethrows the first one once the last slot ran, so a slot that fails never keeps the others from hearing a fact.
+    void emitToAll(Args... args) {
+        std::exception_ptr failure;
+        deliver(&failure, args...);
+        if (failure) {
+            std::rethrow_exception(failure);
         }
     }
 
@@ -145,6 +129,48 @@ template <typename... Args> class Signal final {
 
   private:
     struct State;
+
+    // Walks the slots, and keeps the first failure in `failure` instead of stopping, when it is given.
+    void deliver(std::exception_ptr* failure, Args... args) {
+        State& current = *state;
+        ++current.emissions;
+
+        if (current.blocked) {
+            return;
+        }
+
+        // The list is walked by index up to its size when the emit started, and it only shrinks once the outermost emit ends.
+        const EmitGuard guard(state);
+        const std::size_t count = current.entries.size();
+        for (std::size_t index = 0; index < count; ++index) {
+            Entry* entry = current.entries[index].get();
+            if (!entry->connected || entry->blocked) {
+                continue;
+            }
+
+            if (entry->owner.isEnded()) {
+                entry->disconnect();
+                continue;
+            }
+
+            if (entry->once) {
+                entry->disconnect();
+            }
+
+            if (failure == nullptr) {
+                entry->slot(args...);
+                continue;
+            }
+
+            try {
+                entry->slot(args...);
+            } catch (const std::exception&) {
+                if (!*failure) {
+                    *failure = std::current_exception();
+                }
+            }
+        }
+    }
 
     struct Entry final : Connection::Link {
         Slot slot;

@@ -9,7 +9,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JsonValidator.hpp"
-#include "haylen/platform/Event.hpp"
 
 namespace haylen::plugins {
 
@@ -44,16 +43,17 @@ void AudioPlugin::start(core::Engine& engine) {
     audio::Mixer& output = engine.getAudio();
     mixer = &output;
     output.setProcessPaused(engine.isPaused());
-    pauseConnection = core::ScopedConnection(engine.pausedChanged.connect([&output](bool paused) { output.setProcessPaused(paused); }));
     deviceConnection = core::ScopedConnection(output.deviceEventReceived.connect([this, &engine](audio::Mixer::DeviceEvent deviceEvent) { handleDeviceEvent(engine, deviceEvent); }));
-    // Because iOS does not always report the end of an interruption, the audio comes back whenever the app becomes active again, as Apple recommends, and an output that the system refused tries to open again then.
-    // clang-format off
-    appStateConnection = core::ScopedConnection(engine.appStateChanged.connect([this, &engine](core::Engine::AppState value) {
-        if (value == core::Engine::AppState::Active) {
-            endInterruption(engine);
-        }
-    }));
-    // clang-format on
+
+    // The mixer follows the facts of the platform before the listeners of the app hear them, so what they read of the audio is already true. Because iOS does not always report the end of an interruption, the audio comes back whenever the app becomes active again, as Apple recommends, and an output that the system refused tries to open again then. A reset of the audio services of the system, such as the media services of iOS, leaves the device silent, so the output opens again.
+    core::EventBus& events = engine.getEvents();
+    const core::EventBus::Options first{.priority = core::EventBus::kBeforeApp};
+    listeners.add(events.on<core::Engine::Paused>([&output](const core::Engine::Paused&, core::EventBus::Event&) { output.setProcessPaused(true); }, first));
+    listeners.add(events.on<core::Engine::Unpaused>([&output](const core::Engine::Unpaused&, core::EventBus::Event&) { output.setProcessPaused(false); }, first));
+    listeners.add(events.on<core::Engine::AppActive>([this, &engine](const core::Engine::AppActive&, core::EventBus::Event&) { endInterruption(engine); }, first));
+    listeners.add(events.on<core::Engine::InterruptionBegan>([this, &engine](const core::Engine::InterruptionBegan&, core::EventBus::Event&) { handleDeviceEvent(engine, audio::Mixer::DeviceEvent::InterruptionBegan); }, first));
+    listeners.add(events.on<core::Engine::InterruptionEnded>([this, &engine](const core::Engine::InterruptionEnded&, core::EventBus::Event&) { handleDeviceEvent(engine, audio::Mixer::DeviceEvent::InterruptionEnded); }, first));
+    listeners.add(events.on<core::Engine::AudioServicesReset>([&output](const core::Engine::AudioServicesReset&, core::EventBus::Event&) { output.restartOutput(); }, first));
 }
 
 // Browsers keep the output locked until the user interacts with the page, so an app can show a sound hint until it plays.
@@ -65,9 +65,8 @@ void AudioPlugin::update(core::Engine& engine, float) {
 }
 
 void AudioPlugin::stop(core::Engine& engine) {
-    pauseConnection.disconnect();
+    listeners.clear();
     deviceConnection.disconnect();
-    appStateConnection.disconnect();
     mixer = nullptr;
 
     // A camera that Lua holds goes away with the Lua state.
@@ -76,17 +75,6 @@ void AudioPlugin::stop(core::Engine& engine) {
 
 bool AudioPlugin::isAnimating() const {
     return mixer != nullptr && mixer->getOutputState() != outputState;
-}
-
-// Platforms report interruptions that the audio device cannot see, such as the audio focus of Android, and they take the same path as the notifications of the device. A reset of the audio services of the system, such as the media services of iOS, leaves the device silent, so the output opens again.
-void AudioPlugin::event(core::Engine& engine, const platform::Event& event) {
-    if (event.type == platform::Event::Type::InterruptionBegan) {
-        handleDeviceEvent(engine, audio::Mixer::DeviceEvent::InterruptionBegan);
-    } else if (event.type == platform::Event::Type::InterruptionEnded) {
-        handleDeviceEvent(engine, audio::Mixer::DeviceEvent::InterruptionEnded);
-    } else if (event.type == platform::Event::Type::AudioServicesReset) {
-        engine.getAudio().restartOutput();
-    }
 }
 
 void AudioPlugin::handleDeviceEvent(core::Engine& engine, audio::Mixer::DeviceEvent deviceEvent) {

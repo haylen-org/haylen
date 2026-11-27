@@ -1,14 +1,23 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <memory>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/Plugin.hpp"
+#include "haylen/plugins/StoragePlugin.hpp"
+#include "haylen/storage/Preferences.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLog.hpp"
@@ -18,6 +27,25 @@ namespace haylen::core {
 // The engine publishes every fact as a registered event type, which C++ hears by its type without converting anything.
 class EngineEventsTest : public ::testing::Test {
   protected:
+    // Writes the type of every platform event that its hook hears.
+    class Recorder final : public plugins::Plugin {
+      public:
+        explicit Recorder(std::vector<std::string>& entries) : log(entries) {}
+
+        [[nodiscard]] std::string_view getName() const noexcept override {
+            return "recorder";
+        }
+        void event(Engine&, const platform::Event& event) override {
+            ++events;
+            log.emplace_back(std::ranges::find(platform::Event::kTypeNames, event.type, &std::pair<std::string_view, platform::Event::Type>::second)->first);
+        }
+
+        int events = 0;
+
+      private:
+        std::vector<std::string>& log;
+    };
+
     void sendKeyboard(const math::Rect& frame) {
         fixture.engine().handleEvent({.type = platform::Event::Type::KeyboardChanged, .keyboardFrame = frame});
     }
@@ -49,6 +77,39 @@ TEST_F(EngineEventsTest, ListenersReadTheValuesOfTheEvent) {
     sendKeyboard({0.0F, 600.0F, 1920.0F, 480.0F});
     sendKeyboard({});
     EXPECT_EQ(log, (std::vector<std::string>{R"(keyboardShown {"height":240.0,"width":960.0,"x":0.0,"y":300.0})", "keyboardHidden"}));
+}
+
+// The storage saves when the app goes to the background after the listeners of the app ran, so what they changed is saved with the rest, even when one of them failed.
+TEST_F(EngineEventsTest, StorageSavesAfterTheListenersOfTheApp) {
+    storage::Preferences& preferences = fixture.engine().getPlugin<plugins::StoragePlugin>().getPreferences();
+    // clang-format off
+    const ScopedConnection saving(fixture.engine().getEvents().on<Engine::AppBackground>([&preferences](const Engine::AppBackground&, EventBus::Event&) {
+        preferences.set("lastScreen", "shop");
+        throw std::runtime_error("The listener of the app failed.");
+    }));
+    // clang-format on
+
+    fixture.frames(1);
+    fixture.engine().handleEvent({.type = platform::Event::Type::Suspended});
+    EXPECT_FALSE(preferences.isDirty());
+    EXPECT_EQ(preferences.get("lastScreen"), "shop");
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_STREQ(fixture.engine().getError()->what(), "The listener of the app failed.");
+}
+
+// The plugins and the scenes hear the input of the player through their event hook, and every other fact through the bus.
+TEST_F(EngineEventsTest, PluginsHearOnlyTheInputOfThePlayer) {
+    std::vector<std::string> heard;
+    const ScopedConnection hidden(fixture.engine().getEvents().on<Engine::WindowFocusLost>([&heard](const Engine::WindowFocusLost&, EventBus::Event&) { heard.emplace_back("windowFocusLost"); }));
+    const Recorder& recorder = fixture.engine().addPlugin(std::make_unique<Recorder>(heard));
+    fixture.frames(1);
+
+    fixture.engine().handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::A});
+    fixture.engine().handleEvent({.type = platform::Event::Type::FocusLost});
+    fixture.engine().handleEvent({.type = platform::Event::Type::LowMemory});
+    fixture.engine().handleEvent({.type = platform::Event::Type::MouseEnter});
+    EXPECT_EQ(heard, (std::vector<std::string>{"keyDown", "windowFocusLost", "mouseEnter"}));
+    EXPECT_EQ(recorder.events, 2);
 }
 
 // A frame that publishes events to the listeners of the engine and the app in C++ allocates nothing, once the frames before it settled.

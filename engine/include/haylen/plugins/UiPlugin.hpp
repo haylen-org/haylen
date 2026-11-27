@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -315,6 +316,7 @@ class UiPlugin final : public Plugin {
     bool currentDrawn = false;
     bool guiAppeared = false;
     core::Engine* owner = nullptr;
+    core::ConnectionScope listeners;
 };
 
 } // namespace haylen::plugins
