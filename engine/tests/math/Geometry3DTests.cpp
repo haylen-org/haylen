@@ -47,6 +47,7 @@ TEST_F(Geometry3DTest, HitsTrianglesFromBothSidesWithTheirNormal) {
     const std::optional<RayHit3D> hit = Geometry3D::raycast(down(0.0F, 0.0F), floor);
     ASSERT_TRUE(hit.has_value());
     EXPECT_FLOAT_EQ(hit->distance, 10.0F);
+    EXPECT_FLOAT_EQ(hit->fraction, 0.5F);
     EXPECT_EQ(hit->point, Vec3(0.0F, 0.0F, 0.0F));
     EXPECT_EQ(hit->normal, Vec3::up());
 
@@ -95,7 +96,13 @@ TEST_F(Geometry3DTest, HitsBoxesAtTheFaceTheyEnter) {
     const std::optional<RayHit3D> inside = Geometry3D::raycast(Ray3D::between({0.0F, 0.0F, 0.0F}, {5.0F, 0.0F, 0.0F}), box);
     ASSERT_TRUE(inside.has_value());
     EXPECT_EQ(inside->distance, 0.0F);
+    EXPECT_EQ(inside->fraction, 0.0F);
     EXPECT_TRUE(inside->normal.isZero());
+
+    const std::optional<RayHit3D> endless = Geometry3D::raycast(Ray3D{{-5.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}}, box);
+    ASSERT_TRUE(endless.has_value());
+    EXPECT_FLOAT_EQ(endless->distance, 4.0F);
+    EXPECT_EQ(endless->fraction, 0.0F);
     EXPECT_FALSE(Geometry3D::raycast(Ray3D::between({-5.0F, 0.0F, 0.0F}, {-3.0F, 0.0F, 0.0F}), box).has_value());
 
     const Obb turned{{10.0F, 0.0F, 0.0F}, Quat::fromAxisAngle(Vec3::up(), Math::kPi / 4.0F), {1.0F, 1.0F, 1.0F}};

@@ -143,13 +143,13 @@ void SpatialIndexBinding::pushValues(lua_State* L, const std::vector<std::uint64
     lua_remove(L, values);
 }
 
-void SpatialIndexBinding::pushHits(lua_State* L, const std::vector<haylen::spatial3d::RayHit>& hits) {
+void SpatialIndexBinding::pushHits(lua_State* L, const haylen::math::Ray3D& ray, const std::vector<haylen::spatial3d::RayHit>& hits) {
     lua::Userdata::pushField(L, 1, "values");
     const int values = lua_gettop(L);
     lua_createtable(L, static_cast<int>(hits.size()), 0);
     for (std::size_t index = 0; index < hits.size(); ++index) {
         const haylen::spatial3d::RayHit& hit = hits[index];
-        lua::math::Geometry3DBinding::pushHit(L, haylen::math::RayHit3D{.distance = hit.distance, .point = hit.point, .normal = hit.normal});
+        lua::math::Geometry3DBinding::pushHit(L, haylen::math::RayHit3D{.point = hit.point, .normal = hit.normal, .distance = hit.distance, .fraction = ray.fractionAt(hit.distance)});
         lua_rawgeti(L, values, static_cast<lua_Integer>(hit.id));
         lua_setfield(L, -2, "value");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
@@ -371,7 +371,7 @@ template <typename Structure> int SpatialIndexBinding::raycast(lua_State* L) {
     const haylen::math::Ray3D ray = lua::Stack::read<haylen::math::Ray3D>(L, 2);
     const auto limit = lua_isnoneornil(L, 3) ? std::size_t{0} : lua::Stack::read<std::size_t>(L, 3);
     self.index.raycast(ray, limit, self.hits);
-    pushHits(L, self.hits);
+    pushHits(L, ray, self.hits);
     return 1;
 }
 

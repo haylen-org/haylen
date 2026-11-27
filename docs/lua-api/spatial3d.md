@@ -167,7 +167,7 @@ print(#visible, visible[1].name) -- 1 ahead
 
 ### structure:raycast(ray, limit)
 
-Returns the list of hits of the `Ray3D` `ray` on the bounds of the stored values, from the origin of the ray on, at most `limit` of them, or every hit when `limit` is `nil` or `0`. Each hit is a table with the `value`, the `distance` from the origin of the ray, the `point` and the `normal` of the face it hits, like the hits of [`ray:cast`](math.md#raycastshape). Bounds are solid, so a ray that starts inside them hits at distance `0` with a zero normal.
+Returns the list of hits of the `Ray3D` `ray` on the bounds of the stored values, from the origin of the ray on, at most `limit` of them, or every hit when `limit` is `nil` or `0`. Each hit is a table with the `value`, the `point` and the `normal` of the face it hits, the `distance` from the origin of the ray and its `fraction` of the length of the ray, like the hits of [`ray:cast`](math.md#raycastshape). Bounds are solid, so a ray that starts inside them hits at distance `0` with a zero normal.
 
 ```lua
 local m = require('haylen.math')

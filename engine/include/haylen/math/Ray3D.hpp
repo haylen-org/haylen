@@ -30,6 +30,15 @@ struct Ray3D {
     [[nodiscard]] constexpr Vec3 getEndPoint() const noexcept {
         return at(length);
     }
+
+    // The share of the length of the ray that a distance along it covers, from 0 at the origin to 1 at the end, which is 0 for a ray without end or without length.
+    [[nodiscard]] constexpr float fractionAt(float distance) const noexcept {
+        if (length <= 0.0F || length == std::numeric_limits<float>::infinity()) {
+            return 0.0F;
+        }
+
+        return distance / length;
+    }
 };
 
 } // namespace haylen::math

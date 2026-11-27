@@ -1718,7 +1718,7 @@ print(m.plane({0, 2, 0}, 4) == m.plane(m.up(), 2)) -- true
 
 ## 3D shapes
 
-The 3D shapes are userdata of their own types: `Ray3D`, `Segment3D`, `Box`, `Sphere`, `Obb`, `Capsule`, `Triangle` and `Frustum`, next to [`Plane`](#plane). A ray casts against any of the solid shapes and returns a hit table with the `distance` from its origin, the `point` and the `normal` of the surface, which faces the ray, or `nil` when it misses. Boxes, oriented boxes, spheres and capsules are solid, so a ray that starts inside one hits it at distance `0` with a zero normal, and triangles and planes are hit from both sides. The [3D math guide](../core/math.md#shapes-and-ray-casts-in-3d) explains which shape suits which task.
+The 3D shapes are userdata of their own types: `Ray3D`, `Segment3D`, `Box`, `Sphere`, `Obb`, `Capsule`, `Triangle` and `Frustum`, next to [`Plane`](#plane). A ray casts against any of the solid shapes and returns a hit table with the `point` and the `normal` of the surface, which faces the ray, the `distance` from its origin and the `fraction`, which is that distance as a share of the length of the ray, from `0` at its origin to `1` at its end, and `0` for a ray without end, or `nil` when it misses. Boxes, oriented boxes, spheres and capsules are solid, so a ray that starts inside one hits it at distance `0` with a zero normal, and triangles and planes are hit from both sides. The [3D math guide](../core/math.md#shapes-and-ray-casts-in-3d) explains which shape suits which task.
 
 ```lua
 local m = require('haylen.math')
@@ -1791,6 +1791,16 @@ Returns the point where the ray stops.
 local m = require('haylen.math')
 
 print(m.ray3dBetween({0, 0, 0}, {2, 0, 0}):endPoint()) -- Vec3(2.0, 0.0, 0.0)
+```
+
+### ray:fractionAt(distance)
+
+Returns the share of the length of the ray that `distance` covers, from `0` at the origin to `1` at the end, which is the `fraction` of a hit at that distance. A ray without end or without length gives `0`.
+
+```lua
+local m = require('haylen.math')
+
+print(m.ray3dBetween({0, 0, 0}, {4, 0, 0}):fractionAt(1)) -- 0.25
 ```
 
 ### ray:cast(shape)

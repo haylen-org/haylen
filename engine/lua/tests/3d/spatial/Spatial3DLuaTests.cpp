@@ -55,7 +55,7 @@ TEST_F(Spatial3DLuaTest, StoresLuaValuesInEveryStructure) {
         EXPECT_EQ(lua("return names(structures[" + std::to_string(structure) + "]:queryPoint({4.5, 5, 0.5}))"), "tree") << structure;
         EXPECT_EQ(lua("return names(structures[" + std::to_string(structure) + "]:kNearest({3, 1, 0.5}, 2))"), "tree,goblin") << structure;
         EXPECT_EQ(lua("return structures[" + std::to_string(structure) + "]:nearest({3, 1, 0.5}, 100, function(value) return value ~= tree end).name"), "goblin") << structure;
-        EXPECT_EQ(lua("local hits = structures[" + std::to_string(structure) + "]:raycast(m.ray3d({-10, 0.5, 0.5}, m.right())) return #hits .. ' ' .. hits[1].value.name .. ' ' .. hits[1].distance .. ' ' .. tostring(hits[1].normal)"), "2 goblin 10.0 Vec3(-1.0, 0.0, 0.0)") << structure;
+        EXPECT_EQ(lua("local hits = structures[" + std::to_string(structure) + "]:raycast(m.ray3d({-10, 0.5, 0.5}, m.right())) return #hits .. ' ' .. hits[1].value.name .. ' ' .. hits[1].distance .. ' ' .. hits[1].fraction .. ' ' .. tostring(hits[1].normal)"), "2 goblin 10.0 0.0 Vec3(-1.0, 0.0, 0.0)") << structure;
         EXPECT_EQ(lua("local s = structures[" + std::to_string(structure) + "] return tostring(s:has(rock)) .. ' ' .. s.size .. ' ' .. tostring(s:remove(rock)) .. ' ' .. tostring(s:remove(rock)) .. ' ' .. tostring(s:has(rock))"), "true 3 true false false") << structure;
     }
 

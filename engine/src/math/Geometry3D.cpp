@@ -67,13 +67,13 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Triangle& tr
     }
 
     const Vec3 normal = Vec3::cross(triangle.b - triangle.a, triangle.c - triangle.a).getNormalized();
-    return RayHit3D{distance, ray.at(distance), Vec3::dot(normal, ray.direction) > 0.0F ? -normal : normal};
+    return makeHit(ray, distance, Vec3::dot(normal, ray.direction) > 0.0F ? -normal : normal);
 }
 
 // Cuts the ray by the pair of planes of each axis and keeps the part inside all three, whose start is the hit.
 std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Box& box) noexcept {
     if (box.contains(ray.origin)) {
-        return RayHit3D{0.0F, ray.origin, {}};
+        return makeHit(ray, 0.0F, {});
     }
 
     const std::array<float, 3> origin{ray.origin.x, ray.origin.y, ray.origin.z};
@@ -111,7 +111,7 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Box& box) no
 
     std::array<float, 3> normal{};
     normal[enterAxis] = direction[enterAxis] > 0.0F ? -1.0F : 1.0F;
-    return RayHit3D{enter, ray.at(enter), {normal[0], normal[1], normal[2]}};
+    return makeHit(ray, enter, {normal[0], normal[1], normal[2]});
 }
 
 // Casts in the space of the box, where it is a box along the axes, and turns the hit back.
@@ -123,7 +123,7 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Obb& box) no
         return std::nullopt;
     }
 
-    return RayHit3D{hit->distance, ray.at(hit->distance), box.rotation.rotate(hit->normal)};
+    return makeHit(ray, hit->distance, box.rotation.rotate(hit->normal));
 }
 
 std::optional<RayHit3D> Geometry3D::raycastSphere(const Ray3D& ray, Vec3 center, float radius) noexcept {
@@ -131,7 +131,7 @@ std::optional<RayHit3D> Geometry3D::raycastSphere(const Ray3D& ray, Vec3 center,
     const float along = Vec3::dot(offset, ray.direction);
     const float outside = offset.getLengthSquared() - radius * radius;
     if (outside <= 0.0F) {
-        return RayHit3D{0.0F, ray.origin, {}};
+        return makeHit(ray, 0.0F, {});
     }
 
     const float discriminant = along * along - outside;
@@ -144,8 +144,7 @@ std::optional<RayHit3D> Geometry3D::raycastSphere(const Ray3D& ray, Vec3 center,
         return std::nullopt;
     }
 
-    const Vec3 point = ray.at(distance);
-    return RayHit3D{distance, point, (point - center) / radius};
+    return makeHit(ray, distance, (ray.at(distance) - center) / radius);
 }
 
 std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Sphere& sphere) noexcept {
@@ -163,13 +162,13 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Plane& plane
         return std::nullopt;
     }
 
-    return RayHit3D{distance, ray.at(distance), facing < 0.0F ? plane.normal : -plane.normal};
+    return makeHit(ray, distance, facing < 0.0F ? plane.normal : -plane.normal);
 }
 
 // Takes the nearest of the hits on the side of the capsule, a cylinder around its axis, and on the spheres at its ends.
 std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Capsule& capsule) noexcept {
     if (capsule.contains(ray.origin)) {
-        return RayHit3D{0.0F, ray.origin, {}};
+        return makeHit(ray, 0.0F, {});
     }
 
     std::optional<RayHit3D> nearest = raycastSphere(ray, capsule.start, capsule.radius);
@@ -201,9 +200,8 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Capsule& cap
         return nearest;
     }
 
-    const Vec3 point = ray.at(distance);
     const Vec3 onAxis = capsule.start + axis * (height / axisSquared);
-    return RayHit3D{distance, point, (point - onAxis) / capsule.radius};
+    return makeHit(ray, distance, (ray.at(distance) - onAxis) / capsule.radius);
 }
 
 // Projects both boxes on the three axes of each box and the nine cross products of their axes. A tiny amount added to the products of parallel axes keeps their cross products, which are near zero, from separating boxes by rounding.

@@ -78,13 +78,15 @@ void Geometry3DBinding::pushHit(lua_State* L, const std::optional<haylen::math::
         return;
     }
 
-    lua_createtable(L, 0, 3);
-    lua::Stack::push(L, hit->distance);
-    lua_setfield(L, -2, "distance");
+    lua_createtable(L, 0, 4);
     lua::Stack::push(L, hit->point);
     lua_setfield(L, -2, "point");
     lua::Stack::push(L, hit->normal);
     lua_setfield(L, -2, "normal");
+    lua::Stack::push(L, hit->distance);
+    lua_setfield(L, -2, "distance");
+    lua::Stack::push(L, hit->fraction);
+    lua_setfield(L, -2, "fraction");
 }
 
 // Casts against the shape at index 2, which its type names.
@@ -233,7 +235,7 @@ void Geometry3DBinding::install(lua_State* L) {
 
     lua::ClassBuilder<Plane>(L).checkedField<&Plane::normal, &checkNormal>("normal").field<&Plane::distance>("distance").method<&Plane::getSignedDistance>("signedDistance").method<&Plane::getClosestPoint>("closestPoint").method<&Plane::getCoefficients>("coefficients").meta("__eq", &lua::Binding::native<&planeEqual>).meta("__tostring", &lua::Binding::native<&planeToString>).install();
 
-    lua::ClassBuilder<Ray3D>(L).field<&Ray3D::origin>("origin").checkedField<&Ray3D::direction, &checkDirection>("direction").field<&Ray3D::length>("length").method<&Ray3D::at>("at").method<&Ray3D::getEndPoint>("endPoint").function("cast", &lua::Binding::native<&rayCast>).install();
+    lua::ClassBuilder<Ray3D>(L).field<&Ray3D::origin>("origin").checkedField<&Ray3D::direction, &checkDirection>("direction").field<&Ray3D::length>("length").method<&Ray3D::at>("at").method<&Ray3D::getEndPoint>("endPoint").method<&Ray3D::fractionAt>("fractionAt").function("cast", &lua::Binding::native<&rayCast>).install();
 
     lua::ClassBuilder<Segment3D>(L).field<&Segment3D::start>("start").field<&Segment3D::end>("end").method<&Segment3D::getLength>("length").method<&Segment3D::getClosestPoint>("closestPoint").function("closestPoints", &lua::Binding::native<&segmentClosestPoints>).install();
 

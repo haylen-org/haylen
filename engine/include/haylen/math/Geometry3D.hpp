@@ -40,6 +40,9 @@ class Geometry3D final {
     [[nodiscard]] static bool isWithin(const Ray3D& ray, float distance) noexcept {
         return distance >= 0.0F && distance <= ray.length;
     }
+    [[nodiscard]] static RayHit3D makeHit(const Ray3D& ray, float distance, Vec3 normal) noexcept {
+        return {.point = ray.at(distance), .normal = normal, .distance = distance, .fraction = ray.fractionAt(distance)};
+    }
     [[nodiscard]] static std::optional<RayHit3D> raycastSphere(const Ray3D& ray, Vec3 center, float radius) noexcept;
 };
 

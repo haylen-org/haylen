@@ -243,7 +243,7 @@ The shapes of 3D stand for the room that things take, and each suits its own tas
 - A `Capsule` is a segment with a radius, the usual body of a character, since it slides along walls and steps over edges.
 - A `Triangle` is a piece of a mesh, and a `Plane` is the ground or a wall without an end.
 
-A `Ray3D` asks what lies along a line, such as what the player aims at or how far the ground is below a foot. Its cast returns the nearest hit with its distance, point and normal. A ray never slips between two triangles that share an edge, so a ray cast against a mesh finds the surface even through the seams of its triangles. The overlap tests answer whether two shapes touch, and the closest points tell where they come nearest.
+A `Ray3D` asks what lies along a line, such as what the player aims at or how far the ground is below a foot. Its cast returns the nearest hit with its point, normal, distance and the fraction of the ray that the distance covers. A ray never slips between two triangles that share an edge, so a ray cast against a mesh finds the surface even through the seams of its triangles. The overlap tests answer whether two shapes touch, and the closest points tell where they come nearest.
 
 ```lua
 local m = require('haylen.math')

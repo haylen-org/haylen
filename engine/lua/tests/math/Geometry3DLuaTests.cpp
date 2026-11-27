@@ -21,7 +21,7 @@ class Geometry3DLuaTest : public ::testing::Test {
 
 TEST_F(Geometry3DLuaTest, CastsRaysAgainstEveryShape) {
     EXPECT_EQ(lua("local ray = m.ray3d({0, 10, 0}, {0, -2, 0}) local hit = ray:cast(m.triangle({-1, 0, 1}, {1, 0, 1}, {0, 0, -1})) return hit.distance .. ' ' .. tostring(hit.point) .. ' ' .. tostring(hit.normal)"), "10.0 Vec3(0.0, 0.0, 0.0) Vec3(0.0, 1.0, 0.0)");
-    EXPECT_EQ(lua("local ray = m.ray3dBetween({-5, 0, 0}, {5, 0, 0}) return ray:cast(m.box({-1, -1, -1}, {1, 1, 1})).distance .. ' ' .. tostring(ray:cast(m.box({-1, -1, -1}, {1, 1, 1})).normal)"), "4.0 Vec3(-1.0, 0.0, 0.0)");
+    EXPECT_EQ(lua("local ray = m.ray3dBetween({-5, 0, 0}, {5, 0, 0}) local hit = ray:cast(m.box({-1, -1, -1}, {1, 1, 1})) return hit.distance .. ' ' .. string.format('%.2f', hit.fraction) .. ' ' .. tostring(hit.normal) .. ' ' .. ray:fractionAt(5) .. ' ' .. m.ray3d({0, 0, 0}, m.right()):fractionAt(5)"), "4.0 0.40 Vec3(-1.0, 0.0, 0.0) 0.5 0.0");
     EXPECT_EQ(lua("local ray = m.ray3d({0, 0, 10}, m.forward()) return ray:cast(m.sphere({0, 0, 0}, 2)).distance .. ' ' .. ray:cast(m.plane({0, 0, 1}, -3)).distance .. ' ' .. ray:cast(m.capsule({0, -1, 0}, {0, 1, 0}, 0.5)).distance"), "8.0 13.0 9.5");
     EXPECT_EQ(lua("local ray = m.ray3d({0, 0, 10}, m.forward()) return m.approximately(ray:cast(m.obb({0, 0, 0}, m.fromAxisAngle(m.up(), m.pi / 4), {1, 1, 1})).distance, 10 - math.sqrt(2), 0.0001)"), "true");
     EXPECT_EQ(lua("local ray = m.ray3d({0, 0, 10}, m.forward(), 5) return tostring(ray:cast(m.sphere({0, 0, 0}, 2))) .. ' ' .. tostring(ray:endPoint()) .. ' ' .. tostring(ray:at(2))"), "nil Vec3(0.0, 0.0, 5.0) Vec3(0.0, 0.0, 8.0)");

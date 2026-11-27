@@ -11,6 +11,7 @@
 
 #include "3d/spatial/ScriptedIndex.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/math/Ray3D.hpp"
 
 namespace haylen::lua::spatial3d {
 
@@ -43,7 +44,7 @@ class SpatialIndexBinding final {
 
     // Pushes the values of the ids as a list, into the table at `results` when it is given, whose later items it clears, or into a new table.
     static void pushValues(lua_State* L, const std::vector<std::uint64_t>& ids, int results);
-    static void pushHits(lua_State* L, const std::vector<haylen::spatial3d::RayHit>& hits);
+    static void pushHits(lua_State* L, const haylen::math::Ray3D& ray, const std::vector<haylen::spatial3d::RayHit>& hits);
 
     // Reads the list of values at index 2 and the float buffer at index 3 into the ids and the bounds of the structure, `floats` numbers for each value, and stores them with `apply()`.
     template <typename Structure, typename Apply> static void storeBatch(lua_State* L, ScriptedIndex<Structure>& self, std::size_t floats, Apply&& apply);
