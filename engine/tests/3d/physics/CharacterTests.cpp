@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
 #include "support/AllocationTracker.hpp"
@@ -203,6 +205,62 @@ TEST_F(PhysicsCharacter3DTest, PushesLightBodiesAndBlocksOtherCharacters) {
     EXPECT_GT(closest, 0.55F);
     EXPECT_LT(closest, 0.7F);
     EXPECT_GT(crate.getPosition().x, 1.8F);
+}
+
+// The body of a character is a body of the world, so a falling ball lands on the character, a ray finds it and the count of bodies holds it until the character goes.
+TEST_F(PhysicsCharacter3DTest, HasABodyThatBodiesAndQueriesMeet) {
+    World world({}, backend);
+    addFloor(world);
+    auto hero = std::make_unique<Character3D>(world, Character3D::Options{.shape = standing(1.8F)});
+    ASSERT_TRUE(hero->getBody());
+    const Body body = *hero->getBody();
+    EXPECT_EQ(body.getType(), Body::Type::Kinematic);
+    EXPECT_EQ(world.getStats().bodies, 2);
+
+    const Body ball = world.addBody({.shape = make(CollisionShape3D::Sphere{.radius = 0.2F}), .position = {0.0F, 4.0F, 0.0F}});
+    run(world, 120);
+    EXPECT_GT(ball.getPosition().y, 1.8F);
+
+    const std::optional<RaycastHit3D> hit = world.raycast({.origin = {0.0F, 1.0F, 5.0F}, .direction = {0.0F, 0.0F, -1.0F}, .length = 10.0F});
+    ASSERT_TRUE(hit);
+    EXPECT_EQ(hit->body, body);
+
+    Body handle = body;
+    EXPECT_EQ(refusal<std::logic_error>([&] { handle.destroy(); }), "The body of a 3D character belongs to the character. Change it through the character.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { handle.setType(Body::Type::Dynamic); }), "The body of a 3D character belongs to the character. Change it through the character.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { handle.setShape(standing(1.0F)); }), "The body of a 3D character belongs to the character. Change it through the character.");
+
+    hero.reset();
+    run(world, 2);
+    EXPECT_FALSE(body.isValid());
+    EXPECT_EQ(world.getStats().bodies, 2);
+}
+
+// A character that crouches takes its body down with it, unless the body has a shape of its own, and a character made without a body lets bodies and rays pass through it.
+TEST_F(PhysicsCharacter3DTest, SwitchesItsBodyWithItsShapeOrGoesWithoutOne) {
+    World world({}, backend);
+    addFloor(world);
+    Character3D hero(world, {.shape = standing(1.8F)});
+    ASSERT_TRUE(hero.getBody());
+    ASSERT_TRUE(hero.setShape(standing(1.0F)));
+    EXPECT_EQ(hero.getBody()->getShape()->getBounds().max.y, standing(1.0F)->getBounds().max.y);
+
+    const std::shared_ptr<const CollisionShape3D> pillar = make(CollisionShape3D::Box{.size = {0.4F, 2.0F, 0.4F}});
+    Character3D guard(world, {.shape = standing(1.8F), .position = {3.0F, 0.0F, 0.0F}, .innerShape = pillar});
+    ASSERT_TRUE(guard.setShape(standing(1.0F)));
+    EXPECT_EQ(guard.getBody()->getShape(), pillar);
+
+    Character3D ghost(world, {.shape = standing(1.8F), .position = {-3.0F, 0.0F, 0.0F}, .innerBody = false});
+    EXPECT_FALSE(ghost.getBody());
+    const Body ball = world.addBody({.shape = make(CollisionShape3D::Sphere{.radius = 0.2F}), .position = {-3.0F, 4.0F, 0.0F}});
+    run(world, 120);
+    EXPECT_LT(ball.getPosition().y, 0.5F);
+    EXPECT_FALSE(world.raycast({.origin = {-3.0F, 1.0F, 5.0F}, .direction = {0.0F, 0.0F, -1.0F}, .length = 10.0F}));
+
+    World full({.maxBodies = 1}, backend);
+    addFloor(full);
+    EXPECT_EQ(refusal<std::length_error>([&] { static_cast<void>(Character3D(full, {.shape = standing(1.8F)})); }), "The 3D physics world holds \"maxBodies\" bodies already. Raise \"maxBodies\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world, or destroy bodies it no longer needs.");
+    EXPECT_TRUE(Character3D(full, {.shape = standing(1.8F), .innerBody = false}).isValid());
 }
 
 TEST_F(PhysicsCharacter3DTest, RefusesOptionsWithSentencesThatNameThem) {

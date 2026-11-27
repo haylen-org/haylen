@@ -44,6 +44,9 @@ class CharacterMotion3D {
 
     // Takes every option but the shape, the position and the rotation.
     virtual void configure(const Character3D::Options& value) = 0;
+
+    // The body that moves with the character, which the simulation made when the options asked for one, or nothing when they did not or the simulation holds no room for it.
+    [[nodiscard]] virtual std::optional<std::uint32_t> getBodyId() const = 0;
 };
 
 } // namespace haylen::physics3d

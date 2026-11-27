@@ -331,7 +331,10 @@ class World final {
     // Fills `transformIds` with the ids of the bodies, the storage that every read and write of transforms reuses.
     void collectIds(std::span<const Body> bodies) const;
 
-    // The body leaves the simulation, its motion and the count of bodies, and the world lists it as destroyed. Called by `Body` once the body is gone.
+    // Counts the body that the simulation made, or throws `std::length_error` when the simulation made none because the world holds `maxBodies` bodies.
+    [[nodiscard]] Body adoptBody(std::optional<Simulation::BodyId> id);
+
+    // The body leaves the simulation, its motion and the count of bodies, and the world lists it as destroyed. Called by `Body` and by characters once the body is gone.
     void forgetBody(Simulation::BodyId id);
 
     // A teleport puts a body where the world did not see it move, so it draws there at once.

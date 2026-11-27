@@ -47,11 +47,12 @@ class Character3DBinding final {
     using ScriptedCharacter = ScriptedHelper3D<haylen::physics3d::Character3D>;
     using Options = haylen::physics3d::Character3D::Options;
 
-    static constexpr std::array<std::string_view, 15> kCharacterFields{"shape", "position", "rotation", "up", "maxSlopeAngle", "stepHeight", "floorDistance", "mass", "strength", "padding", "recoverySpeed", "predictiveDistance", "gravity", "mask", "enabled"};
+    static constexpr std::array<std::string_view, 17> kCharacterFields{"shape", "position", "rotation", "up", "maxSlopeAngle", "stepHeight", "floorDistance", "mass", "strength", "padding", "recoverySpeed", "predictiveDistance", "gravity", "category", "mask", "innerShape", "enabled"};
 
     // Returns the character at index 1, and raises an error once it or its world was destroyed.
     [[nodiscard]] static haylen::physics3d::Character3D& check(lua_State* L);
 
+    static void readInnerShape(lua_State* L, Options& options);
     static int setShape(lua_State* L);
     static int update(lua_State* L);
     static int destroy(lua_State* L);
@@ -65,6 +66,7 @@ class Character3DBinding final {
     static int isOnGround(lua_State* L);
     static int ground(lua_State* L);
     static int getShape(lua_State* L);
+    static int getBody(lua_State* L);
     template <auto Field> static int getOption(lua_State* L);
     template <auto Field, typename Value> static int setOption(lua_State* L);
     static int getMask(lua_State* L);

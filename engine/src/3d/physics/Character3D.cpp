@@ -29,9 +29,17 @@ Character3D::Character3D(World& owner, Options settings) : world(owner), options
 
     check(options);
     checkShape(options.shape);
+    if (options.innerShape != nullptr) {
+        checkShape(options.innerShape);
+    }
+
     QueryValidator3D::checkTransform({.position = options.position, .rotation = options.rotation});
     options.rotation = options.rotation.getNormalized();
     motion = world.changeSimulation().createCharacter(options);
+    if (options.innerBody) {
+        body = world.adoptBody(motion->getBodyId());
+    }
+
     hook = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
 }
 
@@ -39,9 +47,15 @@ Character3D::~Character3D() {
     destroy();
 }
 
+// The body leaves the count of the world before the motion takes it out of the simulation.
 void Character3D::destroy() noexcept {
     world.removeStepHook(hook);
     hook = 0;
+    if (body) {
+        world.forgetBody(body->getId());
+        body.reset();
+    }
+
     motion.reset();
 }
 
@@ -90,6 +104,10 @@ void Character3D::setOptions(const Options& value) {
     check(value);
     if (value.padding != options.padding || value.predictiveDistance != options.predictiveDistance) {
         throw std::invalid_argument("The \"padding\" and the \"predictiveDistance\" of a 3D character stay as it was made with. Make another character to change them.");
+    }
+
+    if (value.innerBody != options.innerBody || value.innerShape != options.innerShape || value.category != options.category) {
+        throw std::invalid_argument("The body of a 3D character stays as the character was made with. Change its category, mask and data through the body, or make another character.");
     }
 
     const std::shared_ptr<const CollisionShape3D> shape = options.shape;
@@ -160,13 +178,18 @@ Character3D::Ground Character3D::getGround() const {
     const CharacterMotion3D::Ground ground = motion->getGround();
     Ground result{.state = ground.state, .position = ground.position, .normal = ground.normal, .velocity = ground.velocity};
     if (ground.body) {
-        const Body body{&world, world.getKey(), *ground.body};
-        if (body.isValid()) {
-            result.body = body;
+        const Body standingOn{&world, world.getKey(), *ground.body};
+        if (standingOn.isValid()) {
+            result.body = standingOn;
         }
     }
 
     return result;
+}
+
+std::optional<Body> Character3D::getBody() const {
+    requireLive();
+    return body;
 }
 
 bool Character3D::isOnGround() const {

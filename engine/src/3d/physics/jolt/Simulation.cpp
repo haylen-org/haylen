@@ -159,6 +159,41 @@ bool Simulation::isBodyValid(BodyId id) const noexcept {
     return system.GetBodyLockInterfaceNoLock().TryGetBody(JPH::BodyID(id)) != nullptr;
 }
 
+bool Simulation::isCharacterBody(BodyId id) const noexcept {
+    const std::size_t slot = getBodySlot(id);
+    return slot < records.size() && records[slot].character;
+}
+
+void Simulation::adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<const physics3d::CollisionShape3D> shape) {
+    const BodyId body = id.GetIndexAndSequenceNumber();
+    JPH::Body& joltBody = getBody(body);
+    const Body::Options defaults{};
+    BodyEvents3D::set(joltBody, defaults.events);
+    Materials::setRule(joltBody, Body::Material::Friction, defaults.frictionCombine);
+    Materials::setRule(joltBody, Body::Material::Restitution, defaults.restitutionCombine);
+
+    const std::size_t slot = getBodySlot(body);
+    if (slot >= records.size()) {
+        records.resize(slot + 1);
+    }
+
+    Record record;
+    record.shape = std::move(shape);
+    record.character = true;
+    records[slot] = std::move(record);
+}
+
+void Simulation::setCharacterBodyShape(BodyId id, std::shared_ptr<const physics3d::CollisionShape3D> shape) {
+    getRecord(id).shape = std::move(shape);
+}
+
+// The joints and the contacts of the body end with it, as they do for a body that the world destroys.
+void Simulation::releaseCharacterBody(BodyId id) {
+    joints.destroyJointsOf(id);
+    recorder.removeBody(id);
+    getRecord(id) = {};
+}
+
 // A static body moves nothing it lands on, so it wakes nothing.
 JPH::EActivation Simulation::activationOf(BodyId id) const {
     return getBody(id).IsStatic() ? JPH::EActivation::DontActivate : JPH::EActivation::Activate;
@@ -716,7 +751,7 @@ void Simulation::collectActiveBodies(std::vector<BodyId>& ids) const {
 }
 
 std::unique_ptr<CharacterMotion3D> Simulation::createCharacter(const Character3D::Options& options) {
-    return std::make_unique<VirtualCharacter3D>(system, layers, allocator, characters, options);
+    return std::make_unique<VirtualCharacter3D>(*this, allocator, characters, options);
 }
 
 math::Box Simulation::getBounds() const {

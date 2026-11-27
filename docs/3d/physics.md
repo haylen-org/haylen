@@ -288,7 +288,7 @@ The world keeps bodies that never move, bodies that move and sensors apart, so b
 
 ## Characters
 
-A character that a player controls moves differently from a crate. It should stand still on a slope, step onto a stair, stick to the floor running down a hill, ride a lift and stop at a wall without bouncing. A `Character3D` does all of that. Its world moves it before every step by its velocity, in C++, through the collision of its shape, and the bodies feel it only as it pushes them with its strength. The [reference](../lua-api/physics3d.md#character3d) lists its options.
+A character that a player controls moves differently from a crate. It should stand still on a slope, step onto a stair, stick to the floor running down a hill, ride a lift and stop at a wall without bouncing. A `Character3D` does all of that. Its world moves it before every step by its velocity, in C++, through the collision of its shape, and it pushes the bodies it walks into with its strength. It has a body of the world that moves with it, a kinematic body of its shape, so a crate lands on its head, a ray finds it and a body runs into it. A character made with `innerShape = false` has no body, so bodies meet it only as it pushes them and queries never find it. Characters meet each other as characters, never through their bodies. The [reference](../lua-api/physics3d.md#character3d) lists its options.
 
 ```lua
 local standing = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})

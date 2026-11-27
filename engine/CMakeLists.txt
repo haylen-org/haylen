@@ -286,6 +286,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/jolt/ContactFilter.cpp
   src/3d/physics/jolt/ContactRecorder3D.cpp
   src/3d/physics/jolt/IgnoredBodies3D.cpp
+  src/3d/physics/jolt/InnerBodies3D.cpp
   src/3d/physics/jolt/Joints.cpp
   src/3d/physics/jolt/Layers.cpp
   src/3d/physics/jolt/Library.cpp

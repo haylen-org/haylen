@@ -77,6 +77,9 @@ class BackendRegistryTest : public ::testing::Test {
             [[nodiscard]] bool isBodyValid(BodyId) const noexcept override {
                 return false;
             }
+            [[nodiscard]] bool isCharacterBody(BodyId) const noexcept override {
+                return false;
+            }
             [[nodiscard]] std::size_t getBodySlot(BodyId) const noexcept override {
                 return 0;
             }

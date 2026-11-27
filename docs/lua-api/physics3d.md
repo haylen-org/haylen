@@ -703,7 +703,7 @@ hand:destroy()
 
 ## Character3D
 
-A `Character3D`, named `haylen.Character3D` in messages, is a character that its world moves by its velocity before every step, in C++, through the collision of its shape instead of the solver. It stands still on slopes it can climb and walks up them at the full speed of its sideways velocity, slides down steeper ones, steps up stairs, sticks to the floor as it walks down, rides moving platforms with their velocity and pushes the bodies it walks into with its strength, and characters of one world block each other. A character is no body of the world, so queries never find it. The [guide](../3d/physics.md#characters) explains how to move one. Every member but `valid` and `destroy` raises `The 3D character was destroyed.` once it is gone, and `The 3D physics world of the character was destroyed.` once its world is gone.
+A `Character3D`, named `haylen.Character3D` in messages, is a character that its world moves by its velocity before every step, in C++, through the collision of its shape instead of the solver. It stands still on slopes it can climb and walks up them at the full speed of its sideways velocity, slides down steeper ones, steps up stairs, sticks to the floor as it walks down, rides moving platforms with their velocity and pushes the bodies it walks into with its strength, and characters of one world block each other. Its `body` is a kinematic body of the world that moves with it, so bodies land on it and queries find it, unless `innerShape = false` makes it without one. The [guide](../3d/physics.md#characters) explains how to move one. Every member but `valid` and `destroy` raises `The 3D character was destroyed.` once it is gone, and `The 3D physics world of the character was destroyed.` once its world is gone.
 
 ### world:addCharacter(options)
 
@@ -722,12 +722,16 @@ Makes a character of the world. The table `options` needs `shape`, and an unknow
 | `recoverySpeed` | number | `1` | The share of an overlap that a step resolves, from 0 to 1. |
 | `predictiveDistance` | number | `0.1` | How far outside its shape the character looks for contacts, which stays as the character was made. |
 | `gravity` | boolean | `true` | Whether the gravity of the world pulls the character while nothing holds it. |
-| `mask` | string, integer or list | every category | The categories of the bodies the character collides with. |
+| `category` | string, integer or list | the first category | The categories of the body of the character. |
+| `mask` | string, integer or list | every category | The categories of the bodies the character and its body collide with. |
+| `innerShape` | CollisionShape3D or `false` | the shape of the character | The shape of the body of the character, or `false` for a character without a body. |
 | `enabled` | boolean | `true` | Whether the character moves in the steps. |
 
 - An up direction of another length raises `The "up" direction of a 3D character must be a vector of length one.`.
 - A slope past a quarter turn raises `The "maxSlopeAngle" of a 3D character must be an angle from 0 to a quarter turn, in radians.`.
 - A shape without a volume raises `A 3D character needs a shape with a volume, and a <kind> has none. Give it a capsule or a compound of convex shapes.`.
+- An `innerShape` of `true` raises `The option "innerShape" of a 3D character takes a shape, or false for a character without a body.`.
+- A world that holds `maxBodies` bodies already raises `The 3D physics world holds "maxBodies" bodies already.` with what to do, unless the character has no body.
 
 ```lua
 local standing = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
@@ -789,6 +793,7 @@ hero:destroy()
 | `position`, `rotation` | Vec3, Quat | read and write | Where the character stands. Writing teleports it. |
 | `onGround` | boolean | read | Whether the character stands on ground it can climb. |
 | `shape` | CollisionShape3D | read | The shape, which `setShape` changes. |
+| `body` | Body3D or nil | read | The body of the character, a kinematic body that moves with it and switches with its shape unless `innerShape` named one, or `nil` for a character without one. Its category, mask, events and data change through it, while destroying it or changing its type or shape raises `The body of a 3D character belongs to the character. Change it through the character.`. |
 | `up`, `maxSlopeAngle`, `stepHeight`, `floorDistance`, `mass`, `strength`, `recoverySpeed`, `gravity`, `mask` and `enabled` | | read and write | The options of the same names. |
 | `padding`, `predictiveDistance` | number | read | The options of the same names. |
 | `valid` | boolean | read | Whether the character and its world live. |

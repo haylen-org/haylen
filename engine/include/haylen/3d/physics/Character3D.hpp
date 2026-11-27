@@ -18,7 +18,7 @@ namespace haylen::physics3d {
 class World;
 class CharacterMotion3D;
 
-// A character of a 3D world that moves by its velocity before every step, in C++, through the collision of its shape instead of the solver, so it stands still on slopes it can climb, slides down steeper ones, steps up stairs, sticks to the floor going down, rides moving platforms with their velocity and pushes the bodies it walks into with its strength. Characters of a world block each other. A character is no body of the world, so bodies meet it only as it pushes them, and queries never find it. The character moves every step of its world until it is destroyed, so it must go before its world.
+// A character of a 3D world that moves by its velocity before every step, in C++, through the collision of its shape instead of the solver, so it stands still on slopes it can climb, slides down steeper ones, steps up stairs, sticks to the floor going down, rides moving platforms with their velocity and pushes the bodies it walks into with its strength. Characters of a world block each other. A character has a body of the world that moves with it, so bodies, rigid characters and queries meet it as they meet any body, unless its options turn the body off, and then bodies meet it only as it pushes them and queries never find it. The character moves every step of its world until it is destroyed, so it must go before its world.
 class Character3D final {
   public:
     // A character stands on ground it can climb, leans on ground steeper than its slope, touches something that does not hold it, or touches nothing.
@@ -29,7 +29,7 @@ class Character3D final {
         InAir,
     };
 
-    // The shape needs a volume, and the up direction is a unit vector. The slope is the steepest angle in radians it walks up, the step height how high a stair it steps onto in meters, and the floor distance how far down it sticks to the floor as it walks down slopes and stairs, where 0 turns either off. The mass in kilograms and the strength in newtons decide how hard it pushes bodies. The padding keeps it that far from the geometry, the recovery speed is the share of an overlap that it resolves in each step, and the predictive distance is how far outside its shape it looks for contacts. With gravity, the world pulls the character while nothing holds it, and the category and mask say what it collides with, as for a body.
+    // The shape needs a volume, and the up direction is a unit vector. The body of the character is a kinematic body of the world that moves with it, which takes the shape of the character, or `innerShape` when it names one, and the category and the mask of the options, and `innerBody = false` makes the character without one. The slope is the steepest angle in radians it walks up, the step height how high a stair it steps onto in meters, and the floor distance how far down it sticks to the floor as it walks down slopes and stairs, where 0 turns either off. The mass in kilograms and the strength in newtons decide how hard it pushes bodies. The padding keeps it that far from the geometry, the recovery speed is the share of an overlap that it resolves in each step, and the predictive distance is how far outside its shape it looks for contacts. With gravity, the world pulls the character while nothing holds it, and the category and mask say what it collides with, as for a body.
     struct Options {
         std::shared_ptr<const CollisionShape3D> shape{};
         math::Vec3 position{};
@@ -44,7 +44,10 @@ class Character3D final {
         float recoverySpeed = 1.0F;
         float predictiveDistance = 0.1F;
         bool gravity = true;
+        std::uint32_t category = 1;
         std::uint32_t mask = ~std::uint32_t{0};
+        bool innerBody = true;
+        std::shared_ptr<const CollisionShape3D> innerShape{};
         bool enabled = true;
     };
 
@@ -57,7 +60,7 @@ class Character3D final {
         std::optional<Body> body{};
     };
 
-    // Throws `std::invalid_argument` with a sentence that names the option for a missing shape or one without a volume, a shape of another backend, an up direction that is not a unit vector, a position or rotation that a query refuses and values that are negative or not finite, and `std::logic_error` once the world is destroyed.
+    // Throws `std::invalid_argument` with a sentence that names the option for a missing shape, a shape or an inner shape without a volume or of another backend, an up direction that is not a unit vector, a position or rotation that a query refuses and values that are negative or not finite, `std::length_error` when the world holds `maxBodies` bodies already and the character needs a body, and `std::logic_error` once the world is destroyed.
     Character3D(World& owner, Options settings);
     ~Character3D();
 
@@ -87,14 +90,17 @@ class Character3D final {
     [[nodiscard]] Ground getGround() const;
     [[nodiscard]] bool isOnGround() const;
 
-    // Switches to another shape unless the new shape overlaps the geometry around the character, such as standing up under a low ceiling, and tells whether it switched. Throws as the options do for the shape.
+    // Switches to another shape unless the new shape overlaps the geometry around the character, such as standing up under a low ceiling, and tells whether it switched. A body that takes the shape of the character switches with it. Throws as the options do for the shape.
     bool setShape(std::shared_ptr<const CollisionShape3D> value);
+
+    // The body that moves with the character, or nothing for a character without one. The body goes with the character.
+    [[nodiscard]] std::optional<Body> getBody() const;
 
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
     }
 
-    // Changes every option but the shape, the position and the rotation, which their own setters change. Throws as the constructor does.
+    // Changes every option but the shape, the position, the rotation and the body, which their own setters and the body change. Throws as the constructor does.
     void setOptions(const Options& value);
 
   private:
@@ -111,6 +117,7 @@ class Character3D final {
     Options options;
     std::uint64_t hook = 0;
     std::unique_ptr<CharacterMotion3D> motion;
+    std::optional<Body> body;
     math::Vec3 velocity{};
 };
 

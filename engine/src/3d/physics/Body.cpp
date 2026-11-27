@@ -191,8 +191,15 @@ void Body::destroy() {
         return;
     }
 
+    requireOwnBody();
     world->changeSimulation().destroyBody(id);
     world->forgetBody(id);
+}
+
+void Body::requireOwnBody() const {
+    if (world->getSimulation().isCharacterBody(id)) {
+        throw std::logic_error("The body of a 3D character belongs to the character. Change it through the character.");
+    }
 }
 
 void Body::requireDynamic(std::string_view action) const {
@@ -213,6 +220,7 @@ Body::Type Body::getType() const {
 
 void Body::setType(Type value) {
     Simulation& simulation = checkedWorld().changeSimulation();
+    requireOwnBody();
     requireShape(simulation.getBodyShape(id), value, world->getBackendName());
     requireFreeAxis(simulation.getMotionLocks(id), value);
     simulation.setBodyType(id, value);
@@ -562,6 +570,7 @@ std::shared_ptr<const CollisionShape3D> Body::getShape() const {
 
 void Body::setShape(std::shared_ptr<const CollisionShape3D> value) {
     Simulation& simulation = checkedWorld().changeSimulation();
+    requireOwnBody();
     requireShape(value, simulation.getBodyType(id), world->getBackendName());
     simulation.setBodyShape(id, value);
 }

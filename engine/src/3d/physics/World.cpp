@@ -92,7 +92,10 @@ Body World::addBody(const Body::Options& options) {
     Body::Options resolved = options;
     resolved.rotation = options.rotation.getNormalized();
     resolved.enhancedInternalEdgeRemoval = options.enhancedInternalEdgeRemoval.value_or(settings.enhancedInternalEdgeRemoval);
-    const std::optional<Simulation::BodyId> id = simulated.addBody(resolved);
+    return adoptBody(simulated.addBody(resolved));
+}
+
+Body World::adoptBody(std::optional<Simulation::BodyId> id) {
     if (!id) {
         throw std::length_error("The 3D physics world holds \"maxBodies\" bodies already. Raise \"maxBodies\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world, or destroy bodies it no longer needs.");
     }

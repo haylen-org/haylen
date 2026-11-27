@@ -131,6 +131,9 @@ class Simulation {
     virtual void destroyBody(BodyId id) = 0;
     [[nodiscard]] virtual bool isBodyValid(BodyId id) const noexcept = 0;
 
+    // A body that a character made and moves, which goes with the character.
+    [[nodiscard]] virtual bool isCharacterBody(BodyId id) const noexcept = 0;
+
     // The slot of a body below `maxBodies`, which the world keeps per-body data at.
     [[nodiscard]] virtual std::size_t getBodySlot(BodyId id) const noexcept = 0;
 

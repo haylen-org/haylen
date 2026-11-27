@@ -1,13 +1,16 @@
 #include "3d/physics/jolt/VirtualCharacter3D.hpp"
 
+#include <Jolt/Physics/Body/BodyLockInterface.h>
+
 #include "3d/physics/jolt/CollisionShape3D.hpp"
 #include "3d/physics/jolt/Converter.hpp"
 #include "3d/physics/jolt/QueryFilter.hpp"
 
 namespace haylen::physics3d::jolt {
 
-// Every contact below the character may hold it, so the slope alone decides whether it stands.
-VirtualCharacter3D::VirtualCharacter3D(JPH::PhysicsSystem& physics, const Layers& bodyLayers, StepAllocator& memory, JPH::CharacterVsCharacterCollisionSimple& others, const Character3D::Options& options) : system(physics), layers(bodyLayers), allocator(memory), characters(others), shape(options.shape) {
+// Every contact below the character may hold it, so the slope alone decides whether it stands. Jolt makes the inner body with the character, or none when the physics system is full, which the character tells from the missing id.
+VirtualCharacter3D::VirtualCharacter3D(Simulation& owner, StepAllocator& memory, JPH::CharacterVsCharacterCollisionSimple& others, const Character3D::Options& options) : simulation(owner), system(owner.getSystem()), layers(owner.getLayers()), allocator(memory), characters(others), shape(options.shape), innerFollowsShape(options.innerBody && options.innerShape == nullptr) {
+    const std::shared_ptr<const physics3d::CollisionShape3D>& innerShape = options.innerShape != nullptr ? options.innerShape : options.shape;
     JPH::CharacterVirtualSettings settings;
     settings.SetEmbedded();
     settings.mShape = &CollisionShape3D::of(*options.shape);
@@ -19,7 +22,19 @@ VirtualCharacter3D::VirtualCharacter3D(JPH::PhysicsSystem& physics, const Layers
     settings.mCharacterPadding = options.padding;
     settings.mPenetrationRecoverySpeed = options.recoverySpeed;
     settings.mPredictiveContactDistance = options.predictiveDistance;
+    if (options.innerBody) {
+        settings.mInnerBodyShape = &CollisionShape3D::of(*innerShape);
+        settings.mInnerBodyLayer = owner.getLayers().getLayer({.category = options.category, .mask = options.mask, .group = 0}, Layers::Part::Moving);
+    }
+
     character = new JPH::CharacterVirtual(&settings, Converter::toJolt(options.position), Converter::toJolt(options.rotation), &system);
+    const JPH::BodyID inner = character->GetInnerBodyID();
+    if (!inner.IsInvalid()) {
+        simulation.adoptCharacterBody(inner, innerShape);
+        JPH::BodyLockWrite lock(system.GetBodyLockInterfaceNoLock(), inner);
+        InnerBodies3D::mark(lock.GetBody());
+    }
+
     character->SetCharacterVsCharacterCollision(&characters);
     characters.Add(character);
     configure(options);
@@ -28,6 +43,15 @@ VirtualCharacter3D::VirtualCharacter3D(JPH::PhysicsSystem& physics, const Layers
 
 VirtualCharacter3D::~VirtualCharacter3D() {
     characters.Remove(character);
+    const JPH::BodyID inner = character->GetInnerBodyID();
+    if (!inner.IsInvalid()) {
+        simulation.releaseCharacterBody(inner.GetIndexAndSequenceNumber());
+    }
+}
+
+std::optional<std::uint32_t> VirtualCharacter3D::getBodyId() const {
+    const JPH::BodyID inner = character->GetInnerBodyID();
+    return inner.IsInvalid() ? std::nullopt : std::optional(inner.GetIndexAndSequenceNumber());
 }
 
 void VirtualCharacter3D::configure(const Character3D::Options& value) {
@@ -46,7 +70,7 @@ void VirtualCharacter3D::configure(const Character3D::Options& value) {
 
 void VirtualCharacter3D::refreshContacts() {
     const QueryFilter layerFilter(layers, mask, false);
-    character->RefreshContacts({}, layerFilter, {}, {}, allocator);
+    character->RefreshContacts({}, layerFilter, innerBodies, {}, allocator);
 }
 
 math::Vec3 VirtualCharacter3D::move(math::Vec3 velocity, math::Vec3 gravity, float deltaSeconds) {
@@ -56,7 +80,7 @@ math::Vec3 VirtualCharacter3D::move(math::Vec3 velocity, math::Vec3 gravity, flo
     update.mWalkStairsStepUp = up * stepHeight;
     const QueryFilter layerFilter(layers, mask, false);
     character->SetLinearVelocity(Converter::toJolt(velocity));
-    character->ExtendedUpdate(deltaSeconds, Converter::toJolt(gravity), update, {}, layerFilter, {}, {}, allocator);
+    character->ExtendedUpdate(deltaSeconds, Converter::toJolt(gravity), update, {}, layerFilter, innerBodies, {}, allocator);
     return Converter::fromJolt(character->GetLinearVelocity());
 }
 
@@ -102,11 +126,17 @@ CharacterMotion3D::Ground VirtualCharacter3D::getGround() const {
 // The new shape may overlap the geometry by a little more than the padding, which the next move resolves, as standing up from a crouch next to a wall does.
 bool VirtualCharacter3D::setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) {
     const QueryFilter layerFilter(layers, mask, false);
-    if (!character->SetShape(&CollisionShape3D::of(*value), 1.5F * padding, {}, layerFilter, {}, {}, allocator)) {
+    if (!character->SetShape(&CollisionShape3D::of(*value), 1.5F * padding, {}, layerFilter, innerBodies, {}, allocator)) {
         return false;
     }
 
     shape = value;
+    const std::optional<std::uint32_t> inner = getBodyId();
+    if (innerFollowsShape && inner) {
+        character->SetInnerBodyShape(&CollisionShape3D::of(*value));
+        simulation.setCharacterBodyShape(*inner, value);
+    }
+
     return true;
 }
 
