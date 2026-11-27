@@ -533,7 +533,7 @@ TEST(SceneLuaTest, HooksThatFailToLeaveStillEndWhatTheirTableOwns) {
         fixture.runLua("scene.replace({load = function() async.sleep(20):await() end}, {duration = 0.2, loading = view})");
         ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
         EXPECT_NE(std::string(fixture.engine().getError()->what()).find("the view cannot exit"), std::string::npos);
-        EXPECT_EQ(fixture.lua("return timer.active(viewTimer)"), "false");
+        EXPECT_EQ(fixture.lua("return viewTimer.active"), "false");
     }
 
     test::LuaFixture fixture;
@@ -548,11 +548,11 @@ TEST(SceneLuaTest, HooksThatFailToLeaveStillEndWhatTheirTableOwns) {
     )");
     // clang-format on
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return timer.active(levelTimer)"), "true");
+    EXPECT_EQ(fixture.lua("return levelTimer.active"), "true");
     fixture.runLua("scene.pop()");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
     EXPECT_NE(std::string(fixture.engine().getError()->what()).find("the level cannot unload"), std::string::npos);
-    EXPECT_EQ(fixture.lua("return timer.active(levelTimer)"), "false");
+    EXPECT_EQ(fixture.lua("return levelTimer.active"), "false");
 }
 
 // A Lua scene takes the "params" of a change from Lua, so native code that brings it with a value of its own reaches the error screen.

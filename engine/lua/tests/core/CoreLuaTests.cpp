@@ -191,22 +191,43 @@ TEST(CoreLuaTest, SchedulesTimersOnTheFrameClock) {
         once = timer.after(0.1, function() fired = fired + 1 end)
         repeating = timer.every(0.1, function() ticks = ticks + 1 end, {count = 3})
         paused = timer.every(0.1, function() error('paused timers never fire') end)
-        timer.pause(paused)
+        paused.paused = true
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("return timer.active(once)"), "true");
+    EXPECT_EQ(fixture.lua("return once.active and paused.paused"), "true");
     fixture.frames(20, 0.05);
     EXPECT_EQ(fixture.lua("return fired .. ' ' .. ticks"), "1 3");
-    EXPECT_EQ(fixture.lua("return timer.active(once) or timer.active(repeating)"), "false");
+    EXPECT_EQ(fixture.lua("return once.active or repeating.active"), "false");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    fixture.runLua("timer.cancel(paused) failing = timer.after(0, function() error('timer failure') end)");
-    EXPECT_EQ(fixture.lua("return timer.active(paused)"), "false");
+    fixture.runLua("paused:cancel() failing = timer.after(0, function() error('timer failure') end)");
+    EXPECT_EQ(fixture.lua("return paused.active"), "false");
+    EXPECT_EQ(fixture.lua("return timer.cancel"), "nil");
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("timer failure"), std::string::npos);
     EXPECT_NE(fixture.lua("timer.after(1, 'not a function')").find("error: "), std::string::npos);
+}
+
+TEST(CoreLuaTest, ATimerHandlePausesAndResumesItsTimer) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        timer = require('haylen.timer')
+        ticks = 0
+        ticker = timer.every(0.1, function() ticks = ticks + 1 end)
+        ticker.paused = true
+    )");
+    // clang-format on
+
+    fixture.frames(6, 0.05);
+    EXPECT_EQ(fixture.lua("return ticks"), "0");
+    fixture.runLua("ticker.paused = false");
+    fixture.frames(3, 0.05);
+    EXPECT_EQ(fixture.lua("return ticks > 0 and ticker.active and not ticker.paused"), "true");
+    fixture.runLua("ticker:cancel()");
+    EXPECT_EQ(fixture.lua("return ticker.active"), "false");
 }
 
 TEST(CoreLuaTest, ControlsTheWindow) {

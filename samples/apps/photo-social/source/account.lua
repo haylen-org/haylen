@@ -20,7 +20,7 @@ function Account.signIn(owner, email, password)
         controller:cancel()
     end, {owner = owner})
     local response, failure = http.client.post(address, {json = {email = email, password = password}, controller = controller}):await()
-    timer.cancel(deadline)
+    deadline:cancel()
 
     if expired then
         return nil, {title = 'The sign-in took too long', message = string.format('The sign-in service did not answer within %d seconds. Try again.', Account.timeout)}

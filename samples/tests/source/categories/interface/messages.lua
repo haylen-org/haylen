@@ -102,7 +102,7 @@ function Messages:show(options)
     options.onDismiss = function(event)
         -- The upload stops with its message, which a swipe or the button that dismisses every message may take away.
         if event.message == self.uploading then
-            timer.cancel(self.uploadTimer)
+            self.uploadTimer:cancel()
         end
         self:report(event.message, 'left, ' .. event.reason)
     end
@@ -164,7 +164,7 @@ end
 -- One message follows an upload that fills its ring in ten steps and then turns into a success that leaves after a while.
 function Messages:upload()
     if self.uploadTimer then
-        timer.cancel(self.uploadTimer)
+        self.uploadTimer:cancel()
     end
     local message = self:show({text = 'Uploading the save', variant = 'outline', indicator = 'progress', progress = 0, duration = 0, position = 'bottomStart'})
     local step = 0

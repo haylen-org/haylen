@@ -88,7 +88,7 @@ function Relayout:cycle(enabled)
             language.step(1)
         end, {owner = self})
     else
-        timer.cancel(self.timer)
+        self.timer:cancel()
     end
 end
 

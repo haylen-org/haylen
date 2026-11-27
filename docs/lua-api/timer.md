@@ -45,7 +45,7 @@ timer.after(2, function() print('Press start to continue.') end, {processMode = 
 
 Calls `callback` once, on the first frame where at least `seconds` have passed. A delay of `0` or less runs the callback the next time the timers advance, and a delay that is NaN or infinite raises `A timer needs a finite number of seconds.`. The table `options` is optional and takes the keys of [Options](#options) except `count`.
 
-Returns the id of the timer, an integer that [`timer.cancel`](#timercancelid), [`timer.pause`](#timerpauseid-paused) and [`timer.active`](#timeractiveid) take. A `seconds` that is not a number raises `bad argument #1 to 'after' (number expected, got <type>)`, and a `callback` that is not a function raises `bad argument #2 to 'after' (function expected, got <type>)`.
+Returns the [`Timer`](#timer) handle of the timer. A `seconds` that is not a number raises `bad argument #1 to 'after' (number expected, got <type>)`, and a `callback` that is not a function raises `bad argument #2 to 'after' (function expected, got <type>)`.
 
 ```lua
 local timer = require('haylen.timer')
@@ -59,7 +59,7 @@ end)
 
 ### timer.every(seconds, callback, options)
 
-Calls `callback` every `seconds`, the first time after one interval. The option `count` limits the number of calls, and a count of `0` raises `A repeating timer needs a positive count, or a negative count to repeat until it is cancelled.`. The table `options` is optional and takes every key of [Options](#options). Returns the id of the timer.
+Calls `callback` every `seconds`, the first time after one interval. The option `count` limits the number of calls, and a count of `0` raises `A repeating timer needs a positive count, or a negative count to repeat until it is cancelled.`. The table `options` is optional and takes every key of [Options](#options). Returns the [`Timer`](#timer) handle of the timer.
 
 A long frame can cover several intervals. The callback then runs once for each interval in that frame, so no call is lost. A timer runs at most 256 times in one frame, and a timer with an interval that tiny drops the intervals it still owes after that. An interval of `0` or less calls the callback once per frame, and an interval that is NaN or infinite raises `A timer needs a finite number of seconds.`.
 
@@ -79,22 +79,14 @@ timer.every(0.5, function() level.enemies = level.enemies + 1 end, {owner = leve
 scene.push(level)
 ```
 
-### timer.cancel(id)
+## Timer
 
-Stops the timer so its callback never runs again. Cancelling a timer that already finished, was already cancelled or never existed does nothing. A callback may cancel its own timer or another one.
+A `Timer`, named `haylen.Timer` in messages, is the handle that `timer.after` and `timer.every` return. Dropping the handle does not stop the timer. Reading a member that it does not have raises `The type "haylen.Timer" has no member "<name>".`, and writing a property that is read-only raises `The type "haylen.Timer" has no writable property "<name>".`.
 
-```lua
-local timer = require('haylen.timer')
-
-local warning = timer.after(10, function() print('Hurry up.') end)
-
--- The player reached the goal in time.
-timer.cancel(warning)
-```
-
-### timer.pause(id, paused)
-
-Pauses or resumes one timer. The argument `paused` is `true` when it is left out, and `false` resumes the timer. A paused timer keeps the time it has left and does not count down. Pausing a timer that does not exist does nothing.
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `paused` | boolean | Pauses the timer while it is `true`. A paused timer keeps the time it has left and does not count down. Writing `false` resumes it. |
+| `active` | boolean, read-only | `true` while the timer is scheduled, also while it is paused, and `false` once it finished, was cancelled or lost its owner. During the last call of its callback, a timer already reads as not active. |
 
 ```lua
 local timer = require('haylen.timer')
@@ -102,28 +94,20 @@ local timer = require('haylen.timer')
 local spawner = timer.every(2, function() print('An enemy appears.') end)
 
 local function openMenu()
-    timer.pause(spawner)
+    spawner.paused = true
 end
 
 local function closeMenu()
-    timer.pause(spawner, false)
+    spawner.paused = false
 end
 
 openMenu()
 closeMenu()
-```
-
-### timer.active(id)
-
-Returns `true` while the timer is scheduled, also while it is paused. Returns `false` once it has finished, was cancelled or never existed. During the last call of its callback, a timer already reads as not active.
-
-```lua
-local timer = require('haylen.timer')
 
 local cooldown = timer.after(0.8, function() end)
 
 local function tryDash()
-    if timer.active(cooldown) then
+    if cooldown.active then
         return false
     end
     cooldown = timer.after(0.8, function() end)
@@ -131,6 +115,19 @@ local function tryDash()
 end
 
 print(tryDash()) -- false
+```
+
+### handle:cancel()
+
+Stops the timer so its callback never runs again. Cancelling a timer that already finished or was already cancelled does nothing. A callback may cancel its own timer or another one.
+
+```lua
+local timer = require('haylen.timer')
+
+local warning = timer.after(10, function() print('Hurry up.') end)
+
+-- The player reached the goal in time.
+warning:cancel()
 ```
 
 ## Errors
@@ -146,6 +143,8 @@ print(tryDash()) -- false
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` is another type. |
 | `A repeating timer needs a positive count, or a negative count to repeat until it is cancelled.` | The option `count` of `timer.every` is `0`. |
 | `A timer needs a finite number of seconds.` | The `seconds` of `timer.after` or `timer.every` is NaN or infinite. |
-| `bad argument #1 to 'cancel' (number expected, got <type>)` | The id of `timer.cancel`, `timer.pause` or `timer.active` is not an integer. A negative id raises `bad argument #1 to 'cancel' (expected a non-negative integer)`. |
+| `bad argument #1 to 'cancel' (haylen.Timer expected, got <type>)` | The method `cancel` was called on something that is not a `Timer`, such as with a dot instead of a colon. |
+| `The type "haylen.Timer" has no member "<name>".` | The handle has no member of that name. |
+| `The type "haylen.Timer" has no writable property "<name>".` | The property `active` was written. |
 
-The function in each message is the one that was called, such as `'every'` or `'pause'`.
+The function in each message is the one that was called, such as `'every'` or `'cancel'`.

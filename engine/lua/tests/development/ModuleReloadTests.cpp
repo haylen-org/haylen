@@ -393,7 +393,7 @@ require('hud')
     fixture->frames(1);
     EXPECT_EQ(lua("return pings"), "1");
     EXPECT_EQ(lua("return bus.size"), "1");
-    EXPECT_EQ(lua("local timer = require('haylen.timer') return tostring(timer.active(timers[1])) .. ' ' .. tostring(timer.active(timers[2]))"), "false true");
+    EXPECT_EQ(lua("return tostring(timers[1].active) .. ' ' .. tostring(timers[2].active)"), "false true");
     EXPECT_EQ(lua("return #require('haylen.debug').monitors()"), "1");
     EXPECT_EQ(lua("return unmounted"), "1");
     // The handlers of the nodes listen to the events of the GUIs next to the listener that the module registers again.

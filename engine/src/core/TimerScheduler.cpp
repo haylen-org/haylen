@@ -9,19 +9,19 @@
 
 namespace haylen::core {
 
-TimerScheduler::Id TimerScheduler::after(float delaySeconds, std::function<void()> callback) {
+Connection TimerScheduler::after(float delaySeconds, std::function<void()> callback) {
     return after(delaySeconds, std::move(callback), Options{});
 }
 
-TimerScheduler::Id TimerScheduler::after(float delaySeconds, std::function<void()> callback, Options options) {
+Connection TimerScheduler::after(float delaySeconds, std::function<void()> callback, Options options) {
     return add(0.0F, delaySeconds, 1, std::move(callback), options);
 }
 
-TimerScheduler::Id TimerScheduler::every(float intervalSeconds, std::function<void()> callback, int count) {
+Connection TimerScheduler::every(float intervalSeconds, std::function<void()> callback, int count) {
     return every(intervalSeconds, std::move(callback), count, Options{});
 }
 
-TimerScheduler::Id TimerScheduler::every(float intervalSeconds, std::function<void()> callback, int count, Options options) {
+Connection TimerScheduler::every(float intervalSeconds, std::function<void()> callback, int count, Options options) {
     if (count == 0) {
         throw std::invalid_argument("A repeating timer needs a positive count, or a negative count to repeat until it is cancelled.");
     }
@@ -33,7 +33,7 @@ ProcessMode TimerScheduler::resolveMode(const Options& options) {
     return options.processMode == ProcessMode::Inherit && options.parentMode ? options.parentMode() : options.processMode;
 }
 
-TimerScheduler::Id TimerScheduler::add(float interval, float delay, int count, std::function<void()> callback, Options options) {
+Connection TimerScheduler::add(float interval, float delay, int count, std::function<void()> callback, Options options) {
     if (!callback) {
         throw std::invalid_argument("A timer needs a callback.");
     }
@@ -43,7 +43,6 @@ TimerScheduler::Id TimerScheduler::add(float interval, float delay, int count, s
     }
 
     auto timer = std::make_shared<Timer>();
-    timer->id = nextId++;
     timer->interval = std::max(0.0F, interval);
     timer->remaining = std::max(0.0F, delay);
     timer->repeatsLeft = count;
@@ -52,43 +51,8 @@ TimerScheduler::Id TimerScheduler::add(float interval, float delay, int count, s
 
     // Timers created from a callback start on the next update so the running iteration stays valid.
     std::vector<std::shared_ptr<Timer>>& destination = updating ? pending : timers;
-    destination.push_back(std::move(timer));
-    return destination.back()->id;
-}
-
-TimerScheduler::Timer* TimerScheduler::find(Id id) const noexcept {
-    for (const auto* list : {&timers, &pending}) {
-        const auto found = std::find_if(list->begin(), list->end(), [id](const std::shared_ptr<Timer>& timer) { return timer->id == id; });
-        if (found != list->end()) {
-            return found->get();
-        }
-    }
-
-    return nullptr;
-}
-
-void TimerScheduler::cancel(Id id) noexcept {
-    if (Timer* timer = find(id)) {
-        timer->cancelled = true;
-    }
-}
-
-void TimerScheduler::pause(Id id, bool paused) noexcept {
-    if (Timer* timer = find(id)) {
-        timer->paused = paused;
-    }
-}
-
-Connection TimerScheduler::getConnection(Id id) {
-    for (const auto* list : {&timers, &pending}) {
-        for (const std::shared_ptr<Timer>& timer : *list) {
-            if (timer->id == id) {
-                return Connection(std::weak_ptr<Connection::Link>(timer));
-            }
-        }
-    }
-
-    return {};
+    destination.push_back(timer);
+    return Connection(std::weak_ptr<Connection::Link>(timer));
 }
 
 void TimerScheduler::clear() noexcept {
@@ -106,11 +70,6 @@ void TimerScheduler::clear() noexcept {
     if (!updating) {
         timers.clear();
     }
-}
-
-bool TimerScheduler::isActive(Id id) const noexcept {
-    const Timer* timer = find(id);
-    return timer != nullptr && !timer->cancelled;
 }
 
 void TimerScheduler::update(const FrameClock& clock) {
@@ -143,7 +102,7 @@ void TimerScheduler::update(const FrameClock& clock) {
             const std::size_t index = due.back().second;
             due.pop_back();
             Timer& timer = *timers[index];
-            if (timer.cancelled || timer.paused || timer.firedThisUpdate || timer.repeatsLeft == 0) {
+            if (timer.isEnded() || timer.paused || timer.firedThisUpdate || timer.repeatsLeft == 0) {
                 continue;
             }
 
@@ -162,7 +121,7 @@ void TimerScheduler::update(const FrameClock& clock) {
             timer.cancelled = timer.repeatsLeft == 0;
             timer.callback();
 
-            if (!timer.cancelled && !timer.paused && !timer.firedThisUpdate && timer.remaining <= 0.0F) {
+            if (!timer.isEnded() && !timer.paused && !timer.firedThisUpdate && timer.remaining <= 0.0F) {
                 due.emplace_back(timer.remaining, index);
                 std::ranges::push_heap(due, std::greater<>());
             }
@@ -198,7 +157,7 @@ void TimerScheduler::advance(const FrameClock& clock) {
 }
 
 bool TimerScheduler::isRunning(const Timer& timer, const FrameClock& clock) {
-    return !timer.cancelled && !timer.paused && clock.canProcess(resolveMode(timer.options));
+    return !timer.isEnded() && !timer.paused && clock.canProcess(resolveMode(timer.options));
 }
 
 float TimerScheduler::getStep(const Timer& timer, const FrameClock& clock) noexcept {
@@ -207,7 +166,7 @@ float TimerScheduler::getStep(const Timer& timer, const FrameClock& clock) noexc
 
 void TimerScheduler::finishUpdate() {
     updating = false;
-    std::erase_if(timers, [](const std::shared_ptr<Timer>& timer) { return timer->cancelled; });
+    std::erase_if(timers, [](const std::shared_ptr<Timer>& timer) { return timer->isEnded(); });
     std::move(pending.begin(), pending.end(), std::back_inserter(timers));
     pending.clear();
 }

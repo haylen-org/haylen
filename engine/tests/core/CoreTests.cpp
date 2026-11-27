@@ -7,11 +7,13 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/Utf8.hpp"
 
@@ -122,7 +124,7 @@ TEST_F(TimerSchedulerTest, FiresDelayedAndRepeatingTimers) {
     int once = 0;
     int repeated = 0;
     timers.after(0.5F, [&] { ++once; });
-    const TimerScheduler::Id repeating = timers.every(0.25F, [&] { ++repeated; }, 3);
+    const Connection repeating = timers.every(0.25F, [&] { ++repeated; }, 3);
 
     step(0.3);
     EXPECT_EQ(once, 0);
@@ -134,7 +136,7 @@ TEST_F(TimerSchedulerTest, FiresDelayedAndRepeatingTimers) {
 
     step(1.0);
     EXPECT_EQ(repeated, 3);
-    EXPECT_FALSE(timers.isActive(repeating));
+    EXPECT_FALSE(repeating.isConnected());
     EXPECT_EQ(timers.size(), 0U);
     EXPECT_THROW((void)timers.every(0.25F, [] {}, 0), std::invalid_argument);
     EXPECT_THROW((void)timers.after(0.25F, {}), std::invalid_argument);
@@ -155,41 +157,64 @@ TEST_F(TimerSchedulerTest, RefusesSecondsThatAreNotFinite) {
 
 TEST_F(TimerSchedulerTest, PauseCancelAndClear) {
     int calls = 0;
-    const TimerScheduler::Id id = timers.every(0.1F, [&] { ++calls; });
-    timers.pause(id, true);
+    Connection timer = timers.every(0.1F, [&] { ++calls; });
+    timer.setBlocked(true);
+    EXPECT_TRUE(timer.isBlocked());
     step(1.0);
     EXPECT_EQ(calls, 0);
 
-    timers.pause(id, false);
+    timer.setBlocked(false);
     step(0.1);
     EXPECT_EQ(calls, 1);
 
-    timers.cancel(id);
+    timer.disconnect();
     step(1.0);
     EXPECT_EQ(calls, 1);
-    EXPECT_FALSE(timers.isActive(id));
+    EXPECT_FALSE(timer.isConnected());
 
-    timers.after(0.1F, [&] { ++calls; });
+    const Connection cleared = timers.after(0.1F, [&] { ++calls; });
     timers.clear();
     step(1.0);
     EXPECT_EQ(calls, 1);
-    EXPECT_FALSE(timers.isActive(9999));
+    EXPECT_FALSE(cleared.isConnected());
+}
+
+TEST_F(TimerSchedulerTest, TimersEndWithTheLifetimeOfTheirOwner) {
+    std::vector<std::string> fired;
+    LifetimeSource owner;
+    const Connection kept = timers.every(0.1F, [&] { fired.emplace_back("kept"); });
+    const Connection owned = timers.every(0.1F, [&] { fired.emplace_back("owned"); }, -1, {.owner = owner.getLifetime()});
+
+    // A timer that ends its owner in the same update stops the timer of that owner before it fires.
+    // clang-format off
+    const Connection ending = timers.after(0.05F, [&] {
+        fired.emplace_back("ending");
+        owner.end();
+    });
+    // clang-format on
+
+    step(0.1);
+    EXPECT_EQ(fired, (std::vector<std::string>{"ending", "kept"}));
+    EXPECT_FALSE(owned.isConnected());
+    EXPECT_FALSE(ending.isConnected());
+    EXPECT_TRUE(kept.isConnected());
+    EXPECT_EQ(timers.size(), 1U);
 }
 
 TEST_F(TimerSchedulerTest, CallbacksCanScheduleAndCancelTimers) {
     std::vector<std::string> events;
-    TimerScheduler::Id pendingId = 0;
+    Connection pending;
 
     // clang-format off
     timers.after(0.1F, [&] {
         events.emplace_back("first");
-        pendingId = timers.after(0.1F, [&] { events.emplace_back("second"); });
-        EXPECT_TRUE(timers.isActive(pendingId));
+        pending = timers.after(0.1F, [&] { events.emplace_back("second"); });
+        EXPECT_TRUE(pending.isConnected());
     });
     // clang-format on
 
-    const TimerScheduler::Id cancelled = timers.after(0.1F, [&] { events.emplace_back("cancelled"); });
-    timers.after(0.05F, [&, cancelled] { timers.cancel(cancelled); });
+    Connection cancelled = timers.after(0.1F, [&] { events.emplace_back("cancelled"); });
+    timers.after(0.05F, [&cancelled] { cancelled.disconnect(); });
 
     step(0.2);
     EXPECT_EQ(events, (std::vector<std::string>{"first"}));
@@ -200,7 +225,7 @@ TEST_F(TimerSchedulerTest, CallbacksCanScheduleAndCancelTimers) {
 
 TEST_F(TimerSchedulerTest, ClearingFromACallbackDropsEveryTimerWithTheOnesItCreated) {
     int calls = 0;
-    TimerScheduler::Id created = 0;
+    Connection created;
     // clang-format off
     timers.after(0.1F, [&] {
         created = timers.after(0.1F, [&calls] { ++calls; });
@@ -212,7 +237,7 @@ TEST_F(TimerSchedulerTest, ClearingFromACallbackDropsEveryTimerWithTheOnesItCrea
 
     step(0.2);
     EXPECT_EQ(calls, 0);
-    EXPECT_FALSE(timers.isActive(created));
+    EXPECT_FALSE(created.isConnected());
     EXPECT_EQ(timers.size(), 0U);
     step(1.0);
     EXPECT_EQ(calls, 0);
@@ -274,29 +299,18 @@ TEST_F(TimerSchedulerTest, InheritingTimersFollowTheModeOfTheirParent) {
     EXPECT_EQ(calls, 1) << "An own mode wins over the parent.";
 }
 
-TEST_F(TimerSchedulerTest, ConnectionsCancelAndBlockTimers) {
+TEST_F(TimerSchedulerTest, AConnectionScopeCancelsItsTimers) {
     int calls = 0;
-    const TimerScheduler::Id id = timers.every(0.1F, [&] { ++calls; });
-    Connection connection = timers.getConnection(id);
-    EXPECT_TRUE(connection.isConnected());
-
-    connection.setBlocked(true);
-    EXPECT_TRUE(connection.isBlocked());
-    step(0.5);
-    EXPECT_EQ(calls, 0);
-
-    connection.setBlocked(false);
-    step(0.1);
-    EXPECT_EQ(calls, 1);
-
+    const Connection connection = timers.every(0.1F, [&] { ++calls; });
     {
         ConnectionScope scope;
         scope.add(connection);
+        step(0.1);
     }
 
-    EXPECT_FALSE(timers.isActive(id));
+    step(0.5);
+    EXPECT_EQ(calls, 1);
     EXPECT_FALSE(connection.isConnected());
-    EXPECT_FALSE(timers.getConnection(12345).isConnected());
 }
 
 TEST(Utf8Test, DecodesValidSequences) {

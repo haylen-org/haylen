@@ -9,15 +9,14 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/ProcessMode.hpp"
 
 namespace haylen::core {
 
-// Frame-driven timers. Callbacks run inside `update()` on the frame thread. Each timer runs on scaled or unscaled time and has a process mode, so a timer of a pause menu keeps running while the game is paused.
+// Frame-driven timers. Callbacks run inside `update()` on the frame thread. Each timer runs on scaled or unscaled time and has a process mode, so a timer of a pause menu keeps running while the game is paused. Starting a timer returns a connection that cancels it, and blocking the connection pauses the timer.
 class TimerScheduler final {
   public:
-    using Id = std::uint64_t;
-
     // A repeating timer runs at most this many times in one update and drops the intervals it still owes after that.
     static constexpr std::uint32_t kMaxCallsPerUpdate = 256;
 
@@ -30,16 +29,17 @@ class TimerScheduler final {
 
         // Counts real time, ignoring the time scale.
         bool unscaled = false;
+
+        // Cancels the timer once the lifetime of the owner ended, before it would fire again.
+        Lifetime owner{};
     };
 
     // Seconds of 0 or less fire on the next update, and seconds that are not finite throw `std::invalid_argument`.
-    Id after(float delaySeconds, std::function<void()> callback);
-    Id after(float delaySeconds, std::function<void()> callback, Options options);
-    Id every(float intervalSeconds, std::function<void()> callback, int count = -1);
-    Id every(float intervalSeconds, std::function<void()> callback, int count, Options options);
+    Connection after(float delaySeconds, std::function<void()> callback);
+    Connection after(float delaySeconds, std::function<void()> callback, Options options);
+    Connection every(float intervalSeconds, std::function<void()> callback, int count = -1);
+    Connection every(float intervalSeconds, std::function<void()> callback, int count, Options options);
 
-    void cancel(Id id) noexcept;
-    void pause(Id id, bool paused) noexcept;
     void clear() noexcept;
     void update(const FrameClock& clock);
 
@@ -49,17 +49,12 @@ class TimerScheduler final {
     // Counts the time of a frame that updates nothing, such as a frame that an app that redraws on change skips, without firing any timer, so a timer that the time made due fires in the next update.
     void advance(const FrameClock& clock);
 
-    // Returns a connection that cancels the timer, which ties it to a `ConnectionScope`. Blocking the connection pauses the timer.
-    [[nodiscard]] Connection getConnection(Id id);
-
-    [[nodiscard]] bool isActive(Id id) const noexcept;
     [[nodiscard]] std::size_t size() const noexcept {
         return timers.size() + pending.size();
     }
 
   private:
     struct Timer final : Connection::Link {
-        Id id = 0;
         float interval = 0.0F;
         float remaining = 0.0F;
         int repeatsLeft = 0;
@@ -74,7 +69,12 @@ class TimerScheduler final {
             cancelled = true;
         }
         [[nodiscard]] bool isConnected() const noexcept override {
-            return !cancelled;
+            return !isEnded();
+        }
+
+        // Whether the timer was cancelled, fired its last time or lost its owner.
+        [[nodiscard]] bool isEnded() const noexcept {
+            return cancelled || options.owner.isEnded();
         }
         void setBlocked(bool value) override {
             paused = value;
@@ -88,8 +88,7 @@ class TimerScheduler final {
     [[nodiscard]] static bool isRunning(const Timer& timer, const FrameClock& clock);
     [[nodiscard]] static float getStep(const Timer& timer, const FrameClock& clock) noexcept;
 
-    Id add(float interval, float delay, int count, std::function<void()> callback, Options options);
-    [[nodiscard]] Timer* find(Id id) const noexcept;
+    Connection add(float interval, float delay, int count, std::function<void()> callback, Options options);
     void finishUpdate();
 
     std::vector<std::shared_ptr<Timer>> timers;
@@ -97,7 +96,6 @@ class TimerScheduler final {
 
     // The due timers of the running update, as a heap of their remaining time and their place in the list, which every update reuses.
     std::vector<std::pair<float, std::size_t>> due;
-    Id nextId = 1;
     bool updating = false;
 };
 

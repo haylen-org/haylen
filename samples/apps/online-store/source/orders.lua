@@ -69,7 +69,7 @@ end
 -- Moves an order on to a stage, tells about it and waits for the stage after it.
 function Orders.advance(order, stage)
     if order.timer then
-        timer.cancel(order.timer)
+        order.timer:cancel()
     end
     order.stage = stage
     Orders.describe(order)

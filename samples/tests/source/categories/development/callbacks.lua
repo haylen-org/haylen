@@ -48,7 +48,7 @@ end
 
 function Callbacks:makeClosure()
     if self.closureTimer then
-        timer.cancel(self.closureTimer)
+        self.closureTimer:cancel()
     end
     self.closureTimer = timer.every(Callbacks.interval, ticks.makeClosure(self), {owner = self})
 end

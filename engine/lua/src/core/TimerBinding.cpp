@@ -10,16 +10,18 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/ScriptedScene.hpp"
 
 namespace haylen::lua::core {
 
-// Shared by `after` and `every`: `timer.after(seconds, fn, options)` and `timer.every(seconds, fn, options)`. A timer with an owner holds its function through the owner and ends with it, and one that inherits its process mode follows the mode of its owner.
+// Shared by `after` and `every`: `timer.after(seconds, fn, options)` and `timer.every(seconds, fn, options)`, which return the handle of the timer. A timer with an owner holds its function through the owner and ends with it, and one that inherits its process mode follows the mode of its owner.
 int TimerBinding::start(lua_State* L, bool repeating) {
     const auto seconds = lua::Stack::read<float>(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
@@ -44,6 +46,10 @@ int TimerBinding::start(lua_State* L, bool repeating) {
         owner = lua::Owners::pushDefault(L);
     }
 
+    if (owner != 0) {
+        options.owner = lua::Owners::getLifetime(L, owner);
+    }
+
     if (owner != 0 && options.processMode == haylen::core::ProcessMode::Inherit) {
         options.parentMode = lua::ScriptedScene::followOwnerMode(L, owner);
     }
@@ -59,13 +65,13 @@ int TimerBinding::start(lua_State* L, bool repeating) {
     // clang-format on
 
     haylen::core::TimerScheduler& timers = lua::Runtime::getEngine(L).getTimers();
-    const haylen::core::TimerScheduler::Id id = repeating ? timers.every(seconds, std::move(callback), count, options) : timers.after(seconds, std::move(callback), options);
+    haylen::core::Connection connection = repeating ? timers.every(seconds, std::move(callback), count, std::move(options)) : timers.after(seconds, std::move(callback), std::move(options));
 
     if (owner != 0) {
-        lua::Owners::add(L, owner, timers.getConnection(id));
+        lua::Owners::add(L, owner, connection);
     }
 
-    lua::Stack::push(L, id);
+    lua::Userdata::emplace<Timer>(L, Timer{.connection = std::move(connection)});
     return 1;
 }
 
@@ -78,29 +84,37 @@ int TimerBinding::every(lua_State* L) {
 }
 
 int TimerBinding::cancel(lua_State* L) {
-    lua::Runtime::getEngine(L).getTimers().cancel(lua::Stack::read<haylen::core::TimerScheduler::Id>(L, 1));
+    lua::Userdata::check<Timer>(L, 1).connection.disconnect();
     return 0;
 }
 
-int TimerBinding::pause(lua_State* L) {
-    lua::Runtime::getEngine(L).getTimers().pause(lua::Stack::read<haylen::core::TimerScheduler::Id>(L, 1), lua_isnoneornil(L, 2) || lua_toboolean(L, 2) != 0);
+int TimerBinding::isPaused(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Timer>(L, 1).connection.isBlocked());
+    return 1;
+}
+
+int TimerBinding::setPaused(lua_State* L) {
+    lua::Userdata::check<Timer>(L, 1).connection.setBlocked(lua::Stack::read<bool>(L, 3));
     return 0;
 }
 
-int TimerBinding::active(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getTimers().isActive(lua::Stack::read<haylen::core::TimerScheduler::Id>(L, 1)));
+int TimerBinding::isActive(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Timer>(L, 1).connection.isConnected());
     return 1;
 }
 
 int TimerBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"after", &lua::Binding::native<&after>}, {"every", &lua::Binding::native<&every>}, {"cancel", &cancel}, {"pause", &pause}, {"active", &active}, {nullptr, nullptr},
+        {"after", &lua::Binding::native<&after>},
+        {"every", &lua::Binding::native<&every>},
+        {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
 }
 
 void TimerBinding::install(lua_State* L) {
+    lua::ClassBuilder<Timer>(L).function("cancel", &lua::Binding::native<&cancel>).property("paused", &isPaused, &lua::Binding::native<&setPaused>).property("active", &isActive).install();
     lua::Binding::preload(L, "haylen.timer", &open);
 }
 

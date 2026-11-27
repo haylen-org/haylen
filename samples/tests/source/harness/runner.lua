@@ -138,7 +138,7 @@ end
 
 function runner.next()
     if runner.timer then
-        timer.cancel(runner.timer)
+        runner.timer:cancel()
     end
     runner.index = runner.index + 1
     runner.show()
@@ -191,7 +191,7 @@ end
 -- Leaves the run for the menu.
 function runner.stop()
     if runner.timer then
-        timer.cancel(runner.timer)
+        runner.timer:cancel()
         runner.timer = nil
     end
     runner.disconnect()

@@ -41,7 +41,7 @@ function Ambient:enter()
         hint = 'Pick an ambient color, which eases in over 0.8 seconds with a tween. Until you pick one, the test walks through them on its own.',
         code = Ambient.code,
         controls = {ui.formField{label = 'Ambient light', ui.radioGroup{id = 'preset', items = items, selected = Ambient.presets[self.preset].id, onChange = function(event)
-            timer.cancel(self.tour)
+            self.tour:cancel()
             self:choose(event.value)
         end}}},
         focus = 'preset',
