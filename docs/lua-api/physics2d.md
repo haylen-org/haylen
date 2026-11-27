@@ -493,9 +493,11 @@ scene.push({
 })
 ```
 
-### body:applyForce(fx, fy, px, py)
+### body:applyForce(fx, fy, px, py, options)
 
-Applies a force until the next step and wakes the body. Without `px, py`, the force acts on the center of mass. With a world point `px, py`, it also makes the body spin.
+Applies a force until the next step. Without `px, py`, the force acts on the center of mass. With a world point `px, py`, it also makes the body spin.
+
+The force wakes the body and starts its sleep timer again, unless the table `options` gives `wake = false`. A force that does not wake acts only while the body is awake and leaves its sleep timer running, so a body that a steady push holds at rest still falls asleep, as the bodies in a [force field](#forcefield2d) do. Pass `nil, nil` for the point to push at the center of mass with options, such as `body:applyForce(0, -40, nil, nil, {wake = false})`. An unknown option raises `Unknown option "<key>".`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -544,9 +546,9 @@ scene.push({
 })
 ```
 
-### body:applyTorque(torque)
+### body:applyTorque(torque, options)
 
-Applies a torque until the next step and wakes the body. The torque is in kilograms times squared world units per second squared.
+Applies a torque until the next step. The torque is in kilograms times squared world units per second squared. The table `options` takes `wake`, as [`body:applyForce`](#bodyapplyforcefx-fy-px-py-options) does.
 
 ```lua
 local physics2d = require('haylen.physics2d')

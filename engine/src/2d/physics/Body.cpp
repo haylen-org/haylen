@@ -181,15 +181,15 @@ math::Vec2 Body::getWorldCenter() const {
     return Box2DConverter::toPixels(b2Body_GetWorldCenter(body), world->getPixelsPerMeter());
 }
 
-void Body::applyForce(math::Vec2 force, std::optional<math::Vec2> point) {
+void Body::applyForce(math::Vec2 force, std::optional<math::Vec2> point, bool wake) {
     const float scale = world->getPixelsPerMeter();
     const b2BodyId body = b2LoadBodyId(checkedId());
     if (point) {
-        b2Body_ApplyForce(body, Box2DConverter::toMeters(force, scale), Box2DConverter::toMeters(*point, scale), true);
+        b2Body_ApplyForce(body, Box2DConverter::toMeters(force, scale), Box2DConverter::toMeters(*point, scale), wake);
         return;
     }
 
-    b2Body_ApplyForceToCenter(body, Box2DConverter::toMeters(force, scale), true);
+    b2Body_ApplyForceToCenter(body, Box2DConverter::toMeters(force, scale), wake);
 }
 
 void Body::applyImpulse(math::Vec2 impulse, std::optional<math::Vec2> point) {
@@ -203,9 +203,9 @@ void Body::applyImpulse(math::Vec2 impulse, std::optional<math::Vec2> point) {
     b2Body_ApplyLinearImpulseToCenter(body, Box2DConverter::toMeters(impulse, scale), true);
 }
 
-void Body::applyTorque(float torque) {
+void Body::applyTorque(float torque, bool wake) {
     const float scale = world->getPixelsPerMeter();
-    b2Body_ApplyTorque(b2LoadBodyId(checkedId()), torque / (scale * scale), true);
+    b2Body_ApplyTorque(b2LoadBodyId(checkedId()), torque / (scale * scale), wake);
 }
 
 void Body::applyAngularImpulse(float impulse) {

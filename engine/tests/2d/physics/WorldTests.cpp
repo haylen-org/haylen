@@ -8,6 +8,7 @@
 #include <limits>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -30,6 +31,29 @@ class PhysicsWorld2DTest : public ::testing::Test {
         }
     }
 };
+
+// A push that does not wake acts on an awake body without holding it awake, and leaves a sleeping body asleep.
+TEST_F(PhysicsWorld2DTest, PushesWithoutWakingWhenTheForceOrTorqueSaysSo) {
+    World world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});
+    Body ground = world.createBody({.type = Body::Type::Static, .position = {0.0F, 400.0F}});
+    ground.addBox({1000.0F, 20.0F});
+    Body crate = world.createBody({.position = {0.0F, 374.0F}});
+    crate.addBox({32.0F, 32.0F});
+    for (int step = 0; step < 180; ++step) {
+        crate.applyForce({0.0F, crate.getMass() * 100.0F}, std::nullopt, false);
+        world.step(1.0F / 60.0F);
+    }
+
+    ASSERT_FALSE(crate.isAwake());
+    crate.applyForce({crate.getMass() * 5000.0F, 0.0F}, std::nullopt, false);
+    crate.applyTorque(crate.getInertia() * 50.0F, false);
+    world.step(1.0F / 60.0F);
+    EXPECT_FALSE(crate.isAwake());
+    EXPECT_EQ(crate.getVelocity(), haylen::math::Vec2{});
+
+    crate.applyTorque(1.0F);
+    EXPECT_TRUE(crate.isAwake());
+}
 
 TEST_F(PhysicsWorld2DTest, DropsBodiesOntoGroundAndReportsContacts) {
     World world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});

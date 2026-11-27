@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "haylen/2d/physics/Body.hpp"
@@ -17,6 +19,7 @@ class BodyBinding final {
   public:
     // A drop of a body or a mover through one-way platforms lasts this many seconds unless the call names its time.
     static constexpr float kDropSeconds = 0.2F;
+    static constexpr std::array<std::string_view, 1> kPushFields{"wake"};
 
     static void install(lua_State* L);
 
@@ -26,6 +29,7 @@ class BodyBinding final {
     // Pushes the data table of the world that owns the body at index 1 and the key of the body.
     static void pushDataSlot(lua_State* L, std::uint64_t id);
     [[nodiscard]] static std::optional<haylen::math::Vec2> readOptionalPoint(lua_State* L, int index);
+    [[nodiscard]] static bool readWake(lua_State* L, int index);
     static int pushNewShape(lua_State* L, haylen::physics2d::Shape shape);
     static int pushNewShapes(lua_State* L, const std::vector<haylen::physics2d::Shape>& created);
 

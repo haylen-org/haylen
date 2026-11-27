@@ -101,6 +101,29 @@ TEST(Physics2DLuaTest, SimulatesWorldsFromLua) {
     EXPECT_EQ(fixture.lua("return type(world.onContactBegin)"), "function");
 }
 
+TEST(Physics2DLuaTest, PushesASleepingBodyOnlyWhenTheForceOrTorqueWakesIt) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.newWorld({gravity = {0, 980}})
+        ground = world:createBody({type = 'static', x = 0, y = 400})
+        ground:addBox(1000, 20)
+        crate = world:createBody({x = 0, y = 374})
+        crate:addBox(32, 32)
+        for step = 1, 180 do world:step(1 / 60) end
+        asleep = crate.awake
+        crate:applyForce(crate.mass * 5000, 0, nil, nil, {wake = false})
+        crate:applyTorque(crate.inertia * 50, {wake = false})
+        world:step(1 / 60)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return tostring(asleep) .. ' ' .. tostring(crate.awake) .. ' ' .. crate.velocity.x"), "false false 0.0");
+    EXPECT_EQ(fixture.lua("crate:applyForce(1, 0) return tostring(crate.awake)"), "true");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(crate.applyTorque, crate, 1, {wake = false, gently = true}) return message:match('Unknown.*')"), "Unknown option \"gently\".");
+}
+
 TEST(Physics2DLuaTest, DeliversEveryEventWhenACallbackStepsTheWorld) {
     test::LuaFixture fixture;
     // clang-format off

@@ -103,9 +103,10 @@ class Body final {
     void setInertia(float value);
     [[nodiscard]] math::Vec2 getWorldCenter() const;
 
-    void applyForce(math::Vec2 force, std::optional<math::Vec2> point = std::nullopt);
+    // A force or torque that does not wake the body acts only while it is awake and leaves its sleep timer running, so a body that a steady push holds at rest still falls asleep, while one that wakes it starts the timer again.
+    void applyForce(math::Vec2 force, std::optional<math::Vec2> point = std::nullopt, bool wake = true);
     void applyImpulse(math::Vec2 impulse, std::optional<math::Vec2> point = std::nullopt);
-    void applyTorque(float torque);
+    void applyTorque(float torque, bool wake = true);
     void applyAngularImpulse(float impulse);
 
     [[nodiscard]] float getLinearDamping() const;

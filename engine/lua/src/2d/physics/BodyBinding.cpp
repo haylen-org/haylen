@@ -9,6 +9,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::physics2d {
@@ -42,6 +43,19 @@ std::optional<haylen::math::Vec2> BodyBinding::readOptionalPoint(lua_State* L, i
     }
 
     return haylen::math::Vec2{lua::Stack::read<float>(L, index), lua::Stack::read<float>(L, index + 1)};
+}
+
+// Reads the trailing options `{wake}` of a force or a torque, which wake the body unless they say otherwise.
+bool BodyBinding::readWake(lua_State* L, int index) {
+    bool wake = true;
+    if (lua_isnoneornil(L, index)) {
+        return wake;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kPushFields});
+    lua::Table::readField(L, index, "wake", wake);
+    return wake;
 }
 
 int BodyBinding::pushNewShape(lua_State* L, haylen::physics2d::Shape shape) {
@@ -321,7 +335,7 @@ int BodyBinding::setData(lua_State* L) {
 }
 
 int BodyBinding::applyForce(lua_State* L) {
-    check(L).applyForce({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, readOptionalPoint(L, 4));
+    check(L).applyForce({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, readOptionalPoint(L, 4), readWake(L, 6));
     return 0;
 }
 
@@ -331,7 +345,7 @@ int BodyBinding::applyImpulse(lua_State* L) {
 }
 
 int BodyBinding::applyTorque(lua_State* L) {
-    check(L).applyTorque(lua::Stack::read<float>(L, 2));
+    check(L).applyTorque(lua::Stack::read<float>(L, 2), readWake(L, 3));
     return 0;
 }
 
