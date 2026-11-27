@@ -11,6 +11,8 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ConnectionScope.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/SceneLoad.hpp"
 #include "haylen/core/Signal.hpp"
@@ -100,6 +102,11 @@ class Scene {
         return connections;
     }
 
+    // The lifetime that ends when the scene unloads, which owns the listeners, timers, tweens and jobs that the scene registers with it. A scene that loads again gives a new one.
+    [[nodiscard]] Lifetime getLifetime() const noexcept {
+        return lifetime.getLifetime();
+    }
+
   private:
     friend class SceneManager;
 
@@ -108,6 +115,7 @@ class Scene {
     State state = State::Created;
     std::shared_ptr<SceneLoad> loading;
     ConnectionScope connections;
+    LifetimeSource lifetime;
 };
 
 } // namespace haylen::core

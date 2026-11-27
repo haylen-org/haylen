@@ -11,6 +11,7 @@
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameQueue.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/Signal.hpp"
 
@@ -222,10 +223,10 @@ TEST(SignalTest, BlocksTheSignalOrOneSlot) {
 TEST(SignalTest, SlotsOfADestroyedOwnerDisconnect) {
     Signal<> signal;
     int calls = 0;
-    auto owner = std::make_shared<int>(0);
-    const Connection connection = signal.connect([&] { ++calls; }, {.owner = owner});
+    core::LifetimeSource owner;
+    const Connection connection = signal.connect([&] { ++calls; }, {.owner = owner.getLifetime()});
     signal.emit();
-    owner.reset();
+    owner.end();
     EXPECT_EQ(signal.getStaleCount(), 1U);
     signal.emit();
     EXPECT_EQ(calls, 1);
@@ -456,11 +457,11 @@ TEST(EventBusTest, OwnersClearAndStatistics) {
     FrameQueue queue;
     EventBus bus(queue);
     int calls = 0;
-    auto owner = std::make_shared<int>(0);
-    bus.on("tick", [&](EventBus::Event&) { ++calls; }, {.owner = owner});
+    core::LifetimeSource owner;
+    bus.on("tick", [&](EventBus::Event&) { ++calls; }, {.owner = owner.getLifetime()});
     const Connection kept = bus.on("tick", [&](EventBus::Event&) { calls += 10; });
     bus.emit("tick");
-    owner.reset();
+    owner.end();
 
     std::vector<EventBus::Topic> topics;
     bus.readTopics(topics);

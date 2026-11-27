@@ -109,7 +109,7 @@ void PlatformBinding::pushConnection(lua_State* L, const std::string& event, int
         owner = lua::Owners::pushDefault(L);
     }
 
-    const std::weak_ptr<const void> lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : std::weak_ptr<const void>();
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
     auto function = std::make_shared<lua::Owners::Function>(L, listenerIndex, owner);
     lua_State* main = lua::Runtime::getMainThread(L);
 

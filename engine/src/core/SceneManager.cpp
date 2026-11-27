@@ -963,6 +963,7 @@ void SceneManager::unloadScene(const std::shared_ptr<Scene>& scene) {
         failure = std::current_exception();
     }
 
+    scene->lifetime.restart();
     scene->connections.clear();
     scene->state = Scene::State::Unloaded;
 

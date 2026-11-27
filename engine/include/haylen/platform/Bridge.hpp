@@ -18,6 +18,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Signal.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -100,8 +101,8 @@ class Bridge final {
     // Fails a pending call with the code `cancelled` at the next pump and tells native code, and returns `false` when the call already settled.
     bool cancel(std::uint64_t id);
 
-    // Listens to a native event until the connection ends, or until the owner, when one is given, is destroyed.
-    core::Connection on(const std::string& event, std::function<void(const Payload&)> listener, std::weak_ptr<const void> owner = {});
+    // Listens to a native event until the connection ends, or until the lifetime of the owner, when one is given, ended.
+    core::Connection on(const std::string& event, std::function<void(const Payload&)> listener, core::Lifetime owner = {});
 
     // Thread-safe entry points for native code, which move the buffers into the queue of the bridge without copying them and take a reference to every view that the tokens of the JSON name, so the sender keeps its views alive only until the entry point returns. A failed call carries a message string or an object with `message`, `code` and `data`. JSON that refers to a buffer it lacks fails the call with the code `invalidBytes`, a token that names no live view fails it with the code `invalidView`, and both drop the event with an error in the log. An event that nothing listens to is dropped, unless it is retained: then it waits until a listener of its name connects, which receives the waiting events in order at the next pump.
     void resolve(std::uint64_t id, bool ok, std::string_view resultJson, std::vector<std::vector<std::byte>> buffers = {});

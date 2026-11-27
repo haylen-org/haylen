@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -26,6 +27,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "runtime/ErrorReader.hpp"
+#include "runtime/Owners.hpp"
 #include "runtime/Probe.hpp"
 #include "runtime/ProbeLua.hpp"
 #include "runtime/WeakReference.hpp"
@@ -914,6 +916,22 @@ TEST(WeakReferenceTest, RefersOnlyToTablesAndUserdata) {
     ASSERT_NE(lua_pcall(L, 0, 0, 0), LUA_OK);
     EXPECT_STREQ(lua_tostring(L, -1), "Only a table or a userdata can be referenced weakly, not number.");
     lua_pop(L, 1);
+}
+
+TEST(OwnersTest, AReleaseEndsTheLifetimeOfTheOwnerAndACollectionEndsTheNextOne) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    lua_newtable(L);
+    const haylen::core::Lifetime released = Owners::getLifetime(L, -1);
+    Owners::release(L, -1);
+    EXPECT_TRUE(released.isEnded());
+
+    // What registers after the release belongs to a new lifetime, which ends when the owner is collected.
+    const haylen::core::Lifetime collected = Owners::getLifetime(L, -1);
+    EXPECT_FALSE(collected.isEnded());
+    lua_pop(L, 1);
+    lua_gc(L, LUA_GCCOLLECT, 0);
+    EXPECT_TRUE(collected.isEnded());
 }
 
 } // namespace haylen::lua

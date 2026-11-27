@@ -16,6 +16,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/FrameQueue.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Signal.hpp"
 
 namespace haylen::core {
@@ -73,8 +74,8 @@ class EventBus final {
         int priority = 0;
         bool once = false;
 
-        // Unsubscribes once the owner is destroyed.
-        std::weak_ptr<const void> owner{};
+        // Unsubscribes once the lifetime of the owner ended.
+        Lifetime owner{};
 
         // Skips the events for which the filter returns `false`. A once listener stays until an event passes.
         std::function<bool(const Event&)> filter{};

@@ -120,6 +120,7 @@ set(HAYLEN_TEST_SOURCES
   core/FrameOrderTests.cpp
   core/JobSystemTests.cpp
   core/JsonValidatorTests.cpp
+  core/LifetimeTests.cpp
   core/LogTests.cpp
   core/MessagePackTests.cpp
   core/SceneManagerTests.cpp

@@ -14,6 +14,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/FrameQueue.hpp"
+#include "haylen/core/Lifetime.hpp"
 
 namespace haylen::core {
 
@@ -28,8 +29,8 @@ template <typename... Args> class Signal final {
         // Disconnects the slot right before its first call.
         bool once = false;
 
-        // Disconnects the slot once the owner is destroyed, before it would be called again.
-        std::weak_ptr<const void> owner{};
+        // Disconnects the slot once the lifetime of its owner ended, before it would be called again.
+        Lifetime owner{};
 
         // Delivers every call through this queue at the end of the frame instead of during the emit, with copies of the arguments. The slot is skipped when it disconnects before the queue runs.
         FrameQueue* queue = nullptr;
@@ -60,7 +61,6 @@ template <typename... Args> class Signal final {
         entry->slot = std::move(slot);
         entry->priority = options.priority;
         entry->once = options.once;
-        entry->tracked = !options.owner.expired();
         entry->owner = std::move(options.owner);
         entry->signal = state;
 
@@ -87,7 +87,7 @@ template <typename... Args> class Signal final {
                 continue;
             }
 
-            if (entry->tracked && entry->owner.expired()) {
+            if (entry->owner.isEnded()) {
                 entry->disconnect();
                 continue;
             }
@@ -137,9 +137,9 @@ template <typename... Args> class Signal final {
         return state->emissions;
     }
 
-    // Counts connected slots whose owner is already gone, which the next emit removes.
+    // Counts connected slots whose owner already ended, which the next emit removes.
     [[nodiscard]] std::size_t getStaleCount() const noexcept {
-        const auto stale = [](const std::shared_ptr<Entry>& entry) { return entry->connected && entry->tracked && entry->owner.expired(); };
+        const auto stale = [](const std::shared_ptr<Entry>& entry) { return entry->connected && entry->owner.isEnded(); };
         return static_cast<std::size_t>(std::count_if(state->entries.begin(), state->entries.end(), stale));
     }
 
@@ -148,11 +148,10 @@ template <typename... Args> class Signal final {
 
     struct Entry final : Connection::Link {
         Slot slot;
-        std::weak_ptr<const void> owner;
+        Lifetime owner;
         std::weak_ptr<State> signal;
         int priority = 0;
         bool once = false;
-        bool tracked = false;
         bool blocked = false;
         bool connected = true;
 

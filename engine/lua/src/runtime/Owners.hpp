@@ -9,6 +9,8 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ConnectionScope.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/Reference.hpp"
 
 namespace haylen::core {
@@ -58,7 +60,7 @@ class Owners final {
     // A listener that a binding registers: its owner on the stack, or 0 without one, the lifetime its connection ends with and its function.
     struct Listener {
         int owner = 0;
-        std::weak_ptr<const void> lifetime;
+        haylen::core::Lifetime lifetime;
         std::shared_ptr<Function> function;
     };
 
@@ -80,8 +82,8 @@ class Owners final {
     // Pushes the table of the functions that the owner at index holds for its listeners, or `nil` when it holds none.
     static void pushFunctions(lua_State* L, int owner);
 
-    // Returns a pointer that expires as soon as the owner at index is collected. Listeners take it as their owner, so they count as stale from the collection until they are removed.
-    [[nodiscard]] static std::weak_ptr<const void> getLifetime(lua_State* L, int owner);
+    // Returns the lifetime of the owner at index, which ends as soon as the owner is released or collected. What a binding registers in C++ takes it as its owner, so it never runs once the owner ended, and listeners count as stale from then until they are removed. A released owner gives a new lifetime to what registers after the release.
+    [[nodiscard]] static haylen::core::Lifetime getLifetime(lua_State* L, int owner);
 
     // Ends the connection when the owner at index is released or collected.
     static void add(lua_State* L, int owner, haylen::core::Connection connection);
@@ -92,7 +94,7 @@ class Owners final {
     // Cancels the task when the owner at index is released or collected.
     static void addTask(lua_State* L, int owner, const std::shared_ptr<Task>& task);
 
-    // Ends everything the owner at index holds right now.
+    // Ends the lifetime of the owner at index and everything it holds right now.
     static void release(lua_State* L, int owner);
 
     // Pushes the table of the registry under the name, which holds its keys, its values or both weakly as the mode `k`, `v` or `kv` says, and creates it on the first use.
@@ -111,7 +113,7 @@ class Owners final {
         std::vector<std::shared_ptr<haylen::core::Connection::Link>> links{};
         std::vector<std::weak_ptr<Task>> tasks{};
         haylen::core::FrameQueue* queue = nullptr;
-        std::shared_ptr<const void> lifetime = std::make_shared<bool>();
+        haylen::core::LifetimeSource lifetime{};
     };
 
     // Stops the tasks and then the connections before the links, so no code of the owner resumes or hears a signal while its links end, such as the dismissal of a presentation it presented.

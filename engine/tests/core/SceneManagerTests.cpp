@@ -19,6 +19,7 @@
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/LifecycleEvent.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LoadingView.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -261,9 +262,14 @@ TEST_F(SceneManagerTest, PushesReplacesAndPopsThroughTheLifecycle) {
     EXPECT_EQ(first->updates, 1);
     EXPECT_EQ(first->renders, 3);
 
+    // The lifetime of a scene ends when it unloads, and a scene that loads again gives a new one.
+    const Lifetime covering = overlay->getLifetime();
     scenes.pop();
     fixture.frames(1);
     EXPECT_EQ(overlay->getState(), Scene::State::Unloaded);
+    EXPECT_TRUE(covering.isEnded());
+    EXPECT_FALSE(overlay->getLifetime().isEnded());
+    EXPECT_FALSE(overlay->getLifetime() == covering);
     scenes.replace(second);
     fixture.frames(1);
 

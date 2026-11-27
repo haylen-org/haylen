@@ -143,9 +143,9 @@ Owners::Scope* Owners::findScope(lua_State* L, int owner) {
     return scope;
 }
 
-std::weak_ptr<const void> Owners::getLifetime(lua_State* L, int owner) {
+haylen::core::Lifetime Owners::getLifetime(lua_State* L, int owner) {
     checkOwner(L, owner);
-    const std::weak_ptr<const void> lifetime = pushScope(L, owner).lifetime;
+    const haylen::core::Lifetime lifetime = pushScope(L, owner).lifetime.getLifetime();
     lua_pop(L, 1);
     return lifetime;
 }
@@ -214,6 +214,7 @@ void Owners::addTask(lua_State* L, int owner, const std::shared_ptr<Task>& task)
 
 void Owners::release(lua_State* L, int owner) {
     if (Scope* scope = findScope(L, owner)) {
+        scope->lifetime.restart();
         endHeld(std::exchange(scope->tasks, {}), std::exchange(scope->links, {}), scope->connections);
     }
 }

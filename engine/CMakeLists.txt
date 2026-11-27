@@ -412,6 +412,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/JsonBytes.cpp
   src/core/JsonNumber.cpp
   src/core/JsonValidator.cpp
+  src/core/LifetimeSource.cpp
   src/core/LoadingView.cpp
   src/core/Log.cpp
   src/core/MessagePack.cpp

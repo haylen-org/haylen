@@ -884,7 +884,28 @@ C++ code sees the same lifecycle through the engine.
 | `TimerScheduler::Options` | Gives a timer a process mode and `unscaled`. |
 | `setProcessMode`, `setUnscaledTime` and `setFixedStep` of a tween | Give a tween its process mode, its clock and its step. |
 | `Engine::getEvents()` | The event bus. `core::LifecycleEvent` names every engine event. |
+| `core::Lifetime` and `core::LifetimeSource` | The owner of what C++ registers, which ends with the object that keeps the source. |
 | `core::ConnectionScope` | A member that ends every connection it holds when its owner is destroyed. |
+
+An object that registers listeners in C++ keeps a `core::LifetimeSource` as a member and passes its `Lifetime` as the `owner` of each registration. The lifetime ends when the source ends or is destroyed, and from then on a signal, the event bus and the bridge drop the listener the next time it would run, so nothing runs for an owner that is gone. A `Scene::getLifetime()` ends when the scene unloads, and a scene that loads again gives a new one. A `Lifetime` made without a source belongs to no owner and never ends. Copying a lifetime allocates nothing, and any thread may read it. A Lua owner has a lifetime too, which ends when the owner is released or collected, so the native parts of a binding take it as their owner.
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+
+class Hud final {
+  public:
+    explicit Hud(haylen::core::Engine& engine) {
+        engine.getEvents().on("coinCollected", [this](haylen::core::EventBus::Event&) { ++coins; }, {.owner = lifetime.getLifetime()});
+    }
+
+  private:
+    int coins = 0;
+
+    // Declared last, so it ends before the members that the listener reads.
+    haylen::core::LifetimeSource lifetime;
+};
+```
 
 A `core::Scene` overrides the same hooks as a Lua scene table. Its `getState` returns its state, its `getProcessMode` returns its mode, and `Scene::listen` ties a connection to the scene until it unloads.
 

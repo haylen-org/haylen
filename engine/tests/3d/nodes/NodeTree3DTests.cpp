@@ -11,6 +11,7 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -325,13 +326,13 @@ TEST_F(NodeTree3DTest, TellsTheListenersOfANodeUntilTheirOwnerGoes) {
     const Node3D leaf = child.add({.name = "leaf"});
 
     std::vector<std::string> heard;
-    auto owner = std::make_shared<int>(0);
+    core::LifetimeSource owner;
     for (const NodeEvent3D event : {NodeEvent3D::ParentChanged, NodeEvent3D::ChildAdded, NodeEvent3D::ChildRemoved, NodeEvent3D::EnabledChanged, NodeEvent3D::Destroyed}) {
         for (const Node3D& node : {root, other, child, off, leaf}) {
             // clang-format off
             (void)node.on(event, [&heard, event, name = node.getName()](const Node3D& subject) {
                 heard.push_back(name + " " + std::string(core::EnumNames<NodeEvent3D>::name(event)) + " " + subject.getName());
-            }, {.owner = owner});
+            }, {.owner = owner.getLifetime()});
             // clang-format on
         }
     }
@@ -358,7 +359,7 @@ TEST_F(NodeTree3DTest, TellsTheListenersOfANodeUntilTheirOwnerGoes) {
 
     // Listeners end with their owner.
     heard.clear();
-    owner.reset();
+    owner.end();
     (void)root.add({.name = "late"});
     other.setEnabled(true);
     EXPECT_TRUE(heard.empty());

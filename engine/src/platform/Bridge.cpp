@@ -150,7 +150,7 @@ bool Bridge::cancel(std::uint64_t id) {
     return true;
 }
 
-core::Connection Bridge::on(const std::string& event, std::function<void(const Payload&)> listener, std::weak_ptr<const void> owner) {
+core::Connection Bridge::on(const std::string& event, std::function<void(const Payload&)> listener, core::Lifetime owner) {
     auto& signal = signals[event];
     if (!signal) {
         signal = std::make_unique<core::Signal<const Payload&>>();
