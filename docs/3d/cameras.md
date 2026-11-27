@@ -1,0 +1,152 @@
+# 🎥 3D cameras
+
+This guide explains the cameras of 3D: where a camera stands and looks, the three projections, how a view keeps its shape when the window changes, physical cameras with their lens and exposure, the part of the destination a view covers, what a view clears, oblique planes, jitter, and how points of the world and of the screen turn into each other. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#camera3d) lists every property and method.
+
+## What a camera is
+
+A camera is a point of view in the world. It has a `position` in meters and a `rotation`, a unit quaternion. Like everything in 3D, it follows the [conventions of 3D](coordinates.md): it looks along its own negative `z` axis, its `x` axis points right and its `y` axis points up. A camera that is not turned looks along `-z` of the world.
+
+The method `lookAt` turns a camera toward a point, and the option `target` of `graphics3d.newCamera` does the same when the camera is made. The properties `forward`, `right` and `up` give the axes of the camera in the world.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), target = m.vec3(0, 1, 0)})
+print(camera.forward)
+```
+
+A camera is plain data. Making one costs nothing on the GPU, and an app may keep as many as it likes, such as one for the player and one for a minimap.
+
+## Projections
+
+The projection decides how the world flattens onto the view. Each one draws only what lies between the near plane and the far plane, `nearPlane` and `farPlane`, in meters from the camera. A perspective takes a far plane at infinity, `math.huge`.
+
+| Projection | What it shows | Settings |
+| --- | --- | --- |
+| `perspective` | Things farther away look smaller, as the eye sees them. The default. | `fieldOfView`, the angle the view spans in radians, 60 degrees by default. |
+| `orthographic` | Things keep their size at every distance, as in technical drawings, strategy games and isometric views. | `orthographicSize`, the meters the view spans. |
+| `frustum` | A perspective whose four edges are angles of their own, such as the view of one eye of a headset or a view shifted off its center. | `edges`, the angles `left`, `right`, `bottom` and `top` from the direction the camera looks along, negative to the left and below. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local map = graphics3d.newCamera({projection = 'orthographic', orthographicSize = 40})
+local eye = graphics3d.newCamera({projection = 'frustum', edges = {left = -0.9, right = 0.7, bottom = -0.8, top = 0.8}})
+```
+
+Keep the near plane as far out as the scene allows. Depth has more precision close to the camera, so a near plane of a few centimeters, when nothing comes that close, wastes it.
+
+## Views that keep their shape
+
+A camera has no aspect of its own. Every time the renderer draws through it or a method places a point, the camera takes the aspect of the part of the destination it covers. So a window that changes size, a phone that turns and a screen of another density never stretch the view.
+
+The property `fovAxis` picks which axis keeps its span while the aspect changes. With `vertical`, the default, the view keeps what it shows from its bottom to its top, and a wider window shows more at the sides. With `horizontal`, it keeps its width, which suits an app that must always show the same width, such as a puzzle board on a phone that turns. The axis also applies to `orthographicSize` and to the sensor of a physical camera. A frustum keeps its own angles at every aspect.
+
+## Physical cameras
+
+A physical camera describes a camera of the real world. Set `physical` to a table, and its lens gives the field of view while its settings give the exposure:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `focalLength` | `50` | The focal length of the lens in millimeters. A longer lens sees a narrower view. |
+| `sensor` | `m.vec2(36, 24)` | The width and the height of the sensor in millimeters, a full frame sensor by default. |
+| `aperture` | `16` | The f-number of the aperture. |
+| `shutterTime` | `0.01` | The seconds the shutter stays open. |
+| `iso` | `100` | The sensitivity of the sensor. |
+
+The field of view of a perspective is `2 * atan(side / (2 * focalLength))`, where the side of the sensor follows `fovAxis`. The defaults give the exposure value of about 14.6 of a scene under the sun, so a scene lit by lights in physical units looks right with them. Without a physical camera, the camera uses `exposure`, a plain factor that is `1` by default. The method `appliedExposure` gives the exposure that applies.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4)})
+camera.physical = {focalLength = 85, aperture = 2.8, shutterTime = 1 / 60, iso = 400}
+print(camera:verticalFieldOfView(16 / 9), camera:appliedExposure())
+```
+
+## The part of the destination a view covers
+
+The `viewport` is the part of the destination that the view covers, from `(0, 0)` at the top-left to `(1, 1)` at the bottom-right. Two cameras with the left and the right halves draw a split screen, and a small viewport in a corner draws a rear-view mirror. The `scissor` is the part outside which the view draws nothing, the viewport when it has none.
+
+The `layers` of a camera are bits, and the camera draws only what shares a bit with them, such as a camera of a minimap that skips the effects of the player.
+
+## What a view clears
+
+The property `clear` says what the view holds before it draws:
+
+| Value | Meaning |
+| --- | --- |
+| `color` | Clears to `clearColor` and to the farthest depth. The default. |
+| `depth` | Keeps the colors that the destination holds and clears only the depth, so the view draws over what lies under it, such as a weapon over the world. |
+| `none` | Keeps the colors and the depth that the view drew last. |
+
+## Depth
+
+The renderer gives depth the most precision that each graphics API allows. Where clip space runs from 0 to 1, as on Metal, Direct3D, Vulkan and WebGPU, and on OpenGL, OpenGL ES and WebGL2 with clip control, depth is reversed in a buffer of floats: the near plane is at 1 and the far plane at 0, which keeps far surfaces apart. Where clip space runs from -1 to 1, depth runs from the near plane at -1 to the far plane at 1, since a reversed range gains nothing there. The [depth section of the coordinates guide](coordinates.md#depth) explains why. The method `projectionMatrix(width, height)` gives the projection of a view of that many pixels with the depth of the GPU device that draws the app.
+
+## Oblique planes
+
+An `obliquePlane` replaces the near plane with a plane of the world, so nothing between the camera and the plane draws. A mirror or a water surface draws its reflection through a camera behind the plane, and the plane keeps whatever lies between that camera and the surface out of the reflection. The plane faces away from the camera, which lies behind it.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local reflection = graphics3d.newCamera({position = m.vec3(0, -2, 6), target = m.vec3(0, 0, 0)})
+reflection.obliquePlane = m.plane(m.vec3(0, 1, 0), 0)
+```
+
+## Jitter
+
+The `jitter` moves the whole view by a part of a pixel, right and down. An antialiasing that gathers samples over frames changes it every frame, so each frame samples other points of the pixels. It never changes where the methods of the camera place points.
+
+## Points of the world and of the screen
+
+Three methods turn points of the world and of the screen into each other. They work in the destination, the visible design area of the screen unless the call names another one, such as the pixels of a render target:
+
+- `camera:project(point)` returns the `x` and `y` of the point in the destination and its distance in meters in front of the camera, which is negative behind it. A label over a character draws at that place.
+- `camera:unproject(x, y, depth)` returns the point of the world that lands on `x` and `y` at `depth` meters in front of the camera.
+- `camera:ray(x, y)` returns the [`Ray3D`](../lua-api/math.md#ray3d) that the camera sees through the point, from the near plane and without an end, which a ray cast of the physics or of a spatial structure follows to find what lies under the pointer.
+
+```lua
+local input = require('haylen.input')
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 5, 10), target = m.vec3(0, 0, 0)})
+local x, y = input.mousePosition()
+local ray = camera:ray(x, y)
+local labelX, labelY, depth = camera:project(m.vec3(0, 1, 0))
+```
+
+## From C++
+
+The same camera is `haylen::graphics3d::Camera3D` in `haylen/3d/graphics/Camera3D.hpp`. Its settings are public fields, and the methods that use them throw `std::invalid_argument` with a sentence for a value they cannot use. The struct `DepthConvention3D` of `haylen/3d/graphics/DepthConvention3D.hpp` gives the range and direction of depth of a GPU device from its capabilities.
+
+```cpp
+#include <any>
+
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/DepthConvention3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Scene.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/math/Mat4.hpp"
+
+class Showroom final : public haylen::core::Scene {
+  public:
+    void enter(haylen::core::Engine& engine, const std::any&) override {
+        camera.position = {0.0F, 2.0F, 6.0F};
+        camera.lookAt({0.0F, 1.0F, 0.0F});
+
+        const auto convention = haylen::graphics3d::DepthConvention3D::of(engine.getGraphics().getGpu().getCapabilities());
+        projection = camera.getProjectionMatrix({1920.0F, 1080.0F}, convention.depthRange, convention.reversedDepth);
+    }
+
+  private:
+    haylen::graphics3d::Camera3D camera;
+    haylen::math::Mat4 projection;
+};
+```

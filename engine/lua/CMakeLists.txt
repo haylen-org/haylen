@@ -66,6 +66,8 @@ set(HAYLEN_LUA_SOURCES
   src/3d/animation/Skin3DBinding.cpp
   src/3d/animation/Track3DBinding.cpp
   src/3d/gltf/GltfBinding.cpp
+  src/3d/graphics/Camera3DBinding.cpp
+  src/3d/graphics/Graphics3DBinding.cpp
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp
   src/3d/navigation/NavMeshBinding.cpp
@@ -183,6 +185,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/CoreModule.cpp
   src/modules/DebugModule.cpp
   src/modules/GltfModule.cpp
+  src/modules/Graphics3DModule.cpp
   src/modules/Graphics2DModule.cpp
   src/modules/HotReloadModule.cpp
   src/modules/InputModule.cpp

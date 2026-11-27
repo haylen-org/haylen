@@ -13,6 +13,7 @@
 #include "modules/DebugModule.hpp"
 #include "modules/GltfModule.hpp"
 #include "modules/Graphics2DModule.hpp"
+#include "modules/Graphics3DModule.hpp"
 #include "modules/HotReloadModule.hpp"
 #include "modules/InputModule.hpp"
 #include "modules/JobsModule.hpp"
@@ -50,6 +51,7 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<VideoModule>());
     modules.add(std::make_unique<TiledModule>());
     modules.add(std::make_unique<GltfModule>());
+    modules.add(std::make_unique<Graphics3DModule>());
     modules.add(std::make_unique<Animation3DModule>());
     modules.add(std::make_unique<Nodes2DModule>());
     modules.add(std::make_unique<Nodes3DModule>());

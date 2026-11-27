@@ -65,6 +65,7 @@ set(HAYLEN_TEST_SOURCES
   3d/gltf/AccessorReaderTests.cpp
   3d/gltf/ReaderRulesTests.cpp
   3d/gltf/ReaderTests.cpp
+  3d/graphics/Camera3DTests.cpp
   3d/navigation/CrowdTests.cpp
   3d/navigation/NavMeshTests.cpp
   3d/navigation/NavVolume3DTests.cpp

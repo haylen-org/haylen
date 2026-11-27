@@ -1,0 +1,199 @@
+#include "3d/graphics/Camera3DBinding.hpp"
+
+#include <lua.hpp>
+
+#include <optional>
+#include <string_view>
+
+#include "haylen/3d/graphics/DepthConvention3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/math/Ray3D.hpp"
+
+namespace haylen::lua::graphics3d {
+
+using haylen::graphics3d::Camera3D;
+
+haylen::math::Rect Camera3DBinding::readDestination(lua_State* L, int index) {
+    if (lua_isnoneornil(L, index)) {
+        return lua::Runtime::getEngine(L).getViewport().getVisibleRect();
+    }
+
+    return lua::Stack::read<haylen::math::Rect>(L, index);
+}
+
+// The options are the properties of the camera, which take their checks, and `target` turns the camera to look at a point once it stands at its position.
+int Camera3DBinding::create(lua_State* L) {
+    if (lua_isnoneornil(L, 1)) {
+        lua::Userdata::emplace<Camera3D>(L);
+        return 1;
+    }
+
+    luaL_checktype(L, 1, LUA_TTABLE);
+    lua::Table::checkFields(L, 1, {kFields});
+    Camera3D& camera = lua::Userdata::emplace<Camera3D>(L);
+    const int self = lua_gettop(L);
+    for (const std::string_view field : kFields) {
+        if (field == "target") {
+            continue;
+        }
+
+        lua_getfield(L, 1, field.data());
+        if (lua_isnil(L, -1)) {
+            lua_pop(L, 1);
+            continue;
+        }
+
+        lua_setfield(L, self, field.data());
+    }
+
+    std::optional<haylen::math::Vec3> target;
+    lua::Table::readField(L, 1, "target", target);
+    if (target) {
+        camera.lookAt(*target);
+    }
+
+    lua_settop(L, self);
+    return 1;
+}
+
+int Camera3DBinding::getEdges(lua_State* L) {
+    const Camera3D::Edges& edges = lua::Userdata::check<Camera3D>(L, 1).edges;
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, edges.left);
+    lua_setfield(L, -2, "left");
+    lua::Stack::push(L, edges.right);
+    lua_setfield(L, -2, "right");
+    lua::Stack::push(L, edges.bottom);
+    lua_setfield(L, -2, "bottom");
+    lua::Stack::push(L, edges.top);
+    lua_setfield(L, -2, "top");
+    return 1;
+}
+
+// The edges that the table leaves out keep their angles.
+int Camera3DBinding::setEdges(lua_State* L) {
+    Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    lua::Table::checkFields(L, 3, {kEdgeFields});
+    lua::Table::readField(L, 3, "left", camera.edges.left);
+    lua::Table::readField(L, 3, "right", camera.edges.right);
+    lua::Table::readField(L, 3, "bottom", camera.edges.bottom);
+    lua::Table::readField(L, 3, "top", camera.edges.top);
+    return 0;
+}
+
+int Camera3DBinding::getPhysical(lua_State* L) {
+    const std::optional<Camera3D::Physical>& physical = lua::Userdata::check<Camera3D>(L, 1).physical;
+    if (!physical) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, physical->focalLength);
+    lua_setfield(L, -2, "focalLength");
+    lua::Stack::push(L, physical->sensor);
+    lua_setfield(L, -2, "sensor");
+    lua::Stack::push(L, physical->aperture);
+    lua_setfield(L, -2, "aperture");
+    lua::Stack::push(L, physical->shutterTime);
+    lua_setfield(L, -2, "shutterTime");
+    lua::Stack::push(L, physical->iso);
+    lua_setfield(L, -2, "iso");
+    return 1;
+}
+
+// A table makes the camera physical with the defaults of a physical camera for what it leaves out, and `nil` takes the field of view and the exposure back.
+int Camera3DBinding::setPhysical(lua_State* L) {
+    Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    if (lua_isnil(L, 3)) {
+        camera.physical.reset();
+        return 0;
+    }
+
+    luaL_checktype(L, 3, LUA_TTABLE);
+    lua::Table::checkFields(L, 3, {kPhysicalFields});
+    Camera3D::Physical physical;
+    lua::Table::readField(L, 3, "focalLength", physical.focalLength);
+    lua::Table::readField(L, 3, "sensor", physical.sensor);
+    lua::Table::readField(L, 3, "aperture", physical.aperture);
+    lua::Table::readField(L, 3, "shutterTime", physical.shutterTime);
+    lua::Table::readField(L, 3, "iso", physical.iso);
+    physical.check();
+    camera.physical = physical;
+    return 0;
+}
+
+int Camera3DBinding::getScissor(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Camera3D>(L, 1).scissor);
+    return 1;
+}
+
+int Camera3DBinding::setScissor(lua_State* L) {
+    Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    const auto value = lua::Stack::read<std::optional<haylen::math::Rect>>(L, 3);
+    if (value) {
+        Camera3D::checkPart(*value);
+    }
+
+    camera.scissor = value;
+    return 0;
+}
+
+int Camera3DBinding::lookAt(lua_State* L) {
+    const auto up = lua::Stack::read<std::optional<haylen::math::Vec3>>(L, 3);
+    lua::Userdata::check<Camera3D>(L, 1).lookAt(lua::Stack::read<haylen::math::Vec3>(L, 2), up.value_or(haylen::math::Vec3::up()));
+    return 0;
+}
+
+// Takes the size of the view in pixels and gives the projection with the range and direction of depth of the GPU device that draws the app.
+int Camera3DBinding::projectionMatrix(lua_State* L) {
+    const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    const haylen::math::Vec2 size{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
+    const auto convention = haylen::graphics3d::DepthConvention3D::of(lua::Runtime::getEngine(L).getGraphics().getGpu().getCapabilities());
+    lua::Stack::push(L, camera.getProjectionMatrix(size, convention.depthRange, convention.reversedDepth));
+    return 1;
+}
+
+int Camera3DBinding::viewArea(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Camera3D>(L, 1).getViewArea(readDestination(L, 2)));
+    return 1;
+}
+
+// Gives the place of a point in the destination and its distance in front of the camera, as three numbers.
+int Camera3DBinding::project(lua_State* L) {
+    const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    const haylen::math::Vec3 placed = camera.project(lua::Stack::read<haylen::math::Vec3>(L, 2), readDestination(L, 3));
+    lua::Stack::push(L, placed.x);
+    lua::Stack::push(L, placed.y);
+    lua::Stack::push(L, placed.z);
+    return 3;
+}
+
+int Camera3DBinding::unproject(lua_State* L) {
+    const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    const haylen::math::Vec2 point{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
+    lua::Stack::push(L, camera.unproject(point, lua::Stack::read<float>(L, 4), readDestination(L, 5)));
+    return 1;
+}
+
+int Camera3DBinding::ray(lua_State* L) {
+    const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    const haylen::math::Vec2 point{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
+    lua::Stack::push(L, camera.getRay(point, readDestination(L, 4)));
+    return 1;
+}
+
+void Camera3DBinding::install(lua_State* L) {
+    lua::ClassBuilder<Camera3D>(L).field<&Camera3D::position>("position").field<&Camera3D::rotation>("rotation").field<&Camera3D::projection>("projection").checkedField<&Camera3D::fieldOfView, &Camera3D::checkFieldOfView>("fieldOfView").field<&Camera3D::fovAxis>("fovAxis").checkedField<&Camera3D::orthographicSize, &Camera3D::checkOrthographicSize>("orthographicSize").property("edges", &getEdges, &lua::Binding::native<&setEdges>).field<&Camera3D::nearPlane>("nearPlane").field<&Camera3D::farPlane>("farPlane").property("physical", &getPhysical, &lua::Binding::native<&setPhysical>).checkedField<&Camera3D::exposure, &Camera3D::checkExposure>("exposure").field<&Camera3D::obliquePlane>("obliquePlane").checkedField<&Camera3D::viewport, &Camera3D::checkPart>("viewport").property("scissor", &getScissor, &lua::Binding::native<&setScissor>).field<&Camera3D::layers>("layers").field<&Camera3D::clear>("clear").field<&Camera3D::clearColor>("clearColor").field<&Camera3D::jitter>("jitter").property("forward", &lua::Binding::method<&Camera3D::getForward>).property("right", &lua::Binding::method<&Camera3D::getRight>).property("up", &lua::Binding::method<&Camera3D::getUp>).property("worldMatrix", &lua::Binding::method<&Camera3D::getWorldMatrix>).property("viewMatrix", &lua::Binding::method<&Camera3D::getViewMatrix>).method<&Camera3D::getVerticalFieldOfView>("verticalFieldOfView").method<&Camera3D::getAppliedExposure>("appliedExposure").function("lookAt", &lua::Binding::native<&lookAt>).function("projectionMatrix", &lua::Binding::native<&projectionMatrix>).function("viewArea", &lua::Binding::native<&viewArea>).function("project", &lua::Binding::native<&project>).function("unproject", &lua::Binding::native<&unproject>).function("ray", &lua::Binding::native<&ray>).install();
+}
+
+} // namespace haylen::lua::graphics3d

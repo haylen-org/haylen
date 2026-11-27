@@ -243,6 +243,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/gltf/Node.cpp
   src/3d/gltf/Reader.cpp
   src/3d/gltf/UriResolver.cpp
+  src/3d/graphics/Camera3D.cpp
   src/3d/navigation/AreaFilter.cpp
   src/3d/navigation/BuildSettings.cpp
   src/3d/navigation/Crowd.cpp
