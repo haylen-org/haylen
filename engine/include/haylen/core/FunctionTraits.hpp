@@ -2,7 +2,7 @@
 
 #include <tuple>
 
-namespace haylen::lua {
+namespace haylen::core {
 
 // Describes the class, result, arguments or field type of a function, member function or data member pointer.
 template <typename F> struct FunctionTraits;
@@ -29,4 +29,4 @@ template <typename C, typename T> struct FunctionTraits<T C::*> {
     using Field = T;
 };
 
-} // namespace haylen::lua
+} // namespace haylen::core

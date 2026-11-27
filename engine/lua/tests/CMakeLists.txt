@@ -91,6 +91,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   core/RedrawTests.cpp
   core/SceneLuaTests.cpp
   core/TweenLuaTests.cpp
+  core/TypesLuaTests.cpp
   debug/AssetReloadTests.cpp
   debug/ConsoleTests.cpp
   debug/DebugTests.cpp

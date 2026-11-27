@@ -128,6 +128,8 @@ set(HAYLEN_TEST_SOURCES
   core/SerialQueueTests.cpp
   core/SignalTests.cpp
   core/TweenTests.cpp
+  core/TypeRegistryTests.cpp
+  core/VariantTests.cpp
   debug/ConsoleTests.cpp
   debug/ProfilerTests.cpp
   debug/TraceRecorderTests.cpp

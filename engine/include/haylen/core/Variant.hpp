@@ -1,0 +1,227 @@
+#pragma once
+
+#include <array>
+#include <concepts>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <typeinfo>
+#include <utility>
+#include <variant>
+
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
+
+namespace haylen::core {
+
+// A small value of one kind that the type registry reads and writes, such as the zoom of a camera, the width of a resized window or the scene that loaded. An enum travels as an integer, and the property that holds it knows its names. An object is a reference to something that lives elsewhere, valid while the call that hands it out runs. Copying a value of any kind but a string allocates nothing.
+class Variant final {
+  public:
+    enum class Kind : std::uint8_t {
+        Null,
+        Bool,
+        Integer,
+        Number,
+        String,
+        Vec2,
+        Vec3,
+        Vec4,
+        Quat,
+        Color,
+        Object,
+    };
+
+    // A reference to an object of a C++ type, which the registry describes when the type is registered.
+    struct Object {
+        const std::type_info* type = nullptr;
+        void* pointer = nullptr;
+
+        [[nodiscard]] bool operator==(const Object&) const noexcept = default;
+    };
+
+    static constexpr std::array<std::pair<std::string_view, Kind>, 11> kKindNames{{
+        {"null", Kind::Null},
+        {"bool", Kind::Bool},
+        {"integer", Kind::Integer},
+        {"number", Kind::Number},
+        {"string", Kind::String},
+        {"vec2", Kind::Vec2},
+        {"vec3", Kind::Vec3},
+        {"vec4", Kind::Vec4},
+        {"quat", Kind::Quat},
+        {"color", Kind::Color},
+        {"object", Kind::Object},
+    }};
+
+    Variant() = default;
+
+    [[nodiscard]] static Variant fromBool(bool value) noexcept;
+    [[nodiscard]] static Variant fromInteger(std::int64_t value) noexcept;
+    [[nodiscard]] static Variant fromNumber(double value) noexcept;
+    [[nodiscard]] static Variant fromString(std::string value) noexcept;
+    [[nodiscard]] static Variant fromVec2(math::Vec2 value) noexcept;
+    [[nodiscard]] static Variant fromVec3(math::Vec3 value) noexcept;
+    [[nodiscard]] static Variant fromVec4(math::Vec4 value) noexcept;
+    [[nodiscard]] static Variant fromQuat(math::Quat value) noexcept;
+    [[nodiscard]] static Variant fromColor(math::Color value) noexcept;
+    [[nodiscard]] static Variant fromObject(Object value) noexcept;
+
+    [[nodiscard]] Kind getKind() const noexcept {
+        return static_cast<Kind>(data.index());
+    }
+    [[nodiscard]] bool isNil() const noexcept {
+        return getKind() == Kind::Null;
+    }
+
+    // Each getter throws `std::invalid_argument` for a value of another kind, except that a number reads an integer too and an integer reads a number without a fraction.
+    [[nodiscard]] bool getBool() const;
+    [[nodiscard]] std::int64_t getInteger() const;
+    [[nodiscard]] double getNumber() const;
+    [[nodiscard]] const std::string& getString() const;
+    [[nodiscard]] math::Vec2 getVec2() const;
+    [[nodiscard]] math::Vec3 getVec3() const;
+    [[nodiscard]] math::Vec4 getVec4() const;
+    [[nodiscard]] math::Quat getQuat() const;
+    [[nodiscard]] math::Color getColor() const;
+    [[nodiscard]] Object getObject() const;
+
+    // Returns the kind that holds values of the C++ type, or nothing for a type that no kind holds. Every arithmetic type is a number or an integer, an enum with names is an integer and a pointer is an object.
+    template <typename Value> [[nodiscard]] static constexpr std::optional<Kind> kindOf() noexcept {
+        using Plain = std::remove_cvref_t<Value>;
+        if constexpr (std::is_same_v<Plain, bool>) {
+            return Kind::Bool;
+        } else if constexpr (std::is_floating_point_v<Plain>) {
+            return Kind::Number;
+        } else if constexpr (std::is_integral_v<Plain>) {
+            return Kind::Integer;
+        } else if constexpr (NamedEnum<Plain>) {
+            return Kind::Integer;
+        } else if constexpr (std::is_same_v<Plain, std::string> || std::is_same_v<Plain, std::string_view>) {
+            return Kind::String;
+        } else if constexpr (std::is_same_v<Plain, math::Vec2>) {
+            return Kind::Vec2;
+        } else if constexpr (std::is_same_v<Plain, math::Vec3>) {
+            return Kind::Vec3;
+        } else if constexpr (std::is_same_v<Plain, math::Vec4>) {
+            return Kind::Vec4;
+        } else if constexpr (std::is_same_v<Plain, math::Quat>) {
+            return Kind::Quat;
+        } else if constexpr (std::is_same_v<Plain, math::Color>) {
+            return Kind::Color;
+        } else if constexpr (std::is_pointer_v<Plain> && !std::is_const_v<std::remove_pointer_t<Plain>> && std::is_class_v<std::remove_pointer_t<Plain>>) {
+            return Kind::Object;
+        } else {
+            return std::nullopt;
+        }
+    }
+
+    // Makes the value that holds a C++ value of a type that `kindOf` knows. Throws `std::invalid_argument` for an unsigned integer above the largest integer of a value.
+    template <typename Value> [[nodiscard]] static Variant of(const Value& value) {
+        using Plain = std::remove_cvref_t<Value>;
+        static_assert(kindOf<Plain>().has_value(), "No kind of value holds this type.");
+        if constexpr (std::is_same_v<Plain, bool>) {
+            return fromBool(value);
+        } else if constexpr (std::is_floating_point_v<Plain>) {
+            return fromNumber(static_cast<double>(value));
+        } else if constexpr (std::is_integral_v<Plain>) {
+            return fromInteger(widen(value));
+        } else if constexpr (std::is_enum_v<Plain>) {
+            return fromInteger(widen(static_cast<std::underlying_type_t<Plain>>(value)));
+        } else if constexpr (std::is_same_v<Plain, std::string> || std::is_same_v<Plain, std::string_view>) {
+            return fromString(std::string(value));
+        } else if constexpr (std::is_same_v<Plain, math::Vec2>) {
+            return fromVec2(value);
+        } else if constexpr (std::is_same_v<Plain, math::Vec3>) {
+            return fromVec3(value);
+        } else if constexpr (std::is_same_v<Plain, math::Vec4>) {
+            return fromVec4(value);
+        } else if constexpr (std::is_same_v<Plain, math::Quat>) {
+            return fromQuat(value);
+        } else if constexpr (std::is_same_v<Plain, math::Color>) {
+            return fromColor(value);
+        } else {
+            return fromObject(Object{.type = &typeid(std::remove_pointer_t<Plain>), .pointer = value});
+        }
+    }
+
+    // Reads the value as a C++ value of a type that `kindOf` knows. Throws `std::invalid_argument` for a value of another kind, an integer out of the range of the type and an object of another type.
+    template <typename Value> [[nodiscard]] Value to() const {
+        using Plain = std::remove_cvref_t<Value>;
+        static_assert(kindOf<Plain>().has_value() && !std::is_same_v<Plain, std::string_view>, "No kind of value holds this type.");
+        if constexpr (std::is_same_v<Plain, bool>) {
+            return getBool();
+        } else if constexpr (std::is_floating_point_v<Plain>) {
+            return static_cast<Plain>(getNumber());
+        } else if constexpr (std::is_integral_v<Plain>) {
+            return checkRange<Plain>(getInteger());
+        } else if constexpr (std::is_enum_v<Plain>) {
+            return static_cast<Plain>(checkRange<std::underlying_type_t<Plain>>(getInteger()));
+        } else if constexpr (std::is_same_v<Plain, std::string>) {
+            return getString();
+        } else if constexpr (std::is_same_v<Plain, math::Vec2>) {
+            return getVec2();
+        } else if constexpr (std::is_same_v<Plain, math::Vec3>) {
+            return getVec3();
+        } else if constexpr (std::is_same_v<Plain, math::Vec4>) {
+            return getVec4();
+        } else if constexpr (std::is_same_v<Plain, math::Quat>) {
+            return getQuat();
+        } else if constexpr (std::is_same_v<Plain, math::Color>) {
+            return getColor();
+        } else {
+            const Object object = getObject();
+            requireObjectType(object, typeid(std::remove_pointer_t<Plain>));
+            return static_cast<Plain>(object.pointer);
+        }
+    }
+
+    [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
+    [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
+
+    [[nodiscard]] bool operator==(const Variant&) const = default;
+
+  private:
+    using Data = std::variant<std::monostate, bool, std::int64_t, double, std::string, math::Vec2, math::Vec3, math::Vec4, math::Quat, math::Color, Object>;
+
+    explicit Variant(Data value) noexcept : data(std::move(value)) {}
+
+    template <std::integral Integer> [[nodiscard]] static std::int64_t widen(Integer value) {
+        if (!std::in_range<std::int64_t>(value)) {
+            throwOutOfRange(static_cast<std::uint64_t>(value));
+        }
+
+        return static_cast<std::int64_t>(value);
+    }
+
+    template <std::integral Integer> [[nodiscard]] static Integer checkRange(std::int64_t value) {
+        if (!std::in_range<Integer>(value)) {
+            throwOutOfRange(value);
+        }
+
+        return static_cast<Integer>(value);
+    }
+
+    [[noreturn]] void throwWrongKind(Kind expected) const;
+    [[noreturn]] static void throwOutOfRange(std::int64_t value);
+    [[noreturn]] static void throwOutOfRange(std::uint64_t value);
+    static void requireObjectType(const Object& object, const std::type_info& expected);
+
+    Data data;
+};
+
+template <> struct EnumNames<Variant::Kind> {
+    static std::optional<Variant::Kind> fromName(std::string_view name) {
+        return Variant::kindFromName(name);
+    }
+    static std::string_view name(Variant::Kind value) {
+        return Variant::kindName(value);
+    }
+};
+
+} // namespace haylen::core

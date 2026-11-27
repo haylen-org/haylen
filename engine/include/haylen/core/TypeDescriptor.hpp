@@ -1,0 +1,259 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <typeinfo>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Variant.hpp"
+
+namespace haylen::core {
+
+// Describes one type of the engine or the app for the tools that work on any type: its name, its base, its properties with their kinds and marks, and its methods. The type registry makes descriptors from the definitions that `TypeBuilder` writes, and they live as long as the registry.
+class TypeDescriptor final {
+  public:
+    using Id = std::uint32_t;
+
+    // An object is anything that lives in the app, such as a camera, and an event is something that the event bus publishes, such as a resized window.
+    enum class Category : std::uint8_t {
+        Object,
+        Event,
+    };
+
+    static constexpr std::array<std::pair<std::string_view, Category>, 2> kCategoryNames{{{"object", Category::Object}, {"event", Category::Event}}};
+
+    // What the tools do with a property: save it with the object, animate it with tweens and tracks, and show it in the inspector.
+    struct Flags {
+        bool serialize = false;
+        bool animate = false;
+        bool inspect = false;
+
+        [[nodiscard]] bool operator==(const Flags&) const noexcept = default;
+    };
+
+    // The values that a number property takes, which an editor offers as a slider. A step of 0 takes any value between the ends.
+    struct Range {
+        double min = 0.0;
+        double max = 0.0;
+        double step = 0.0;
+
+        [[nodiscard]] bool operator==(const Range&) const noexcept = default;
+    };
+
+    struct PropertyOptions {
+        Flags flags{};
+        std::optional<Range> range{};
+
+        // The unit that people read next to the value, such as `meters` or `seconds`.
+        std::string unit{};
+    };
+
+    class Property final {
+      public:
+        using Reader = Variant (*)(const void* object);
+        using Writer = void (*)(void* object, const Variant& value);
+        using EnumName = std::string_view (*)(std::int64_t value);
+        using EnumValue = std::optional<std::int64_t> (*)(std::string_view name);
+
+        // How a property reads and writes its value on an object of the type that declares it. A property without a writer is read-only, and an integer property with enum functions holds an enum.
+        struct Access {
+            Variant::Kind kind = Variant::Kind::Null;
+            const std::type_info* objectType = nullptr;
+            Reader reader = nullptr;
+            Writer writer = nullptr;
+            EnumName enumName = nullptr;
+            EnumValue enumValue = nullptr;
+        };
+
+        Property(std::string name, Access access, PropertyOptions options);
+
+        [[nodiscard]] const std::string& getName() const noexcept {
+            return name;
+        }
+        [[nodiscard]] Variant::Kind getKind() const noexcept {
+            return access.kind;
+        }
+
+        // Returns the C++ type of the objects that an object property refers to, or null for a property of another kind.
+        [[nodiscard]] const std::type_info* getObjectType() const noexcept {
+            return access.objectType;
+        }
+        [[nodiscard]] const Flags& getFlags() const noexcept {
+            return options.flags;
+        }
+        [[nodiscard]] const std::optional<Range>& getRange() const noexcept {
+            return options.range;
+        }
+        [[nodiscard]] const std::string& getUnit() const noexcept {
+            return options.unit;
+        }
+        [[nodiscard]] bool isReadOnly() const noexcept {
+            return access.writer == nullptr;
+        }
+        [[nodiscard]] bool isEnum() const noexcept {
+            return access.enumName != nullptr;
+        }
+
+        // Returns the type that declares the property, which may be a base of the type it was found through.
+        [[nodiscard]] const TypeDescriptor& getOwner() const noexcept {
+            return *owner;
+        }
+
+        // Returns the name of an enum value, or an empty name for a value that the enum does not have.
+        [[nodiscard]] std::string_view getEnumName(std::int64_t value) const;
+        [[nodiscard]] std::optional<std::int64_t> findEnumValue(std::string_view value) const;
+
+        // Reads and writes the property of an object of its owner type. A write takes a value of the kind of the property, the name of a value of an enum and a number for an integer when the number has no fraction. Both throw `std::invalid_argument` for a value it cannot take, and a write throws `std::logic_error` for a read-only property.
+        [[nodiscard]] Variant read(const void* object) const;
+        void write(void* object, const Variant& value) const;
+
+      private:
+        friend class TypeDescriptor;
+
+        [[nodiscard]] Variant convert(const Variant& value) const;
+
+        std::string name;
+        Access access;
+        PropertyOptions options;
+        const TypeDescriptor* owner = nullptr;
+    };
+
+    class Method final {
+      public:
+        using Invoker = Variant (*)(void* object, std::span<const Variant> arguments);
+
+        Method(std::string name, std::size_t arity, Invoker invoker);
+
+        [[nodiscard]] const std::string& getName() const noexcept {
+            return name;
+        }
+        [[nodiscard]] std::size_t getArity() const noexcept {
+            return arity;
+        }
+        [[nodiscard]] const TypeDescriptor& getOwner() const noexcept {
+            return *owner;
+        }
+
+        // Calls the method on an object of its owner type and returns its result, or null for a method without one. Throws `std::invalid_argument` for a count of arguments that the method does not take or an argument it cannot read.
+        Variant invoke(void* object, std::span<const Variant> arguments) const;
+
+      private:
+        friend class TypeDescriptor;
+
+        std::string name;
+        std::size_t arity;
+        Invoker invoker;
+        const TypeDescriptor* owner = nullptr;
+    };
+
+    using Upcast = void* (*)(void* object);
+    using ConstUpcast = const void* (*)(const void* object);
+    using Validity = bool (*)(const void* object);
+
+    // Everything that a type declares when it registers. A type without a C++ type, such as an event that a script declares, leaves `type` null.
+    struct Definition {
+        std::string name{};
+        Category category = Category::Object;
+        const std::type_info* type = nullptr;
+
+        // The base type, registered before, and the conversions of a pointer to the type into a pointer to its base.
+        const std::type_info* base = nullptr;
+        Upcast upcast = nullptr;
+        ConstUpcast constUpcast = nullptr;
+
+        // Tells whether an object is still usable, such as a handle whose object went away, and nothing else of it is read when it is not.
+        Validity validity = nullptr;
+
+        std::vector<Property> properties{};
+        std::vector<Method> methods{};
+    };
+
+    TypeDescriptor(Id typeId, Definition definition, const TypeDescriptor* baseType);
+
+    TypeDescriptor(const TypeDescriptor&) = delete;
+    TypeDescriptor& operator=(const TypeDescriptor&) = delete;
+
+    [[nodiscard]] Id getId() const noexcept {
+        return id;
+    }
+
+    // Returns the name of the type, which is the name of its C++ type and of its Lua type alike, such as `Camera2D`.
+    [[nodiscard]] const std::string& getName() const noexcept {
+        return name;
+    }
+
+    // Returns the name that scripts listen to an event by, the name of the type with a lowercase first letter, such as `windowResized`, or an empty name for an object.
+    [[nodiscard]] const std::string& getEventName() const noexcept {
+        return eventName;
+    }
+    [[nodiscard]] Category getCategory() const noexcept {
+        return category;
+    }
+    [[nodiscard]] const std::type_info* getType() const noexcept {
+        return type;
+    }
+    [[nodiscard]] const TypeDescriptor* getBase() const noexcept {
+        return base;
+    }
+
+    // Returns the properties and methods that the type declares itself, without those of its bases.
+    [[nodiscard]] std::span<const Property> getProperties() const noexcept {
+        return properties;
+    }
+    [[nodiscard]] std::span<const Method> getMethods() const noexcept {
+        return methods;
+    }
+
+    // Finds a property or method of the type or of one of its bases, or returns null.
+    [[nodiscard]] const Property* findProperty(std::string_view value) const noexcept;
+    [[nodiscard]] const Method* findMethod(std::string_view value) const noexcept;
+
+    // Whether the type is the given type or derives from it.
+    [[nodiscard]] bool isA(const TypeDescriptor& other) const noexcept;
+
+    // Whether the object of this type, and every base of it, is still usable.
+    [[nodiscard]] bool isValid(const void* object) const;
+
+    // Read, write and invoke a property or method found through this type on an object of this type, which the call turns into the object of the base that declares it. Each throws `std::invalid_argument` for a property or method that the type does not have and `std::logic_error` for an object that is no longer usable.
+    [[nodiscard]] Variant read(const void* object, const Property& property) const;
+    void write(void* object, const Property& property, const Variant& value) const;
+    Variant invoke(void* object, const Method& method, std::span<const Variant> arguments) const;
+
+    [[nodiscard]] static std::string_view categoryName(Category value) noexcept;
+    [[nodiscard]] static std::optional<Category> categoryFromName(std::string_view value) noexcept;
+
+  private:
+    void requireMembers(const void* object, const TypeDescriptor& owner) const;
+    [[nodiscard]] const void* toOwner(const void* object, const TypeDescriptor& owner) const;
+    [[nodiscard]] void* toOwner(void* object, const TypeDescriptor& owner) const;
+
+    Id id;
+    std::string name;
+    std::string eventName;
+    Category category;
+    const std::type_info* type;
+    const TypeDescriptor* base;
+    Upcast upcast;
+    ConstUpcast constUpcast;
+    Validity validity;
+    std::vector<Property> properties;
+    std::vector<Method> methods;
+};
+
+template <> struct EnumNames<TypeDescriptor::Category> {
+    static std::optional<TypeDescriptor::Category> fromName(std::string_view name) {
+        return TypeDescriptor::categoryFromName(name);
+    }
+    static std::string_view name(TypeDescriptor::Category value) {
+        return TypeDescriptor::categoryName(value);
+    }
+};
+
+} // namespace haylen::core

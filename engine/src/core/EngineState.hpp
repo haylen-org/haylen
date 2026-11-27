@@ -26,6 +26,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/TweenManager.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -74,6 +75,7 @@ struct EngineState {
     input::VirtualInput virtualInput;
     input::PointerEmulation pointerEmulation;
     FrameClock clock;
+    TypeRegistry types;
     FrameQueue frameQueue;
     EventBus events;
     TimerScheduler timers;

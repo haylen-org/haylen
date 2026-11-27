@@ -1,0 +1,91 @@
+# 🧬 Types
+
+This guide explains the type registry: how a C++ type describes its properties and methods once, and how tools that work on any type read that description instead of describing the type again.
+
+## What the registry holds
+
+The engine owns one `core::TypeRegistry`, which `Engine::getTypes()` returns. It holds a `core::TypeDescriptor` for every type that the engine, its plugins and the app register. A descriptor has:
+
+- The name of the type, which is the name of its C++ class and of its Lua type alike, such as `Camera2D`.
+- Its category, an `object` that lives in the app or an `event` that the event bus publishes.
+- Its base, when it derives from another registered type.
+- Its properties, each with the kind of its value, a getter and an optional setter, and its marks.
+- Its methods, which the console calls.
+
+A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color` and `object`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a reference to an object of a registered C++ type, valid while the call that hands it out runs.
+
+## Registering a type
+
+A type registers through a static method `describe` next to its class, which names its fields, getters, setters and methods by their member pointers. There are no macros and no generated code: the `core::TypeBuilder` turns each member pointer into a plain function that reads or writes the value.
+
+```cpp
+#include "haylen/core/TypeBuilder.hpp"
+
+class Spinner final {
+  public:
+    [[nodiscard]] float getSpeed() const noexcept {
+        return speed;
+    }
+    void setSpeed(float value) noexcept {
+        speed = value;
+    }
+    void reverse() noexcept {
+        speed = -speed;
+    }
+
+    static void describe(haylen::core::TypeBuilder<Spinner>& type) {
+        type.name("Spinner")
+            .property<&Spinner::getSpeed, &Spinner::setSpeed>("speed", {.flags = {.animate = true, .inspect = true}, .range = haylen::core::TypeDescriptor::Range{.min = -10.0, .max = 10.0}, .unit = "turns per second"})
+            .field<&Spinner::center>("center", {.flags = {.serialize = true}})
+            .method<&Spinner::reverse>("reverse");
+    }
+
+    haylen::math::Vec2 center{};
+
+  private:
+    float speed = 1.0F;
+};
+```
+
+The plugin or the application that owns the type registers it before anything uses it, usually in its `start`:
+
+```cpp
+void SpinnerPlugin::start(haylen::core::Engine& engine) {
+    engine.getTypes().add<Spinner>();
+}
+```
+
+A type that derives from a registered type names it with `base<Base>()` and takes its properties and methods. A handle whose object may go away, such as a physics body, names the const member function that tells whether it is still usable with `validity<&Body::isValid>()`, and nothing reads such an object once it is not.
+
+The registry refuses a name that does not start with an uppercase letter or holds anything but letters and digits, a name or a C++ type that is registered already, a base that is not registered yet and a property or method that the type or its bases declare twice.
+
+## Marks of a property
+
+| Mark | Meaning |
+| --- | --- |
+| `serialize` | Saved with the object, such as in the description of a node. |
+| `animate` | Tweens and animation tracks animate it. |
+| `inspect` | The inspector shows and edits it. |
+
+A property without a setter is read-only. A number property may give a range with its step, which an editor offers as a slider, and a unit that people read next to the value.
+
+## Reading and writing a property
+
+A tool finds a property once by its name and keeps the property, so later reads and writes never look up a name:
+
+```cpp
+const haylen::core::TypeDescriptor& type = engine.getTypes().get<Spinner>();
+const haylen::core::TypeDescriptor::Property* speed = type.findProperty("speed");
+type.write(&spinner, *speed, haylen::core::Variant::fromNumber(2.5));
+const double current = type.read(&spinner, *speed).getNumber();
+```
+
+The descriptor of the type of the object reads and writes the properties of its bases too, and turns the object into its base on the way. A write takes a value of the kind of the property, the name of a value of an enum, and a number for an integer property when the number has no fraction. Reading and writing a value of any kind but a string allocates nothing.
+
+## Types without a C++ type
+
+A scripting layer or a plugin registers a type that has no C++ type with `TypeRegistry::add` and a `TypeDescriptor::Definition` whose `type` is null, and gives its properties readers and writers of its own.
+
+## From Lua
+
+The module [`haylen.types`](../lua-api/types.md) lists the registered types and describes each one, so tools written in Lua, such as editors, work on any type of the app.

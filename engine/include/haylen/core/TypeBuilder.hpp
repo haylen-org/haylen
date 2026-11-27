@@ -1,0 +1,166 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <typeinfo>
+#include <utility>
+
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/FunctionTraits.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/Variant.hpp"
+
+namespace haylen::core {
+
+// Writes the definition of the C++ type `T` for the type registry, through the static method `describe(TypeBuilder<T>&)` that the type declares next to its class. Fields, getters, setters and methods are named by their member pointers, so the builder makes plain functions that read and write them without allocating.
+template <typename T> class TypeBuilder final {
+  public:
+    // Names the type with the name of its C++ type, such as `Camera2D`.
+    TypeBuilder& name(std::string value) {
+        definition.name = std::move(value);
+        return *this;
+    }
+
+    TypeBuilder& category(TypeDescriptor::Category value) noexcept {
+        definition.category = value;
+        return *this;
+    }
+
+    // Takes the properties and methods of a base type, which the registry holds already.
+    template <typename Base> TypeBuilder& base() noexcept {
+        static_assert(std::is_base_of_v<Base, T> && !std::is_same_v<Base, T>, "A base of a type is a class it derives from.");
+        definition.base = &typeid(Base);
+        definition.upcast = &upcastTo<Base>;
+        definition.constUpcast = &constUpcastTo<Base>;
+        return *this;
+    }
+
+    // Tells when an object is no longer usable through a const member function that returns whether it is, such as `isValid` of a handle.
+    template <auto Check> TypeBuilder& validity() noexcept {
+        definition.validity = &checkValidity<Check>;
+        return *this;
+    }
+
+    // Declares a public data member as a property. A constant member or a `std::string_view` is read-only.
+    template <auto Member> TypeBuilder& field(std::string propertyName, TypeDescriptor::PropertyOptions options = {}) {
+        using Field = typename FunctionTraits<decltype(Member)>::Field;
+        using Plain = std::remove_cv_t<Field>;
+        constexpr bool kWritable = !std::is_const_v<Field> && !std::is_same_v<Plain, std::string_view>;
+        TypeDescriptor::Property::Writer writer = nullptr;
+        if constexpr (kWritable) {
+            writer = &writeField<Member>;
+        }
+
+        definition.properties.emplace_back(std::move(propertyName), accessOf<Plain>(&readField<Member>, writer), std::move(options));
+        return *this;
+    }
+
+    // Declares a read-only property through a const getter.
+    template <auto Getter> TypeBuilder& property(std::string propertyName, TypeDescriptor::PropertyOptions options = {}) {
+        definition.properties.emplace_back(std::move(propertyName), accessOf<GetterValue<Getter>>(&readGetter<Getter>, nullptr), std::move(options));
+        return *this;
+    }
+
+    // Declares a property through a const getter and a setter that takes one value.
+    template <auto Getter, auto Setter> TypeBuilder& property(std::string propertyName, TypeDescriptor::PropertyOptions options = {}) {
+        static_assert(std::is_same_v<GetterValue<Getter>, Stored<SetterValue<Setter>>>, "The getter and the setter of a property take the same type.");
+        definition.properties.emplace_back(std::move(propertyName), accessOf<GetterValue<Getter>>(&readGetter<Getter>, &writeSetter<Setter>), std::move(options));
+        return *this;
+    }
+
+    // Declares a member function that the console calls, whose arguments and result are values that a variant holds.
+    template <auto Function> TypeBuilder& method(std::string methodName) {
+        constexpr std::size_t kArity = std::tuple_size_v<typename FunctionTraits<decltype(Function)>::Arguments>;
+        definition.methods.emplace_back(std::move(methodName), kArity, &invokeMethod<Function>);
+        return *this;
+    }
+
+    // Returns the definition, which the registry takes once.
+    [[nodiscard]] TypeDescriptor::Definition take() {
+        definition.type = &typeid(T);
+        return std::move(definition);
+    }
+
+  private:
+    template <auto Getter> using GetterValue = std::remove_cvref_t<std::invoke_result_t<decltype(Getter), const T&>>;
+    template <auto Setter> using SetterValue = std::remove_cvref_t<std::tuple_element_t<0, typename FunctionTraits<decltype(Setter)>::Arguments>>;
+
+    // A `std::string_view` argument reads from the string that the variant holds.
+    template <typename Argument> using Stored = std::conditional_t<std::is_same_v<std::remove_cvref_t<Argument>, std::string_view>, std::string, std::remove_cvref_t<Argument>>;
+
+    template <typename Value> [[nodiscard]] static TypeDescriptor::Property::Access accessOf(TypeDescriptor::Property::Reader reader, TypeDescriptor::Property::Writer writer) {
+        constexpr std::optional<Variant::Kind> kKind = Variant::kindOf<Value>();
+        static_assert(kKind.has_value(), "A property holds a value that a variant holds.");
+        TypeDescriptor::Property::Access access{.kind = *kKind, .reader = reader, .writer = writer};
+        if constexpr (*kKind == Variant::Kind::Object) {
+            access.objectType = &typeid(std::remove_pointer_t<Value>);
+        }
+
+        if constexpr (std::is_enum_v<Value>) {
+            access.enumName = &enumNameOf<Value>;
+            access.enumValue = &enumValueOf<Value>;
+        }
+
+        return access;
+    }
+
+    template <typename Base> [[nodiscard]] static void* upcastTo(void* object) noexcept {
+        return static_cast<Base*>(static_cast<T*>(object));
+    }
+    template <typename Base> [[nodiscard]] static const void* constUpcastTo(const void* object) noexcept {
+        return static_cast<const Base*>(static_cast<const T*>(object));
+    }
+
+    template <auto Check> [[nodiscard]] static bool checkValidity(const void* object) {
+        return std::invoke(Check, *static_cast<const T*>(object));
+    }
+
+    template <auto Member> [[nodiscard]] static Variant readField(const void* object) {
+        return Variant::of(static_cast<const T*>(object)->*Member);
+    }
+    template <auto Member> static void writeField(void* object, const Variant& value) {
+        using Field = std::remove_cv_t<typename FunctionTraits<decltype(Member)>::Field>;
+        static_cast<T*>(object)->*Member = value.to<Field>();
+    }
+
+    template <auto Getter> [[nodiscard]] static Variant readGetter(const void* object) {
+        return Variant::of(std::invoke(Getter, *static_cast<const T*>(object)));
+    }
+    template <auto Setter> static void writeSetter(void* object, const Variant& value) {
+        std::invoke(Setter, *static_cast<T*>(object), value.to<Stored<SetterValue<Setter>>>());
+    }
+
+    template <auto Function> [[nodiscard]] static Variant invokeMethod(void* object, std::span<const Variant> arguments) {
+        using Arguments = typename FunctionTraits<decltype(Function)>::Arguments;
+        return callWith<Function>(*static_cast<T*>(object), arguments, std::make_index_sequence<std::tuple_size_v<Arguments>>{});
+    }
+    template <auto Function, std::size_t... Index> [[nodiscard]] static Variant callWith(T& object, std::span<const Variant> arguments, std::index_sequence<Index...>) {
+        using Traits = FunctionTraits<decltype(Function)>;
+        using Arguments = typename Traits::Arguments;
+        if constexpr (std::is_void_v<typename Traits::Result>) {
+            std::invoke(Function, object, arguments[Index].template to<Stored<std::tuple_element_t<Index, Arguments>>>()...);
+            return Variant();
+        } else {
+            return Variant::of(std::invoke(Function, object, arguments[Index].template to<Stored<std::tuple_element_t<Index, Arguments>>>()...));
+        }
+    }
+
+    template <typename Enum> [[nodiscard]] static std::string_view enumNameOf(std::int64_t value) {
+        return EnumNames<Enum>::name(static_cast<Enum>(value));
+    }
+    template <typename Enum> [[nodiscard]] static std::optional<std::int64_t> enumValueOf(std::string_view value) {
+        const std::optional<Enum> found = EnumNames<Enum>::fromName(value);
+        return found ? std::optional(static_cast<std::int64_t>(*found)) : std::nullopt;
+    }
+
+    TypeDescriptor::Definition definition;
+};
+
+} // namespace haylen::core

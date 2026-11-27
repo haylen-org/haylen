@@ -5,8 +5,8 @@
 #include <tuple>
 #include <type_traits>
 
+#include "haylen/core/FunctionTraits.hpp"
 #include "haylen/lua/Binding.hpp"
-#include "haylen/lua/FunctionTraits.hpp"
 #include "haylen/lua/NativeProperty.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -53,7 +53,7 @@ template <Bound T> class ClassBuilder final {
     }
 
     template <auto Member> ClassBuilder& field(const char* name) {
-        using Field = typename FunctionTraits<decltype(Member)>::Field;
+        using Field = typename haylen::core::FunctionTraits<decltype(Member)>::Field;
         if constexpr (NativeProperty::kindOf<Field>().has_value()) {
             NativeProperty::record(state, metatable, name, fieldProperty<Member>);
         }
@@ -63,7 +63,7 @@ template <Bound T> class ClassBuilder final {
 
     // Exposes a field whose new values pass `Check` first, a static function that throws `std::invalid_argument` with the sentence that says what the field takes, both when Lua sets the field and when a tween writes it.
     template <auto Member, auto Check> ClassBuilder& checkedField(const char* name) {
-        using Field = typename FunctionTraits<decltype(Member)>::Field;
+        using Field = typename haylen::core::FunctionTraits<decltype(Member)>::Field;
         if constexpr (NativeProperty::kindOf<Field>().has_value()) {
             NativeProperty::record(state, metatable, name, checkedFieldProperty<Member, Check>);
         }
@@ -73,7 +73,7 @@ template <Bound T> class ClassBuilder final {
 
     // Exposes a getter and setter pair of member functions as a read-write property.
     template <auto Getter, auto Setter> ClassBuilder& accessor(const char* name) {
-        using Value = std::remove_cvref_t<typename FunctionTraits<decltype(Getter)>::Result>;
+        using Value = std::remove_cvref_t<typename haylen::core::FunctionTraits<decltype(Getter)>::Result>;
         if constexpr (NativeProperty::kindOf<Value>().has_value()) {
             NativeProperty::record(state, metatable, name, accessorProperty<Getter, Setter>);
         }
@@ -83,14 +83,14 @@ template <Bound T> class ClassBuilder final {
 
     // Exposes a getter and setter pair of a handle to something that may go before the handle, such as a physics body, whose `isValid` turns false once it went. A tween of the property ends then, as it ends for an object that was released.
     template <auto Getter, auto Setter> ClassBuilder& liveAccessor(const char* name) {
-        using Value = std::remove_cvref_t<typename FunctionTraits<decltype(Getter)>::Result>;
+        using Value = std::remove_cvref_t<typename haylen::core::FunctionTraits<decltype(Getter)>::Result>;
         static_assert(NativeProperty::kindOf<Value>().has_value(), "A live accessor reads a value that tweens animate.");
         NativeProperty::record(state, metatable, name, liveAccessorProperty<Getter, Setter>);
         return property(name, &Binding::method<Getter>, &setThrough<Setter>);
     }
 
     template <auto Outer, auto Inner> ClassBuilder& nestedField(const char* name) {
-        using Field = typename FunctionTraits<decltype(Inner)>::Field;
+        using Field = typename haylen::core::FunctionTraits<decltype(Inner)>::Field;
         if constexpr (NativeProperty::kindOf<Field>().has_value()) {
             NativeProperty::record(state, metatable, name, nestedProperty<Outer, Inner>);
         }
@@ -169,7 +169,7 @@ template <Bound T> class ClassBuilder final {
     }
 
     template <auto Member> static bool writeField(void* storage, const NativeProperty::Values& values) {
-        using Field = typename FunctionTraits<decltype(Member)>::Field;
+        using Field = typename haylen::core::FunctionTraits<decltype(Member)>::Field;
         T* object = objectOf(storage);
         if (object == nullptr) {
             return false;
@@ -180,7 +180,7 @@ template <Bound T> class ClassBuilder final {
     }
 
     template <auto Member, auto Check> static bool writeCheckedField(void* storage, const NativeProperty::Values& values) {
-        using Field = typename FunctionTraits<decltype(Member)>::Field;
+        using Field = typename haylen::core::FunctionTraits<decltype(Member)>::Field;
         T* object = objectOf(storage);
         if (object == nullptr) {
             return false;
@@ -193,7 +193,7 @@ template <Bound T> class ClassBuilder final {
     }
 
     template <auto Member, auto Check> static int setChecked(lua_State* L) {
-        using Field = typename FunctionTraits<decltype(Member)>::Field;
+        using Field = typename haylen::core::FunctionTraits<decltype(Member)>::Field;
         // clang-format off
         return Binding::guarded(L, [L] {
             T& object = Userdata::check<T>(L, 1);
@@ -216,7 +216,7 @@ template <Bound T> class ClassBuilder final {
     }
 
     template <auto Outer, auto Inner> static bool writeNested(void* storage, const NativeProperty::Values& values) {
-        using Field = typename FunctionTraits<decltype(Inner)>::Field;
+        using Field = typename haylen::core::FunctionTraits<decltype(Inner)>::Field;
         T* object = objectOf(storage);
         if (object == nullptr) {
             return false;
@@ -237,7 +237,7 @@ template <Bound T> class ClassBuilder final {
     }
 
     template <auto Getter, auto Setter> static bool writeAccessor(void* storage, const NativeProperty::Values& values) {
-        using Value = std::remove_cvref_t<typename FunctionTraits<decltype(Getter)>::Result>;
+        using Value = std::remove_cvref_t<typename haylen::core::FunctionTraits<decltype(Getter)>::Result>;
         T* object = objectOf(storage);
         if (object == nullptr) {
             return false;
@@ -258,7 +258,7 @@ template <Bound T> class ClassBuilder final {
     }
 
     template <auto Getter, auto Setter> static bool writeLiveAccessor(void* storage, const NativeProperty::Values& values) {
-        using Value = std::remove_cvref_t<typename FunctionTraits<decltype(Getter)>::Result>;
+        using Value = std::remove_cvref_t<typename haylen::core::FunctionTraits<decltype(Getter)>::Result>;
         T* object = objectOf(storage);
         if (object == nullptr || !object->isValid()) {
             return false;
@@ -270,7 +270,7 @@ template <Bound T> class ClassBuilder final {
 
     // Setters receive the object, the key and the value, the way `__newindex` calls them, so the value sits at index 3.
     template <auto Setter> static int setThrough(lua_State* L) {
-        using Value = std::remove_cvref_t<std::tuple_element_t<0, typename FunctionTraits<decltype(Setter)>::Arguments>>;
+        using Value = std::remove_cvref_t<std::tuple_element_t<0, typename haylen::core::FunctionTraits<decltype(Setter)>::Arguments>>;
         // clang-format off
         return Binding::guarded(L, [L] {
             (Userdata::check<T>(L, 1).*Setter)(Stack::read<Value>(L, 3));
@@ -279,11 +279,11 @@ template <Bound T> class ClassBuilder final {
         // clang-format on
     }
 
-    template <auto Member> static inline NativeProperty fieldProperty{NativeProperty::kindOf<typename FunctionTraits<decltype(Member)>::Field>().value_or(NativeProperty::Kind::Number), &readField<Member>, &writeField<Member>};
-    template <auto Member, auto Check> static inline NativeProperty checkedFieldProperty{NativeProperty::kindOf<typename FunctionTraits<decltype(Member)>::Field>().value_or(NativeProperty::Kind::Number), &readField<Member>, &writeCheckedField<Member, Check>};
-    template <auto Outer, auto Inner> static inline NativeProperty nestedProperty{NativeProperty::kindOf<typename FunctionTraits<decltype(Inner)>::Field>().value_or(NativeProperty::Kind::Number), &readNested<Outer, Inner>, &writeNested<Outer, Inner>};
-    template <auto Getter, auto Setter> static inline NativeProperty liveAccessorProperty{NativeProperty::kindOf<std::remove_cvref_t<typename FunctionTraits<decltype(Getter)>::Result>>().value_or(NativeProperty::Kind::Number), &readLiveAccessor<Getter>, &writeLiveAccessor<Getter, Setter>};
-    template <auto Getter, auto Setter> static inline NativeProperty accessorProperty{NativeProperty::kindOf<std::remove_cvref_t<typename FunctionTraits<decltype(Getter)>::Result>>().value_or(NativeProperty::Kind::Number), &readAccessor<Getter>, &writeAccessor<Getter, Setter>};
+    template <auto Member> static inline NativeProperty fieldProperty{NativeProperty::kindOf<typename haylen::core::FunctionTraits<decltype(Member)>::Field>().value_or(NativeProperty::Kind::Number), &readField<Member>, &writeField<Member>};
+    template <auto Member, auto Check> static inline NativeProperty checkedFieldProperty{NativeProperty::kindOf<typename haylen::core::FunctionTraits<decltype(Member)>::Field>().value_or(NativeProperty::Kind::Number), &readField<Member>, &writeCheckedField<Member, Check>};
+    template <auto Outer, auto Inner> static inline NativeProperty nestedProperty{NativeProperty::kindOf<typename haylen::core::FunctionTraits<decltype(Inner)>::Field>().value_or(NativeProperty::Kind::Number), &readNested<Outer, Inner>, &writeNested<Outer, Inner>};
+    template <auto Getter, auto Setter> static inline NativeProperty liveAccessorProperty{NativeProperty::kindOf<std::remove_cvref_t<typename haylen::core::FunctionTraits<decltype(Getter)>::Result>>().value_or(NativeProperty::Kind::Number), &readLiveAccessor<Getter>, &writeLiveAccessor<Getter, Setter>};
+    template <auto Getter, auto Setter> static inline NativeProperty accessorProperty{NativeProperty::kindOf<std::remove_cvref_t<typename haylen::core::FunctionTraits<decltype(Getter)>::Result>>().value_or(NativeProperty::Kind::Number), &readAccessor<Getter>, &writeAccessor<Getter, Setter>};
 
     // Only the collector calls it, because Lua cannot reach the protected metatable. Dropping the metatable keeps a userdata that another finalizer brings back away from the destroyed object.
     static int collect(lua_State* L) {

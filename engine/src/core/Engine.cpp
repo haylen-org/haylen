@@ -1578,6 +1578,10 @@ EventBus& Engine::getEvents() noexcept {
     return state->events;
 }
 
+TypeRegistry& Engine::getTypes() noexcept {
+    return state->types;
+}
+
 FrameQueue& Engine::getFrameQueue() noexcept {
     return state->frameQueue;
 }

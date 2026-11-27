@@ -8,6 +8,7 @@
 #include "core/SignalBinding.hpp"
 #include "core/TimerBinding.hpp"
 #include "core/TweenBinding.hpp"
+#include "core/TypesBinding.hpp"
 #include "math/MathBinding.hpp"
 #include "platform/DisplayBinding.hpp"
 #include "platform/WindowBinding.hpp"
@@ -23,6 +24,7 @@ void CoreModule::install(haylen::core::Engine&, lua_State* L) {
     lua::core::SceneBinding::install(L);
     lua::core::SignalBinding::install(L);
     lua::core::EventsBinding::install(L);
+    lua::core::TypesBinding::install(L);
     lua::math::MathBinding::install(L);
     lua::core::TweenBinding::install(L);
     lua::ai::AiBinding::install(L);

@@ -93,6 +93,7 @@ class SceneManager;
 class LifetimeSource;
 class TimerScheduler;
 class TweenManager;
+class TypeRegistry;
 struct EngineState;
 
 // Owns every engine service for one running app and drives the frame loop. A new engine is created to restart an app.
@@ -179,6 +180,9 @@ class Engine final {
     [[nodiscard]] debug::Profiler& getProfiler() noexcept;
     [[nodiscard]] FrameClock& getClock() noexcept;
     [[nodiscard]] EventBus& getEvents() noexcept;
+
+    // Returns the registry of the types of the app, which the engine, its plugins and the app register their types in before they use them.
+    [[nodiscard]] TypeRegistry& getTypes() noexcept;
     [[nodiscard]] FrameQueue& getFrameQueue() noexcept;
 
     // Captures the next frame the app renders, everything the screen shows of it, into an image that reaches the callback in a later frame, read back as `graphics::Device::readTarget` reads.

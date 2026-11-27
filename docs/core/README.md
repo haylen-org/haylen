@@ -1,6 +1,6 @@
 # ⚙️ Core
 
-The core runs an app: the engine and its plugins, the frame, the threads, the Lua runtime, scenes, events, timers, tweens and jobs, and the values and services that every other module builds on.
+The core runs an app: the engine and its plugins, the frame, the threads, the Lua runtime, scenes, events, timers, tweens, jobs and the type registry, and the values and services that every other module builds on.
 
 ## Guides
 
@@ -14,6 +14,7 @@ The core runs an app: the engine and its plugins, the frame, the threads, the Lu
 | Lua | The first steps of a Lua app: the app package and `haylen.json`, modules and asset paths, scenes, autoloads, classes, owners, disk access, asynchronous code, errors, hot reload, performance and Lua modules written in C++. | [`lua.md`](lua.md) |
 | Math | The math of both dimensions: vectors, transforms, rectangles, circles, ray casts, polygons, curves, easing and springs in 2D, and vectors, matrices, rotations, transforms, shapes, curves, batches, spherical coordinates and harmonics, noise, planes and tolerance in 3D. | [`math.md`](math.md) |
 | Storage | Where an app keeps its data, files with atomic writes on the frame thread or the I/O pool, save slots with backups, versions and migrations, copies of slots on other devices, when data becomes durable, the resume state and the classes of the context in C++. | [`storage.md`](storage.md) |
+| Types | The type registry: how a C++ type describes its properties and methods once, the values a property holds, the marks of a property, and how tools read and write any registered type. | [`types.md`](types.md) |
 
 ## Lua API
 
@@ -34,3 +35,4 @@ The core runs an app: the engine and its plugins, the frame, the threads, the Lu
 | `haylen.storage` | Private files of the player, the folder Varn's `fs` shares with them, named save slots with summaries, versions, migrations, backups and cloud copies, and the resume state, on the frame thread or on the I/O pool. | [`lua-api/storage.md`](../lua-api/storage.md) |
 | `haylen.timer` | Functions that run after a delay or at an interval, with owners and process modes. | [`lua-api/timer.md`](../lua-api/timer.md) |
 | `haylen.tween` | Tweens of fields and engine properties, ready-made motions, timelines, staggers and full playback control. | [`lua-api/tween.md`](../lua-api/tween.md) |
+| `haylen.types` | The registered types of the engine and the app with their categories, bases, properties with their kinds and marks, and methods. | [`lua-api/types.md`](../lua-api/types.md) |

@@ -432,7 +432,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/TweenMotion.cpp
   src/core/TweenProperty.cpp
   src/core/TweenValue.cpp
+  src/core/TypeDescriptor.cpp
+  src/core/TypeRegistry.cpp
   src/core/Utf8.cpp
+  src/core/Variant.cpp
   src/debug/Console.cpp
   src/debug/DebugWindow.cpp
   src/debug/Inspector.cpp

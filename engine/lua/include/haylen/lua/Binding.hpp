@@ -10,7 +10,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "haylen/lua/FunctionTraits.hpp"
+#include "haylen/core/FunctionTraits.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -36,7 +36,7 @@ class Binding final {
 
     // Exposes a function whose parameters and result convert automatically.
     template <auto Function> static int function(lua_State* L) {
-        using Traits = FunctionTraits<decltype(Function)>;
+        using Traits = haylen::core::FunctionTraits<decltype(Function)>;
         using Arguments = typename Traits::Arguments;
         // clang-format off
         return guarded(L, [L] {
@@ -48,7 +48,7 @@ class Binding final {
 
     // Exposes a member function called with the object as its first Lua argument.
     template <auto Method> static int method(lua_State* L) {
-        using Traits = FunctionTraits<decltype(Method)>;
+        using Traits = haylen::core::FunctionTraits<decltype(Method)>;
         using Arguments = typename Traits::Arguments;
         // clang-format off
         return guarded(L, [L] {
@@ -67,28 +67,28 @@ class Binding final {
     }
 
     template <auto Member> static int getField(lua_State* L) {
-        using Traits = FunctionTraits<decltype(Member)>;
+        using Traits = haylen::core::FunctionTraits<decltype(Member)>;
         Stack::push(L, Userdata::check<typename Traits::Class>(L, 1).*Member);
         return 1;
     }
 
     // Setters receive the object, the key and the value, the way `__newindex` calls them.
     template <auto Member> static int setField(lua_State* L) {
-        using Traits = FunctionTraits<decltype(Member)>;
+        using Traits = haylen::core::FunctionTraits<decltype(Member)>;
         auto& self = Userdata::check<typename Traits::Class>(L, 1);
         self.*Member = Stack::read<typename Traits::Field>(L, 3);
         return 0;
     }
 
     template <auto Outer, auto Inner> static int getNestedField(lua_State* L) {
-        using Traits = FunctionTraits<decltype(Outer)>;
+        using Traits = haylen::core::FunctionTraits<decltype(Outer)>;
         Stack::push(L, (Userdata::check<typename Traits::Class>(L, 1).*Outer).*Inner);
         return 1;
     }
 
     template <auto Outer, auto Inner> static int setNestedField(lua_State* L) {
-        using OuterTraits = FunctionTraits<decltype(Outer)>;
-        using InnerTraits = FunctionTraits<decltype(Inner)>;
+        using OuterTraits = haylen::core::FunctionTraits<decltype(Outer)>;
+        using InnerTraits = haylen::core::FunctionTraits<decltype(Inner)>;
         (Userdata::check<typename OuterTraits::Class>(L, 1).*Outer).*Inner = Stack::read<typename InnerTraits::Field>(L, 3);
         return 0;
     }

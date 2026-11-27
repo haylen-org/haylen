@@ -1,0 +1,75 @@
+#include <gtest/gtest.h>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "support/LuaFixture.hpp"
+
+namespace haylen::lua::core {
+
+class TypesLuaTest : public ::testing::Test {
+  protected:
+    class Probe {
+      public:
+        virtual ~Probe() = default;
+
+        [[nodiscard]] float getRadius() const noexcept {
+            return radius;
+        }
+        void setRadius(float value) noexcept {
+            radius = value;
+        }
+        void reset() noexcept {
+            radius = 1.0F;
+        }
+
+        static void describe(haylen::core::TypeBuilder<Probe>& type) {
+            type.name("TestProbe").property<&Probe::getRadius, &Probe::setRadius>("radius", {.flags = {.animate = true, .inspect = true}, .range = haylen::core::TypeDescriptor::Range{.min = 0.0, .max = 10.0}, .unit = "meters"}).method<&Probe::reset>("reset");
+        }
+
+      private:
+        float radius = 1.0F;
+    };
+
+    class Beacon final : public Probe {
+      public:
+        haylen::math::Vec2 position{};
+
+        static void describe(haylen::core::TypeBuilder<Beacon>& type) {
+            type.name("TestBeacon").base<Probe>().field<&Beacon::position>("position", {.flags = {.serialize = true}});
+        }
+    };
+
+    struct Pinged {
+        int count = 0;
+
+        static void describe(haylen::core::TypeBuilder<Pinged>& type) {
+            type.name("TestPinged").category(haylen::core::TypeDescriptor::Category::Event).field<&Pinged::count>("count");
+        }
+    };
+
+    void SetUp() override {
+        haylen::core::TypeRegistry& types = fixture.engine().getTypes();
+        types.add<Probe>();
+        types.add<Beacon>();
+        types.add<Pinged>();
+        fixture.runLua("types = require('haylen.types')");
+    }
+
+    test::LuaFixture fixture;
+};
+
+TEST_F(TypesLuaTest, ListsTheRegisteredTypes) {
+    EXPECT_EQ(fixture.lua("local found = {} for _, name in ipairs(types.list()) do if name:find('^Test') then found[#found + 1] = name end end return table.concat(found, ' ')"), "TestProbe TestBeacon TestPinged");
+}
+
+TEST_F(TypesLuaTest, DescribesATypeWithItsPropertiesAndMethods) {
+    EXPECT_EQ(fixture.lua("local probe = types.describe('TestProbe') local radius = probe.properties[1] return table.concat({probe.name, probe.category, radius.name, radius.kind, tostring(radius.animate), tostring(radius.inspect), tostring(radius.serialize), tostring(radius.readOnly), radius.range.min .. '-' .. radius.range.max, radius.unit, probe.methods[1].name .. '/' .. probe.methods[1].arity}, ' ')"), "TestProbe object radius number true true false false 0.0-10.0 meters reset/0");
+    EXPECT_EQ(fixture.lua("local beacon = types.describe('TestBeacon') return beacon.base .. ' ' .. #beacon.properties .. ' ' .. beacon.properties[1].kind .. ' ' .. #beacon.methods"), "TestProbe 1 vec2 0");
+    EXPECT_EQ(fixture.lua("local pinged = types.describe('TestPinged') return pinged.category .. ' ' .. pinged.eventName .. ' ' .. tostring(pinged.base)"), "event testPinged nil");
+    EXPECT_EQ(fixture.lua("return tostring(types.describe('Missing'))"), "nil");
+}
+
+} // namespace haylen::lua::core

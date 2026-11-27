@@ -112,6 +112,7 @@ set(HAYLEN_LUA_SOURCES
   src/core/SignalBinding.cpp
   src/core/TimerBinding.cpp
   src/core/TweenBinding.cpp
+  src/core/TypesBinding.cpp
   src/debug/Breakpoints.cpp
   src/debug/ConsoleBinding.cpp
   src/debug/CrashBinding.cpp
