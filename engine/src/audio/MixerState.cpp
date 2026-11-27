@@ -194,7 +194,7 @@ void MixerState::fill(Voice& voice) const {
     }
 
     if (std::function<void()> work = voice.readerSource->takeFill()) {
-        jobs.postIo(std::move(work));
+        jobs.schedule(std::move(work), {.pool = core::JobSystem::Pool::Io});
     }
 }
 

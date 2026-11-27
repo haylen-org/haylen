@@ -1,15 +1,24 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
+
+#include "haylen/core/FunctionRef.hpp"
+#include "haylen/core/InplaceFunction.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TaskHandle.hpp"
 
 namespace varn::runtime {
 class Scheduler;
@@ -21,7 +30,10 @@ class TraceRecorder;
 
 namespace haylen::core {
 
-// Owns the scheduler of Varn, with its worker pools and its event loop, runs background work on the pools and hands results back to the frame thread through the event loop. Exceptions that escape posted work reach the error handler on the frame thread.
+class ScheduledTask;
+class TaskStore;
+
+// Owns the scheduler of Varn, with its worker pools and its event loop, runs tasks on the pools and hands results back to the frame thread through the event loop. A task runs after the tasks it names, and a task whose owner ended before it started never runs. Exceptions that escape a task reach the error handler on the frame thread.
 class JobSystem final {
   public:
     template <typename T> struct Result {
@@ -40,6 +52,22 @@ class JobSystem final {
         long long idleMilliseconds = -1;
     };
 
+    // The pool of a task: the task pool for work of the processor, and the I/O pool for work that blocks, such as reading files.
+    enum class Pool : std::uint8_t {
+        Task,
+        Io,
+    };
+
+    struct Options {
+        // The tasks that must finish, in any way, before this one starts. A task reads their states when it needs their outcome.
+        std::span<const TaskHandle> after{};
+
+        // Cancels the task when the lifetime of the owner ended before it started, and drops the frame-thread completion of `run` that would reach the owner after that.
+        Lifetime owner{};
+
+        Pool pool = Pool::Task;
+    };
+
     using ErrorHandler = std::function<void(const std::string&)>;
 
     explicit JobSystem(ErrorHandler errorHandler);
@@ -56,38 +84,28 @@ class JobSystem final {
         return *scheduler;
     }
 
-    void post(std::function<void()> work);
-    void postIo(std::function<void()> work);
-    void postToFrame(std::function<void()> work);
-
-    // Runs work on the task pool, or blocking work such as reading files on the I/O pool, and calls `completion` on the frame thread with the value or the error message.
-    template <typename Work, typename Completion> void run(Work&& work, Completion&& completion) {
-        post(wrap(std::forward<Work>(work), std::forward<Completion>(completion)));
+    // Runs the work on a pool from any thread. Work whose captures fit the room of an `InplaceFunction` schedules without allocating once the job system warmed up, and larger work takes one allocation of its own. A job system that stopped answers a cancelled task.
+    template <typename Work> TaskHandle schedule(Work&& work) {
+        return schedule(std::forward<Work>(work), Options{});
     }
-    template <typename Work, typename Completion> void runIo(Work&& work, Completion&& completion) {
-        postIo(wrap(std::forward<Work>(work), std::forward<Completion>(completion)));
-    }
-
-    // Splits `[begin, end)` into chunks of at least `grainSize` items and runs them in parallel, including on the calling thread. Workers and the caller take chunks one at a time, so the caller runs every chunk no worker started and never waits behind other work queued on the task pool. Only the frame thread may call it.
-    void parallelFor(std::size_t begin, std::size_t end, std::size_t grainSize, const std::function<void(std::size_t, std::size_t)>& body);
-
-    // Stops the pools and the event loop, drops the posted work that no worker started, and from then on drops what is posted at once, without running it and without reaching the pools or the loop. The engine calls it once the services that post work let go, before the runtimes of scripts close, so what that work holds, such as the references of a script, goes while the runtime that owns them is still open.
-    void stop() noexcept;
-
-    [[nodiscard]] std::size_t getWorkerCount() const noexcept {
-        return workerCount;
+    template <typename Work> TaskHandle schedule(Work&& work, const Options& options) {
+        using Callable = std::decay_t<Work>;
+        if constexpr (InplaceFunction<void()>::fits<Callable>) {
+            return scheduleTask(InplaceFunction<void()>(std::forward<Work>(work)), options);
+        } else {
+            return scheduleTask(InplaceFunction<void()>([boxed = std::make_unique<Callable>(std::forward<Work>(work))] { (*boxed)(); }), options);
+        }
     }
 
-    // Records every job that a worker runs from now on into the recorder as a span named `job` or `ioJob` on the lane of its thread, with the trace spans of the job inside it, until it is set to null.
-    void setTraceRecorder(std::shared_ptr<debug::TraceRecorder> value);
-
-  private:
-    // The job that runs work, catches its failure and hands the result to the frame thread.
-    template <typename Work, typename Completion> std::function<void()> wrap(Work&& work, Completion&& completion) {
+    // Runs work on a pool and calls `completion` on the frame thread with the value or the error message, unless the owner of the options ended by then.
+    template <typename Work, typename Completion> TaskHandle run(Work&& work, Completion&& completion) {
+        return run(std::forward<Work>(work), std::forward<Completion>(completion), Options{});
+    }
+    template <typename Work, typename Completion> TaskHandle run(Work&& work, Completion&& completion, const Options& options) {
         using Value = std::invoke_result_t<Work>;
 
         // clang-format off
-        return [this, work = std::forward<Work>(work), completion = std::forward<Completion>(completion)]() mutable {
+        return schedule([this, work = std::forward<Work>(work), completion = std::forward<Completion>(completion), owner = options.owner]() mutable {
             auto result = std::make_shared<Result<Value>>();
             try {
                 result->value.emplace(work());
@@ -97,29 +115,62 @@ class JobSystem final {
                 result->error = kUnknownFailure;
             }
 
-            postToFrame([completion = std::move(completion), result]() mutable { completion(std::move(*result)); });
-        };
+            postToFrame([completion = std::move(completion), result]() mutable { completion(std::move(*result)); }, owner);
+        }, options);
         // clang-format on
     }
 
+    // Runs work on the frame thread in the next poll of the event loop, from any thread, unless the owner ended by then.
+    void postToFrame(std::function<void()> work, Lifetime owner = {});
+
+    // Splits `[begin, end)` into chunks of at least `grainSize` items and runs them in parallel, including on the calling thread, which may be the frame thread or a task. Workers and the caller take chunks one at a time, so the caller runs every chunk no worker started and never waits behind other work queued on the task pool. Calling it allocates nothing.
+    void parallelFor(std::size_t begin, std::size_t end, std::size_t grainSize, FunctionRef<void(std::size_t, std::size_t)> body);
+
+    // Stops the pools and the event loop, cancels the tasks that no worker started, which lets go of what their work holds, and from then on cancels what is scheduled at once, without running it and without reaching the pools or the loop. The engine calls it once the services that schedule work let go, before the runtimes of scripts close, so what that work holds, such as the references of a script, goes while the runtime that owns them is still open.
+    void stop() noexcept;
+
+    [[nodiscard]] std::size_t getWorkerCount() const noexcept {
+        return workerCount;
+    }
+
+    // Records every task that a worker runs from now on into the recorder as a span named `job` or `ioJob` on the lane of its thread, with the trace spans of the task inside it, until it is set to null.
+    void setTraceRecorder(std::shared_ptr<debug::TraceRecorder> value);
+
+  private:
+    friend class ScheduledTask;
+
     struct ParallelRange;
-    struct Queue;
 
     static constexpr std::string_view kUnknownFailure = "A job failed with an unknown exception.";
 
     // Chunks per worker, so threads that start late or run slow chunks still share the range evenly.
     static constexpr std::size_t kChunksPerWorker = 4;
 
-    [[nodiscard]] static std::string describe(const std::exception_ptr& error);
-    [[nodiscard]] std::function<void()> guardWorker(std::function<void()> work, std::string_view name, std::shared_ptr<debug::TraceRecorder> recorder);
-    [[nodiscard]] std::function<void()> enqueue(std::function<void()> work, std::string_view name);
-    [[nodiscard]] bool isStopped() const;
+    // The most helpers one `parallelFor` schedules, whose handles it keeps on its stack.
+    static constexpr std::size_t kMaxHelpers = 63;
 
-    std::unique_ptr<varn::runtime::Scheduler> scheduler;
+    [[nodiscard]] static std::string describe(const std::exception_ptr& error);
+    [[nodiscard]] TaskHandle scheduleTask(InplaceFunction<void()> work, const Options& options);
+
+    // Hands a ready task, which holds the reference of its pool job, to its pool, or to the store to cancel once the job system stopped.
+    void post(ScheduledTask& task);
+
+    // Runs the work of a task with the trace recorder of the job system, and answers whether it ended without an exception, which reaches the error handler.
+    bool execute(InplaceFunction<void()>& work, Pool pool);
+
+    [[nodiscard]] bool isStopped() const noexcept {
+        return stopped.load(std::memory_order_acquire);
+    }
+
     ErrorHandler onError;
     std::size_t workerCount;
-    std::shared_ptr<Queue> queue;
+    std::shared_ptr<TaskStore> store;
+    std::atomic<bool> stopped = false;
+    std::mutex tracing;
     std::shared_ptr<debug::TraceRecorder> tracer;
+
+    // Declared last, so the scheduler and the pool jobs it still holds go first, which only name their tasks.
+    std::unique_ptr<varn::runtime::Scheduler> scheduler;
 };
 
 } // namespace haylen::core

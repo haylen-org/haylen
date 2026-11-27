@@ -809,7 +809,7 @@ void World::raycastBatchAsync(const std::shared_ptr<RayBatch3D>& batch, const Ph
     pendingReads.push_back(reads);
     const std::size_t workers = std::min(jobs->getWorkerCount(), (batch->size() + kBatchChunk - 1) / kBatchChunk);
     for (std::size_t worker = 0; worker < workers; ++worker) {
-        jobs->post([reads] { reads->run(); });
+        jobs->schedule([reads] { reads->run(); });
     }
 }
 

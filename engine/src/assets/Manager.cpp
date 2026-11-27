@@ -534,7 +534,7 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
         deliver(std::move(decoded), std::move(error));
     };
 
-    jobs.postIo([this, loading, decodeFile, deliver, streamed = isStreamed(*loading, assetType)] {
+    jobs.schedule([this, loading, decodeFile, deliver, streamed = isStreamed(*loading, assetType)] {
         try {
             readFile(*loading, streamed);
         } catch (const std::exception& exception) {
@@ -547,8 +547,8 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
             return;
         }
 
-        jobs.post(decodeFile);
-    });
+        jobs.schedule(decodeFile);
+    }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 
@@ -738,11 +738,11 @@ void Manager::readAsync(std::string path, std::optional<std::pair<std::uint64_t,
     auto done = std::make_shared<BytesCallback>(std::move(callback));
     // clang-format off
     auto read = [this, owner = std::weak_ptr<bool>(alive), path, range, done] {
-        jobs.runIo([&files = package, path, range] { return range ? files.readAssetRange(path, range->first, range->second) : files.readAsset(path); }, [owner, done](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
+        jobs.run([&files = package, path, range] { return range ? files.readAssetRange(path, range->first, range->second) : files.readAsset(path); }, [owner, done](core::JobSystem::Result<std::vector<std::uint8_t>> result) {
             if (!owner.expired()) {
                 (*done)(result.isOk() ? std::move(*result.value) : std::vector<std::uint8_t>{}, std::move(result.error));
             }
-        });
+        }, {.pool = core::JobSystem::Pool::Io});
     };
     if (isLocal(path)) {
         read();

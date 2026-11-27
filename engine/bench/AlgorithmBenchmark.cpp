@@ -213,7 +213,7 @@ class AlgorithmBenchmark final {
         std::atomic<std::size_t> building = jobs.getWorkerCount() * 4;
         for (std::size_t build = building; build > 0; --build) {
             // clang-format off
-            jobs.post([mesh, &building]() mutable {
+            jobs.schedule([mesh, &building]() mutable {
                 mesh.build();
                 --building;
             });

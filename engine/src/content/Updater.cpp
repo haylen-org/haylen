@@ -129,7 +129,7 @@ void Updater::check(std::function<void(std::optional<UpdateOffer>, std::optional
 void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, bool keyRequested, std::function<void(std::optional<UpdateOffer>, std::optional<Error>)> done) {
     // Verifying, decrypting and measuring the offer runs on the task pool, which also opens the shard files the measure looks into.
     // clang-format off
-    jobs.post([this, &pool = jobs, owner = std::weak_ptr(alive), releasePackage = release, channelName = channel, rules = settings, generation, manifest, bytes = std::move(bytes), keyRequested, done = std::move(done)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), releasePackage = release, channelName = channel, rules = settings, generation, manifest, bytes = std::move(bytes), keyRequested, done = std::move(done)]() mutable {
         std::optional<UpdateOffer> offer;
         std::optional<Error> failure;
         try {
@@ -218,7 +218,7 @@ void Updater::install(const UpdateOffer& offer, std::function<void(const Downloa
 
         installed(std::move(failure));
     };
-    jobs.postIo([this, &pool = jobs, owner = std::weak_ptr(alive), store = release->getStore(), offer, progress = std::move(progress), done = std::move(done)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), store = release->getStore(), offer, progress = std::move(progress), done = std::move(done)]() mutable {
         const std::uint64_t available = store->getAvailableSpace();
         const std::uint64_t required = getRequiredSpace(offer);
         std::optional<Error> failure;
@@ -260,7 +260,7 @@ void Updater::install(const UpdateOffer& offer, std::function<void(const Downloa
                 },
             });
         });
-    });
+    }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 
@@ -279,7 +279,7 @@ void Updater::markPending(LocalStore& store, const UpdateOffer& offer) {
 void Updater::commit(const UpdateOffer& offer, std::function<void(std::optional<Error>)> done) const {
     // The manifest and every record go to the disk before the state that names them, so a crash leaves either the earlier content or the new one.
     // clang-format off
-    jobs.postIo([&pool = jobs, owner = std::weak_ptr(alive), store = release->getStore(), channelName = channel, offer, done = std::move(done)]() mutable {
+    jobs.schedule([&pool = jobs, owner = std::weak_ptr(alive), store = release->getStore(), channelName = channel, offer, done = std::move(done)]() mutable {
         std::optional<Error> failure;
         try {
             const Digest id = offer.content->manifest->getId();
@@ -303,7 +303,7 @@ void Updater::commit(const UpdateOffer& offer, std::function<void(std::optional<
                 done(std::move(failure));
             }
         });
-    });
+    }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 
@@ -319,7 +319,7 @@ void Updater::cancel() {
 
 void Updater::collect(std::function<void(Collection, std::optional<Error>)> done) {
     // clang-format off
-    jobs.postIo([&pool = jobs, owner = std::weak_ptr(alive), releasePackage = release, stop = stopping, done = std::move(done)]() mutable {
+    jobs.schedule([&pool = jobs, owner = std::weak_ptr(alive), releasePackage = release, stop = stopping, done = std::move(done)]() mutable {
         Collection collection;
         std::optional<Error> failure;
         try {
@@ -335,7 +335,7 @@ void Updater::collect(std::function<void(Collection, std::optional<Error>)> done
                 done(collection, std::move(failure));
             }
         });
-    });
+    }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 

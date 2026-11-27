@@ -1332,10 +1332,10 @@ void Device::prepareProgram(const ProgramDesc& desc, core::JobSystem& jobs) {
         std::memcpy(words.data(), bytecode.data(), words.size() * 4);
         return words;
     };
-    jobs.postIo([modules = prepared, vertex = copyWords(desc.vertex.bytecode), fragment = copyWords(desc.fragment.bytecode)] {
+    jobs.schedule([modules = prepared, vertex = copyWords(desc.vertex.bytecode), fragment = copyWords(desc.fragment.bytecode)] {
         modules->prepare(vertex);
         modules->prepare(fragment);
-    });
+    }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 

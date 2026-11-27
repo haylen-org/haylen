@@ -631,7 +631,7 @@ TEST_F(EngineTest, NamesThePhaseOfErrorsAfterAStartThatFailed) {
 // A job that failed never runs again, so its failure restarts the app in development instead of resuming it without the work of the job.
 TEST_F(EngineTest, RestartsInsteadOfResumingAfterAJobFailed) {
     test::LuaFixture fixture;
-    fixture.engine().getJobs().post([] { throw std::runtime_error("The map could not be generated."); });
+    fixture.engine().getJobs().schedule([] { throw std::runtime_error("The map could not be generated."); });
     for (int frame = 0; frame < 600 && fixture.engine().getError() == nullptr; ++frame) {
         fixture.frames(1);
     }

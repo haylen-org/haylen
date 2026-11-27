@@ -979,7 +979,7 @@ class TextBinding final {
         std::string text = luaL_checkstring(L, 1);
         haylen::core::Engine& engine = haylen::lua::Runtime::getEngine(L);
         const haylen::lua::Promise promise(engine);
-        engine.getJobs().post([promise, text = std::move(text)] {
+        engine.getJobs().schedule([promise, text = std::move(text)] {
             int words = 0;
             bool inWord = false;
             for (const char character : text) {

@@ -118,6 +118,7 @@ set(HAYLEN_TEST_SOURCES
   core/CoreTests.cpp
   core/FloatBufferTests.cpp
   core/FrameOrderTests.cpp
+  core/FunctionTests.cpp
   core/JobSystemTests.cpp
   core/JsonValidatorTests.cpp
   core/LifetimeTests.cpp

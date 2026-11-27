@@ -62,7 +62,7 @@ void HotReloadPlugin::beginFrame(core::Engine& engine, float) {
     if (now - lastScan >= kScanInterval) {
         if (const std::shared_ptr<platform::DevelopmentSession::Scan> scan = session->beginScan()) {
             lastScan = now;
-            engine.getJobs().postIo([scan] { scan->run(); });
+            engine.getJobs().schedule([scan] { scan->run(); }, {.pool = core::JobSystem::Pool::Io});
         }
     }
 

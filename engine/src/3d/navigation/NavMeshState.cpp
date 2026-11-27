@@ -93,7 +93,7 @@ void NavMesh::State::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const Sour
     bake->callback = std::move(callback);
     bake->state = std::make_unique<State>();
     bake->state->settings = settings;
-    jobs.post([bake] { indexBake(bake); });
+    jobs.schedule([bake] { indexBake(bake); });
 }
 
 void NavMesh::State::indexBake(const std::shared_ptr<Bake>& bake) {
@@ -114,7 +114,7 @@ void NavMesh::State::indexBake(const std::shared_ptr<Bake>& bake) {
     const std::size_t columnCount = bake->state->columns.size();
     bake->remaining = columnCount;
     for (std::size_t column = 0; column < columnCount; ++column) {
-        bake->jobs->post([bake, column] { bakeColumn(bake, column); });
+        bake->jobs->schedule([bake, column] { bakeColumn(bake, column); });
     }
 }
 

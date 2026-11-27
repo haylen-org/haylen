@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -15,7 +16,10 @@
 #include <vector>
 
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/TaskHandle.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/SchedulerPump.hpp"
 
 namespace haylen::core {
@@ -35,7 +39,7 @@ class JobSystemTest : public ::testing::Test {
     static void occupyWorkers(JobSystem& jobs, Gate& gate) {
         for (std::size_t worker = 0; worker < jobs.getWorkerCount(); ++worker) {
             // clang-format off
-            jobs.post([&gate] {
+            jobs.schedule([&gate] {
                 ++gate.started;
 
                 const auto deadline = std::chrono::steady_clock::now() + kGateBound;
@@ -88,8 +92,8 @@ TEST_F(JobSystemTest, PostAndPostIoRunInBackground) {
     JobSystem jobs([](const std::string& message) { FAIL() << message; });
 
     std::atomic<int> count{0};
-    jobs.post([&] { ++count; });
-    jobs.postIo([&] { ++count; });
+    jobs.schedule([&] { ++count; });
+    jobs.schedule([&] { ++count; }, {.pool = JobSystem::Pool::Io});
     jobs.postToFrame([&] { ++count; });
 
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return count.load() == 3; }));
@@ -100,8 +104,8 @@ TEST_F(JobSystemTest, ReportsExceptionsThatEscapePostedWork) {
     std::vector<std::string> errors;
     JobSystem jobs([&](const std::string& message) { errors.push_back(message); });
 
-    jobs.post([] { throw std::runtime_error("worker failed"); });
-    jobs.postIo([] { throw 3; });
+    jobs.schedule([] { throw std::runtime_error("worker failed"); });
+    jobs.schedule([] { throw 3; }, {.pool = JobSystem::Pool::Io});
     jobs.postToFrame([] { throw std::logic_error("frame failed"); });
 
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return errors.size() == 3; }));
@@ -206,7 +210,7 @@ TEST_F(JobSystemTest, StopsWithoutRunningQueuedOrLaterWork) {
     auto queued = std::make_shared<int>(0);
     const std::weak_ptr<int> watchedQueued = queued;
     std::atomic<bool> ran{false};
-    jobs.post([&ran, sentinel = std::move(queued)] { ran = sentinel != nullptr; });
+    jobs.schedule([&ran, sentinel = std::move(queued)] { ran = sentinel != nullptr; });
 
     // The stop drops the queued job before it waits for the workers, which leave once the gate opens.
     // clang-format off
@@ -226,11 +230,271 @@ TEST_F(JobSystemTest, StopsWithoutRunningQueuedOrLaterWork) {
 
     auto later = std::make_shared<int>(0);
     const std::weak_ptr<int> watchedLater = later;
-    jobs.post([&ran, sentinel = later] { ran = sentinel != nullptr; });
-    jobs.postIo([&ran, sentinel = later] { ran = sentinel != nullptr; });
+    jobs.schedule([&ran, sentinel = later] { ran = sentinel != nullptr; });
+    jobs.schedule([&ran, sentinel = later] { ran = sentinel != nullptr; }, {.pool = JobSystem::Pool::Io});
     jobs.postToFrame([&ran, sentinel = std::move(later)] { ran = sentinel != nullptr; });
     EXPECT_TRUE(watchedLater.expired()) << "Work posted after the stop goes at once.";
     EXPECT_FALSE(ran);
+}
+
+TEST_F(JobSystemTest, ATaskRunsAfterTheTasksItNames) {
+    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+
+    std::atomic<int> finished{0};
+    const TaskHandle first = jobs.schedule([&finished] { ++finished; });
+    const TaskHandle second = jobs.schedule([&finished] { ++finished; }, {.pool = JobSystem::Pool::Io});
+    const std::array<TaskHandle, 2> both{first, second};
+
+    int seen = -1;
+    const TaskHandle last = jobs.schedule([&finished, &seen] { seen = finished.load(); }, {.after = both});
+    last.wait();
+    EXPECT_EQ(seen, 2);
+    EXPECT_EQ(last.getState(), TaskHandle::State::Done);
+    EXPECT_TRUE(first.isDone() && second.isDone());
+    EXPECT_TRUE(TaskHandle().isDone());
+}
+
+// A wait runs a task that no worker started on the calling thread, and first the tasks it runs after, so it never waits behind busy workers.
+TEST_F(JobSystemTest, AWaitRunsTheTasksThatNoWorkerStarted) {
+    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+
+    Gate gate;
+    occupyWorkers(jobs, gate);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+
+    const auto caller = std::this_thread::get_id();
+    std::vector<std::thread::id> threads;
+    const TaskHandle first = jobs.schedule([&threads] { threads.push_back(std::this_thread::get_id()); });
+    const std::array<TaskHandle, 1> after{first};
+    const TaskHandle second = jobs.schedule([&threads] { threads.push_back(std::this_thread::get_id()); }, {.after = after});
+    EXPECT_EQ(second.getState(), TaskHandle::State::Waiting);
+
+    second.wait();
+    gate.open = true;
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
+    EXPECT_EQ(threads, (std::vector<std::thread::id>{caller, caller}));
+}
+
+// The tasks after one that failed or was cancelled still run, and read how it ended.
+TEST_F(JobSystemTest, DependentsRunAfterTasksThatFailedOrWereCancelled) {
+    std::atomic<int> errors{0};
+    JobSystem jobs([&errors](const std::string&) { ++errors; });
+
+    LifetimeSource owner;
+    owner.end();
+    bool ran = false;
+    const TaskHandle failing = jobs.schedule([] { throw std::runtime_error("The task failed."); });
+    const TaskHandle cancelled = jobs.schedule([&ran] { ran = true; }, {.owner = owner.getLifetime()});
+    const std::array<TaskHandle, 2> both{failing, cancelled};
+
+    std::vector<TaskHandle::State> states;
+    const TaskHandle reader = jobs.schedule([&] { states = {failing.getState(), cancelled.getState()}; }, {.after = both});
+    reader.wait();
+    EXPECT_EQ(states, (std::vector<TaskHandle::State>{TaskHandle::State::Failed, TaskHandle::State::Cancelled}));
+    EXPECT_FALSE(ran);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return errors.load() == 1; }));
+}
+
+// A task whose owner ended before a worker took it never runs and lets go of what it holds, and the completion of a run whose owner ended never reaches the frame thread.
+TEST_F(JobSystemTest, AnOwnerThatEndedCancelsItsTasksAndCompletions) {
+    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+
+    Gate gate;
+    occupyWorkers(jobs, gate);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+
+    LifetimeSource owner;
+    auto held = std::make_shared<int>(0);
+    const std::weak_ptr<int> watched = held;
+    std::atomic<bool> ran{false};
+    const TaskHandle task = jobs.schedule([&ran, sentinel = std::move(held)] { ran = sentinel != nullptr; }, {.owner = owner.getLifetime()});
+    owner.end();
+    gate.open = true;
+    task.wait();
+    EXPECT_EQ(task.getState(), TaskHandle::State::Cancelled);
+    EXPECT_FALSE(ran);
+    EXPECT_TRUE(watched.expired());
+
+    LifetimeSource completing;
+    std::atomic<bool> worked{false};
+    bool completed = false;
+    const TaskHandle running = jobs.run([&worked] { return worked = true; }, [&completed](JobSystem::Result<bool>) { completed = true; }, {.owner = completing.getLifetime()});
+    running.wait();
+    completing.end();
+    jobs.poll(std::chrono::milliseconds(50));
+    EXPECT_TRUE(worked);
+    EXPECT_FALSE(completed);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
+}
+
+TEST_F(JobSystemTest, ParallelForRunsInsideTasks) {
+    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+
+    constexpr std::size_t kTasks = 4;
+    constexpr std::size_t kItems = 4096;
+    std::vector<std::vector<int>> values(kTasks, std::vector<int>(kItems, 0));
+    std::vector<TaskHandle> tasks;
+    for (std::size_t task = 0; task < kTasks; ++task) {
+        // clang-format off
+        tasks.push_back(jobs.schedule([&jobs, &row = values[task]] {
+            jobs.parallelFor(0, row.size(), 16, [&row](std::size_t begin, std::size_t end) {
+                for (std::size_t index = begin; index < end; ++index) {
+                    row[index] = 1;
+                }
+            });
+        }));
+        // clang-format on
+    }
+
+    for (const TaskHandle& task : tasks) {
+        task.wait();
+        EXPECT_EQ(task.getState(), TaskHandle::State::Done);
+    }
+
+    for (const std::vector<int>& row : values) {
+        EXPECT_EQ(std::accumulate(row.begin(), row.end(), 0), static_cast<int>(kItems));
+    }
+}
+
+// A job system that warmed up keeps the records of its tasks, the edges of their dependencies, the workers of its pools and the room of their queues, so a frame that schedules and waits for no more tasks than an earlier one allocates nothing.
+TEST_F(JobSystemTest, SchedulingWaitingAndParallelForAllocateNothingOnceWarm) {
+    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+
+    constexpr std::size_t kTasks = 200;
+    std::vector<TaskHandle> chain(kTasks * 2);
+    std::vector<int> values(4096, 0);
+    std::atomic<std::size_t> ran{0};
+
+    // A pool starts a worker and grows its queue only when a backlog needs them, and how large a backlog a frame makes depends on how fast the workers take its tasks. So the warm-up holds every worker and queues more tasks at once than a frame of the test ever queues, which starts every worker and grows the queue past what a frame needs.
+    Gate gate;
+    occupyWorkers(jobs, gate);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+    std::vector<TaskHandle> backlog;
+    for (std::size_t index = 0; index < kTasks * 2; ++index) {
+        backlog.push_back(jobs.schedule([] {}));
+    }
+
+    gate.open = true;
+    for (const TaskHandle& task : backlog) {
+        task.wait();
+    }
+
+    backlog.clear();
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
+
+    // clang-format off
+    const auto frame = [&](std::size_t count) {
+        for (std::size_t index = 0; index < count; ++index) {
+            const std::array<TaskHandle, 1> after{index == 0 ? TaskHandle() : chain[index - 1]};
+            chain[index] = jobs.schedule([&ran] { ++ran; }, {.after = after});
+        }
+
+        chain[count - 1].wait();
+        jobs.parallelFor(0, values.size(), 16, [&values](std::size_t begin, std::size_t end) {
+            for (std::size_t index = begin; index < end; ++index) {
+                ++values[index];
+            }
+        });
+
+        for (TaskHandle& handle : chain) {
+            handle = TaskHandle();
+        }
+    };
+    // clang-format on
+
+    frame(kTasks * 2);
+    std::size_t allocated = 0;
+    {
+        const test::AllocationTracker tracker;
+        frame(kTasks);
+        allocated = tracker.getTotal();
+    }
+
+    EXPECT_EQ(allocated, 0U);
+    EXPECT_EQ(ran.load(), kTasks * 3);
+    EXPECT_EQ(values.front(), 2);
+}
+
+TEST_F(JobSystemTest, AHandleOutlivesItsJobSystem) {
+    TaskHandle kept;
+    {
+        JobSystem jobs([](const std::string& message) { FAIL() << message; });
+        kept = jobs.schedule([] {});
+        kept.wait();
+    }
+
+    EXPECT_EQ(kept.getState(), TaskHandle::State::Done);
+    kept.wait();
+}
+
+// A stop cancels the tasks that no worker started and the ones that wait for them, and lets go of what they hold.
+TEST_F(JobSystemTest, AStopCancelsTheTasksThatWaitForCancelledOnes) {
+    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+
+    Gate gate;
+    occupyWorkers(jobs, gate);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+
+    auto held = std::make_shared<int>(0);
+    const std::weak_ptr<int> watched = held;
+    const TaskHandle first = jobs.schedule([] {});
+    const std::array<TaskHandle, 1> after{first};
+    const TaskHandle second = jobs.schedule([sentinel = std::move(held)] { (void)sentinel; }, {.after = after});
+
+    // The workers leave the gate once the stop let go of the waiting task, and the stop waits for them.
+    // clang-format off
+    std::thread opener([&gate, &watched] {
+        const auto deadline = std::chrono::steady_clock::now() + kGateBound;
+        while (!watched.expired() && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::yield();
+        }
+
+        gate.open = true;
+    });
+    // clang-format on
+    jobs.stop();
+    opener.join();
+    EXPECT_EQ(first.getState(), TaskHandle::State::Cancelled);
+    EXPECT_EQ(second.getState(), TaskHandle::State::Cancelled);
+    EXPECT_TRUE(watched.expired());
+    EXPECT_EQ(jobs.schedule([] {}).getState(), TaskHandle::State::Cancelled);
+}
+
+// A stop sweeps the records of the job system while workers let go of the last references of the tasks they finished, so the sweep skips the records on their way back to the store and none goes back twice, which the sanitizer of threads checks.
+TEST_F(JobSystemTest, AStopSweepsWhileWorkersReleaseFinishedTasks) {
+    constexpr int kRounds = 20;
+    constexpr int kTasks = 500;
+    for (int round = 0; round < kRounds; ++round) {
+        JobSystem jobs([](const std::string& message) { FAIL() << message; });
+        std::atomic<int> ran{0};
+        for (int task = 0; task < kTasks; ++task) {
+            jobs.schedule([&ran] { ++ran; });
+        }
+
+        jobs.stop();
+        EXPECT_LE(ran.load(), kTasks);
+        EXPECT_EQ(jobs.schedule([] {}).getState(), TaskHandle::State::Cancelled);
+    }
+}
+
+// A wait runs a task the moment a worker makes it ready, while that worker still hands it to its pool, and a chain keeps only the handle of its last task, so the pool job holds a reference of its own and the task outlives both.
+TEST_F(JobSystemTest, AWaitRacesTheWorkerThatMakesATaskReady) {
+    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+
+    constexpr int kRounds = 300;
+    constexpr int kLength = 32;
+    std::atomic<int> ran{0};
+    for (int round = 0; round < kRounds; ++round) {
+        TaskHandle last;
+        for (int index = 0; index < kLength; ++index) {
+            const std::array<TaskHandle, 1> after{last};
+            last = jobs.schedule([&ran] { ++ran; }, {.after = after});
+        }
+
+        last.wait();
+    }
+
+    EXPECT_EQ(ran.load(), kRounds * kLength);
 }
 
 } // namespace haylen::core

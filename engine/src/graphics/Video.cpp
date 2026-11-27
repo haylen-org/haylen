@@ -76,7 +76,7 @@ void Video::close() {
 // The worker hands the decoder over through the shared state, which the frame thread reads at its next update, so a video that goes away first leaves the decoder to the worker.
 void Video::load(Opener opener) {
     // clang-format off
-    jobs.postIo([target = std::weak_ptr<Shared>(shared), opener = std::move(opener)] {
+    jobs.schedule([target = std::weak_ptr<Shared>(shared), opener = std::move(opener)] {
         std::unique_ptr<platform::VideoDecoder> decoder;
         std::string failure;
         bool noDecoder = false;
@@ -104,7 +104,7 @@ void Video::load(Opener opener) {
         alive->failure = std::move(failure);
         alive->unsupported = noDecoder;
         alive->opened = true;
-    });
+    }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 
@@ -466,7 +466,7 @@ void Video::schedule() {
 
         shared->busy = true;
     }
-    jobs.post([target = shared] { decode(target); });
+    jobs.schedule([target = shared] { decode(target); });
 }
 
 // The sound of a frame decodes with it, a little ahead of its time, so the ring never runs dry while frames wait. Exceptions of the decoder fail the video at the next update.

@@ -60,7 +60,7 @@ void VectorAtlas::request(const graphics::VectorImage& image, int step) {
         return;
     }
 
-    jobs.post([owner = std::weak_ptr<Link>(link), image, step, queue = &jobs] { rasterize(owner, image, step, *queue); });
+    jobs.schedule([owner = std::weak_ptr<Link>(link), image, step, queue = &jobs] { rasterize(owner, image, step, *queue); });
 }
 
 // Makes the raster on the task pool and hands it to the frame thread.

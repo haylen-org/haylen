@@ -66,7 +66,7 @@ int MessagePackBinding::decodeMessagePackAsync(lua_State* L) {
     std::vector<std::byte> bytes(text.size());
     std::memcpy(bytes.data(), text.data(), text.size());
     // clang-format off
-    engine.getJobs().post([promise, bytes = std::move(bytes)] {
+    engine.getJobs().schedule([promise, bytes = std::move(bytes)] {
         try {
             promise.resolve(haylen::core::MessagePack::decode(bytes));
         } catch (const std::exception& error) {

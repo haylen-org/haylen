@@ -58,7 +58,7 @@ void StepJobs::QueueJob(Job* job) noexcept {
         return;
     }
 
-    system->post(PostedJob{.owner = shared_from_this(), .job = JobHandle(job)});
+    system->schedule(PostedJob{.owner = shared_from_this(), .job = JobHandle(job)});
 }
 
 void StepJobs::QueueJobs(Job** queued, JPH::uint count) noexcept {

@@ -62,14 +62,14 @@ int TraceBinding::stopTraceAsync(lua_State* L) {
     const lua::Promise promise(engine);
     haylen::storage::UserStorage& files = engine.getStorage();
     // clang-format off
-    engine.getJobs().postIo([promise, &files, path = std::move(path), trace = std::move(trace)] {
+    engine.getJobs().schedule([promise, &files, path = std::move(path), trace = std::move(trace)] {
         try {
             files.writeText(path, trace->toJson());
             promise.resolve({{"path", path}, {"spans", trace->size()}, {"dropped", trace->getDropped()}});
         } catch (const std::exception& error) {
             promise.reject(error.what());
         }
-    });
+    }, {.pool = haylen::core::JobSystem::Pool::Io});
     // clang-format on
     promise.push(L);
     return 1;

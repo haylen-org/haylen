@@ -176,7 +176,7 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
     std::vector<std::string> known = systemFonts->getKnownNames();
     lookingUp = true;
     // clang-format off
-    engine.getJobs().runIo(
+    engine.getJobs().run(
         [&target = host, codePoints = requested, known = std::move(known)]() mutable {
             return findSystemFaces(target, codePoints, std::move(known));
         },
@@ -184,7 +184,7 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
             if (alive.lock()) {
                 addSystemFonts(engine, std::move(lookup));
             }
-        });
+        }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 

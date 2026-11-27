@@ -28,9 +28,9 @@ void LibraryCache::prepare(std::string_view source, core::JobSystem& jobs) {
     }
 
     // clang-format off
-    jobs.postIo([metal = device, text = std::string(source), entry = std::move(entry)] {
+    jobs.schedule([metal = device, text = std::string(source), entry = std::move(entry)] {
         compile(metal, text, *entry);
-    });
+    }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 

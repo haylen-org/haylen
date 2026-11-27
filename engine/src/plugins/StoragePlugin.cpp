@@ -137,11 +137,11 @@ void StoragePlugin::queueOperation(std::function<void()> operation) {
 
     if (schedule) {
         // clang-format off
-        jobs->postIo([queue = operations] {
+        jobs->schedule([queue = operations] {
             if (const std::exception_ptr failure = runOperations(*queue)) {
                 std::rethrow_exception(failure);
             }
-        });
+        }, {.pool = core::JobSystem::Pool::Io});
         // clang-format on
     }
 }

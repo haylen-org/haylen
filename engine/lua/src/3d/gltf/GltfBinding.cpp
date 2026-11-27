@@ -76,7 +76,7 @@ int GltfBinding::readAsync(lua_State* L) {
 
 void GltfBinding::openAsync(haylen::core::Engine& engine, const std::shared_ptr<varn::async::Promise>& promise, const std::string& path) {
     // clang-format off
-    engine.getJobs().runIo([&package = engine.getPackage(), path] {
+    engine.getJobs().run([&package = engine.getPackage(), path] {
         return std::make_shared<haylen::gltf::Reader>(haylen::gltf::Reader::open(package, path));
     }, [&engine, promise](haylen::core::JobSystem::Result<SharedReader> result) {
         if (!result.isOk()) {
@@ -85,7 +85,7 @@ void GltfBinding::openAsync(haylen::core::Engine& engine, const std::shared_ptr<
         }
 
         loadAsync(engine, promise, *result.value);
-    });
+    }, {.pool = haylen::core::JobSystem::Pool::Io});
     // clang-format on
 }
 
@@ -97,7 +97,7 @@ void GltfBinding::loadAsync(haylen::core::Engine& engine, const std::shared_ptr<
             return;
         }
 
-        engine.getJobs().runIo([reader] {
+        engine.getJobs().run([reader] {
             reader->loadResources();
             return reader;
         }, [&engine, promise](haylen::core::JobSystem::Result<SharedReader> result) {
@@ -107,7 +107,7 @@ void GltfBinding::loadAsync(haylen::core::Engine& engine, const std::shared_ptr<
             }
 
             finishAsync(engine, promise, *result.value);
-        });
+        }, {.pool = haylen::core::JobSystem::Pool::Io});
     };
     // clang-format on
     engine.getAssets().acquireAsync(reader->getExternalFiles(), load);

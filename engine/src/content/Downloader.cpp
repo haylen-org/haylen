@@ -173,7 +173,7 @@ void Downloader::loadHeld(std::vector<Digest> storedIds) {
 void Downloader::indexShard(Shard& shard) {
     shard.indexing = true;
     // clang-format off
-    jobs.postIo([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, reference = shard.reference, keys = shard.keys] {
+    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, reference = shard.reference, keys = shard.keys] {
         std::shared_ptr<const ShardReader> index;
         try {
             if (std::optional<std::vector<std::uint8_t>> bytes = localStore->readShardIndex(reference.shardId)) {
@@ -221,14 +221,14 @@ void Downloader::indexShard(Shard& shard) {
                 });
             });
         });
-    });
+    }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
 }
 
 void Downloader::receiveIndex(const Digest& shardId, std::vector<std::uint8_t> bytes) {
     const Shard& shard = shards.at(shardId);
     // clang-format off
-    jobs.post([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, reference = shard.reference, keys = shard.keys, bytes = std::move(bytes)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, reference = shard.reference, keys = shard.keys, bytes = std::move(bytes)]() mutable {
         std::shared_ptr<const ShardReader> index;
         std::optional<Error> failure;
         try {
@@ -528,12 +528,12 @@ void Downloader::finishTransfer(const std::shared_ptr<Transfer>& transfer, std::
             partials.insert_or_assign({transfer->shard, entry.recordOffset}, partial);
             // A device that refuses the staged bytes only costs the resume, and the record downloads whole next time.
             // clang-format off
-            jobs.postIo([localStore = store, partial = std::move(partial)] {
+            jobs.schedule([localStore = store, partial = std::move(partial)] {
                 try {
                     localStore->writePartial(partial);
                 } catch (const Error&) {
                 }
-            });
+            }, {.pool = core::JobSystem::Pool::Io});
             // clang-format on
         }
 
@@ -611,7 +611,7 @@ void Downloader::verify(const Digest& shardId, const Digest& storedId, std::vect
     verifyingBytes += size;
     found->second.verifying = true;
     // clang-format off
-    jobs.post([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, chunk = found->second.chunk, entry, keys = shard.keys, keyId = shard.index->getHeader().keyId, size, record = std::move(record)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, chunk = found->second.chunk, entry, keys = shard.keys, keyId = shard.index->getHeader().keyId, size, record = std::move(record)]() mutable {
         std::optional<Error> failure;
         try {
             const ChunkRecord header = ChunkRecord::parse(std::span(record).first<ChunkRecord::kHeaderSize>());
@@ -637,7 +637,7 @@ void Downloader::verify(const Digest& shardId, const Digest& storedId, std::vect
             return;
         }
 
-        pool.postIo([this, &pool, owner, localStore, storedId = chunk.storedId, keyId, size, record = std::move(record)] {
+        pool.schedule([this, &pool, owner, localStore, storedId = chunk.storedId, keyId, size, record = std::move(record)] {
             std::optional<Error> writeFailure;
             try {
                 localStore->addRecord(keyId, record);
@@ -651,7 +651,7 @@ void Downloader::verify(const Digest& shardId, const Digest& storedId, std::vect
                     stored(storedId, writeFailure);
                 }
             });
-        });
+        }, {.pool = core::JobSystem::Pool::Io});
     });
     // clang-format on
 }
@@ -754,7 +754,7 @@ void Downloader::keepRecord(const Digest& shardId, const Digest& keyId, std::uin
     const std::uint64_t size = record.size();
     verifyingBytes += size;
     // clang-format off
-    jobs.post([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, chunk, keys = shards.at(shardId).keys, keyId, header, size, record = std::move(record)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = std::weak_ptr(alive), localStore = store, chunk, keys = shards.at(shardId).keys, keyId, header, size, record = std::move(record)]() mutable {
         std::optional<Error> failure;
         try {
             if (chunk && !header.describes(*chunk)) {
@@ -859,7 +859,7 @@ void Downloader::rejected(const Digest& storedId, const Error& error) {
 
 void Downloader::discardPartial(const Digest& shard, std::uint64_t recordOffset) {
     if (partials.erase({shard, recordOffset}) > 0) {
-        jobs.postIo([localStore = store, shard, recordOffset] { localStore->removePartial(shard, recordOffset); });
+        jobs.schedule([localStore = store, shard, recordOffset] { localStore->removePartial(shard, recordOffset); }, {.pool = core::JobSystem::Pool::Io});
     }
 }
 

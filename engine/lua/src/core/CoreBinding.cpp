@@ -178,13 +178,13 @@ int CoreBinding::rootPackageInfo(lua_State* L) {
     std::filesystem::path path(lua::Stack::read<std::string_view>(L, 1));
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().runIo([path = std::move(path)] { return readPackageInfo(path); }, [promise](haylen::core::JobSystem::Result<PackageInfo> result) {
+    engine.getJobs().run([path = std::move(path)] { return readPackageInfo(path); }, [promise](haylen::core::JobSystem::Result<PackageInfo> result) {
         if (!result.isOk()) {
             result.error = "The app package could not be read. " + result.error;
         }
 
         promise.settle(std::move(result), &pushPackageInfo);
-    });
+    }, {.pool = haylen::core::JobSystem::Pool::Io});
     // clang-format on
 
     promise.push(L);

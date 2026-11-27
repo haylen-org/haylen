@@ -111,7 +111,7 @@ This file is binding for every change. It describes the project as it is and the
 - A job posted to a pool or to the loop never lets an exception escape. The job system hands failures to the frame thread, where they become engine errors.
 - GPU resource creation and destruction stay on the frame thread. Handles released on any thread hand their GPU objects to the device, which destroys them after the frame is submitted.
 - Static objects that other threads may still use at process exit are created with `new` and never destroyed.
-- The web build is single-threaded like Varn. Pool jobs run when the poll drains them, and `JobSystem::parallelFor` runs inline there, so pages need no cross-origin isolation.
+- The web build is single-threaded like Varn. Pool jobs run when the poll drains them, a wait on a `core::TaskHandle` runs the tasks it waits for, and `JobSystem::parallelFor` runs inline there, so pages need no cross-origin isolation.
 
 ## Lifecycle and ownership
 

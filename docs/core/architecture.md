@@ -35,7 +35,7 @@ This table names the main classes of each folder. The headers of a folder list a
 
 | Folder | What it holds |
 | --- | --- |
-| `core` | `Engine`, with the error screen it draws when a script fails, and `Application`. `Scene`, `SceneLoad`, `SceneView`, `LoadingView` and `SceneManager`, with the `TransitionEffect` interface. `ProcessMode`, `AppConfig`, `FrameClock`, `FrameQueue`, `JobSystem`, `TimerScheduler` and `MotionReduction`. The tweens: `Tween`, `PropertyTween`, `Timeline`, `TweenManager`, `TweenTrack`, `PropertyTrack`, `TweenProperty`, `TweenValue` and `TweenMotion`. `Signal` with `Connection`, `ScopedConnection` and `ConnectionScope`, `Lifetime` with `LifetimeSource`, and `EventBus` with `LifecycleEvent`. The containers `ObjectPool`, `RingBuffer` and `FloatBuffer`. `Log`, `Json` with `JsonValidator`, `JsonNumber` and `JsonBytes`, `MessagePack`, `Utf8` and `Version`. |
+| `core` | `Engine`, with the error screen it draws when a script fails, and `Application`. `Scene`, `SceneLoad`, `SceneView`, `LoadingView` and `SceneManager`, with the `TransitionEffect` interface. `ProcessMode`, `AppConfig`, `FrameClock`, `FrameQueue`, `JobSystem` with `TaskHandle`, `InplaceFunction` and `FunctionRef`, `TimerScheduler` and `MotionReduction`. The tweens: `Tween`, `PropertyTween`, `Timeline`, `TweenManager`, `TweenTrack`, `PropertyTrack`, `TweenProperty`, `TweenValue` and `TweenMotion`. `Signal` with `Connection`, `ScopedConnection` and `ConnectionScope`, `Lifetime` with `LifetimeSource`, and `EventBus` with `LifecycleEvent`. The containers `ObjectPool`, `RingBuffer` and `FloatBuffer`. `Log`, `Json` with `JsonValidator`, `JsonNumber` and `JsonBytes`, `MessagePack`, `Utf8` and `Version`. |
 | `ai` | `StateMachine`, `BehaviorTree` with its `Blackboard`, `UtilitySelector` with `ResponseCurve`, and `InfluenceMap`, which Lua sees as `haylen.ai`. |
 | `plugins` | The `Plugin` interface, `PluginRegistry`, every built-in plugin and the `LiveObjects` that the 2D plugins keep their live objects in. |
 | `math` | `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane`, `Transform3D`, `DualQuat`, the 3D shapes `Ray3D`, `Segment3D`, `Box`, `Sphere`, `Obb`, `Capsule`, `Triangle` and `Frustum` with `Geometry3D` and `RayHit3D`, `Rect`, `Insets`, `Color` with `ColorSpace` and `Photometry`, `Transform2D`, `FloatRange`, `Random`, `Noise2D`, `Noise3D`, `Easing` with `EasingCurve`, `Geometry2D` with `Circle`, `Segment2D`, `Polygon`, `Ray2D`, `Raycast` and `RayHit2D`, `MarchingSquares`, `Spline2D`, the 3D curves `Spline3D`, `CurvePath3D` with `CurveFrame`, `NurbsSurface` and `NurbsVolume`, `Spring`, `ShuffleBag`, `WeightedChoice`, `PoissonDisk2D`, `PoissonDisk3D`, the filters `LowPassFilter`, `MovingAverage`, `MedianFilter`, `HampelFilter` and `KalmanFilter`, and the scalar helpers of `Math`. |
@@ -548,18 +548,46 @@ Each output has a render target of the size of its drawable, which the app draws
 
 The frame thread owns the GPU, the Lua state, scenes, UI, audio control and physics. It never blocks. Between two frames the frame thread of an Apple app, the main thread, waits in the run loop of AppKit or UIKit until the display link, a timer or an event wakes it, so the system and its tools, such as XCUITest, see the app idle there.
 
-`JobSystem`, reached with `engine.getJobs()`, owns the Varn scheduler with its worker pools and its event loop, and runs work in the background on it. The HTTP client of the content and the Varn runtime of the Lua state, which the script plugin makes, run on the same scheduler.
+`JobSystem`, reached with `engine.getJobs()`, owns the Varn scheduler with its worker pools and its event loop, and runs tasks in the background on it. The HTTP client of the content and the Varn runtime of the Lua state, which the script plugin makes, run on the same scheduler.
 
 | Method | Where the work runs |
 | --- | --- |
-| `post(work)` | The `taskPool()` of Varn's scheduler, for CPU work. |
-| `postIo(work)` | The `ioPool()` of Varn's scheduler, for blocking I/O. |
-| `postToFrame(work)` | The frame thread, during the next poll of the event loop. |
-| `run(work, completion)` | `work` on the task pool, then `completion` on the frame thread with a `JobSystem::Result` that holds the value or the error message. |
-| `runIo(work, completion)` | The same, with `work` on the I/O pool, for work that blocks, such as reading files. |
-| `parallelFor(begin, end, grainSize, body)` | Splits the range into chunks, which task pool workers and the calling thread take one at a time. The caller must be the frame thread. It runs every chunk that no worker started, so it never waits behind unrelated work queued on the pool, such as a navigation mesh that builds in the background. It returns when every chunk is done and throws the first failure again. |
+| `schedule(work, options)` | A pool of Varn's scheduler, the `taskPool()` for CPU work or the `ioPool()` for work that blocks, such as reading files, as `options.pool` names. It returns a `core::TaskHandle`. |
+| `postToFrame(work, owner)` | The frame thread, during the next poll of the event loop, unless the owner ended by then. |
+| `run(work, completion, options)` | `work` on a pool, then `completion` on the frame thread with a `JobSystem::Result` that holds the value or the error message, unless the owner of the options ended by then. |
+| `parallelFor(begin, end, grainSize, body)` | Splits the range into chunks, which task pool workers and the calling thread take one at a time. The caller may be the frame thread or a task. It runs every chunk that no worker started, so it never waits behind unrelated work queued on the pool, such as a navigation mesh that builds in the background. It returns when every chunk is done and throws the first failure again. Its body is a `core::FunctionRef`, so the call allocates nothing. |
 
-An exception never escapes posted work. The job system hands it to the frame thread, where it becomes an engine error.
+The options of `schedule` and `run` are `JobSystem::Options`:
+
+- `after`: the handles of the tasks that must finish first. A task starts once they all finished, done, cancelled or failed, so dependencies set the order, and a task that needs the outcome of another reads it from its handle with `getState`.
+- `owner`: a `core::Lifetime`. A task whose owner ended before a thread took it never runs and ends as cancelled, and the completion of `run` never reaches an owner that ended.
+- `pool`: `JobSystem::Pool::Task` or `JobSystem::Pool::Io`.
+
+A `TaskHandle` is a counted reference, and copying it allocates nothing. Its `getState` answers `Waiting`, `Ready`, `Running`, `Done`, `Cancelled` or `Failed`, `isDone` tells whether the task finished in any way, and `wait` returns once it finished. A wait runs the task on the calling thread when no worker started it yet, and first the tasks it runs after that no worker started, so it never waits behind other work and works on a page, which runs no worker. A handle may outlive its job system.
+
+The work of a task is a `core::InplaceFunction`, a function that keeps its callable inside itself. Work whose captures fit its room of 64 bytes, such as a pointer and a few values, schedules without allocating once the job system warmed up, since the records of finished tasks, the room of their dependencies, the workers that the pools started and the room of their queues all serve again. A pool starts a worker and grows its queue only for a backlog larger than any before it, so a frame that needs more workers or a longer queue than every earlier frame still allocates for them. Larger work takes one allocation of its own. `JobSystemTest.SchedulingWaitingAndParallelForAllocateNothingOnceWarm` checks it.
+
+```cpp
+#include <algorithm>
+#include <array>
+#include <vector>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/TaskHandle.hpp"
+
+void buildLevel(haylen::core::Engine& engine, std::vector<float>& heights, std::vector<float>& normals) {
+    haylen::core::JobSystem& jobs = engine.getJobs();
+    const haylen::core::TaskHandle terrain = jobs.schedule([&heights] { std::fill(heights.begin(), heights.end(), 1.0F); });
+
+    // The normals read the heights, so they run after the terrain.
+    const std::array<haylen::core::TaskHandle, 1> after{terrain};
+    const haylen::core::TaskHandle shading = jobs.schedule([&heights, &normals] { normals.assign(heights.size(), 0.0F); }, {.after = after});
+    shading.wait();
+}
+```
+
+An exception never escapes a task. The job system hands it to the frame thread, where it becomes an engine error, and the task ends as failed.
 
 While a trace records, a job runs with the `TraceRecorder` of the trace as the recorder of its thread, and so does the frame thread. A `debug::TraceSpan` records into the recorder of its thread for as long as it lives, named by what it does and to what, such as `decode sprites/hero.png`, and records nothing on a thread without one. The package names each whole read with a span, and the asset manager names the decode and the creation of each asset. So the [traces](../lua-api/debug.md#traces) show each load by its file and its steps.
 
@@ -568,6 +596,7 @@ These parts of the engine use the pools:
 - The asset manager decodes images, sounds and maps on the task pool, and creates their GPU objects on the frame thread within the upload budget of each frame. An asset that streams, such as a streamed sound, opens a reader of its file and reads its header on the I/O pool.
 - The renderer and the particle emitters use `parallelFor` to convert sprites and update particles, and so do physics fluids and ray batches.
 - Physics worlds of more than one thread post the tasks of each Box2D step to the task pool through `StepTasks`. The frame thread runs the chunks that no worker took yet, the way `parallelFor` does.
+- The 3D animation, the 3D nodes and the 3D crowds use `parallelFor`, which also runs inside the tasks of a frame graph.
 
 Lua has a single state, so Lua code never runs on worker threads. Slow engine operations return a Varn promise that a task awaits, and long Lua computations run as `haylen.jobs` coroutines that share a time budget each frame.
 
@@ -582,7 +611,7 @@ Code on the frame thread never iterates a container while the loop body can run 
 
 The engine creates some static objects with `new` and never destroys them. Among them are the log listeners, the object counters and their registry, the default options and empty values that methods hand out, the state of the process that `platform::Player` keeps, and the platform state behind the bridge, native calls and text input. The reason is that a process can end with an `exit()` on a thread other than the frame thread, as the iOS simulator does on a background queue when its render server dies. `exit()` runs the destructors of static objects on that thread while the frame thread still logs, counts objects and plays the app. The workers of the native WebSocket connections are the one exception: they stop their connections at exit and wait for them, so the static state of Poco and OpenSSL outlives every connection thread.
 
-The web build has a single thread, like Varn. The poll of the event loop runs the pool jobs posted since the last frame, and `JobSystem::parallelFor` runs the whole range on the frame thread. So the page needs neither `SharedArrayBuffer` nor cross-origin isolation headers.
+The web build has a single thread, like Varn. The poll of the event loop runs the pool jobs posted since the last frame, a wait runs the tasks it waits for on the frame thread, and `JobSystem::parallelFor` runs the whole range on the calling thread. So the page needs neither `SharedArrayBuffer` nor cross-origin isolation headers.
 
 ## What the base costs
 
@@ -626,7 +655,7 @@ The engine shuts down in a fixed order:
 1. It clears the scene stack, which also unloads a scene that is still loading and the preloaded scenes.
 2. It stops the application, and stops the plugins in reverse order of registration.
 3. It clears timers and tweens, cancels pending asset callbacks, and closes the bridge and the system.
-4. It stops the job system, which drops the work that no worker started, stops the scheduler and joins the worker pools.
+4. It stops the job system, which cancels the tasks that no worker started and lets go of what they hold, stops the scheduler and joins the worker pools.
 5. It releases the plugins in reverse order of registration, so the script plugin of a Lua app, which comes after the plugins of the engine, releases its modules and closes the Lua state while the plugins of the engine, audio and assets still exist.
 6. Only then does it release the motion of gamepads, audio, assets, the default font, the renderer and, last, the graphics device.
 

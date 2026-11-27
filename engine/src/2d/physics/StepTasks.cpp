@@ -38,7 +38,7 @@ void* StepTasks::enqueue(b2TaskCallbackFcn* callback, void* taskContext, void* u
     task->context = taskContext;
     task->posted = self.parallel;
     if (task->posted) {
-        self.jobs.post([task] { task->run(); });
+        self.jobs.schedule([task] { task->run(); });
     }
 
     return self.running.emplace_back(std::move(task)).get();
