@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "haylen/plugins/Animation2DPlugin.hpp"
+#include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/HotReloadPlugin.hpp"
 #include "haylen/plugins/LocalizationPlugin.hpp"
@@ -38,6 +39,7 @@ void BuiltInPlugins::registerAll(PluginRegistry& registry, platform::Host& host)
     registry.add(std::make_unique<TiledPlugin>());
     registry.add(std::make_unique<Nodes2DPlugin>());
     registry.add(std::make_unique<Nodes3DPlugin>());
+    registry.add(std::make_unique<Animation3DPlugin>());
     registry.add(std::make_unique<Navigation3DPlugin>());
     registry.add(std::make_unique<LocalizationPlugin>());
     registry.add(std::make_unique<ConversationPlugin>());

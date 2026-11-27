@@ -53,12 +53,12 @@ class Skeleton3DBinding final {
     [[nodiscard]] static std::shared_ptr<const haylen::animation3d::Skeleton3D> checkSkeleton(lua_State* L, int index);
     [[nodiscard]] static ScriptedPose3D& checkPose(lua_State* L, int index);
 
-  private:
-    static constexpr std::array<std::string_view, 5> kBoneFields{"name", "parent", "position", "rotation", "scale"};
-
     // Reads a bone of the skeleton by its name or by its place counted from one.
     [[nodiscard]] static std::size_t readBone(lua_State* L, int index, const haylen::animation3d::Skeleton3D& skeleton);
     static void push(lua_State* L, std::shared_ptr<const haylen::animation3d::Skeleton3D> skeleton);
+
+  private:
+    static constexpr std::array<std::string_view, 5> kBoneFields{"name", "parent", "position", "rotation", "scale"};
 
     static int boneCount(lua_State* L);
     static int bones(lua_State* L);

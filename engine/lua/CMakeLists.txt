@@ -56,6 +56,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/tiled/MapQueryBinding.cpp
   src/2d/tiled/TiledBinding.cpp
   src/3d/animation/Animation3DBinding.cpp
+  src/3d/animation/Animator3DBinding.cpp
   src/3d/animation/Clip3DBinding.cpp
   src/3d/animation/ClipPlayer3DBinding.cpp
   src/3d/animation/MorphTargets3DBinding.cpp

@@ -1,0 +1,221 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/3d/animation/ClipPlayer3D.hpp"
+#include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/animation/Track3D.hpp"
+#include "haylen/3d/nodes/Component3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/plugins/Animation3DPlugin.hpp"
+#include "haylen/plugins/Nodes3DPlugin.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/SpinnerComponent3D.hpp"
+
+namespace haylen::animation3d {
+
+class Animator3DTest : public ::testing::Test {
+  protected:
+    // A clip of one second that moves the hinge from zero to one meter up, with an event in its middle.
+    static std::shared_ptr<const Clip3D> rise(std::string name = "open") {
+        std::vector<Track3D> tracks;
+        tracks.push_back(Track3D({.target = "Hinge", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F}}));
+        return std::make_shared<const Clip3D>(Clip3D({.name = std::move(name), .tracks = std::move(tracks), .events = {{.time = 0.5F, .name = "middle"}}}));
+    }
+
+    // A clip of one second that moves the hand bone from one meter to two meters along x.
+    static std::shared_ptr<const Clip3D> reach() {
+        std::vector<Track3D> tracks;
+        tracks.push_back(Track3D({.target = "Hand", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {1.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F}}));
+        return std::make_shared<const Clip3D>(Clip3D({.name = "reach", .tracks = std::move(tracks)}));
+    }
+
+    static std::shared_ptr<const Skeleton3D> arm() {
+        return std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Root"}, {.name = "Hand", .parent = 0}});
+    }
+
+    [[nodiscard]] Animator3D addAnimator(const nodes3d::Node3D& node, const core::Json& options = core::Json::object()) {
+        return Animator3D(node.addComponent(plugin().getAnimatorType(), options));
+    }
+
+    // The component of an animator, whose properties and removal a test changes.
+    [[nodiscard]] static nodes3d::Component3D componentOf(const Animator3D& animator) {
+        return animator.getComponent();
+    }
+
+    [[nodiscard]] plugins::Animation3DPlugin& plugin() {
+        return app.engine().getPlugin<plugins::Animation3DPlugin>();
+    }
+
+    [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree() {
+        return app.engine().getPlugin<plugins::Nodes3DPlugin>().createTree();
+    }
+
+    test::EngineFixture app;
+};
+
+TEST_F(Animator3DTest, PlaysTheClipItNamesOnTheNodesOfItsSubtree) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D door = tree->add({.name = "Door"});
+    const nodes3d::Node3D hinge = door.add({.name = "Hinge"});
+    const nodes3d::Node3D outside = tree->add({.name = "Hinge"});
+    Animator3D animator = addAnimator(door, {{"clip", "open"}});
+
+    // The animator waits for the clip it names, and plays it once the clip joins it.
+    EXPECT_FALSE(animator.isPlaying());
+    animator.addClip(rise());
+    EXPECT_TRUE(animator.isPlaying());
+    app.frames(30, 1.0 / 60.0);
+    EXPECT_NEAR(hinge.getPosition().y, 0.5F, 1e-3F);
+    EXPECT_NEAR(outside.getPosition().y, 0.0F, 1e-6F);
+    EXPECT_NEAR(animator.getTime(), 0.5F, 1e-3F);
+    EXPECT_EQ(animator.getComponent().get("clip"), "open");
+
+    // The properties of the component are those of the handle.
+    componentOf(animator).set("speed", -1.0F);
+    EXPECT_EQ(animator.getSpeed(), -1.0F);
+    componentOf(animator).set("paused", true);
+    app.frames(10, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getTime(), 0.5F, 1e-3F);
+
+    // Removing the playing clip stops the animator, which keeps the name and plays the clip again once it returns.
+    animator.removeClip("open");
+    EXPECT_FALSE(animator.isPlaying());
+    EXPECT_EQ(animator.getClip(), "open");
+    animator.addClip(rise());
+    EXPECT_TRUE(animator.isPlaying());
+    EXPECT_TRUE(animator.isPaused());
+}
+
+TEST_F(Animator3DTest, MovesTheBonesOfItsSkeletonInItsPose) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    const nodes3d::Node3D hand = character.add({.name = "Hand"});
+    Animator3D animator = addAnimator(character);
+    EXPECT_EQ(animator.getPose(), nullptr);
+    animator.setSkeleton(arm());
+    ASSERT_NE(animator.getPose(), nullptr);
+    animator.addClip(reach());
+    animator.setClip("reach");
+    app.frames(30, 1.0 / 60.0);
+
+    // The track of a bone moves the bone of the pose, not a node of the same name.
+    const Pose3D* pose = animator.getPose();
+    ASSERT_NE(pose, nullptr);
+    EXPECT_NEAR(pose->getModelMatrices()[1].getTranslation().x, 1.5F, 1e-3F);
+    EXPECT_NEAR(hand.getPosition().x, 0.0F, 1e-6F);
+
+    // Without the skeleton the same track moves the node.
+    animator.setSkeleton(nullptr);
+    EXPECT_EQ(animator.getPose(), nullptr);
+    app.frames(6, 1.0 / 60.0);
+    EXPECT_NEAR(hand.getPosition().x, 1.6F, 1e-3F);
+}
+
+TEST_F(Animator3DTest, ReportsEventsAfterTheUpdateOfEveryAnimator) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D door = tree->add({.name = "Door"});
+    const nodes3d::Node3D hinge = door.add({.name = "Hinge"});
+    Animator3D animator = addAnimator(door, {{"clip", "open"}, {"loop", "once"}});
+    animator.addClip(rise());
+    std::vector<std::string> heard;
+    // clang-format off
+    (void)animator.onEvent([&heard, &hinge](const Clip3D::Event& event) {
+        heard.push_back(event.name + " at " + std::to_string(static_cast<int>(hinge.getPosition().y * 10.0F + 0.5F)));
+    });
+    // clang-format on
+    (void)animator.onComplete([&heard] { heard.emplace_back("complete"); });
+    app.frames(40, 1.0 / 60.0);
+    ASSERT_EQ(heard.size(), 1U);
+    EXPECT_EQ(heard[0], "middle at 5");
+    app.frames(40, 1.0 / 60.0);
+    ASSERT_EQ(heard.size(), 2U);
+    EXPECT_EQ(heard[1], "complete");
+    EXPECT_TRUE(animator.isFinished());
+
+    // A listener that takes the animator away ends the events of that animator.
+    animator.setTime(0.0F);
+    (void)animator.onEvent([&animator](const Clip3D::Event&) { componentOf(animator).remove(); });
+    app.frames(40, 1.0 / 60.0);
+    EXPECT_FALSE(animator.isValid());
+    EXPECT_EQ(heard.size(), 3U);
+}
+
+TEST_F(Animator3DTest, SavesTheNameOfItsClipAndTheWayItPlays) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D door = tree->add({.name = "Door"});
+    (void)door.add({.name = "Hinge"});
+    Animator3D animator = addAnimator(door, {{"clip", "open"}, {"speed", 0.5F}, {"loop", "pingPong"}});
+    animator.addClip(rise());
+    animator.setTime(0.25F);
+    const core::Json saved = tree->getComponents().save(door);
+    EXPECT_EQ(saved, (core::Json{{"animator", {{"clip", "open"}, {"time", 0.25F}, {"speed", 0.5F}, {"loop", "pingPong"}, {"paused", false}}}}));
+
+    // A loaded animator gets its clips from the app again and starts at the saved time.
+    const nodes3d::Node3D copy = tree->add({.name = "Copy"});
+    const nodes3d::Node3D hinge = copy.add({.name = "Hinge"});
+    tree->getComponents().load(copy, saved, app.engine().getPlugin<plugins::Nodes3DPlugin>().getComponentTypes());
+    Animator3D loaded(copy.findComponent(plugin().getAnimatorType()));
+    EXPECT_FALSE(loaded.isPlaying());
+    loaded.addClip(rise());
+    EXPECT_NEAR(loaded.getTime(), 0.25F, 1e-6F);
+    EXPECT_EQ(loaded.getLoop(), ClipPlayer3D::Loop::PingPong);
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_NEAR(hinge.getPosition().y, 0.25F + 0.5F / 60.0F, 1e-3F);
+}
+
+TEST_F(Animator3DTest, CopiesItsClipsTimeAndSkeletonToAClone) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D door = tree->add({.name = "Door"});
+    const nodes3d::Node3D hinge = door.add({.name = "Hinge"});
+    Animator3D animator = addAnimator(door, {{"clip", "open"}});
+    animator.addClip(rise());
+    animator.setSkeleton(arm());
+    app.frames(15, 1.0 / 60.0);
+
+    // The copy plays its own hinge from the time of the original, and shares the clip and the skeleton.
+    const nodes3d::Node3D copy = door.clone();
+    Animator3D copied(copy.findComponent(plugin().getAnimatorType()));
+    EXPECT_EQ(copied.getClips(), animator.getClips());
+    EXPECT_EQ(copied.getSkeleton(), animator.getSkeleton());
+    EXPECT_NE(copied.getPose(), animator.getPose());
+    EXPECT_NEAR(copied.getTime(), animator.getTime(), 1e-6F);
+    copied.setPaused(true);
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(hinge.getPosition().y, 0.5F, 1e-3F);
+    EXPECT_NEAR(copy.find("Hinge").getPosition().y, 0.25F, 1e-3F);
+}
+
+TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D door = tree->add({.name = "Door"});
+    Animator3D animator = addAnimator(door);
+    animator.addClip(rise());
+    EXPECT_THROW(animator.addClip(rise()), std::invalid_argument);
+    EXPECT_THROW(animator.addClip(rise("")), std::invalid_argument);
+    EXPECT_THROW(animator.addClip(nullptr), std::invalid_argument);
+    EXPECT_THROW(animator.setClip("close"), std::invalid_argument);
+    EXPECT_THROW(componentOf(animator).set("clip", "close"), std::invalid_argument);
+    EXPECT_THROW(componentOf(animator).set("loop", "twice"), std::invalid_argument);
+    EXPECT_THROW(componentOf(animator).set("speed", "fast"), std::invalid_argument);
+    EXPECT_THROW((void)animator.getComponent().get("volume"), std::invalid_argument);
+    EXPECT_THROW((void)door.addComponent(plugin().getAnimatorType()), std::invalid_argument);
+    EXPECT_THROW((void)tree->add({}).addComponent(plugin().getAnimatorType(), {{"time", -1.0F}}), std::invalid_argument);
+    animator.setClip("open");
+    EXPECT_THROW(animator.setTime(2.0F), std::invalid_argument);
+
+    const nodes3d::Node3D wheel = tree->add({.name = "Wheel"});
+    EXPECT_THROW((void)Animator3D(wheel.addComponent(std::make_shared<test::SpinnerComponent3D>())), std::invalid_argument);
+}
+
+} // namespace haylen::animation3d

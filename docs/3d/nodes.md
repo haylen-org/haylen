@@ -198,7 +198,7 @@ The components of a type live in arrays, one set for each tree, and one call run
 
 `node:saveComponents()` returns the components of a node as a table of the properties of each one by its type, and `node:loadComponents(table)` adds them to another node, which is how saved scenes recreate them.
 
-Plugins add component types in C++ through the registry of the 3D nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows.
+The engine registers the `animator`, which plays clips on a node and its subtree, as [3D animation](animation.md#animators-on-nodes) explains. Plugins add component types in C++ through the registry of the 3D nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows.
 
 ## Moving many nodes at once
 

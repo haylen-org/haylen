@@ -1,6 +1,6 @@
 # 📖 `haylen.animation3d`
 
-The module `haylen.animation3d` animates 3D models and scenes. It makes tracks, the keys of one property of a node, a bone or a component over time, gathers them into clips with their events, reads the clips of glTF files, edits clips into new ones and plays them with clip players. It also makes the skeletons, poses, skins and skin weights of characters, bends their vertices on the CPU, poses crowds in pose batches and blends the morph targets of meshes. Times are in seconds, positions in meters and angles in radians. The [3D animation guide](../3d/animation.md) explains how the parts fit together.
+The module `haylen.animation3d` animates 3D models and scenes. It makes tracks, the keys of one property of a node, a bone or a component over time, gathers them into clips with their events, reads the clips of glTF files, edits clips into new ones and plays them with clip players. It also makes the skeletons, poses, skins and skin weights of characters, bends their vertices on the CPU, poses crowds in pose batches, plays clips on the nodes of 3D trees with animators and blends the morph targets of meshes. Times are in seconds, positions in meters and angles in radians. The [3D animation guide](../3d/animation.md) explains how the parts fit together.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -18,6 +18,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation3d.clipsFromGltf(document)`](#animation3dclipsfromgltfdocument) | The clips of every glTF animation | [Clip3D](#clip3d) |
 | [`animation3d.clipFromMorphSequence(target, targetCount, options)`](#animation3dclipfrommorphsequencetarget-targetcount-options) | A clip that shows morph targets in turn | [Clip3D](#clip3d) |
 | [`animation3d.newClipPlayer(clip, options)`](#animation3dnewclipplayerclip-options) | A player of a clip | [ClipPlayer3D](#clipplayer3d) |
+| [`animation3d.animator(component)`](#animation3danimatorcomponent) | The handle of an animator component of a node | [Animator3D](#animator3d) |
 | [`animation3d.newSkeleton(bones)`](#animation3dnewskeletonbones) | A skeleton of a list of bones | [Skeleton3D](#skeleton3d) |
 | [`animation3d.skeletonFromGltf(document, skin)`](#animation3dskeletonfromgltfdocument-skin) | The skeleton of a glTF skin | [Skeleton3D](#skeleton3d) |
 | [`animation3d.newPose(skeleton)`](#animation3dnewposeskeleton) | A pose at the rest pose | [Pose3D](#pose3d) |
@@ -294,6 +295,79 @@ scene.push({
 })
 ```
 
+## Animator3D
+
+An `Animator3D` is the handle of the `animator` component of a 3D node, which plays one of its clips by name in the update phase of the node trees. The tracks of the `position`, `rotation` and `scale` of bones of its skeleton move its pose, and those of nodes of its subtree, its own node included, move those nodes, found by their names when the clip starts. The [3D animation guide](../3d/animation.md#animators-on-nodes) explains how it works with the tree. Two handles of one animator compare equal with `==`. Once its component is removed, `valid` is `false` and every other member raises `The node "<path>" holds no "animator" component.`.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `valid` | boolean | read | Whether its node still holds the animator. |
+| `clip` | string or nil | read and write | The name of the clip that plays, or that waits until a clip of that name joins the animator, or nil for none. Setting it plays that clip from its start, nil stops, and a name of no clip of the animator raises `The animator of "<path>" holds no clip named "<name>". Add the clip to the animator first.`. |
+| `playing` | boolean | read | Whether a clip plays, which needs the clip that `clip` names. |
+| `time` | number | read and write | The time in the clip, as `ClipPlayer3D` has it, or the time the next clip starts at while none plays. |
+| `speed` | number | read and write | How fast it plays, negative to play backward. |
+| `paused` | boolean | read and write | Whether the time stands still. |
+| `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. Another name raises `The animator property "loop" takes "loop", "once" or "pingPong".` when set through the component. |
+| `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
+| `skeleton` | Skeleton3D or nil | read and write | The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest, and nil takes the pose away. |
+| `clips` | list of Clip3D | read | The clips of the animator, in the order they joined it. |
+
+### animation3d.animator(component)
+
+Returns the [`Animator3D`](#animator3d) handle of a `Component3D` of the type `animator` of [`haylen.nodes3d`](nodes3d.md), which `node:addComponent('animator', properties)` adds. Its properties are `clip` (default `''`, no clip), `time` (default `0`), `speed` (default `1`), `loop` (default `'loop'`) and `paused` (default `false`), and another property raises `An animator has no property "<name>". It takes "clip", "time", "speed", "loop" and "paused".`. A component of another type raises `An animator handle needs an "animator" component.`.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local nodes3d = require('haylen.nodes3d')
+
+local tree = nodes3d.newTree()
+local door = tree:add({name = 'Door', children = {{name = 'Hinge'}}})
+local animator = animation3d.animator(door:addComponent('animator', {clip = 'open', speed = 2}))
+```
+
+### animator:addClip(clip)
+
+Adds a clip by its name, and starts it when the animator names it and plays nothing. A clip without a name raises `A clip that joins an animator needs a name, which the animator plays it by.`, and a name it holds already raises `The animator of "<path>" holds a clip named "<name>" already.`.
+
+### animator:removeClip(name)
+
+Removes the clip of the name, and does nothing without one. The animator stops when it plays that clip, and keeps the name in `clip`, so the clip plays again once a clip of the name joins it.
+
+### animator:value(target, property)
+
+Returns the value of the track of a property of a target as of the last update, in the type that `track:sample` returns, or nil while no clip plays or for a track that the clip lacks. It reads the tracks that move nothing by themselves, such as the intensity of a light.
+
+### animator:modelMatrix(bone)
+
+Returns the `Mat4` of a bone of the pose in the space of the skeleton as of the last update, by its name or by its place counted from 1. An animator without a skeleton raises `The animator has no skeleton, so it has no pose. Give it one with "skeleton" first.`.
+
+### animator:on(event, listener, options)
+
+Listens to `'event'`, which calls the listener with the table `{name, time, data}` of every event the clip passes, or to `'complete'`, which calls it once a clip of `'once'` reaches its end, and returns a `Connection`. The listeners run once the update phase of the frame ends, after every animator moved. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `Unknown animator event "<event>". Animators report "event" and "complete".`.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local gltf = require('haylen.gltf')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+local document = gltf.read('models/robot.glb')
+local skeleton = animation3d.skeletonFromGltf(document, document.skins[1])
+local tree = nodes3d.newTree()
+local robot = tree:add({name = 'Robot'})
+local animator = animation3d.animator(robot:addComponent('animator', {clip = 'wave', loop = 'once'}))
+animator.skeleton = skeleton
+for _, clip in ipairs(animation3d.clipsFromGltf(document)) do
+    animator:addClip(clip)
+end
+
+scene.push({
+    enter = function(self)
+        animator:on('complete', function() print(animator:modelMatrix('Hand'):translation()) end, {owner = self})
+    end,
+})
+```
+
 ## Skeleton3D
 
 A `Skeleton3D` holds the bones of a character. It never changes once made, and many poses and skins share it.
@@ -544,3 +618,8 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `The morph target "<name>" holds <count> differences of an attribute for its <vertices> vertices.` | The differences of a target do not match its vertices. |
 | `The morph target "<name>" has the name of another target, while each target needs a name of its own.` | Two targets share a name. |
 | `The options "normals" and "morphedNormals" come together, and so do "tangents" and "morphedTangents".` | `targets:apply` got one of a pair. |
+| `An animator has no property "<name>". It takes "clip", "time", "speed", "loop" and "paused".` | An animator component gets a property it lacks. |
+| `The animator of "<path>" holds no clip named "<name>". Add the clip to the animator first.` | An animator is set to play a clip it lacks. |
+| `The animator of "<path>" holds a clip named "<name>" already.` | An animator gets a second clip of one name. |
+| `A clip that joins an animator needs a name, which the animator plays it by.` | An animator gets a clip without a name. |
+| `The animator has no skeleton, so it has no pose. Give it one with "skeleton" first.` | `animator:modelMatrix` runs without a skeleton. |

@@ -1,0 +1,53 @@
+#pragma once
+
+#include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/lua/Type.hpp"
+
+struct lua_State;
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::animation3d::Animator3D> {
+    static constexpr const char* name = "haylen.Animator3D";
+    using Storage = haylen::animation3d::Animator3D;
+};
+
+} // namespace haylen::lua
+
+namespace haylen::lua::animation3d {
+
+// Installs the `Animator3D` class of `haylen.animation3d`, the handle of the `animator` component of a 3D node: its clips, the clip it plays by name with its time, speed and loop mode, its skeleton with the model matrices of its pose, the values of its tracks, and listeners with owners for its events.
+class Animator3DBinding final {
+  public:
+    static void install(lua_State* L);
+
+    // Returns the handle of an animator component with `animator(component)`.
+    static int create(lua_State* L);
+
+  private:
+    [[nodiscard]] static haylen::animation3d::Animator3D& check(lua_State* L);
+
+    static int valid(lua_State* L);
+    static int getClip(lua_State* L);
+    static int setClip(lua_State* L);
+    static int playing(lua_State* L);
+    static int getTime(lua_State* L);
+    static int setTime(lua_State* L);
+    static int getSpeed(lua_State* L);
+    static int setSpeed(lua_State* L);
+    static int getPaused(lua_State* L);
+    static int setPaused(lua_State* L);
+    static int getLoop(lua_State* L);
+    static int setLoop(lua_State* L);
+    static int finished(lua_State* L);
+    static int getSkeleton(lua_State* L);
+    static int setSkeleton(lua_State* L);
+    static int clips(lua_State* L);
+    static int addClip(lua_State* L);
+    static int removeClip(lua_State* L);
+    static int value(lua_State* L);
+    static int modelMatrix(lua_State* L);
+    static int on(lua_State* L);
+};
+
+} // namespace haylen::lua::animation3d

@@ -136,16 +136,19 @@ int ClipPlayer3DBinding::readValues(lua_State* L) {
 // Returns the value of the track of a property of a target with `value(target, property)`, or nil for a track the clip lacks.
 int ClipPlayer3DBinding::value(lua_State* L) {
     const ClipPlayer3D& player = check(L);
-    const Clip3D& clip = player.getClip();
-    const std::optional<std::size_t> found = clip.findTrack(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<std::string_view>(L, 3));
+    pushValue(L, player.getClip(), player.getValues(), lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<std::string_view>(L, 3));
+    return 1;
+}
+
+void ClipPlayer3DBinding::pushValue(lua_State* L, const Clip3D& clip, std::span<const float> values, std::string_view target, std::string_view property) {
+    const std::optional<std::size_t> found = clip.findTrack(target, property);
     if (!found) {
         lua_pushnil(L);
-        return 1;
+        return;
     }
 
     const haylen::animation3d::Track3D& track = clip.getTracks()[*found];
-    Track3DBinding::pushValue(L, track, player.getValues().subspan(clip.getValueOffset(*found), track.getComponentCount()));
-    return 1;
+    Track3DBinding::pushValue(L, track, values.subspan(clip.getValueOffset(*found), track.getComponentCount()));
 }
 
 void ClipPlayer3DBinding::notify(const lua::Owners::Function& function, lua_State* main, const Clip3D::Event* event) {

@@ -1,6 +1,6 @@
 # 🏃 3D animation
 
-This guide explains how Haylen animates 3D models and scenes with the module `haylen.animation3d`. It covers tracks, the keys of one property over time, the four ways values run between keys, clips that hold the tracks of one animation, the clips of glTF files, players that run a clip over time and report its events, and the edits that make new clips, skeletons with their poses, skins with their palettes and the weights of their vertices, skinning on the CPU, crowds of characters posed on the job system, and morph targets with the face expressions of face tracking. The [`haylen.animation3d` reference](../lua-api/animation3d.md) lists every function, option and error.
+This guide explains how Haylen animates 3D models and scenes with the module `haylen.animation3d`. It covers tracks, the keys of one property over time, the four ways values run between keys, clips that hold the tracks of one animation, the clips of glTF files, players that run a clip over time and report its events, and the edits that make new clips, skeletons with their poses, skins with their palettes and the weights of their vertices, skinning on the CPU, crowds of characters posed on the job system, animators that play clips on the nodes of trees, and morph targets with the face expressions of face tracking. The [`haylen.animation3d` reference](../lua-api/animation3d.md) lists every function, option and error.
 
 ## Tracks
 
@@ -223,6 +223,40 @@ scene.push({
 })
 ```
 
+## Animators on nodes
+
+An animator is a [component](nodes.md#components) of a 3D node, of the type `animator`, that plays clips on the node and what lies under it. The node trees run every animator of a tree in one call, in the update phase of the frame, so an app with many animated objects writes no update code for them.
+
+- The animator holds the clips that the app gives it with `addClip`, and plays one of them by its name, the property `clip`. A name whose clip the animator lacks waits until a clip of that name joins it.
+- The properties `time`, `speed`, `loop` and `paused` work as those of a [player](#players). While no clip plays, they set how the next clip starts.
+- The `position`, `rotation` and `scale` tracks of the playing clip move the nodes of the subtree of the animator, its own node included, found by their names when the clip starts. A node added later moves once a clip starts again.
+- An animator with a `skeleton` keeps a pose of it. The tracks of its bones move the pose instead of nodes, and the pose computes its model matrices after every update, which skins read. Many animators share one skeleton.
+- The other tracks of the clip, such as a light intensity or a string of a mood, move nothing by themselves, and `animator:value(target, property)` reads them.
+- The events of the clip and the end of a clip that plays once reach the listeners of `animator:on` once the update phase ends, after every animator of the frame moved, so a listener sees the whole scene where the frame left it.
+
+The function `animation3d.animator(component)` returns the `Animator3D` handle of a component, with the members above. The component keeps the name of its clip and the way it plays as its properties, so `node:saveComponents()` saves them. The clips and the skeleton are objects of the app, not properties, and no file names them, so a loaded animator gets its clips and its skeleton from the app again. Once its clip joins it, it starts at the time it saved.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local gltf = require('haylen.gltf')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+local document = gltf.read('models/door.glb')
+local tree = nodes3d.newTree()
+local door = tree:add({name = 'Door', children = {{name = 'Hinge'}}})
+local animator = animation3d.animator(door:addComponent('animator', {clip = 'open', loop = 'once'}))
+for _, clip in ipairs(animation3d.clipsFromGltf(document)) do
+    animator:addClip(clip)
+end
+
+scene.push({
+    enter = function(self)
+        animator:on('complete', function() print('The door is open.') end, {owner = self})
+    end,
+})
+```
+
 ## Morph targets
 
 A morph target is a shape of a mesh: the difference that it adds to the positions, normals and tangents of the vertices, such as a smile, a blink or a dent. The weights of a mesh blend its targets over its base shape, each target times its weight, and a track of `weights` animates them. A weight may lie below zero or above one, which reaches past a target, as glTF allows.
@@ -269,7 +303,7 @@ Sampling, posing, palettes, skinning and morphing run in C++, and nothing alloca
 
 ## From C++
 
-The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held.
+The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`. The handle `Animator3D` wraps the `nodes3d::Component3D` of an animator, whose type `plugins::Animation3DPlugin::getAnimatorType()` returns, and its `onEvent` and `onComplete` connect slots to its events. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held.
 
 ```cpp
 #include <memory>

@@ -116,7 +116,8 @@ TEST(Nodes3DLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
         spin = wheel:addComponent('spinner', {speed = 6, axis = m.vec3(0, 1, 0)})
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("local t = nodes3d.componentTypes()[1] return t.name .. ' ' .. t.phases[1] .. ' ' .. t.properties[2].name .. ' ' .. t.properties[2].kind .. ' ' .. t.properties[2].default.y"), "spinner update axis vec3 1.0");
+    // The registry also holds the built-in types, so the test finds the spinner by its name.
+    EXPECT_EQ(fixture.lua("local t for _, each in ipairs(nodes3d.componentTypes()) do if each.name == 'spinner' then t = each end end return t.name .. ' ' .. t.phases[1] .. ' ' .. t.properties[2].name .. ' ' .. t.properties[2].kind .. ' ' .. t.properties[2].default.y"), "spinner update axis vec3 1.0");
     EXPECT_EQ(fixture.lua("local axis = spin:get('axis') return spin.type .. ' ' .. tostring(spin.node == wheel) .. ' ' .. spin:get('speed') .. ' ' .. axis.y .. ' ' .. tree.componentCount"), "spinner true 6.0 1.0 1");
     fixture.frames(3);
     EXPECT_EQ(fixture.lua("return string.format('%.2f', wheel.rotation:angle())"), "0.30");
