@@ -6,14 +6,17 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/JsonNumber.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::plugins {
 
 NetPlugin::NetPlugin(std::string networkRequirement, net::WebSocket::BlockedReason blockedReason) : requirement(std::move(networkRequirement)), explainBlocked(std::move(blockedReason)) {}
 
 void NetPlugin::start(core::Engine& engine) {
+    core::TypeRegistry& types = engine.getTypes();
+    types.add<WebSocketConnected>();
+    types.add<WebSocketDisconnected>();
+    types.add<WebSocketReconnecting>();
     events = &engine.getEvents();
 }
 
@@ -33,9 +36,9 @@ std::shared_ptr<net::WebSocket> NetPlugin::connectWebSocket(std::string url, net
 void NetPlugin::publishEvents(net::WebSocket& socket) {
     core::EventBus* bus = events;
     const std::string url = socket.getUrl();
-    socket.opened.connect([bus, url, &socket] { bus->emit(core::LifecycleEvent::kWebSocketConnected, {{"url", url}, {"protocol", socket.getProtocol()}}); });
-    socket.disconnected.connect([bus, url](int code, std::string_view reason) { bus->emit(core::LifecycleEvent::kWebSocketDisconnected, {{"url", url}, {"code", code}, {"reason", std::string(reason)}}); });
-    socket.reconnecting.connect([bus, url](int attempt, float delay) { bus->emit(core::LifecycleEvent::kWebSocketReconnecting, {{"url", url}, {"attempt", attempt}, {"delay", core::JsonNumber::fromFloat(delay)}}); });
+    socket.opened.connect([bus, url, &socket] { bus->emit(WebSocketConnected{.url = url, .protocol = socket.getProtocol()}); });
+    socket.disconnected.connect([bus, url](int code, std::string_view reason) { bus->emit(WebSocketDisconnected{.url = url, .code = code, .reason = reason}); });
+    socket.reconnecting.connect([bus, url](int attempt, float delay) { bus->emit(WebSocketReconnecting{.url = url, .attempt = attempt, .delay = delay}); });
 }
 
 void NetPlugin::stop(core::Engine&) {

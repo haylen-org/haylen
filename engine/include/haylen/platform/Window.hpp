@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Polygon.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -257,3 +258,16 @@ class Window {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<platform::Orientation> {
+    static std::optional<platform::Orientation> fromName(std::string_view name) {
+        return platform::Window::orientationFromName(name);
+    }
+    static std::string_view name(platform::Orientation value) {
+        return platform::Window::orientationName(value);
+    }
+};
+
+} // namespace haylen::core

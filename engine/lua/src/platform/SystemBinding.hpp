@@ -1,5 +1,7 @@
 #pragma once
 
+#include "haylen/platform/System.hpp"
+
 struct lua_State;
 
 namespace haylen::lua::platform {
@@ -10,6 +12,8 @@ class SystemBinding final {
     static void install(lua_State* L);
 
   private:
+    static void pushLanguagesChanged(lua_State* L, const haylen::platform::System::SystemLanguagesChanged& event);
+
     static int info(lua_State* L);
     static int theme(lua_State* L);
     static int battery(lua_State* L);

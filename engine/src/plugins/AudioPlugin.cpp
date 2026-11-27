@@ -9,12 +9,17 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JsonValidator.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/platform/Event.hpp"
 
 namespace haylen::plugins {
 
 void AudioPlugin::start(core::Engine& engine) {
+    core::TypeRegistry& types = engine.getTypes();
+    types.add<audio::Mixer::AudioInterrupted>();
+    types.add<audio::Mixer::AudioResumed>();
+    types.add<audio::Mixer::AudioRouteChanged>();
+    types.add<audio::Mixer::AudioUnlocked>();
+
     // clang-format off
     engine.getAssets().registerType({
         .name = "sound",
@@ -55,7 +60,7 @@ void AudioPlugin::start(core::Engine& engine) {
 void AudioPlugin::update(core::Engine& engine, float) {
     const audio::Mixer::OutputState current = engine.getAudio().getOutputState();
     if (std::exchange(outputState, current) == audio::Mixer::OutputState::Locked && current == audio::Mixer::OutputState::Running) {
-        engine.getEvents().emit(core::LifecycleEvent::kAudioUnlocked);
+        engine.getEvents().emit(audio::Mixer::AudioUnlocked{});
     }
 }
 
@@ -96,7 +101,7 @@ void AudioPlugin::handleDeviceEvent(core::Engine& engine, audio::Mixer::DeviceEv
 
         break;
     case audio::Mixer::DeviceEvent::RouteChanged:
-        engine.getEvents().emit(core::LifecycleEvent::kAudioRouteChanged);
+        engine.getEvents().emit(audio::Mixer::AudioRouteChanged{});
         break;
     }
 }
@@ -108,7 +113,7 @@ void AudioPlugin::beginInterruption(core::Engine& engine) {
     }
 
     output.beginInterruption();
-    engine.getEvents().emit(core::LifecycleEvent::kAudioInterrupted);
+    engine.getEvents().emit(audio::Mixer::AudioInterrupted{});
 }
 
 void AudioPlugin::endInterruption(core::Engine& engine) {
@@ -117,7 +122,7 @@ void AudioPlugin::endInterruption(core::Engine& engine) {
     output.endInterruption();
 
     if (interrupted) {
-        engine.getEvents().emit(core::LifecycleEvent::kAudioResumed);
+        engine.getEvents().emit(audio::Mixer::AudioResumed{});
     }
 }
 

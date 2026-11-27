@@ -12,7 +12,6 @@
 #include "development/ModuleSnapshot.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/Reference.hpp"
@@ -26,6 +25,10 @@
 namespace haylen::lua {
 
 // The module graph replaces `require` before the app loads any module, because the script plugin installs the modules before the app starts.
+void ModuleHotReload::registerEvents(haylen::core::TypeRegistry& types) {
+    types.add<ModuleReloaded>();
+}
+
 ModuleHotReload::ModuleHotReload(lua_State* L) : state(L) {
     graph.install(L);
 }
@@ -131,7 +134,7 @@ bool ModuleHotReload::reload(haylen::core::Engine& engine, const std::vector<std
         }
 
         for (const std::string& path : report.modules) {
-            engine.getEvents().post(std::string(haylen::core::LifecycleEvent::kModuleReloaded), {{"module", graph.find(path)->names.front()}, {"path", path}});
+            engine.getEvents().post(ModuleReloaded{.module = graph.find(path)->names.front(), .path = path});
         }
     }
 

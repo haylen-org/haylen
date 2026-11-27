@@ -7,7 +7,6 @@
 #include "audio/MixerFixture.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/EngineFixture.hpp"
@@ -18,9 +17,9 @@ class AudioInterruptionTest : public MixerFixture {
   protected:
     // Counts the audio events the engine publishes.
     void listen(core::Engine& engine) {
-        for (const std::string_view name : {core::LifecycleEvent::kAudioInterrupted, core::LifecycleEvent::kAudioResumed, core::LifecycleEvent::kAudioRouteChanged}) {
-            connections.push_back(engine.getEvents().on(name, [this](core::EventBus::Event& event) { published.emplace_back(event.getName()); }));
-        }
+        connections.push_back(engine.getEvents().on<Mixer::AudioInterrupted>([this](const Mixer::AudioInterrupted&, core::EventBus::Event&) { published.emplace_back("audioInterrupted"); }));
+        connections.push_back(engine.getEvents().on<Mixer::AudioResumed>([this](const Mixer::AudioResumed&, core::EventBus::Event&) { published.emplace_back("audioResumed"); }));
+        connections.push_back(engine.getEvents().on<Mixer::AudioRouteChanged>([this](const Mixer::AudioRouteChanged&, core::EventBus::Event&) { published.emplace_back("audioRouteChanged"); }));
     }
 
     std::vector<std::string> published;

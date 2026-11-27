@@ -7,6 +7,9 @@
 
 #include "development/ModuleGraph.hpp"
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/plugins/HotReloadPlugin.hpp"
 
 struct lua_State;
@@ -16,6 +19,18 @@ namespace haylen::lua {
 // Reloads the Lua modules of an app in development for the hot reload plugin: its module graph replaces `require` of the Lua state, so it records every module that the app loads, and a changed module reloads in place with the state of the app, in the order the modules require each other.
 class ModuleHotReload final : public haylen::plugins::HotReloadPlugin::Scripts {
   public:
+    // A module that reloaded in place, with the name it is required by and its path in the package. The reload finishes before its listeners hear it, at the end of the frame.
+    struct ModuleReloaded {
+        std::string module;
+        std::string path;
+
+        static void describe(haylen::core::TypeBuilder<ModuleReloaded>& type) {
+            type.name("ModuleReloaded").category(haylen::core::TypeDescriptor::Category::Event).field<&ModuleReloaded::module>("module").field<&ModuleReloaded::path>("path");
+        }
+    };
+
+    static void registerEvents(haylen::core::TypeRegistry& types);
+
     explicit ModuleHotReload(lua_State* L);
 
     [[nodiscard]] bool isLoaded(std::string_view path) const override;

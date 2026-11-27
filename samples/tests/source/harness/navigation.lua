@@ -107,7 +107,7 @@ end
 -- The error screen of the engine offers to go back, which returns to the test list of the test that failed instead of restarting the project.
 function navigation.install()
     haylen.setRecoverable(true)
-    events.on('appError', function(error)
+    events.on('appErrorRaised', function(error)
         local test = navigation.current
         log.error(string.format('[%s] Error: %s', test and test.code or 'Menu', error.message))
     end)

@@ -27,6 +27,7 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/ScriptedLoadingView.hpp"
 #include "runtime/ScriptedScene.hpp"
@@ -188,26 +189,7 @@ void SceneBinding::pushScene(lua_State* L, const haylen::core::Scene& scene) {
     lua_pushboolean(L, 0);
 }
 
-void SceneBinding::pushSceneEvent(lua_State* L, const haylen::core::Scene& scene) {
-    lua_createtable(L, 0, 1);
-    pushScene(L, scene);
-    lua_setfield(L, -2, "scene");
-}
-
-void SceneBinding::pushTransfer(lua_State* L, const haylen::core::SceneManager::Transfer& transfer) {
-    lua_createtable(L, 0, 2);
-    if (transfer.from != nullptr) {
-        pushScene(L, *transfer.from);
-        lua_setfield(L, -2, "from");
-    }
-
-    if (transfer.to != nullptr) {
-        pushScene(L, *transfer.to);
-        lua_setfield(L, -2, "to");
-    }
-}
-
-void SceneBinding::pushLoadFailure(lua_State* L, const haylen::core::SceneManager::LoadFailure& failure) {
+void SceneBinding::pushLoadFailure(lua_State* L, const haylen::core::SceneManager::SceneLoadFailed& failure) {
     lua_createtable(L, 0, 2);
     pushScene(L, *failure.scene);
     lua_setfield(L, -2, "scene");
@@ -482,9 +464,8 @@ int SceneBinding::open(lua_State* L) {
 }
 
 void SceneBinding::install(lua_State* L) {
-    EventsBinding::addPayload<haylen::core::Scene>(&pushSceneEvent);
-    EventsBinding::addPayload<haylen::core::SceneManager::Transfer>(&pushTransfer);
-    EventsBinding::addPayload<haylen::core::SceneManager::LoadFailure>(&pushLoadFailure);
+    lua::VariantConverter::addObject<haylen::core::Scene>(&pushScene);
+    EventsBinding::addPayload<haylen::core::SceneManager::SceneLoadFailed>(&pushLoadFailure);
     lua::ClassBuilder<haylen::core::SceneLoad>(L).function("progress", &lua::Binding::native<&loadProgress>).function("preload", &lua::Binding::native<&loadPreload>).property("params", &lua::Binding::native<&loadParams>).install();
     lua::Binding::preload(L, "haylen.scene", &open);
 }

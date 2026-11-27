@@ -8,7 +8,6 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -155,8 +154,8 @@ TEST_F(RouterTest, OpensTheLinksThatOpenTheApp) {
     std::vector<std::string> missed;
     static_cast<void>(router->unmatched.connect([&missed](const std::string& url) { missed.push_back(url); }));
 
-    getEngine().getEvents().emit(haylen::core::LifecycleEvent::kLinkOpened, {{"url", "music://artist/7"}});
-    getEngine().getEvents().emit(haylen::core::LifecycleEvent::kLinkOpened, {{"url", "music://lost/7"}});
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://artist/7"});
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://lost/7"});
     frames(30);
     EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"7\"");
     EXPECT_EQ(missed, (std::vector<std::string>{"music://lost/7"}));
@@ -164,8 +163,8 @@ TEST_F(RouterTest, OpensTheLinksThatOpenTheApp) {
 
 // The link that launched the app arrives before the app creates its router, such as while its first scene loads, and the first router that opens links opens it once, after the state it restored.
 TEST_F(RouterTest, OpensTheLinkThatLaunchedTheAppOnceTheRouterStarts) {
-    getEngine().getEvents().emit(haylen::core::LifecycleEvent::kLinkOpened, {{"url", "music://lost/1"}});
-    getEngine().getEvents().emit(haylen::core::LifecycleEvent::kLinkOpened, {{"url", "music://artist/12"}});
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://lost/1"});
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://artist/12"});
     frames(2);
 
     const std::shared_ptr<haylen::ui::NavigationTabs> tabs = createTabs();
@@ -272,7 +271,7 @@ TEST_F(RouterTest, RoutesLinksFromLuaAndKeepsTheStateAcrossARestart) {
     // clang-format on
     getFixture().runLua(app);
     getFixture().runLua("router:open('music://artist/sea/album/7?track=2')");
-    getEngine().getEvents().emit(haylen::core::LifecycleEvent::kLinkOpened, {{"url", "music://lost/1"}});
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://lost/1"});
     frames(30);
     EXPECT_EQ(getFixture().lua("return names()"), "search: search, artist sea, album 7 2");
     EXPECT_EQ(getFixture().lua("return router:location(tabs.current.top) .. ' ' .. table.concat(missed, ',')"), "artist/sea/album/7?track=2 music://lost/1");
@@ -300,8 +299,8 @@ TEST_F(RouterTest, TellsALinkThatNoRouteReadsAndOpensTheNextOne) {
     std::vector<std::string> missed;
     static_cast<void>(router->unmatched.connect([&missed](const std::string& url) { missed.push_back(url); }));
 
-    getEngine().getEvents().emit(haylen::core::LifecycleEvent::kLinkOpened, {{"url", "music://artist/7/album/1?track=first"}});
-    getEngine().getEvents().emit(haylen::core::LifecycleEvent::kLinkOpened, {{"url", "music://artist/7"}});
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://artist/7/album/1?track=first"});
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://artist/7"});
     frames(30);
     EXPECT_EQ(missed, (std::vector<std::string>{"music://artist/7/album/1?track=first"}));
     EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"7\"");
@@ -314,7 +313,7 @@ TEST_F(RouterTest, KeepsTheStateWhenItsTabsCloseFirstAndClosesWhenItFailsToBuild
     router->open("artist/42");
     frames(30);
     // clang-format off
-    haylen::core::ScopedConnection ending(getEngine().getEvents().on(haylen::core::LifecycleEvent::kAppStopping, [&](haylen::core::EventBus::Event&) {
+    haylen::core::ScopedConnection ending(getEngine().getEvents().on<haylen::core::Engine::AppStopping>([&](const haylen::core::Engine::AppStopping&, haylen::core::EventBus::Event&) {
         tabs->close();
         router->close();
     }));
@@ -339,7 +338,7 @@ TEST_F(RouterTest, KeepsTheStateWhenItsTabsCloseFirstAndClosesWhenItFailsToBuild
     failing[1].screen = [](const haylen::core::Json&) -> std::shared_ptr<haylen::ui::Screen> { throw std::runtime_error("The artist could not load."); };
     EXPECT_THROW(static_cast<void>(getNavigation().createRouter({.routes = std::move(failing), .tabs = tabs, .schemes = {"music"}, .restores = true})), std::runtime_error);
 
-    getEngine().getEvents().emit(haylen::core::LifecycleEvent::kLinkOpened, {{"url", "music://artist/9"}});
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://artist/9"});
     frames(2);
     EXPECT_EQ(tabs->getSelected(), "home");
     router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .schemes = {"music"}});
@@ -369,7 +368,7 @@ TEST_F(RouterTest, LeavesOutASavedLocationThatNoRouteReads) {
 
 // A router whose tabs closed shows nothing, so the links, the one that launched the app among them, go to a router that still shows.
 TEST_F(RouterTest, LeavesLinksToTheRoutersThatStillShow) {
-    getEngine().getEvents().emit(haylen::core::LifecycleEvent::kLinkOpened, {{"url", "music://artist/12"}});
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://artist/12"});
     frames(2);
     const std::shared_ptr<haylen::ui::NavigationTabs> gone = createTabs();
     const std::shared_ptr<haylen::ui::Router> stale = getNavigation().createRouter({.routes = createRoutes(), .tabs = gone, .schemes = {"music"}});
@@ -380,7 +379,7 @@ TEST_F(RouterTest, LeavesLinksToTheRoutersThatStillShow) {
     frames(30);
     EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"12\"");
 
-    getEngine().getEvents().emit(haylen::core::LifecycleEvent::kLinkOpened, {{"url", "music://artist/7"}});
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://artist/7"});
     frames(30);
     EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"7\"");
     EXPECT_EQ(getEngine().getError(), nullptr);

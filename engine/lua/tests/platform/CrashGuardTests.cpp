@@ -16,7 +16,7 @@ TEST(CrashLuaTest, HandsTheReportOfALastCrashToTheNextStartAndKeepsBreadcrumbs) 
     fixture.runLua(R"(
         debugging = require('haylen.debug')
         heard = {}
-        require('haylen.events').on('breadcrumbAdded', function(crumb) heard[#heard + 1] = crumb.message .. ' ' .. crumb.data.items end)
+        require('haylen.events').on('breadcrumbAdded', function(crumb) heard[#heard + 1] = crumb.message .. ' ' .. tostring(crumb.data.items) end)
         debugging.addBreadcrumb('Opened the shop.', {items = 12})
     )");
     // clang-format on
@@ -30,6 +30,7 @@ TEST(CrashLuaTest, HandsTheReportOfALastCrashToTheNextStartAndKeepsBreadcrumbs) 
     EXPECT_TRUE(context.at("log").is_array());
 
     fixture.runLua("for index = 1, 150 do debugging.addBreadcrumb('Step ' .. index) end");
+    EXPECT_EQ(fixture.lua("return #heard .. ' ' .. heard[#heard]"), "151 Step 150 nil") << "Every breadcrumb reaches its listeners while it is added.";
     EXPECT_EQ(fixture.lua("local kept = debugging.breadcrumbs() return #kept .. ' ' .. kept[1].message .. ' ' .. kept[#kept].message"), "100 Step 51 Step 150");
     fixture.frames(1);
     EXPECT_EQ(haylen::core::Json::parse(fixture.host().getCrashContext()).at("breadcrumbs").size(), 30U);

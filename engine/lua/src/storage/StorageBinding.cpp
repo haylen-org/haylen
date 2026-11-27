@@ -14,7 +14,6 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonValidator.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -128,9 +127,13 @@ void StorageBinding::migrate(lua_State* L, const std::string& slot, int fromVers
     lua_settop(L, migrations - 1);
 }
 
+void StorageBinding::registerEvents(haylen::core::TypeRegistry& types) {
+    types.add<SaveSlotWritten>();
+}
+
 void StorageBinding::publishWrite(lua_State* L, const haylen::storage::SaveSlots::Info& info) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    engine.getEvents().emit(haylen::core::LifecycleEvent::kSaveSlotWritten, {{"slot", info.slot}, {"revision", info.revision}, {"version", info.version}});
+    engine.getEvents().emit(SaveSlotWritten{.slot = info.slot, .revision = info.revision, .version = info.version});
 }
 
 int StorageBinding::setSaveVersion(lua_State* L) {

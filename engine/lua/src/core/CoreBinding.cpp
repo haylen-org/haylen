@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "core/ClassBinding.hpp"
+#include "core/EventsBinding.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -488,7 +489,19 @@ int CoreBinding::openViewport(lua_State* L) {
     return 1;
 }
 
+void CoreBinding::pushErrorRecord(lua_State* L, const haylen::core::AppError& error, std::string_view phase) {
+    haylen::core::Json record = error.toJson();
+    record["phase"] = phase;
+    lua::JsonConverter::push(L, record);
+}
+
+template <typename Report> void CoreBinding::pushErrorEvent(lua_State* L, const Report& event) {
+    pushErrorRecord(L, event.error, event.phase);
+}
+
 void CoreBinding::install(lua_State* L) {
+    EventsBinding::addPayload<haylen::core::Engine::AppErrorRaised>(&pushErrorEvent<haylen::core::Engine::AppErrorRaised>);
+    EventsBinding::addPayload<haylen::core::Engine::AppRecovered>(&pushErrorEvent<haylen::core::Engine::AppRecovered>);
     lua::Binding::preload(L, "haylen", &lua::Binding::native<&openRoot>);
     lua::Binding::preload(L, "haylen.log", &openLog);
     lua::Binding::preload(L, "haylen.viewport", &openViewport);

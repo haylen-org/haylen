@@ -8,12 +8,16 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
@@ -34,6 +38,58 @@ class System final {
     struct Inbox;
 
   public:
+    // The events of the system, whose texts are valid while the event is delivered.
+    struct SystemThemeChanged {
+        Theme theme = Theme::Light;
+
+        static void describe(core::TypeBuilder<SystemThemeChanged>& type) {
+            type.name("SystemThemeChanged").category(core::TypeDescriptor::Category::Event).field<&SystemThemeChanged::theme>("theme");
+        }
+    };
+
+    // The level of the battery is there only when the platform reports it.
+    struct BatteryChanged {
+        Battery battery;
+
+        static void describe(core::TypeBuilder<BatteryChanged>& type) {
+            type.name("BatteryChanged").category(core::TypeDescriptor::Category::Event).nested<&BatteryChanged::battery, &Battery::charging>("charging").nested<&BatteryChanged::battery, &Battery::state>("state").nested<&BatteryChanged::battery, &Battery::level>("level");
+        }
+    };
+
+    // The power saving mode is unknown where the platform does not report it.
+    struct PowerSavingChanged {
+        std::optional<bool> enabled;
+
+        static void describe(core::TypeBuilder<PowerSavingChanged>& type) {
+            type.name("PowerSavingChanged").category(core::TypeDescriptor::Category::Event).field<&PowerSavingChanged::enabled>("enabled");
+        }
+    };
+    struct ThermalStateChanged {
+        ThermalState state = ThermalState::Unknown;
+
+        static void describe(core::TypeBuilder<ThermalStateChanged>& type) {
+            type.name("ThermalStateChanged").category(core::TypeDescriptor::Category::Event).field<&ThermalStateChanged::state>("state");
+        }
+    };
+    struct TimeZoneChanged {
+        std::string_view timeZone;
+
+        static void describe(core::TypeBuilder<TimeZoneChanged>& type) {
+            type.name("TimeZoneChanged").category(core::TypeDescriptor::Category::Event).field<&TimeZoneChanged::timeZone>("timeZone");
+        }
+    };
+
+    // The languages the person prefers, in order, which scripts read as a list.
+    struct SystemLanguagesChanged {
+        std::span<const std::string> languages;
+
+        static void describe(core::TypeBuilder<SystemLanguagesChanged>& type) {
+            type.name("SystemLanguagesChanged").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
+    static void registerEvents(core::TypeRegistry& types);
+
     // The info comes from the platform, with the name of the GPU the graphics device runs on.
     System(Host& host, core::EventBus& events, std::string gpuName);
 
@@ -81,7 +137,9 @@ class System final {
     bool pump();
 
     [[nodiscard]] static std::string_view themeName(Theme value) noexcept;
+    [[nodiscard]] static std::optional<Theme> themeFromName(std::string_view name) noexcept;
     [[nodiscard]] static std::string_view thermalStateName(ThermalState value) noexcept;
+    [[nodiscard]] static std::optional<ThermalState> thermalStateFromName(std::string_view name) noexcept;
 
   private:
     using Callback = std::function<void(SystemAnswer answer, std::string text)>;
@@ -125,3 +183,25 @@ class System final {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<platform::Theme> {
+    static std::optional<platform::Theme> fromName(std::string_view name) {
+        return platform::System::themeFromName(name);
+    }
+    static std::string_view name(platform::Theme value) {
+        return platform::System::themeName(value);
+    }
+};
+
+template <> struct EnumNames<platform::ThermalState> {
+    static std::optional<platform::ThermalState> fromName(std::string_view name) {
+        return platform::System::thermalStateFromName(name);
+    }
+    static std::string_view name(platform::ThermalState value) {
+        return platform::System::thermalStateName(value);
+    }
+};
+
+} // namespace haylen::core

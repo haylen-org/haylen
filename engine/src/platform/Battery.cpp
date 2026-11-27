@@ -21,4 +21,9 @@ std::string_view Battery::stateName(State value) noexcept {
     return std::ranges::find(kStateNames, value, &std::pair<std::string_view, State>::second)->first;
 }
 
+std::optional<Battery::State> Battery::stateFromName(std::string_view name) noexcept {
+    const auto found = std::ranges::find(kStateNames, name, &std::pair<std::string_view, State>::first);
+    return found != kStateNames.end() ? std::optional(found->second) : std::nullopt;
+}
+
 } // namespace haylen::platform

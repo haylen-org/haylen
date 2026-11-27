@@ -9,7 +9,6 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/plugins/StoragePlugin.hpp"
 #include "haylen/storage/ResumeState.hpp"
@@ -78,16 +77,16 @@ Router::Router(Navigation& owner, core::Engine& running, Options settings) : nav
 
     // clang-format off
     if (options.links) {
-        linkConnection = core::ScopedConnection(engine.getEvents().on(core::LifecycleEvent::kLinkOpened, [this](core::EventBus::Event& event) {
-            follow(event.getData().value("url", std::string()));
+        linkConnection = core::ScopedConnection(engine.getEvents().on<core::Engine::LinkOpened>([this](const core::Engine::LinkOpened& link, core::EventBus::Event&) {
+            follow(std::string(link.url));
         }));
     }
 
     if (options.restores) {
-        backgroundConnection = core::ScopedConnection(engine.getEvents().on(core::LifecycleEvent::kAppBackground, [this](core::EventBus::Event&) {
+        backgroundConnection = core::ScopedConnection(engine.getEvents().on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) {
             persist();
         }));
-        stoppingConnection = core::ScopedConnection(engine.getEvents().on(core::LifecycleEvent::kAppStopping, [this](core::EventBus::Event&) {
+        stoppingConnection = core::ScopedConnection(engine.getEvents().on<core::Engine::AppStopping>([this](const core::Engine::AppStopping&, core::EventBus::Event&) {
             persist();
         }));
     }

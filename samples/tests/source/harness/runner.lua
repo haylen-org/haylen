@@ -94,7 +94,7 @@ function runner.start(options)
 
     -- An error of a test is written down with its code, and the run goes on from the progress screen with the next test.
     runner.connections = {}
-    runner.connections[1] = events.on('appError', function(error)
+    runner.connections[1] = events.on('appErrorRaised', function(error)
         local test = runner.queue[runner.index]
         runner.failures[#runner.failures + 1] = {test = test, message = error.message}
         log.error(string.format('[%s] Failed: %s', test.code, error.message))

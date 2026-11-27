@@ -11,7 +11,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/platform/Event.hpp"
 #include "input/InputBinding.hpp"
@@ -110,7 +109,12 @@ void Autoloads::add(lua_State* L, const std::string& name, const std::string& mo
         call(entries.back(), "start");
     }
 
-    Runtime::getEngine(main).getEvents().emit(haylen::core::LifecycleEvent::kAutoloadStarted, {{"name", name}});
+    Runtime::getEngine(main).getEvents().emit(AutoloadStarted{.name = name});
+}
+
+void Autoloads::registerEvents(haylen::core::TypeRegistry& types) {
+    types.add<AutoloadStarted>();
+    types.add<AutoloadStopped>();
 }
 
 bool Autoloads::hasModule(std::string_view module) const noexcept {
@@ -206,7 +210,7 @@ void Autoloads::stop(haylen::core::Engine& engine) {
 
     for (auto entry = stopping.rbegin(); entry != stopping.rend(); ++entry) {
         attempt([&entry] { call(*entry, "stop"); });
-        attempt([&engine, &entry] { engine.getEvents().emit(haylen::core::LifecycleEvent::kAutoloadStopped, {{"name", entry->name}}); });
+        attempt([&engine, &entry] { engine.getEvents().emit(AutoloadStopped{.name = entry->name}); });
     }
 
     if (failure) {

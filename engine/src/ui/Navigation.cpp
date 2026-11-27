@@ -6,7 +6,6 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/plugins/StoragePlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
@@ -21,8 +20,8 @@ namespace haylen::ui {
 
 // clang-format off
 Navigation::Navigation(core::Engine& owner, plugins::UiPlugin& plugin) : engine(owner), ui(plugin) {
-    linkConnection = core::ScopedConnection(engine.getEvents().on(core::LifecycleEvent::kLinkOpened, [this](core::EventBus::Event& event) {
-        launchLink = event.getData().value("url", std::string());
+    linkConnection = core::ScopedConnection(engine.getEvents().on<core::Engine::LinkOpened>([this](const core::Engine::LinkOpened& link, core::EventBus::Event&) {
+        launchLink = link.url;
     }));
 }
 // clang-format on

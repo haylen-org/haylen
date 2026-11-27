@@ -82,6 +82,26 @@ const double current = type.read(&spinner, *speed).getNumber();
 
 The descriptor of the type of the object reads and writes the properties of its bases too, and turns the object into its base on the way. A write takes a value of the kind of the property, the name of a value of an enum, and a number for an integer property when the number has no fraction. Reading and writing a value of any kind but a string allocates nothing.
 
+## Events
+
+A type of the category `event` is something that the event bus publishes. The engine events are nested in the class that publishes them, such as `Engine::WindowResized`, and each one names its fields with `field`, so C++ listens by the type and scripts hear the same event by the name of the type with a lowercase first letter, such as `windowResized`, as one table of those fields:
+
+```cpp
+struct Scored {
+    int points = 0;
+
+    static void describe(haylen::core::TypeBuilder<Scored>& type) {
+        type.name("Scored").category(haylen::core::TypeDescriptor::Category::Event).field<&Scored::points>("points");
+    }
+};
+
+engine.getTypes().add<Scored>();
+engine.getEvents().on<Scored>([](const Scored& score, haylen::core::EventBus::Event&) { haylen::core::Log::info("Scored {}.", score.points); });
+engine.getEvents().emit(Scored{.points = 3});
+```
+
+A field that holds what a variant cannot hold, such as a list, stays a plain member of the event, and the Lua binding of its context pushes the table of such an event itself. The [events reference](../lua-api/events.md#c) shows the bus from C++.
+
 ## Types without a C++ type
 
 A scripting layer or a plugin registers a type that has no C++ type with `TypeRegistry::add` and a `TypeDescriptor::Definition` whose `type` is null, and gives its properties readers and writers of its own.

@@ -125,7 +125,9 @@ require('haylen.scene').push({update = function() while true do end end})
     const std::uint64_t listener = haylen::core::Log::addListener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
     std::string raised;
     try {
-        fixture->engine().getEvents().emit("ping");
+        const haylen::core::TypeDescriptor* ping = fixture->engine().getTypes().findEvent("ping");
+        ASSERT_NE(ping, nullptr);
+        fixture->engine().getEvents().emit(*ping, nullptr);
     } catch (const std::exception& failure) {
         raised = failure.what();
     }

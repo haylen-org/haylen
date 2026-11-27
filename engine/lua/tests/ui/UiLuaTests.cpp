@@ -11,7 +11,6 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Event.hpp"
@@ -148,10 +147,8 @@ TEST_F(UiLuaTest, PublishesMountsAndEndsWhatGuisOwn) {
     haylen::plugins::UiPlugin& plugin = getEngine().getPlugin<haylen::plugins::UiPlugin>();
     std::shared_ptr<haylen::ui::Gui> received;
     // clang-format off
-    const haylen::core::ScopedConnection listener(getEngine().getEvents().on(haylen::core::LifecycleEvent::kGuiMounted, [&](haylen::core::EventBus::Event& event) {
-        const std::shared_ptr<haylen::ui::Gui>* payload = event.get<std::shared_ptr<haylen::ui::Gui>>();
-        ASSERT_NE(payload, nullptr);
-        received = *payload;
+    const haylen::core::ScopedConnection listener(getEngine().getEvents().on<haylen::plugins::UiPlugin::GuiMounted>([&](const haylen::plugins::UiPlugin::GuiMounted& mounted, haylen::core::EventBus::Event&) {
+        received = mounted.gui;
     }));
     // clang-format on
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.createGui(haylen::core::Json::parse(R"({"kind": "label", "text": "native"})"));

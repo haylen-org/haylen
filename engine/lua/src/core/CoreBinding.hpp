@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/AppError.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
 
 struct lua_State;
@@ -19,6 +21,10 @@ class CoreBinding final {
     static void install(lua_State* L);
 
   private:
+    // Pushes the record of an error with the phase it happened in, the same record that the platform and the web page receive, which the events of an error carry.
+    static void pushErrorRecord(lua_State* L, const haylen::core::AppError& error, std::string_view phase);
+    template <typename Report> static void pushErrorEvent(lua_State* L, const Report& event);
+
     // What an app package says about itself, which `haylen.packageInfo` reads on the I/O pool.
     struct PackageInfo {
         std::string name;

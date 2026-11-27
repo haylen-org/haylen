@@ -870,15 +870,6 @@ template <> struct EnumNames<haylen::platform::Window::Redraw> {
     }
 };
 
-template <> struct EnumNames<haylen::platform::Orientation> {
-    static std::optional<haylen::platform::Orientation> fromName(std::string_view name) {
-        return haylen::platform::Window::orientationFromName(name);
-    }
-    static std::string_view name(haylen::platform::Orientation value) {
-        return haylen::platform::Window::orientationName(value);
-    }
-};
-
 template <> struct EnumNames<haylen::platform::TextInput::Action> {
     static std::optional<haylen::platform::TextInput::Action> fromName(std::string_view name) {
         return lua::TypeConverter::fromTable(lua::TypeConverter::kTextActions, name);

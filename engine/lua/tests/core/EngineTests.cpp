@@ -19,7 +19,6 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TimerScheduler.hpp"
@@ -41,6 +40,7 @@
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
+#include "support/EventLog.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/RecordingScene.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -232,7 +232,7 @@ TEST_F(EngineTest, SteadyFramesAllocateNothing) {
 TEST_F(EngineTest, AnnouncesPluginsAddedWhileRunning) {
     test::LuaFixture fixture;
     std::vector<std::string> started;
-    fixture.engine().getEvents().on(haylen::core::LifecycleEvent::kPluginStarted, [&](haylen::core::EventBus::Event& event) { started.push_back(event.getData().at("name").get<std::string>()); });
+    fixture.engine().getEvents().on<haylen::core::Engine::PluginStarted>([&](const haylen::core::Engine::PluginStarted& plugin, haylen::core::EventBus::Event&) { started.emplace_back(plugin.name); });
     const CountingPlugin& plugin = fixture.engine().addPlugin(std::make_unique<CountingPlugin>());
     EXPECT_EQ(plugin.started, 1);
     EXPECT_EQ(started, std::vector<std::string>{"counting"});
@@ -255,9 +255,7 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
     const haylen::core::ScopedConnection resized(engine.resized.connect([&] { log.emplace_back("resized"); }));
     const haylen::core::ScopedConnection quit(engine.quitRequested.connect([&] { log.emplace_back("quit"); }));
 
-    for (const std::string_view name : {haylen::core::LifecycleEvent::kAppActive, haylen::core::LifecycleEvent::kAppInactive, haylen::core::LifecycleEvent::kAppBackground, haylen::core::LifecycleEvent::kWindowResized, haylen::core::LifecycleEvent::kWindowFocusLost, haylen::core::LifecycleEvent::kWindowFocusGained, haylen::core::LifecycleEvent::kAppQuitRequested}) {
-        engine.getEvents().on(name, [&log, name](haylen::core::EventBus::Event& event) { log.push_back(std::string(name) + (event.getData().is_null() ? "" : " " + event.getData().dump())); });
-    }
+    const test::EventLog events(engine, log, {"appActive", "appInactive", "appBackground", "windowResized", "windowFocusLost", "windowFocusGained", "appQuitRequested"});
 
     engine.getInput().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A}, engine.getViewport());
     engine.getVirtualInput().setButton("jump", true);
@@ -317,9 +315,7 @@ TEST_F(EngineTest, PublishesTheKeyboardAndTheNetwork) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}});
     haylen::core::Engine& engine = fixture.engine();
     std::vector<std::string> log;
-    for (const std::string_view name : {haylen::core::LifecycleEvent::kKeyboardShown, haylen::core::LifecycleEvent::kKeyboardHidden, haylen::core::LifecycleEvent::kNetworkOnline, haylen::core::LifecycleEvent::kNetworkOffline}) {
-        engine.getEvents().on(name, [&log, name](haylen::core::EventBus::Event& event) { log.push_back(std::string(name) + (event.getData().is_null() ? "" : " " + event.getData().dump())); });
-    }
+    const test::EventLog events(engine, log, {"keyboardShown", "keyboardHidden", "networkOnline", "networkOffline"});
 
     // The keyboard frame reaches the app in design units, and only changes are published.
     fixture.frames(1);
@@ -344,9 +340,7 @@ TEST_F(EngineTest, PublishesWindowAndGamepadChanges) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
     std::vector<std::string> log;
-    for (const std::string_view name : {haylen::core::LifecycleEvent::kWindowFullscreenChanged, haylen::core::LifecycleEvent::kWindowOrientationChanged, haylen::core::LifecycleEvent::kWindowSafeAreaChanged, haylen::core::LifecycleEvent::kGamepadConnected, haylen::core::LifecycleEvent::kGamepadDisconnected}) {
-        engine.getEvents().on(name, [&log, name](haylen::core::EventBus::Event& event) { log.push_back(std::string(name) + " " + event.getData().dump()); });
-    }
+    const test::EventLog events(engine, log, {"windowFullscreenChanged", "windowOrientationChanged", "windowSafeAreaChanged", "gamepadConnected", "gamepadDisconnected"});
 
     fixture.host().setGamepad(1, {.connected = true, .name = "Pad"});
     fixture.frames(2);
@@ -497,8 +491,8 @@ TEST_F(EngineTest, PausesTheGame) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
     const haylen::core::ScopedConnection paused(engine.pausedChanged.connect([&](bool value) { log.push_back(value ? "paused" : "resumed"); }));
-    engine.getEvents().on(haylen::core::LifecycleEvent::kPaused, [&](haylen::core::EventBus::Event&) { log.emplace_back("event paused"); });
-    engine.getEvents().on(haylen::core::LifecycleEvent::kUnpaused, [&](haylen::core::EventBus::Event&) { log.emplace_back("event unpaused"); });
+    engine.getEvents().on<haylen::core::Engine::Paused>([&](const haylen::core::Engine::Paused&, haylen::core::EventBus::Event&) { log.emplace_back("event paused"); });
+    engine.getEvents().on<haylen::core::Engine::Unpaused>([&](const haylen::core::Engine::Unpaused&, haylen::core::EventBus::Event&) { log.emplace_back("event unpaused"); });
     auto game = std::make_shared<test::RecordingScene>("game", log);
     engine.getScenes().push(game);
     fixture.frames(1);

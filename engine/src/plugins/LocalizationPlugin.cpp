@@ -15,7 +15,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JsonValidator.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -26,6 +25,7 @@ namespace haylen::plugins {
 
 // The languages of the configuration load before the scripts, once the content manager has their files on the device, which a release may download first, as a web page does. The system decides the language unless the app names one.
 void LocalizationPlugin::start(core::Engine& engine) {
+    engine.getTypes().add<LanguageChanged>();
     const std::string& folder = engine.getConfig().localization.folder;
     std::vector<std::string> files = folder.empty() ? std::vector<std::string>() : getLanguageFiles(engine.getPackage(), folder);
     engine.getContent().bringBeforeStart(std::move(files), [this, &engine] { loadConfiguredLanguages(engine); });
@@ -69,9 +69,9 @@ void LocalizationPlugin::beginFrame(core::Engine& engine, float) {
     }
 
     // Text in the new language shows in the next frame, also in an app that redraws on change.
-    std::string previous = std::exchange(announced, catalog.getLanguage());
+    const std::string previous = std::exchange(announced, catalog.getLanguage());
     engine.requestRedraw();
-    engine.getEvents().emit(core::LifecycleEvent::kLanguageChanged, {{"language", announced}, {"previous", std::move(previous)}});
+    engine.getEvents().emit(LanguageChanged{.language = announced, .previous = previous});
 }
 
 std::vector<std::string> LocalizationPlugin::getLanguageFiles(const io::Package& package, std::string_view folder) {

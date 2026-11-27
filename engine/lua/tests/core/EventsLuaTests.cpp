@@ -5,6 +5,9 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -105,7 +108,7 @@ TEST(EventsLuaTest, PublishesAndSubscribesByName) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat(calls, ', ', 5)"), "any queued 1, shield late, any late 2");
 
-    EXPECT_EQ(fixture.lua("local s = events.topics()[1] return s.name .. ' ' .. s.listeners .. ' ' .. s.emissions"), "damage 2 5");
+    EXPECT_EQ(fixture.lua("for _, s in ipairs(events.topics()) do if s.name == 'damage' then return s.name .. ' ' .. s.listeners .. ' ' .. s.emissions end end"), "damage 2 5");
     EXPECT_NE(fixture.lua("events.on('x', function() end, {channels = 'a'})").find("Unknown option \"channels\""), std::string::npos);
     EXPECT_NE(fixture.lua("events.on('x', function() end, {filter = 3})").find("The option \"filter\" of \"on\" is invalid: function expected, got number."), std::string::npos);
     EXPECT_NE(fixture.lua("events.on('boom', function() error('listener broke') end) events.emit('boom')").find("listener broke"), std::string::npos);
@@ -138,6 +141,55 @@ TEST(EventsLuaTest, ReceivesEngineLifecycleEvents) {
     EXPECT_EQ(fixture.lua("return haylen.appState() .. ' ' .. tostring(haylen.halted())"), "inactive false");
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::FocusGained});
     EXPECT_EQ(fixture.lua("return haylen.appState()"), "active");
+}
+
+// An event of the engine reaches Lua as one table of the registered fields of its type, with enums by their names and without the fields that hold nothing.
+TEST(EventsLuaTest, ReceivesTheRegisteredFieldsOfEngineEvents) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}});
+    // clang-format off
+    fixture.runLua(R"(
+        events = require('haylen.events')
+        log = {}
+        events.on('appLowMemory', function(memory) log[#log + 1] = 'memory ' .. memory.level end)
+        events.on('keyboardShown', function(keyboard) log[#log + 1] = 'keyboard ' .. keyboard.y .. ' ' .. keyboard.height end)
+        events.on('powerSavingChanged', function(saving) log[#log + 1] = 'saving ' .. tostring(saving.enabled) end)
+    )");
+    // clang-format on
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::LowMemory, .memoryLevel = haylen::platform::Event::MemoryLevel::Critical});
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, 600.0F, 1920.0F, 480.0F}});
+    fixture.host().setPowerSaving(true);
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "memory critical, keyboard 300.0 240.0, saving true");
+}
+
+// A plugin of the app publishes its own C++ event, which scripts hear by its event name with the fields it registered.
+class EventsLuaPluginTest : public ::testing::Test {
+  protected:
+    struct Scored {
+        int points = 0;
+        std::string_view player;
+
+        static void describe(haylen::core::TypeBuilder<Scored>& type) {
+            type.name("TestScored").category(haylen::core::TypeDescriptor::Category::Event).field<&Scored::points>("points").field<&Scored::player>("player");
+        }
+    };
+};
+
+TEST_F(EventsLuaPluginTest, HearsTheEventsOfCppByTheirName) {
+    test::LuaFixture fixture;
+    fixture.engine().getTypes().add<Scored>();
+    fixture.runLua("events = require('haylen.events') heard = {} events.on('testScored', function(score) heard[#heard + 1] = score.player .. ' ' .. score.points end)");
+    fixture.engine().getEvents().emit(Scored{.points = 3, .player = "ana"});
+    fixture.engine().getEvents().post(Scored{.points = 5, .player = "ben"});
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "ana 3");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "ana 3, ben 5");
+
+    // Only the engine and the plugins publish their events, and an event of the app takes a name of letters and digits.
+    EXPECT_NE(fixture.lua("events.emit('testScored', 1)").find("The event \"testScored\" belongs to the engine or a plugin, so only they publish it."), std::string::npos);
+    EXPECT_NE(fixture.lua("events.post('appActive')").find("The event \"appActive\" belongs to the engine or a plugin"), std::string::npos);
+    EXPECT_NE(fixture.lua("events.on('player.died', function() end)").find("The name \"player.died\" is not the name of an event. Name an event in camelCase with letters and digits, such as \"scoreChanged\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("events.emit('Score')").find("The name \"Score\" is not the name of an event."), std::string::npos);
 }
 
 TEST(EventsLuaTest, ScenesListenForAsLongAsTheyLive) {

@@ -2,10 +2,14 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
@@ -26,6 +30,61 @@ class Host;
 // The outputs of the app on other displays, as `Output` describes. The engine owns it and opens the surface of each output on the GPU device as the platform reports it, and it publishes `outputShown`, `outputHidden`, `outputResized` and `outputClosed`, and the pointer over an output as `outputInput`. Every method runs on the frame thread.
 class Outputs final {
   public:
+    // The events of the outputs, whose texts are valid while the event is delivered.
+    struct OutputShown {
+        std::uint32_t output = 0;
+        std::string_view display;
+        int width = 0;
+        int height = 0;
+        float scale = 1.0F;
+
+        static void describe(core::TypeBuilder<OutputShown>& type) {
+            type.name("OutputShown").category(core::TypeDescriptor::Category::Event).field<&OutputShown::output>("output").field<&OutputShown::display>("display").field<&OutputShown::width>("width").field<&OutputShown::height>("height").field<&OutputShown::scale>("scale");
+        }
+    };
+    struct OutputResized {
+        std::uint32_t output = 0;
+        std::string_view display;
+        int width = 0;
+        int height = 0;
+        float scale = 1.0F;
+
+        static void describe(core::TypeBuilder<OutputResized>& type) {
+            type.name("OutputResized").category(core::TypeDescriptor::Category::Event).field<&OutputResized::output>("output").field<&OutputResized::display>("display").field<&OutputResized::width>("width").field<&OutputResized::height>("height").field<&OutputResized::scale>("scale");
+        }
+    };
+    struct OutputHidden {
+        std::uint32_t output = 0;
+
+        static void describe(core::TypeBuilder<OutputHidden>& type) {
+            type.name("OutputHidden").category(core::TypeDescriptor::Category::Event).field<&OutputHidden::output>("output");
+        }
+    };
+
+    // The reason of a closed output is there only when the platform gave one.
+    struct OutputClosed {
+        std::uint32_t output = 0;
+        std::string_view display;
+        Output::Ending ending = Output::Ending::App;
+        std::optional<std::string_view> reason;
+
+        static void describe(core::TypeBuilder<OutputClosed>& type) {
+            type.name("OutputClosed").category(core::TypeDescriptor::Category::Event).field<&OutputClosed::output>("output").field<&OutputClosed::display>("display").field<&OutputClosed::ending>("ending").field<&OutputClosed::reason>("reason");
+        }
+    };
+
+    // The input of the pointer over an output in its points, which scripts read with its type, position, button, scroll and touches.
+    struct OutputInput {
+        std::uint32_t output = 0;
+        const Event* input = nullptr;
+
+        static void describe(core::TypeBuilder<OutputInput>& type) {
+            type.name("OutputInput").category(core::TypeDescriptor::Category::Event).field<&OutputInput::output>("output");
+        }
+    };
+
+    static void registerEvents(core::TypeRegistry& types);
+
     Outputs(Host& host, Displays& displays, graphics::Device& graphics, core::EventBus& events);
     ~Outputs();
 

@@ -15,7 +15,6 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Input.hpp"
@@ -23,6 +22,7 @@
 #include "platform/headless/HeadlessHost.hpp"
 #include "platform/sdl/Gamepads.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/EventLog.hpp"
 
 namespace haylen::platform::sdl {
 
@@ -228,9 +228,7 @@ TEST_F(GamepadsTest, ReadsTheSensorsAndTheTouchpadOfAControllerThatHasThem) {
 // Four players connect, play, leave and come back in the middle of a session, and every controller keeps its index, its events and the map of its player.
 TEST_F(GamepadsTest, KeepsFourPlayersApartWhileTheirControllersComeAndGo) {
     std::vector<std::string> log;
-    for (const std::string_view name : {core::LifecycleEvent::kGamepadConnected, core::LifecycleEvent::kGamepadDisconnected}) {
-        session.engine().getEvents().on(name, [&log, name](core::EventBus::Event& event) { log.push_back(std::string(name) + " " + event.getData().dump()); });
-    }
+    const test::EventLog events(session.engine(), log, {"gamepadConnected", "gamepadDisconnected"});
 
     // Controllers of one model share the name of that model, so the players hold four models to tell them apart.
     constexpr std::array<std::pair<Uint16, Uint16>, 4> kModels{{{0x045E, 0x0B12}, {0x054C, 0x09CC}, {0x054C, 0x0CE6}, {0x057E, 0x2009}}};

@@ -8,8 +8,10 @@
 
 #include "debug/ExecutionBudget.hpp"
 #include "development/Development.hpp"
+#include "development/ModuleHotReload.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneView.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -19,6 +21,7 @@
 #include "runtime/Environment.hpp"
 #include "runtime/Jobs.hpp"
 #include "runtime/Warnings.hpp"
+#include "storage/StorageBinding.hpp"
 #include "varn/runtime/Runtime.h"
 
 namespace haylen::lua {
@@ -43,6 +46,12 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     owner = &engine;
     session = engine.getDevelopmentSession();
     runtime = std::make_unique<varn::runtime::Runtime>(engine.getJobs().getScheduler(), std::vector<std::string>{"haylen", std::string(engine.getPackage().getName())}, 1);
+
+    // The events of the Lua layer register before any script listens to an event by its name.
+    haylen::core::TypeRegistry& types = engine.getTypes();
+    Autoloads::registerEvents(types);
+    lua::storage::StorageBinding::registerEvents(types);
+    ModuleHotReload::registerEvents(types);
 
     lua_State* L = runtime->luaState();
     Environment::install(engine, L);

@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "core/EventsBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -22,18 +23,26 @@ int CrashBinding::addBreadcrumb(lua_State* L) {
     return 0;
 }
 
+void CrashBinding::pushBreadcrumb(lua_State* L, const haylen::debug::Breadcrumb& breadcrumb) {
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, breadcrumb.time);
+    lua_setfield(L, -2, "time");
+    lua::Stack::push(L, breadcrumb.message);
+    lua_setfield(L, -2, "message");
+    lua::JsonConverter::push(L, breadcrumb.data);
+    lua_setfield(L, -2, "data");
+}
+
+void CrashBinding::pushBreadcrumbAdded(lua_State* L, const haylen::plugins::DebugPlugin::BreadcrumbAdded& event) {
+    pushBreadcrumb(L, *event.breadcrumb);
+}
+
 // Returns the kept breadcrumbs, oldest first, as `{time, message, data}`.
 int CrashBinding::breadcrumbs(lua_State* L) {
     const haylen::core::RingBuffer<haylen::debug::Breadcrumb>& kept = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().getBreadcrumbs();
     lua_createtable(L, static_cast<int>(kept.size()), 0);
     for (std::size_t index = 0; index < kept.size(); ++index) {
-        lua_createtable(L, 0, 3);
-        lua::Stack::push(L, kept[index].time);
-        lua_setfield(L, -2, "time");
-        lua::Stack::push(L, kept[index].message);
-        lua_setfield(L, -2, "message");
-        lua::JsonConverter::push(L, kept[index].data);
-        lua_setfield(L, -2, "data");
+        pushBreadcrumb(L, kept[index]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
@@ -59,6 +68,7 @@ void CrashBinding::addFunctions(lua_State* L) {
         {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
+    lua::core::EventsBinding::addPayload<haylen::plugins::DebugPlugin::BreadcrumbAdded>(&pushBreadcrumbAdded);
 }
 
 } // namespace haylen::lua::debug

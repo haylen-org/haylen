@@ -19,6 +19,9 @@
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneView.hpp"
 #include "haylen/core/TransitionEffect.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
@@ -88,17 +91,117 @@ class SceneManager final {
         ErrorHandler onError{};
     };
 
-    // The top scenes before and after a change, which the phase events of its transition carry. After a failed load, the scene after is the one the change reveals again.
-    struct Transfer {
-        const Scene* from = nullptr;
-        const Scene* to = nullptr;
+    // The events of the lifecycle of each scene, which carry the scene.
+    struct SceneLoading {
+        const Scene* scene = nullptr;
+
+        static void describe(TypeBuilder<SceneLoading>& type) {
+            type.name("SceneLoading").category(TypeDescriptor::Category::Event).field<&SceneLoading::scene>("scene");
+        }
+    };
+    struct SceneLoaded {
+        const Scene* scene = nullptr;
+
+        static void describe(TypeBuilder<SceneLoaded>& type) {
+            type.name("SceneLoaded").category(TypeDescriptor::Category::Event).field<&SceneLoaded::scene>("scene");
+        }
+    };
+    struct SceneEntered {
+        const Scene* scene = nullptr;
+
+        static void describe(TypeBuilder<SceneEntered>& type) {
+            type.name("SceneEntered").category(TypeDescriptor::Category::Event).field<&SceneEntered::scene>("scene");
+        }
+    };
+    struct SceneExited {
+        const Scene* scene = nullptr;
+
+        static void describe(TypeBuilder<SceneExited>& type) {
+            type.name("SceneExited").category(TypeDescriptor::Category::Event).field<&SceneExited::scene>("scene");
+        }
+    };
+    struct SceneUnloaded {
+        const Scene* scene = nullptr;
+
+        static void describe(TypeBuilder<SceneUnloaded>& type) {
+            type.name("SceneUnloaded").category(TypeDescriptor::Category::Event).field<&SceneUnloaded::scene>("scene");
+        }
+    };
+    struct ScenePaused {
+        const Scene* scene = nullptr;
+
+        static void describe(TypeBuilder<ScenePaused>& type) {
+            type.name("ScenePaused").category(TypeDescriptor::Category::Event).field<&ScenePaused::scene>("scene");
+        }
+    };
+    struct SceneResumed {
+        const Scene* scene = nullptr;
+
+        static void describe(TypeBuilder<SceneResumed>& type) {
+            type.name("SceneResumed").category(TypeDescriptor::Category::Event).field<&SceneResumed::scene>("scene");
+        }
+    };
+    struct SceneExitTransitionStarted {
+        const Scene* scene = nullptr;
+
+        static void describe(TypeBuilder<SceneExitTransitionStarted>& type) {
+            type.name("SceneExitTransitionStarted").category(TypeDescriptor::Category::Event).field<&SceneExitTransitionStarted::scene>("scene");
+        }
+    };
+    struct SceneEnterTransitionFinished {
+        const Scene* scene = nullptr;
+
+        static void describe(TypeBuilder<SceneEnterTransitionFinished>& type) {
+            type.name("SceneEnterTransitionFinished").category(TypeDescriptor::Category::Event).field<&SceneEnterTransitionFinished::scene>("scene");
+        }
     };
 
-    // What `sceneLoadFailed` carries.
-    struct LoadFailure {
+    // A load that failed, with the scene and its error, which scripts read as the message of the error.
+    struct SceneLoadFailed {
         const Scene* scene = nullptr;
         const core::AppError* error = nullptr;
+
+        static void describe(TypeBuilder<SceneLoadFailed>& type) {
+            type.name("SceneLoadFailed").category(TypeDescriptor::Category::Event).field<&SceneLoadFailed::scene>("scene");
+        }
     };
+
+    // The phases of a transition, which carry the top scenes before and after its change. After a failed load, the scene after is the one the change reveals again.
+    struct TransitionOutStarted {
+        const Scene* from = nullptr;
+        const Scene* to = nullptr;
+
+        static void describe(TypeBuilder<TransitionOutStarted>& type) {
+            type.name("TransitionOutStarted").category(TypeDescriptor::Category::Event).field<&TransitionOutStarted::from>("from").field<&TransitionOutStarted::to>("to");
+        }
+    };
+    struct TransitionOutFinished {
+        const Scene* from = nullptr;
+        const Scene* to = nullptr;
+
+        static void describe(TypeBuilder<TransitionOutFinished>& type) {
+            type.name("TransitionOutFinished").category(TypeDescriptor::Category::Event).field<&TransitionOutFinished::from>("from").field<&TransitionOutFinished::to>("to");
+        }
+    };
+    struct TransitionInStarted {
+        const Scene* from = nullptr;
+        const Scene* to = nullptr;
+
+        static void describe(TypeBuilder<TransitionInStarted>& type) {
+            type.name("TransitionInStarted").category(TypeDescriptor::Category::Event).field<&TransitionInStarted::from>("from").field<&TransitionInStarted::to>("to");
+        }
+    };
+    struct TransitionInFinished {
+        const Scene* from = nullptr;
+        const Scene* to = nullptr;
+
+        static void describe(TypeBuilder<TransitionInFinished>& type) {
+            type.name("TransitionInFinished").category(TypeDescriptor::Category::Event).field<&TransitionInFinished::from>("from").field<&TransitionInFinished::to>("to");
+        }
+    };
+
+    // Registers the events that scenes and transitions publish.
+    static void registerEvents(TypeRegistry& types);
 
     explicit SceneManager(Engine& owner);
     ~SceneManager();
@@ -277,8 +380,9 @@ class SceneManager final {
     void retire(const std::shared_ptr<Scene>& scene);
     void coverScene(const std::shared_ptr<Scene>& scene);
     void uncoverScene(const std::shared_ptr<Scene>& scene);
-    void publish(std::string_view name, const Scene& scene);
-    void publishPhase(std::string_view name, const Change& change);
+    template <typename Published> void publish(const Scene& scene);
+    template <typename Published> void publishPhase(const Change& change);
+    [[nodiscard]] const Scene* findPhaseTarget(const Change& change) const;
     void prepareImages();
     void prepareLoadingImage();
     void reduceMotion(Transition& transition) const;

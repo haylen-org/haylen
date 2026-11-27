@@ -1,6 +1,6 @@
 # 📖 `haylen.events`
 
-The module `haylen.events` is the event bus of the app. One part of the app publishes an event by name, and any other part listens to it. Neither side needs to know the other. The engine publishes its own events on the same bus, such as `appBackground`, `sceneEntered` or `gamepadConnected`, so an app hears its own events and the engine events the same way. Use events for news that the whole app may care about. Use [`haylen.signal`](signal.md) instead when one object owns the news, such as a player that announces its health. This page lists every function, every event of the engine and every error. The [lifecycle guide](../core/lifecycle.md) explains when the engine events happen.
+The module `haylen.events` is the event bus of the app. One part of the app publishes an event by name, and any other part listens to it. Neither side needs to know the other. The engine publishes its own events on the same bus, such as `appBackground`, `sceneEntered` or `gamepadConnected`, so an app hears its own events and the engine events the same way. The name of an event is a word in camelCase of letters and digits, such as `coinCollected`. Use events for news that the whole app may care about. Use [`haylen.signal`](signal.md) instead when one object owns the news, such as a player that announces its health. This page lists every function, every event of the engine and every error. The [lifecycle guide](../core/lifecycle.md) explains when the engine events happen.
 
 ```lua
 local events = require('haylen.events')
@@ -8,7 +8,7 @@ local events = require('haylen.events')
 
 ## Delivery
 
-An event has a name and carries any number of Lua values. Every listener receives those values as its arguments.
+An event of the app has a name and carries any number of Lua values. Every listener receives those values as its arguments. An event of the engine or of a plugin carries one table, as [engine events](#engine-events) describes, and only the engine or the plugin publishes it.
 
 - **Order.** Listeners with a higher priority run first. Listeners with the same priority run in the order they subscribed.
 - **Consuming.** A listener that returns `true` consumes the event. The listeners after it skip the event, and `events.emit` returns `true`.
@@ -188,7 +188,7 @@ collectgarbage()
 
 ## Engine events
 
-The engine publishes these events on the bus. An event with data passes it to its listeners as one table, so a later version can add fields without breaking the listeners that exist. An event without data passes nothing. Most events arrive at once, while the engine handles the change. The events marked as queued arrive at the end of the frame, like an event of `events.post`. The lifecycle guide explains [where each platform event comes from](../core/lifecycle.md#events-by-platform).
+The engine publishes these events on the bus. Each one is a C++ type of the [type registry](../core/types.md), and an event with fields passes them to its listeners as one table, with the values of enums by their names and without the fields that hold nothing, so a later version can add fields without breaking the listeners that exist. An event without fields passes nothing. A plugin of the app publishes its own events the same way, as [C++](#c) shows. Most events arrive at once, while the engine handles the change. The events marked as queued arrive at the end of the frame, like an event of `events.post`. The lifecycle guide explains [where each platform event comes from](../core/lifecycle.md#events-by-platform).
 
 A scene that C++ code pushed arrives as `false` in the fields `scene`, `from` and `to`. A GUI that C++ code mounted leaves the field `gui` empty.
 
@@ -204,8 +204,8 @@ A scene that C++ code pushed arrives as `false` in the fields `scene`, `from` an
 | `appQuitRequested` | The player asked to close the window, or to quit the app through its menu, Command+Q or the Dock on macOS. | None. |
 | `appStopping` | The app is about to stop, before the scenes leave and the autoloads stop. | None. |
 | `linkOpened` | A link opened the app, such as one of a URL scheme that its plugins declare or a universal link. The link that launched the app arrives after `source/main.lua` ran, and a link that opens the app while it runs arrives at the start of the next frame. A link that arrives while an app that this app launched plays ends that app, and this app hears the link once it starts again, as [`haylen.launch`](haylen.md#haylenlaunchpath-options) describes. On the web, the page is the link that opened it, so the app hears the links that the page or the web module of a plugin hands over with `openLink`, as the [lifecycle guide](../core/lifecycle.md#events-by-platform) describes. | `{url}` |
-| `appError` | An error stopped the app and the error screen shows. Queued. | The report `{code, phase, message, file, line, traceback, frames}` of the error, with `callback` for an error of the execution budget, which the web page also receives in `onError`, as [errors and stack traces](../core/lua.md#errors-and-stack-traces) describes and the [error records](../tools/build.md#error-records) of the web explain field by field. |
-| `appRecovered` | The app leaves the error screen, through the `Back to the app` button of a [recoverable](haylen.md#haylensetrecoverablerecoverable) app or `haylen.recover()`. It arrives at the start of the next frame, before the app updates again. | The report of the error, like `appError`. |
+| `appErrorRaised` | An error stopped the app and the error screen shows. Queued. | The report `{code, phase, message, file, line, traceback, frames}` of the error, with `callback` for an error of the execution budget, which the web page also receives in `onError`, as [errors and stack traces](../core/lua.md#errors-and-stack-traces) describes and the [error records](../tools/build.md#error-records) of the web explain field by field. |
+| `appRecovered` | The app leaves the error screen, through the `Back to the app` button of a [recoverable](haylen.md#haylensetrecoverablerecoverable) app or `haylen.recover()`. It arrives at the start of the next frame, before the app updates again. | The report of the error, like `appErrorRaised`. |
 | `paused`, `unpaused` | The function [`haylen.setPaused`](haylen.md#haylensetpausedpaused) changed the pause of the game. | None. |
 | `pluginStarted`, `pluginStopped` | A plugin started or stopped. The built-in plugins start before any script runs. | `{name}` |
 | `autoloadStarted`, `autoloadStopped` | An autoload started or stopped. | `{name}` |
@@ -218,7 +218,7 @@ events.on('appBackground', function()
     storage.writeJson('data/autosave.json', {savedAt = os.time()})
 end)
 
-events.on('appError', function(report)
+events.on('appErrorRaised', function(report)
     print('The app stopped at ' .. report.file .. ':' .. report.line .. '.')
 end)
 ```
@@ -355,7 +355,7 @@ end)
 | `contentUpdateFailed` | A check or a download of an update failed. | `{code, message}` |
 | `contentRecovered` | The app fell back to earlier content when it started, because downloaded content could not play. It arrives during `appStarted`, so the listeners of `source/main.lua` hear it. | `{manifest, reason}`, where `manifest` is the ID of the content that could not play. |
 | `moduleReloaded` | During hot reload, a changed Lua module reloaded in place, once for each module of a save, as [`haylen.hotReload`](hot-reload.md) describes. Queued. | `{module, path}` |
-| `breadcrumbAdded` | The function `debug.addBreadcrumb()` added a breadcrumb, which a crash reporting or analytics plugin forwards to its service. Queued. | `{message, data, time}`, where `time` counts the seconds since 1970. |
+| `breadcrumbAdded` | The function `debug.addBreadcrumb()` added a breadcrumb, which a crash reporting or analytics plugin forwards to its service. | `{message, data, time}`, where `time` counts the seconds since 1970. |
 | `objectCreated`, `objectDestroyed` | While object events are on, a counted object was created or destroyed, as [`haylen.debug`](debug.md#object-counts-and-events) describes. Queued. | `{type, count}`, where `type` is a counter name such as `'haylen.Sprite'` or `'Texture'`. |
 
 ```lua
@@ -372,24 +372,33 @@ end)
 
 ## C++
 
-C++ code publishes and listens on the same bus through `Engine::getEvents()`. The data of an event from C++ is JSON, which Lua listeners receive as a table. The bus also carries typed events, which only C++ hears. The class `haylen::core::LifecycleEvent` names every engine event, and a `core::ConnectionScope` ends the listeners it holds when its owner is destroyed.
+C++ code publishes and listens on the same bus through `Engine::getEvents()`. Every event is a value of a C++ type that the [type registry](../core/types.md) holds as an event, and C++ listens by that type and reads the value as it is, without converting anything. The engine events are nested in the class that publishes them, such as `Engine::AppBackground`, `SceneManager::SceneEntered`, `platform::System::BatteryChanged` and `assets::Manager::AssetLoaded`. Scripts hear an event of C++ by the name of its type with a lowercase first letter, as one table of the fields that its type registered. A `core::ConnectionScope` ends the listeners it holds when its owner is destroyed.
 
 ```cpp
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+
+// The event of the app, which scripts hear as "levelFinished" with the table {level = 3} for the third level.
+struct LevelFinished {
+    int level = 0;
+
+    static void describe(haylen::core::TypeBuilder<LevelFinished>& type) {
+        type.name("LevelFinished").category(haylen::core::TypeDescriptor::Category::Event).field<&LevelFinished::level>("level");
+    }
+};
 
 // The listener ends with the tracker, since the scope disconnects it.
 class LevelTracker final {
   public:
     explicit LevelTracker(haylen::core::Engine& engine) : events(engine.getEvents()) {
-        listeners.add(events.on(haylen::core::LifecycleEvent::kAppBackground, [this](haylen::core::EventBus::Event&) { ++backgroundVisits; }));
+        engine.getTypes().add<LevelFinished>();
+        listeners.add(events.on<haylen::core::Engine::AppBackground>([this](const haylen::core::Engine::AppBackground&, haylen::core::EventBus::Event&) { ++backgroundVisits; }));
     }
 
-    // Lua listeners of "levelFinished" receive the table {level = 3} for the third level.
     void finish(int level) {
-        events.emit("levelFinished", {{"level", level}});
+        events.emit(LevelFinished{.level = level});
     }
 
   private:
@@ -399,6 +408,8 @@ class LevelTracker final {
 };
 ```
 
+The type registers before anything listens to it or publishes it, usually in the `start` of the plugin that owns it, and before scripts run, since a script that listens to a name that no type has declares an event of scripts under that name. Emitting an event to C++ listeners allocates nothing. The function `EventBus::post` queues an event from any thread with a copy of its value, and a scripting layer listens and publishes through the descriptor of an event with `on(type, handler)` and `emit(type, value)`.
+
 ## Errors
 
 | Message | Cause |
@@ -407,4 +418,7 @@ class LevelTracker final {
 | `Option tables only accept string keys.` | The options of `events.on` hold a key that is not a string. |
 | `The option "<key>" of "on" is invalid: <reason>.` | An option has a value of the wrong type, such as a `priority` that is not an integer, a `once` that is not a boolean or a `filter` that is not a function. |
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` is another type. |
+| `The name "<name>" is not the name of an event. Name an event in camelCase with letters and digits, such as "scoreChanged".` | The name of an event starts with an uppercase letter or holds something other than letters and digits, such as `'player.died'`. |
+| `The name "<name>" belongs to a type of the engine that is not an event. Give the event another name.` | The name of an event is the name of a registered type that is not an event. |
+| `The event "<name>" belongs to the engine or a plugin, so only they publish it. Emit an event of the app under a name of its own.` | The functions `events.emit`, `events.emitTo`, `events.post` or `events.postTo` named an event of the engine or of a plugin. |
 | `bad argument #<n> to '<function>' (<type> expected, got <type>)` | An argument has the wrong type, such as a name or a channel that is not a string, a listener that is not a function, or options that are not a table. |

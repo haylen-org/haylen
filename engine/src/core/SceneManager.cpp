@@ -12,7 +12,6 @@
 #include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -262,7 +261,7 @@ void SceneManager::startLoad(const std::shared_ptr<Scene>& scene, std::any param
     auto load = std::make_shared<SceneLoad>(engine, std::move(params));
     scene->state = Scene::State::Loading;
     scene->loading = load;
-    publish(LifecycleEvent::kSceneLoading, *scene);
+    publish<SceneLoading>(*scene);
 
     if (scene->loading != load) {
         return;
@@ -295,14 +294,14 @@ void SceneManager::settle(const std::shared_ptr<Scene>& scene) {
 
     if (load->isFinished()) {
         scene->state = Scene::State::Loaded;
-        publish(LifecycleEvent::kSceneLoaded, *scene);
+        publish<SceneLoaded>(*scene);
         notifyWatchers(*scene, {});
         return;
     }
 
     // A listener may clear the stack or cancel the preload, which already unloaded the scene.
     const core::AppError error = *load->getError();
-    (void)engine.getEvents().emitWith(LifecycleEvent::kSceneLoadFailed, LoadFailure{.scene = scene.get(), .error = &error});
+    (void)engine.getEvents().emit(SceneLoadFailed{.scene = scene.get(), .error = &error});
 
     if (scene->loading != load) {
         return;
@@ -362,21 +361,43 @@ void SceneManager::notifyWatchers(const Scene& scene, const Result& result) {
     }
 }
 
-void SceneManager::publish(std::string_view name, const Scene& scene) {
-    (void)engine.getEvents().emitWith(name, scene);
+template <typename Published> void SceneManager::publish(const Scene& scene) {
+    (void)engine.getEvents().emit(Published{.scene = &scene});
+}
+
+template <typename Published> void SceneManager::publishPhase(const Change& change) {
+    (void)engine.getEvents().emit(Published{.from = change.from.get(), .to = findPhaseTarget(change)});
 }
 
 // The events of the out phase carry the scene the change brings on top, and the events of the in phase the scene on top once the change applied or restored the stack.
-void SceneManager::publishPhase(std::string_view name, const Change& change) {
-    const Scene* to = change.scene.get();
+const Scene* SceneManager::findPhaseTarget(const Change& change) const {
     if (change.phase == Phase::In || (!change.scene && change.phase == Phase::Covered)) {
-        to = getTop();
-    } else if (!change.scene) {
-        const std::size_t keep = getKeptLevel(change);
-        to = keep > 0 ? stack[keep - 1].get() : nullptr;
+        return getTop();
     }
 
-    (void)engine.getEvents().emitWith(name, Transfer{.from = change.from.get(), .to = to});
+    if (!change.scene) {
+        const std::size_t keep = getKeptLevel(change);
+        return keep > 0 ? stack[keep - 1].get() : nullptr;
+    }
+
+    return change.scene.get();
+}
+
+void SceneManager::registerEvents(TypeRegistry& types) {
+    types.add<SceneLoading>();
+    types.add<SceneLoaded>();
+    types.add<SceneLoadFailed>();
+    types.add<SceneEntered>();
+    types.add<SceneExited>();
+    types.add<SceneUnloaded>();
+    types.add<ScenePaused>();
+    types.add<SceneResumed>();
+    types.add<SceneExitTransitionStarted>();
+    types.add<SceneEnterTransitionFinished>();
+    types.add<TransitionOutStarted>();
+    types.add<TransitionOutFinished>();
+    types.add<TransitionInStarted>();
+    types.add<TransitionInFinished>();
 }
 
 std::size_t SceneManager::getKeptLevel(const Change& change) const noexcept {
@@ -522,7 +543,7 @@ bool SceneManager::stepIn(const std::shared_ptr<Change>& change, float& remainin
 
         if (pending == change && !change->outFinished) {
             change->outFinished = true;
-            publishPhase(LifecycleEvent::kTransitionOutFinished, *change);
+            publishPhase<TransitionOutFinished>(*change);
         }
 
         return true;
@@ -604,14 +625,14 @@ void SceneManager::start(const std::shared_ptr<Change>& change) {
             return;
         }
 
-        publish(LifecycleEvent::kSceneExitTransitionStarted, *change->from);
+        publish<SceneExitTransitionStarted>(*change->from);
 
         if (pending != change) {
             return;
         }
     }
 
-    publishPhase(LifecycleEvent::kTransitionOutStarted, *change);
+    publishPhase<TransitionOutStarted>(*change);
     const bool unloadFirst = change->operation == Operation::Replace && change->options.unloadBeforeLoad && change->from;
     if (pending == change && !unloadFirst && needsLoad(scene.get())) {
         startLoad(scene, std::move(change->options.params));
@@ -693,7 +714,7 @@ SceneLoad::Progress SceneManager::getLoadingProgress(const Change& change) {
 // At full cover the stack changes: a pushed-over scene is covered, a replaced scene exits and unloads before the next scene loads or waits in the leaving list, and popped scenes exit and unload while the scene below them resumes.
 void SceneManager::coverScreen(const std::shared_ptr<Change>& change) {
     change->outFinished = true;
-    publishPhase(LifecycleEvent::kTransitionOutFinished, *change);
+    publishPhase<TransitionOutFinished>(*change);
 
     if (pending != change) {
         return;
@@ -762,7 +783,7 @@ void SceneManager::revealScene(const std::shared_ptr<Change>& change) {
     }
 
     change->phase = Phase::In;
-    publishPhase(LifecycleEvent::kTransitionInStarted, *change);
+    publishPhase<TransitionInStarted>(*change);
 }
 
 // The scene that was on top comes back when it is still alive, whether the out phase covered it, left it waiting to exit or never reached it, and otherwise the scene below the replaced one does.
@@ -793,7 +814,7 @@ void SceneManager::restoreScenes(const std::shared_ptr<Change>& change) {
     }
 
     change->phase = Phase::In;
-    publishPhase(LifecycleEvent::kTransitionInStarted, *change);
+    publishPhase<TransitionInStarted>(*change);
 }
 
 // Without an effect the stack changes at once, and an effect that shows both scenes starts with the outgoing scenes alive in the outgoing image until its exit point.
@@ -812,7 +833,7 @@ void SceneManager::switchScenes(const std::shared_ptr<Change>& change) {
             return;
         }
 
-        publish(LifecycleEvent::kSceneExitTransitionStarted, *change->from);
+        publish<SceneExitTransitionStarted>(*change->from);
 
         if (pending != change) {
             return;
@@ -869,18 +890,18 @@ void SceneManager::switchScenes(const std::shared_ptr<Change>& change) {
 
     // An effect that shows both scenes hides the current scenes while it shows the next ones, so both halves start together.
     change->phase = Phase::In;
-    publishPhase(LifecycleEvent::kTransitionOutStarted, *change);
+    publishPhase<TransitionOutStarted>(*change);
 
     if (pending != change) {
         return;
     }
 
-    publishPhase(LifecycleEvent::kTransitionInStarted, *change);
+    publishPhase<TransitionInStarted>(*change);
 }
 
 void SceneManager::finish(const std::shared_ptr<Change>& change) {
     if (change->options.transition.effect) {
-        publishPhase(LifecycleEvent::kTransitionInFinished, *change);
+        publishPhase<TransitionInFinished>(*change);
 
         if (pending != change) {
             return;
@@ -893,7 +914,7 @@ void SceneManager::finish(const std::shared_ptr<Change>& change) {
     if (const std::shared_ptr<Scene> top = getTopShared(); top && top->state == Scene::State::Entering) {
         top->state = Scene::State::Active;
         top->enterTransitionFinished(engine);
-        publish(LifecycleEvent::kSceneEnterTransitionFinished, *top);
+        publish<SceneEnterTransitionFinished>(*top);
     }
 
     if (change->options.completion) {
@@ -937,7 +958,7 @@ void SceneManager::enterScene(const std::shared_ptr<Scene>& scene) {
     scene->enter(engine, load->getParams());
 
     if (scene->state == Scene::State::Entering) {
-        publish(LifecycleEvent::kSceneEntered, *scene);
+        publish<SceneEntered>(*scene);
     }
 }
 
@@ -946,7 +967,7 @@ void SceneManager::exitScene(const std::shared_ptr<Scene>& scene) {
     const Engine::PhaseScope scope(engine, Engine::Phase::Lifecycle);
     scene->exit(engine);
     scene->state = Scene::State::Exited;
-    publish(LifecycleEvent::kSceneExited, *scene);
+    publish<SceneExited>(*scene);
 }
 
 // A scene that unloads stops its load when it still runs, and everything it owns ends even when its hook fails.
@@ -971,7 +992,7 @@ void SceneManager::unloadScene(const std::shared_ptr<Scene>& scene) {
         std::rethrow_exception(failure);
     }
 
-    publish(LifecycleEvent::kSceneUnloaded, *scene);
+    publish<SceneUnloaded>(*scene);
 }
 
 // A scene that leaves unloads even when its exit fails, so what it owns always ends, and the first failure is raised again.
@@ -1002,7 +1023,7 @@ void SceneManager::coverScene(const std::shared_ptr<Scene>& scene) {
     scene->pause(engine);
 
     if (scene->state == Scene::State::Covered) {
-        publish(LifecycleEvent::kScenePaused, *scene);
+        publish<ScenePaused>(*scene);
     }
 }
 
@@ -1012,7 +1033,7 @@ void SceneManager::uncoverScene(const std::shared_ptr<Scene>& scene) {
     scene->resume(engine);
 
     if (scene->state == Scene::State::Entering) {
-        publish(LifecycleEvent::kSceneResumed, *scene);
+        publish<SceneResumed>(*scene);
     }
 }
 

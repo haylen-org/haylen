@@ -12,6 +12,8 @@
 
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/plugins/Plugin.hpp"
 #include "haylen/text/Direction.hpp"
@@ -46,6 +48,22 @@ namespace haylen::plugins {
 // Runs the app UI: Dear ImGui over the app, the themes, the component kinds and the GUIs the app mounts.
 class UiPlugin final : public Plugin {
   public:
+    // A GUI that mounted or unmounted, which the plugin registers when it starts.
+    struct GuiMounted {
+        std::shared_ptr<ui::Gui> gui;
+
+        static void describe(core::TypeBuilder<GuiMounted>& type) {
+            type.name("GuiMounted").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct GuiUnmounted {
+        std::shared_ptr<ui::Gui> gui;
+
+        static void describe(core::TypeBuilder<GuiUnmounted>& type) {
+            type.name("GuiUnmounted").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
     UiPlugin();
     ~UiPlugin() override;
 

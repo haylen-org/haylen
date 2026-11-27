@@ -9,7 +9,6 @@
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
@@ -26,9 +25,9 @@ class AppCoverTest : public ::testing::Test {
   protected:
     // Records every app state event of the engine by name.
     static void recordStates(haylen::core::Engine& engine, std::vector<std::string>& log) {
-        for (const std::string_view name : {haylen::core::LifecycleEvent::kAppActive, haylen::core::LifecycleEvent::kAppInactive, haylen::core::LifecycleEvent::kAppBackground}) {
-            engine.getEvents().on(name, [&log, name](haylen::core::EventBus::Event&) { log.emplace_back(name); });
-        }
+        engine.getEvents().on<haylen::core::Engine::AppActive>([&log](const haylen::core::Engine::AppActive&, haylen::core::EventBus::Event&) { log.emplace_back("appActive"); });
+        engine.getEvents().on<haylen::core::Engine::AppInactive>([&log](const haylen::core::Engine::AppInactive&, haylen::core::EventBus::Event&) { log.emplace_back("appInactive"); });
+        engine.getEvents().on<haylen::core::Engine::AppBackground>([&log](const haylen::core::Engine::AppBackground&, haylen::core::EventBus::Event&) { log.emplace_back("appBackground"); });
     }
 };
 

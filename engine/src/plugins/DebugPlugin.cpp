@@ -15,7 +15,6 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/SceneView.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -36,6 +35,10 @@ DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession) : ses
 DebugPlugin::~DebugPlugin() = default;
 
 void DebugPlugin::start(core::Engine& engine) {
+    core::TypeRegistry& types = engine.getTypes();
+    types.add<BreadcrumbAdded>();
+    types.add<ObjectCreated>();
+    types.add<ObjectDestroyed>();
     owner = &engine;
     consoleEnabled = development || engine.getConfig().debug.console;
     addBuiltInCommands(engine);
@@ -216,9 +219,9 @@ void DebugPlugin::record(core::Log::Level level, std::string_view line) {
 
 void DebugPlugin::addBreadcrumb(std::string message, core::Json data) {
     const double time = std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
-    owner->getEvents().post(std::string(core::LifecycleEvent::kBreadcrumbAdded), {{"message", message}, {"data", data}, {"time", time}});
     breadcrumbs.push({.time = time, .message = std::move(message), .data = std::move(data)});
     breadcrumbsChanged = true;
+    owner->getEvents().emit(BreadcrumbAdded{.breadcrumb = &breadcrumbs.back()});
 }
 
 // A report that a crash left reads once, so the next start without a crash finds none.
@@ -293,7 +296,12 @@ void DebugPlugin::setObjectEvents(bool value) {
     core::EventBus* events = &owner->getEvents();
     // clang-format off
     debug::ObjectCounter::setObserver([events](std::string_view type, bool created, std::size_t count) {
-        events->post(std::string(created ? core::LifecycleEvent::kObjectCreated : core::LifecycleEvent::kObjectDestroyed), {{"type", std::string(type)}, {"count", count}});
+        if (created) {
+            events->post(ObjectCreated{.type = std::string(type), .count = count});
+            return;
+        }
+
+        events->post(ObjectDestroyed{.type = std::string(type), .count = count});
     });
     // clang-format on
 }

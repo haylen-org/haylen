@@ -702,7 +702,7 @@ An error that nobody catches stops the app and shows the error screen, as the [L
 
 Stops the app with an error of your own. The engine logs the report of the error at the error level, stops the updates of the app and the drawing of its scenes, and shows the error screen. The screen shows the string `message` with the stack of the code that called `reportError`. It stays until the app restarts or, in a [recoverable](#haylensetrecoverablerecoverable) app, until the player goes back to the app.
 
-The engine keeps only the first error while the screen shows, so later calls do nothing. Every error, reported or not, publishes the event `appError` of [`haylen.events`](events.md#engine-events) at the end of its frame.
+The engine keeps only the first error while the screen shows, so later calls do nothing. Every error, reported or not, publishes the event `appErrorRaised` of [`haylen.events`](events.md#engine-events) at the end of its frame.
 
 ```lua
 local haylen = require('haylen')
@@ -751,7 +751,7 @@ Goes back to the app from the error screen at the start of the next frame, the w
 local events = require('haylen.events')
 local haylen = require('haylen')
 
-events.on('appError', function(error)
+events.on('appErrorRaised', function(error)
     print('Failed: ' .. error.message)
     haylen.recover()
 end)

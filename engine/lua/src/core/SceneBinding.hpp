@@ -31,9 +31,7 @@ class SceneBinding final {
     [[nodiscard]] static haylen::core::SceneManager::Completion pushCompletion(lua_State* L, int options);
 
     static void pushScene(lua_State* L, const haylen::core::Scene& scene);
-    static void pushSceneEvent(lua_State* L, const haylen::core::Scene& scene);
-    static void pushTransfer(lua_State* L, const haylen::core::SceneManager::Transfer& transfer);
-    static void pushLoadFailure(lua_State* L, const haylen::core::SceneManager::LoadFailure& failure);
+    static void pushLoadFailure(lua_State* L, const haylen::core::SceneManager::SceneLoadFailed& failure);
 
     static int push(lua_State* L);
     static int replace(lua_State* L);

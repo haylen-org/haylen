@@ -17,6 +17,9 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -88,6 +91,42 @@ class Manager final {
         std::function<bool(std::string_view)> isLocal;
         std::function<void(std::vector<std::string>, GroupProgress, std::function<void(std::string)>)> acquire;
     };
+
+    // The events of the assets, which carry the asset type and the path of the asset. Assets load and go on any thread, so these events reach their listeners at the end of the frame.
+    struct AssetLoaded {
+        std::string type;
+        std::string path;
+
+        static void describe(core::TypeBuilder<AssetLoaded>& builder) {
+            builder.name("AssetLoaded").category(core::TypeDescriptor::Category::Event).field<&AssetLoaded::type>("type").field<&AssetLoaded::path>("path");
+        }
+    };
+    struct AssetUnloaded {
+        std::string type;
+        std::string path;
+
+        static void describe(core::TypeBuilder<AssetUnloaded>& builder) {
+            builder.name("AssetUnloaded").category(core::TypeDescriptor::Category::Event).field<&AssetUnloaded::type>("type").field<&AssetUnloaded::path>("path");
+        }
+    };
+    struct AssetReloaded {
+        std::string type;
+        std::string path;
+
+        static void describe(core::TypeBuilder<AssetReloaded>& builder) {
+            builder.name("AssetReloaded").category(core::TypeDescriptor::Category::Event).field<&AssetReloaded::type>("type").field<&AssetReloaded::path>("path");
+        }
+    };
+    struct AssetChanged {
+        std::string type;
+        std::string path;
+
+        static void describe(core::TypeBuilder<AssetChanged>& builder) {
+            builder.name("AssetChanged").category(core::TypeDescriptor::Category::Event).field<&AssetChanged::type>("type").field<&AssetChanged::path>("path");
+        }
+    };
+
+    static void registerEvents(core::TypeRegistry& types);
 
     Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphics::Device& graphicsDevice, core::EventBus& eventBus);
     ~Manager();

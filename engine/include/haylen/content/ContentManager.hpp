@@ -21,6 +21,9 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -90,6 +93,43 @@ class ContentManager final {
 
     using ProgressCallback = std::function<void(const Progress&)>;
     using Completion = std::function<void(std::optional<Error>)>;
+
+    // The events of the updates of the content, whose texts are valid while the event is delivered.
+    struct ContentUpdateAvailable {
+        std::uint64_t generation = 0;
+        std::uint64_t downloadBytes = 0;
+
+        static void describe(core::TypeBuilder<ContentUpdateAvailable>& type) {
+            type.name("ContentUpdateAvailable").category(core::TypeDescriptor::Category::Event).field<&ContentUpdateAvailable::generation>("generation").field<&ContentUpdateAvailable::downloadBytes>("downloadBytes");
+        }
+    };
+    struct ContentUpdateReady {
+        std::uint64_t generation = 0;
+
+        static void describe(core::TypeBuilder<ContentUpdateReady>& type) {
+            type.name("ContentUpdateReady").category(core::TypeDescriptor::Category::Event).field<&ContentUpdateReady::generation>("generation");
+        }
+    };
+    struct ContentUpdateFailed {
+        Error::Code code = Error::Code::UnsupportedFormat;
+        std::string_view message;
+
+        static void describe(core::TypeBuilder<ContentUpdateFailed>& type) {
+            type.name("ContentUpdateFailed").category(core::TypeDescriptor::Category::Event).field<&ContentUpdateFailed::code>("code").field<&ContentUpdateFailed::message>("message");
+        }
+    };
+
+    // The content that the app played last could not play again, so the package fell back to earlier content, which the app hears once it started.
+    struct ContentRecovered {
+        std::string_view manifest;
+        std::string_view reason;
+
+        static void describe(core::TypeBuilder<ContentRecovered>& type) {
+            type.name("ContentRecovered").category(core::TypeDescriptor::Category::Event).field<&ContentRecovered::manifest>("manifest").field<&ContentRecovered::reason>("reason");
+        }
+    };
+
+    static void registerEvents(core::TypeRegistry& types);
 
     ContentManager(core::Engine& owner, std::shared_ptr<io::Package> appPackage, const core::AppConfig& config);
     ~ContentManager();

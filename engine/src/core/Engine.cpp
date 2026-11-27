@@ -17,7 +17,6 @@
 #include "core/EngineState.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/core/JsonNumber.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/debug/ProfileScope.hpp"
@@ -53,6 +52,7 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
 
     state = std::make_unique<EngineState>(host, std::move(package), std::move(config), std::move(application));
     EngineState& current = *state;
+    registerEvents(current.types);
 
     // The job system comes first because asset loading, the services and the runtimes of scripts all run on its scheduler. A job runs once, so the app restarts after its failure instead of resuming without what the job would have done.
     // clang-format off
@@ -202,7 +202,7 @@ void Engine::activatePlugin(plugins::Plugin& plugin) {
 
     plugin.start(*this);
     state->startedPlugins.push_back(&plugin);
-    state->events.emit(LifecycleEvent::kPluginStarted, {{"name", std::string(plugin.getName())}});
+    state->events.emit(PluginStarted{.name = plugin.getName()});
 }
 
 void Engine::start() {
@@ -224,7 +224,7 @@ void Engine::start() {
         for (plugins::Plugin* plugin : current.plugins.getAll()) {
             plugin->start(*this);
             current.startedPlugins.push_back(plugin);
-            current.events.emit(LifecycleEvent::kPluginStarted, {{"name", std::string(plugin->getName())}});
+            current.events.emit(PluginStarted{.name = plugin->getName()});
         }
 
         if (isStartHeld()) {
@@ -244,7 +244,7 @@ void Engine::startApplication() {
     current.applicationPending = false;
     current.starting = true;
     current.application->start(*this);
-    current.events.emit(LifecycleEvent::kAppStarted);
+    current.events.emit(AppStarted{});
     current.starting = false;
 }
 
@@ -314,7 +314,7 @@ void Engine::stop() {
     };
     // clang-format on
 
-    attempt([&current] { current.events.emit(LifecycleEvent::kAppStopping); });
+    attempt([&current] { current.events.emit(AppStopping{}); });
     attempt([&current] { current.scenes->clear(); });
     attempt([this, &current] { current.application->stop(*this); });
 
@@ -326,7 +326,7 @@ void Engine::stop() {
     const std::vector<plugins::Plugin*> started = std::exchange(current.startedPlugins, {});
     for (auto plugin = started.rbegin(); plugin != started.rend(); ++plugin) {
         attempt([this, plugin] { (*plugin)->stop(*this); });
-        attempt([&current, plugin] { current.events.emit(LifecycleEvent::kPluginStopped, {{"name", std::string((*plugin)->getName())}}); });
+        attempt([&current, plugin] { current.events.emit(PluginStopped{.name = (*plugin)->getName()}); });
     }
 }
 
@@ -553,24 +553,24 @@ void Engine::publishDeviceChanges() {
     const bool fullscreen = current.host.isFullscreen();
     if (fullscreen != current.fullscreen) {
         current.fullscreen = fullscreen;
-        current.events.emit(LifecycleEvent::kWindowFullscreenChanged, {{"fullscreen", fullscreen}});
+        current.events.emit(WindowFullscreenChanged{.fullscreen = fullscreen});
     }
 
     const platform::Orientation orientation = current.host.getOrientation();
     if (orientation != current.orientation) {
         current.orientation = orientation;
-        current.events.emit(LifecycleEvent::kWindowOrientationChanged, {{"orientation", platform::Window::orientationName(orientation)}});
+        current.events.emit(WindowOrientationChanged{.orientation = orientation});
     }
 
     const math::Rect safe = current.viewport.getSafeRect();
     if (safe != current.safeRect) {
         current.safeRect = safe;
-        current.events.emit(LifecycleEvent::kWindowSafeAreaChanged, {{"x", JsonNumber::fromFloat(safe.x)}, {"y", JsonNumber::fromFloat(safe.y)}, {"width", JsonNumber::fromFloat(safe.width)}, {"height", JsonNumber::fromFloat(safe.height)}});
+        current.events.emit(WindowSafeAreaChanged{.x = safe.x, .y = safe.y, .width = safe.width, .height = safe.height});
     }
 
     if (std::optional<platform::Fold> fold = getFold(); fold != current.fold) {
         current.fold = fold;
-        current.events.emit(LifecycleEvent::kWindowFoldChanged, describeFold(fold));
+        current.events.emit(WindowFoldChanged{.fold = fold});
     }
 
     if (current.safeAreaSimulation) {
@@ -581,12 +581,7 @@ void Engine::publishDeviceChanges() {
 
     if (current.readCutouts != current.cutouts) {
         std::swap(current.readCutouts, current.cutouts);
-        Json cutouts = Json::array();
-        for (const math::Rect& cutout : current.cutouts) {
-            cutouts.push_back(toDesignJson(cutout));
-        }
-
-        current.events.emit(LifecycleEvent::kWindowCutoutsChanged, {{"cutouts", std::move(cutouts)}});
+        current.events.emit(WindowCutoutsChanged{.cutouts = current.cutouts});
     }
 
     // Gamepads count from one in the event, as haylen.input counts them.
@@ -597,9 +592,16 @@ void Engine::publishDeviceChanges() {
             continue;
         }
 
-        const std::string name = gamepad.connected ? gamepad.name : *known;
-        known = gamepad.connected ? std::optional<std::string>(gamepad.name) : std::nullopt;
-        current.events.emit(gamepad.connected ? LifecycleEvent::kGamepadConnected : LifecycleEvent::kGamepadDisconnected, {{"gamepad", index + 1}, {"name", name}});
+        const int number = static_cast<int>(index) + 1;
+        if (gamepad.connected) {
+            known = gamepad.name;
+            current.events.emit(GamepadConnected{.gamepad = number, .name = gamepad.name});
+            continue;
+        }
+
+        const std::string name = std::move(*known);
+        known.reset();
+        current.events.emit(GamepadDisconnected{.gamepad = number, .name = name});
     }
 }
 
@@ -794,7 +796,7 @@ void Engine::dispatchEvent(const platform::Event& event) {
             if (hasWindowArea()) {
                 resized.emit();
                 const math::Vec2 size = current.host.getFramebufferSize();
-                current.events.emit(LifecycleEvent::kWindowResized, {{"width", JsonNumber::fromFloat(size.x)}, {"height", JsonNumber::fromFloat(size.y)}});
+                current.events.emit(WindowResized{.width = size.x, .height = size.y});
             }
 
             current.displays->refreshWindowDisplay();
@@ -804,12 +806,12 @@ void Engine::dispatchEvent(const platform::Event& event) {
             // The releases of what is held go to the window that takes the focus, so nothing stays pressed, also in an app that something else made inactive before.
             current.focused = false;
             releaseHeldInput();
-            current.events.emit(LifecycleEvent::kWindowFocusLost);
+            current.events.emit(WindowFocusLost{});
             refreshForegroundState();
             break;
         case platform::Event::Type::FocusGained:
             current.focused = true;
-            current.events.emit(LifecycleEvent::kWindowFocusGained);
+            current.events.emit(WindowFocusGained{});
             refreshForegroundState();
             break;
         case platform::Event::Type::Suspended:
@@ -838,7 +840,7 @@ void Engine::dispatchEvent(const platform::Event& event) {
             const math::Vec2 position = current.host.getFrame().getPosition();
             if (position != current.windowPosition) {
                 current.windowPosition = position;
-                current.events.emit(LifecycleEvent::kWindowMoved, {{"x", JsonNumber::fromFloat(position.x)}, {"y", JsonNumber::fromFloat(position.y)}});
+                current.events.emit(WindowMoved{.x = position.x, .y = position.y});
             }
 
             current.displays->refreshWindowDisplay();
@@ -853,20 +855,24 @@ void Engine::dispatchEvent(const platform::Event& event) {
             const NetworkState reported = event.online ? NetworkState::Online : NetworkState::Offline;
             if (reported != current.network) {
                 current.network = reported;
-                current.events.emit(event.online ? LifecycleEvent::kNetworkOnline : LifecycleEvent::kNetworkOffline);
+                if (event.online) {
+                    current.events.emit(NetworkOnline{});
+                } else {
+                    current.events.emit(NetworkOffline{});
+                }
             }
 
             break;
         }
         case platform::Event::Type::QuitRequested:
             quitRequested.emit();
-            current.events.emit(LifecycleEvent::kAppQuitRequested);
+            current.events.emit(AppQuitRequested{});
             break;
         case platform::Event::Type::LowMemory:
             // The GPU device gives back what it holds for later once the assets and the listeners of the app released what they could.
             current.assets->releaseUnused();
             lowMemory.emit(event.memoryLevel);
-            current.events.emit(LifecycleEvent::kAppLowMemory, {{"level", platform::Event::memoryLevelName(event.memoryLevel)}});
+            current.events.emit(AppLowMemory{.level = event.memoryLevel});
             current.graphics->trim();
             break;
         default:
@@ -900,12 +906,12 @@ void Engine::publishKeyboard(const math::Rect& value) {
 
     current.keyboardFrame = frame;
     if (frame.isEmpty()) {
-        current.events.emit(LifecycleEvent::kKeyboardHidden);
+        current.events.emit(KeyboardHidden{});
         return;
     }
 
     const math::Rect area = math::Rect::fromMinMax(current.viewport.toDesign(frame.getMin()), current.viewport.toDesign(frame.getMax()));
-    current.events.emit(LifecycleEvent::kKeyboardShown, {{"x", JsonNumber::fromFloat(area.x)}, {"y", JsonNumber::fromFloat(area.y)}, {"width", JsonNumber::fromFloat(area.width)}, {"height", JsonNumber::fromFloat(area.height)}});
+    current.events.emit(KeyboardShown{.x = area.x, .y = area.y, .width = area.width, .height = area.height});
 }
 
 void Engine::setAppState(AppState value) {
@@ -944,15 +950,15 @@ void Engine::setAppState(AppState value) {
 
     switch (value) {
     case AppState::Active:
-        current.events.emit(LifecycleEvent::kAppActive);
+        current.events.emit(AppActive{});
         break;
     case AppState::Inactive:
-        current.events.emit(LifecycleEvent::kAppInactive);
+        current.events.emit(AppInactive{});
         break;
     case AppState::Background:
         // The platform may end an app in the background without warning, so what the app just saved becomes durable now, also when a listener of the event failed. A storage that the platform keeps from the app holds nothing to save.
         try {
-            current.events.emit(LifecycleEvent::kAppBackground);
+            current.events.emit(AppBackground{});
         } catch (...) {
             flushUserData();
             throw;
@@ -1021,8 +1027,8 @@ void Engine::publishLinks() {
         return;
     }
 
-    for (std::string& url : platform::LinkRelay::take()) {
-        current.events.emit(LifecycleEvent::kLinkOpened, {{"url", std::move(url)}});
+    for (const std::string& url : platform::LinkRelay::take()) {
+        current.events.emit(LinkOpened{.url = url});
     }
 }
 
@@ -1064,7 +1070,12 @@ void Engine::setPaused(bool value) {
     current.clock.setPaused(value);
     current.scenes->notifyPauseChange(value);
     pausedChanged.emit(value);
-    current.events.emit(value ? LifecycleEvent::kPaused : LifecycleEvent::kUnpaused);
+    if (value) {
+        current.events.emit(Paused{});
+        return;
+    }
+
+    current.events.emit(Unpaused{});
 }
 
 bool Engine::isPaused() const noexcept {
@@ -1219,33 +1230,6 @@ void Engine::setFoldSimulation(std::optional<platform::FoldSimulation> value) {
 
 const std::optional<platform::FoldSimulation>& Engine::getFoldSimulation() const noexcept {
     return state->foldSimulation;
-}
-
-// The fold reaches the app in design units, like the safe area, with the posture and the segments of the window on each side of it.
-Json Engine::describeFold(const std::optional<platform::Fold>& fold) const {
-    const math::Vec2 size = state->host.getFramebufferSize();
-    const std::vector<math::Rect> segments = fold ? fold->getSegments(size) : std::vector<math::Rect>{{0.0F, 0.0F, size.x, size.y}};
-    Json description{{"posture", platform::Fold::postureName(fold ? fold->getPosture() : platform::Fold::Posture::Flat)}, {"segments", Json::array()}};
-    for (const math::Rect& segment : segments) {
-        description["segments"].push_back(toDesignJson(segment));
-    }
-
-    if (fold) {
-        Json area = toDesignJson(fold->bounds);
-        area["axis"] = platform::Fold::axisName(fold->axis);
-        area["state"] = platform::Fold::stateName(fold->state);
-        area["separating"] = fold->separating;
-        area["occluding"] = fold->occluding;
-        description["fold"] = std::move(area);
-    }
-
-    return description;
-}
-
-Json Engine::toDesignJson(const math::Rect& pixels) const {
-    const graphics::Viewport& viewport = state->viewport;
-    const math::Rect area = math::Rect::fromMinMax(viewport.toDesign(pixels.getMin()), viewport.toDesign(pixels.getMax()));
-    return {{"x", JsonNumber::fromFloat(area.x)}, {"y", JsonNumber::fromFloat(area.y)}, {"width", JsonNumber::fromFloat(area.width)}, {"height", JsonNumber::fromFloat(area.height)}};
 }
 
 // The screen edges that native views reserve widen the safe area of the device, or the simulated one, edge by edge.
@@ -1410,7 +1394,7 @@ void Engine::showError(const core::AppError& error, bool resumable) {
     current.host.reportError(report);
     platform::NativeApi::reportError(report);
     errorRaised.emit(current.errorScreen->getError());
-    current.events.post(std::string(LifecycleEvent::kAppError), report);
+    current.events.post(AppErrorRaised{.error = current.errorScreen->getError(), .phase = current.errorPhase});
 }
 
 void Engine::reportError(const std::string& message) {
@@ -1461,9 +1445,9 @@ void Engine::recover() noexcept {
 void Engine::leaveErrorScreen() {
     EngineState& current = *state;
     current.recovering = false;
-    const Json error = getErrorRecord();
+    const AppRecovered recovered{.error = current.errorScreen->getError(), .phase = current.errorPhase};
     current.errorScreen.reset();
-    current.events.emit(LifecycleEvent::kAppRecovered, error);
+    current.events.emit(recovered);
 }
 
 void Engine::requestRestart() noexcept {
@@ -1681,6 +1665,46 @@ const Engine::EventLoopPoll& Engine::getEventLoopPoll() const noexcept {
 std::chrono::nanoseconds Engine::getPollBudget(double frameSeconds) noexcept {
     const std::chrono::duration<double> share(frameSeconds * kPollBudgetShare);
     return std::clamp(std::chrono::duration_cast<std::chrono::nanoseconds>(share), kMinimumPollBudget, kMaximumPollBudget);
+}
+
+// The events of the engine and of the services it owns register before any service or plugin publishes one.
+void Engine::registerEvents(TypeRegistry& types) {
+    types.add<AppStarted>();
+    types.add<AppActive>();
+    types.add<AppInactive>();
+    types.add<AppBackground>();
+    types.add<AppLowMemory>();
+    types.add<AppQuitRequested>();
+    types.add<AppStopping>();
+    types.add<AppErrorRaised>();
+    types.add<AppRecovered>();
+    types.add<LinkOpened>();
+    types.add<Paused>();
+    types.add<Unpaused>();
+    types.add<PluginStarted>();
+    types.add<PluginStopped>();
+    types.add<WindowResized>();
+    types.add<WindowFocusGained>();
+    types.add<WindowFocusLost>();
+    types.add<WindowFullscreenChanged>();
+    types.add<WindowOrientationChanged>();
+    types.add<WindowSafeAreaChanged>();
+    types.add<WindowFoldChanged>();
+    types.add<WindowCutoutsChanged>();
+    types.add<WindowMoved>();
+    types.add<KeyboardShown>();
+    types.add<KeyboardHidden>();
+    types.add<GamepadConnected>();
+    types.add<GamepadDisconnected>();
+    types.add<NetworkOnline>();
+    types.add<NetworkOffline>();
+    SceneManager::registerEvents(types);
+    platform::Displays::registerEvents(types);
+    platform::Outputs::registerEvents(types);
+    platform::System::registerEvents(types);
+    platform::Accessibility::registerEvents(types);
+    assets::Manager::registerEvents(types);
+    content::ContentManager::registerEvents(types);
 }
 
 } // namespace haylen::core

@@ -18,12 +18,13 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LoadingView.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/DrawingScene.hpp"
@@ -41,31 +42,53 @@ class SceneManagerTest : public ::testing::Test {
     class EventRecorder final {
       public:
         EventRecorder(Engine& engine, std::vector<std::string>& entries) : log(entries) {
-            for (const std::string_view name : {LifecycleEvent::kSceneLoading, LifecycleEvent::kSceneLoaded, LifecycleEvent::kSceneEntered, LifecycleEvent::kSceneExited, LifecycleEvent::kSceneUnloaded, LifecycleEvent::kScenePaused, LifecycleEvent::kSceneResumed, LifecycleEvent::kSceneExitTransitionStarted, LifecycleEvent::kSceneEnterTransitionFinished}) {
-                connections.add(engine.getEvents().on(name, [this, name](EventBus::Event& event) { log.push_back(std::string(name) + " " + describe(event.get<Scene>())); }));
+            const TypeRegistry& types = engine.getTypes();
+            for (const std::string_view name : {"sceneLoading", "sceneLoaded", "sceneEntered", "sceneExited", "sceneUnloaded", "scenePaused", "sceneResumed", "sceneExitTransitionStarted", "sceneEnterTransitionFinished"}) {
+                const TypeDescriptor* type = types.findEvent(name);
+                if (type == nullptr) {
+                    throw std::logic_error("The engine has no such scene event.");
+                }
+
+                // clang-format off
+                connections.add(engine.getEvents().on(*type, [this, name](EventBus::Event& event) {
+                    log.push_back(std::string(name) + " " + describe(readScene(event, "scene")));
+                }));
+                // clang-format on
             }
 
-            for (const std::string_view name : {LifecycleEvent::kTransitionOutStarted, LifecycleEvent::kTransitionOutFinished, LifecycleEvent::kTransitionInStarted, LifecycleEvent::kTransitionInFinished}) {
+            for (const std::string_view name : {"transitionOutStarted", "transitionOutFinished", "transitionInStarted", "transitionInFinished"}) {
+                const TypeDescriptor* type = types.findEvent(name);
+                if (type == nullptr) {
+                    throw std::logic_error("The engine has no such transition event.");
+                }
+
                 // clang-format off
-                connections.add(engine.getEvents().on(name, [this, name](EventBus::Event& event) {
-                    const auto* transfer = event.get<SceneManager::Transfer>();
-                    ASSERT_NE(transfer, nullptr);
-                    log.push_back(std::string(name) + " " + describe(transfer->from) + ">" + describe(transfer->to));
+                connections.add(engine.getEvents().on(*type, [this, name](EventBus::Event& event) {
+                    log.push_back(std::string(name) + " " + describe(readScene(event, "from")) + ">" + describe(readScene(event, "to")));
                 }));
                 // clang-format on
             }
 
             // clang-format off
-            connections.add(engine.getEvents().on(LifecycleEvent::kSceneLoadFailed, [this](EventBus::Event& event) {
-                const auto* failure = event.get<SceneManager::LoadFailure>();
-                ASSERT_NE(failure, nullptr);
-                ASSERT_NE(failure->error, nullptr);
-                log.push_back("sceneLoadFailed " + describe(failure->scene) + " " + failure->error->what());
+            connections.add(engine.getEvents().on<SceneManager::SceneLoadFailed>([this](const SceneManager::SceneLoadFailed& failure, EventBus::Event&) {
+                ASSERT_NE(failure.error, nullptr);
+                log.push_back("sceneLoadFailed " + describe(failure.scene) + " " + failure.error->what());
             }));
             // clang-format on
         }
 
       private:
+        // Reads a scene field of the event through its registered property, as every tool that does not know the event type reads it.
+        [[nodiscard]] static const Scene* readScene(const EventBus::Event& event, std::string_view field) {
+            const TypeDescriptor& type = event.getType();
+            const TypeDescriptor::Property* property = type.findProperty(field);
+            if (property == nullptr) {
+                throw std::logic_error("The scene event has no such field.");
+            }
+
+            return type.read(event.getValue(), *property).to<const Scene*>();
+        }
+
         [[nodiscard]] static std::string describe(const Scene* scene) {
             const auto* recorded = dynamic_cast<const test::RecordingScene*>(scene);
             return recorded != nullptr ? recorded->getName() : "none";
@@ -942,7 +965,7 @@ TEST_F(SceneManagerTest, UnloadsAFailedPreloadOnceWhenAListenerCancelsIt) {
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
     broken->loading = test::RecordingScene::Load::Deferred;
     scenes.preload(broken);
-    const Connection listener = fixture.engine().getEvents().on(LifecycleEvent::kSceneLoadFailed, [&](EventBus::Event&) { scenes.cancelPreload(*broken); });
+    const Connection listener = fixture.engine().getEvents().on<SceneManager::SceneLoadFailed>([&](const SceneManager::SceneLoadFailed&, EventBus::Event&) { scenes.cancelPreload(*broken); });
 
     broken->failLoad(core::AppError("broken cannot load"));
     fixture.frames(1);
@@ -1061,9 +1084,9 @@ TEST_F(SceneManagerTest, ClearingDropsPendingChangesAndEndsConnections) {
     int calls = 0;
     const Connection listened = scene->listen(signal, [&] { ++calls; });
     std::vector<std::string> events;
-    for (const std::string_view name : {LifecycleEvent::kSceneExited, LifecycleEvent::kSceneUnloaded, LifecycleEvent::kSceneEntered}) {
-        engine.getEvents().on(name, [&events, name](EventBus::Event& event) { events.push_back(std::string(name) + (event.get<Scene>() != nullptr ? " scene" : "")); });
-    }
+    engine.getEvents().on<SceneManager::SceneExited>([&events](const SceneManager::SceneExited& exited, EventBus::Event&) { events.push_back(std::string("sceneExited") + (exited.scene != nullptr ? " scene" : "")); });
+    engine.getEvents().on<SceneManager::SceneUnloaded>([&events](const SceneManager::SceneUnloaded& unloaded, EventBus::Event&) { events.push_back(std::string("sceneUnloaded") + (unloaded.scene != nullptr ? " scene" : "")); });
+    engine.getEvents().on<SceneManager::SceneEntered>([&events](const SceneManager::SceneEntered& entered, EventBus::Event&) { events.push_back(std::string("sceneEntered") + (entered.scene != nullptr ? " scene" : "")); });
 
     std::vector<SceneManager::Outcome> outcomes;
     auto spare = std::make_shared<test::RecordingScene>("spare", log);
@@ -1301,20 +1324,20 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
     };
     // clang-format off
     const std::vector<Case> cases{
-        {.trigger = LifecycleEvent::kSceneLoading},
+        {.trigger = "sceneLoading"},
         {.trigger = "menu:exitTransitionStarted"},
-        {.trigger = LifecycleEvent::kSceneExitTransitionStarted},
-        {.trigger = LifecycleEvent::kTransitionOutFinished},
+        {.trigger = "sceneExitTransitionStarted"},
+        {.trigger = "transitionOutFinished"},
         {.trigger = "menu:exit"},
         {.trigger = "menu:exit", .keepCurrent = true},
-        {.trigger = LifecycleEvent::kSceneLoaded},
+        {.trigger = "sceneLoaded"},
         {.trigger = "game:enter"},
-        {.trigger = LifecycleEvent::kTransitionInFinished},
-        {.trigger = LifecycleEvent::kSceneLoadFailed, .failing = true},
+        {.trigger = "transitionInFinished"},
+        {.trigger = "sceneLoadFailed", .failing = true},
         {.trigger = "menu:resume", .push = true, .failing = true},
         {.trigger = "onError", .push = true, .failing = true},
         {.trigger = "menu:exitTransitionStarted", .covering = false},
-        {.trigger = LifecycleEvent::kSceneExitTransitionStarted, .covering = false},
+        {.trigger = "sceneExitTransitionStarted", .covering = false},
     };
     // clang-format on
 
@@ -1342,7 +1365,11 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
 
         menu->onHook = clearOn;
         game->onHook = clearOn;
-        const ScopedConnection listener(fixture.engine().getEvents().on(entry.trigger, [&clearOn, &entry](EventBus::Event&) { clearOn(entry.trigger); }));
+        ScopedConnection listener;
+        if (const TypeDescriptor* type = fixture.engine().getTypes().findEvent(entry.trigger)) {
+            listener = ScopedConnection(fixture.engine().getEvents().on(*type, [&clearOn, &entry](EventBus::Event&) { clearOn(entry.trigger); }));
+        }
+
         const SceneManager::Options options{.transition = entry.covering ? SceneManager::Transition::fade(0.5F) : SceneManager::Transition{}, .unloadBeforeLoad = !entry.keepCurrent, .completion = [&outcomes](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .onError = [&clearOn](const core::AppError&) { clearOn("onError"); }};
         if (entry.push) {
             scenes.push(game, options);

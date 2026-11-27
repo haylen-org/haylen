@@ -71,7 +71,7 @@ class UiBinding final {
     static void listenToEvents(lua_State* L, haylen::ui::Gui& gui, std::string_view id, int events);
     static void pushEventTable(lua_State* L, const haylen::ui::Gui& gui, const haylen::ui::Event& event);
     static void callListener(lua_State* L, const lua::Owners::Function& listener, haylen::ui::Gui& gui, const haylen::ui::Event& event);
-    static void pushGuiEvent(lua_State* L, const std::shared_ptr<haylen::ui::Gui>& gui);
+    template <typename Mount> static void pushGuiEvent(lua_State* L, const Mount& event);
     [[nodiscard]] static haylen::ui::Gui& checkGui(lua_State* L);
 
     static int mount(lua_State* L);

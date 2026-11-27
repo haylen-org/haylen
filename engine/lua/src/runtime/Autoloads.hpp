@@ -5,6 +5,9 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/lua/Reference.hpp"
 
 struct lua_State;
@@ -22,6 +25,24 @@ namespace haylen::lua {
 // The autoloads of an app: Lua modules that load before the first scene and live for the whole app. Each one is the table its module returns, which `require` returns again and `haylen.autoloads.<name>` holds. It receives `start`, `event`, `fixedUpdate`, `update`, `render`, `renderUi` and `stop` when it defines them, and its `processMode` field decides whether it runs while the game is paused.
 class Autoloads final {
   public:
+    // An autoload started or stopped, valid while the event is delivered.
+    struct AutoloadStarted {
+        std::string_view name;
+
+        static void describe(haylen::core::TypeBuilder<AutoloadStarted>& type) {
+            type.name("AutoloadStarted").category(haylen::core::TypeDescriptor::Category::Event).field<&AutoloadStarted::name>("name");
+        }
+    };
+    struct AutoloadStopped {
+        std::string_view name;
+
+        static void describe(haylen::core::TypeBuilder<AutoloadStopped>& type) {
+            type.name("AutoloadStopped").category(haylen::core::TypeDescriptor::Category::Event).field<&AutoloadStopped::name>("name");
+        }
+    };
+
+    static void registerEvents(haylen::core::TypeRegistry& types);
+
     // Loads the module, keeps its table under the name and calls its `start`. A name can only be taken once, and taking it again for the same module keeps the autoload.
     void add(lua_State* L, const std::string& name, const std::string& module);
 

@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::platform {
@@ -31,9 +32,23 @@ struct Battery {
     [[nodiscard]] core::Json toJson() const;
 
     [[nodiscard]] static std::string_view stateName(State value) noexcept;
+    [[nodiscard]] static std::optional<State> stateFromName(std::string_view name) noexcept;
 
   private:
     static const std::array<std::pair<std::string_view, State>, 5> kStateNames;
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<platform::Battery::State> {
+    static std::optional<platform::Battery::State> fromName(std::string_view name) {
+        return platform::Battery::stateFromName(name);
+    }
+    static std::string_view name(platform::Battery::State value) {
+        return platform::Battery::stateName(value);
+    }
+};
+
+} // namespace haylen::core

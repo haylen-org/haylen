@@ -6,6 +6,9 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
 
@@ -25,6 +28,24 @@ class Accessibility final {
         std::uint64_t element = 0;
         AccessibilityElement::Action action = AccessibilityElement::Activate;
     };
+
+    struct AccessibilitySettingsChanged {
+        AccessibilitySettings settings;
+
+        static void describe(core::TypeBuilder<AccessibilitySettingsChanged>& type) {
+            // clang-format off
+            type.name("AccessibilitySettingsChanged")
+                .category(core::TypeDescriptor::Category::Event)
+                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::textScale>("textScale")
+                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::reducedMotion>("reducedMotion")
+                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::highContrast>("highContrast")
+                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::reducedTransparency>("reducedTransparency")
+                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::screenReader>("screenReader");
+            // clang-format on
+        }
+    };
+
+    static void registerEvents(core::TypeRegistry& types);
 
     Accessibility(Host& host, core::EventBus& events);
 

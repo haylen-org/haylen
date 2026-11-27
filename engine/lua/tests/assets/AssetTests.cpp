@@ -17,7 +17,6 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/modules/AssetsModule.hpp"
@@ -90,14 +89,14 @@ TEST_F(AssetsManagerTest, PublishesLoadedUnloadedAndReloadedEvents) {
     std::vector<std::string> log;
     // clang-format off
     const auto record = [&log](std::string kind) {
-        return [&log, kind](haylen::core::EventBus::Event& event) {
-            log.push_back(kind + " " + event.getData().at("type").get<std::string>() + " " + event.getData().at("path").get<std::string>());
+        return [&log, kind](const auto& asset, haylen::core::EventBus::Event&) {
+            log.push_back(kind + " " + asset.type + " " + asset.path);
         };
     };
     // clang-format on
-    const haylen::core::Connection loaded = events.on(haylen::core::LifecycleEvent::kAssetLoaded, record("loaded"));
-    const haylen::core::Connection unloaded = events.on(haylen::core::LifecycleEvent::kAssetUnloaded, record("unloaded"));
-    const haylen::core::Connection reloaded = events.on(haylen::core::LifecycleEvent::kAssetReloaded, record("reloaded"));
+    const haylen::core::Connection loaded = events.on<haylen::assets::Manager::AssetLoaded>(record("loaded"));
+    const haylen::core::Connection unloaded = events.on<haylen::assets::Manager::AssetUnloaded>(record("unloaded"));
+    const haylen::core::Connection reloaded = events.on<haylen::assets::Manager::AssetReloaded>(record("reloaded"));
 
     {
         const haylen::graphics::Texture red = assets.texture("./images/red.png");

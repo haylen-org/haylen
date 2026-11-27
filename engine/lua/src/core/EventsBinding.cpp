@@ -2,36 +2,95 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
+#include <cctype>
+#include <format>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/lua/Binding.hpp"
-#include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 
 namespace haylen::lua::core {
 
 std::unordered_map<std::type_index, EventsBinding::Payload>& EventsBinding::payloads = *new std::unordered_map<std::type_index, Payload>();
 
-int EventsBinding::pushPayload(lua_State* L, const haylen::core::EventBus::Event& event) {
-    if (const StackArguments* arguments = event.get<StackArguments>()) {
-        luaL_checkstack(L, arguments->count + 1, "too many values to deliver");
-        for (int index = 0; index < arguments->count; ++index) {
-            lua_pushvalue(L, arguments->first + index);
-        }
+// The ids of the events that scripts declared live in a table of the registry of the Lua state, so only those events read their values as the values of a script.
+const char EventsBinding::kScriptEvents = 0;
 
-        return arguments->count;
+const haylen::core::TypeDescriptor& EventsBinding::findEvent(lua_State* L, std::string_view name) {
+    haylen::core::TypeRegistry& types = lua::Runtime::getEngine(L).getTypes();
+    if (const haylen::core::TypeDescriptor* found = types.findEvent(name)) {
+        return *found;
     }
 
-    if (const StoredArguments* arguments = event.get<StoredArguments>()) {
+    const auto letter = [](char value) { return std::isalnum(static_cast<unsigned char>(value)) != 0; };
+    if (name.empty() || std::islower(static_cast<unsigned char>(name.front())) == 0 || !std::ranges::all_of(name, letter)) {
+        throw std::invalid_argument(std::format("The name \"{}\" is not the name of an event. Name an event in camelCase with letters and digits, such as \"scoreChanged\".", name));
+    }
+
+    std::string typeName(name);
+    typeName.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(typeName.front())));
+    if (types.find(typeName) != nullptr) {
+        throw std::invalid_argument(std::format("The name \"{}\" belongs to a type of the engine that is not an event. Give the event another name.", name));
+    }
+
+    const haylen::core::TypeDescriptor& declared = types.add(haylen::core::TypeDescriptor::Definition{.name = std::move(typeName), .category = haylen::core::TypeDescriptor::Category::Event});
+    lua_rawgetp(L, LUA_REGISTRYINDEX, &kScriptEvents);
+    lua_pushboolean(L, 1);
+    lua_rawseti(L, -2, static_cast<lua_Integer>(declared.getId()));
+    lua_pop(L, 1);
+    return declared;
+}
+
+const haylen::core::TypeDescriptor& EventsBinding::findScriptEvent(lua_State* L, std::string_view name) {
+    const haylen::core::TypeDescriptor& type = findEvent(L, name);
+    if (type.getType() != nullptr) {
+        throw std::invalid_argument(std::format("The event \"{}\" belongs to the engine or a plugin, so only they publish it. Emit an event of the app under a name of its own.", name));
+    }
+
+    return type;
+}
+
+const EventsBinding::Arguments* EventsBinding::getArguments(lua_State* L, const haylen::core::EventBus::Event& event) noexcept {
+    const haylen::core::TypeDescriptor& type = event.getType();
+    if (type.getType() != nullptr) {
+        return nullptr;
+    }
+
+    lua_rawgetp(L, LUA_REGISTRYINDEX, &kScriptEvents);
+    const bool declared = lua_rawgeti(L, -1, static_cast<lua_Integer>(type.getId())) == LUA_TBOOLEAN;
+    lua_pop(L, 2);
+    return declared ? static_cast<const Arguments*>(event.getValue()) : nullptr;
+}
+
+int EventsBinding::pushPayload(lua_State* L, const haylen::core::EventBus::Event& event) {
+    const haylen::core::TypeDescriptor& type = event.getType();
+    if (type.getType() == nullptr) {
+        const Arguments* arguments = getArguments(L, event);
+        if (arguments == nullptr) {
+            return 0;
+        }
+
         luaL_checkstack(L, arguments->count + 2, "too many values to deliver");
+        if (!arguments->table) {
+            for (int index = 0; index < arguments->count; ++index) {
+                lua_pushvalue(L, arguments->first + index);
+            }
+
+            return arguments->count;
+        }
+
         arguments->table->push(L);
         const int table = lua_gettop(L);
         for (int index = 1; index <= arguments->count; ++index) {
@@ -42,28 +101,34 @@ int EventsBinding::pushPayload(lua_State* L, const haylen::core::EventBus::Event
         return arguments->count;
     }
 
-    if (const auto payload = payloads.find(event.getType()); payload != payloads.end()) {
-        payload->second(L, event);
+    if (const auto payload = payloads.find(std::type_index(*type.getType())); payload != payloads.end()) {
+        payload->second(L, event.getValue());
         return 1;
     }
 
-    if (event.getData().is_null()) {
+    bool fields = false;
+    for (const haylen::core::TypeDescriptor* level = &type; level != nullptr && !fields; level = level->getBase()) {
+        fields = !level->getProperties().empty();
+    }
+
+    if (!fields) {
         return 0;
     }
 
-    lua::JsonConverter::push(L, event.getData());
+    lua::VariantConverter::pushFields(L, type, event.getValue());
     return 1;
 }
 
 bool EventsBinding::invoke(const lua::Owners::Function& function, lua_State* main, const haylen::core::EventBus::Event& event) {
-    const StackArguments* arguments = event.get<StackArguments>();
-    lua_State* L = arguments != nullptr ? arguments->state : main;
+    const Arguments* arguments = getArguments(main, event);
+    const bool onStack = arguments != nullptr && !arguments->table;
+    lua_State* L = onStack ? arguments->state : main;
     if (!function.push(L)) {
         return false;
     }
 
     const int count = pushPayload(L, event);
-    if (arguments != nullptr) {
+    if (onStack) {
         lua_call(L, count, 1);
     } else {
         lua::Runtime::protectedCall(L, count, 1);
@@ -77,6 +142,7 @@ bool EventsBinding::invoke(const lua::Owners::Function& function, lua_State* mai
 haylen::core::Connection EventsBinding::subscribe(lua_State* L, int name, int function, int options, int owner) {
     const std::string eventName = lua::Stack::read<std::string>(L, name);
     luaL_checktype(L, function, LUA_TFUNCTION);
+    const haylen::core::TypeDescriptor& type = findEvent(L, eventName);
     const int top = lua_gettop(L);
     haylen::core::EventBus::Options settings;
     int ownerIndex = owner;
@@ -116,7 +182,7 @@ haylen::core::Connection EventsBinding::subscribe(lua_State* L, int name, int fu
 
     // A listener that returns `true` consumes the event, so listeners after it skip it.
     // clang-format off
-    haylen::core::Connection connection = lua::Runtime::getEngine(L).getEvents().on(eventName, [callback, main](haylen::core::EventBus::Event& event) {
+    haylen::core::Connection connection = lua::Runtime::getEngine(L).getEvents().on(type, [callback, main](haylen::core::EventBus::Event& event) {
         if (invoke(*callback, main, event)) {
             event.consume();
         }
@@ -138,13 +204,15 @@ int EventsBinding::on(lua_State* L) {
 
 int EventsBinding::emitOn(lua_State* L, std::string_view channel, int first) {
     const std::string name = lua::Stack::read<std::string>(L, first);
-    const StackArguments arguments{.state = L, .first = first + 1, .count = lua_gettop(L) - first};
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getEvents().emitWith(name, arguments, {}, channel));
+    const haylen::core::TypeDescriptor& type = findScriptEvent(L, name);
+    const Arguments arguments{.state = L, .first = first + 1, .count = lua_gettop(L) - first, .table = nullptr};
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getEvents().emit(type, &arguments, channel));
     return 1;
 }
 
 int EventsBinding::postOn(lua_State* L, std::string_view channel, int first) {
-    std::string name = lua::Stack::read<std::string>(L, first);
+    const std::string name = lua::Stack::read<std::string>(L, first);
+    const haylen::core::TypeDescriptor& type = findScriptEvent(L, name);
     const int count = lua_gettop(L) - first;
     lua_createtable(L, count, 0);
     for (int index = 1; index <= count; ++index) {
@@ -152,9 +220,9 @@ int EventsBinding::postOn(lua_State* L, std::string_view channel, int first) {
         lua_rawseti(L, -2, index);
     }
 
-    StoredArguments arguments{.table = std::make_shared<lua::Reference>(L, -1), .count = count};
+    Arguments arguments{.state = nullptr, .first = 0, .count = count, .table = std::make_shared<lua::Reference>(L, -1)};
     lua_pop(L, 1);
-    lua::Runtime::getEngine(L).getEvents().postWith(std::move(name), std::move(arguments), std::string(channel));
+    lua::Runtime::getEngine(L).getEvents().post(type, std::move(arguments), std::string(channel));
     return 0;
 }
 
@@ -209,6 +277,8 @@ int EventsBinding::open(lua_State* L) {
 }
 
 void EventsBinding::install(lua_State* L) {
+    lua_newtable(L);
+    lua_rawsetp(L, LUA_REGISTRYINDEX, &kScriptEvents);
     lua::Binding::preload(L, "haylen.events", &open);
 }
 

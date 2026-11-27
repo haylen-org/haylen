@@ -22,6 +22,8 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/RingBuffer.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/debug/Breadcrumb.hpp"
 #include "haylen/debug/Console.hpp"
 #include "haylen/debug/Inspector.hpp"
@@ -50,6 +52,33 @@ namespace haylen::plugins {
 // Shows the debug statistics and the debug drawings. Compact mode draws the main numbers in a corner with the renderer, and full mode shows the statistics window with frame times, profiler scopes, the scenes, the drawings, rendering, memory, GPU pools, counters, object counts, signals and event listeners, monitors and recent log lines. A key cycles through `off`, `compact` and `full`, F3 unless the app picks another, and `haylen.json` picks the mode the app starts with. Drawings draw over every canvas the app draws, by name: `physics` shows the bodies, shapes, joints and contacts of every physics world, `bounds` outlines the sprites and text blocks and names each sprite after its texture, and drawers that apps and plugins add show anything else. Another key, F4 unless the app picks another, turns every drawing on or off, and `haylen.json` names the drawings the app starts with. The developer console runs the commands of the engine and the app, from the lines that the terminal of the development server and the web page send, in development runs and wherever `haylen.json` turns it on. The inspector window lists and edits the values of the scenes, the autoloads, the watched values, the globals and the selection, opened by F2 unless the app picks another key, by the terminal or by the console. In development it picks what the app draws under a press and shows gizmos that move, turn and scale the selection.
 class DebugPlugin final : public Plugin {
   public:
+    // A breadcrumb that the app added, valid while the event is delivered, which the plugin registers when it starts with the counts of objects.
+    struct BreadcrumbAdded {
+        const debug::Breadcrumb* breadcrumb = nullptr;
+
+        static void describe(core::TypeBuilder<BreadcrumbAdded>& type) {
+            type.name("BreadcrumbAdded").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
+    // An object of a counted type came or went, with the count of that type after it. Objects come and go on any thread, so these events reach their listeners at the end of the frame.
+    struct ObjectCreated {
+        std::string type;
+        std::size_t count = 0;
+
+        static void describe(core::TypeBuilder<ObjectCreated>& builder) {
+            builder.name("ObjectCreated").category(core::TypeDescriptor::Category::Event).field<&ObjectCreated::type>("type").field<&ObjectCreated::count>("count");
+        }
+    };
+    struct ObjectDestroyed {
+        std::string type;
+        std::size_t count = 0;
+
+        static void describe(core::TypeBuilder<ObjectDestroyed>& builder) {
+            builder.name("ObjectDestroyed").category(core::TypeDescriptor::Category::Event).field<&ObjectDestroyed::type>("type").field<&ObjectDestroyed::count>("count");
+        }
+    };
+
     static constexpr std::size_t kLogLines = 200;
     // The names of the log levels in the recent log and in the reports of crashes, by the order of `core::Log::Level`.
     static constexpr std::array<std::string_view, 4> kLevelNames{"debug", "info", "warning", "error"};

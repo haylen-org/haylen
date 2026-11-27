@@ -7,7 +7,6 @@
 
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JsonNumber.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/input/Controls.hpp"
@@ -125,11 +124,10 @@ void Outputs::show(Output& output, const gpu::Surface& surface, float scale, boo
     }
 
     const Output::State previous = std::exchange(output.state, Output::State::Shown);
-    const core::Json described{{"output", output.id}, {"display", output.displayId}, {"width", surface.size.width}, {"height", surface.size.height}, {"scale", core::JsonNumber::fromFloat(scale)}};
     if (previous != Output::State::Shown) {
-        events.emit(core::LifecycleEvent::kOutputShown, described);
+        events.emit(OutputShown{.output = output.id, .display = output.displayId, .width = surface.size.width, .height = surface.size.height, .scale = scale});
     } else if (resized) {
-        events.emit(core::LifecycleEvent::kOutputResized, described);
+        events.emit(OutputResized{.output = output.id, .display = output.displayId, .width = surface.size.width, .height = surface.size.height, .scale = scale});
     }
 }
 
@@ -138,7 +136,7 @@ void Outputs::hide(Output& output) {
 
     if (output.state != Output::State::Hidden) {
         output.state = Output::State::Hidden;
-        events.emit(core::LifecycleEvent::kOutputHidden, {{"output", output.id}});
+        events.emit(OutputHidden{.output = output.id});
     }
 }
 
@@ -156,8 +154,6 @@ void Outputs::end(Output& output, Output::Ending ending, std::string_view reason
     host.closeOutput(output.id);
     output.state = Output::State::Closed;
     output.ending = ending;
-    const std::string_view name = std::ranges::find(Output::kEndingNames, ending, &std::pair<std::string_view, Output::Ending>::second)->first;
-
     if (!reason.empty()) {
         core::Log::warning("The output {} on the display \"{}\" closed: {}", output.id, output.displayId, reason);
     }
@@ -165,12 +161,8 @@ void Outputs::end(Output& output, Output::Ending ending, std::string_view reason
     // The event goes out once the output left the list, so a listener that opens another output on the display finds it free.
     const std::shared_ptr<Output> kept = *std::ranges::find_if(outputs, [&output](const std::shared_ptr<Output>& open) { return open.get() == &output; });
     std::erase(outputs, kept);
-    core::Json described{{"output", kept->id}, {"display", kept->displayId}, {"ending", name}};
-    if (!reason.empty()) {
-        described["reason"] = std::string(reason);
-    }
-
-    events.emit(core::LifecycleEvent::kOutputClosed, described);
+    const std::optional<std::string_view> given = reason.empty() ? std::nullopt : std::optional(reason);
+    events.emit(OutputClosed{.output = kept->id, .display = kept->displayId, .ending = ending, .reason = given});
 }
 
 // The pointer over an output reaches the app in the points of the output, apart from the input of the window.
@@ -179,35 +171,15 @@ void Outputs::receiveInput(const Event& event) {
         return;
     }
 
-    const std::string_view type = std::ranges::find(Event::kTypeNames, event.type, &std::pair<std::string_view, Event::Type>::second)->first;
-    core::Json described{{"output", event.output}, {"type", type}, {"x", core::JsonNumber::fromFloat(event.position.x)}, {"y", core::JsonNumber::fromFloat(event.position.y)}};
-    switch (event.type) {
-    case Event::Type::MouseDown:
-    case Event::Type::MouseUp:
-        described["button"] = input::Controls::mouseButtonName(event.mouseButton);
-        break;
-    case Event::Type::MouseScroll:
-        described["scrollX"] = core::JsonNumber::fromFloat(event.scroll.x);
-        described["scrollY"] = core::JsonNumber::fromFloat(event.scroll.y);
-        break;
-    case Event::Type::TouchBegan:
-    case Event::Type::TouchMoved:
-    case Event::Type::TouchEnded:
-    case Event::Type::TouchCancelled: {
-        core::Json touches = core::Json::array();
-        for (std::size_t index = 0; index < event.touchCount; ++index) {
-            const TouchPoint& touch = event.touches[index];
-            touches.push_back({{"id", touch.id}, {"x", core::JsonNumber::fromFloat(touch.position.x)}, {"y", core::JsonNumber::fromFloat(touch.position.y)}, {"changed", touch.changed}});
-        }
+    events.emit(OutputInput{.output = event.output, .input = &event});
+}
 
-        described["touches"] = std::move(touches);
-        break;
-    }
-    default:
-        break;
-    }
-
-    events.emit(core::LifecycleEvent::kOutputInput, described);
+void Outputs::registerEvents(core::TypeRegistry& types) {
+    types.add<OutputShown>();
+    types.add<OutputResized>();
+    types.add<OutputHidden>();
+    types.add<OutputClosed>();
+    types.add<OutputInput>();
 }
 
 } // namespace haylen::platform

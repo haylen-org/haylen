@@ -2,8 +2,11 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/plugins/Plugin.hpp"
 
@@ -17,6 +20,36 @@ namespace haylen::plugins {
 // The network requirement is the sentence that the platform reports while the project of the app lacks what network access needs, which the failures of every socket end with, and the blocked reason explains a socket that the platform blocked, such as one that Local Network Protection of Android drops.
 class NetPlugin final : public Plugin {
   public:
+    // The events of the sockets, which carry the address of the socket, valid while the event is delivered, and which the plugin registers when it starts.
+    struct WebSocketConnected {
+        std::string_view url;
+        std::string_view protocol;
+
+        static void describe(core::TypeBuilder<WebSocketConnected>& type) {
+            type.name("WebSocketConnected").category(core::TypeDescriptor::Category::Event).field<&WebSocketConnected::url>("url").field<&WebSocketConnected::protocol>("protocol");
+        }
+    };
+    struct WebSocketDisconnected {
+        std::string_view url;
+        int code = 0;
+        std::string_view reason;
+
+        static void describe(core::TypeBuilder<WebSocketDisconnected>& type) {
+            type.name("WebSocketDisconnected").category(core::TypeDescriptor::Category::Event).field<&WebSocketDisconnected::url>("url").field<&WebSocketDisconnected::code>("code").field<&WebSocketDisconnected::reason>("reason");
+        }
+    };
+
+    // The delay before the next attempt is in seconds.
+    struct WebSocketReconnecting {
+        std::string_view url;
+        int attempt = 0;
+        float delay = 0.0F;
+
+        static void describe(core::TypeBuilder<WebSocketReconnecting>& type) {
+            type.name("WebSocketReconnecting").category(core::TypeDescriptor::Category::Event).field<&WebSocketReconnecting::url>("url").field<&WebSocketReconnecting::attempt>("attempt").field<&WebSocketReconnecting::delay>("delay");
+        }
+    };
+
     NetPlugin(std::string networkRequirement, net::WebSocket::BlockedReason blockedReason);
 
     [[nodiscard]] std::string_view getName() const noexcept override {

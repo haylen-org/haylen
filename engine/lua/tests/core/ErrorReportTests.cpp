@@ -12,7 +12,7 @@
 
 namespace haylen::lua::core {
 
-// Every kind of code that runs on behalf of the app reports its error the same way: the error screen, the host, which hands it to the web page, and `appError` get the message, the file, the line and a stack through the failing line, and the app runs on after `haylen.recover()`.
+// Every kind of code that runs on behalf of the app reports its error the same way: the error screen, the host, which hands it to the web page, and `appErrorRaised` get the message, the file, the line and a stack through the failing line, and the app runs on after `haylen.recover()`.
 class ErrorReportTest : public ::testing::TestWithParam<FailingCode> {
   protected:
     // clang-format off
@@ -23,7 +23,7 @@ local scene = require('haylen.scene')
 local Counter = {update = function() frames = frames + 1 end}
 frames, recovered = 0, 0
 haylen.setRecoverable(true)
-events.on('appError', function(error) heard = error.message end)
+events.on('appErrorRaised', function(error) heard = error.message end)
 events.on('appRecovered', function()
     recovered = recovered + 1
     scene.clear()
@@ -105,10 +105,10 @@ end)
 timer.after(0.01, function() changed:emit() end)
 )", "The signal handler failed.", 5},
     FailingCode{"queuedEvent", R"(local events = require('haylen.events')
-events.on('fault.happened', function()
+events.on('faultHappened', function()
     error('The event listener failed.')
 end)
-events.post('fault.happened')
+events.post('faultHappened')
 )", "The event listener failed.", 3},
     FailingCode{"nativeEvent", R"(local platform = require('haylen.platform')
 platform.on('fault.native', function()

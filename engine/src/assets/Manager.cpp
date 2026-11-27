@@ -17,7 +17,6 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/debug/TraceSpan.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -30,10 +29,10 @@ namespace haylen::assets {
 struct Manager::Publisher {
     explicit Publisher(core::EventBus& eventBus) : events(&eventBus) {}
 
-    void publish(std::string_view name, const std::string& type, const std::string& path) {
+    template <typename Published> void publish(const std::string& type, const std::string& path) {
         const std::scoped_lock lock(mutex);
         if (events != nullptr) {
-            events->post(std::string(name), {{"type", type}, {"path", path}});
+            events->post(Published{.type = type, .path = path});
         }
     }
 
@@ -319,6 +318,13 @@ Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphi
     // clang-format on
 }
 
+void Manager::registerEvents(core::TypeRegistry& types) {
+    types.add<AssetLoaded>();
+    types.add<AssetUnloaded>();
+    types.add<AssetReloaded>();
+    types.add<AssetChanged>();
+}
+
 Manager::~Manager() {
     const std::scoped_lock lock(publisher->mutex);
     publisher->events = nullptr;
@@ -383,7 +389,7 @@ Manager::Reload Manager::reload(std::string_view path) {
         const Type& kind = getType(entry.type);
         if (!kind.reload) {
             ++reloaded.stale;
-            publisher->publish(core::LifecycleEvent::kAssetChanged, entry.type, changed);
+            publisher->publish<AssetChanged>(entry.type, changed);
             cache.erase(key);
             continue;
         }
@@ -392,7 +398,7 @@ Manager::Reload Manager::reload(std::string_view path) {
         readFile(fresh, isStreamed(fresh, kind));
         kind.reload(asset, fresh);
         ++reloaded.inPlace;
-        publisher->publish(core::LifecycleEvent::kAssetReloaded, entry.type, changed);
+        publisher->publish<AssetReloaded>(entry.type, changed);
     }
 
     return reloaded;
@@ -450,7 +456,7 @@ std::shared_ptr<void> Manager::share(std::string_view typeName, std::string_view
 }
 
 std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request& request) const {
-    publisher->publish(core::LifecycleEvent::kAssetLoaded, request.type, request.path);
+    publisher->publish<AssetLoaded>(request.type, request.path);
 
     // The deleter of the returned pointer holds the asset, so it runs when the last holder lets go, on whatever thread that is.
     // clang-format off
@@ -458,7 +464,7 @@ std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request&
         inner.reset();
 
         if (const std::shared_ptr<Publisher> owner = weak.lock()) {
-            owner->publish(core::LifecycleEvent::kAssetUnloaded, type, path);
+            owner->publish<AssetUnloaded>(type, path);
         }
     }};
     // clang-format on

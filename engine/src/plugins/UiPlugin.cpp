@@ -23,7 +23,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SceneView.hpp"
@@ -64,6 +63,8 @@ UiPlugin::UiPlugin() {
 UiPlugin::~UiPlugin() = default;
 
 void UiPlugin::start(core::Engine& engine) {
+    engine.getTypes().add<GuiMounted>();
+    engine.getTypes().add<GuiUnmounted>();
     owner = &engine;
     backend = std::make_unique<ui::Backend>(engine.getGraphics(), engine.getWindow(), engine.getSystem(), core::EmbeddedFiles::getDefaultFont(), core::EmbeddedFiles::getMonospaceFont());
     safeAreaVisible = engine.getConfig().debug.showSafeArea;
@@ -881,7 +882,7 @@ void UiPlugin::add(Mounted entry) {
     guis.push_back(std::move(entry));
     gui->attach([this](ui::Gui& target, const ui::Event& event) { deliverAtOnce(target, event); });
     owner->requestRedraw();
-    owner->getEvents().emitWith(core::LifecycleEvent::kGuiMounted, gui);
+    owner->getEvents().emit(GuiMounted{.gui = gui});
 }
 
 // GUIs are only mounted while the plugin runs, so a GUI that is found has an engine to report to.
@@ -901,7 +902,7 @@ bool UiPlugin::unmount(const ui::Gui& gui) {
     }
 
     owner->requestRedraw();
-    owner->getEvents().emitWith(core::LifecycleEvent::kGuiUnmounted, unmounted);
+    owner->getEvents().emit(GuiUnmounted{.gui = unmounted});
     guiUnmounted.emit(gui);
     if (navigation) {
         navigation->closeHostedBy(*unmounted);

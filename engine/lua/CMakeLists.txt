@@ -231,6 +231,7 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/ScriptedScene.cpp
   src/runtime/ScriptedTransition.cpp
   src/runtime/Table.cpp
+  src/runtime/VariantConverter.cpp
   src/runtime/Task.cpp
   src/runtime/TypeConverter.cpp
   src/runtime/Userdata.cpp

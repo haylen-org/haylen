@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/plugins/Plugin.hpp"
 
@@ -23,6 +25,16 @@ namespace haylen::plugins {
 // Owns the translated text of the app. It loads the languages that the `localization` section of `haylen.json` names before any script runs, holding the start of the app while their files come to the device, hands the catalog the languages of the system whenever they change, and publishes `languageChanged` at the start of the frame after the current language changed, whatever changed it.
 class LocalizationPlugin final : public Plugin {
   public:
+    // The language of the catalog changed, with the language before it, which the plugin registers when it starts.
+    struct LanguageChanged {
+        std::string_view language;
+        std::string_view previous;
+
+        static void describe(core::TypeBuilder<LanguageChanged>& type) {
+            type.name("LanguageChanged").category(core::TypeDescriptor::Category::Event).field<&LanguageChanged::language>("language").field<&LanguageChanged::previous>("previous");
+        }
+    };
+
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "localization";
     }

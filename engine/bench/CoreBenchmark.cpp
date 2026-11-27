@@ -17,6 +17,9 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -82,6 +85,15 @@ class CoreBenchmark final {
     }
 
   private:
+    // The event of the measures of the bus, which C++ and Lua listeners hear.
+    struct BenchmarkPulse {
+        int amount = 0;
+
+        static void describe(core::TypeBuilder<BenchmarkPulse>& type) {
+            type.name("BenchmarkPulse").category(core::TypeDescriptor::Category::Event).field<&BenchmarkPulse::amount>("amount");
+        }
+    };
+
     struct Box {
         double x = 0.0;
         core::LifetimeSource lifetime{};
@@ -124,16 +136,17 @@ class CoreBenchmark final {
     }
 
     static void measureEvents(core::Engine& engine) {
+        engine.getTypes().add<BenchmarkPulse>();
         core::EventBus& bus = engine.getEvents();
         std::uint64_t calls = 0;
         std::vector<core::Connection> connections;
         for (int index = 0; index < kListeners; ++index) {
-            connections.push_back(bus.on("benchmark.native", [&calls](core::EventBus::Event&) { ++calls; }));
+            connections.push_back(bus.on<BenchmarkPulse>([&calls](const BenchmarkPulse& pulse, core::EventBus::Event&) { calls += static_cast<std::uint64_t>(pulse.amount); }));
         }
 
         measure("emit to 100 C++ listeners, 1000 times", 20, [&bus] {
             for (int emit = 0; emit < 1000; ++emit) {
-                (void)bus.emit("benchmark.native");
+                (void)bus.emit(BenchmarkPulse{.amount = 1});
             }
         });
 
@@ -145,13 +158,14 @@ class CoreBenchmark final {
             local events = require('haylen.events')
             benchmarkCalls = 0
             for index = 1, 100 do
-                events.on('benchmark.lua', function(amount) benchmarkCalls = benchmarkCalls + amount end)
+                events.on('benchmarkLua', function(amount) benchmarkCalls = benchmarkCalls + amount end)
+                events.on('benchmarkPulse', function(pulse) benchmarkCalls = benchmarkCalls + pulse.amount end)
             end
         )");
-        measure("emit from Lua to 100 Lua listeners, 1000 times", 20, [&engine] { runLua(engine, "local events = require('haylen.events') for emit = 1, 1000 do events.emit('benchmark.lua', 1) end"); });
+        measure("emit from Lua to 100 Lua listeners, 1000 times", 20, [&engine] { runLua(engine, "local events = require('haylen.events') for emit = 1, 1000 do events.emit('benchmarkLua', 1) end"); });
         measure("emit from C++ to 100 Lua listeners, 1000 times", 20, [&bus] {
             for (int emit = 0; emit < 1000; ++emit) {
-                (void)bus.emit("benchmark.lua", 1);
+                (void)bus.emit(BenchmarkPulse{.amount = 1});
             }
         });
         runLua(engine, R"(
@@ -173,7 +187,7 @@ class CoreBenchmark final {
                 local tween = require('haylen.tween')
                 for index = 1, 1000 do
                     local owner = {x = 0}
-                    events.on('benchmark.owned', function() end, {owner = owner})
+                    events.on('benchmarkOwned', function() end, {owner = owner})
                     timer.after(10, function() end, {owner = owner})
                     tween.to(owner, 10, {x = 1}, {owner = owner})
                 end

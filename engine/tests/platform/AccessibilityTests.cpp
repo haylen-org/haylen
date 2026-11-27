@@ -1,21 +1,24 @@
 #include <gtest/gtest.h>
 
+#include <initializer_list>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/EventLog.hpp"
 
 namespace haylen::platform {
 
 TEST(AccessibilityTest, PublishesEveryChangeOfTheSettingsOnce) {
     test::EngineFixture fixture;
     std::vector<std::string> log;
-    fixture.engine().getEvents().on(haylen::core::LifecycleEvent::kAccessibilitySettingsChanged, [&log](haylen::core::EventBus::Event& event) { log.push_back(event.getData().dump()); });
+    std::optional<test::EventLog> events(std::in_place, fixture.engine(), log, std::initializer_list<std::string_view>{"accessibilitySettingsChanged"});
     Accessibility& accessibility = fixture.engine().getAccessibility();
     EXPECT_EQ(accessibility.getSettings(), AccessibilitySettings{});
 
@@ -28,14 +31,15 @@ TEST(AccessibilityTest, PublishesEveryChangeOfTheSettingsOnce) {
     // clang-format on
     EXPECT_EQ(accessibility.getSettings(), AccessibilitySettings{});
     fixture.frames(2);
-    EXPECT_EQ(log, (std::vector<std::string>{R"({"highContrast":false,"reducedMotion":true,"reducedTransparency":false,"screenReader":false,"textScale":1.25})"}));
+    EXPECT_EQ(log, (std::vector<std::string>{R"(accessibilitySettingsChanged {"highContrast":false,"reducedMotion":true,"reducedTransparency":false,"screenReader":false,"textScale":1.25})"}));
     EXPECT_EQ(accessibility.getSettings(), (AccessibilitySettings{.textScale = 1.25F, .reducedMotion = true}));
 
     // A new app starts with what the platform reported last, without an event.
     fixture.host().setAccessibilitySettings({.highContrast = true, .reducedTransparency = true, .screenReader = true});
+    events.reset();
     fixture.restart();
     std::vector<std::string> restarted;
-    fixture.engine().getEvents().on(haylen::core::LifecycleEvent::kAccessibilitySettingsChanged, [&restarted](haylen::core::EventBus::Event& event) { restarted.push_back(event.getData().dump()); });
+    const test::EventLog restartedEvents(fixture.engine(), restarted, {"accessibilitySettingsChanged"});
     fixture.frames(1);
     EXPECT_TRUE(restarted.empty());
     EXPECT_TRUE(fixture.engine().getAccessibility().getSettings().screenReader);

@@ -9,11 +9,11 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Json.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "platform/SystemState.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/EventLog.hpp"
 
 namespace haylen::platform {
 
@@ -21,9 +21,14 @@ class SystemTest : public ::testing::Test {
   protected:
     // Records the theme and battery events of the engine with their data.
     static void recordChanges(haylen::core::Engine& engine, std::vector<std::string>& log) {
-        for (const std::string_view name : {haylen::core::LifecycleEvent::kSystemThemeChanged, haylen::core::LifecycleEvent::kBatteryChanged}) {
-            engine.getEvents().on(name, [&log, name](haylen::core::EventBus::Event& event) { log.push_back(std::string(name) + " " + event.getData().dump()); });
-        }
+        // clang-format off
+        engine.getEvents().on<System::SystemThemeChanged>([&log](const System::SystemThemeChanged& changed, haylen::core::EventBus::Event&) {
+            log.push_back("systemThemeChanged " + std::string(System::themeName(changed.theme)));
+        });
+        engine.getEvents().on<System::BatteryChanged>([&log](const System::BatteryChanged& changed, haylen::core::EventBus::Event&) {
+            log.push_back("batteryChanged " + changed.battery.toJson().dump());
+        });
+        // clang-format on
     }
 
     // An iPad that tells everything about itself.
@@ -91,7 +96,7 @@ TEST_F(SystemTest, PublishesEveryChangeOfThemeAndBatteryOnce) {
     fixture.frames(1);
     fixture.host().setTheme(Theme::Dark);
     fixture.frames(1);
-    EXPECT_EQ(log, (std::vector<std::string>{R"(systemThemeChanged {"theme":"dark"})", R"(batteryChanged {"charging":false,"level":0.75,"state":"discharging"})"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"systemThemeChanged dark", R"(batteryChanged {"charging":false,"level":0.75,"state":"discharging"})"}));
     EXPECT_EQ(system.getTheme(), Theme::Dark);
     EXPECT_EQ(system.getBattery().level, 0.75F);
 
@@ -108,9 +113,7 @@ TEST_F(SystemTest, PublishesEveryChangeOfThemeAndBatteryOnce) {
 TEST_F(SystemTest, PublishesEveryChangeOfPowerSavingAndTimeZoneOnce) {
     test::EngineFixture fixture;
     std::vector<std::string> log;
-    for (const std::string_view name : {haylen::core::LifecycleEvent::kPowerSavingChanged, haylen::core::LifecycleEvent::kTimeZoneChanged}) {
-        fixture.engine().getEvents().on(name, [&log, name](haylen::core::EventBus::Event& event) { log.push_back(std::string(name) + " " + event.getData().dump()); });
-    }
+    const test::EventLog events(fixture.engine(), log, {"powerSavingChanged", "timeZoneChanged"});
 
     System& system = fixture.engine().getSystem();
     EXPECT_EQ(system.getPowerSaving(), std::nullopt);
@@ -136,7 +139,7 @@ TEST_F(SystemTest, PublishesEveryChangeOfPowerSavingAndTimeZoneOnce) {
 TEST_F(SystemTest, PublishesEveryChangeOfTheThermalStateOnce) {
     test::EngineFixture fixture;
     std::vector<std::string> log;
-    fixture.engine().getEvents().on(haylen::core::LifecycleEvent::kThermalStateChanged, [&log](haylen::core::EventBus::Event& event) { log.push_back(event.getData().dump()); });
+    fixture.engine().getEvents().on<System::ThermalStateChanged>([&log](const System::ThermalStateChanged& changed, haylen::core::EventBus::Event&) { log.emplace_back(System::thermalStateName(changed.state)); });
 
     System& system = fixture.engine().getSystem();
     EXPECT_EQ(system.getThermalState(), ThermalState::Unknown);
@@ -147,13 +150,13 @@ TEST_F(SystemTest, PublishesEveryChangeOfTheThermalStateOnce) {
     fixture.host().setThermalState(ThermalState::Critical);
     fixture.host().setThermalState(ThermalState::Fair);
     fixture.frames(1);
-    EXPECT_EQ(log, (std::vector<std::string>{R"({"state":"nominal"})", R"({"state":"serious"})", R"({"state":"fair"})"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"nominal", "serious", "fair"}));
     EXPECT_EQ(system.getThermalState(), ThermalState::Fair);
     EXPECT_EQ(System::thermalStateName(ThermalState::Unknown), "unknown");
 
     fixture.restart();
     std::vector<std::string> restarted;
-    fixture.engine().getEvents().on(haylen::core::LifecycleEvent::kThermalStateChanged, [&restarted](haylen::core::EventBus::Event& event) { restarted.push_back(event.getData().dump()); });
+    fixture.engine().getEvents().on<System::ThermalStateChanged>([&restarted](const System::ThermalStateChanged& changed, haylen::core::EventBus::Event&) { restarted.emplace_back(System::thermalStateName(changed.state)); });
     fixture.frames(1);
     EXPECT_TRUE(restarted.empty());
     EXPECT_EQ(fixture.engine().getSystem().getThermalState(), ThermalState::Fair);
@@ -224,12 +227,16 @@ TEST_F(SystemTest, PublishesTheLanguagesOfTheSystemInTheirCanonicalForm) {
     EXPECT_EQ(system.getLanguages(), (std::vector<std::string>{"pt-BR", "en-US"}));
 
     std::vector<std::string> log;
-    fixture.engine().getEvents().on(haylen::core::LifecycleEvent::kSystemLanguagesChanged, [&log](haylen::core::EventBus::Event& event) { log.push_back(event.getData().dump()); });
+    // clang-format off
+    fixture.engine().getEvents().on<System::SystemLanguagesChanged>([&log](const System::SystemLanguagesChanged& changed, haylen::core::EventBus::Event&) {
+        log.push_back(haylen::core::Json(std::vector<std::string>(changed.languages.begin(), changed.languages.end())).dump());
+    });
+    // clang-format on
     fixture.host().setLanguages(std::vector<std::string>{"es-419", "not a tag", "ES-419", "en-US-u-mu-celsius"});
     fixture.frames(1);
     fixture.host().setLanguages(std::vector<std::string>{"es_419", "en_US"});
     fixture.frames(1);
-    EXPECT_EQ(log, (std::vector<std::string>{R"({"languages":["es-419","en-US"]})"}));
+    EXPECT_EQ(log, (std::vector<std::string>{R"(["es-419","en-US"])"}));
     EXPECT_EQ(system.getLanguages(), (std::vector<std::string>{"es-419", "en-US"}));
 
     // A list that changes and changes back between two frames publishes nothing.

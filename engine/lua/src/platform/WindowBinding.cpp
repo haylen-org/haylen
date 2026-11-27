@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/EventsBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -70,6 +71,65 @@ haylen::math::Polygon::Outline WindowBinding::readRegion(lua_State* L, int index
 
 haylen::math::Rect WindowBinding::toDesign(const haylen::graphics::Viewport& viewport, const haylen::math::Rect& pixels) {
     return haylen::math::Rect::fromMinMax(viewport.toDesign(pixels.getMin()), viewport.toDesign(pixels.getMax()));
+}
+
+void WindowBinding::pushArea(lua_State* L, const haylen::graphics::Viewport& viewport, const haylen::math::Rect& pixels) {
+    const haylen::math::Rect area = toDesign(viewport, pixels);
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, area.x);
+    lua_setfield(L, -2, "x");
+    lua::Stack::push(L, area.y);
+    lua_setfield(L, -2, "y");
+    lua::Stack::push(L, area.width);
+    lua_setfield(L, -2, "width");
+    lua::Stack::push(L, area.height);
+    lua_setfield(L, -2, "height");
+}
+
+// The fold reaches listeners in design units, like the safe area, with the posture and the segments of the window on each side of it, and the area of the fold when there is one.
+void WindowBinding::pushFoldChanged(lua_State* L, const haylen::core::Engine::WindowFoldChanged& event) {
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const haylen::graphics::Viewport& viewport = engine.getViewport();
+    const haylen::math::Vec2 size = engine.getWindow().getFramebufferSize();
+    const std::optional<haylen::platform::Fold>& value = event.fold;
+    const std::vector<haylen::math::Rect> areas = value ? value->getSegments(size) : std::vector<haylen::math::Rect>{{0.0F, 0.0F, size.x, size.y}};
+
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, haylen::platform::Fold::postureName(value ? value->getPosture() : haylen::platform::Fold::Posture::Flat));
+    lua_setfield(L, -2, "posture");
+    lua_createtable(L, static_cast<int>(areas.size()), 0);
+    for (std::size_t index = 0; index < areas.size(); ++index) {
+        pushArea(L, viewport, areas[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "segments");
+    if (!value) {
+        return;
+    }
+
+    pushArea(L, viewport, value->bounds);
+    lua::Stack::push(L, haylen::platform::Fold::axisName(value->axis));
+    lua_setfield(L, -2, "axis");
+    lua::Stack::push(L, haylen::platform::Fold::stateName(value->state));
+    lua_setfield(L, -2, "state");
+    lua::Stack::push(L, value->separating);
+    lua_setfield(L, -2, "separating");
+    lua::Stack::push(L, value->occluding);
+    lua_setfield(L, -2, "occluding");
+    lua_setfield(L, -2, "fold");
+}
+
+void WindowBinding::pushCutoutsChanged(lua_State* L, const haylen::core::Engine::WindowCutoutsChanged& event) {
+    const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getViewport();
+    lua_createtable(L, 0, 1);
+    lua_createtable(L, static_cast<int>(event.cutouts.size()), 0);
+    for (std::size_t index = 0; index < event.cutouts.size(); ++index) {
+        pushArea(L, viewport, event.cutouts[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "cutouts");
 }
 
 int WindowBinding::framebufferSize(lua_State* L) {
@@ -483,6 +543,8 @@ int WindowBinding::open(lua_State* L) {
 }
 
 void WindowBinding::install(lua_State* L) {
+    lua::core::EventsBinding::addPayload<haylen::core::Engine::WindowFoldChanged>(&pushFoldChanged);
+    lua::core::EventsBinding::addPayload<haylen::core::Engine::WindowCutoutsChanged>(&pushCutoutsChanged);
     lua::Binding::preload(L, "haylen.window", &open);
 }
 

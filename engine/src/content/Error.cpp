@@ -72,4 +72,9 @@ std::string_view Error::getCodeName(Code value) noexcept {
     return std::ranges::find(kCodeNames, value, &std::pair<std::string_view, Code>::second)->first;
 }
 
+std::optional<Error::Code> Error::findCode(std::string_view name) noexcept {
+    const auto found = std::ranges::find(kCodeNames, name, &std::pair<std::string_view, Code>::first);
+    return found != kCodeNames.end() ? std::optional(found->second) : std::nullopt;
+}
+
 } // namespace haylen::content

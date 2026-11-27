@@ -502,9 +502,9 @@ std::shared_ptr<haylen::ui::Gui> UiBinding::toGui(lua_State* L, int index) {
     return lua::Userdata::checkShared<haylen::ui::Gui>(L, index);
 }
 
-void UiBinding::pushGuiEvent(lua_State* L, const std::shared_ptr<haylen::ui::Gui>& gui) {
+template <typename Mount> void UiBinding::pushGuiEvent(lua_State* L, const Mount& event) {
     lua_createtable(L, 0, 1);
-    pushGui(L, gui);
+    pushGui(L, event.gui);
     lua_setfield(L, -2, "gui");
 }
 
@@ -1192,7 +1192,8 @@ int UiBinding::open(lua_State* L) {
 void UiBinding::install(lua_State* L) {
     lua_newtable(L);
     lua_setfield(L, LUA_REGISTRYINDEX, kHandlersKey);
-    lua::core::EventsBinding::addPayload<std::shared_ptr<haylen::ui::Gui>>(&pushGuiEvent);
+    lua::core::EventsBinding::addPayload<haylen::plugins::UiPlugin::GuiMounted>(&pushGuiEvent<haylen::plugins::UiPlugin::GuiMounted>);
+    lua::core::EventsBinding::addPayload<haylen::plugins::UiPlugin::GuiUnmounted>(&pushGuiEvent<haylen::plugins::UiPlugin::GuiUnmounted>);
     TransformBinding::install(L);
     CollectionBinding::install(L);
     NavigationBinding::install(L);

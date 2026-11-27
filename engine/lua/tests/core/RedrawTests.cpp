@@ -9,6 +9,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/plugins/Plugin.hpp"
@@ -31,6 +34,18 @@ class RedrawTest : public ::testing::Test {
         }
 
         bool animating = false;
+    };
+
+    // Events of the test that a listener hears and that nothing hears.
+    struct Changed {
+        static void describe(haylen::core::TypeBuilder<Changed>& type) {
+            type.name("TestChanged").category(haylen::core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct Unheard {
+        static void describe(haylen::core::TypeBuilder<Unheard>& type) {
+            type.name("TestUnheard").category(haylen::core::TypeDescriptor::Category::Event);
+        }
     };
 
     static constexpr std::uint64_t kSettle = haylen::core::Engine::kSettleFrames;
@@ -150,11 +165,13 @@ TEST_F(RedrawTest, ResizeDrawsTheNewSize) {
 
 TEST_F(RedrawTest, ListenerOfTheEventBusDrawsTheNextFrame) {
     const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    const haylen::core::Connection listener = fixture->engine().getEvents().on("changed", [](haylen::core::EventBus::Event&) {});
-    fixture->engine().getEvents().emit("changed");
+    fixture->engine().getTypes().add<Changed>();
+    fixture->engine().getTypes().add<Unheard>();
+    const haylen::core::Connection listener = fixture->engine().getEvents().on<Changed>([](const Changed&, haylen::core::EventBus::Event&) {});
+    fixture->engine().getEvents().emit(Changed{});
     EXPECT_EQ(drawn(*fixture, 10), 1U + kSettle);
 
-    fixture->engine().getEvents().emit("unheard");
+    fixture->engine().getEvents().emit(Unheard{});
     EXPECT_EQ(drawn(*fixture, 10), 0U);
 }
 

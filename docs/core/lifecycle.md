@@ -257,7 +257,7 @@ Every event of the engine reaches the app on every platform where its source exi
 
 Some sources reach every platform beside what each table lists. The safe area that `debug.safeArea` of `haylen.json` or [`viewport.setSafeAreaSimulation`](../lua-api/viewport.md#viewportsetsafeareasimulationvalue) simulates publishes `windowSafeAreaChanged` and `windowCutoutsChanged`, and the fold that `debug.fold` or [`window.setFoldSimulation`](../lua-api/window.md#windowsetfoldsimulationvalue) simulates publishes `windowFoldChanged`, also where a table says that the device reports none. The safe area is in design units, so a new size of the window also publishes `windowSafeAreaChanged` under a scaling that shows more or less of the design, such as `expand`, `fill`, `fitWidth` and `none`. The events of outputs, `outputShown`, `outputHidden`, `outputResized`, `outputClosed` and `outputInput`, follow the windows of the outputs of the app wherever the platform has outputs, as the [displays guide](../platform/displays.md) describes. The event `systemLanguagesChanged` follows the languages that the person prefers, from the source of each platform that the [localization guide](localization.md#where-the-languages-come-from) lists.
 
-The other events come from the engine itself and fire the same way everywhere: `appStarted`, `appStopping`, `appError`, `appRecovered`, `paused`, `unpaused`, every scene event, `pluginStarted`, `pluginStopped`, `autoloadStarted`, `autoloadStopped`, `guiMounted`, `guiUnmounted`, `languageChanged`, `saveSlotWritten`, `breadcrumbAdded`, the asset events, the events of content updates, `contentUpdateAvailable`, `contentUpdateReady`, `contentUpdateFailed` and `contentRecovered`, `moduleReloaded`, `objectCreated`, `objectDestroyed` and the WebSocket events.
+The other events come from the engine itself and fire the same way everywhere: `appStarted`, `appStopping`, `appErrorRaised`, `appRecovered`, `paused`, `unpaused`, every scene event, `pluginStarted`, `pluginStopped`, `autoloadStarted`, `autoloadStopped`, `guiMounted`, `guiUnmounted`, `languageChanged`, `saveSlotWritten`, `breadcrumbAdded`, the asset events, the events of content updates, `contentUpdateAvailable`, `contentUpdateReady`, `contentUpdateFailed` and `contentRecovered`, `moduleReloaded`, `objectCreated`, `objectDestroyed` and the WebSocket events.
 
 ### macOS
 
@@ -884,7 +884,7 @@ C++ code sees the same lifecycle through the engine.
 | `TimerScheduler::after`, `every` and their `Options` | Start a timer with a process mode, `unscaled` and an `owner`, and return the `core::Connection` that cancels it and that pauses it while it is blocked. |
 | `setProcessMode`, `setUnscaled`, `setFixedStep` and `setOwner` of a tween | Give a tween its process mode, its clock, its step and the owner whose end kills it. |
 | `PropertyTrack` | Animates a native value of a target that the `Lifetime` of the target names, so a tween stops before it writes into a target that ended. |
-| `Engine::getEvents()` | The event bus. `core::LifecycleEvent` names every engine event. |
+| `Engine::getEvents()` | The event bus, whose engine events are the registered types that the [events reference](../lua-api/events.md#c) lists, such as `Engine::AppBackground`. |
 | `core::Lifetime` and `core::LifetimeSource` | The owner of what C++ registers, which ends with the object that keeps the source. |
 | `core::ConnectionScope` | A member that ends every connection it holds when its owner is destroyed. |
 

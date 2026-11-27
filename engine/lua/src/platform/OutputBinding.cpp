@@ -6,7 +6,9 @@
 #include <string>
 #include <utility>
 
+#include "core/EventsBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/input/Controls.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -117,7 +119,59 @@ int OutputBinding::close(lua_State* L) {
     return 0;
 }
 
+// The input over an output reaches listeners with the type of its event and its position in the points of the output, the button of a press, the scroll of the wheel and the touches of the fingers.
+void OutputBinding::pushInput(lua_State* L, const haylen::platform::Outputs::OutputInput& event) {
+    const haylen::platform::Event& input = *event.input;
+    lua_createtable(L, 0, 6);
+    lua::Stack::push(L, event.output);
+    lua_setfield(L, -2, "output");
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Event::Type>::name(input.type));
+    lua_setfield(L, -2, "type");
+    lua::Stack::push(L, input.position.x);
+    lua_setfield(L, -2, "x");
+    lua::Stack::push(L, input.position.y);
+    lua_setfield(L, -2, "y");
+
+    switch (input.type) {
+    case haylen::platform::Event::Type::MouseDown:
+    case haylen::platform::Event::Type::MouseUp:
+        lua::Stack::push(L, haylen::input::Controls::mouseButtonName(input.mouseButton));
+        lua_setfield(L, -2, "button");
+        break;
+    case haylen::platform::Event::Type::MouseScroll:
+        lua::Stack::push(L, input.scroll.x);
+        lua_setfield(L, -2, "scrollX");
+        lua::Stack::push(L, input.scroll.y);
+        lua_setfield(L, -2, "scrollY");
+        break;
+    case haylen::platform::Event::Type::TouchBegan:
+    case haylen::platform::Event::Type::TouchMoved:
+    case haylen::platform::Event::Type::TouchEnded:
+    case haylen::platform::Event::Type::TouchCancelled:
+        lua_createtable(L, static_cast<int>(input.touchCount), 0);
+        for (std::size_t index = 0; index < input.touchCount; ++index) {
+            const haylen::platform::TouchPoint& touch = input.touches[index];
+            lua_createtable(L, 0, 4);
+            lua::Stack::push(L, touch.id);
+            lua_setfield(L, -2, "id");
+            lua::Stack::push(L, touch.position.x);
+            lua_setfield(L, -2, "x");
+            lua::Stack::push(L, touch.position.y);
+            lua_setfield(L, -2, "y");
+            lua::Stack::push(L, touch.changed);
+            lua_setfield(L, -2, "changed");
+            lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+        }
+
+        lua_setfield(L, -2, "touches");
+        break;
+    default:
+        break;
+    }
+}
+
 void OutputBinding::install(lua_State* L) {
+    lua::core::EventsBinding::addPayload<haylen::platform::Outputs::OutputInput>(&pushInput);
     lua::ClassBuilder<haylen::platform::Output>(L).property("id", &id).property("display", &display).property("state", &state).property("shown", &shown).property("ending", &ending).property("width", &width).property("height", &height).property("scale", &scale).property("target", &target).property("clearColor", &clearColor, &lua::Binding::native<&setClearColor>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::platform::Output>).install();
 }
 

@@ -275,7 +275,7 @@ TEST_F(ErrorScreenTest, GoesBackToARecoverableAppAfterItsListenersRan) {
         local scene = require('haylen.scene')
         log = {}
         haylen.setRecoverable(true)
-        events.on('appError', function(error) log[#log + 1] = 'error ' .. error.message .. ' ' .. tostring(scene.size()) end)
+        events.on('appErrorRaised', function(error) log[#log + 1] = 'error ' .. error.message .. ' ' .. tostring(scene.size()) end)
         events.on('appRecovered', function(error)
             log[#log + 1] = 'recovered ' .. error.message
             scene.clear()

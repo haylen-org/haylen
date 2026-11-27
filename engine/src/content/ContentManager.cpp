@@ -17,7 +17,6 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -37,6 +36,13 @@ ContentManager::ContentManager(core::Engine& owner, std::shared_ptr<io::Package>
     transport = std::make_unique<HttpTransport>(engine.getJobs().getScheduler());
     downloader = std::make_unique<Downloader>(engine.getJobs(), *transport, release->getStore());
     updater = std::make_unique<Updater>(release, engine.getJobs(), *transport, *downloader, settings);
+}
+
+void ContentManager::registerEvents(core::TypeRegistry& types) {
+    types.add<ContentUpdateAvailable>();
+    types.add<ContentUpdateReady>();
+    types.add<ContentUpdateFailed>();
+    types.add<ContentRecovered>();
 }
 
 ContentManager::~ContentManager() = default;
@@ -129,8 +135,11 @@ void ContentManager::start() {
 
     // The app hears of a fall back once it runs, so the listeners that its main module adds receive it.
     if (const std::optional<ReleasePackage::Recovery> recovery = release->takeRecovery()) {
-        const core::Json report = {{"manifest", recovery->failed.toHex()}, {"reason", recovery->reason}};
-        recoveryReport = core::ScopedConnection(engine.getEvents().on(core::LifecycleEvent::kAppStarted, [this, report](core::EventBus::Event&) { engine.getEvents().emit(core::LifecycleEvent::kContentRecovered, report); }, {.once = true}));
+        // clang-format off
+        recoveryReport = core::ScopedConnection(engine.getEvents().on<core::Engine::AppStarted>([this, manifest = recovery->failed.toHex(), reason = recovery->reason](const core::Engine::AppStarted&, core::EventBus::Event&) {
+            engine.getEvents().emit(ContentRecovered{.manifest = manifest, .reason = reason});
+        }, {.once = true}));
+        // clang-format on
     }
 
     // A release without a store downloads nothing, so the group manifest of its rules must be on the device.
@@ -147,9 +156,9 @@ void ContentManager::start() {
 
 void ContentManager::listen() {
     core::EventBus& events = engine.getEvents();
-    listeners.emplace_back(events.on(core::LifecycleEvent::kNetworkOnline, [this](core::EventBus::Event&) { resumeOnline(); }));
-    listeners.emplace_back(events.on(core::LifecycleEvent::kAppBackground, [this](core::EventBus::Event&) { pauseBackground(); }));
-    listeners.emplace_back(events.on(core::LifecycleEvent::kAppActive, [this](core::EventBus::Event&) { resumeBackground(); }));
+    listeners.emplace_back(events.on<core::Engine::NetworkOnline>([this](const core::Engine::NetworkOnline&, core::EventBus::Event&) { resumeOnline(); }));
+    listeners.emplace_back(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { pauseBackground(); }));
+    listeners.emplace_back(events.on<core::Engine::AppActive>([this](const core::Engine::AppActive&, core::EventBus::Event&) { resumeBackground(); }));
 }
 
 void ContentManager::resumeOnline() {
@@ -770,7 +779,7 @@ void ContentManager::check(std::function<void(std::optional<Update>, std::option
 
         if (failure) {
             fail(*failure);
-            engine.getEvents().emit(core::LifecycleEvent::kContentUpdateFailed, {{"code", Error::getCodeName(failure->getCode())}, {"message", failure->what()}});
+            engine.getEvents().emit(ContentUpdateFailed{.code = failure->getCode(), .message = failure->what()});
             done(std::nullopt, std::move(failure));
             return;
         }
@@ -784,7 +793,7 @@ void ContentManager::check(std::function<void(std::optional<Update>, std::option
 
         offer = std::make_unique<UpdateOffer>(std::move(*found));
         installed = false;
-        engine.getEvents().emit(core::LifecycleEvent::kContentUpdateAvailable, {{"generation", offer->generation}, {"downloadBytes", offer->downloadBytes}});
+        engine.getEvents().emit(ContentUpdateAvailable{.generation = offer->generation, .downloadBytes = offer->downloadBytes});
         done(getUpdate(), std::nullopt);
     });
     // clang-format on
@@ -825,14 +834,14 @@ void ContentManager::installOffer(ProgressCallback onProgress, Completion done) 
 
         if (failure) {
             fail(*failure);
-            engine.getEvents().emit(core::LifecycleEvent::kContentUpdateFailed, {{"code", Error::getCodeName(failure->getCode())}, {"message", failure->what()}});
+            engine.getEvents().emit(ContentUpdateFailed{.code = failure->getCode(), .message = failure->what()});
             done(std::move(failure));
             return;
         }
 
         status = Status::Ready;
         installed = true;
-        engine.getEvents().emit(core::LifecycleEvent::kContentUpdateReady, {{"generation", offer->generation}});
+        engine.getEvents().emit(ContentUpdateReady{.generation = offer->generation});
         done(std::nullopt);
     });
     // clang-format on

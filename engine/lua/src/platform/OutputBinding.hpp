@@ -6,6 +6,7 @@
 
 #include "haylen/lua/Type.hpp"
 #include "haylen/platform/Output.hpp"
+#include "haylen/platform/Outputs.hpp"
 
 struct lua_State;
 
@@ -27,6 +28,8 @@ class OutputBinding final {
     static int open(lua_State* L);
 
   private:
+    static void pushInput(lua_State* L, const haylen::platform::Outputs::OutputInput& event);
+
     static constexpr std::array<std::string_view, 5> kOptions{"fullscreen", "width", "height", "title", "clearColor"};
 
     static int id(lua_State* L);

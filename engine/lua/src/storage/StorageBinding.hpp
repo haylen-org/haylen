@@ -7,6 +7,9 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/storage/SaveSlots.hpp"
 
 struct lua_State;
@@ -23,6 +26,19 @@ namespace haylen::lua::storage {
 // Installs `haylen.storage`, which reads and writes the private files of the user and the save slots kept among them, on the frame thread or, with the functions whose names end in `Async`, on the I/O pool.
 class StorageBinding final {
   public:
+    // A save slot that the app wrote, valid while the event is delivered.
+    struct SaveSlotWritten {
+        std::string_view slot;
+        std::uint64_t revision = 0;
+        int version = 1;
+
+        static void describe(haylen::core::TypeBuilder<SaveSlotWritten>& type) {
+            type.name("SaveSlotWritten").category(haylen::core::TypeDescriptor::Category::Event).field<&SaveSlotWritten::slot>("slot").field<&SaveSlotWritten::revision>("revision").field<&SaveSlotWritten::version>("version");
+        }
+    };
+
+    static void registerEvents(haylen::core::TypeRegistry& types);
+
     static void install(lua_State* L);
 
   private:

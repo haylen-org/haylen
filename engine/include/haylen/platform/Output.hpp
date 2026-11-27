@@ -1,11 +1,14 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -101,3 +104,17 @@ class Output final {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<platform::Output::Ending> {
+    static std::optional<platform::Output::Ending> fromName(std::string_view name) {
+        const auto found = std::ranges::find(platform::Output::kEndingNames, name, &std::pair<std::string_view, platform::Output::Ending>::first);
+        return found != platform::Output::kEndingNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(platform::Output::Ending value) {
+        return std::ranges::find(platform::Output::kEndingNames, value, &std::pair<std::string_view, platform::Output::Ending>::second)->first;
+    }
+};
+
+} // namespace haylen::core

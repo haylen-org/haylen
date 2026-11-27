@@ -116,6 +116,8 @@ set(HAYLEN_TEST_SOURCES
   core/Base64Tests.cpp
   core/ContainerTests.cpp
   core/CoreTests.cpp
+  core/EngineEventsTests.cpp
+  core/EventBusTests.cpp
   core/FloatBufferTests.cpp
   core/FrameOrderTests.cpp
   core/FunctionTests.cpp
@@ -288,6 +290,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/DamagedNavMeshes.cpp
   support/FontCollection.cpp
   support/EngineFixture.cpp
+  support/EventLog.cpp
   support/EventLoop.cpp
   support/FakeVideoDecoder.cpp
   support/GltfFiles.cpp

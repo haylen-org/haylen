@@ -17,10 +17,15 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/platform/AppPlugin.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Fold.hpp"
+#include "haylen/platform/Orientation.hpp"
 #include "haylen/plugins/PluginRegistry.hpp"
 
 namespace haylen::platform {
@@ -155,6 +160,215 @@ class Engine final {
         virtual void leave() noexcept = 0;
     };
 
+    // The events that the engine publishes on its bus, which scripts hear by the name of each type with a lowercase first letter, such as `appBackground`. The engine registers them before its plugins start, and the texts they carry are valid while the event is delivered.
+    struct AppStarted {
+        static void describe(TypeBuilder<AppStarted>& type) {
+            type.name("AppStarted").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct AppActive {
+        static void describe(TypeBuilder<AppActive>& type) {
+            type.name("AppActive").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct AppInactive {
+        static void describe(TypeBuilder<AppInactive>& type) {
+            type.name("AppInactive").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct AppBackground {
+        static void describe(TypeBuilder<AppBackground>& type) {
+            type.name("AppBackground").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct AppLowMemory {
+        platform::Event::MemoryLevel level = platform::Event::MemoryLevel::Warning;
+
+        static void describe(TypeBuilder<AppLowMemory>& type) {
+            type.name("AppLowMemory").category(TypeDescriptor::Category::Event).field<&AppLowMemory::level>("level");
+        }
+    };
+    struct AppQuitRequested {
+        static void describe(TypeBuilder<AppQuitRequested>& type) {
+            type.name("AppQuitRequested").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct AppStopping {
+        static void describe(TypeBuilder<AppStopping>& type) {
+            type.name("AppStopping").category(TypeDescriptor::Category::Event);
+        }
+    };
+
+    // The error that stopped the app, with the phase it happened in, which scripts read as the error record of `getErrorRecord`.
+    struct AppErrorRaised {
+        core::AppError error;
+        std::string_view phase;
+
+        static void describe(TypeBuilder<AppErrorRaised>& type) {
+            type.name("AppErrorRaised").category(TypeDescriptor::Category::Event).field<&AppErrorRaised::phase>("phase");
+        }
+    };
+
+    // The error that the app recovered from, once it left the error screen.
+    struct AppRecovered {
+        core::AppError error;
+        std::string_view phase;
+
+        static void describe(TypeBuilder<AppRecovered>& type) {
+            type.name("AppRecovered").category(TypeDescriptor::Category::Event).field<&AppRecovered::phase>("phase");
+        }
+    };
+    struct LinkOpened {
+        std::string_view url;
+
+        static void describe(TypeBuilder<LinkOpened>& type) {
+            type.name("LinkOpened").category(TypeDescriptor::Category::Event).field<&LinkOpened::url>("url");
+        }
+    };
+    struct Paused {
+        static void describe(TypeBuilder<Paused>& type) {
+            type.name("Paused").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct Unpaused {
+        static void describe(TypeBuilder<Unpaused>& type) {
+            type.name("Unpaused").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct PluginStarted {
+        std::string_view name;
+
+        static void describe(TypeBuilder<PluginStarted>& type) {
+            type.name("PluginStarted").category(TypeDescriptor::Category::Event).field<&PluginStarted::name>("name");
+        }
+    };
+    struct PluginStopped {
+        std::string_view name;
+
+        static void describe(TypeBuilder<PluginStopped>& type) {
+            type.name("PluginStopped").category(TypeDescriptor::Category::Event).field<&PluginStopped::name>("name");
+        }
+    };
+
+    // The size of the framebuffer of the window in pixels.
+    struct WindowResized {
+        float width = 0.0F;
+        float height = 0.0F;
+
+        static void describe(TypeBuilder<WindowResized>& type) {
+            type.name("WindowResized").category(TypeDescriptor::Category::Event).field<&WindowResized::width>("width").field<&WindowResized::height>("height");
+        }
+    };
+    struct WindowFocusGained {
+        static void describe(TypeBuilder<WindowFocusGained>& type) {
+            type.name("WindowFocusGained").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct WindowFocusLost {
+        static void describe(TypeBuilder<WindowFocusLost>& type) {
+            type.name("WindowFocusLost").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct WindowFullscreenChanged {
+        bool fullscreen = false;
+
+        static void describe(TypeBuilder<WindowFullscreenChanged>& type) {
+            type.name("WindowFullscreenChanged").category(TypeDescriptor::Category::Event).field<&WindowFullscreenChanged::fullscreen>("fullscreen");
+        }
+    };
+    struct WindowOrientationChanged {
+        platform::Orientation orientation = platform::Orientation::Any;
+
+        static void describe(TypeBuilder<WindowOrientationChanged>& type) {
+            type.name("WindowOrientationChanged").category(TypeDescriptor::Category::Event).field<&WindowOrientationChanged::orientation>("orientation");
+        }
+    };
+
+    // The safe area in design units.
+    struct WindowSafeAreaChanged {
+        float x = 0.0F;
+        float y = 0.0F;
+        float width = 0.0F;
+        float height = 0.0F;
+
+        static void describe(TypeBuilder<WindowSafeAreaChanged>& type) {
+            type.name("WindowSafeAreaChanged").category(TypeDescriptor::Category::Event).field<&WindowSafeAreaChanged::x>("x").field<&WindowSafeAreaChanged::y>("y").field<&WindowSafeAreaChanged::width>("width").field<&WindowSafeAreaChanged::height>("height");
+        }
+    };
+
+    // The fold of the screen, or none for a flat screen, which scripts read as `window.fold` describes it.
+    struct WindowFoldChanged {
+        std::optional<platform::Fold> fold;
+
+        static void describe(TypeBuilder<WindowFoldChanged>& type) {
+            type.name("WindowFoldChanged").category(TypeDescriptor::Category::Event);
+        }
+    };
+
+    // The cutouts of the screen in pixels, which scripts read in design units. The list is valid while the event is delivered.
+    struct WindowCutoutsChanged {
+        std::span<const math::Rect> cutouts;
+
+        static void describe(TypeBuilder<WindowCutoutsChanged>& type) {
+            type.name("WindowCutoutsChanged").category(TypeDescriptor::Category::Event);
+        }
+    };
+
+    // The position of the window on the desktop in points.
+    struct WindowMoved {
+        float x = 0.0F;
+        float y = 0.0F;
+
+        static void describe(TypeBuilder<WindowMoved>& type) {
+            type.name("WindowMoved").category(TypeDescriptor::Category::Event).field<&WindowMoved::x>("x").field<&WindowMoved::y>("y");
+        }
+    };
+
+    // The area that the on-screen keyboard covers in design units.
+    struct KeyboardShown {
+        float x = 0.0F;
+        float y = 0.0F;
+        float width = 0.0F;
+        float height = 0.0F;
+
+        static void describe(TypeBuilder<KeyboardShown>& type) {
+            type.name("KeyboardShown").category(TypeDescriptor::Category::Event).field<&KeyboardShown::x>("x").field<&KeyboardShown::y>("y").field<&KeyboardShown::width>("width").field<&KeyboardShown::height>("height");
+        }
+    };
+    struct KeyboardHidden {
+        static void describe(TypeBuilder<KeyboardHidden>& type) {
+            type.name("KeyboardHidden").category(TypeDescriptor::Category::Event);
+        }
+    };
+
+    // The gamepad counts from one, as `haylen.input` counts gamepads.
+    struct GamepadConnected {
+        int gamepad = 0;
+        std::string_view name;
+
+        static void describe(TypeBuilder<GamepadConnected>& type) {
+            type.name("GamepadConnected").category(TypeDescriptor::Category::Event).field<&GamepadConnected::gamepad>("gamepad").field<&GamepadConnected::name>("name");
+        }
+    };
+    struct GamepadDisconnected {
+        int gamepad = 0;
+        std::string_view name;
+
+        static void describe(TypeBuilder<GamepadDisconnected>& type) {
+            type.name("GamepadDisconnected").category(TypeDescriptor::Category::Event).field<&GamepadDisconnected::gamepad>("gamepad").field<&GamepadDisconnected::name>("name");
+        }
+    };
+    struct NetworkOnline {
+        static void describe(TypeBuilder<NetworkOnline>& type) {
+            type.name("NetworkOnline").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct NetworkOffline {
+        static void describe(TypeBuilder<NetworkOffline>& type) {
+            type.name("NetworkOffline").category(TypeDescriptor::Category::Event);
+        }
+    };
+
     Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application);
     ~Engine();
 
@@ -244,7 +458,7 @@ class Engine final {
     // Returns the error that stopped the app, or null while it runs.
     [[nodiscard]] const core::AppError* getError() const noexcept;
 
-    // The record of the error that stopped the app, as the page and the event `appError` receive it with the phase where it rose, or null while the app runs.
+    // The record of the error that stopped the app, as the page and the event `appErrorRaised` receive it with the phase where it rose, or null while the app runs.
     [[nodiscard]] Json getErrorRecord() const;
 
     // Whether the error that stopped the app came from code that runs again, so fixing it in development resumes the app instead of restarting it.
@@ -384,6 +598,9 @@ class Engine final {
     Signal<platform::Event::MemoryLevel> lowMemory;
 
   private:
+    // Registers the events that the engine and the services it owns publish.
+    static void registerEvents(TypeRegistry& types);
+
     // Tells the observer of the calls of the host that one runs, for as long as the scope lives.
     class EntryScope final {
       public:
@@ -426,10 +643,6 @@ class Engine final {
     void showError(const core::AppError& error, bool resumable);
     void publishDeviceChanges();
     void publishKeyboard(const math::Rect& value);
-    [[nodiscard]] Json describeFold(const std::optional<platform::Fold>& fold) const;
-
-    // A rectangle of framebuffer pixels as the table of design units that events carry.
-    [[nodiscard]] Json toDesignJson(const math::Rect& pixels) const;
 
     void dispatchEvent(const platform::Event& event);
     void render(std::size_t plugins);

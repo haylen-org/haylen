@@ -4,7 +4,6 @@
 #include <stdexcept>
 
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "platform/Host.hpp"
 
 namespace haylen::platform {
@@ -45,7 +44,7 @@ bool Accessibility::pump() {
     const bool changed = reported != settings;
     if (changed) {
         settings = reported;
-        events.emit(core::LifecycleEvent::kAccessibilitySettingsChanged, settings.toJson());
+        events.emit(AccessibilitySettingsChanged{.settings = settings});
     }
 
     const bool wanted = host.isAccessibilityTreeWanted();
@@ -54,6 +53,10 @@ bool Accessibility::pump() {
 
     const std::scoped_lock lock(mutex);
     return changed || wish || !requests.empty();
+}
+
+void Accessibility::registerEvents(core::TypeRegistry& types) {
+    types.add<AccessibilitySettingsChanged>();
 }
 
 } // namespace haylen::platform

@@ -18,6 +18,8 @@
 #include "haylen/audio/Tap.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::core {
@@ -43,6 +45,28 @@ struct MixerState;
 // Mixes sounds through named buses. The `master` bus feeds the output, and `music`, `sfx`, `ui` and `ambience` exist from the start. Every call runs on the frame thread, and calls with a voice that already finished do nothing. Volumes, pans, positions and spatialization settings must be finite, pitches finite and above 0 and fades from 0 to `kMaxFadeSeconds`, or the call throws `std::invalid_argument`.
 class Mixer final {
   public:
+    // The events of the audio output, which the audio plugin publishes and registers when it starts: an interruption of the system began or ended, the route of the output changed, and a browser let the output play after the first gesture of the person.
+    struct AudioInterrupted {
+        static void describe(core::TypeBuilder<AudioInterrupted>& type) {
+            type.name("AudioInterrupted").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct AudioResumed {
+        static void describe(core::TypeBuilder<AudioResumed>& type) {
+            type.name("AudioResumed").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct AudioRouteChanged {
+        static void describe(core::TypeBuilder<AudioRouteChanged>& type) {
+            type.name("AudioRouteChanged").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct AudioUnlocked {
+        static void describe(core::TypeBuilder<AudioUnlocked>& type) {
+            type.name("AudioUnlocked").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
     using VoiceId = std::uint64_t;
 
     static constexpr float kMaxFadeSeconds = 86400.0F;

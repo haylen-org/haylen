@@ -6,7 +6,6 @@
 #include "development/Development.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 
 namespace haylen::lua::plugins {
@@ -18,7 +17,7 @@ void ExecutionBudgetPlugin::start(haylen::core::Engine& engine) {
     }
 
     // clang-format off
-    stopping = haylen::core::ScopedConnection(engine.getEvents().on(haylen::core::LifecycleEvent::kAppStopping, [this](haylen::core::EventBus::Event&) {
+    stopping = haylen::core::ScopedConnection(engine.getEvents().on<haylen::core::Engine::AppStopping>([this](const haylen::core::Engine::AppStopping&, haylen::core::EventBus::Event&) {
         lua::Development::of(*session).getExecutionBudget().finishApp();
     }, {.priority = std::numeric_limits<int>::max()}));
     // clang-format on

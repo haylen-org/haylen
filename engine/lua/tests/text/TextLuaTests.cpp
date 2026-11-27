@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextOptions.hpp"
@@ -258,13 +258,13 @@ TEST_F(TextLuaTest, KeepsTheImagesOfRichTextThatFramesKeepDrawing) {
     std::vector<std::string> log;
     // clang-format off
     const auto record = [&log](std::string kind) {
-        return [&log, kind](haylen::core::EventBus::Event& event) {
-            log.push_back(kind + " " + event.getData().at("path").get<std::string>());
+        return [&log, kind](const auto& asset, haylen::core::EventBus::Event&) {
+            log.push_back(kind + " " + asset.path);
         };
     };
     // clang-format on
-    const haylen::core::Connection loaded = fixture.engine().getEvents().on(haylen::core::LifecycleEvent::kAssetLoaded, record("loaded"));
-    const haylen::core::Connection unloaded = fixture.engine().getEvents().on(haylen::core::LifecycleEvent::kAssetUnloaded, record("unloaded"));
+    const haylen::core::Connection loaded = fixture.engine().getEvents().on<haylen::assets::Manager::AssetLoaded>(record("loaded"));
+    const haylen::core::Connection unloaded = fixture.engine().getEvents().on<haylen::assets::Manager::AssetUnloaded>(record("unloaded"));
 
     fixture.runLua("drawn = true require('haylen.scene').push({render = function() graphics2d.beginScreen() if drawn then graphics2d.drawRichText('Coins [img=images/coin.png]', 0, 0, {tint = '#FF8080'}) end end})");
     fixture.frames(5);

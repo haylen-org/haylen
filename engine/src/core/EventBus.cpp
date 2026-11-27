@@ -1,48 +1,57 @@
 #include "haylen/core/EventBus.hpp"
 
+#include <algorithm>
+#include <format>
 #include <stdexcept>
 
 namespace haylen::core {
 
-const Json& EventBus::kNull = *new const Json();
-
-EventBus::EventBus(FrameQueue& frameQueue) : queue(frameQueue), state(std::make_shared<State>()) {}
+EventBus::EventBus(const TypeRegistry& registry, FrameQueue& frameQueue) : types(registry), queue(frameQueue), state(std::make_shared<State>()) {}
 
 EventBus::~EventBus() {
     clear();
 }
 
-EventBus::Listeners* EventBus::State::findNamed(std::string_view name) const {
-    const auto found = named.find(name);
-    return found == named.end() ? nullptr : found->second.get();
-}
-
-EventBus::Listeners* EventBus::State::findTyped(std::type_index type) const {
-    const auto found = typed.find(type);
-    return found == typed.end() ? nullptr : found->second.get();
-}
-
-bool EventBus::State::deliver(Listeners* listeners, Event event) {
-    if (listeners != nullptr && !listeners->empty()) {
+bool EventBus::State::deliver(const TypeDescriptor& type, const void* value, std::string_view channel) {
+    Event event(type, channel, value);
+    Listeners* found = type.getId() < listeners.size() ? listeners[type.getId()].get() : nullptr;
+    if (found != nullptr && !found->empty()) {
         ++heard;
-        listeners->emit(event);
+        found->emit(event);
     }
 
     return event.isConsumed();
 }
 
-void EventBus::requireHandler(const Handler& handler) {
-    if (!handler) {
+void EventBus::requireListener(bool present) {
+    if (!present) {
         throw std::invalid_argument("An event listener needs a function.");
     }
 }
 
-Connection EventBus::subscribe(std::unique_ptr<Listeners>& listeners, Handler handler, Options options) {
+void EventBus::requireEvent(const TypeDescriptor& type) {
+    if (type.getCategory() != TypeDescriptor::Category::Event) {
+        throw std::invalid_argument(std::format("The type \"{}\" is not an event.", type.getName()));
+    }
+}
+
+Connection EventBus::on(const TypeDescriptor& type, Handler handler) {
+    return on(type, std::move(handler), Options{});
+}
+
+// A once listener disconnects itself after the first event that reaches it, since events of other channels or rejected by the filter do not count. The slot holds its own connection, which only refers back to the slot weakly. A rejected listener leaves no event type behind, so the topics list only events that had listeners.
+Connection EventBus::on(const TypeDescriptor& type, Handler handler, Options options) {
+    requireListener(static_cast<bool>(handler));
+    requireEvent(type);
+    if (type.getId() >= state->listeners.size()) {
+        state->listeners.resize(type.getId() + 1);
+    }
+
+    std::unique_ptr<Listeners>& listeners = state->listeners[type.getId()];
     if (!listeners) {
         listeners = std::make_unique<Listeners>();
     }
 
-    // A once listener disconnects itself after the first event that reaches it, since events of other channels or rejected by the filter do not count. The slot holds its own connection, which only refers back to the slot weakly.
     auto connection = std::make_shared<Connection>();
     // clang-format off
     *connection = listeners->connect([handler = std::move(handler), channel = std::move(options.channel), filter = std::move(options.filter), once = options.once, connection](Event& event) {
@@ -61,43 +70,12 @@ Connection EventBus::subscribe(std::unique_ptr<Listeners>& listeners, Handler ha
     return *connection;
 }
 
-Connection EventBus::on(std::string_view name, Handler handler) {
-    return on(name, std::move(handler), Options{});
-}
-
-// A rejected listener leaves no event behind, so the topics list only events that had listeners.
-Connection EventBus::on(std::string_view name, Handler handler, Options options) {
-    requireHandler(handler);
-    auto found = state->named.find(name);
-    if (found == state->named.end()) {
-        found = state->named.emplace(std::string(name), nullptr).first;
-    }
-
-    return subscribe(found->second, std::move(handler), std::move(options));
-}
-
-bool EventBus::emit(std::string_view name, const Json& data, std::string_view channel) {
-    return state->deliver(state->findNamed(name), Event(name, channel, data, nullptr, std::type_index(typeid(void))));
-}
-
-void EventBus::post(std::string name, Json data, std::string channel) {
-    // clang-format off
-    queue.post([weak = std::weak_ptr<State>(state), name = std::move(name), data = std::move(data), channel = std::move(channel)] {
-        if (const std::shared_ptr<State> target = weak.lock()) {
-            target->deliver(target->findNamed(name), Event(name, channel, data, nullptr, std::type_index(typeid(void))));
-        }
-    });
-    // clang-format on
+bool EventBus::emit(const TypeDescriptor& type, const void* value, std::string_view channel) {
+    return state->deliver(type, value, channel);
 }
 
 void EventBus::clear() noexcept {
-    for (const auto& [name, listeners] : state->named) {
-        if (listeners) {
-            listeners->clear();
-        }
-    }
-
-    for (const auto& [type, listeners] : state->typed) {
+    for (const std::unique_ptr<Listeners>& listeners : state->listeners) {
         if (listeners) {
             listeners->clear();
         }
@@ -105,11 +83,17 @@ void EventBus::clear() noexcept {
 }
 
 void EventBus::readTopics(std::vector<Topic>& topics) const {
-    topics.resize(state->named.size());
+    const auto count = std::ranges::count_if(state->listeners, [](const std::unique_ptr<Listeners>& listeners) { return listeners != nullptr; });
+    topics.resize(static_cast<std::size_t>(count));
     std::size_t index = 0;
-    for (const auto& [name, listeners] : state->named) {
+    for (std::size_t id = 0; id < state->listeners.size(); ++id) {
+        const Listeners* listeners = state->listeners[id].get();
+        if (listeners == nullptr) {
+            continue;
+        }
+
         Topic& topic = topics[index++];
-        topic.name = name;
+        topic.name = types.at(static_cast<TypeDescriptor::Id>(id)).getEventName();
         topic.listeners = listeners->size();
         topic.emissions = listeners->getEmissionCount();
         topic.stale = listeners->getStaleCount();

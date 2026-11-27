@@ -4,46 +4,44 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
-#include <typeindex>
-#include <unordered_map>
+#include <type_traits>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/FrameQueue.hpp"
-#include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::core {
 
-// Publishes events to listeners that subscribe by name or, from C++, by type. Listeners run by descending priority, can listen to one channel or to all of them, can filter events and can consume an event so later listeners skip it. Events are delivered at once on the frame thread, or queued from any thread and delivered at the end of the frame. The engine publishes its lifecycle events here, with the names that `LifecycleEvent` lists.
+// Publishes the events of the engine, its plugins and the app. Every event is a value of a C++ type that the type registry holds as an event, such as `Engine::WindowResized`, and C++ listens by that type and reads the value as it is. Scripts listen by the event name of the type, such as `windowResized`, and read the registered fields of the value. Listeners run by descending priority, can listen to one channel or to all of them, can filter events and can consume an event so later listeners skip it. Events are delivered at once on the frame thread, or queued from any thread and delivered at the end of the frame. Emitting an event allocates nothing.
 class EventBus final {
   public:
     class Event final {
       public:
-        [[nodiscard]] std::string_view getName() const noexcept {
-            return name;
+        [[nodiscard]] const TypeDescriptor& getType() const noexcept {
+            return *type;
         }
         [[nodiscard]] std::string_view getChannel() const noexcept {
             return channel;
         }
-        [[nodiscard]] const Json& getData() const noexcept {
-            return data;
+
+        // Returns the value the event carries, which is a value of the C++ type of the event, or the value that a scripting layer gives an event without a C++ type.
+        [[nodiscard]] const void* getValue() const noexcept {
+            return value;
         }
 
-        // Returns the native value the event carries when it has that type, such as the value of a typed event or the scene of a scene event, or null otherwise.
+        // Returns the value when the event has the C++ type `T`, or null otherwise.
         template <typename T> [[nodiscard]] const T* get() const noexcept {
-            return type == std::type_index(typeid(T)) ? static_cast<const T*>(value) : nullptr;
-        }
-
-        // Returns the type of the native value, which is `void` for events that carry only data.
-        [[nodiscard]] std::type_index getType() const noexcept {
-            return type;
+            const std::type_info* held = type->getType();
+            return held != nullptr && *held == typeid(T) ? static_cast<const T*>(value) : nullptr;
         }
 
         void consume() noexcept {
@@ -56,17 +54,16 @@ class EventBus final {
       private:
         friend class EventBus;
 
-        Event(std::string_view eventName, std::string_view eventChannel, const Json& eventData, const void* eventValue, std::type_index eventType) noexcept : name(eventName), channel(eventChannel), data(eventData), value(eventValue), type(eventType) {}
+        Event(const TypeDescriptor& eventType, std::string_view eventChannel, const void* eventValue) noexcept : type(&eventType), channel(eventChannel), value(eventValue) {}
 
-        std::string_view name;
+        const TypeDescriptor* type;
         std::string_view channel;
-        const Json& data;
         const void* value;
-        std::type_index type;
         bool consumed = false;
     };
 
     using Handler = std::function<void(Event&)>;
+    template <typename T> using Listener = std::function<void(const T& value, Event& event)>;
 
     struct Options {
         // Listens only to events published on this channel. An empty channel listens to every channel.
@@ -81,6 +78,11 @@ class EventBus final {
         std::function<bool(const Event&)> filter{};
     };
 
+    // The priorities of the listeners of the engine and its plugins that act on a fact before the app hears it, such as the audio that comes back when the app becomes active, or after the app heard it, such as the storage that saves what the listeners of the app changed. The app listens between them with its own priorities.
+    static constexpr int kBeforeApp = 1 << 24;
+    static constexpr int kAfterApp = -(1 << 24);
+
+    // The listeners of one event type, with its event name, its emits since its first listener and the listeners whose owner ended.
     struct Topic {
         std::string name;
         std::size_t listeners = 0;
@@ -88,59 +90,56 @@ class EventBus final {
         std::size_t stale = 0;
     };
 
-    explicit EventBus(FrameQueue& frameQueue);
+    EventBus(const TypeRegistry& registry, FrameQueue& frameQueue);
     ~EventBus();
 
     EventBus(const EventBus&) = delete;
     EventBus& operator=(const EventBus&) = delete;
 
-    Connection on(std::string_view name, Handler handler);
-    Connection on(std::string_view name, Handler handler, Options options);
+    // Listens to the events of the registered type `T`. Throws `std::logic_error` for a type that is not registered.
+    template <typename T> Connection on(Listener<T> listener) {
+        return on<T>(std::move(listener), Options{});
+    }
+    template <typename T> Connection on(Listener<T> listener, Options options) {
+        requireListener(static_cast<bool>(listener));
+        // clang-format off
+        return on(types.get<T>(), [listener = std::move(listener)](Event& event) {
+            listener(*static_cast<const T*>(event.getValue()), event);
+        }, std::move(options));
+        // clang-format on
+    }
 
-    template <typename T> Connection on(Handler handler) {
-        return on<T>(std::move(handler), Options{});
-    }
-    template <typename T> Connection on(Handler handler, Options options) {
-        requireHandler(handler);
-        return subscribe(state->typed[std::type_index(typeid(T))], std::move(handler), std::move(options));
-    }
+    // Listens to the events of a registered type through its descriptor, such as a scripting layer does, which reads the value through `Event::getValue`.
+    Connection on(const TypeDescriptor& type, Handler handler);
+    Connection on(const TypeDescriptor& type, Handler handler, Options options);
 
     // Delivers the event right away and returns whether a listener consumed it.
-    bool emit(std::string_view name, const Json& data = {}, std::string_view channel = {});
-
-    // Delivers a named event that also carries a native value, which listeners read with `Event::get`.
-    template <typename T> bool emitWith(std::string_view name, const T& value, const Json& data = {}, std::string_view channel = {}) {
-        return state->deliver(state->findNamed(name), Event(name, channel, data, &value, std::type_index(typeid(T))));
+    template <typename T> bool emit(const T& value, std::string_view channel = {}) {
+        return emit(types.get<T>(), &value, channel);
     }
 
-    // Delivers a typed event to the listeners of its type.
+    // Delivers a value as an event of a registered type, which must be a value of the C++ type of the event when it has one.
+    bool emit(const TypeDescriptor& type, const void* value, std::string_view channel = {});
+
+    // Queues the event from any thread with a copy of its value. It is delivered on the frame thread at the end of the frame.
     template <typename T>
-        requires(!std::convertible_to<T, std::string_view>)
-    bool emit(const T& value, std::string_view channel = {}) {
-        return state->deliver(state->findTyped(std::type_index(typeid(T))), Event({}, channel, kNull, &value, std::type_index(typeid(T))));
-    }
-
-    // Queues the event from any thread. It is delivered on the frame thread at the end of the frame.
-    void post(std::string name, Json data = {}, std::string channel = {});
-
-    // Queues a named event that carries a native value, which is copied until the event is delivered.
-    template <typename T> void postWith(std::string name, T value, std::string channel = {}) {
+        requires(!std::same_as<std::remove_cvref_t<T>, TypeDescriptor>)
+    void post(T value, std::string channel = {}) {
         // clang-format off
-        queue.post([weak = std::weak_ptr<State>(state), name = std::move(name), value = std::move(value), channel = std::move(channel)] {
+        queue.post([weak = std::weak_ptr<State>(state), registry = &types, value = std::move(value), channel = std::move(channel)] {
             if (const std::shared_ptr<State> target = weak.lock()) {
-                target->deliver(target->findNamed(name), Event(name, channel, kNull, &value, std::type_index(typeid(T))));
+                target->deliver(registry->get<T>(), &value, channel);
             }
         });
         // clang-format on
     }
 
-    template <typename T>
-        requires(!std::convertible_to<T, std::string_view>)
-    void post(T value, std::string channel = {}) {
+    // Queues a value as an event of a registered type without a C++ type, such as the values of an event that a script posts.
+    template <typename T> void post(const TypeDescriptor& type, T value, std::string channel = {}) {
         // clang-format off
-        queue.post([weak = std::weak_ptr<State>(state), value = std::move(value), channel = std::move(channel)] {
+        queue.post([weak = std::weak_ptr<State>(state), type = &type, value = std::move(value), channel = std::move(channel)] {
             if (const std::shared_ptr<State> target = weak.lock()) {
-                target->deliver(target->findTyped(std::type_index(typeid(T))), Event({}, channel, kNull, &value, std::type_index(typeid(T))));
+                target->deliver(*type, &value, channel);
             }
         });
         // clang-format on
@@ -153,28 +152,24 @@ class EventBus final {
         return state->heard;
     }
 
-    // Fills `topics` with every named event that has ever had a listener, with its listener count, its emits since then and the listeners whose owner is gone, in the storage it holds.
+    // Fills `topics` with every event type that has ever had a listener, in the storage it holds.
     void readTopics(std::vector<Topic>& topics) const;
 
   private:
     using Listeners = Signal<Event&>;
 
+    // The listeners of each event type, by the id of its descriptor.
     struct State {
-        std::map<std::string, std::unique_ptr<Listeners>, std::less<>> named;
-        std::unordered_map<std::type_index, std::unique_ptr<Listeners>> typed;
-
-        [[nodiscard]] Listeners* findNamed(std::string_view name) const;
-        [[nodiscard]] Listeners* findTyped(std::type_index type) const;
-        bool deliver(Listeners* listeners, Event event);
-
+        std::vector<std::unique_ptr<Listeners>> listeners;
         std::uint64_t heard = 0;
+
+        bool deliver(const TypeDescriptor& type, const void* value, std::string_view channel);
     };
 
-    static const Json& kNull;
+    static void requireListener(bool present);
+    static void requireEvent(const TypeDescriptor& type);
 
-    static void requireHandler(const Handler& handler);
-    static Connection subscribe(std::unique_ptr<Listeners>& listeners, Handler handler, Options options);
-
+    const TypeRegistry& types;
     FrameQueue& queue;
     std::shared_ptr<State> state;
 };

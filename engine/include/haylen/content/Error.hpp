@@ -8,6 +8,8 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumNames.hpp"
+
 namespace haylen::content {
 
 // A failure of protected content, named by a code so callers can tell a damaged install from a missing key, a network that is down or a rejected update, with what else is known about it. Messages and details name files the app knows, manifests, packs and IDs, and never keys or decrypted bytes.
@@ -85,6 +87,7 @@ class Error final : public std::runtime_error {
 
     // The name of a code as Lua and events read it, such as `networkOffline`.
     [[nodiscard]] static std::string_view getCodeName(Code value) noexcept;
+    [[nodiscard]] static std::optional<Code> findCode(std::string_view name) noexcept;
 
   private:
     static const std::array<std::pair<std::string_view, Code>, 34> kCodeNames;
@@ -94,3 +97,16 @@ class Error final : public std::runtime_error {
 };
 
 } // namespace haylen::content
+
+namespace haylen::core {
+
+template <> struct EnumNames<content::Error::Code> {
+    static std::optional<content::Error::Code> fromName(std::string_view name) {
+        return content::Error::findCode(name);
+    }
+    static std::string_view name(content::Error::Code value) {
+        return content::Error::getCodeName(value);
+    }
+};
+
+} // namespace haylen::core

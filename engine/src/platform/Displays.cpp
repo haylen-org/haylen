@@ -4,7 +4,6 @@
 #include <utility>
 
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 
 namespace haylen::platform {
 
@@ -38,16 +37,16 @@ void Displays::refresh() {
     unlisted = window.hasUnlistedDisplays();
     for (const Display& display : previous) {
         if (find(display.id) == nullptr) {
-            events.emit(core::LifecycleEvent::kDisplayDisconnected, {{"display", display.id}, {"name", display.name}});
+            events.emit(DisplayDisconnected{.display = display.id, .name = display.name});
         }
     }
 
     for (const Display& display : displays) {
         const auto known = std::ranges::find(previous, display.id, &Display::id);
         if (known == previous.end()) {
-            events.emit(core::LifecycleEvent::kDisplayConnected, {{"display", display.id}, {"name", display.name}});
+            events.emit(DisplayConnected{.display = display.id, .name = display.name});
         } else if (*known != display) {
-            events.emit(core::LifecycleEvent::kDisplayChanged, {{"display", display.id}, {"name", display.name}});
+            events.emit(DisplayChanged{.display = display.id, .name = display.name});
         }
     }
 
@@ -58,8 +57,15 @@ void Displays::refreshWindowDisplay() {
     std::string display = window.getDisplayId();
     if (display != windowDisplay) {
         windowDisplay = std::move(display);
-        events.emit(core::LifecycleEvent::kWindowDisplayChanged, {{"display", windowDisplay}});
+        events.emit(WindowDisplayChanged{.display = windowDisplay});
     }
+}
+
+void Displays::registerEvents(core::TypeRegistry& types) {
+    types.add<DisplayConnected>();
+    types.add<DisplayDisconnected>();
+    types.add<DisplayChanged>();
+    types.add<WindowDisplayChanged>();
 }
 
 } // namespace haylen::platform

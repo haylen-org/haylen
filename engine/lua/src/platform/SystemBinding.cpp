@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "core/EventsBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -28,6 +29,17 @@ int SystemBinding::info(lua_State* L) {
 int SystemBinding::theme(lua_State* L) {
     lua::Stack::push(L, haylen::platform::System::themeName(lua::Runtime::getEngine(L).getSystem().getTheme()));
     return 1;
+}
+
+void SystemBinding::pushLanguagesChanged(lua_State* L, const haylen::platform::System::SystemLanguagesChanged& event) {
+    lua_createtable(L, 0, 1);
+    lua_createtable(L, static_cast<int>(event.languages.size()), 0);
+    for (std::size_t index = 0; index < event.languages.size(); ++index) {
+        lua::Stack::push(L, event.languages[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "languages");
 }
 
 int SystemBinding::languages(lua_State* L) {
@@ -97,6 +109,7 @@ int SystemBinding::open(lua_State* L) {
 }
 
 void SystemBinding::install(lua_State* L) {
+    lua::core::EventsBinding::addPayload<haylen::platform::System::SystemLanguagesChanged>(&pushLanguagesChanged);
     lua::Binding::preload(L, "haylen.system", &open);
 }
 

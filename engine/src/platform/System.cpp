@@ -10,7 +10,6 @@
 #include <utility>
 
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "localization/LocalTime.hpp"
 #include "platform/Host.hpp"
 
@@ -150,28 +149,28 @@ bool System::publishChanges() {
     if (reportedTheme != theme) {
         published = true;
         theme = reportedTheme;
-        events.emit(core::LifecycleEvent::kSystemThemeChanged, {{"theme", themeName(theme)}});
+        events.emit(SystemThemeChanged{.theme = theme});
     }
 
     const Battery reportedBattery = host.getBattery();
     if (reportedBattery != battery) {
         published = true;
         battery = reportedBattery;
-        events.emit(core::LifecycleEvent::kBatteryChanged, battery.toJson());
+        events.emit(BatteryChanged{.battery = battery});
     }
 
     const std::optional<bool> reportedPowerSaving = host.getPowerSaving();
     if (reportedPowerSaving != powerSaving) {
         published = true;
         powerSaving = reportedPowerSaving;
-        events.emit(core::LifecycleEvent::kPowerSavingChanged, {{"enabled", powerSaving.has_value() ? core::Json(*powerSaving) : core::Json()}});
+        events.emit(PowerSavingChanged{.enabled = powerSaving});
     }
 
     const ThermalState reportedThermalState = host.getThermalState();
     if (reportedThermalState != thermalState) {
         published = true;
         thermalState = reportedThermalState;
-        events.emit(core::LifecycleEvent::kThermalStateChanged, {{"state", thermalStateName(thermalState)}});
+        events.emit(ThermalStateChanged{.state = thermalState});
     }
 
     std::string reportedTimeZone = host.getTimeZone();
@@ -180,7 +179,7 @@ bool System::publishChanges() {
         // The C library keeps the zone it read first, so the local times of the app follow a new one only once it reads the zone again.
         timeZone = std::move(reportedTimeZone);
         localization::LocalTime::reloadZone();
-        events.emit(core::LifecycleEvent::kTimeZoneChanged, {{"timeZone", timeZone}});
+        events.emit(TimeZoneChanged{.timeZone = timeZone});
     }
 
     // The revision tells of a change without a copy of the list, and a list that changed back between two frames publishes nothing.
@@ -193,7 +192,7 @@ bool System::publishChanges() {
     std::vector<std::string> reportedLanguages = host.getLanguages();
     if (reportedLanguages != languages) {
         languages = std::move(reportedLanguages);
-        events.emit(core::LifecycleEvent::kSystemLanguagesChanged, {{"languages", languages}});
+        events.emit(SystemLanguagesChanged{.languages = languages});
         published = true;
     }
 
@@ -204,8 +203,27 @@ std::string_view System::themeName(Theme value) noexcept {
     return std::ranges::find(kThemeNames, value, &std::pair<std::string_view, Theme>::second)->first;
 }
 
+std::optional<Theme> System::themeFromName(std::string_view name) noexcept {
+    const auto found = std::ranges::find(kThemeNames, name, &std::pair<std::string_view, Theme>::first);
+    return found != kThemeNames.end() ? std::optional(found->second) : std::nullopt;
+}
+
 std::string_view System::thermalStateName(ThermalState value) noexcept {
     return std::ranges::find(kThermalStateNames, value, &std::pair<std::string_view, ThermalState>::second)->first;
+}
+
+std::optional<ThermalState> System::thermalStateFromName(std::string_view name) noexcept {
+    const auto found = std::ranges::find(kThermalStateNames, name, &std::pair<std::string_view, ThermalState>::first);
+    return found != kThermalStateNames.end() ? std::optional(found->second) : std::nullopt;
+}
+
+void System::registerEvents(core::TypeRegistry& types) {
+    types.add<SystemThemeChanged>();
+    types.add<BatteryChanged>();
+    types.add<PowerSavingChanged>();
+    types.add<ThermalStateChanged>();
+    types.add<TimeZoneChanged>();
+    types.add<SystemLanguagesChanged>();
 }
 
 } // namespace haylen::platform

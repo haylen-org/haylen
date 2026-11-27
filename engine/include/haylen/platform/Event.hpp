@@ -4,9 +4,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/MouseButton.hpp"
@@ -113,6 +115,10 @@ struct Event {
     [[nodiscard]] static std::string_view memoryLevelName(MemoryLevel value) noexcept {
         return std::ranges::find(kMemoryLevelNames, value, &std::pair<std::string_view, MemoryLevel>::second)->first;
     }
+    [[nodiscard]] static std::optional<MemoryLevel> memoryLevelFromName(std::string_view name) noexcept {
+        const auto found = std::ranges::find(kMemoryLevelNames, name, &std::pair<std::string_view, MemoryLevel>::first);
+        return found != kMemoryLevelNames.end() ? std::optional(found->second) : std::nullopt;
+    }
 
     // Returns whether the event is player input: keys, text, mouse buttons, movement and scrolling, touches and the edits of native text fields.
     [[nodiscard]] bool isInput() const noexcept {
@@ -138,3 +144,16 @@ struct Event {
 };
 
 } // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<platform::Event::MemoryLevel> {
+    static std::optional<platform::Event::MemoryLevel> fromName(std::string_view name) {
+        return platform::Event::memoryLevelFromName(name);
+    }
+    static std::string_view name(platform::Event::MemoryLevel value) {
+        return platform::Event::memoryLevelName(value);
+    }
+};
+
+} // namespace haylen::core

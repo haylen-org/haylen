@@ -17,7 +17,6 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/LifecycleEvent.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/io/MemoryPackage.hpp"
@@ -328,7 +327,7 @@ TEST_F(ContentManagerTest, UpdatesFromTheChannelAndAppliesTheUpdateOnRestart) {
     engine->frame(1.0 / 60.0);
 
     std::optional<std::string> ready;
-    const haylen::core::ScopedConnection listener(engine->getEvents().on(haylen::core::LifecycleEvent::kContentUpdateReady, [&ready](haylen::core::EventBus::Event& event) { ready = event.getData().dump(); }));
+    const haylen::core::ScopedConnection listener(engine->getEvents().on<haylen::content::ContentManager::ContentUpdateReady>([&ready](const haylen::content::ContentManager::ContentUpdateReady& announced, haylen::core::EventBus::Event&) { ready = std::to_string(announced.generation); }));
     std::optional<std::optional<haylen::content::Error>> downloaded;
     engine->getContent().download({}, [&downloaded](std::optional<haylen::content::Error> error) { downloaded = std::move(error); });
     ASSERT_TRUE(frameUntil([&downloaded] { return downloaded.has_value(); }));
