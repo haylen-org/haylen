@@ -97,6 +97,9 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
         void copy(std::size_t index, const nodes3d::Node3D& node) override;
         void run(Phase phase, const Batch& batch) override;
 
+        // Whether an animator whose node is on plays a clip that moves: not paused, not at the end of a clip that plays once, and at a speed.
+        [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
+
         [[nodiscard]] Animator& at(std::size_t index) noexcept {
             return *animators[index];
         }

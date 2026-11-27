@@ -96,6 +96,10 @@ void PoseBatch3D::setSpeed(std::size_t index, float speed) {
     characters[index].speed = checkFinite(speed, "speed");
 }
 
+bool PoseBatch3D::isMoving() const noexcept {
+    return std::ranges::any_of(characters, [](const Character& character) { return character.speed != 0.0F; });
+}
+
 float PoseBatch3D::getTime(std::size_t index) const {
     checkIndex(index);
     return characters[index].time;

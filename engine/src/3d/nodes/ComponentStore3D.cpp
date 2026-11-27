@@ -1,5 +1,6 @@
 #include "haylen/3d/nodes/ComponentStore3D.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -143,6 +144,10 @@ void ComponentStore3D::run(ComponentType3D::Phase phase, float deltaSeconds) {
 
         pool.components->run(phase, {.nodes = pool.nodes, .active = pool.active, .deltaSeconds = deltaSeconds});
     }
+}
+
+bool ComponentStore3D::isAnimating() const {
+    return std::ranges::any_of(pools, [](const Pool& pool) { return !pool.nodes.empty() && pool.components->isAnimating(pool.active); });
 }
 
 std::size_t ComponentStore3D::size() const noexcept {

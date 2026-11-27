@@ -17,6 +17,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Animation3DPlugin.hpp"
 
 namespace haylen::lua::animation3d {
 
@@ -33,7 +34,9 @@ std::size_t PoseBatch3DBinding::readCharacter(lua_State* L, int index) {
 }
 
 int PoseBatch3DBinding::create(lua_State* L) {
-    lua::Userdata::emplace<PoseBatch3D>(L, std::make_shared<PoseBatch3D>(Skin3DBinding::checkSkin(L, 1)));
+    auto batch = std::make_shared<PoseBatch3D>(Skin3DBinding::checkSkin(L, 1));
+    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Animation3DPlugin>().track(batch);
+    lua::Userdata::emplace<PoseBatch3D>(L, std::move(batch));
     return 1;
 }
 

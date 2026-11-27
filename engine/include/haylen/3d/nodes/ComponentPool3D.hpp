@@ -47,6 +47,11 @@ class ComponentPool3D {
 
     // Runs every component of the batch in a phase that the type names. A component whose node is off rests.
     virtual void run(ComponentType3D::Phase phase, const Batch& batch) = 0;
+
+    // Whether a component whose node is on moves by itself, such as an animator that plays, by whether each node is on, so an app that redraws on change keeps drawing while it moves. The default moves nothing.
+    [[nodiscard]] virtual bool isAnimating(std::span<const std::uint8_t>) const {
+        return false;
+    }
 };
 
 } // namespace haylen::nodes3d

@@ -466,12 +466,14 @@ The built-in plugins that change what they draw by themselves answer `isAnimatin
 | Plugin | Animates while |
 | --- | --- |
 | `animation2d` | An animator, a skeleton or an animated batch that Lua made plays. |
+| `animation3d` | A clip player or a pose batch that Lua made moves. |
 | `audio` | The output changed its state, which the next update publishes. |
 | `content` | The update screen shows the progress of the content that the start waits for. |
 | `debug` | The statistics, the inspector or a trace show. |
 | `jobs` | Lua jobs wait for the next frame. |
 | `net` | A WebSocket has bytes of its messages that wait to be written to the network, so code that sends no faster than the connection carries sees its `bufferedAmount` fall. |
 | `nodes2d` | Particles of a node of a tree that Lua made live. |
+| `nodes3d` | A component of a tree that runs moves by itself, such as an animator that plays, as its pool answers through `ComponentPool3D::isAnimating`. |
 | `particles2d` | An emitter, a system or a trail that Lua made lives. |
 | `physics2d` | A world that Lua made has awake bodies. |
 | `physics3d` | A world that the plugin made has awake bodies. |

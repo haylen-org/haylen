@@ -59,6 +59,9 @@ class ComponentStore3D final {
     // Runs every pool whose type runs in the phase, with the time of the phase.
     void run(ComponentType3D::Phase phase, float deltaSeconds);
 
+    // Whether a component of the tree moves by itself, as its pool answers.
+    [[nodiscard]] bool isAnimating() const;
+
     // The number of components of every type.
     [[nodiscard]] std::size_t size() const noexcept;
 

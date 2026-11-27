@@ -142,6 +142,17 @@ void AnimatorComponent3D::Pool::run(Phase, const Batch& batch) {
     }
 }
 
+bool AnimatorComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active) const {
+    for (std::size_t index = 0; index < animators.size(); ++index) {
+        const Animator& animator = *animators[index];
+        if (active[index] != 0 && animator.player && animator.player->isMoving()) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 std::shared_ptr<const Clip3D> AnimatorComponent3D::Pool::findClip(const Animator& animator, std::string_view name) noexcept {
     const auto found = std::ranges::find_if(animator.clips, [name](const std::shared_ptr<const Clip3D>& clip) { return clip->getName() == name; });
     return found != animator.clips.end() ? *found : nullptr;

@@ -5,6 +5,7 @@
 
 #include "haylen/3d/nodes/ComponentRegistry3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/FrameClock.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
 #include "haylen/plugins/Plugin.hpp"
 
@@ -16,10 +17,14 @@ class Nodes3DPlugin final : public Plugin {
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "nodes3d";
     }
+    void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
     void fixedUpdate(core::Engine& engine, float stepSeconds) override;
     void update(core::Engine& engine, float deltaSeconds) override;
     void lateUpdate(core::Engine& engine, float deltaSeconds) override;
+
+    // Whether a component of a tree that runs moves by itself, so an app that redraws on change draws while an animator plays.
+    [[nodiscard]] bool isAnimating() const override;
 
     [[nodiscard]] nodes3d::ComponentRegistry3D& getComponentTypes() noexcept {
         return types;
@@ -29,8 +34,10 @@ class Nodes3DPlugin final : public Plugin {
     [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree();
 
   private:
-    void run(core::Engine& engine, nodes3d::ComponentType3D::Phase phase, float seconds);
+    void run(nodes3d::ComponentType3D::Phase phase, float seconds);
 
+    // The clock of the engine, whose pause decides which trees run.
+    const core::FrameClock* clock = nullptr;
     nodes3d::ComponentRegistry3D types;
     LiveObjects<nodes3d::NodeTree3D> trees;
 };

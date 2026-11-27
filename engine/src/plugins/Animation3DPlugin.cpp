@@ -19,8 +19,25 @@ void Animation3DPlugin::start(core::Engine& engine) {
     types.add(boneAttachment);
 }
 
+void Animation3DPlugin::stop(core::Engine&) {
+    players.clear();
+    batches.clear();
+}
+
 void Animation3DPlugin::update(core::Engine&, float) {
     animator->deliverEvents();
+}
+
+bool Animation3DPlugin::isAnimating() const {
+    return players.any([](const animation3d::ClipPlayer3D& player) { return player.isMoving(); }) || batches.any([](const animation3d::PoseBatch3D& batch) { return batch.isMoving(); });
+}
+
+void Animation3DPlugin::track(const std::shared_ptr<animation3d::ClipPlayer3D>& player) {
+    players.add(player);
+}
+
+void Animation3DPlugin::track(const std::shared_ptr<animation3d::PoseBatch3D>& batch) {
+    batches.add(batch);
 }
 
 std::shared_ptr<const nodes3d::ComponentType3D> Animation3DPlugin::getAnimatorType() const noexcept {

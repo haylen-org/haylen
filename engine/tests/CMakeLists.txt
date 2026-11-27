@@ -52,6 +52,7 @@ set(HAYLEN_TEST_SOURCES
   2d/tiled/MapQueryTests.cpp
   2d/tiled/TileCollisionTests.cpp
   2d/tiled/TiledTests.cpp
+  3d/animation/Animation3DRedrawTests.cpp
   3d/animation/Animator3DTests.cpp
   3d/animation/BoneAttachment3DTests.cpp
   3d/animation/Clip3DTests.cpp

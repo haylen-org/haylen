@@ -80,6 +80,11 @@ class ClipPlayer3D final {
         return finished;
     }
 
+    // Whether an update moves its time: it is not paused, not at the end of a clip that plays once, and its speed is not zero.
+    [[nodiscard]] bool isMoving() const noexcept {
+        return !paused && !finished && speed != 0.0F;
+    }
+
     // The values of every track as of the last update or time set, laid out as `Clip3D::sample` writes them.
     [[nodiscard]] std::span<const float> getValues() const noexcept {
         return values;

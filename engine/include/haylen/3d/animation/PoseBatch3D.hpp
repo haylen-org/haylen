@@ -51,6 +51,9 @@ class PoseBatch3D final {
     void setSpeed(std::size_t index, float speed);
     [[nodiscard]] float getTime(std::size_t index) const;
 
+    // Whether an update moves a character, which needs one whose speed is not zero.
+    [[nodiscard]] bool isMoving() const noexcept;
+
     // Sets the time of every character from the first, one number each. Throws `std::invalid_argument` for another count than the characters or a time that is not finite.
     void setTimes(std::span<const float> times);
 
