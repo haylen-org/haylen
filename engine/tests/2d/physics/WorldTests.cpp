@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "support/AllocationTracker.hpp"
@@ -655,7 +655,7 @@ TEST_F(PhysicsWorld2DTest, DrawsDebugShapes) {
     }));
     // clang-format on
     fixture.frames(1);
-    const haylen::graphics2d::Renderer::Stats& stats = fixture.engine().getRenderer2D().getStats();
+    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getRenderer2D().getStats();
     EXPECT_GT(stats.instances, stats.sprites);
 }
 

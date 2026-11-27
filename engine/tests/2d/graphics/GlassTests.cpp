@@ -8,7 +8,7 @@
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -47,20 +47,20 @@ class GlassTest : public ::testing::Test {
 // The screen draws into an image of its own while its canvases hold glass, so the glass reads what every canvas before it drew. A blur of 16 pixels shrinks to half the size and to a quarter, where it blurs across and down, grows back and reaches the image of the glass.
 TEST_F(GlassTest, ReadsTheScreenThroughAnImageOfItsOwn) {
     // clang-format off
-    const Renderer::Stats plain = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats plain = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(camera);
         renderer.drawRect({-200.0F, -200.0F, 400.0F, 400.0F}, math::Color::white());
     });
-    const Renderer::Stats glassy = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats glassy = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(camera);
         renderer.drawRect({-200.0F, -200.0F, 400.0F, 400.0F}, math::Color::white());
         renderer.beginScreen();
         renderer.drawGlass({.bounds = {100.0F, 100.0F, 400.0F, 120.0F}, .radii = {24.0F, 24.0F, 24.0F, 24.0F}}, {.blur = 16.0F, .rim = 0.5F, .refraction = 8.0F});
     });
-    const Renderer::Stats sharp = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats sharp = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen();
         renderer.drawGlass({.bounds = {100.0F, 100.0F, 400.0F, 120.0F}}, {.blur = 0.0F});
     });
@@ -77,8 +77,8 @@ TEST_F(GlassTest, ReadsTheScreenThroughAnImageOfItsOwn) {
 TEST_F(GlassTest, ReadsARenderTargetCanvasWhereItDraws) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginTarget(target, topLeft(), {.clear = math::Color::black()});
         renderer.drawCircle({128.0F, 128.0F}, 60.0F, math::Color::white());
         renderer.drawGlass({.bounds = {32.0F, 96.0F, 192.0F, 64.0F}}, {.blur = 8.0F});
@@ -95,9 +95,9 @@ TEST_F(GlassTest, SharesOneEndOfThePassWhileNothingDrawnSinceReachesWhatTheyRead
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(512, 512);
     const graphics::Texture white = fixture.engine().getGraphics().getWhiteTexture();
     // clang-format off
-    const auto passes = [&](const std::function<void(core::Engine&, Renderer&)>& between, const Shape& second) {
-        const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            Renderer& renderer = engine.getRenderer2D();
+    const auto passes = [&](const std::function<void(core::Engine&, Renderer2D&)>& between, const Shape& second) {
+        const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+            Renderer2D& renderer = engine.getRenderer2D();
             renderer.beginTarget(target, topLeft(), {.clear = math::Color::black()});
             renderer.drawCircle({256.0F, 256.0F}, 200.0F, math::Color::white());
             renderer.drawGlass({.bounds = {0.0F, 0.0F, 512.0F, 48.0F}}, {.blur = 8.0F});
@@ -108,9 +108,9 @@ TEST_F(GlassTest, SharesOneEndOfThePassWhileNothingDrawnSinceReachesWhatTheyRead
         return stats.passes;
     };
     const Shape bottom{.bounds = {0.0F, 464.0F, 512.0F, 48.0F}};
-    const std::size_t shared = passes([](core::Engine& engine, Renderer& renderer) { renderer.drawText(*engine.getDefaultFont(), "Title", {16.0F, 12.0F}, {.size = 20.0F}); }, bottom);
-    const std::size_t stacked = passes([](core::Engine&, Renderer&) {}, {.bounds = {0.0F, 24.0F, 512.0F, 48.0F}});
-    const std::size_t unknown = passes([&white](core::Engine&, Renderer& renderer) { renderer.drawImageBlend({.from = white, .to = white, .area = {0.0F, 200.0F, 64.0F, 64.0F}}); }, bottom);
+    const std::size_t shared = passes([](core::Engine& engine, Renderer2D& renderer) { renderer.drawText(*engine.getDefaultFont(), "Title", {16.0F, 12.0F}, {.size = 20.0F}); }, bottom);
+    const std::size_t stacked = passes([](core::Engine&, Renderer2D&) {}, {.bounds = {0.0F, 24.0F, 512.0F, 48.0F}});
+    const std::size_t unknown = passes([&white](core::Engine&, Renderer2D& renderer) { renderer.drawImageBlend({.from = white, .to = white, .area = {0.0F, 200.0F, 64.0F, 64.0F}}); }, bottom);
     // clang-format on
     EXPECT_EQ(shared + 1, stacked);
     EXPECT_EQ(shared + 1, unknown);
@@ -120,8 +120,8 @@ TEST_F(GlassTest, SharesOneEndOfThePassWhileNothingDrawnSinceReachesWhatTheyRead
 TEST_F(GlassTest, SkipsAGlassOutsideItsClip) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginTarget(target, topLeft());
         renderer.pushClip({0.0F, 0.0F, 64.0F, 64.0F});
         renderer.drawGlass({.bounds = {128.0F, 128.0F, 64.0F, 64.0F}}, {});
@@ -137,7 +137,7 @@ TEST_F(GlassTest, RejectsWhatAGlassCannotDraw) {
     const graphics::Texture white = fixture.engine().getGraphics().getWhiteTexture();
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen();
         record(errors, [&renderer, &white] { renderer.drawGlass({.bounds = {0.0F, 0.0F, 8.0F, 8.0F}, .texture = white}, {}); });
         record(errors, [&renderer] { renderer.drawGlass({.bounds = {0.0F, 0.0F, 8.0F, 8.0F}, .softness = -1.0F}, {}); });
@@ -159,7 +159,7 @@ TEST_F(GlassTest, DrawsTheSameGlassEveryFrameWithoutAllocating) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginTarget(target, topLeft(), {.clear = math::Color::black()});
         renderer.drawRect({0.0F, 0.0F, 128.0F, 256.0F}, math::Color::white());
         renderer.drawGlass({.bounds = {64.0F, 64.0F, 128.0F, 128.0F}, .rotation = 0.3F}, {.blur = 40.0F, .refraction = 6.0F});

@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/Node.hpp"
 #include "haylen/2d/nodes/NodeSerializer.hpp"
 #include "haylen/2d/nodes/NodeTree.hpp"
@@ -197,7 +197,7 @@ TEST_F(NodeTreeTest, DrawsVisibleNodesAndCullsTheOthers) {
     camera.anchor = haylen::graphics2d::Camera::Anchor::TopLeft;
     std::size_t inside = 0;
     // clang-format off
-    const haylen::graphics2d::Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
+    const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
         engine.getRenderer2D().beginWorld(camera);
         const haylen::math::Rect view = engine.getRenderer2D().getCanvasBounds();
         for (int index = 0; index < 10; ++index) {

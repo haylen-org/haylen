@@ -6,7 +6,7 @@
 
 #include "haylen/2d/animation/AnimatedBatch.hpp"
 #include "haylen/2d/animation/Animation.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "support/EngineFixture.hpp"
@@ -140,7 +140,7 @@ TEST_F(AnimatedBatchTest, DrawsEverySpriteInOneCall) {
     batch.update(0.25F);
 
     // clang-format off
-    const haylen::graphics2d::Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&batch](haylen::core::Engine& engine) {
+    const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&batch](haylen::core::Engine& engine) {
         engine.getRenderer2D().beginScreen();
         batch.draw(engine.getRenderer2D());
     });

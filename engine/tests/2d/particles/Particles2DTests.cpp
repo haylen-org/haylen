@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
@@ -37,7 +37,7 @@ class ParticlesTest : public ::testing::Test {
     }
 
     // Draws the emitters in a world canvas, lit when an ambient light is given, and returns the statistics of the frame.
-    graphics2d::Renderer::Stats drawFrame(const std::vector<const Emitter*>& emitters, std::optional<math::Color> ambient = std::nullopt) {
+    graphics2d::Renderer2D::Stats drawFrame(const std::vector<const Emitter*>& emitters, std::optional<math::Color> ambient = std::nullopt) {
         // clang-format off
         fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&emitters, ambient](core::Engine& engine) {
             engine.getRenderer2D().beginWorld(graphics2d::Camera{}, {.ambientLight = ambient});
@@ -48,7 +48,7 @@ class ParticlesTest : public ::testing::Test {
         }));
         // clang-format on
         fixture.frames(1);
-        const graphics2d::Renderer::Stats stats = fixture.engine().getRenderer2D().getStats();
+        const graphics2d::Renderer2D::Stats stats = fixture.engine().getRenderer2D().getStats();
         fixture.engine().getScenes().pop();
         fixture.frames(1);
         return stats;
@@ -850,21 +850,21 @@ TEST_F(ParticlesTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     EXPECT_FLOAT_EQ(tints[1].a, 0.5F);
     Ribbon ribbon;
     // clang-format off
-    const auto drawn = [this](const std::function<void(graphics2d::Renderer&)>& paint) {
+    const auto drawn = [this](const std::function<void(graphics2d::Renderer2D&)>& paint) {
         fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&paint](core::Engine& engine) {
             engine.getRenderer2D().beginWorld(graphics2d::Camera{});
             paint(engine.getRenderer2D());
         }));
         fixture.frames(1);
-        const graphics2d::Renderer::Stats stats = fixture.engine().getRenderer2D().getStats();
+        const graphics2d::Renderer2D::Stats stats = fixture.engine().getRenderer2D().getStats();
         fixture.engine().getScenes().pop();
         fixture.frames(1);
         return stats.vertices;
     };
-    const std::size_t ribbonVertices = drawn([&](graphics2d::Renderer& renderer) {
+    const std::size_t ribbonVertices = drawn([&](graphics2d::Renderer2D& renderer) {
         ribbon.draw(renderer, line, places, {.widthStart = 8.0F, .widthEnd = 0.0F, .colors = colors}, {}, {});
     });
-    const std::size_t strokeVertices = drawn([&](graphics2d::Renderer& renderer) {
+    const std::size_t strokeVertices = drawn([&](graphics2d::Renderer2D& renderer) {
         renderer.drawStroke(line, {.widths = widths, .colors = tints, .join = graphics2d::Stroke::Join::Round, .cap = graphics2d::Stroke::Cap::Round});
     });
     // clang-format on
@@ -878,10 +878,10 @@ TEST_F(ParticlesTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     const std::vector<float> smoothWidths{22.0F, 11.0F, 0.0F};
     const std::vector<math::Color> smoothTints{math::Color::white(), Ribbon::colorAt(colors, 0.5F), math::Color::transparent()};
     // clang-format off
-    const std::size_t crowdedVertices = drawn([&](graphics2d::Renderer& renderer) {
+    const std::size_t crowdedVertices = drawn([&](graphics2d::Renderer2D& renderer) {
         ribbon.draw(renderer, crowded, crowdedPlaces, {.widthStart = 22.0F, .widthEnd = 0.0F, .colors = colors}, {}, {});
     });
-    const std::size_t smoothVertices = drawn([&](graphics2d::Renderer& renderer) {
+    const std::size_t smoothVertices = drawn([&](graphics2d::Renderer2D& renderer) {
         renderer.drawStroke(smooth, {.widths = smoothWidths, .colors = smoothTints, .join = graphics2d::Stroke::Join::Round, .cap = graphics2d::Stroke::Cap::Round});
     });
     // clang-format on

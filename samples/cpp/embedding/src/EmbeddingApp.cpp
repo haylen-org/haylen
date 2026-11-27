@@ -3,7 +3,7 @@
 #include <memory>
 #include <numbers>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Application.hpp"
@@ -41,7 +41,7 @@ class EmbeddingApp final : public haylen::core::Application {
         void renderUi(haylen::core::Engine& engine) override {
             using haylen::math::Color;
             using haylen::math::Vec2;
-            haylen::graphics2d::Renderer& renderer = engine.getRenderer2D();
+            haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
             haylen::text::Font& font = *engine.getDefaultFont();
             const haylen::math::Rect safe = engine.getViewport().getSafeRect();
             const Vec2 center = safe.getCenter() + Vec2{0.0F, 40.0F};
@@ -60,7 +60,7 @@ class EmbeddingApp final : public haylen::core::Application {
 
       private:
         // Draws the dots of the comet on the near or the far half of its orbit: a head of full dots and a tail that shrinks and fades behind it.
-        void drawComet(haylen::graphics2d::Renderer& renderer, haylen::math::Vec2 center, bool near) const {
+        void drawComet(haylen::graphics2d::Renderer2D& renderer, haylen::math::Vec2 center, bool near) const {
             using haylen::math::Color;
             for (int index = 0; index < kDots; ++index) {
                 const float behind = static_cast<float>(index) / static_cast<float>(kDots);

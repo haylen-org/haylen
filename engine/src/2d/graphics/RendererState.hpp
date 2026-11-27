@@ -41,7 +41,7 @@
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
@@ -229,8 +229,8 @@ struct RendererState {
     TextPainter painter;
 
     // The canvas overlays by id, the copy of them that runs as a canvas closes, and whether they are drawing, which keeps them from running inside each other. The copy shares the functions, so taking it allocates nothing once it has grown.
-    std::vector<std::pair<std::uint64_t, std::shared_ptr<const Renderer::CanvasOverlay>>> overlays;
-    std::vector<std::shared_ptr<const Renderer::CanvasOverlay>> overlaySnapshot;
+    std::vector<std::pair<std::uint64_t, std::shared_ptr<const Renderer2D::CanvasOverlay>>> overlays;
+    std::vector<std::shared_ptr<const Renderer2D::CanvasOverlay>> overlaySnapshot;
     std::uint64_t nextOverlay = 1;
     bool drawingOverlays = false;
 
@@ -242,7 +242,7 @@ struct RendererState {
     std::uint32_t sequence = 0;
     int layerOffset = 0;
     bool canvasOpen = false;
-    Renderer::Stats stats{};
+    Renderer2D::Stats stats{};
 
     RendererState(graphics::Device& graphicsDevice, core::JobSystem& jobSystem) : device(graphicsDevice), jobs(jobSystem), white(graphicsDevice.getWhiteTexture()), vectors(graphicsDevice, jobSystem), painter(white, vectors) {}
 
@@ -286,13 +286,13 @@ struct RendererState {
     static void requireColors(const graphics::TextureResource* texture);
 
     // Opens a fade over the open fades with the edges of the rectangle that fade, and closes the last one.
-    void pushFade(const math::Rect& rect, const Renderer::Fade& value);
+    void pushFade(const math::Rect& rect, const Renderer2D::Fade& value);
     void popFade();
 
     // Closes every open fade, as a new canvas or the overlays of a canvas start without them.
     void clearFades() noexcept;
 
-    // Returns the fade that a draw with the clip takes, 0 when no open edge reaches into the clip, which throws `std::length_error` when more than `Renderer::kMaxFadeEdges` do.
+    // Returns the fade that a draw with the clip takes, 0 when no open edge reaches into the clip, which throws `std::length_error` when more than `Renderer2D::kMaxFadeEdges` do.
     [[nodiscard]] std::uint32_t getFade(std::uint32_t clip);
 
     // The standing y is the point a y-sorted canvas sorts the draw by, and a draw of the batch program names every texture of its batch, the first one being the texture of the draw.

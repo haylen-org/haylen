@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Senses2D.hpp"
 #include "haylen/2d/physics/World.hpp"
 
@@ -118,7 +118,7 @@ void Sight2D::setOccluders(std::uint64_t value) {
     options.occluders = value;
 }
 
-void Sight2D::debugDraw(graphics2d::Renderer& renderer, const graphics2d::DrawOrder& order) const {
+void Sight2D::debugDraw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order) const {
     if (!options.body.isValid()) {
         throw std::logic_error("The body of the 2D sight was destroyed.");
     }

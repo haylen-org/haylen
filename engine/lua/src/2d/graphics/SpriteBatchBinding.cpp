@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "core/FloatBufferBinding.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"

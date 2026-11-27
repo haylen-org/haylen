@@ -15,7 +15,7 @@
 
 namespace haylen::graphics2d {
 
-class Renderer;
+class Renderer2D;
 
 // A grid of cells built from code, such as a generated dungeon or a streamed world, that bakes into static batches by chunks of cells and draws them row by row from the top. Each cell shows a frame, a region of one of the textures of the layer, by its id, where 0 is empty. Chunks live in a hash map, so negative cells and sparse areas cost nothing where nothing was set, a chunk bakes again only on its first draw after one of its cells changed, and a draw leaves out the chunks outside the area the canvas shows.
 class TileLayer final {
@@ -50,7 +50,7 @@ class TileLayer final {
     void clear() noexcept;
 
     // Draws the chunks in view, shifted by an offset in world units, which also gives parallax.
-    void draw(Renderer& renderer, const DrawOrder& order = {}, math::Vec2 offset = {});
+    void draw(Renderer2D& renderer, const DrawOrder& order = {}, math::Vec2 offset = {});
 
     [[nodiscard]] std::size_t getChunkCount() const noexcept {
         return chunks.size();
@@ -82,7 +82,7 @@ class TileLayer final {
     [[nodiscard]] Place locate(int column, int row) const noexcept;
     [[nodiscard]] math::Rect boundsOf(std::uint64_t key) const noexcept;
     void write(int column, int row, int frame);
-    void bake(Renderer& renderer, std::uint64_t key, Chunk& chunk);
+    void bake(Renderer2D& renderer, std::uint64_t key, Chunk& chunk);
 
     std::vector<graphics::Texture> textures;
     Options options;

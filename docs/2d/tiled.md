@@ -491,7 +491,7 @@ The runtime is plain C++ under `haylen/2d/tiled/`, in the namespace `haylen::til
 
 - The class `tiled::Map`, in `Map.hpp`, holds the parsed data. Each part of the model has a header of its own, such as `Layer`, `Object`, `Tileset`, `Tile`, `WangSet` and `Properties`.
 - The class `tiled::World`, in `World.hpp`, reads `.world` files.
-- The class `tiled::MapRenderer`, in `MapRenderer.hpp`, is the class behind the Lua `MapRenderer`. It draws a map through a `graphics2d::Renderer`, visits objects with `forEachObject` and builds collision into a `physics2d::World`.
+- The class `tiled::MapRenderer`, in `MapRenderer.hpp`, is the class behind the Lua `MapRenderer`. It draws a map through a `graphics2d::Renderer2D`, visits objects with `forEachObject` and builds collision into a `physics2d::World`.
 - The class `tiled::TileCollision`, in `TileCollision.hpp`, keeps the collision of one tile layer on one body. It merges the solid shapes of touching cells into chain loops, and traces the regions around a changed cell again.
 - The class `tiled::ObjectFactories`, in `ObjectFactories.hpp`, registers one factory per object class and spawns them, like `map:spawn` does in Lua.
 - The class `tiled::AutoMapper`, in `AutoMapper.hpp`, applies automapping rules with `AutoMapper::apply`, like `map:automap` does in Lua.

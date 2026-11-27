@@ -10,7 +10,7 @@
 #include <zstd.h>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/2d/tiled/Map.hpp"
 #include "haylen/2d/tiled/MapRenderer.hpp"
@@ -430,7 +430,7 @@ TEST(MapRendererTest, LoadsDrawsAndAnimatesMaps) {
 
     // Eleven ground tiles, two decor tiles, one nested tile, three tile objects, eight sky copies, and two glyphs of text with the lines under and through them.
     const MapRenderer::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
-    const haylen::graphics2d::Renderer::Stats all = render(view);
+    const haylen::graphics2d::Renderer2D::Stats all = render(view);
     EXPECT_EQ(all.sprites, 29U);
 
     map.setLayerVisible("ground", false);
@@ -442,7 +442,7 @@ TEST(MapRendererTest, LoadsDrawsAndAnimatesMaps) {
     EXPECT_EQ(map.getTile("ground", 0, 1), 1U);
     map.setTile("ground", 0, 1, 0);
     map.update(0.15F);
-    const haylen::graphics2d::Renderer::Stats culled = render({.center = {1000.0F, 1000.0F}, .visible = {900.0F, 900.0F, 10.0F, 10.0F}});
+    const haylen::graphics2d::Renderer2D::Stats culled = render({.center = {1000.0F, 1000.0F}, .visible = {900.0F, 900.0F, 10.0F, 10.0F}});
     EXPECT_LT(culled.sprites, all.sprites);
 
     // clang-format off
@@ -550,9 +550,9 @@ TEST(MapRendererTest, SortsRowsAndObjectsByTheYTheyStandOn) {
     const haylen::graphics::Texture unit = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
 
     // clang-format off
-    const auto switches = [&](haylen::graphics2d::Renderer::SortMode mode, bool ysort, float standing) {
+    const auto switches = [&](haylen::graphics2d::Renderer2D::SortMode mode, bool ysort, float standing) {
         fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&, mode, ysort, standing](haylen::core::Engine& engine) {
-            haylen::graphics2d::Renderer& renderer = engine.getRenderer2D();
+            haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
             renderer.beginWorld(haylen::graphics2d::Camera{}, {.sort = mode});
             map.drawLayer(renderer, "ground", {}, {.ysort = ysort});
             renderer.draw({.texture = unit, .position = {8.0F, standing}, .order = {.depth = standing}});
@@ -563,16 +563,16 @@ TEST(MapRendererTest, SortsRowsAndObjectsByTheYTheyStandOn) {
     // clang-format on
 
     // The ground rows stand on 16, 32 and 48, so a unit between two rows splits the terrain draws, and one below the map comes last.
-    EXPECT_EQ(switches(haylen::graphics2d::Renderer::SortMode::Depth, true, 24.0F), 3U);
-    EXPECT_EQ(switches(haylen::graphics2d::Renderer::SortMode::Depth, true, 100.0F), 2U);
-    EXPECT_EQ(switches(haylen::graphics2d::Renderer::SortMode::Depth, false, 24.0F), 2U);
-    EXPECT_EQ(switches(haylen::graphics2d::Renderer::SortMode::Y, true, 40.0F), 3U);
-    EXPECT_EQ(switches(haylen::graphics2d::Renderer::SortMode::Y, true, 100.0F), 2U);
+    EXPECT_EQ(switches(haylen::graphics2d::Renderer2D::SortMode::Depth, true, 24.0F), 3U);
+    EXPECT_EQ(switches(haylen::graphics2d::Renderer2D::SortMode::Depth, true, 100.0F), 2U);
+    EXPECT_EQ(switches(haylen::graphics2d::Renderer2D::SortMode::Depth, false, 24.0F), 2U);
+    EXPECT_EQ(switches(haylen::graphics2d::Renderer2D::SortMode::Y, true, 40.0F), 3U);
+    EXPECT_EQ(switches(haylen::graphics2d::Renderer2D::SortMode::Y, true, 100.0F), 2U);
 
     // Tile objects and text stand on their bottom edge.
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginWorld(haylen::graphics2d::Camera{}, {.sort = haylen::graphics2d::Renderer::SortMode::Y});
+        engine.getRenderer2D().beginWorld(haylen::graphics2d::Camera{}, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
         map.draw(engine.getRenderer2D(), {.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}}, {.ysort = true});
     }));
     // clang-format on
@@ -620,7 +620,7 @@ TEST(MapRendererTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    const haylen::graphics2d::Renderer::Stats stats = fixture.engine().getRenderer2D().getStats();
+    const haylen::graphics2d::Renderer2D::Stats stats = fixture.engine().getRenderer2D().getStats();
     EXPECT_EQ(stats.sprites, 21U);
 
     // The decor renders into a group, the map draws offscreen up to it, copies what it drew below, goes on and reaches the screen.

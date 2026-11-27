@@ -13,7 +13,7 @@
 #include "haylen/2d/animation/AnimatedBatch.hpp"
 #include "haylen/2d/animation/Animation.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -111,7 +111,7 @@ class AnimationBenchmark final {
     static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture) {
         animation2d::AnimatedBatch batch(texture);
         addWalkers(batch, texture);
-        graphics2d::Renderer& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
         graphics2d::Camera camera;
         camera.anchor = graphics2d::Camera::Anchor::TopLeft;
         const math::Vec2 visible = engine.getViewport().getVisibleRect().getSize();

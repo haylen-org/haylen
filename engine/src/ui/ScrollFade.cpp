@@ -23,7 +23,7 @@ bool ScrollFade::begin(Context& context, const math::Rect& box, bool horizontal,
 
     // The fade goes around the ImGui vertices, so it lies where the transforms of every node around it move the area on the screen.
     const Context::Reshape shape = context.getReshape();
-    graphics2d::Renderer::Fade edges{.length = length * std::fabs(horizontal ? shape.scale.x : shape.scale.y)};
+    graphics2d::Renderer2D::Fade edges{.length = length * std::fabs(horizontal ? shape.scale.x : shape.scale.y)};
     (horizontal ? edges.left : edges.top) = leading;
     (horizontal ? edges.right : edges.bottom) = trailing;
     context.getBackend().pushFade({.area = shape.apply(box), .edges = edges});

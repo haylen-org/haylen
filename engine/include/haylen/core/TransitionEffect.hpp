@@ -3,7 +3,7 @@
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::core {
@@ -26,7 +26,7 @@ class TransitionEffect {
     [[nodiscard]] virtual float getExitProgress() const noexcept = 0;
 
     // Draws the effect over the frame at the eased progress, after every scene has rendered into its image.
-    virtual void render(graphics2d::Renderer& renderer, const Frames& frames, float progress) = 0;
+    virtual void render(graphics2d::Renderer2D& renderer, const Frames& frames, float progress) = 0;
 };
 
 } // namespace haylen::core

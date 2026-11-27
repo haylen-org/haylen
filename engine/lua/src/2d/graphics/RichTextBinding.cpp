@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "graphics/FontBinding.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Utf8.hpp"

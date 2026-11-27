@@ -44,7 +44,7 @@ ScriptedTransition::ScriptedTransition(lua_State* L, int index) : table(L, index
 }
 
 // The effect draws through `haylen.graphics2d`, which reaches the same renderer.
-void ScriptedTransition::render(haylen::graphics2d::Renderer&, const Frames& frames, float progress) {
+void ScriptedTransition::render(haylen::graphics2d::Renderer2D&, const Frames& frames, float progress) {
     // clang-format off
     Runtime::protectedRun(table.getState(), [this, &frames, progress](lua_State* L) {
         table.push(L);

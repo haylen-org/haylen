@@ -7,7 +7,7 @@
 
 #include "haylen/2d/graphics/ImageBlend.hpp"
 #include "haylen/2d/graphics/MeshVertex.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/math/Math.hpp"
@@ -118,7 +118,7 @@ float SceneTransition::getExitProgress() const noexcept {
     return switchProgress > 0.0F ? switchProgress : 1.0F;
 }
 
-void SceneTransition::render(Renderer& renderer, const Frames& frames, float progress) {
+void SceneTransition::render(Renderer2D& renderer, const Frames& frames, float progress) {
     renderer.beginScreen();
     const math::Rect area = renderer.getCanvasBounds();
     const float first = std::clamp(progress * 2.0F, 0.0F, 1.0F);
@@ -224,7 +224,7 @@ void SceneTransition::render(Renderer& renderer, const Frames& frames, float pro
 }
 
 // A sprite without a size or a source draws the whole texture at its own size, so an image that shrank to nothing draws nothing.
-void SceneTransition::drawImage(Renderer& renderer, const graphics::Texture& texture, const math::Rect& target, math::Color tint, const math::Rect& part) {
+void SceneTransition::drawImage(Renderer2D& renderer, const graphics::Texture& texture, const math::Rect& target, math::Color tint, const math::Rect& part) {
     if (target.width <= 0.0F || target.height <= 0.0F) {
         return;
     }
@@ -232,7 +232,7 @@ void SceneTransition::drawImage(Renderer& renderer, const graphics::Texture& tex
     renderer.draw({.texture = texture, .source = getSource(texture, part), .position = target.getMin(), .size = target.getSize(), .pivot = {}, .color = tint, .order = kCapturedOrder});
 }
 
-void SceneTransition::drawTransformed(Renderer& renderer, const math::Rect& area, const graphics::Texture& texture, math::Vec2 pivot, float scale, float rotation) {
+void SceneTransition::drawTransformed(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, math::Vec2 pivot, float scale, float rotation) {
     if (scale <= 0.0F) {
         return;
     }
@@ -242,7 +242,7 @@ void SceneTransition::drawTransformed(Renderer& renderer, const math::Rect& area
 }
 
 // Rotates the image in depth around its middle and projects it with a camera placed well in front of it, as a grid fine enough that each cell stays straight.
-void SceneTransition::drawTurn(Renderer& renderer, const math::Rect& area, const graphics::Texture& texture, float angle, bool vertical, float scale) {
+void SceneTransition::drawTurn(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, float angle, bool vertical, float scale) {
     const math::Vec2 half = area.getSize() * 0.5F;
     const math::Vec2 center = area.getCenter();
     const float distance = std::max(area.width, area.height) * 1.5F;
@@ -274,7 +274,7 @@ void SceneTransition::drawTurn(Renderer& renderer, const math::Rect& area, const
     renderer.drawMesh(texture, vertices, indices, kCapturedOrder, false);
 }
 
-void SceneTransition::drawRegion(Renderer& renderer, const math::Rect& area, const graphics::Texture& texture, std::span<const math::Vec2> polygon) {
+void SceneTransition::drawRegion(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, std::span<const math::Vec2> polygon) {
     if (polygon.size() < 3) {
         return;
     }
@@ -295,7 +295,7 @@ void SceneTransition::drawRegion(Renderer& renderer, const math::Rect& area, con
 }
 
 // Tiles turn off in random order, or shrink in a wave that crosses the screen toward the direction.
-void SceneTransition::drawGrid(Renderer& renderer, const math::Rect& area, const graphics::Texture& texture, float progress, bool wave) const {
+void SceneTransition::drawGrid(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, float progress, bool wave) const {
     const int columns = kTileColumns;
     const int rows = std::max(1, static_cast<int>(std::lround(static_cast<float>(columns) * area.height / area.width)));
     const math::Vec2 tile{1.0F / static_cast<float>(columns), 1.0F / static_cast<float>(rows)};
@@ -328,7 +328,7 @@ void SceneTransition::drawGrid(Renderer& renderer, const math::Rect& area, const
 }
 
 // The outgoing strips leave in alternating directions and the incoming strips come back the same way.
-void SceneTransition::drawSplit(Renderer& renderer, const math::Rect& area, const Frames& frames, float progress, bool columns) const {
+void SceneTransition::drawSplit(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress, bool columns) const {
     const bool before = progress < 0.5F;
     const graphics::Texture& texture = before ? frames.outgoing : frames.incoming;
     const float travel = before ? progress * 2.0F : 2.0F - progress * 2.0F;
@@ -350,7 +350,7 @@ void SceneTransition::drawSplit(Renderer& renderer, const math::Rect& area, cons
 }
 
 // A quarter to shrink the outgoing scene, a quarter for it to jump out, a quarter for the incoming scene to jump in and a quarter to grow it.
-void SceneTransition::drawJump(Renderer& renderer, const math::Rect& area, const Frames& frames, float progress) const {
+void SceneTransition::drawJump(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress) const {
     const bool before = progress < 0.5F;
     const graphics::Texture& texture = before ? frames.outgoing : frames.incoming;
     const float phase = std::clamp(progress * 4.0F, 0.0F, 4.0F);
@@ -374,7 +374,7 @@ void SceneTransition::drawJump(Renderer& renderer, const math::Rect& area, const
     renderer.draw({.texture = texture, .source = getSource(texture, {0.0F, 0.0F, 1.0F, 1.0F}), .position = center, .size = area.getSize() * scale, .order = kCapturedOrder});
 }
 
-void SceneTransition::drawMotion(Renderer& renderer, const math::Rect& area, const Frames& frames, float progress) const {
+void SceneTransition::drawMotion(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress) const {
     const math::Vec2 travel = getSteps(options.direction) * area.getSize();
     const math::Rect incoming = area.translated(-travel * (1.0F - progress));
 
@@ -391,7 +391,7 @@ void SceneTransition::drawMotion(Renderer& renderer, const math::Rect& area, con
 }
 
 // Every pattern reads only its own settings, so the blend carries all of them sized to the image.
-void SceneTransition::drawBlend(Renderer& renderer, const math::Rect& area, const Frames& frames, float progress, ImageBlend::Pattern pattern) const {
+void SceneTransition::drawBlend(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress, ImageBlend::Pattern pattern) const {
     const auto height = static_cast<float>(frames.outgoing.getHeight());
     renderer.drawImageBlend(
         {

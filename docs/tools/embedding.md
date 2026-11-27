@@ -260,7 +260,7 @@ class EmbeddingApp final : public haylen::core::Application {
         }
 
         void renderUi(haylen::core::Engine& engine) override {
-            haylen::graphics2d::Renderer& renderer = engine.getRenderer2D();
+            haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
             const haylen::math::Rect safe = engine.getViewport().getSafeRect();
             const haylen::math::Vec2 center = safe.getCenter() + haylen::math::Vec2{std::cos(angle), std::sin(angle)} * 200.0F;
             renderer.beginScreen();

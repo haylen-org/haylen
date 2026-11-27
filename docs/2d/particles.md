@@ -438,7 +438,7 @@ The classes live in `haylen/2d/particles/`, in the namespace `haylen::particles2
 #include <utility>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"

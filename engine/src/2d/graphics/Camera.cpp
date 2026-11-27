@@ -5,7 +5,7 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -307,7 +307,7 @@ math::Rect Camera::visibleBounds(const math::Rect& screen) const noexcept {
     return math::Geometry2D::bounds(getViewCorners(screen));
 }
 
-void Camera::drawDebug(Renderer& renderer, const math::Rect& screen, const DrawOrder& order) const {
+void Camera::drawDebug(Renderer2D& renderer, const math::Rect& screen, const DrawOrder& order) const {
     const float thickness = kDebugThickness * renderer.getCanvasUnitSize();
     const std::array<math::Vec2, 4> corners = getViewCorners(screen);
     renderer.drawPolyline(corners, thickness, math::Color::fromHex(0xFFFFFFC0U), true, order);

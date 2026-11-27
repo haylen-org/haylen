@@ -60,7 +60,7 @@ class Viewport;
 }
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::text {
@@ -421,7 +421,7 @@ class Engine final {
     void captureScreen(graphics::Device::ReadCallback done);
 
     [[nodiscard]] graphics::Device& getGraphics() noexcept;
-    [[nodiscard]] graphics2d::Renderer& getRenderer2D() noexcept;
+    [[nodiscard]] graphics2d::Renderer2D& getRenderer2D() noexcept;
     [[nodiscard]] audio::Mixer& getAudio() noexcept;
     [[nodiscard]] graphics::Viewport& getViewport() noexcept;
     [[nodiscard]] input::Input& getInput() noexcept;

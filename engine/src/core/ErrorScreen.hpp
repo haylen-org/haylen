@@ -21,7 +21,7 @@ struct Event;
 }
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::text {
@@ -180,12 +180,12 @@ class ErrorScreen final {
     void describe(std::size_t index, std::uint64_t id, const math::Rect& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value);
     [[nodiscard]] math::Rect toFramebuffer(const math::Rect& bounds) const;
 
-    float drawLine(graphics2d::Renderer& renderer, text::Font& font, std::string_view text, math::Vec2 position, const text::Style& style) const;
-    [[nodiscard]] float drawContent(graphics2d::Renderer& renderer, text::Font& font, math::Vec2 origin, float width, float unit);
-    [[nodiscard]] float drawExcerpt(graphics2d::Renderer& renderer, text::Font& font, math::Vec2 origin, float width, float unit) const;
-    [[nodiscard]] float drawStack(graphics2d::Renderer& renderer, text::Font& font, math::Vec2 origin, float unit) const;
-    [[nodiscard]] float drawFooter(graphics2d::Renderer& renderer, text::Font& font, const math::Rect& area, float unit);
-    [[nodiscard]] math::Rect drawAction(graphics2d::Renderer& renderer, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const;
+    float drawLine(graphics2d::Renderer2D& renderer, text::Font& font, std::string_view text, math::Vec2 position, const text::Style& style) const;
+    [[nodiscard]] float drawContent(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 origin, float width, float unit);
+    [[nodiscard]] float drawExcerpt(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 origin, float width, float unit) const;
+    [[nodiscard]] float drawStack(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 origin, float unit) const;
+    [[nodiscard]] float drawFooter(graphics2d::Renderer2D& renderer, text::Font& font, const math::Rect& area, float unit);
+    [[nodiscard]] math::Rect drawAction(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const;
 
     Engine& engine;
     core::AppError error;

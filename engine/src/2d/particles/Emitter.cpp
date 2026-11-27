@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/LightFlicker.hpp"
@@ -1115,7 +1115,7 @@ float Emitter::easeDown(const std::optional<math::EasingCurve>& curve, float lif
     return curve ? 1.0F - curve->apply(life) : 1.0F;
 }
 
-void Emitter::draw(graphics2d::Renderer& renderer) const {
+void Emitter::draw(graphics2d::Renderer2D& renderer) const {
     if (getCount() > 0) {
         instances.clear();
         const bool newestFirst = config.particleOrder == EmitterConfig::ParticleOrder::NewestFirst;
@@ -1134,7 +1134,7 @@ void Emitter::draw(graphics2d::Renderer& renderer) const {
 }
 
 // The trails of every particle draw as one mesh, from each particle through the points it left behind.
-void Emitter::drawTrails(graphics2d::Renderer& renderer) const {
+void Emitter::drawTrails(graphics2d::Renderer2D& renderer) const {
     const std::size_t length = config.trail.length;
     if (length == 0) {
         return;
@@ -1164,7 +1164,7 @@ void Emitter::drawTrails(graphics2d::Renderer& renderer) const {
 }
 
 // Lights only exist in lit canvases, so other canvases draw the particles alone.
-void Emitter::drawLights(graphics2d::Renderer& renderer) const {
+void Emitter::drawLights(graphics2d::Renderer2D& renderer) const {
     if ((!config.light && !config.particleLights) || !renderer.isCanvasLit()) {
         return;
     }

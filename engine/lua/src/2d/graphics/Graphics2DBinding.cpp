@@ -50,7 +50,7 @@
 
 namespace haylen::lua::graphics2d {
 
-haylen::graphics2d::Renderer& Graphics2DBinding::getRenderer(lua_State* L) {
+haylen::graphics2d::Renderer2D& Graphics2DBinding::getRenderer(lua_State* L) {
     return lua::Runtime::getEngine(L).getRenderer2D();
 }
 
@@ -58,8 +58,8 @@ haylen::text::Font& Graphics2DBinding::fontArgument(lua_State* L, int index) {
     return lua_isnoneornil(L, index) ? *lua::Runtime::getEngine(L).getDefaultFont() : lua::Userdata::check<haylen::text::Font>(L, index);
 }
 
-haylen::graphics2d::Renderer::CanvasOptions Graphics2DBinding::readCanvasOptions(lua_State* L, int index) {
-    haylen::graphics2d::Renderer::CanvasOptions options;
+haylen::graphics2d::Renderer2D::CanvasOptions Graphics2DBinding::readCanvasOptions(lua_State* L, int index) {
+    haylen::graphics2d::Renderer2D::CanvasOptions options;
     if (lua_isnoneornil(L, index)) {
         return options;
     }
@@ -674,7 +674,7 @@ int Graphics2DBinding::drawMetaballs(lua_State* L) {
         lua_pop(L, 2);
     }
 
-    haylen::graphics2d::Renderer::MetaballStyle style;
+    haylen::graphics2d::Renderer2D::MetaballStyle style;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         // clang-format off
@@ -741,7 +741,7 @@ int Graphics2DBinding::popClip(lua_State* L) {
 int Graphics2DBinding::pushFade(lua_State* L) {
     const auto rect = lua::Stack::read<haylen::math::Rect>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    haylen::graphics2d::Renderer::Fade fade;
+    haylen::graphics2d::Renderer2D::Fade fade;
     // clang-format off
     lua::Table::readFields(L, 2, kFadeFields, {}, [L, &fade](std::string_view key) {
         if (key == "length") {
@@ -777,7 +777,7 @@ int Graphics2DBinding::popLayerOffset(lua_State* L) {
 }
 
 int Graphics2DBinding::stats(lua_State* L) {
-    const haylen::graphics2d::Renderer::Stats& current = getRenderer(L).getStats();
+    const haylen::graphics2d::Renderer2D::Stats& current = getRenderer(L).getStats();
     lua_createtable(L, 0, 12);
     const std::array<std::pair<const char*, std::size_t>, 12> values{{
         {"canvases", current.canvases},
@@ -806,7 +806,7 @@ int Graphics2DBinding::drawn(lua_State* L) {
     lua_newtable(L);
     lua_Integer count = 0;
     // clang-format off
-    getRenderer(L).visitDrawn([L, &count](const haylen::graphics2d::Renderer::Drawn& item) {
+    getRenderer(L).visitDrawn([L, &count](const haylen::graphics2d::Renderer2D::Drawn& item) {
         const haylen::math::Rect bounds = haylen::math::Geometry2D::bounds(item.corners);
         lua_createtable(L, 0, 6);
         lua::Stack::push(L, bounds.x);

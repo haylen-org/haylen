@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/text/Font.hpp"
 #include "support/AllocationTracker.hpp"
@@ -35,8 +35,8 @@ class GroupTest : public ::testing::Test {
 TEST_F(GroupTest, RendersGroupsApartAndDrawsThemAsOneImage) {
     std::size_t visited = 0;
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         text::Font& font = *engine.getDefaultFont();
         renderer.beginWorld(camera);
         renderer.drawText(font, "Before", {0.0F, 0.0F});
@@ -48,7 +48,7 @@ TEST_F(GroupTest, RendersGroupsApartAndDrawsThemAsOneImage) {
         renderer.popClip();
         renderer.drawText(font, "After", {0.0F, 60.0F});
         visited = 0;
-        renderer.visitDrawn([&visited](const Renderer::Drawn&) { ++visited; });
+        renderer.visitDrawn([&visited](const Renderer2D::Drawn&) { ++visited; });
     });
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -62,11 +62,11 @@ TEST_F(GroupTest, RendersGroupsApartAndDrawsThemAsOneImage) {
 TEST_F(GroupTest, NestsGroupsAndMasksWithEveryKindOfDraw) {
     const std::array<math::Vec2, 3> points{{{0.0F, 0.0F}, {8.0F, 0.0F}, {4.0F, 6.0F}}};
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(camera);
         renderer.drawMetaballs(points, 4.0F);
-        renderer.pushMask({.mode = Renderer::MaskMode::Outside, .order = {.layer = 1}});
+        renderer.pushMask({.mode = Renderer2D::MaskMode::Outside, .order = {.layer = 1}});
         renderer.drawCircle({0.0F, 0.0F}, 30.0F, math::Color::white());
         renderer.endMaskShape();
         renderer.beginGroup({.opacity = 0.25F});
@@ -88,8 +88,8 @@ TEST_F(GroupTest, NestsGroupsAndMasksWithEveryKindOfDraw) {
 
 TEST_F(GroupTest, ClosesWhatACanvasLeavesOpen) {
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(camera);
         renderer.beginGroup({});
         renderer.pushMask({});
@@ -108,7 +108,7 @@ TEST_F(GroupTest, RejectsCallsThatMatchNothing) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getRenderer2D();
         record(errors, [&renderer] { renderer.beginGroup({}); });
         renderer.beginWorld(camera);
         record(errors, [&renderer] { renderer.endGroup(); });
@@ -136,8 +136,8 @@ TEST_F(GroupTest, RejectsCallsThatMatchNothing) {
 
 TEST_F(GroupTest, BlendsAGroupWithACopyOfWhatLiesBelowIt) {
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(camera);
         renderer.drawRect({0.0F, 0.0F, 80.0F, 80.0F}, math::Color::white());
         renderer.beginGroup({.order = {.layer = 1, .blend = graphics::BlendMode::Type::Overlay}});
@@ -156,7 +156,7 @@ TEST_F(GroupTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(camera, {.ambientLight = math::Color(0.5F, 0.5F, 0.5F, 1.0F)});
         record(errors, [&renderer] { renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white(), {.blend = graphics::BlendMode::Type::Difference}); });
         renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::SoftLight}});
@@ -173,7 +173,7 @@ TEST_F(GroupTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
 TEST_F(GroupTest, DropsAFrameWhoseGroupsCannotCloseAtItsEnd) {
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(camera, {.ambientLight = math::Color(0.5F, 0.5F, 0.5F, 1.0F)});
         renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::SoftLight}});
         renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white());
@@ -186,11 +186,11 @@ TEST_F(GroupTest, DropsAFrameWhoseGroupsCannotCloseAtItsEnd) {
 TEST_F(GroupTest, DrawsTheSameGroupsEveryFrameWithoutAllocating) {
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(camera);
         renderer.pushClip({0.0F, 0.0F, 100.0F, 100.0F});
         renderer.pushFade({0.0F, 0.0F, 100.0F, 100.0F}, {.length = 20.0F, .top = 1.0F, .right = 0.5F});
-        renderer.pushMask({.mode = Renderer::MaskMode::Inside, .dither = 4.0F});
+        renderer.pushMask({.mode = Renderer2D::MaskMode::Inside, .dither = 4.0F});
         renderer.drawCircle({0.0F, 0.0F}, 30.0F, math::Color::white());
         renderer.endMaskShape();
         renderer.beginGroup({.opacity = 0.5F, .dither = 2.0F});

@@ -8,7 +8,7 @@
 #include "2d/physics/ScriptedOwner.hpp"
 #include "2d/physics/ShapeBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Fluid.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -136,7 +136,7 @@ int FluidBinding::velocities(lua_State* L) {
 // Draws the particles as metaballs with `draw({radius, color, outlineColor, outlineWidth, threshold, layer, depth, ...})`, straight from the arrays of the fluid. The radius of the balls defaults to 0.6 smoothing radii.
 int FluidBinding::draw(lua_State* L) {
     const haylen::physics2d::Fluid& fluid = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid>>(L, 1).object;
-    haylen::graphics2d::Renderer::MetaballStyle style;
+    haylen::graphics2d::Renderer2D::MetaballStyle style;
     float ball = fluid.getOptions().smoothingRadius * kBallRadius;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);

@@ -12,7 +12,7 @@
 #include "2d/graphics/GpuInstance.hpp"
 #include "2d/graphics/PolygonMesh.hpp"
 #include "2d/graphics/RendererState.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Math.hpp"
@@ -203,8 +203,8 @@ TEST(PolygonMeshTest, FadesHolesAndJoinsPiecesWithoutASeam) {
 TEST(ShapeDrawTest, DrawsEveryCurveAsOneQuadOfOneCall) {
     test::EngineFixture fixture;
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [](haylen::core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [](haylen::core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen();
         renderer.drawCircle({50.0F, 50.0F}, 400.0F, haylen::math::Color::white());
         renderer.drawCircle({50.0F, 50.0F}, 2.0F, haylen::math::Color::white());
@@ -227,8 +227,8 @@ TEST(ShapeDrawTest, DrawsEveryCurveAsOneQuadOfOneCall) {
     const std::vector<haylen::math::Vec2> stars{{10.0F, 10.0F}, {20.0F, 30.0F}, {40.0F, 5.0F}};
     const std::vector<haylen::math::Color> tones{haylen::math::Color::white(), haylen::math::Color::black(), haylen::math::Color::white()};
     // clang-format off
-    const Renderer::Stats dotted = test::FrameRenderer::renderOnce(fixture, [&stars, &tones](haylen::core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats dotted = test::FrameRenderer::renderOnce(fixture, [&stars, &tones](haylen::core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen();
         renderer.drawCircle({50.0F, 50.0F}, 20.0F, haylen::math::Color::white());
         renderer.drawPoints(stars, 2.0F, tones);
@@ -242,8 +242,8 @@ TEST(ShapeDrawTest, DrawsEveryCurveAsOneQuadOfOneCall) {
     // A shape with a texture of its own draws in a call of that texture, after the shapes of the white texture.
     const haylen::graphics::Texture portrait = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
     // clang-format off
-    const Renderer::Stats textured = test::FrameRenderer::renderOnce(fixture, [&portrait](haylen::core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats textured = test::FrameRenderer::renderOnce(fixture, [&portrait](haylen::core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen();
         renderer.drawCircle({50.0F, 50.0F}, 20.0F, haylen::math::Color::white());
         renderer.drawShape({.kind = Shape::Kind::Ellipse, .bounds = {0.0F, 0.0F, 40.0F, 40.0F}, .texture = portrait}, {.layer = 1});
@@ -252,7 +252,7 @@ TEST(ShapeDrawTest, DrawsEveryCurveAsOneQuadOfOneCall) {
     EXPECT_EQ(textured.instances, 2U);
     EXPECT_EQ(textured.drawCalls, 2U);
 
-    Renderer& renderer = fixture.engine().getRenderer2D();
+    Renderer2D& renderer = fixture.engine().getRenderer2D();
     renderer.beginScreen();
     EXPECT_THROW(renderer.drawShape({.bounds = {0.0F, 0.0F, 10.0F, 10.0F}, .radii = {-1.0F, 0.0F, 0.0F, 0.0F}}), std::invalid_argument);
     EXPECT_THROW(renderer.drawShape({.bounds = {0.0F, 0.0F, 10.0F, 10.0F}, .borderWidth = -1.0F}), std::invalid_argument);

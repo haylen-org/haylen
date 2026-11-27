@@ -10,7 +10,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ShapeBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"

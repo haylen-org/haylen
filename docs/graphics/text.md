@@ -638,7 +638,7 @@ scene.push({
 
 The function `graphics2d.newRichText(markup, options)` makes a `RichText` that an app keeps, updates and draws every frame. The function `graphics2d.drawRichText` draws markup once, which suits text that changes every frame. The options of a `RichText` are also properties, such as `text.color`, `text.bold` or `text.family`. Setting one lays the text out again and starts its reveal over. Both functions place the top-left corner of the block at the position.
 
-Rich text, `text::RichText`, parses BBCode markup into a document. It lays the document out with a font family into glyphs, filled boxes, images and hit areas, and caches the layout by width and scale. Every frame, its effects and its typewriter reveal work on a copy. The method `Renderer::drawRichText` hands that frame to the text painter, which turns it into instances in layers: backgrounds, glows, shadows, images, glyphs, and then underlines and strikes. Neighbouring instances of one program and texture share a draw item. So a paragraph in one font is one draw call, and each fallback font, bitmap page or image adds its own.
+Rich text, `text::RichText`, parses BBCode markup into a document. It lays the document out with a font family into glyphs, filled boxes, images and hit areas, and caches the layout by width and scale. Every frame, its effects and its typewriter reveal work on a copy. The method `Renderer2D::drawRichText` hands that frame to the text painter, which turns it into instances in layers: backgrounds, glows, shadows, images, glyphs, and then underlines and strikes. Neighbouring instances of one program and texture share a draw item. So a paragraph in one font is one draw call, and each fallback font, bitmap page or image adds its own.
 
 ```lua
 local assets = require('haylen.assets')
@@ -669,7 +669,7 @@ A `ui.richText` node draws markup in the family of its theme font role. The func
 - Its hints show as tooltips, and its images load through the UI like `ui.image`.
 - Its paragraphs read in the direction of their first strong letter unless the markup sets `[p dir]`. Start and end follow the [direction of the node](../lua-api/ui.md#right-to-left-interfaces), and its text is shaped for the language of the node.
 
-The UI draws the text of every component through the 2D renderer, from a callback of the draw list. The text draws at its place among the ImGui meshes and inside the clip of its window. Labels and buttons draw with `Renderer::drawText`, and `richText` nodes with `Renderer::drawRichText`.
+The UI draws the text of every component through the 2D renderer, from a callback of the draw list. The text draws at its place among the ImGui meshes and inside the clip of its window. Labels and buttons draw with `Renderer2D::drawText`, and `richText` nodes with `Renderer2D::drawRichText`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -694,11 +694,11 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 - The class `text::Gradient` holds the 1 to 4 color stops and the angle of the `gradient` of a `text::Style`, of a run of rich text and of a `text::Layout::Look`.
 - The types `text::Direction` and `text::Alignment` set the direction and alignment of a `text::Style`. The style also owns their names, `Style::alignmentFromName`, `Style::directionName` and the tables behind them, for Lua, markup and GUIs.
 - The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons lays it out into a `text::Layout` and animates it.
-- The method `graphics2d::Renderer::drawText` draws plain text with a font or a family, and `graphics2d::Renderer::drawRichText` draws the frame of this moment.
+- The method `graphics2d::Renderer2D::drawText` draws plain text with a font or a family, and `graphics2d::Renderer2D::drawRichText` draws the frame of this moment.
 - The registry of an engine belongs to `plugins::TextPlugin`, which also registers the `bitmapFont` and `gridFont` asset types. Its `getImage` loads the images of `[img]` tags for rich text from Lua and keeps each one while frames draw it. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.
 
 ```cpp
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/RichText.hpp"

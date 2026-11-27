@@ -43,7 +43,7 @@ void System::update(float deltaSeconds, core::JobSystem& jobs) {
     }
 }
 
-void System::draw(graphics2d::Renderer& renderer) const {
+void System::draw(graphics2d::Renderer2D& renderer) const {
     for (const Part& part : parts) {
         part.emitter->draw(renderer);
     }

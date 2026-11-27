@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {

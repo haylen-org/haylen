@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -22,7 +22,7 @@ math::Color Ribbon::colorAt(std::span<const math::Color> colors, float place) no
     return math::Color::lerp(colors[index], colors[index + 1], scaled - static_cast<float>(index));
 }
 
-void Ribbon::draw(graphics2d::Renderer& renderer, std::span<const math::Vec2> points, std::span<const float> places, const Style& style, const graphics::Texture& texture, const graphics2d::DrawOrder& order) {
+void Ribbon::draw(graphics2d::Renderer2D& renderer, std::span<const math::Vec2> points, std::span<const float> places, const Style& style, const graphics::Texture& texture, const graphics2d::DrawOrder& order) {
     if (points.size() < 2) {
         return;
     }

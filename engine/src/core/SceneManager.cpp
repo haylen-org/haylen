@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -1248,7 +1248,7 @@ void SceneManager::renderUi(const SceneView& view) {
 }
 
 // The covered screen draws the effect at its switch progress, where it covers the screen, and the in phase of an effect that covers the screen never goes back below it.
-void SceneManager::renderTransition(graphics2d::Renderer& renderer, const SceneView& view) {
+void SceneManager::renderTransition(graphics2d::Renderer2D& renderer, const SceneView& view) {
     if (!isEffectShown()) {
         return;
     }

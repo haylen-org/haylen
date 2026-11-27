@@ -52,7 +52,7 @@ void Trail::update(float deltaSeconds) {
 }
 
 // The head follows the position while the trail emits, so the ribbon reaches the moving point between the points it keeps.
-void Trail::draw(graphics2d::Renderer& renderer) const {
+void Trail::draw(graphics2d::Renderer2D& renderer) const {
     line.clear();
     places.clear();
     if (emitting) {

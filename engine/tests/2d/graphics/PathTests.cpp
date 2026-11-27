@@ -14,7 +14,7 @@
 #include "2d/graphics/RendererState.hpp"
 #include "2d/graphics/StrokeBuilder.hpp"
 #include "haylen/2d/graphics/Path.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -315,7 +315,7 @@ TEST(PathDrawTest, DrawsPathsEveryFrameWithoutAllocating) {
     const std::array<float, 2> dashes{6.0F, 3.0F};
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&kept, &rebuilt, &dashes](haylen::core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen();
         renderer.fillPath(kept, {.color = haylen::math::Color{0.2F, 0.6F, 1.0F, 1.0F}, .rule = Path::FillRule::EvenOdd});
         renderer.strokePath(kept, {.width = 3.0F, .join = Stroke::Join::Round, .dashes = dashes}, {}, haylen::math::Transform2D::compose({200.0F, 100.0F}, 0.3F, {1.5F, 1.5F}));

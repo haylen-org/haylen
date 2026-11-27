@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Json.hpp"
@@ -99,7 +99,7 @@ class DebugPlugin final : public Plugin {
     static constexpr std::array<const char*, 2> kToolWindows{"Statistics", "Inspector"};
 
     // Draws a drawing into the open canvas, whose kind the renderer tells.
-    using Drawer = std::function<void(graphics2d::Renderer& renderer)>;
+    using Drawer = std::function<void(graphics2d::Renderer2D& renderer)>;
 
     // A development run, which has the development session of the process, turns the console on whatever `haylen.json` says, offers the command `lua` and reports its GPU captures to the development server.
     explicit DebugPlugin(platform::DevelopmentSession* developmentSession);
@@ -321,7 +321,7 @@ class DebugPlugin final : public Plugin {
     void reportCapture(int frames, const std::optional<std::filesystem::path>& path, const std::string& error);
 
     // Draws the drawings that are on into the canvas that is about to close.
-    void drawOverlay(core::Engine& engine, graphics2d::Renderer& renderer);
+    void drawOverlay(core::Engine& engine, graphics2d::Renderer2D& renderer);
 
     // Removes the entries that match, ending their connections.
     bool removeMonitors(const std::function<bool(const MonitorEntry&)>& matches);
@@ -335,7 +335,7 @@ class DebugPlugin final : public Plugin {
     std::set<std::string, std::less<>> drawings;
     core::Engine* owner = nullptr;
     platform::DevelopmentSession* session = nullptr;
-    graphics2d::Renderer::Stats lastRendering;
+    graphics2d::Renderer2D::Stats lastRendering;
     std::uint64_t listener = 0;
     std::uint64_t overlay = 0;
     std::optional<input::Key> toggleKey = input::Key::F3;

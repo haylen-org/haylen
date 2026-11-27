@@ -27,7 +27,7 @@
 #include "haylen/math/EasingCurve.hpp"
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::core {
@@ -288,7 +288,7 @@ class SceneManager final {
     void renderUi(const SceneView& view);
 
     // Draws the effect of the transition for a view that has one. While the loading view fades out, the current view renders the view over the covered frame into an image of its own, and the effect blends that image over the covered frame of the screen.
-    void renderTransition(graphics2d::Renderer& renderer, const SceneView& view);
+    void renderTransition(graphics2d::Renderer2D& renderer, const SceneView& view);
 
   private:
     // A transition that shortens under reduced motion plays this many times faster.

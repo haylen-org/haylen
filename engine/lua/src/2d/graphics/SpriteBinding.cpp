@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include "debug/PickRegistry.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -57,7 +57,7 @@ int SpriteBinding::setPartMask(lua_State* L) {
 
 int SpriteBinding::draw(lua_State* L) {
     const haylen::graphics2d::Sprite& sprite = lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1);
-    haylen::graphics2d::Renderer& renderer = lua::Runtime::getEngine(L).getRenderer2D();
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getRenderer2D();
     renderer.draw(sprite);
     if (renderer.isPicking()) {
         offerPick(L, renderer, sprite);
@@ -67,7 +67,7 @@ int SpriteBinding::draw(lua_State* L) {
 }
 
 // The sprite covers the rectangle of its size around its pivot, placed by its position, rotation and scale, as the renderer draws it, and its position lives in the coordinates of the canvas.
-void SpriteBinding::offerPick(lua_State* L, haylen::graphics2d::Renderer& renderer, const haylen::graphics2d::Sprite& sprite) {
+void SpriteBinding::offerPick(lua_State* L, haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Sprite& sprite) {
     const std::uint64_t owner = lua::debug::PickRegistry::ownerOf(&sprite);
     if (renderer.isPickSearching()) {
         lua::debug::PickRegistry::remember(L, 1, owner, nullptr);

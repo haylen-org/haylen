@@ -69,7 +69,7 @@ struct GroupScope;
 struct RendererState;
 
 // Records 2D draw commands into canvases during a frame and submits them to the GPU at the end of the frame.
-class Renderer final {
+class Renderer2D final {
   public:
     // The edges of the fades around a draw that the GPU takes at once, two for each of four nested areas that fade along one axis.
     static constexpr std::size_t kMaxFadeEdges = 8;
@@ -82,7 +82,7 @@ class Renderer final {
     };
 
     // Draws into a canvas that is about to close, over what it holds and in its coordinates.
-    using CanvasOverlay = std::function<void(Renderer& renderer)>;
+    using CanvasOverlay = std::function<void(Renderer2D& renderer)>;
 
     // Inside each layer, draws keep their order, sort by depth, or sort by the y they stand on so lower ones draw later.
     enum class SortMode : std::uint8_t {
@@ -166,11 +166,11 @@ class Renderer final {
         std::size_t uploadedBytes = 0;
     };
 
-    Renderer(graphics::Device& device, core::JobSystem& jobs);
-    ~Renderer();
+    Renderer2D(graphics::Device& device, core::JobSystem& jobs);
+    ~Renderer2D();
 
-    Renderer(const Renderer&) = delete;
-    Renderer& operator=(const Renderer&) = delete;
+    Renderer2D(const Renderer2D&) = delete;
+    Renderer2D& operator=(const Renderer2D&) = delete;
 
     // World canvases draw through the camera into its viewport, or across the visible area when it has none. Screen canvases use design coordinates of the visible area. Render target canvases draw through the camera into the target, where a camera viewport is in target pixels. World and render target canvases take lighting and post-processing.
     void beginWorld(const Camera& camera, const CanvasOptions& options = kDefaultCanvas);

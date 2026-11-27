@@ -10,7 +10,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::particles2d {
@@ -32,7 +32,7 @@ class Trail final {
     explicit Trail(Options settings);
 
     void update(float deltaSeconds);
-    void draw(graphics2d::Renderer& renderer) const;
+    void draw(graphics2d::Renderer2D& renderer) const;
     void clear() noexcept;
 
     [[nodiscard]] std::size_t getCount() const noexcept {

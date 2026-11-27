@@ -22,7 +22,7 @@
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
@@ -122,7 +122,7 @@ class TypeConverter final {
 
     [[nodiscard]] static std::size_t readTextGradientStops(lua_State* L, std::string_view key, std::array<haylen::text::Gradient::Stop, haylen::text::Gradient::kMaxStops>& stops);
 
-    static const NameTable<haylen::graphics2d::Renderer::SortMode, 3> kSortModes;
+    static const NameTable<haylen::graphics2d::Renderer2D::SortMode, 3> kSortModes;
     static const NameTable<haylen::graphics2d::ImageBlend::Pattern, 6> kBlendPatterns;
     static const NameTable<haylen::graphics2d::SceneTransition::Kind, 24> kTransitions;
     static const NameTable<haylen::graphics2d::SceneTransition::Direction, 8> kDirections;
@@ -542,11 +542,11 @@ template <> struct EnumNames<haylen::animation2d::Animation::Loop> {
     }
 };
 
-template <> struct EnumNames<haylen::graphics2d::Renderer::SortMode> {
-    static std::optional<haylen::graphics2d::Renderer::SortMode> fromName(std::string_view name) {
+template <> struct EnumNames<haylen::graphics2d::Renderer2D::SortMode> {
+    static std::optional<haylen::graphics2d::Renderer2D::SortMode> fromName(std::string_view name) {
         return lua::TypeConverter::fromTable(lua::TypeConverter::kSortModes, name);
     }
-    static std::string_view name(haylen::graphics2d::Renderer::SortMode value) {
+    static std::string_view name(haylen::graphics2d::Renderer2D::SortMode value) {
         return lua::TypeConverter::toName(lua::TypeConverter::kSortModes, value);
     }
 };

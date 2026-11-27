@@ -14,7 +14,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::spatial2d {
@@ -76,7 +76,7 @@ class OverlapWorld final {
     }
 
     // Outlines every placed box with the color of its kind in the active canvas of the renderer.
-    void debugDraw(graphics2d::Renderer& renderer, const graphics2d::DrawOrder& drawOrder) const;
+    void debugDraw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& drawOrder) const;
 
   private:
     static constexpr std::size_t kMaxKinds = 256;

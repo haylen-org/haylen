@@ -97,7 +97,7 @@ void OverlayWindow::drawProfiler(const Profiler& profiler) {
     ImGui::EndTable();
 }
 
-void OverlayWindow::drawRendering(const graphics2d::Renderer::Stats& rendering) {
+void OverlayWindow::drawRendering(const graphics2d::Renderer2D::Stats& rendering) {
     ImGui::TextWrapped("Draw calls %zu, passes %zu, canvases %zu", rendering.drawCalls, rendering.passes, rendering.canvases);
     ImGui::TextWrapped("Sprites %zu, instances %zu, lights %zu, occluders %zu, shadows %zu", rendering.sprites, rendering.instances, rendering.lights, rendering.occluders, rendering.shadows);
     ImGui::TextWrapped("Vertices %zu, indices %zu, texture switches %zu", rendering.vertices, rendering.indices, rendering.textureSwitches);

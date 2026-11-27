@@ -7,7 +7,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::physics2d {
@@ -15,7 +15,7 @@ namespace haylen::physics2d {
 // Draws the shapes, joints and contacts of a Box2D world with the 2D renderer, in world units, with lines of the same width on the screen at any zoom.
 class DebugDraw final {
   public:
-    DebugDraw(graphics2d::Renderer& target, const graphics2d::DrawOrder& drawOrder, float pixelsPerMeter) noexcept : renderer(target), order(drawOrder), scale(pixelsPerMeter) {}
+    DebugDraw(graphics2d::Renderer2D& target, const graphics2d::DrawOrder& drawOrder, float pixelsPerMeter) noexcept : renderer(target), order(drawOrder), scale(pixelsPerMeter) {}
 
     void draw(b2WorldId world);
 
@@ -33,7 +33,7 @@ class DebugDraw final {
     static void drawLine(b2Vec2 first, b2Vec2 second, b2HexColor color, void* context);
     static void drawPoint(b2Vec2 point, float size, b2HexColor color, void* context);
 
-    graphics2d::Renderer& renderer;
+    graphics2d::Renderer2D& renderer;
     graphics2d::DrawOrder order;
     float scale;
     float lineWidth = kLineWidth;

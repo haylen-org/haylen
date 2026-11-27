@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ConnectionScope.hpp"

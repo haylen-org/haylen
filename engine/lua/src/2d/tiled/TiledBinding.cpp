@@ -9,7 +9,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/tiled/MapQueryBinding.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/2d/tiled/Map.hpp"
 #include "haylen/2d/tiled/World.hpp"

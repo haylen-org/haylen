@@ -14,7 +14,7 @@ namespace haylen::lua::graphics2d {
 
 // Begins with `beginGroup({opacity, dither, layer, ...})`, whose table also takes the keys of the draw order of the image.
 int GroupBinding::beginGroup(lua_State* L) {
-    haylen::graphics2d::Renderer::GroupOptions options;
+    haylen::graphics2d::Renderer2D::GroupOptions options;
     if (!lua_isnoneornil(L, 1)) {
         options.order = lua::TypeConverter::readDrawOrder(L, 1, {kGroupFields});
         lua::Table::readField(L, 1, "opacity", options.opacity);
@@ -31,7 +31,7 @@ int GroupBinding::endGroup(lua_State* L) {
 }
 
 int GroupBinding::beginMask(lua_State* L) {
-    haylen::graphics2d::Renderer::MaskOptions options;
+    haylen::graphics2d::Renderer2D::MaskOptions options;
     if (!lua_isnoneornil(L, 1)) {
         options.order = lua::TypeConverter::readDrawOrder(L, 1, {kMaskFields});
         lua::Table::readField(L, 1, "mode", options.mode);
@@ -113,7 +113,7 @@ int GroupBinding::closeMask(lua_State* L) {
     }
 
     closer.shapeOpen = false;
-    haylen::graphics2d::Renderer& renderer = lua::Runtime::getEngine(L).getRenderer2D();
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getRenderer2D();
     renderer.endMaskShape();
     renderer.popMask();
     return 0;

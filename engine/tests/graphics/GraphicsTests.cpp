@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/BlendMode.hpp"

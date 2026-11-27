@@ -23,7 +23,7 @@ class JobSystem;
 }
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::animation2d {
@@ -91,7 +91,7 @@ class AnimatedBatch final {
     [[nodiscard]] const graphics::Texture& getTexture() const noexcept {
         return batch.getTexture();
     }
-    void draw(graphics2d::Renderer& renderer, const graphics2d::DrawOrder& order = {}) const;
+    void draw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order = {}) const;
 
     // Emits the sprites whose one-shot animation ended, once per update that ended any.
     core::Signal<std::span<const std::size_t>> completed;

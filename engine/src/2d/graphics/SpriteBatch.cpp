@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics2d {
@@ -171,11 +171,11 @@ void SpriteBatch::readFields(std::span<float> values, const SpriteLayout& layout
     }
 }
 
-void SpriteBatch::draw(Renderer& renderer, const DrawOrder& order) const {
+void SpriteBatch::draw(Renderer2D& renderer, const DrawOrder& order) const {
     renderer.drawBatch(textures, sprites, data, order, partColors);
 }
 
-StaticSpriteBatch SpriteBatch::bake(Renderer& renderer) const {
+StaticSpriteBatch SpriteBatch::bake(Renderer2D& renderer) const {
     if (textures.size() > 1 || !data.empty()) {
         throw std::logic_error("A sprite batch with several textures or sprite data does not bake. Draw it as a sprite batch instead.");
     }

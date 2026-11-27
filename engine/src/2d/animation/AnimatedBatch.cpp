@@ -261,7 +261,7 @@ void AnimatedBatch::show(std::size_t index) {
     batch.set(index, sprite);
 }
 
-void AnimatedBatch::draw(graphics2d::Renderer& renderer, const graphics2d::DrawOrder& order) const {
+void AnimatedBatch::draw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order) const {
     batch.draw(renderer, order);
 }
 

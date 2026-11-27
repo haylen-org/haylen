@@ -24,7 +24,7 @@
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/PostProcess.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/SpriteData.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
@@ -46,7 +46,7 @@
 namespace haylen::gpu {
 
 // Draws reference scenes with the 2D renderer of a real engine on the device of each graphics API, offscreen into a render target, and compares them with the reference images of `engine/tests/data/gpu`, which hold for every API.
-class GpuRendererTest : public ::testing::TestWithParam<Device::Api> {
+class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
   protected:
     static constexpr int kSize = 128;
 
@@ -90,7 +90,7 @@ class GpuRendererTest : public ::testing::TestWithParam<Device::Api> {
         }
     }
 
-    using Draw = std::function<void(core::Engine&, graphics2d::Renderer&, const graphics::RenderTarget&)>;
+    using Draw = std::function<void(core::Engine&, graphics2d::Renderer2D&, const graphics::RenderTarget&)>;
 
     // Draws the scene into the render target in one frame of the engine, reads the target back and compares it with the reference of the name.
     void expectScene(std::string_view name, Draw draw) {
@@ -143,9 +143,9 @@ class GpuRendererTest : public ::testing::TestWithParam<Device::Api> {
 };
 
 // Rectangles, circles, rings, arcs, ellipses, polygons and lines, with the edges of one pixel that every curve of the engine fades over.
-TEST_P(GpuRendererTest, DrawsShapes) {
+TEST_P(GpuRenderer2DTest, DrawsShapes) {
     // clang-format off
-    expectScene("shapes", [](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("shapes", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
         renderer.drawRect({8.0F, 8.0F, 40.0F, 24.0F}, math::Color::fromHex(0xE8A33DFFU));
         renderer.drawRectOutline({56.0F, 8.0F, 40.0F, 24.0F}, 3.0F, math::Color::fromHex(0x7BC67BFFU));
@@ -161,7 +161,7 @@ TEST_P(GpuRendererTest, DrawsShapes) {
 }
 
 // Sprites of a generated texture, tinted, turned, flipped, scaled with both filters and blended in the modes of the engine.
-TEST_P(GpuRendererTest, DrawsSprites) {
+TEST_P(GpuRenderer2DTest, DrawsSprites) {
     graphics::Image checker(8, 8, math::Color::white());
     for (int y = 0; y < 8; ++y) {
         for (int x = 0; x < 8; ++x) {
@@ -174,7 +174,7 @@ TEST_P(GpuRendererTest, DrawsSprites) {
     const graphics::Texture linear = graphics.createTexture(checker, {.filter = graphics::Texture::Filter::Linear});
 
     // clang-format off
-    expectScene("sprites", [&](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("sprites", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x202020FFU)});
         renderer.draw({.texture = nearest, .position = {32.0F, 32.0F}, .size = {48.0F, 48.0F}});
         renderer.draw({.texture = linear, .position = {96.0F, 32.0F}, .size = {48.0F, 48.0F}, .rotation = std::numbers::pi_v<float> / 6.0F});
@@ -186,7 +186,7 @@ TEST_P(GpuRendererTest, DrawsSprites) {
 }
 
 // A texture of a lossless WebP image draws exactly as a texture of the same pixels, the four colored cells of `engine/tests/data/images/checker.png` with a translucent lower half, whose WebP file the test holds.
-TEST_P(GpuRendererTest, DrawsAWebpTextureAsTheSamePixels) {
+TEST_P(GpuRenderer2DTest, DrawsAWebpTextureAsTheSamePixels) {
     static constexpr std::array<std::uint8_t, 80> kWebp{0x52, 0x49, 0x46, 0x46, 0x48, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4C, 0x3B, 0x00, 0x00, 0x00, 0x2F, 0x0F, 0xC0, 0x03, 0x10, 0x1F, 0x20, 0x10, 0x20, 0xC6, 0x24, 0x2A, 0x52, 0x22, 0x4D, 0x48, 0x40, 0x74, 0xD9, 0x18, 0xFF, 0x77, 0x18, 0x23, 0x24, 0x20, 0x4E, 0xC8, 0xB2, 0x89, 0xE6, 0x0B, 0x04, 0x12, 0xD4, 0xD9, 0x22, 0x3D, 0xB8, 0x15, 0x67, 0x31, 0x10, 0x66, 0x1B, 0x4D, 0x72, 0x92, 0x93, 0xBC, 0xF7, 0x19, 0x44, 0xF4, 0x3F, 0xA0, 0xBE, 0x4D, 0x3F, 0x00};
     const std::array<math::Color, 4> colors{math::Color::fromRgba8(220, 60, 40), math::Color::fromRgba8(40, 160, 90), math::Color::fromRgba8(50, 90, 210), math::Color::fromRgba8(240, 200, 60)};
     graphics::Image pixels(16, 16);
@@ -203,7 +203,7 @@ TEST_P(GpuRendererTest, DrawsAWebpTextureAsTheSamePixels) {
     std::optional<graphics::Image> fromWebp;
     for (const auto& [texture, image] : {std::pair{&reference, &fromPixels}, std::pair{&webp, &fromWebp}}) {
         // clang-format off
-        readScene("webp", [texture](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+        readScene("webp", [texture](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
             renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x202020FFU)});
             renderer.draw({.texture = *texture, .position = {64.0F, 64.0F}, .size = {96.0F, 96.0F}});
         }, *image);
@@ -215,7 +215,7 @@ TEST_P(GpuRendererTest, DrawsAWebpTextureAsTheSamePixels) {
 }
 
 // A batch of eight textures in one draw call, whose last texture takes slot 31. The Metal device binds that slot at a compact index, since the Apple TV 4K of the first generation binds only the texture indices 0 to 30.
-TEST_P(GpuRendererTest, DrawsBatchesThatReachEveryTextureOfTheBatch) {
+TEST_P(GpuRenderer2DTest, DrawsBatchesThatReachEveryTextureOfTheBatch) {
     const std::array<math::Color, graphics2d::SpriteData::kMaxTextures> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU), math::Color::fromHex(0xFFFF00FFU), math::Color::fromHex(0xFF00FFFFU), math::Color::fromHex(0x00FFFFFFU), math::Color::fromHex(0xFFFFFFFFU), math::Color::fromHex(0xFF8000FFU)};
     std::vector<graphics::Texture> textures;
     std::vector<graphics2d::SpriteInstance> sprites;
@@ -228,7 +228,7 @@ TEST_P(GpuRendererTest, DrawsBatchesThatReachEveryTextureOfTheBatch) {
 
     std::optional<graphics::Image> image;
     // clang-format off
-    readScene("batch", [&](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    readScene("batch", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
         renderer.drawBatch(textures, sprites, data);
     }, image);
@@ -242,9 +242,9 @@ TEST_P(GpuRendererTest, DrawsBatchesThatReachEveryTextureOfTheBatch) {
 }
 
 // Text of the font that the engine embeds, with an outline and a shadow.
-TEST_P(GpuRendererTest, DrawsText) {
+TEST_P(GpuRenderer2DTest, DrawsText) {
     // clang-format off
-    expectScene("text", [](core::Engine& engine, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("text", [](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x101820FFU)});
         renderer.drawText(*engine.getDefaultFont(), "Haylen", {8.0F, 8.0F}, {.size = 28.0F, .color = math::Color::fromHex(0xF2AA4CFFU)});
         renderer.drawText(*engine.getDefaultFont(), "Every API\ndraws alike", {8.0F, 52.0F}, {.size = 16.0F, .outlineWidth = 1.5F, .outlineColor = math::Color::black(), .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color{0.0F, 0.0F, 0.0F, 0.5F}});
@@ -253,9 +253,9 @@ TEST_P(GpuRendererTest, DrawsText) {
 }
 
 // A lit canvas with an ambient light, a point light whose occluder casts a shadow, and a colored spot light.
-TEST_P(GpuRendererTest, DrawsLightsAndShadows) {
+TEST_P(GpuRenderer2DTest, DrawsLightsAndShadows) {
     // clang-format off
-    expectScene("lighting", [](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("lighting", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.ambientLight = math::Color{0.15F, 0.15F, 0.2F, 1.0F}, .clear = math::Color::black()});
         renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0xC8C0B0FFU));
         renderer.drawRect({56.0F, 56.0F, 16.0F, 16.0F}, math::Color::fromHex(0x6B4F3AFFU));
@@ -267,7 +267,7 @@ TEST_P(GpuRendererTest, DrawsLightsAndShadows) {
 }
 
 // Particles of an emitter with a fixed seed, after a second of simulation, drawn additively.
-TEST_P(GpuRendererTest, DrawsParticles) {
+TEST_P(GpuRenderer2DTest, DrawsParticles) {
     const graphics::Texture dot = fixture->engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     particles2d::Emitter emitter({.texture = dot, .rate = 60.0F, .maxParticles = 64, .lifetime = {1.5F, 1.5F}, .speed = {40.0F, 60.0F}, .direction = -std::numbers::pi_v<float> / 2.0F, .spread = 0.8F, .gravity = {0.0F, 30.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFD166FFU), math::Color::fromHex(0xEF476F80U)}, .order = {.blend = graphics::BlendMode::Type::Additive}}, 7);
     emitter.position = {64.0F, 112.0F};
@@ -276,7 +276,7 @@ TEST_P(GpuRendererTest, DrawsParticles) {
     }
 
     // clang-format off
-    expectScene("particles", [&emitter](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("particles", [&emitter](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x0B0F1AFFU)});
         emitter.draw(renderer);
     });
@@ -284,9 +284,9 @@ TEST_P(GpuRendererTest, DrawsParticles) {
 }
 
 // Post-processing of a target canvas: saturation, tint, vignette and contrast over shapes of every color.
-TEST_P(GpuRendererTest, PostProcessesCanvases) {
+TEST_P(GpuRenderer2DTest, PostProcessesCanvases) {
     // clang-format off
-    expectScene("post-process", [](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("post-process", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.postProcess = graphics2d::PostProcess{.tint = math::Color::fromHex(0xFFF0D8FFU), .saturation = 0.6F, .contrast = 1.2F, .vignetteStrength = 0.6F}, .clear = math::Color::fromHex(0x3A86FFFFU)});
 
         for (int index = 0; index < 4; ++index) {
@@ -298,10 +298,10 @@ TEST_P(GpuRendererTest, PostProcessesCanvases) {
 }
 
 // A render target that a first canvas fills and a second canvas draws as a sprite, turned and scaled, the way the engine composes its offscreen images.
-TEST_P(GpuRendererTest, ComposesRenderTargets) {
+TEST_P(GpuRenderer2DTest, ComposesRenderTargets) {
     const graphics::RenderTarget inner = fixture->engine().getGraphics().createRenderTarget(32, 32, {.filter = graphics::Texture::Filter::Linear});
     // clang-format off
-    expectScene("render-targets", [&inner](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("render-targets", [&inner](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(inner, topLeft(), {.clear = math::Color::fromHex(0x2EC4B6FFU)});
         renderer.drawCircle({16.0F, 16.0F}, 10.0F, math::Color::fromHex(0xFF9F1CFFU));
         renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white());
@@ -314,7 +314,7 @@ TEST_P(GpuRendererTest, ComposesRenderTargets) {
 }
 
 // A canvas into a render target of several samples, memoryless or not, draws into its samples, which resolve into its texture, so the edges of a turned sprite mix the sprite with what lies behind it, while a target of one sample keeps those edges hard. The second color of a target of two takes nothing that the canvas draws.
-TEST_P(GpuRendererTest, DrawsCanvasesIntoTheSamplesOfARenderTarget) {
+TEST_P(GpuRenderer2DTest, DrawsCanvasesIntoTheSamplesOfARenderTarget) {
     graphics::Device& device = fixture->engine().getGraphics();
     const std::uint8_t counts = device.getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::Rgba8).sampleCounts;
     if (counts < 2) {
@@ -328,7 +328,7 @@ TEST_P(GpuRendererTest, DrawsCanvasesIntoTheSamplesOfARenderTarget) {
     const graphics::RenderTarget memoryless = device.createRenderTarget(32, 32, {}, {.samples = samples, .memoryless = true});
     std::optional<graphics::Image> image;
     // clang-format off
-    readScene("samples", [&](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    readScene("samples", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         for (const graphics::RenderTarget& layer : {single, kept, memoryless}) {
             renderer.beginTarget(layer, topLeft(), {.clear = math::Color::black()});
             renderer.draw({.texture = white, .position = {16.0F, 16.0F}, .size = {20.0F, 20.0F}, .rotation = 0.4F});
@@ -359,9 +359,9 @@ TEST_P(GpuRendererTest, DrawsCanvasesIntoTheSamplesOfARenderTarget) {
 }
 
 // Groups whose blends mix with what lies below, which read a copy of what their canvas drew before them, over stripes of four colors.
-TEST_P(GpuRendererTest, BlendsGroupsWithWhatLiesBelow) {
+TEST_P(GpuRenderer2DTest, BlendsGroupsWithWhatLiesBelow) {
     // clang-format off
-    expectScene("blend-groups", [](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("blend-groups", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
         const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0xF1FAEEFFU, 0x457B9DFFU, 0xFFB703FFU};
         for (std::size_t index = 0; index < stripes.size(); ++index) {
@@ -380,10 +380,10 @@ TEST_P(GpuRendererTest, BlendsGroupsWithWhatLiesBelow) {
 }
 
 // A card over stripes whose content fades out to transparent toward the edges where it continues, through every program: shapes, meshes, sprites, text and the image of a group, with a row that fades across inside the fade of the card. The stripes show through the fade, and nothing darkens it.
-TEST_P(GpuRendererTest, FadesDrawsTowardTheEdgesOfTheirFades) {
+TEST_P(GpuRenderer2DTest, FadesDrawsTowardTheEdgesOfTheirFades) {
     const graphics::Texture& white = fixture->engine().getGraphics().getWhiteTexture();
     // clang-format off
-    expectScene("fades", [&white](core::Engine& engine, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("fades", [&white](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
         const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0xF1FAEEFFU, 0x457B9DFFU, 0xFFB703FFU};
         for (std::size_t index = 0; index < stripes.size(); ++index) {
@@ -418,7 +418,7 @@ TEST_P(GpuRendererTest, FadesDrawsTowardTheEdgesOfTheirFades) {
 }
 
 // A material that reads a mipmapped texture at points that jump from one pixel to the next reads the full texture, at the level of the footprint of the pixel, instead of the smallest level that the jumps would pick, which smears a glow or a beam into a blur.
-TEST_P(GpuRendererTest, ReadsTexturesAtThePixelFootprintWherePointsJump) {
+TEST_P(GpuRenderer2DTest, ReadsTexturesAtThePixelFootprintWherePointsJump) {
     graphics::Image checker(64, 64, math::Color::white());
     for (int y = 0; y < 64; ++y) {
         for (int x = 0; x < 64; ++x) {
@@ -432,7 +432,7 @@ TEST_P(GpuRendererTest, ReadsTexturesAtThePixelFootprintWherePointsJump) {
     // Every texel of the draw reads a texel at an even column and row, which is red, so a smaller level of the checker would show purple.
     std::optional<graphics::Image> image;
     // clang-format off
-    readScene("scattered sampling", [&](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    readScene("scattered sampling", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
         renderer.draw({.texture = texture, .position = {64.0F, 64.0F}, .size = {64.0F, 64.0F}, .order = {.material = material}});
     }, image);
@@ -450,9 +450,9 @@ TEST_P(GpuRendererTest, ReadsTexturesAtThePixelFootprintWherePointsJump) {
 }
 
 // Glass over stripes and circles: a plain blur, frosted glass with a tint, a rim and a refraction, a turned rounded rectangle and an ellipse, each reading what the canvas drew before it, so the later glass shows the earlier one blurred.
-TEST_P(GpuRendererTest, DrawsGlassOverWhatLiesBehindIt) {
+TEST_P(GpuRenderer2DTest, DrawsGlassOverWhatLiesBehindIt) {
     // clang-format off
-    expectScene("glass", [](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("glass", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
         const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0xF1FAEEFFU, 0x457B9DFFU, 0xFFB703FFU};
         for (std::size_t index = 0; index < stripes.size(); ++index) {
@@ -469,10 +469,10 @@ TEST_P(GpuRendererTest, DrawsGlassOverWhatLiesBehindIt) {
 }
 
 // Frames that draw the same glass again allocate nothing in the renderer and the device, whose passes over the region of each glass reuse their images and their passes.
-TEST_P(GpuRendererTest, DrawsGlassFramesWithoutAllocating) {
+TEST_P(GpuRenderer2DTest, DrawsGlassFramesWithoutAllocating) {
     // clang-format off
     fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
-        graphics2d::Renderer& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginTarget(target, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
         renderer.drawCircle({40.0F, 40.0F}, 18.0F, math::Color::fromHex(0x2A9D8FFFU));
         renderer.drawCircle({96.0F, 92.0F}, 22.0F, math::Color::fromHex(0xE9C46AFFU));
@@ -489,11 +489,11 @@ TEST_P(GpuRendererTest, DrawsGlassFramesWithoutAllocating) {
 }
 
 // A material of a glass reads what lies behind it through `haylen_backdrop`, here 24 pixels to the left, which the refraction of the glass keeps ready past its edge.
-TEST_P(GpuRendererTest, ShadesGlassWithAMaterialThatReadsWhatLiesBehind) {
+TEST_P(GpuRenderer2DTest, ShadesGlassWithAMaterialThatReadsWhatLiesBehind) {
     const graphics2d::Material shift(graphics::Shader::parse(core::EmbeddedFiles::getBackdropShiftShader()));
     std::optional<graphics::Image> image;
     // clang-format off
-    readScene("glass material", [&](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    readScene("glass material", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
         renderer.drawRect({0.0F, 0.0F, 64.0F, static_cast<float>(kSize)}, math::Color(1.0F, 0.0F, 0.0F, 1.0F));
         renderer.drawRect({64.0F, 0.0F, 64.0F, static_cast<float>(kSize)}, math::Color(0.0F, 0.0F, 1.0F, 1.0F));
@@ -515,10 +515,10 @@ TEST_P(GpuRendererTest, ShadesGlassWithAMaterialThatReadsWhatLiesBehind) {
 }
 
 // Glass in a canvas of a capture reads what the canvases before it drew into the capture, as glass on the screen does, so glass without saturation turns the red of an earlier canvas gray.
-TEST_P(GpuRendererTest, ReadsWhatEarlierCanvasesOfACaptureDrew) {
+TEST_P(GpuRenderer2DTest, ReadsWhatEarlierCanvasesOfACaptureDrew) {
     std::optional<graphics::Image> image;
     // clang-format off
-    readScene("glass over canvases", [&](core::Engine& engine, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    readScene("glass over canvases", [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         const math::Rect visible = engine.getViewport().getVisibleRect();
         renderer.beginCapture(into, math::Color::black());
         renderer.beginScreen();
@@ -539,9 +539,9 @@ TEST_P(GpuRendererTest, ReadsWhatEarlierCanvasesOfACaptureDrew) {
 }
 
 // A group faded by a dither and masks whose soft circles turn into patterns of whole cells, which stay put on the canvas, over stripes.
-TEST_P(GpuRendererTest, DithersGroupsAndMasks) {
+TEST_P(GpuRenderer2DTest, DithersGroupsAndMasks) {
     // clang-format off
-    expectScene("dither", [](core::Engine&, graphics2d::Renderer& renderer, const graphics::RenderTarget& into) {
+    expectScene("dither", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
         const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0xF1FAEEFFU, 0x457B9DFFU, 0xFFB703FFU};
         for (std::size_t index = 0; index < stripes.size(); ++index) {
@@ -550,12 +550,12 @@ TEST_P(GpuRendererTest, DithersGroupsAndMasks) {
         renderer.beginGroup({.opacity = 0.5F, .dither = 2.0F});
         renderer.drawRect({8.0F, 8.0F, 48.0F, 48.0F}, math::Color::fromHex(0x2A9D8FFFU));
         renderer.endGroup();
-        renderer.pushMask({.mode = graphics2d::Renderer::MaskMode::Outside, .dither = 2.0F});
+        renderer.pushMask({.mode = graphics2d::Renderer2D::MaskMode::Outside, .dither = 2.0F});
         renderer.drawShape({.bounds = {72.0F, 8.0F, 48.0F, 48.0F}, .radii = {24.0F, 24.0F, 24.0F, 24.0F}, .softness = 24.0F});
         renderer.endMaskShape();
         renderer.drawRect({64.0F, 0.0F, 64.0F, 64.0F}, math::Color::fromHex(0x264653FFU));
         renderer.popMask();
-        renderer.pushMask({.mode = graphics2d::Renderer::MaskMode::Inside, .dither = 4.0F});
+        renderer.pushMask({.mode = graphics2d::Renderer2D::MaskMode::Inside, .dither = 4.0F});
         renderer.drawShape({.bounds = {16.0F, 72.0F, 96.0F, 48.0F}, .radii = {24.0F, 24.0F, 24.0F, 24.0F}, .softness = 20.0F});
         renderer.endMaskShape();
         renderer.drawRect({0.0F, 64.0F, 128.0F, 64.0F}, math::Color::fromHex(0xE9C46AFFU));
@@ -564,7 +564,7 @@ TEST_P(GpuRendererTest, DithersGroupsAndMasks) {
     // clang-format on
 }
 
-INSTANTIATE_TEST_SUITE_P(Devices, GpuRendererTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
-GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRendererTest);
+INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer2DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer2DTest);
 
 } // namespace haylen::gpu

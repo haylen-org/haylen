@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/math/Rect.hpp"
 
 namespace haylen::graphics2d {
@@ -13,7 +13,7 @@ struct MetaballDraw {
     std::uint32_t first = 0;
     std::uint32_t count = 0;
     math::Rect area{};
-    Renderer::MetaballStyle style{};
+    Renderer2D::MetaballStyle style{};
     std::size_t field = 0;
 };
 

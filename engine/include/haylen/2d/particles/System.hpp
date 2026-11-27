@@ -16,7 +16,7 @@ class JobSystem;
 }
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::particles2d {
@@ -28,7 +28,7 @@ class System final {
 
     void update(float deltaSeconds);
     void update(float deltaSeconds, core::JobSystem& jobs);
-    void draw(graphics2d::Renderer& renderer) const;
+    void draw(graphics2d::Renderer2D& renderer) const;
     void restart();
     void clear() noexcept;
 

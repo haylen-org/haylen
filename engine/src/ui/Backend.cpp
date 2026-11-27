@@ -12,7 +12,7 @@
 
 #include <imgui_internal.h>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -1117,7 +1117,7 @@ bool Backend::isUsingKeyboard() const {
     return imguiContext->IO.WantCaptureKeyboard;
 }
 
-void Backend::addRenderCallback(std::function<void(graphics2d::Renderer& renderer)> draw) {
+void Backend::addRenderCallback(std::function<void(graphics2d::Renderer2D& renderer)> draw) {
     renderCalls.push_back(std::move(draw));
     RenderCall call{.owner = this, .index = renderCalls.size() - 1};
     ImGui::GetWindowDrawList()->AddCallback(&runRenderCall, &call, sizeof(call));
@@ -1280,7 +1280,7 @@ void Backend::updateTextures(ImDrawData& data) {
     }
 }
 
-void Backend::render(graphics2d::Renderer& renderer) {
+void Backend::render(graphics2d::Renderer2D& renderer) {
     makeCurrent();
 
     if (!frameActive) {
@@ -1307,7 +1307,7 @@ void Backend::render(graphics2d::Renderer& renderer) {
     drawLists(renderer, std::span<const ImDrawList* const>(data.CmdLists.Data, static_cast<std::size_t>(data.CmdLists.Size)));
 }
 
-void Backend::renderWindow(graphics2d::Renderer& renderer, const ImGuiWindow& root) {
+void Backend::renderWindow(graphics2d::Renderer2D& renderer, const ImGuiWindow& root) {
     makeCurrent();
     drawnLists.clear();
     collectLists(root, drawnLists);
@@ -1335,7 +1335,7 @@ void Backend::endDeferring() {
 }
 
 // The deferred windows draw in the order of the draw data of the frame, so they cover each other as they would have in it.
-void Backend::renderDeferred(graphics2d::Renderer& renderer) {
+void Backend::renderDeferred(graphics2d::Renderer2D& renderer) {
     if (deferredLists.empty()) {
         return;
     }
@@ -1363,7 +1363,7 @@ void Backend::collectLists(const ImGuiWindow& window, std::vector<const ImDrawLi
 }
 
 // A command whose texture never reached the GPU, such as an atlas that the frame creates and a window drawn before the frame ends uses, draws nothing.
-void Backend::drawLists(graphics2d::Renderer& renderer, std::span<const ImDrawList* const> lists) {
+void Backend::drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists) {
     const bool empty = std::ranges::all_of(lists, [](const ImDrawList* list) { return list->VtxBuffer.Size == 0; });
     if (empty && renderCalls.empty() && draws.empty()) {
         return;

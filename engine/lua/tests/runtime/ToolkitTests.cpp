@@ -883,7 +883,7 @@ TEST(ConverterTest, NamesEveryValueOfTheEnumsOfTheEngine) {
         return true;
     };
     // clang-format on
-    EXPECT_TRUE(namesEveryValue(haylen::graphics2d::Renderer::SortMode::Y));
+    EXPECT_TRUE(namesEveryValue(haylen::graphics2d::Renderer2D::SortMode::Y));
     EXPECT_TRUE(namesEveryValue(haylen::graphics2d::ImageBlend::Pattern::PageTurn));
     EXPECT_TRUE(namesEveryValue(haylen::graphics2d::SceneTransition::Kind::Pixelate));
     EXPECT_TRUE(namesEveryValue(haylen::graphics2d::SceneTransition::Direction::DownRight));

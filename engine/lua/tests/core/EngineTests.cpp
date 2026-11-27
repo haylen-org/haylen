@@ -12,7 +12,7 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"

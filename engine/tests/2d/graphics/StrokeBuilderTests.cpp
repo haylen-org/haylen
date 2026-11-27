@@ -10,7 +10,7 @@
 #include "2d/graphics/StrokeBuilder.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Mesh.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
@@ -228,7 +228,7 @@ TEST(StrokeDrawTest, DrawsLinesPolylinesAndOutlinesAsStrokes) {
     test::EngineFixture fixture;
     const std::array<math::Vec2, 3> turn{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}}};
     // clang-format off
-    const auto render = [&fixture](const std::function<void(Renderer&)>& draw) {
+    const auto render = [&fixture](const std::function<void(Renderer2D&)>& draw) {
         return test::FrameRenderer::renderOnce(fixture, [&draw](core::Engine& engine) {
             engine.getRenderer2D().beginScreen();
             draw(engine.getRenderer2D());
@@ -237,20 +237,20 @@ TEST(StrokeDrawTest, DrawsLinesPolylinesAndOutlinesAsStrokes) {
     // clang-format on
 
     // A line has a section at each end and one that fades past each end.
-    const Renderer::Stats line = render([](Renderer& renderer) { renderer.drawLine({0.0F, 0.0F}, {100.0F, 40.0F}, 0.3F, math::Color::white()); });
+    const Renderer2D::Stats line = render([](Renderer2D& renderer) { renderer.drawLine({0.0F, 0.0F}, {100.0F, 40.0F}, 0.3F, math::Color::white()); });
     EXPECT_EQ(line.sprites, 0U);
     EXPECT_EQ(line.vertices, 16U);
     EXPECT_EQ(line.drawCalls, 1U);
 
     // A polyline turns in one mitered section, and the outline of a rectangle is one closed stroke of four mitered corners.
-    EXPECT_EQ(render([&turn](Renderer& renderer) { renderer.drawPolyline(turn, 4.0F, math::Color::white()); }).vertices, 20U);
-    const Renderer::Stats outline = render([](Renderer& renderer) { renderer.drawRectOutline({0.0F, 0.0F, 100.0F, 60.0F}, 4.0F, math::Color::white()); });
+    EXPECT_EQ(render([&turn](Renderer2D& renderer) { renderer.drawPolyline(turn, 4.0F, math::Color::white()); }).vertices, 20U);
+    const Renderer2D::Stats outline = render([](Renderer2D& renderer) { renderer.drawRectOutline({0.0F, 0.0F, 100.0F, 60.0F}, 4.0F, math::Color::white()); });
     EXPECT_EQ(outline.sprites, 0U);
     EXPECT_EQ(outline.vertices, 20U);
 
     // A band that fills the rectangle draws as one wide line, and a thickness of 0 draws nothing.
-    EXPECT_EQ(render([](Renderer& renderer) { renderer.drawRectOutline({0.0F, 0.0F, 10.0F, 4.0F}, 3.0F, math::Color::white()); }).vertices, 16U);
-    EXPECT_EQ(render([](Renderer& renderer) { renderer.drawLine({0.0F, 0.0F}, {10.0F, 0.0F}, 0.0F, math::Color::white()); }).vertices, 0U);
+    EXPECT_EQ(render([](Renderer2D& renderer) { renderer.drawRectOutline({0.0F, 0.0F, 10.0F, 4.0F}, 3.0F, math::Color::white()); }).vertices, 16U);
+    EXPECT_EQ(render([](Renderer2D& renderer) { renderer.drawLine({0.0F, 0.0F}, {10.0F, 0.0F}, 0.0F, math::Color::white()); }).vertices, 0U);
 }
 
 TEST(MeshTest, DeformsKeptVerticesAndDrawsThemWithoutAllocating) {

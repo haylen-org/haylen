@@ -153,9 +153,9 @@ int DebugBinding::addDrawer(lua_State* L) {
     auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
-    haylen::core::Connection connection = getPlugin(L).addDrawer(std::move(name), [function, main](haylen::graphics2d::Renderer& renderer) {
+    haylen::core::Connection connection = getPlugin(L).addDrawer(std::move(name), [function, main](haylen::graphics2d::Renderer2D& renderer) {
         if (function->push(main)) {
-            lua::Stack::push(main, haylen::graphics2d::Renderer::canvasKindName(renderer.getCanvasKind()));
+            lua::Stack::push(main, haylen::graphics2d::Renderer2D::canvasKindName(renderer.getCanvasKind()));
             lua::Runtime::protectedCall(main, 1, 0);
         }
     });
@@ -215,7 +215,7 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_setfield(L, -2, "idle");
     lua_setfield(L, -2, "eventLoop");
 
-    const haylen::graphics2d::Renderer::Stats& rendering = snapshot.rendering;
+    const haylen::graphics2d::Renderer2D::Stats& rendering = snapshot.rendering;
     lua_createtable(L, 0, 12);
     lua::Stack::push(L, rendering.canvases);
     lua_setfield(L, -2, "canvases");

@@ -103,7 +103,7 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     current.outputs = std::make_unique<platform::Outputs>(host, *current.displays, *current.graphics, current.events);
     current.accessibility = std::make_unique<platform::Accessibility>(host, current.events);
     current.screens = std::make_unique<platform::Screens>(host, *current.platform, [this] { return getAppState(); });
-    current.renderer = std::make_unique<graphics2d::Renderer>(*current.graphics, *current.jobs);
+    current.renderer = std::make_unique<graphics2d::Renderer2D>(*current.graphics, *current.jobs);
     current.assets = std::make_unique<assets::Manager>(*current.package, *current.jobs, *current.graphics, current.events);
     current.content = std::make_unique<content::ContentManager>(*this, current.package, current.config);
 
@@ -722,7 +722,7 @@ void Engine::paintStatusBar(math::Color color) {
 // Each view renders its scenes, with the drawing of the plugins in the current view and the interface of the plugins in every view. During a transition the views before the last one go into their own images, and the last one draws the effect on the screen before its own scenes.
 void Engine::renderScenes(std::size_t plugins) {
     EngineState& current = *state;
-    graphics2d::Renderer& renderer = *current.renderer;
+    graphics2d::Renderer2D& renderer = *current.renderer;
     SceneManager& scenes = *current.scenes;
     scenes.prepareViews();
 
@@ -1580,7 +1580,7 @@ graphics::Device& Engine::getGraphics() noexcept {
     return *state->graphics;
 }
 
-graphics2d::Renderer& Engine::getRenderer2D() noexcept {
+graphics2d::Renderer2D& Engine::getRenderer2D() noexcept {
     return *state->renderer;
 }
 

@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
@@ -180,7 +180,7 @@ class ParticleBenchmark final {
             }
         }
 
-        graphics2d::Renderer& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
         const graphics2d::Camera camera;
         double total = 0.0;
         gpu.resetFrames();
@@ -205,7 +205,7 @@ class ParticleBenchmark final {
 
     // Times the draw calls of the emitters alone, which build the instances of every particle, inside real frames.
     static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture) {
-        graphics2d::Renderer& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
         const graphics2d::Camera camera;
         for (const auto& [count, size] : {std::pair<std::size_t, std::size_t>{1, 100000}, std::pair<std::size_t, std::size_t>{1000, 100}}) {
             std::vector<particles2d::Emitter> emitters;

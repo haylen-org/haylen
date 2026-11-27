@@ -367,7 +367,7 @@ void RendererState::resetFrame() noexcept {
 }
 
 // Each edge that fades starts at its strength below full coverage and reaches full coverage at the length inside the rectangle.
-void RendererState::pushFade(const math::Rect& rect, const Renderer::Fade& value) {
+void RendererState::pushFade(const math::Rect& rect, const Renderer2D::Fade& value) {
     const std::array<float, 4> strengths{value.left, value.top, value.right, value.bottom};
     if (!(value.length >= 0.0F) || std::ranges::any_of(strengths, [](float strength) { return !(strength >= 0.0F && strength <= 1.0F); })) {
         throw std::invalid_argument("A fade needs a length of zero or more and strengths from 0 to 1.");
@@ -426,9 +426,9 @@ std::uint32_t RendererState::getFade(std::uint32_t clip) {
     }
 
     const auto count = static_cast<std::uint32_t>(fadeEdges.size()) - begin;
-    if (count > Renderer::kMaxFadeEdges) {
+    if (count > Renderer2D::kMaxFadeEdges) {
         fadeEdges.resize(begin);
-        throw std::length_error(std::format("A draw takes {} edges of the fades around it, and the most it takes is {}. Nest fewer fading areas around it.", count, Renderer::kMaxFadeEdges));
+        throw std::length_error(std::format("A draw takes {} edges of the fades around it, and the most it takes is {}. Nest fewer fading areas around it.", count, Renderer2D::kMaxFadeEdges));
     }
 
     const std::span<const FadeEdge> taken = std::span(fadeEdges).subspan(begin);

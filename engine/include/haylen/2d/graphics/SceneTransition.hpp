@@ -15,7 +15,7 @@
 
 namespace haylen::graphics2d {
 
-class Renderer;
+class Renderer2D;
 
 // The built-in scene transition effects. Each one draws the outgoing and incoming images over the visible area, and the direction tells where motion, wipes, waves and page turns go. Effects that show one scene at a time change the stack halfway, and effects that show both scenes change it at the start and let the outgoing scenes exit at the end.
 class SceneTransition final : public core::TransitionEffect {
@@ -94,7 +94,7 @@ class SceneTransition final : public core::TransitionEffect {
 
     [[nodiscard]] float getSwitchProgress() const noexcept override;
     [[nodiscard]] float getExitProgress() const noexcept override;
-    void render(Renderer& renderer, const Frames& frames, float progress) override;
+    void render(Renderer2D& renderer, const Frames& frames, float progress) override;
 
   private:
     // A turn draws as a grid whose corners follow the perspective, fine enough that the image stays straight inside each cell.
@@ -123,20 +123,20 @@ class SceneTransition final : public core::TransitionEffect {
     [[nodiscard]] static std::vector<math::Vec2> clip(std::span<const math::Vec2> polygon, math::Vec2 normal, float limit);
 
     // Draws a part of the texture, a rectangle of the unit square, over the target rectangle.
-    static void drawImage(Renderer& renderer, const graphics::Texture& texture, const math::Rect& target, math::Color tint = math::Color::white(), const math::Rect& part = {0.0F, 0.0F, 1.0F, 1.0F});
+    static void drawImage(Renderer2D& renderer, const graphics::Texture& texture, const math::Rect& target, math::Color tint = math::Color::white(), const math::Rect& part = {0.0F, 0.0F, 1.0F, 1.0F});
 
     // Draws the whole texture over the area scaled and turned around the pivot, a point of the unit square.
-    static void drawTransformed(Renderer& renderer, const math::Rect& area, const graphics::Texture& texture, math::Vec2 pivot, float scale, float rotation);
-    static void drawTurn(Renderer& renderer, const math::Rect& area, const graphics::Texture& texture, float angle, bool vertical, float scale);
+    static void drawTransformed(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, math::Vec2 pivot, float scale, float rotation);
+    static void drawTurn(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, float angle, bool vertical, float scale);
 
     // Draws the part of the texture inside a convex polygon of the unit square.
-    static void drawRegion(Renderer& renderer, const math::Rect& area, const graphics::Texture& texture, std::span<const math::Vec2> polygon);
+    static void drawRegion(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, std::span<const math::Vec2> polygon);
 
-    void drawGrid(Renderer& renderer, const math::Rect& area, const graphics::Texture& texture, float progress, bool wave) const;
-    void drawSplit(Renderer& renderer, const math::Rect& area, const Frames& frames, float progress, bool columns) const;
-    void drawJump(Renderer& renderer, const math::Rect& area, const Frames& frames, float progress) const;
-    void drawMotion(Renderer& renderer, const math::Rect& area, const Frames& frames, float progress) const;
-    void drawBlend(Renderer& renderer, const math::Rect& area, const Frames& frames, float progress, ImageBlend::Pattern pattern) const;
+    void drawGrid(Renderer2D& renderer, const math::Rect& area, const graphics::Texture& texture, float progress, bool wave) const;
+    void drawSplit(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress, bool columns) const;
+    void drawJump(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress) const;
+    void drawMotion(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress) const;
+    void drawBlend(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress, ImageBlend::Pattern pattern) const;
 
     Options options;
 };

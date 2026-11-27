@@ -10,7 +10,7 @@
 #include "2d/graphics/GpuInstance.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -53,8 +53,8 @@ TEST_F(PartMaskTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
     const std::vector<haylen::graphics2d::PartColors> colors{haylen::graphics2d::PartColors{.red = haylen::math::Color::black()}};
 
     // clang-format off
-    const haylen::graphics2d::Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        haylen::graphics2d::Renderer& renderer = engine.getRenderer2D();
+    const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
+        haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen();
         renderer.draw({.texture = texture, .partColors = {.green = haylen::math::Color::black()}, .order = {.partMask = mask}});
         renderer.drawBatch(texture, sprites, {.partMask = mask}, colors);
@@ -68,9 +68,9 @@ TEST_F(PartMaskTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
 
     // A canvas that sorts by y sorts every recolored sprite of a batch on its own.
     // clang-format off
-    const haylen::graphics2d::Renderer::Stats sorted = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
+    const haylen::graphics2d::Renderer2D::Stats sorted = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
         haylen::graphics2d::Camera camera;
-        engine.getRenderer2D().beginWorld(camera, {.sort = haylen::graphics2d::Renderer::SortMode::Y});
+        engine.getRenderer2D().beginWorld(camera, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
         engine.getRenderer2D().drawBatch(texture, sprites, {.partMask = mask});
     });
     // clang-format on
@@ -82,7 +82,7 @@ TEST_F(PartMaskTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
 TEST_F(PartMaskTest, RejectsMaterialsBakedBatchesAndTheirOwnTarget) {
     const haylen::graphics::Texture texture = makeTexture();
     const haylen::graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
-    haylen::graphics2d::Renderer& renderer = fixture.engine().getRenderer2D();
+    haylen::graphics2d::Renderer2D& renderer = fixture.engine().getRenderer2D();
     const std::vector<haylen::graphics2d::SpriteInstance> sprites(2);
     const haylen::graphics2d::StaticSpriteBatch baked = renderer.createStaticBatch(texture, sprites);
 

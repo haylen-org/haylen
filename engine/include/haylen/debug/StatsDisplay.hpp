@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -56,7 +56,7 @@ class StatsDisplay final {
     [[nodiscard]] std::vector<Item> getItems() const;
 
     // Draws the lines in the bottom left corner of the safe area above everything else, sized in points so they read the same at any design resolution. The text takes new numbers a few times per second, so they stay readable, and right away when the display did not draw the frame before or its items changed.
-    void drawCompact(core::Engine& engine, const graphics2d::Renderer::Stats& rendering);
+    void drawCompact(core::Engine& engine, const graphics2d::Renderer2D::Stats& rendering);
 
     static constexpr std::array<std::pair<std::string_view, Item>, kItemCount> kItemNames{{{"frameRate", Item::FrameRate}, {"drawCalls", Item::DrawCalls}, {"geometry", Item::Geometry}, {"memory", Item::Memory}, {"counters", Item::Counters}, {"physics", Item::Physics}, {"particles", Item::Particles}, {"audio", Item::Audio}}};
 
@@ -68,7 +68,7 @@ class StatsDisplay final {
     static constexpr float kMargin = 8.0F;
 
     // Writes the line of every item it shows from what the engine counts now.
-    void format(core::Engine& engine, const graphics2d::Renderer::Stats& rendering);
+    void format(core::Engine& engine, const graphics2d::Renderer2D::Stats& rendering);
     [[nodiscard]] static std::uint64_t countAlive(std::string_view counter);
 
     std::array<bool, kItemCount> showing{true, true, true, false, false, false, false, false};

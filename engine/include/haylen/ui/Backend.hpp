@@ -17,7 +17,7 @@
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -90,15 +90,15 @@ class Backend final {
     void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation);
 
     // Ends the frame and draws it with the renderer, leaving out the windows that `renderWindow` drew already.
-    void render(graphics2d::Renderer& renderer);
+    void render(graphics2d::Renderer2D& renderer);
 
     // Draws a window that ended, with its child windows and its popups, before the frame ends, such as the GUIs of a scene that leaves through a transition into an image of its own.
-    void renderWindow(graphics2d::Renderer& renderer, const ImGuiWindow& root);
+    void renderWindow(graphics2d::Renderer2D& renderer, const ImGuiWindow& root);
 
     // Keeps every window that begins between the two calls out of `render`, with its child windows, popups and the windows of its components, so `renderDeferred` draws them once the frame ended, such as the GUIs of no scene, which reach the screen above a transition.
     void beginDeferring();
     void endDeferring();
-    void renderDeferred(graphics2d::Renderer& renderer);
+    void renderDeferred(graphics2d::Renderer2D& renderer);
 
     [[nodiscard]] bool isFrameActive() const noexcept {
         return frameActive;
@@ -184,7 +184,7 @@ class Backend final {
     [[nodiscard]] ImTextureRef getTextureReference(const graphics::Texture& texture);
 
     // Draws with the renderer at this point of the draw list of the window being built, clipped like the items around it, once the frame renders, in a canvas whose coordinates are UI coordinates.
-    void addRenderCallback(std::function<void(graphics2d::Renderer& renderer)> draw);
+    void addRenderCallback(std::function<void(graphics2d::Renderer2D& renderer)> draw);
 
     // Draws a shape in UI coordinates the same way. The shapes, texts, rich texts and nine-slices drawn one after another in a window share one command of its draw list, and the frame keeps them in storage that frames reuse.
     void addShape(const graphics2d::Shape& shape);
@@ -204,7 +204,7 @@ class Backend final {
     // An area in UI coordinates whose content fades out toward its edges.
     struct Fade {
         math::Rect area;
-        graphics2d::Renderer::Fade edges;
+        graphics2d::Renderer2D::Fade edges;
     };
 
     // Fades the alpha of what the window being built draws from here until `popFade` out toward the edges of the area, the child windows it begins included, so whatever lies below shows through, as the renderer fades its draws.
@@ -407,7 +407,7 @@ class Backend final {
     void updateAtlas(ImTextureData& texture);
     void updateTextures(ImDrawData& data);
     static void collectLists(const ImGuiWindow& window, std::vector<const ImDrawList*>& lists);
-    void drawLists(graphics2d::Renderer& renderer, std::span<const ImDrawList* const> lists);
+    void drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists);
     void drawWindow(const ImGuiWindow& imguiWindow);
     void addDraw(Draw::Kind kind, std::size_t index);
     void runDraw(const Draw& draw);
@@ -427,7 +427,7 @@ class Backend final {
 
     // The app textures the frame shows, few enough to find by a walk, in storage that frames reuse.
     std::vector<graphics::Texture> frameTextures;
-    std::vector<std::function<void(graphics2d::Renderer&)>> renderCalls;
+    std::vector<std::function<void(graphics2d::Renderer2D&)>> renderCalls;
     std::vector<Draw> draws;
     std::vector<graphics2d::Shape> shapes;
     std::vector<GlassSurface> glassSurfaces;
@@ -444,7 +444,7 @@ class Backend final {
     int deferredFrom = 0;
     std::vector<graphics2d::MeshVertex> meshVertices;
     std::vector<std::uint32_t> meshIndices;
-    graphics2d::Renderer* rendering = nullptr;
+    graphics2d::Renderer2D* rendering = nullptr;
     ImTextureID nextAtlasTexture = 1;
     math::Vec2 origin;
     float scale = 1.0F;

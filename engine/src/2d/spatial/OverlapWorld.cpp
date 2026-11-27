@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::spatial2d {
@@ -226,7 +226,7 @@ void OverlapWorld::collect(std::vector<Contact>& contacts) const {
     }
 }
 
-void OverlapWorld::debugDraw(graphics2d::Renderer& renderer, const graphics2d::DrawOrder& drawOrder) const {
+void OverlapWorld::debugDraw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& drawOrder) const {
     for (const std::uint32_t id : order) {
         const Entity& entity = entities[id - 1];
         if (entity.set == 0) {

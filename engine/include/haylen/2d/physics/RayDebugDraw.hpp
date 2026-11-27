@@ -10,7 +10,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::physics2d {
@@ -30,10 +30,10 @@ class RayDebugDraw final {
     }
 
     // Draws the collected rays and clears them.
-    void draw(graphics2d::Renderer& renderer, const graphics2d::DrawOrder& order = {});
+    void draw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order = {});
 
     // Draws one ray with its optional hit right away.
-    static void drawRay(graphics2d::Renderer& renderer, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit, const graphics2d::DrawOrder& order = {});
+    static void drawRay(graphics2d::Renderer2D& renderer, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit, const graphics2d::DrawOrder& order = {});
 
   private:
     struct Ray {

@@ -9,7 +9,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/LifetimeTests.cpp"
   "${haylen_tests_dir}/gpu/MemoryTrimTests.cpp"
   "${haylen_tests_dir}/gpu/PassTests.cpp"
-  "${haylen_tests_dir}/gpu/RendererImageTests.cpp"
+  "${haylen_tests_dir}/gpu/Renderer2DImageTests.cpp"
   "${haylen_tests_dir}/gpu/ShaderPackageTests.cpp"
   "${haylen_tests_dir}/gpu/SurfaceTests.cpp"
   "${haylen_tests_dir}/gpu/TextureTests.cpp"

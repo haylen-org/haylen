@@ -28,7 +28,7 @@ class JobSystem;
 }
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::physics2d {
@@ -208,7 +208,7 @@ class World final {
     [[nodiscard]] std::uint64_t computeStateHash(std::span<const Body> bodies) const;
 
     // Draws shape outlines and joints on top of the current canvas, which helps while tuning collisions.
-    void debugDraw(graphics2d::Renderer& renderer, const graphics2d::DrawOrder& order = {}) const;
+    void debugDraw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order = {}) const;
 
     [[nodiscard]] float getPixelsPerMeter() const noexcept {
         return pixelsPerMeter;

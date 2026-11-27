@@ -262,11 +262,11 @@ Particle emitters of [`haylen.particles2d`](particles.md) carry lights of their 
 
 ## From C++
 
-The C++ types are `haylen::lighting2d::Light`, `Occluder` and `LightFlicker` in `haylen/2d/lighting/`. The methods `Renderer::drawLight` and `Renderer::drawOccluder` of `haylen::graphics2d` draw them into a lit canvas, and `Light::isShadowedAt` answers the shadow question on the CPU.
+The C++ types are `haylen::lighting2d::Light`, `Occluder` and `LightFlicker` in `haylen/2d/lighting/`. The methods `Renderer2D::drawLight` and `Renderer2D::drawOccluder` of `haylen::graphics2d` draw them into a lit canvas, and `Light::isShadowedAt` answers the shadow question on the CPU.
 
 ```cpp
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
@@ -274,7 +274,7 @@ The C++ types are `haylen::lighting2d::Light`, `Occluder` and `LightFlicker` in 
 class Cellar final : public haylen::core::Scene {
   public:
     void render(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Renderer& renderer = engine.getRenderer2D();
+        haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(camera, {.ambientLight = haylen::math::Color::fromHex(0x141824FF)});
         renderer.drawLight(lamp);
     }

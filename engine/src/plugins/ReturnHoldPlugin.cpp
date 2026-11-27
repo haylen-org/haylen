@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -62,7 +62,7 @@ void ReturnHoldPlugin::renderOverlay(core::Engine& engine) {
         return;
     }
 
-    graphics2d::Renderer& renderer = engine.getRenderer2D();
+    graphics2d::Renderer2D& renderer = engine.getRenderer2D();
     const graphics::Viewport& viewport = engine.getViewport();
     const float unit = engine.getWindow().getDpiScale() / viewport.getPixelsPerUnit().y;
     const math::Rect safe = viewport.getSafeRect();

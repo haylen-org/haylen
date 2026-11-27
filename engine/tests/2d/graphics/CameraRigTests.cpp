@@ -5,7 +5,7 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/CameraRig.hpp"
 #include "haylen/2d/graphics/PixelCanvas.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
@@ -82,7 +82,7 @@ TEST(PixelCanvasTest, RendersAtWholePixelsAndShiftsByThePartBetween) {
     Camera camera;
     camera.position = {10.25F, -3.75F};
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
         canvas.begin(engine.getRenderer2D(), camera, {});
         engine.getRenderer2D().drawRect({0.0F, 0.0F, 4.0F, 4.0F}, haylen::math::Color::white());
         engine.getRenderer2D().beginScreen();

@@ -16,7 +16,7 @@ struct Event;
 }
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::text {
@@ -74,7 +74,7 @@ class UpdateScreen final {
     void run(Action action);
     void press(math::Vec2 point);
     void moveFocus();
-    [[nodiscard]] math::Rect drawButton(graphics2d::Renderer& renderer, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const;
+    [[nodiscard]] math::Rect drawButton(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const;
 
     core::Engine& engine;
     ContentManager& content;

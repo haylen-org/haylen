@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/2d/physics/World.hpp"
@@ -267,7 +267,7 @@ bool NodeTree::hasLiveParticles() const noexcept {
     return false;
 }
 
-void NodeTree::draw(graphics2d::Renderer& renderer) {
+void NodeTree::draw(graphics2d::Renderer2D& renderer) {
     const math::Rect view = renderer.getCanvasBounds();
     refresh(nullptr);
     drawn = 0;
@@ -307,7 +307,7 @@ void NodeTree::draw(graphics2d::Renderer& renderer) {
     runOrder = {};
 }
 
-void NodeTree::offerPick(graphics2d::Renderer& renderer, std::uint32_t index) const {
+void NodeTree::offerPick(graphics2d::Renderer2D& renderer, std::uint32_t index) const {
     const Slot& slot = slots[index];
     const math::Rect& area = slot.localBounds;
     const math::Transform2D& world = slot.world;
@@ -319,7 +319,7 @@ void NodeTree::offerPick(graphics2d::Renderer& renderer, std::uint32_t index) co
     renderer.offerPick({.owner = reinterpret_cast<std::uintptr_t>(this), .item = key}, placement, slot.worldLayer);
 }
 
-void NodeTree::flushSprites(graphics2d::Renderer& renderer) {
+void NodeTree::flushSprites(graphics2d::Renderer2D& renderer) {
     if (!run.empty()) {
         renderer.drawBatch(runTexture, run, runOrder);
         run.clear();
@@ -327,7 +327,7 @@ void NodeTree::flushSprites(graphics2d::Renderer& renderer) {
 }
 
 // Neighbouring sprites of one texture and order gather into a run that draws as one batch, and everything else draws on its own after the run before it.
-void NodeTree::drawNode(graphics2d::Renderer& renderer, std::uint32_t index) {
+void NodeTree::drawNode(graphics2d::Renderer2D& renderer, std::uint32_t index) {
     const Slot& slot = slots[index];
     const NodeContent& content = details[index].content;
     // clang-format off
@@ -396,7 +396,7 @@ void NodeTree::drawNode(graphics2d::Renderer& renderer, std::uint32_t index) {
     }
 }
 
-void NodeTree::drawParticles(graphics2d::Renderer& renderer, const NodeContent& content) {
+void NodeTree::drawParticles(graphics2d::Renderer2D& renderer, const NodeContent& content) {
     if (const auto* emitter = std::get_if<std::shared_ptr<particles2d::Emitter>>(&content.value)) {
         (*emitter)->draw(renderer);
     } else if (const auto* system = std::get_if<std::shared_ptr<particles2d::System>>(&content.value)) {

@@ -63,7 +63,7 @@ class OverlayWindow final {
     static void drawProfiler(const Profiler& profiler);
     static void drawScenes(const core::SceneManager& scenes);
     void drawDrawings(plugins::DebugPlugin& plugin);
-    static void drawRendering(const graphics2d::Renderer::Stats& rendering);
+    static void drawRendering(const graphics2d::Renderer2D::Stats& rendering);
     void drawResources();
     static void drawContent(const content::ContentManager& content);
     static void drawObjects(const std::vector<ObjectCounter::Snapshot>& objects);

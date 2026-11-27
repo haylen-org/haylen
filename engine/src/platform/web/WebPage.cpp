@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/content/Bootstrap.hpp"
@@ -669,7 +669,7 @@ int WebPage::getAudioStreamRoom(void* stream) noexcept {
 
 core::Json WebPage::getFrameStatistics(core::Engine& engine) {
     const debug::Profiler& profiler = engine.getProfiler();
-    const graphics2d::Renderer::Stats& render = engine.getRenderer2D().getStats();
+    const graphics2d::Renderer2D::Stats& render = engine.getRenderer2D().getStats();
     const double average = profiler.getAverageFrameMilliseconds();
     core::Json scopes = core::Json::array();
     for (const debug::ProfileSample& sample : profiler.getLastFrame()) {

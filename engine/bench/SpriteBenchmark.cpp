@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
@@ -109,7 +109,7 @@ class SpriteBenchmark final : public core::Application {
         }
 
         void render(core::Engine& engine) override {
-            graphics2d::Renderer& renderer = engine.getRenderer2D();
+            graphics2d::Renderer2D& renderer = engine.getRenderer2D();
             renderer.beginWorld(camera);
 
             if (kPhases[phaseIndex].baked) {

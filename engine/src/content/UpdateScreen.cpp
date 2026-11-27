@@ -4,7 +4,7 @@
 #include <array>
 #include <format>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -84,7 +84,7 @@ std::string UpdateScreen::getStatus() const {
 }
 
 void UpdateScreen::render() {
-    graphics2d::Renderer& renderer = engine.getRenderer2D();
+    graphics2d::Renderer2D& renderer = engine.getRenderer2D();
     text::Font& font = *engine.getDefaultFont();
     const float unit = getUnit();
     const math::Rect safe = engine.getViewport().getSafeRect();
@@ -136,7 +136,7 @@ void UpdateScreen::render() {
     }
 }
 
-math::Rect UpdateScreen::drawButton(graphics2d::Renderer& renderer, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const {
+math::Rect UpdateScreen::drawButton(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 center, std::string_view label, Action action, float unit) const {
     const text::Style style{.size = kBodySize * unit, .color = math::Color::fromHex(0xF2F4F8FFU)};
     const math::Vec2 size = font.measure(label, style);
     const float width = std::max(size.x + kGap * 2.0F * unit, 140.0F * unit);

@@ -431,7 +431,7 @@ In C++, `assets::Manager::shader(path)` loads a `graphics::Shader` (`engine/incl
 
 ```cpp
 #include "haylen/2d/graphics/Material.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
@@ -444,7 +444,7 @@ class RippleScene final : public haylen::core::Scene {
     }
 
     void render(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Renderer& renderer = engine.getRenderer2D();
+        haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
         ripple.set("time", static_cast<float>(engine.getClock().getElapsed()));
         renderer.beginWorld(camera, {.postProcess = haylen::graphics2d::PostProcess{.materials = {ripple}}});
         renderer.drawRect({-100.0F, -100.0F, 200.0F, 200.0F}, haylen::math::Color::white(), {.material = ripple});

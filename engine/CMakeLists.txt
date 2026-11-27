@@ -108,7 +108,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/PathTessellation.cpp
   src/2d/graphics/PolygonMesh.cpp
   src/2d/graphics/PostProcess.cpp
-  src/2d/graphics/Renderer.cpp
+  src/2d/graphics/Renderer2D.cpp
   src/2d/graphics/RendererState.cpp
   src/2d/graphics/SceneTransition.cpp
   src/2d/graphics/Shape.cpp

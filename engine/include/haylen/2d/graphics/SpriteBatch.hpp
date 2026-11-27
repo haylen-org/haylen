@@ -15,7 +15,7 @@
 
 namespace haylen::graphics2d {
 
-class Renderer;
+class Renderer2D;
 
 // Many sprites drawn with a single batch from one texture, or from up to `SpriteData::kMaxTextures` textures with the same filter, wrap and mipmaps. Scripts keep the data in C++ and change only what moves. Every sprite has part colors, white until set, which recolor it when the batch draws with a part mask, and data, the first texture and zeros until set, which picks its texture and hands four numbers to the material of the draw, and a batch keeps room for each only once a sprite has some.
 class SpriteBatch final {
@@ -68,10 +68,10 @@ class SpriteBatch final {
         return sprites;
     }
 
-    void draw(Renderer& renderer, const DrawOrder& order = {}) const;
+    void draw(Renderer2D& renderer, const DrawOrder& order = {}) const;
 
     // Throws `std::logic_error` for a batch with several textures or with data, which a baked batch cannot draw.
-    [[nodiscard]] StaticSpriteBatch bake(Renderer& renderer) const;
+    [[nodiscard]] StaticSpriteBatch bake(Renderer2D& renderer) const;
 
   private:
     static void checkCount(std::size_t count);

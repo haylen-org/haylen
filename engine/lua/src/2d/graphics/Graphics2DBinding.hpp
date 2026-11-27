@@ -9,7 +9,7 @@
 
 #include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/SpriteData.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
@@ -44,7 +44,7 @@ class Graphics2DBinding final {
   public:
     static void install(lua_State* L);
 
-    [[nodiscard]] static haylen::graphics2d::Renderer::CanvasOptions readCanvasOptions(lua_State* L, int index);
+    [[nodiscard]] static haylen::graphics2d::Renderer2D::CanvasOptions readCanvasOptions(lua_State* L, int index);
 
     // Reads the value on top of the stack into the field of the shape that the option names, one of the options of `drawShape`.
     static void readShapeField(lua_State* L, std::string_view key, haylen::graphics2d::Shape& shape);
@@ -64,7 +64,7 @@ class Graphics2DBinding final {
     static constexpr std::array<std::string_view, 10> kShapeFields{"kind", "radius", "rotation", "startAngle", "sweep", "color", "texture", "borderWidth", "borderColor", "softness"};
     static constexpr std::array<std::string_view, 15> kVectorFields{"x", "y", "width", "height", "scaleX", "scaleY", "pivotX", "pivotY", "rotation", "tilt", "color", "flash", "flipHorizontal", "flipVertical", "flipDiagonal"};
 
-    [[nodiscard]] static haylen::graphics2d::Renderer& getRenderer(lua_State* L);
+    [[nodiscard]] static haylen::graphics2d::Renderer2D& getRenderer(lua_State* L);
     [[nodiscard]] static haylen::graphics2d::PostProcess readPostProcess(lua_State* L, int post);
 
     // Reads the name of a color vision on top of the stack.

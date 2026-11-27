@@ -1,4 +1,4 @@
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 
 #include <algorithm>
 #include <array>
@@ -37,16 +37,16 @@
 
 namespace haylen::graphics2d {
 
-const Renderer::CanvasOptions Renderer::kDefaultCanvas{};
-const std::array<std::pair<std::string_view, Renderer::CanvasKind>, 3> Renderer::kCanvasKindNames{{{"world", CanvasKind::World}, {"screen", CanvasKind::Screen}, {"target", CanvasKind::Target}}};
+const Renderer2D::CanvasOptions Renderer2D::kDefaultCanvas{};
+const std::array<std::pair<std::string_view, Renderer2D::CanvasKind>, 3> Renderer2D::kCanvasKindNames{{{"world", CanvasKind::World}, {"screen", CanvasKind::Screen}, {"target", CanvasKind::Target}}};
 
-const Renderer::MetaballStyle Renderer::kDefaultMetaballs{};
+const Renderer2D::MetaballStyle Renderer2D::kDefaultMetaballs{};
 
-std::string_view Renderer::canvasKindName(CanvasKind value) noexcept {
+std::string_view Renderer2D::canvasKindName(CanvasKind value) noexcept {
     return std::ranges::find(kCanvasKindNames, value, &std::pair<std::string_view, CanvasKind>::second)->first;
 }
 
-std::vector<std::uint8_t> Renderer::radialFalloff(int size) {
+std::vector<std::uint8_t> Renderer2D::radialFalloff(int size) {
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(size * size * 4), 255);
     const float half = static_cast<float>(size) * 0.5F;
     for (int y = 0; y < size; ++y) {
@@ -60,7 +60,7 @@ std::vector<std::uint8_t> Renderer::radialFalloff(int size) {
 }
 
 // The kernel of a soft circle, `(1 - d^2)^2` over the distance `d` from its center as a fraction of its reach, which sums smoothly with its neighbors.
-std::vector<std::uint8_t> Renderer::metaballKernel(int size) {
+std::vector<std::uint8_t> Renderer2D::metaballKernel(int size) {
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(size * size * 4), 255);
     const float half = static_cast<float>(size) * 0.5F;
     for (int y = 0; y < size; ++y) {
@@ -74,7 +74,7 @@ std::vector<std::uint8_t> Renderer::metaballKernel(int size) {
     return pixels;
 }
 
-void Renderer::validatePostProcess(const CanvasOptions& options) {
+void Renderer2D::validatePostProcess(const CanvasOptions& options) {
     if (!options.postProcess) {
         return;
     }
@@ -107,13 +107,13 @@ void Renderer::validatePostProcess(const CanvasOptions& options) {
     }
 }
 
-void Renderer::checkViewport(const Camera& camera) {
+void Renderer2D::checkViewport(const Camera& camera) {
     if (camera.viewport && !(camera.viewport->width > 0.0F && camera.viewport->height > 0.0F)) {
         throw std::invalid_argument("A camera viewport needs a positive width and height.");
     }
 }
 
-float Renderer::lowestPoint(std::span<const math::Vec2> points) noexcept {
+float Renderer2D::lowestPoint(std::span<const math::Vec2> points) noexcept {
     float lowest = points.front().y;
     for (const math::Vec2 point : points) {
         lowest = std::max(lowest, point.y);
@@ -122,7 +122,7 @@ float Renderer::lowestPoint(std::span<const math::Vec2> points) noexcept {
     return lowest;
 }
 
-Renderer::Renderer(graphics::Device& device, core::JobSystem& jobs) : state(std::make_unique<RendererState>(device, jobs)) {
+Renderer2D::Renderer2D(graphics::Device& device, core::JobSystem& jobs) : state(std::make_unique<RendererState>(device, jobs)) {
     constexpr std::array<float, 8> kCorners = {0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F};
     state->quad = device.own(device.getGpu().makeBuffer({.data = std::as_bytes(std::span(kCorners)), .usage = {.vertex = true}, .label = "haylen-quad"}));
 
@@ -146,9 +146,9 @@ Renderer::Renderer(graphics::Device& device, core::JobSystem& jobs) : state(std:
     state->metaball = device.createTexture(graphics::Image(RendererState::kMetaballTextureSize, RendererState::kMetaballTextureSize, metaballKernel(RendererState::kMetaballTextureSize)), {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
 }
 
-Renderer::~Renderer() = default;
+Renderer2D::~Renderer2D() = default;
 
-void Renderer::beginFrame(const graphics::Viewport& viewport, math::Color clearColor) {
+void Renderer2D::beginFrame(const graphics::Viewport& viewport, math::Color clearColor) {
     ++state->frame;
     state->pixelRect = viewport.getPixelRect();
     state->visibleRect = viewport.getVisibleRect();
@@ -157,7 +157,7 @@ void Renderer::beginFrame(const graphics::Viewport& viewport, math::Color clearC
     state->stats = {};
 }
 
-void Renderer::beginWorld(const Camera& camera, const CanvasOptions& options) {
+void Renderer2D::beginWorld(const Camera& camera, const CanvasOptions& options) {
     if (options.clear && !options.ambientLight && !options.postProcess) {
         throw std::invalid_argument("World canvases only support a clear color with lighting or post-processing.");
     }
@@ -170,7 +170,7 @@ void Renderer::beginWorld(const Camera& camera, const CanvasOptions& options) {
     state->openCanvas({.kind = Canvas::Kind::World, .options = options, .viewSize = area.getSize(), .view = camera.viewTransform(area.getSize()), .frame = Canvas::frameOf(area, state->visibleRect), .flash = camera.getFlash()});
 }
 
-void Renderer::beginScreen(const CanvasOptions& options) {
+void Renderer2D::beginScreen(const CanvasOptions& options) {
     if (options.ambientLight || options.postProcess) {
         throw std::invalid_argument("Screen canvases do not support lighting or post-processing.");
     }
@@ -183,7 +183,7 @@ void Renderer::beginScreen(const CanvasOptions& options) {
     state->openCanvas({.kind = Canvas::Kind::Screen, .options = options, .viewSize = state->visibleRect.getSize(), .view = math::Transform2D::translation(-state->visibleRect.getMin())});
 }
 
-void Renderer::beginTarget(const graphics::RenderTarget& target, const Camera& camera, const CanvasOptions& options) {
+void Renderer2D::beginTarget(const graphics::RenderTarget& target, const Camera& camera, const CanvasOptions& options) {
     if (!target.isValid()) {
         throw std::invalid_argument("A render target canvas needs a valid render target.");
     }
@@ -199,7 +199,7 @@ void Renderer::beginTarget(const graphics::RenderTarget& target, const Camera& c
 }
 
 // A canvas draws into the first color of a render target, and its draws blend there.
-void Renderer::requireBlendedColor(const graphics::RenderTarget& target) const {
+void Renderer2D::requireBlendedColor(const graphics::RenderTarget& target) const {
     const gpu::Device::PixelFormat format = target.getTexture().getFormat();
     if (state->device.getGpu().getCapabilities().getFormat(format).blend) {
         return;
@@ -209,7 +209,7 @@ void Renderer::requireBlendedColor(const graphics::RenderTarget& target) const {
     throw std::invalid_argument(std::format("A canvas draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", named->first, state->device.getApiName()));
 }
 
-void Renderer::beginCapture(const graphics::RenderTarget& target, math::Color clear) {
+void Renderer2D::beginCapture(const graphics::RenderTarget& target, math::Color clear) {
     if (!target.isValid()) {
         throw std::invalid_argument("A capture needs a valid render target.");
     }
@@ -220,7 +220,7 @@ void Renderer::beginCapture(const graphics::RenderTarget& target, math::Color cl
     FrameStorage::append(state->captures, {.target = target, .clear = clear});
 }
 
-void Renderer::endCapture() {
+void Renderer2D::endCapture() {
     if (state->openCaptures.empty()) {
         throw std::logic_error("The \"endCapture\" call has no matching \"beginCapture\".");
     }
@@ -229,7 +229,7 @@ void Renderer::endCapture() {
     state->closeCapture();
 }
 
-void Renderer::draw(const Sprite& sprite) {
+void Renderer2D::draw(const Sprite& sprite) {
     if (!sprite.texture.isValid()) {
         throw std::invalid_argument("Cannot draw a sprite without a texture.");
     }
@@ -272,7 +272,7 @@ void Renderer::draw(const Sprite& sprite) {
     state->addInstances(Program::Recolor, sprite.order, sprite.texture, recolored, sprite.position.y);
 }
 
-template <typename DataAt> void Renderer::checkBatch(std::span<const graphics::Texture> textures, std::size_t count, const DataAt& dataAt, bool hasData) {
+template <typename DataAt> void Renderer2D::checkBatch(std::span<const graphics::Texture> textures, std::size_t count, const DataAt& dataAt, bool hasData) {
     SpriteBatch::checkTextures(textures);
 
     if (!hasData) {
@@ -286,7 +286,7 @@ template <typename DataAt> void Renderer::checkBatch(std::span<const graphics::T
     }
 }
 
-template <typename SpriteAt, typename PartsAt, typename DataAt> void Renderer::addBatch(std::span<const graphics::Texture> textures, std::size_t count, const DrawOrder& order, const SpriteAt& spriteAt, const PartsAt& partsAt, const DataAt& dataAt, bool hasData) {
+template <typename SpriteAt, typename PartsAt, typename DataAt> void Renderer2D::addBatch(std::span<const graphics::Texture> textures, std::size_t count, const DrawOrder& order, const SpriteAt& spriteAt, const PartsAt& partsAt, const DataAt& dataAt, bool hasData) {
     checkBatch(textures, count, dataAt, hasData);
 
     if (count == 0 || !state->accepts(order)) {
@@ -366,29 +366,29 @@ template <typename SpriteAt, typename PartsAt, typename DataAt> void Renderer::a
     state->stats.sprites += count;
 }
 
-void Renderer::drawBatch(const graphics::Texture& texture, std::span<const SpriteInstance> sprites, const DrawOrder& order, std::span<const PartColors> partColors) {
+void Renderer2D::drawBatch(const graphics::Texture& texture, std::span<const SpriteInstance> sprites, const DrawOrder& order, std::span<const PartColors> partColors) {
     drawBatch(std::span(&texture, 1), sprites, {}, order, partColors);
 }
 
-void Renderer::drawBatch(const graphics::Texture& texture, std::span<const float> values, const SpriteLayout& layout, const DrawOrder& order) {
+void Renderer2D::drawBatch(const graphics::Texture& texture, std::span<const float> values, const SpriteLayout& layout, const DrawOrder& order) {
     drawBatch(std::span(&texture, 1), values, layout, order);
 }
 
-void Renderer::drawBatch(std::span<const graphics::Texture> textures, std::span<const SpriteInstance> sprites, std::span<const SpriteData> data, const DrawOrder& order, std::span<const PartColors> partColors) {
+void Renderer2D::drawBatch(std::span<const graphics::Texture> textures, std::span<const SpriteInstance> sprites, std::span<const SpriteData> data, const DrawOrder& order, std::span<const PartColors> partColors) {
     const auto spriteAt = [sprites](std::size_t index) -> const SpriteInstance& { return sprites[index]; };
     const auto partsAt = [partColors](std::size_t index) { return index < partColors.size() ? partColors[index] : PartColors{}; };
     const auto dataAt = [data](std::size_t index) { return index < data.size() ? data[index] : SpriteData{}; };
     addBatch(textures, sprites.size(), order, spriteAt, partsAt, dataAt, !data.empty());
 }
 
-void Renderer::drawBatch(std::span<const graphics::Texture> textures, std::span<const float> values, const SpriteLayout& layout, const DrawOrder& order) {
+void Renderer2D::drawBatch(std::span<const graphics::Texture> textures, std::span<const float> values, const SpriteLayout& layout, const DrawOrder& order) {
     const auto spriteAt = [values, &layout](std::size_t index) { return layout.makeSprite(values, index); };
     const auto partsAt = [](std::size_t) { return PartColors{}; };
     const auto dataAt = [values, &layout](std::size_t index) { return layout.makeData(values, index); };
     addBatch(textures, layout.getCount(values), order, spriteAt, partsAt, dataAt, layout.hasData());
 }
 
-void Renderer::drawStatic(const StaticSpriteBatch& batch, const DrawOrder& order, math::Vec2 offset) {
+void Renderer2D::drawStatic(const StaticSpriteBatch& batch, const DrawOrder& order, math::Vec2 offset) {
     if (order.partMask.isValid()) {
         throw std::invalid_argument("A baked sprite batch draws without a part mask. Draw a sprite batch to recolor its sprites.");
     }
@@ -411,7 +411,7 @@ void Renderer::drawStatic(const StaticSpriteBatch& batch, const DrawOrder& order
     state->stats.sprites += batch.size();
 }
 
-void Renderer::drawNineSlice(const NineSlice& slice, const math::Rect& area, math::Color color, const DrawOrder& order, float borderScale) {
+void Renderer2D::drawNineSlice(const NineSlice& slice, const math::Rect& area, math::Color color, const DrawOrder& order, float borderScale) {
     if (!slice.isValid()) {
         throw std::invalid_argument("Cannot draw a nine-slice without a texture.");
     }
@@ -439,7 +439,7 @@ void Renderer::drawNineSlice(const NineSlice& slice, const math::Rect& area, mat
     state->addInstances(Program::Sprite, order, slice.texture, quads, area.getBottom());
 }
 
-void Renderer::drawVector(const graphics::VectorImage& image, const Sprite& sprite) {
+void Renderer2D::drawVector(const graphics::VectorImage& image, const Sprite& sprite) {
     if (!image.isValid()) {
         throw std::invalid_argument("Cannot draw a vector image without a document.");
     }
@@ -468,20 +468,20 @@ void Renderer::drawVector(const graphics::VectorImage& image, const Sprite& spri
     draw(placed);
 }
 
-void Renderer::drawText(text::Font& font, std::string_view content, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
+void Renderer2D::drawText(text::Font& font, std::string_view content, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
     if (state->accepts(order)) {
         drawTextLayout(*font.layout(content, style), position, style, order);
     }
 }
 
-void Renderer::drawText(text::FontFamily& family, std::string_view content, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
+void Renderer2D::drawText(text::FontFamily& family, std::string_view content, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
     if (state->accepts(order)) {
         drawTextLayout(*family.layout(content, style), position, style, order);
     }
 }
 
 // The fonts of the layout upload the glyphs it added before its instances draw.
-void Renderer::drawTextLayout(const text::Layout& layout, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
+void Renderer2D::drawTextLayout(const text::Layout& layout, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
     for (const text::Layout::Look& look : layout.looks) {
         look.font->sync();
     }
@@ -497,7 +497,7 @@ void Renderer::drawTextLayout(const text::Layout& layout, math::Vec2 position, c
 }
 
 // Rich text draws the frame of this moment, with its effects and reveal, and uploads the glyphs its fonts added.
-void Renderer::drawRichText(text::RichText& richText, math::Vec2 position, const DrawOrder& order, math::Vec2 scale, math::Color tint) {
+void Renderer2D::drawRichText(text::RichText& richText, math::Vec2 position, const DrawOrder& order, math::Vec2 scale, math::Color tint) {
     if (!state->accepts(order)) {
         return;
     }
@@ -517,17 +517,17 @@ void Renderer::drawRichText(text::RichText& richText, math::Vec2 position, const
     painter.clear();
 }
 
-void Renderer::drawMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order, bool fadeEdges) {
+void Renderer2D::drawMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order, bool fadeEdges) {
     Mesh::checkIndices(vertices.size(), indices);
     addMesh(texture, vertices, indices, order, nullptr, fadeEdges);
 }
 
-void Renderer::drawMesh(const Mesh& mesh, const DrawOrder& order, const math::Transform2D& transform, bool fadeEdges) {
+void Renderer2D::drawMesh(const Mesh& mesh, const DrawOrder& order, const math::Transform2D& transform, bool fadeEdges) {
     addMesh(mesh.getTexture(), mesh.getVertices(), mesh.getIndices(), order, &transform, fadeEdges);
 }
 
 // Render targets of GPU devices that start at the bottom row are flipped, like sprites flip them, so meshes sample them upright.
-void Renderer::addMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order, const math::Transform2D* transform, bool fadeEdges) {
+void Renderer2D::addMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order, const math::Transform2D* transform, bool fadeEdges) {
     if (!state->accepts(order)) {
         return;
     }
@@ -551,7 +551,7 @@ void Renderer::addMesh(const graphics::Texture& texture, std::span<const MeshVer
     state->addMesh(used, state->meshFringe.getVertices(), state->meshFringe.getIndices(), order);
 }
 
-void Renderer::drawStroke(std::span<const math::Vec2> points, const Stroke& stroke, const DrawOrder& order) {
+void Renderer2D::drawStroke(std::span<const math::Vec2> points, const Stroke& stroke, const DrawOrder& order) {
     if (points.size() < 2 || !state->accepts(order)) {
         return;
     }
@@ -561,7 +561,7 @@ void Renderer::drawStroke(std::span<const math::Vec2> points, const Stroke& stro
     state->addMesh(used, state->strokes.getVertices(), state->strokes.getIndices(), order);
 }
 
-void Renderer::drawStroke(const math::Spline2D& spline, const Stroke& stroke, const DrawOrder& order) {
+void Renderer2D::drawStroke(const math::Spline2D& spline, const Stroke& stroke, const DrawOrder& order) {
     if (!stroke.widths.empty() || !stroke.colors.empty()) {
         throw std::invalid_argument("A stroke along a spline takes one width and one color, without widths or colors for each point.");
     }
@@ -576,7 +576,7 @@ void Renderer::drawStroke(const math::Spline2D& spline, const Stroke& stroke, co
     drawStroke(state->curvePoints, along, order);
 }
 
-void Renderer::drawImageBlend(const ImageBlend& blend, const DrawOrder& order) {
+void Renderer2D::drawImageBlend(const ImageBlend& blend, const DrawOrder& order) {
     if (!blend.from.isValid() || !blend.to.isValid()) {
         throw std::invalid_argument("An image blend needs a texture to blend from and one to blend to.");
     }
@@ -594,7 +594,7 @@ void Renderer::drawImageBlend(const ImageBlend& blend, const DrawOrder& order) {
     FrameStorage::append(state->blends, {.blend = blend, .origin = blend.area.getMin(), .rows = {blend.area.width, 0.0F}, .columns = {0.0F, blend.area.height}});
 }
 
-void Renderer::drawLight(const lighting2d::Light& light) {
+void Renderer2D::drawLight(const lighting2d::Light& light) {
     if (!state->getCanvas().isLit()) {
         throw std::logic_error("Lights can only be drawn in a lit canvas, a world or render target canvas with ambient light.");
     }
@@ -613,7 +613,7 @@ void Renderer::drawLight(const lighting2d::Light& light) {
     ++state->stats.lights;
 }
 
-void Renderer::drawOccluder(const lighting2d::Occluder& occluder) {
+void Renderer2D::drawOccluder(const lighting2d::Occluder& occluder) {
     if (!state->getCanvas().isLit()) {
         throw std::logic_error("Occluders can only be drawn in a lit canvas, a world or render target canvas with ambient light.");
     }
@@ -624,7 +624,7 @@ void Renderer::drawOccluder(const lighting2d::Occluder& occluder) {
     ++state->stats.occluders;
 }
 
-void Renderer::drawMetaballs(std::span<const math::Vec2> points, float radius, const MetaballStyle& style, const DrawOrder& order) {
+void Renderer2D::drawMetaballs(std::span<const math::Vec2> points, float radius, const MetaballStyle& style, const DrawOrder& order) {
     if (!(radius > 0.0F && std::isfinite(radius))) {
         throw std::invalid_argument("A metaball radius must be positive.");
     }
@@ -665,7 +665,7 @@ void Renderer::drawMetaballs(std::span<const math::Vec2> points, float radius, c
     FrameStorage::append(state->metaballs, {.first = first, .count = static_cast<std::uint32_t>(points.size()), .area = area, .style = style});
 }
 
-void Renderer::drawRect(const math::Rect& rect, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawRect(const math::Rect& rect, math::Color color, const DrawOrder& order) {
     if (!state->accepts(order)) {
         return;
     }
@@ -675,7 +675,7 @@ void Renderer::drawRect(const math::Rect& rect, math::Color color, const DrawOrd
 }
 
 // The outline is one closed stroke along the middle of its band inside the rectangle, whose corners meet in miters, so a y-sorted canvas keeps it together. A band that fills the rectangle is one wide line along its longer side.
-void Renderer::drawRectOutline(const math::Rect& rect, float thickness, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawRectOutline(const math::Rect& rect, float thickness, math::Color color, const DrawOrder& order) {
     if (!(thickness > 0.0F && rect.width > 0.0F && rect.height > 0.0F)) {
         return;
     }
@@ -693,36 +693,36 @@ void Renderer::drawRectOutline(const math::Rect& rect, float thickness, math::Co
     drawStroke(corners, {.width = thickness, .color = color, .closed = true}, order);
 }
 
-void Renderer::drawLine(math::Vec2 from, math::Vec2 to, float thickness, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawLine(math::Vec2 from, math::Vec2 to, float thickness, math::Color color, const DrawOrder& order) {
     const std::array<math::Vec2, 2> points{from, to};
     drawPolyline(points, thickness, color, false, order);
 }
 
 // A polyline is one stroke whose segments meet in miters, which turn into bevels past the miter limit, so its edges fade like the edges of strokes and a translucent polyline covers every pixel once.
-void Renderer::drawPolyline(std::span<const math::Vec2> points, float thickness, math::Color color, bool closed, const DrawOrder& order) {
+void Renderer2D::drawPolyline(std::span<const math::Vec2> points, float thickness, math::Color color, bool closed, const DrawOrder& order) {
     if (thickness > 0.0F) {
         drawStroke(points, {.width = thickness, .color = color, .closed = closed}, order);
     }
 }
 
-void Renderer::drawCircle(math::Vec2 center, float radius, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawCircle(math::Vec2 center, float radius, math::Color color, const DrawOrder& order) {
     if (radius > 0.0F) {
         drawShape({.bounds = math::Rect::fromCenter(center, {radius * 2.0F, radius * 2.0F}), .radii = {radius, radius, radius, radius}, .color = color}, order);
     }
 }
 
-void Renderer::drawEllipse(math::Vec2 center, math::Vec2 radii, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawEllipse(math::Vec2 center, math::Vec2 radii, math::Color color, const DrawOrder& order) {
     if (radii.x > 0.0F && radii.y > 0.0F) {
         drawShape({.kind = Shape::Kind::Ellipse, .bounds = math::Rect::fromCenter(center, radii * 2.0F), .color = color}, order);
     }
 }
 
-void Renderer::drawRing(math::Vec2 center, float radius, float thickness, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawRing(math::Vec2 center, float radius, float thickness, math::Color color, const DrawOrder& order) {
     drawArc(center, radius, thickness, 0.0F, math::Math::kTau, color, order);
 }
 
 // The band of a ring is the border of the circle around its outer edge, inside a clear fill.
-void Renderer::drawArc(math::Vec2 center, float radius, float thickness, float startAngle, float endAngle, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawArc(math::Vec2 center, float radius, float thickness, float startAngle, float endAngle, math::Color color, const DrawOrder& order) {
     const float outer = radius + thickness * 0.5F;
     if (!(thickness > 0.0F && outer > 0.0F)) {
         return;
@@ -740,7 +740,7 @@ void Renderer::drawArc(math::Vec2 center, float radius, float thickness, float s
     drawShape(band, order);
 }
 
-void Renderer::drawShape(const Shape& shape, const DrawOrder& order) {
+void Renderer2D::drawShape(const Shape& shape, const DrawOrder& order) {
     const bool measured = std::ranges::all_of(shape.radii, [](float radius) { return radius >= 0.0F; }) && shape.borderWidth >= 0.0F && shape.softness >= 0.0F;
     if (!measured) {
         throw std::invalid_argument("A shape needs corner radii, a border width and a softness of zero or more.");
@@ -751,7 +751,7 @@ void Renderer::drawShape(const Shape& shape, const DrawOrder& order) {
     }
 }
 
-void Renderer::drawGlass(const Shape& shape, const Glass& glass, const DrawOrder& order) {
+void Renderer2D::drawGlass(const Shape& shape, const Glass& glass, const DrawOrder& order) {
     const bool measured = std::ranges::all_of(shape.radii, [](float radius) { return radius >= 0.0F; }) && shape.borderWidth >= 0.0F && shape.softness >= 0.0F;
     if (!measured) {
         throw std::invalid_argument("A glass needs corner radii, a border width and a softness of zero or more.");
@@ -774,7 +774,7 @@ void Renderer::drawGlass(const Shape& shape, const Glass& glass, const DrawOrder
     }
 }
 
-void Renderer::drawPoints(std::span<const math::Vec2> points, float radius, std::span<const math::Color> colors, const DrawOrder& order) {
+void Renderer2D::drawPoints(std::span<const math::Vec2> points, float radius, std::span<const math::Color> colors, const DrawOrder& order) {
     if (colors.size() != 1 && colors.size() != points.size()) {
         throw std::invalid_argument(std::format("Points take one color, or one for each of their {} points.", points.size()));
     }
@@ -795,13 +795,13 @@ void Renderer::drawPoints(std::span<const math::Vec2> points, float radius, std:
     state->addInstances(Program::Shape, order, state->white, dots, lowestPoint(points) + radius);
 }
 
-void Renderer::drawPolygon(std::span<const math::Vec2> points, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawPolygon(std::span<const math::Vec2> points, math::Color color, const DrawOrder& order) {
     const std::array<std::uint32_t, 1> counts{static_cast<std::uint32_t>(points.size())};
     drawPolygon(points, counts, color, order);
 }
 
 // The outlines of a shape follow each other in storage the renderer keeps, so a shape drawn every frame allocates nothing once it has grown.
-void Renderer::drawPolygon(std::span<const std::vector<math::Vec2>> shape, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawPolygon(std::span<const std::vector<math::Vec2>> shape, math::Color color, const DrawOrder& order) {
     std::vector<math::Vec2>& points = state->polygonPoints;
     std::vector<std::uint32_t>& counts = state->polygonCounts;
     points.clear();
@@ -816,7 +816,7 @@ void Renderer::drawPolygon(std::span<const std::vector<math::Vec2>> shape, math:
     drawPolygon(points, counts, color, order);
 }
 
-void Renderer::drawPolygon(std::span<const math::Vec2> points, std::span<const std::uint32_t> counts, math::Color color, const DrawOrder& order) {
+void Renderer2D::drawPolygon(std::span<const math::Vec2> points, std::span<const std::uint32_t> counts, math::Color color, const DrawOrder& order) {
     const std::uint64_t counted = std::accumulate(counts.begin(), counts.end(), std::uint64_t{0});
     if (counted != points.size()) {
         throw std::invalid_argument(std::format("The outlines of a polygon count {} points, and it has {}.", counted, points.size()));
@@ -831,12 +831,12 @@ void Renderer::drawPolygon(std::span<const math::Vec2> points, std::span<const s
     state->addMesh(state->white, polygon.getVertices(), polygon.getIndices(), order);
 }
 
-float Renderer::getLeastScale(const math::Transform2D& transform) noexcept {
+float Renderer2D::getLeastScale(const math::Transform2D& transform) noexcept {
     return std::min(std::hypot(transform.a, transform.b), std::hypot(transform.c, transform.d));
 }
 
 // A path builds its triangles in its own units, where a pixel of the destination spans the pixel of the canvas over the scale of the transform.
-void Renderer::fillPath(const Path& path, const Path::Fill& fill, const DrawOrder& order, const math::Transform2D& transform) {
+void Renderer2D::fillPath(const Path& path, const Path::Fill& fill, const DrawOrder& order, const math::Transform2D& transform) {
     const float scale = getLeastScale(transform);
     if (path.empty() || !(scale > 0.0F) || !state->accepts(order)) {
         return;
@@ -846,7 +846,7 @@ void Renderer::fillPath(const Path& path, const Path::Fill& fill, const DrawOrde
     state->addTintedMesh(fill.texture.isValid() ? fill.texture : state->white, triangles.vertices, triangles.indices, fill.color, transform, order);
 }
 
-void Renderer::strokePath(const Path& path, const Stroke& stroke, const DrawOrder& order, const math::Transform2D& transform) {
+void Renderer2D::strokePath(const Path& path, const Stroke& stroke, const DrawOrder& order, const math::Transform2D& transform) {
     const float scale = getLeastScale(transform);
     if (path.empty() || !(scale > 0.0F) || !state->accepts(order)) {
         return;
@@ -857,36 +857,36 @@ void Renderer::strokePath(const Path& path, const Stroke& stroke, const DrawOrde
     state->addTintedMesh(used, triangles.vertices, triangles.indices, stroke.color, transform, order);
 }
 
-std::uint64_t Renderer::addCanvasOverlay(CanvasOverlay overlay) {
+std::uint64_t Renderer2D::addCanvasOverlay(CanvasOverlay overlay) {
     const std::uint64_t id = state->nextOverlay++;
     state->overlays.emplace_back(id, std::make_shared<const CanvasOverlay>(std::move(overlay)));
     return id;
 }
 
-void Renderer::removeCanvasOverlay(std::uint64_t id) {
+void Renderer2D::removeCanvasOverlay(std::uint64_t id) {
     std::erase_if(state->overlays, [id](const auto& entry) { return entry.first == id; });
 }
 
-const Renderer::CanvasOptions& Renderer::getCanvasOptions() const {
+const Renderer2D::CanvasOptions& Renderer2D::getCanvasOptions() const {
     return state->getCanvas().options;
 }
 
-Renderer::CanvasKind Renderer::getCanvasKind() const {
+Renderer2D::CanvasKind Renderer2D::getCanvasKind() const {
     return state->getCanvas().kind;
 }
 
-std::optional<Renderer::MaskMode> Renderer::maskModeFromName(std::string_view name) noexcept {
+std::optional<Renderer2D::MaskMode> Renderer2D::maskModeFromName(std::string_view name) noexcept {
     const auto found = std::ranges::find(kMaskModeNames, name, &std::pair<std::string_view, MaskMode>::first);
     return found != kMaskModeNames.end() ? std::optional<MaskMode>(found->second) : std::nullopt;
 }
 
-std::string_view Renderer::maskModeName(MaskMode value) noexcept {
+std::string_view Renderer2D::maskModeName(MaskMode value) noexcept {
     const auto found = std::ranges::find(kMaskModeNames, value, &std::pair<std::string_view, MaskMode>::second);
     return found != kMaskModeNames.end() ? found->first : std::string_view{};
 }
 
 // The canvas of a group shares the view and the options of the canvas it draws over, without a clear color, lighting or post-processing, and renders into an image with the pixel size of its pass.
-void Renderer::openGroup(GroupScope scope) {
+void Renderer2D::openGroup(GroupScope scope) {
     const Canvas& parent = state->getCanvas();
     Canvas next{.kind = Canvas::Kind::Target, .options = parent.options, .viewSize = parent.viewSize, .view = parent.view};
     next.options.clear = math::Color::transparent();
@@ -916,7 +916,7 @@ void Renderer::openGroup(GroupScope scope) {
 }
 
 // The draws and metaballs of a group and of the groups inside it move ahead of those of the canvas it drew over, which keeps the draws of every canvas in one run, and its canvas moves ahead of that canvas, so its image renders first.
-graphics::Texture Renderer::closeGroup() {
+graphics::Texture Renderer2D::closeGroup() {
     const GroupScope& scope = state->groups.back();
     state->closeCanvas();
     std::vector<Canvas>& canvases = state->canvases;
@@ -964,7 +964,7 @@ graphics::Texture Renderer::closeGroup() {
 }
 
 // The image covers the view of the canvas, so its corners follow the view however it turns or stretches. Plain transparency composites the premultiplied image as it is, the blends of the GPU take its colors straight, and a blend that mixes with what lies below reads a copy of it.
-void Renderer::composite(const GroupScope& scope, const graphics::Texture& image) {
+void Renderer2D::composite(const GroupScope& scope, const graphics::Texture& image) {
     using Mode = graphics::BlendMode::Type;
     DrawOrder order = scope.order;
     const bool backdrop = graphics::BlendMode::readsBackdrop(order.blend);
@@ -995,7 +995,7 @@ void Renderer::composite(const GroupScope& scope, const graphics::Texture& image
     FrameStorage::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten});
 }
 
-void Renderer::beginGroup(const GroupOptions& options) {
+void Renderer2D::beginGroup(const GroupOptions& options) {
     if (!(options.opacity >= 0.0F && options.opacity <= 1.0F)) {
         throw std::invalid_argument("A group needs an opacity from 0 to 1.");
     }
@@ -1007,7 +1007,7 @@ void Renderer::beginGroup(const GroupOptions& options) {
     openGroup({.stage = GroupScope::Stage::Group, .opacity = options.opacity, .dither = options.dither, .order = options.order});
 }
 
-void Renderer::endGroup() {
+void Renderer2D::endGroup() {
     if (state->groups.empty() || state->groups.back().stage != GroupScope::Stage::Group) {
         throw std::logic_error("The \"endGroup\" call has no matching \"beginGroup\".");
     }
@@ -1018,7 +1018,7 @@ void Renderer::endGroup() {
     composite(scope, image);
 }
 
-void Renderer::pushMask(const MaskOptions& options) {
+void Renderer2D::pushMask(const MaskOptions& options) {
     if (!(options.dither >= 0.0F)) {
         throw std::invalid_argument("A mask needs a dither of zero or more.");
     }
@@ -1026,7 +1026,7 @@ void Renderer::pushMask(const MaskOptions& options) {
     openGroup({.stage = GroupScope::Stage::MaskShape, .dither = options.dither, .outside = options.mode == MaskMode::Outside, .order = options.order});
 }
 
-void Renderer::endMaskShape() {
+void Renderer2D::endMaskShape() {
     if (state->groups.empty() || state->groups.back().stage != GroupScope::Stage::MaskShape) {
         throw std::logic_error("The \"endMaskShape\" call has no matching \"pushMask\".");
     }
@@ -1038,7 +1038,7 @@ void Renderer::endMaskShape() {
     openGroup(std::move(scope));
 }
 
-void Renderer::popMask() {
+void Renderer2D::popMask() {
     if (state->groups.empty() || state->groups.back().stage != GroupScope::Stage::MaskContent) {
         throw std::logic_error("The \"popMask\" call has no matching \"pushMask\" whose shape ended with \"endMaskShape\".");
     }
@@ -1049,7 +1049,7 @@ void Renderer::popMask() {
     composite(scope, image);
 }
 
-void Renderer::closeGroups() {
+void Renderer2D::closeGroups() {
     while (!state->groups.empty()) {
         switch (state->groups.back().stage) {
         case GroupScope::Stage::Group:
@@ -1066,7 +1066,7 @@ void Renderer::closeGroups() {
 }
 
 // The flash of the camera covers what the canvas holds, then the overlays run, and the canvas closes even when one of them fails.
-void Renderer::finishCanvas() {
+void Renderer2D::finishCanvas() {
     if (state->canvasOpen) {
         closeGroups();
         drawFlash();
@@ -1076,7 +1076,7 @@ void Renderer::finishCanvas() {
     state->closeCanvas();
 }
 
-void Renderer::drawFlash() {
+void Renderer2D::drawFlash() {
     const math::Color flash = state->canvases.back().flash;
     if (!(flash.a > 0.0F)) {
         return;
@@ -1090,7 +1090,7 @@ void Renderer::drawFlash() {
 }
 
 // The overlays run on a copy of their list, so one may add or remove overlays, and they never run inside each other.
-void Renderer::runOverlays() {
+void Renderer2D::runOverlays() {
     if (state->overlays.empty() || state->drawingOverlays) {
         return;
     }
@@ -1121,7 +1121,7 @@ void Renderer::runOverlays() {
     state->drawingOverlays = false;
 }
 
-void Renderer::drawBounds(text::Font& font, math::Color color, float labelSize) {
+void Renderer2D::drawBounds(text::Font& font, math::Color color, float labelSize) {
     const float unit = getCanvasUnitSize();
     const DrawOrder order{.layer = std::numeric_limits<int>::max() / 2, .unshaded = true};
     // clang-format off
@@ -1141,7 +1141,7 @@ void Renderer::drawBounds(text::Font& font, math::Color color, float labelSize) 
 }
 
 // A text draw is one block, and every quad of a sprite draw is a sprite of its own, named on its first quad or when it is the only one.
-void Renderer::visitDrawn(const DrawnVisitor& visitor) const {
+void Renderer2D::visitDrawn(const DrawnVisitor& visitor) const {
     const Canvas& canvas = state->getCanvas();
     const std::size_t end = state->items.size();
     for (std::size_t index = canvas.itemBegin; index < end; ++index) {
@@ -1180,12 +1180,12 @@ void Renderer::visitDrawn(const DrawnVisitor& visitor) const {
     }
 }
 
-void Renderer::setPicking(debug::Picking* value) noexcept {
+void Renderer2D::setPicking(debug::Picking* value) noexcept {
     picking = value;
 }
 
 // A canvas reaches the screen at its area of the visible rectangle, so the view of the canvas and the place of that area take its coordinates to the design units of the screen.
-void Renderer::offerPick(const debug::Picking::Tag& tag, const debug::Picking::Placement& placement, int layer) {
+void Renderer2D::offerPick(const debug::Picking::Tag& tag, const debug::Picking::Placement& placement, int layer) {
     (void)state->getCanvas();
     if (!isPicking()) {
         return;
@@ -1210,7 +1210,7 @@ void Renderer::offerPick(const debug::Picking::Tag& tag, const debug::Picking::P
     picking->offer(tag, onScreen, {.canvasOrder = canvas.options.order, .canvas = index, .layer = layer + state->layerOffset});
 }
 
-void Renderer::pushClip(const math::Rect& rect) {
+void Renderer2D::pushClip(const math::Rect& rect) {
     (void)state->getCanvas();
     math::Rect clip = rect;
     if (!state->clipStack.empty()) {
@@ -1225,7 +1225,7 @@ void Renderer::pushClip(const math::Rect& rect) {
     FrameStorage::append(state->clipStack, static_cast<std::uint32_t>(state->clips.size()));
 }
 
-void Renderer::popClip() {
+void Renderer2D::popClip() {
     if (state->clipStack.empty()) {
         throw std::logic_error("The \"popClip\" call has no matching \"pushClip\".");
     }
@@ -1233,22 +1233,22 @@ void Renderer::popClip() {
     state->clipStack.pop_back();
 }
 
-void Renderer::pushFade(const math::Rect& rect, const Fade& fade) {
+void Renderer2D::pushFade(const math::Rect& rect, const Fade& fade) {
     (void)state->getCanvas();
     state->pushFade(rect, fade);
 }
 
-void Renderer::popFade() {
+void Renderer2D::popFade() {
     state->popFade();
 }
 
-void Renderer::pushLayerOffset(int offset) {
+void Renderer2D::pushLayerOffset(int offset) {
     (void)state->getCanvas();
     FrameStorage::append(state->layerOffsets, state->layerOffset);
     state->layerOffset += offset;
 }
 
-void Renderer::popLayerOffset() {
+void Renderer2D::popLayerOffset() {
     if (state->layerOffsets.empty()) {
         throw std::logic_error("The \"popLayerOffset\" call has no matching \"pushLayerOffset\".");
     }
@@ -1257,7 +1257,7 @@ void Renderer::popLayerOffset() {
     state->layerOffsets.pop_back();
 }
 
-StaticSpriteBatch Renderer::createStaticBatch(const graphics::Texture& texture, std::span<const SpriteInstance> sprites) {
+StaticSpriteBatch Renderer2D::createStaticBatch(const graphics::Texture& texture, std::span<const SpriteInstance> sprites) {
     if (!texture.isValid() || sprites.empty()) {
         throw std::invalid_argument("A static batch needs a texture and at least one sprite.");
     }
@@ -1280,36 +1280,36 @@ StaticSpriteBatch Renderer::createStaticBatch(const graphics::Texture& texture, 
     return StaticSpriteBatch(std::move(resource));
 }
 
-const graphics::Texture& Renderer::getLightTexture() const noexcept {
+const graphics::Texture& Renderer2D::getLightTexture() const noexcept {
     return state->light;
 }
 
-bool Renderer::isHdrLighting() const noexcept {
+bool Renderer2D::isHdrLighting() const noexcept {
     return state->lightFormat == gpu::Device::PixelFormat::Rgba16Float;
 }
 
-const Renderer::Stats& Renderer::getStats() const noexcept {
+const Renderer2D::Stats& Renderer2D::getStats() const noexcept {
     return state->stats;
 }
 
-math::Rect Renderer::getCanvasBounds() const noexcept {
+math::Rect Renderer2D::getCanvasBounds() const noexcept {
     return state->canvasOpen ? state->canvases.back().getWorldBounds() : math::Rect{};
 }
 
-float Renderer::getCanvasUnitSize() const {
+float Renderer2D::getCanvasUnitSize() const {
     const Canvas& canvas = state->getCanvas();
     return 1.0F / std::sqrt(std::fabs(canvas.view.getDeterminant()));
 }
 
-bool Renderer::isCanvasLit() const {
+bool Renderer2D::isCanvasLit() const {
     return state->getCanvas().isLit();
 }
 
-bool Renderer::isCapturing() const noexcept {
+bool Renderer2D::isCapturing() const noexcept {
     return !state->openCaptures.empty();
 }
 
-void Renderer::present(const graphics::RenderTarget& target, int surface, math::Vec2 size, math::Color clear) {
+void Renderer2D::present(const graphics::RenderTarget& target, int surface, math::Vec2 size, math::Color clear) {
     if (!target.isValid() || surface == 0) {
         throw std::invalid_argument("A presentation needs a valid render target and a surface beyond the window.");
     }
@@ -1318,7 +1318,7 @@ void Renderer::present(const graphics::RenderTarget& target, int surface, math::
 }
 
 // A failure on the way, such as a group left open that cannot close, still drops what the frame drew, so the next frame starts clean.
-void Renderer::endFrame(bool transparent) {
+void Renderer2D::endFrame(bool transparent) {
     try {
         finishCanvas();
 

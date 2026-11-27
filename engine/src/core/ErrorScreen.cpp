@@ -7,7 +7,7 @@
 #include <memory>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Version.hpp"
@@ -467,13 +467,13 @@ void ErrorScreen::handleEvent(const platform::Event& event) {
     }
 }
 
-float ErrorScreen::drawLine(graphics2d::Renderer& renderer, text::Font& font, std::string_view text, math::Vec2 position, const text::Style& style) const {
+float ErrorScreen::drawLine(graphics2d::Renderer2D& renderer, text::Font& font, std::string_view text, math::Vec2 position, const text::Style& style) const {
     renderer.drawText(font, text, position, style);
     return font.measure(text, style).y;
 }
 
 void ErrorScreen::render() {
-    graphics2d::Renderer& renderer = engine.getRenderer2D();
+    graphics2d::Renderer2D& renderer = engine.getRenderer2D();
     text::Font& font = *engine.getDefaultFont();
     const float unit = getUnit();
     const math::Rect safe = engine.getViewport().getSafeRect().inset(math::Insets::uniform(kMargin * unit));
@@ -495,7 +495,7 @@ void ErrorScreen::render() {
 }
 
 // Each text records where it showed, which its element covers for screen readers.
-float ErrorScreen::drawContent(graphics2d::Renderer& renderer, text::Font& font, math::Vec2 origin, float width, float unit) {
+float ErrorScreen::drawContent(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 origin, float width, float unit) {
     const float gap = kGap * unit;
     float y = origin.y;
     partBounds.fill({});
@@ -613,7 +613,7 @@ void ErrorScreen::publishAccessibility(const math::Rect& content) {
 }
 
 // Line numbers sit right-aligned in a column of their own, so the code starts at the same place on every line, and the error line is highlighted.
-float ErrorScreen::drawExcerpt(graphics2d::Renderer& renderer, text::Font& font, math::Vec2 origin, float width, float unit) const {
+float ErrorScreen::drawExcerpt(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 origin, float width, float unit) const {
     const text::Style code{.size = kBodySize * unit, .color = kCodeColor};
     const float padding = kPadding * unit;
     const float lineHeight = font.getLineHeight(code.size) * code.lineSpacing;
@@ -642,7 +642,7 @@ float ErrorScreen::drawExcerpt(graphics2d::Renderer& renderer, text::Font& font,
 }
 
 // The stack shows the location of every frame in one column and the function in the next, innermost first.
-float ErrorScreen::drawStack(graphics2d::Renderer& renderer, text::Font& font, math::Vec2 origin, float unit) const {
+float ErrorScreen::drawStack(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 origin, float unit) const {
     const text::Style heading{.size = kSmallSize * unit, .color = kMutedColor};
     const text::Style location{.size = kBodySize * unit, .color = kTextColor};
     const text::Style function{.size = kBodySize * unit, .color = kMutedColor};
@@ -665,7 +665,7 @@ float ErrorScreen::drawStack(graphics2d::Renderer& renderer, text::Font& font, m
 }
 
 // Keyboards see the key of each action in front of its label, touch devices get plain buttons, and gamepads see the focused button outlined. Every button answers to a click or a tap.
-math::Rect ErrorScreen::drawAction(graphics2d::Renderer& renderer, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const {
+math::Rect ErrorScreen::drawAction(graphics2d::Renderer2D& renderer, text::Font& font, math::Vec2 position, Action action, std::string_view key, std::string_view label, float unit) const {
     const text::Style style{.size = kBodySize * unit, .color = kTextColor};
     const float padding = kPadding * unit;
     const float height = kButtonHeight * unit;
@@ -693,7 +693,7 @@ math::Rect ErrorScreen::drawAction(graphics2d::Renderer& renderer, text::Font& f
     return button;
 }
 
-float ErrorScreen::drawFooter(graphics2d::Renderer& renderer, text::Font& font, const math::Rect& area, float unit) {
+float ErrorScreen::drawFooter(graphics2d::Renderer2D& renderer, text::Font& font, const math::Rect& area, float unit) {
     const float gap = kGap * unit;
     const float buttonsTop = area.getBottom() - kButtonHeight * unit;
     copyButton = drawAction(renderer, font, {area.x, buttonsTop}, Action::Copy, "C", getCopyLabel(), unit);

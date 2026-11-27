@@ -13,7 +13,7 @@
 #include "2d/graphics/GpuInstance.hpp"
 #include "debug/DebugWindow.hpp"
 #include "gpu/NullDevice.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
@@ -491,7 +491,7 @@ TEST(StatsTest, DrawsTheCompactDisplayWithoutAllocating) {
     const std::size_t quiet = measure();
 
     const haylen::core::Connection monitor = plugin.addMonitor("frames", [] { return std::optional(1.0); });
-    const haylen::core::Connection drawer = plugin.addDrawer("marks", [](haylen::graphics2d::Renderer& renderer) { renderer.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, haylen::math::Color::white()); });
+    const haylen::core::Connection drawer = plugin.addDrawer("marks", [](haylen::graphics2d::Renderer2D& renderer) { renderer.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, haylen::math::Color::white()); });
     plugin.setDrawing("marks", true);
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Compact);
     for (const auto& [name, item] : haylen::debug::StatsDisplay::kItemNames) {
@@ -553,7 +553,7 @@ TEST(StatsTest, DrawsTheOverlayWithoutAllocating) {
     fixture.engine().getScenes().push(std::make_shared<test::RecordingScene>("first", entries));
     fixture.runLua("require('haylen.events').on('tick', function() end) named = require('haylen.signal').new('a signal whose name is longer than a short string')");
     const haylen::core::Connection monitor = plugin.addMonitor("a monitor whose name is longer than a short string", [] { return std::optional(1.0); });
-    const haylen::core::Connection drawer = plugin.addDrawer("a drawing whose name is longer than a short string", [](haylen::graphics2d::Renderer&) {});
+    const haylen::core::Connection drawer = plugin.addDrawer("a drawing whose name is longer than a short string", [](haylen::graphics2d::Renderer2D&) {});
     for (const haylen::core::Log::Level level : {haylen::core::Log::Level::Debug, haylen::core::Log::Level::Info, haylen::core::Log::Level::Warning, haylen::core::Log::Level::Error}) {
         haylen::core::Log::write(level, "A line of the overlay log that is longer than a short string.");
     }
@@ -579,7 +579,7 @@ TEST(StatsTest, DrawsTheOverlayWithoutAllocating) {
 TEST(StatsTest, GivesTheDrawingsOfTheOverlayIdsOfTheirOwn) {
     test::LuaFixture fixture;
     haylen::plugins::DebugPlugin& plugin = fixture.engine().getPlugin<haylen::plugins::DebugPlugin>();
-    const haylen::core::Connection drawer = plugin.addDrawer("Scenes", [](haylen::graphics2d::Renderer&) {});
+    const haylen::core::Connection drawer = plugin.addDrawer("Scenes", [](haylen::graphics2d::Renderer2D&) {});
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(2);
 

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Hearing2D.hpp"
 #include "haylen/2d/physics/Senses2D.hpp"
 #include "haylen/2d/physics/Sight2D.hpp"
@@ -142,7 +142,7 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
     // The line to the thief adds to what the cone draws.
     // clang-format off
     const auto drawn = [&fixture] {
-        const graphics2d::Renderer::Stats stats = fixture.engine().getRenderer2D().getStats();
+        const graphics2d::Renderer2D::Stats stats = fixture.engine().getRenderer2D().getStats();
         return stats.vertices + stats.instances;
     };
     // clang-format on

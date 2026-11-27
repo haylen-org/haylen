@@ -4,7 +4,7 @@
 
 #include "2d/graphics/Program.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -36,7 +36,7 @@ struct DrawItem {
     bool distortion = false;
 
     // Orders draws by layer, shifted by the layer offset in effect, and inside a layer by depth or by the y the draw stands on, moved by its sort offset, when the canvas sorts that way.
-    [[nodiscard]] static std::uint64_t makeKey(const DrawOrder& order, int layerOffset, Renderer::SortMode mode, float standingY) noexcept;
+    [[nodiscard]] static std::uint64_t makeKey(const DrawOrder& order, int layerOffset, Renderer2D::SortMode mode, float standingY) noexcept;
 
   private:
     [[nodiscard]] static std::uint32_t sortableFloat(float value) noexcept;

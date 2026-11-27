@@ -17,7 +17,7 @@ class ScriptedTransition final : public haylen::core::TransitionEffect {
     [[nodiscard]] float getExitProgress() const noexcept override {
         return exitProgress;
     }
-    void render(haylen::graphics2d::Renderer& renderer, const Frames& frames, float progress) override;
+    void render(haylen::graphics2d::Renderer2D& renderer, const Frames& frames, float progress) override;
 
   private:
     Reference table;

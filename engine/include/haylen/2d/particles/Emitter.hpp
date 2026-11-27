@@ -27,7 +27,7 @@ class JobSystem;
 }
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::physics2d {
@@ -59,7 +59,7 @@ class Emitter final {
     void burst(std::size_t count);
     void update(float deltaSeconds);
     void update(float deltaSeconds, core::JobSystem& jobs);
-    void draw(graphics2d::Renderer& renderer) const;
+    void draw(graphics2d::Renderer2D& renderer) const;
     void clear() noexcept;
 
     // Clears every particle and starts the emission cycle again after its delay. The prewarm time runs on the next update, from the emitter position at that moment.
@@ -215,8 +215,8 @@ class Emitter final {
     [[nodiscard]] math::Vec2 getOrigin() const noexcept;
 
     [[nodiscard]] math::Vec2 placeOnPlane(math::Vec2 at) const noexcept;
-    void drawTrails(graphics2d::Renderer& renderer) const;
-    void drawLights(graphics2d::Renderer& renderer) const;
+    void drawTrails(graphics2d::Renderer2D& renderer) const;
+    void drawLights(graphics2d::Renderer2D& renderer) const;
 
     EmitterConfig config;
     std::uint64_t seed = 0;

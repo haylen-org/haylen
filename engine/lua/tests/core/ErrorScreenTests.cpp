@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "core/ErrorScreen.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"

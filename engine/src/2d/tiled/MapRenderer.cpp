@@ -8,7 +8,7 @@
 #include <string>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/2d/tiled/MapQuery.hpp"
 #include "haylen/2d/tiled/MapWriter.hpp"
@@ -560,13 +560,13 @@ std::uint32_t MapRenderer::animatedTileId(const Tile& tile) const noexcept {
     return tile.animation.back().tileId;
 }
 
-void MapRenderer::draw(graphics2d::Renderer& renderer, const View& view, const DrawOptions& options) {
+void MapRenderer::draw(graphics2d::Renderer2D& renderer, const View& view, const DrawOptions& options) {
     for (const Layer& layer : map.layers) {
         drawTree(renderer, layer, {.origin = options.offset}, view, options);
     }
 }
 
-void MapRenderer::drawLayer(graphics2d::Renderer& renderer, std::string_view name, const View& view, const DrawOptions& options) {
+void MapRenderer::drawLayer(graphics2d::Renderer2D& renderer, std::string_view name, const View& view, const DrawOptions& options) {
     // The inherited state of a nested layer comes from the groups above it, so the walk starts at the top.
     // clang-format off
     const auto walk = [&](const auto& self, const std::vector<Layer>& layers, const Inherited& parent) -> bool {
@@ -589,7 +589,7 @@ void MapRenderer::drawLayer(graphics2d::Renderer& renderer, std::string_view nam
     }
 }
 
-void MapRenderer::drawTree(graphics2d::Renderer& renderer, const Layer& layer, const Inherited& parent, const View& view, const DrawOptions& options) {
+void MapRenderer::drawTree(graphics2d::Renderer2D& renderer, const Layer& layer, const Inherited& parent, const View& view, const DrawOptions& options) {
     const Inherited state = inherit(parent, layer);
     if (!state.visible) {
         return;
@@ -635,7 +635,7 @@ MapRenderer::RegionKey MapRenderer::regionOf(int column, int row, float ground, 
     return {band, block};
 }
 
-void MapRenderer::bake(graphics2d::Renderer& renderer, const Layer& layer, const Inherited& state, LayerCache& cache, bool rows) const {
+void MapRenderer::bake(graphics2d::Renderer2D& renderer, const Layer& layer, const Inherited& state, LayerCache& cache, bool rows) const {
     std::map<RegionKey, Region> regions;
     const math::Color color = state.tint;
     const bool partial = cache.baked;
@@ -701,7 +701,7 @@ void MapRenderer::bake(graphics2d::Renderer& renderer, const Layer& layer, const
     cache.baked = true;
 }
 
-void MapRenderer::drawTiles(graphics2d::Renderer& renderer, const Layer& layer, const Inherited& state, const View& view, const DrawOptions& options) {
+void MapRenderer::drawTiles(graphics2d::Renderer2D& renderer, const Layer& layer, const Inherited& state, const View& view, const DrawOptions& options) {
     LayerCache& cache = caches[{layer.id, options.ysort}];
     if (!cache.baked || !cache.stale.empty()) {
         bake(renderer, layer, state, cache, options.ysort);
@@ -751,7 +751,7 @@ std::vector<std::size_t> MapRenderer::drawnObjects(const Layer& layer) const {
     return drawn;
 }
 
-void MapRenderer::drawObjects(graphics2d::Renderer& renderer, const Layer& layer, const Inherited& state, const View& view, const DrawOptions& options) {
+void MapRenderer::drawObjects(graphics2d::Renderer2D& renderer, const Layer& layer, const Inherited& state, const View& view, const DrawOptions& options) {
     // Objects never change once the map loads, so each layer sorts them once.
     auto drawn = objectOrders.find(layer.id);
     if (drawn == objectOrders.end()) {
@@ -808,7 +808,7 @@ void MapRenderer::drawObjects(graphics2d::Renderer& renderer, const Layer& layer
     }
 }
 
-void MapRenderer::drawImage(graphics2d::Renderer& renderer, const Layer& layer, const Inherited& state, const View& view, const graphics2d::DrawOrder& order) {
+void MapRenderer::drawImage(graphics2d::Renderer2D& renderer, const Layer& layer, const Inherited& state, const View& view, const graphics2d::DrawOrder& order) {
     if (!layer.texture.isValid()) {
         return;
     }

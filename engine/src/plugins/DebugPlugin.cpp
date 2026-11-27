@@ -55,7 +55,7 @@ void DebugPlugin::start(core::Engine& engine) {
     statsDisplay.setItems(engine.getConfig().debug.statsItems);
     setObjectEvents(engine.getConfig().debug.objectEvents);
     drawings.insert(engine.getConfig().debug.drawings.begin(), engine.getConfig().debug.drawings.end());
-    overlay = engine.getRenderer2D().addCanvasOverlay([this, &engine](graphics2d::Renderer& renderer) { drawOverlay(engine, renderer); });
+    overlay = engine.getRenderer2D().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
 
     // Only development gives the renderer something to offer its draws to, so outside it no draw ever offers itself.
     if (development) {
@@ -162,7 +162,7 @@ core::Connection DebugPlugin::addDrawer(std::string name, Drawer drawer, core::L
 }
 
 // A drawer may add or remove drawers while it draws, so the loop walks a copy and skips the ones removed meanwhile, and the bounds come last, around everything the canvas holds. The copy goes back into a member, which keeps its capacity for the next canvas. A canvas that turns its debug drawings off, such as the one of the UI, gets none.
-void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer& renderer) {
+void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer2D& renderer) {
     if (drawings.empty() || !renderer.getCanvasOptions().debugDrawings) {
         return;
     }

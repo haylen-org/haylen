@@ -18,7 +18,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::animation2d {
@@ -113,7 +113,7 @@ class Skeleton final {
     // Returns the rectangle around every region and mesh of the last pose in the world.
     [[nodiscard]] math::Rect getBounds();
 
-    void draw(graphics2d::Renderer& renderer, const graphics2d::DrawOrder& order = {});
+    void draw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order = {});
 
     // The place of the root of the skeleton in the world, and a color that multiplies every slot.
     math::Vec2 position{};

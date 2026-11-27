@@ -13,7 +13,7 @@
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/2d/animation/StateGraph.hpp"
 #include "haylen/2d/animation/StateGraphPlayer.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "support/EngineFixture.hpp"
@@ -175,7 +175,7 @@ TEST_F(SkeletonTest, SwapsSkinsAttachmentsAndDeformsMeshes) {
 
     // The body, the cape and the fist draw as one mesh of 4, 4 and 4 vertices.
     // clang-format off
-    const haylen::graphics2d::Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&skeleton](haylen::core::Engine& engine) {
+    const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&skeleton](haylen::core::Engine& engine) {
         engine.getRenderer2D().beginScreen();
         skeleton.pose();
         skeleton.draw(engine.getRenderer2D());

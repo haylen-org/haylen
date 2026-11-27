@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 
 namespace haylen::graphics2d {
 
@@ -168,7 +168,7 @@ std::size_t TileLayer::getBatchCount() const noexcept {
 }
 
 // A chunk holds one baked batch for each texture its cells use, each cell a sprite from the top-left corner of its cell moved by the offset of its frame.
-void TileLayer::bake(Renderer& renderer, std::uint64_t key, Chunk& chunk) {
+void TileLayer::bake(Renderer2D& renderer, std::uint64_t key, Chunk& chunk) {
     for (std::vector<SpriteInstance>& sprites : pending) {
         sprites.clear();
     }
@@ -197,7 +197,7 @@ void TileLayer::bake(Renderer& renderer, std::uint64_t key, Chunk& chunk) {
     chunk.stale = false;
 }
 
-void TileLayer::draw(Renderer& renderer, const DrawOrder& order, math::Vec2 offset) {
+void TileLayer::draw(Renderer2D& renderer, const DrawOrder& order, math::Vec2 offset) {
     if (orderChanged) {
         drawOrder.clear();
         for (const auto& [key, chunk] : chunks) {

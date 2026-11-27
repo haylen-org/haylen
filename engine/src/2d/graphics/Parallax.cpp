@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
 
 namespace haylen::graphics2d {
@@ -23,7 +23,7 @@ math::Vec2 Parallax::getOffset(const Camera& camera) const noexcept {
     return scrolled + view * follow;
 }
 
-void Parallax::draw(Renderer& renderer, const Camera& camera, const DrawOrder& order) const {
+void Parallax::draw(Renderer2D& renderer, const Camera& camera, const DrawOrder& order) const {
     if (!texture.isValid()) {
         throw std::logic_error("A parallax layer needs a texture to draw.");
     }

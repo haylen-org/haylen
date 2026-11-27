@@ -3,7 +3,7 @@
 struct lua_State;
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 struct Sprite;
 } // namespace haylen::graphics2d
 
@@ -28,7 +28,7 @@ class SpriteBinding final {
     static int draw(lua_State* L);
 
     // Offers the sprite at index 1, which the renderer just drew, to the picking of the inspector, tagged by its address.
-    static void offerPick(lua_State* L, haylen::graphics2d::Renderer& renderer, const haylen::graphics2d::Sprite& sprite);
+    static void offerPick(lua_State* L, haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Sprite& sprite);
 };
 
 } // namespace haylen::lua::graphics2d

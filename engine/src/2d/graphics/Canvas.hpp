@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Geometry2D.hpp"
@@ -19,10 +19,10 @@ namespace haylen::graphics2d {
 
 // One canvas of a frame, with the ranges of the draw items, commands, lights, occluder edges and metaballs that belong to it.
 struct Canvas {
-    using Kind = Renderer::CanvasKind;
+    using Kind = Renderer2D::CanvasKind;
 
     Kind kind = Kind::Screen;
-    Renderer::CanvasOptions options{};
+    Renderer2D::CanvasOptions options{};
     graphics::RenderTarget target{};
     math::Vec2 viewSize{};
     math::Transform2D view{};

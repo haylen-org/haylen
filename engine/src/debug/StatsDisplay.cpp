@@ -7,7 +7,7 @@
 #include <limits>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -75,7 +75,7 @@ std::uint64_t StatsDisplay::countAlive(std::string_view counter) {
 }
 
 // The strings keep their capacity, so the numbers format in place.
-void StatsDisplay::format(core::Engine& engine, const graphics2d::Renderer::Stats& rendering) {
+void StatsDisplay::format(core::Engine& engine, const graphics2d::Renderer2D::Stats& rendering) {
     lineCount = 0;
     for (const auto& [name, item] : kItemNames) {
         if (!isShowing(item)) {
@@ -117,7 +117,7 @@ void StatsDisplay::format(core::Engine& engine, const graphics2d::Renderer::Stat
     }
 }
 
-void StatsDisplay::drawCompact(core::Engine& engine, const graphics2d::Renderer::Stats& rendering) {
+void StatsDisplay::drawCompact(core::Engine& engine, const graphics2d::Renderer2D::Stats& rendering) {
     const core::FrameClock& clock = engine.getClock();
     const bool drewLastFrame = clock.getFrameIndex() == drawnFrame + 1 && !std::exchange(itemsChanged, false);
     sinceRefresh = drewLastFrame ? sinceRefresh + clock.getUnscaledDelta() : kRefreshSeconds;
@@ -132,7 +132,7 @@ void StatsDisplay::drawCompact(core::Engine& engine, const graphics2d::Renderer:
         return;
     }
 
-    graphics2d::Renderer& renderer = engine.getRenderer2D();
+    graphics2d::Renderer2D& renderer = engine.getRenderer2D();
     text::Font& font = *engine.getDefaultFont();
     const float unit = engine.getWindow().getDpiScale() / engine.getViewport().getPixelsPerUnit().y;
     const text::Style style{.size = kTextSize * unit, .color = math::Color::fromHex(0xE8F0FFFFU)};

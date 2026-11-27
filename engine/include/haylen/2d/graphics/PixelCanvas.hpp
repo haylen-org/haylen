@@ -2,7 +2,7 @@
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -25,10 +25,10 @@ class PixelCanvas final {
     PixelCanvas(graphics::Device& device, int width, int height, Options value);
 
     // Begins a render target canvas of the image through the camera at whole pixels, which ignores its viewport and rotates its view without the smooth shift.
-    void begin(Renderer& renderer, const Camera& camera, const Renderer::CanvasOptions& canvasOptions);
+    void begin(Renderer2D& renderer, const Camera& camera, const Renderer2D::CanvasOptions& canvasOptions);
 
     // Draws the image over the area of the open canvas, such as the screen, without its border.
-    void draw(Renderer& renderer, const math::Rect& area, const DrawOrder& order = {}) const;
+    void draw(Renderer2D& renderer, const math::Rect& area, const DrawOrder& order = {}) const;
 
     [[nodiscard]] math::Vec2 getSize() const noexcept {
         return size;

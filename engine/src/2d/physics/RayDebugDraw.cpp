@@ -1,6 +1,6 @@
 #include "haylen/2d/physics/RayDebugDraw.hpp"
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -17,7 +17,7 @@ void RayDebugDraw::add(std::uint64_t frameIndex, math::Vec2 from, math::Vec2 to,
     rays.push_back({.from = from, .to = to, .hit = hit});
 }
 
-void RayDebugDraw::drawRay(graphics2d::Renderer& renderer, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit, const graphics2d::DrawOrder& order) {
+void RayDebugDraw::drawRay(graphics2d::Renderer2D& renderer, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit, const graphics2d::DrawOrder& order) {
     if (!hit) {
         renderer.drawLine(from, to, kLineWidth, kMissColor, order);
         return;
@@ -31,7 +31,7 @@ void RayDebugDraw::drawRay(graphics2d::Renderer& renderer, math::Vec2 from, math
     }
 }
 
-void RayDebugDraw::draw(graphics2d::Renderer& renderer, const graphics2d::DrawOrder& order) {
+void RayDebugDraw::draw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order) {
     for (const Ray& ray : rays) {
         drawRay(renderer, ray.from, ray.to, ray.hit, order);
     }

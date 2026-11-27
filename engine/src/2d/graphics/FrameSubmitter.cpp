@@ -1465,7 +1465,7 @@ void FrameSubmitter::drawMetaball(const Command& command, const Matrix& matrix) 
     applyBlock(RendererState::kVertexBlock, vertex);
     applyDraw(command.fade, {}, getTextureForm(field));
 
-    const Renderer::MetaballStyle& style = draw.style;
+    const Renderer2D::MetaballStyle& style = draw.style;
     const MetaballFragmentParams fragment{
         .fill = {style.color.r, style.color.g, style.color.b, style.color.a},
         .outlineColor = {style.outlineColor.r, style.outlineColor.g, style.outlineColor.b, style.outlineColor.a},

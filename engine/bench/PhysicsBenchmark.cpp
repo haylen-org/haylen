@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Fluid.hpp"
 #include "haylen/2d/physics/Ragdoll.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
@@ -489,7 +489,7 @@ class PhysicsBenchmark final {
         physics2d::World world;
         addPit(world, 2400.0F, 3000.0F);
         (void)addBoxes(world, 2000, 2300.0F, 24.0F);
-        graphics2d::Renderer& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
         const graphics2d::Camera camera;
         constexpr int kRuns = 60;
         double total = 0.0;

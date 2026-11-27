@@ -19,7 +19,7 @@ class Noise2D;
 
 namespace haylen::graphics2d {
 
-class Renderer;
+class Renderer2D;
 
 // 2D camera whose position is the point of the world it shows. The view covers the camera viewport, or the whole screen without one, divided by the zoom. The screen is the area the camera draws into: the visible design area for world canvases and the whole target for render target canvases, and the viewport is a rectangle in the same coordinates. Following moves the position toward a target through the dead zone, the drag margins, the look-ahead, the smoothing and the limits, and updating advances the shake and the rotation smoothing.
 class Camera final {
@@ -143,7 +143,7 @@ class Camera final {
     [[nodiscard]] math::Rect visibleBounds(const math::Rect& screen) const noexcept;
 
     // Draws the view, the limits and the area where the target moves without moving the view, in world coordinates with lines two units of the destination thick, so a world canvas of any camera shows them.
-    void drawDebug(Renderer& renderer, const math::Rect& screen, const DrawOrder& order = {}) const;
+    void drawDebug(Renderer2D& renderer, const math::Rect& screen, const DrawOrder& order = {}) const;
 
     [[nodiscard]] static std::optional<Anchor> anchorFromName(std::string_view name) noexcept;
     [[nodiscard]] static std::string_view anchorName(Anchor value) noexcept;

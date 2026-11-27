@@ -17,7 +17,7 @@
 
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/NullDevice.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -275,7 +275,7 @@ TEST_F(BackendTest, UploadsOnlyTheBoxOfTheGlyphsThatTheAtlasAdded) {
 // A child window draws at its place among the items of its parent, so what the parent draws after it, such as the GUIs above a scroll, covers it.
 TEST_F(BackendTest, DrawsChildWindowsBetweenTheItemsAroundThem) {
     std::vector<std::string> order;
-    const auto mark = [&](const char* name) { backend.addRenderCallback([&order, name](graphics2d::Renderer&) { order.emplace_back(name); }); };
+    const auto mark = [&](const char* name) { backend.addRenderCallback([&order, name](graphics2d::Renderer2D&) { order.emplace_back(name); }); };
     // clang-format off
     const auto build = [&] {
         beginWindow("page", {0.0F, 0.0F});

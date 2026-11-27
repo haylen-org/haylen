@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/NodeTree.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/AppConfig.hpp"
@@ -143,7 +143,7 @@ class NodeBenchmark final {
     // Times the draw of the whole tree into a world canvas whose view covers every node, or a corner of 2000 by 1000 units.
     static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture, bool culled) {
         auto [tree, roots] = makeTree(texture);
-        graphics2d::Renderer& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
         graphics2d::Camera camera;
         camera.anchor = graphics2d::Camera::Anchor::TopLeft;
         const math::Vec2 visible = engine.getViewport().getVisibleRect().getSize();

@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 
 namespace haylen::animation2d {
 
@@ -467,7 +467,7 @@ math::Rect Skeleton::getBounds() {
 }
 
 // Slots draw in draw order, and neighbouring slots of one blend mode go into one mesh draw.
-void Skeleton::draw(graphics2d::Renderer& renderer, const graphics2d::DrawOrder& order) {
+void Skeleton::draw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order) {
     vertices.clear();
     indices.clear();
     // The attachments meet edge to edge and end in the margins of their images, so they keep hard edges.

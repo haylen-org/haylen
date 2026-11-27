@@ -12,16 +12,16 @@ std::uint32_t DrawItem::sortableFloat(float value) noexcept {
     return (bits & 0x80000000U) != 0 ? ~bits : bits | 0x80000000U;
 }
 
-std::uint64_t DrawItem::makeKey(const DrawOrder& order, int layerOffset, Renderer::SortMode mode, float standingY) noexcept {
+std::uint64_t DrawItem::makeKey(const DrawOrder& order, int layerOffset, Renderer2D::SortMode mode, float standingY) noexcept {
     constexpr std::int64_t kLowest = std::numeric_limits<std::int32_t>::min();
     constexpr std::int64_t kHighest = std::numeric_limits<std::int32_t>::max();
     const std::int64_t shifted = std::clamp(static_cast<std::int64_t>(order.layer) + layerOffset, kLowest, kHighest);
     const auto layer = static_cast<std::uint32_t>(shifted - kLowest);
 
     std::uint32_t inside = 0;
-    if (mode == Renderer::SortMode::Depth) {
+    if (mode == Renderer2D::SortMode::Depth) {
         inside = sortableFloat(order.depth);
-    } else if (mode == Renderer::SortMode::Y) {
+    } else if (mode == Renderer2D::SortMode::Y) {
         inside = sortableFloat(standingY + order.sortOffset);
     }
 

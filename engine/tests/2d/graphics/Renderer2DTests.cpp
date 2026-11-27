@@ -22,7 +22,7 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
@@ -45,15 +45,15 @@
 
 namespace haylen::graphics2d {
 
-TEST(RendererTest, BatchesSpritesByTextureAndLayer) {
+TEST(Renderer2DTest, BatchesSpritesByTextureAndLayer) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::Texture first = device.createTexture(graphics::Image(16, 16, math::Color::white()));
     const graphics::Texture second = device.createTexture(graphics::Image(16, 16, math::Color::white()));
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen();
 
         for (int index = 0; index < 10; ++index) {
@@ -71,15 +71,15 @@ TEST(RendererTest, BatchesSpritesByTextureAndLayer) {
     EXPECT_EQ(stats.canvases, 1U);
 }
 
-TEST(RendererTest, SortsByDepthInsideLayers) {
+TEST(Renderer2DTest, SortsByDepthInsideLayers) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     const graphics::Texture other = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Camera camera;
-        engine.getRenderer2D().beginWorld(camera, {.sort = Renderer::SortMode::Depth});
+        engine.getRenderer2D().beginWorld(camera, {.sort = Renderer2D::SortMode::Depth});
         engine.getRenderer2D().draw({.texture = texture, .order = {.depth = 30.0F}});
         engine.getRenderer2D().draw({.texture = other, .order = {.depth = 20.0F}});
         engine.getRenderer2D().draw({.texture = texture, .order = {.depth = 10.0F}});
@@ -91,7 +91,7 @@ TEST(RendererTest, SortsByDepthInsideLayers) {
     EXPECT_EQ(stats.textureSwitches, 4U);
 }
 
-TEST(RendererTest, DrawsPrimitivesMeshesTextAndNineSlices) {
+TEST(Renderer2DTest, DrawsPrimitivesMeshesTextAndNineSlices) {
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
     const graphics::Texture texture = engine.getGraphics().createTexture(graphics::Image(12, 12, math::Color::white()));
@@ -101,8 +101,8 @@ TEST(RendererTest, DrawsPrimitivesMeshesTextAndNineSlices) {
     const std::vector<math::Vec2> polygon{{0.0F, 0.0F}, {10.0F, 0.0F}, {5.0F, 3.0F}, {10.0F, 10.0F}, {0.0F, 10.0F}};
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
-        Renderer& renderer = current.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
+        Renderer2D& renderer = current.getRenderer2D();
         renderer.beginScreen();
         renderer.drawRect({0.0F, 0.0F, 10.0F, 10.0F}, math::Color::white());
         renderer.drawRectOutline({0.0F, 0.0F, 10.0F, 10.0F}, 1.0F, math::Color::white());
@@ -134,13 +134,13 @@ TEST(RendererTest, DrawsPrimitivesMeshesTextAndNineSlices) {
 }
 
 // A lit pass blends its color, emission, surface and info alike in every blend mode, which OpenGL and WebGL2 need, so adding, multiplying and screen draws keep the lights of what lies below them through the shader instead of through masks.
-TEST(RendererTest, BlendsEveryColorOfALitPassAlike) {
+TEST(Renderer2DTest, BlendsEveryColorOfALitPassAlike) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(8, 8, math::Color::white()));
     using Mode = graphics::BlendMode::Type;
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
         int layer = 0;
         for (const Mode mode : {Mode::Alpha, Mode::Additive, Mode::Multiply, Mode::Screen, Mode::Premultiplied, Mode::Opaque}) {
@@ -155,7 +155,7 @@ TEST(RendererTest, BlendsEveryColorOfALitPassAlike) {
 }
 
 // A lit canvas whose draws all take the lights as its background does draws its scene into one image and skips the lights that miss the background, while a draw with emission, a normal map, unshaded colors or a light mask that a light reaches unlike the background fills the four images of a lit pass.
-TEST(RendererTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
+TEST(Renderer2DTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::Texture texture = device.createTexture(graphics::Image(8, 8, math::Color::white()));
@@ -164,7 +164,7 @@ TEST(RendererTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
     // clang-format off
     const auto render = [&](const DrawOrder& order, const lighting2d::Light& light) {
         (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            Renderer& renderer = engine.getRenderer2D();
+            Renderer2D& renderer = engine.getRenderer2D();
             renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
             renderer.draw({.texture = texture, .order = order});
             renderer.drawLight(light);
@@ -192,7 +192,7 @@ TEST(RendererTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
     }
 }
 
-TEST(RendererTest, RendersLitWorldsTargetsAndStaticBatches) {
+TEST(Renderer2DTest, RendersLitWorldsTargetsAndStaticBatches) {
     test::EngineFixture fixture;
     fixture.host().resize({960.0F, 540.0F});
     core::Engine& engine = fixture.engine();
@@ -209,8 +209,8 @@ TEST(RendererTest, RendersLitWorldsTargetsAndStaticBatches) {
     EXPECT_EQ(batch.getTexture(), texture);
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
-        Renderer& renderer = current.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
+        Renderer2D& renderer = current.getRenderer2D();
         Camera camera;
         renderer.beginTarget(target, camera, {.clear = math::Color::transparent()});
         renderer.drawBatch(texture, sprites);
@@ -236,9 +236,9 @@ TEST(RendererTest, RendersLitWorldsTargetsAndStaticBatches) {
     EXPECT_FALSE(StaticSpriteBatch{}.getTexture().isValid());
 }
 
-TEST(RendererTest, RejectsInvalidUse) {
+TEST(Renderer2DTest, RejectsInvalidUse) {
     test::EngineFixture fixture;
-    Renderer& renderer = fixture.engine().getRenderer2D();
+    Renderer2D& renderer = fixture.engine().getRenderer2D();
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(2, 2, math::Color::white()));
 
     EXPECT_THROW(renderer.draw({.texture = texture}), std::logic_error);
@@ -271,13 +271,13 @@ TEST(RendererTest, RejectsInvalidUse) {
 }
 
 // Draws that shade and clip alike merge, even when the app made other draws between them.
-TEST(RendererTest, MergesDrawsThatShadeAndClipAlike) {
+TEST(Renderer2DTest, MergesDrawsThatShadeAndClipAlike) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color::white()});
 
         for (int index = 0; index < 8; ++index) {
@@ -300,13 +300,13 @@ TEST(RendererTest, MergesDrawsThatShadeAndClipAlike) {
 }
 
 // A clip outside the canvas or without area covers no pixel, so its draws reach no device, which would see a scissor without pixels.
-TEST(RendererTest, SkipsTheDrawsOfClipsThatCoverNoPixel) {
+TEST(Renderer2DTest, SkipsTheDrawsOfClipsThatCoverNoPixel) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen();
         renderer.pushClip({-1000.0F, -1000.0F, 10.0F, 10.0F});
         renderer.draw({.texture = texture});
@@ -323,7 +323,7 @@ TEST(RendererTest, SkipsTheDrawsOfClipsThatCoverNoPixel) {
 }
 
 // A canvas draws into the first color of a render target of any layout, into its samples that resolve into its texture, through pipelines of that format and sample count, and captures, lit canvases and glass reach it the same way, while its other colors and its depth stay out of the pass.
-TEST(RendererTest, DrawsCanvasesIntoTheFirstColorOfAnyRenderTarget) {
+TEST(Renderer2DTest, DrawsCanvasesIntoTheFirstColorOfAnyRenderTarget) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::Texture texture = device.createTexture(graphics::Image(8, 8, math::Color::white()));
@@ -332,7 +332,7 @@ TEST(RendererTest, DrawsCanvasesIntoTheFirstColorOfAnyRenderTarget) {
     const gpu::NullDevice& gpu = fixture.host().getGpu();
     // clang-format off
     (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginTarget(target, Camera{}, {.clear = math::Color::black()});
         renderer.draw({.texture = texture});
         renderer.drawGlass({.bounds = {4.0F, 4.0F, 24.0F, 24.0F}}, {.blur = 4.0F});
@@ -355,12 +355,12 @@ TEST(RendererTest, DrawsCanvasesIntoTheFirstColorOfAnyRenderTarget) {
 }
 
 // A glass reads what its canvas drew before it, which the samples of a memoryless render target lose at the end of each pass, a draw takes the depth texture of a render target only through a material, and a canvas draws only into a first color that the device blends into.
-TEST(RendererTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
+TEST(Renderer2DTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
     capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).blend = false;
     test::EngineFixture fixture({}, nullptr, {.gpuDevice = [capabilities] { return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities, gpu::Device::Api::Metal); }});
     graphics::Device& device = fixture.engine().getGraphics();
-    Renderer& renderer = fixture.engine().getRenderer2D();
+    Renderer2D& renderer = fixture.engine().getRenderer2D();
     const graphics::RenderTarget memoryless = device.createRenderTarget(16, 16, {}, {.samples = 4, .memoryless = true});
     const graphics::RenderTarget depth = device.createRenderTarget(16, 16, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .depthTexture = true});
     const graphics::RenderTarget unblended = device.createRenderTarget(16, 16, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
@@ -383,9 +383,9 @@ TEST(RendererTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
 }
 
 // A canvas that draws straight into an image cannot sample it, and a lit canvas can, since it draws into images of its own first.
-TEST(RendererTest, RejectsDrawsThatSampleTheirOwnTarget) {
+TEST(Renderer2DTest, RejectsDrawsThatSampleTheirOwnTarget) {
     test::EngineFixture fixture;
-    Renderer& renderer = fixture.engine().getRenderer2D();
+    Renderer2D& renderer = fixture.engine().getRenderer2D();
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
     const graphics::Texture& image = target.getTexture();
     const graphics::Texture white = fixture.engine().getGraphics().getWhiteTexture();
@@ -407,7 +407,7 @@ TEST(RendererTest, RejectsDrawsThatSampleTheirOwnTarget) {
 }
 
 // A material compiled with another version of the shader library fails when a pass first draws with it, and the pass ends with the frame, so the next frames draw normally.
-TEST(RendererTest, EndsTheFrameWhenAMaterialFailsInsideAPass) {
+TEST(Renderer2DTest, EndsTheFrameWhenAMaterialFailsInsideAPass) {
     test::EngineFixture fixture;
     // clang-format off
     const core::Json program = core::Json::parse(R"({"attributes": [], "textures": [], "samplers": [], "pairs": [], "outputs": 1, "targets": {},
@@ -435,16 +435,16 @@ TEST(RendererTest, EndsTheFrameWhenAMaterialFailsInsideAPass) {
     EXPECT_GT(fixture.engine().getRenderer2D().getStats().passes, 0U);
 }
 
-TEST(RendererTest, SortsByTheYDrawsStandOn) {
+TEST(Renderer2DTest, SortsByTheYDrawsStandOn) {
     test::EngineFixture fixture;
     const graphics::Texture first = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     const graphics::Texture second = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     const std::vector<SpriteInstance> column{{.position = {0.0F, 15.0F}}, {.position = {0.0F, 80.0F}}};
 
     // clang-format off
-    const auto sorted = [&](Renderer::SortMode mode) {
+    const auto sorted = [&](Renderer2D::SortMode mode) {
         return test::FrameRenderer::renderOnce(fixture, [&, mode](core::Engine& engine) {
-            Renderer& renderer = engine.getRenderer2D();
+            Renderer2D& renderer = engine.getRenderer2D();
             renderer.beginWorld(Camera{}, {.sort = mode});
             renderer.draw({.texture = first, .position = {0.0F, 10.0F}});
             renderer.draw({.texture = second, .position = {0.0F, 50.0F}});
@@ -456,13 +456,13 @@ TEST(RendererTest, SortsByTheYDrawsStandOn) {
     // clang-format on
 
     // Sorted by y, the first texture stands at 10, 15 and 20, the second one at 50 and 60, and the last sprite of the batch at 80.
-    EXPECT_EQ(sorted(Renderer::SortMode::Y), 3U);
-    EXPECT_EQ(sorted(Renderer::SortMode::Layer), 5U);
+    EXPECT_EQ(sorted(Renderer2D::SortMode::Y), 3U);
+    EXPECT_EQ(sorted(Renderer2D::SortMode::Layer), 5U);
 
     // clang-format off
-    const Renderer::Stats shapes = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
-        renderer.beginWorld(Camera{}, {.sort = Renderer::SortMode::Y});
+    const Renderer2D::Stats shapes = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
+        renderer.beginWorld(Camera{}, {.sort = Renderer2D::SortMode::Y});
         renderer.drawRect({0.0F, 0.0F, 10.0F, 50.0F}, math::Color::white());
         renderer.draw({.texture = second, .position = {0.0F, 20.0F}});
         renderer.drawRectOutline({0.0F, 0.0F, 10.0F, 60.0F}, 1.0F, math::Color::white());
@@ -474,7 +474,7 @@ TEST(RendererTest, SortsByTheYDrawsStandOn) {
     EXPECT_EQ(shapes.drawCalls, 3U);
 }
 
-TEST(RendererTest, OrdersDrawsThatSortTheSameByTheirSortIds) {
+TEST(Renderer2DTest, OrdersDrawsThatSortTheSameByTheirSortIds) {
     test::EngineFixture fixture;
     const graphics::Texture first = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     const graphics::Texture second = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
@@ -483,8 +483,8 @@ TEST(RendererTest, OrdersDrawsThatSortTheSameByTheirSortIds) {
     // clang-format off
     const auto drawCalls = [&](bool reversed, bool ids) {
         return test::FrameRenderer::renderOnce(fixture, [&, reversed, ids](core::Engine& engine) {
-            Renderer& renderer = engine.getRenderer2D();
-            renderer.beginWorld(Camera{}, {.sort = Renderer::SortMode::Y});
+            Renderer2D& renderer = engine.getRenderer2D();
+            renderer.beginWorld(Camera{}, {.sort = Renderer2D::SortMode::Y});
 
             for (int step = 0; step < 4; ++step) {
                 const int index = reversed ? 3 - step : step;
@@ -501,14 +501,14 @@ TEST(RendererTest, OrdersDrawsThatSortTheSameByTheirSortIds) {
     EXPECT_EQ(drawCalls(false, false), 4U);
 }
 
-TEST(RendererTest, OffsetsLayersInScopesAndMasksVisibility) {
+TEST(Renderer2DTest, OffsetsLayersInScopesAndMasksVisibility) {
     test::EngineFixture fixture;
     const graphics::Texture first = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     const graphics::Texture second = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen({.visibilityMask = 0b011U});
         renderer.draw({.texture = first});
         renderer.pushLayerOffset(5);
@@ -528,7 +528,7 @@ TEST(RendererTest, OffsetsLayersInScopesAndMasksVisibility) {
     EXPECT_EQ(stats.sprites, 4U);
     EXPECT_EQ(stats.drawCalls, 2U);
 
-    Renderer& renderer = fixture.engine().getRenderer2D();
+    Renderer2D& renderer = fixture.engine().getRenderer2D();
     EXPECT_THROW(renderer.pushLayerOffset(1), std::logic_error);
     renderer.beginScreen();
     EXPECT_THROW(renderer.popLayerOffset(), std::logic_error);
@@ -538,7 +538,7 @@ TEST(RendererTest, OffsetsLayersInScopesAndMasksVisibility) {
     fixture.frames(1);
 }
 
-TEST(RendererTest, CapturesCanvasesIntoTargets) {
+TEST(Renderer2DTest, CapturesCanvasesIntoTargets) {
     test::EngineFixture fixture;
     fixture.host().resize({640.0F, 360.0F});
     core::Engine& engine = fixture.engine();
@@ -548,8 +548,8 @@ TEST(RendererTest, CapturesCanvasesIntoTargets) {
     const graphics::RenderTarget nested = engine.getGraphics().createRenderTarget(64, 64);
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
-        Renderer& renderer = current.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& current) {
+        Renderer2D& renderer = current.getRenderer2D();
         renderer.beginCapture(first, math::Color::black());
         EXPECT_TRUE(renderer.isCapturing());
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color::black()});
@@ -583,7 +583,7 @@ TEST(RendererTest, CapturesCanvasesIntoTargets) {
     EXPECT_EQ(stats.passes, 7U);
     EXPECT_EQ(stats.drawCalls, 9U);
 
-    Renderer& renderer = engine.getRenderer2D();
+    Renderer2D& renderer = engine.getRenderer2D();
     engine.getScenes().clear();
     EXPECT_THROW(renderer.beginCapture({}), std::invalid_argument);
     EXPECT_THROW(renderer.endCapture(), std::logic_error);
@@ -599,7 +599,7 @@ TEST(RendererTest, CapturesCanvasesIntoTargets) {
     EXPECT_EQ(engine.getError(), nullptr);
 }
 
-TEST(RendererTest, DrawsCameraViewports) {
+TEST(Renderer2DTest, DrawsCameraViewports) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 64);
@@ -612,8 +612,8 @@ TEST(RendererTest, DrawsCameraViewports) {
     minimap.viewport = math::Rect{16.0F, 16.0F, 32.0F, 32.0F};
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(left, {.ambientLight = math::Color::black()});
         EXPECT_EQ(renderer.getCanvasBounds(), (math::Rect{-480.0F, -540.0F, 960.0F, 1080.0F}));
         renderer.draw({.texture = texture});
@@ -650,7 +650,7 @@ TEST(SpriteBatchTest, AddsUpdatesRemovesDrawsAndBakes) {
     EXPECT_EQ(batch.getTexture(), texture);
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         engine.getRenderer2D().beginScreen();
         batch.draw(engine.getRenderer2D());
     });
@@ -668,7 +668,7 @@ TEST(SpriteBatchTest, AddsUpdatesRemovesDrawsAndBakes) {
 }
 
 // The shadow atlas of the lights reaches the GPU in the one image upload of the frame, together with the dynamic textures that changed, since a device stages every image of a frame before it copies any of them.
-TEST(RendererTest, SendsTheShadowAtlasWithTheTexturesThatChanged) {
+TEST(Renderer2DTest, SendsTheShadowAtlasWithTheTexturesThatChanged) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::Texture glyphs = device.createDynamicTexture(2, 2, math::Color::white());
@@ -678,7 +678,7 @@ TEST(RendererTest, SendsTheShadowAtlasWithTheTexturesThatChanged) {
     // clang-format off
     (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         device.updateTexture(glyphs, std::vector<std::uint8_t>(16, 7));
-        Renderer& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.1F, 0.1F, 0.1F, 1.0F}});
         renderer.draw({.texture = glyphs});
         renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 80.0F, .shadows = true});
@@ -689,7 +689,7 @@ TEST(RendererTest, SendsTheShadowAtlasWithTheTexturesThatChanged) {
     EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 2);
 }
 
-TEST(RendererTest, LightsShadowsAndShadesLitCanvases) {
+TEST(Renderer2DTest, LightsShadowsAndShadesLitCanvases) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::Texture texture = device.createTexture(graphics::Image(8, 8, math::Color::white()));
@@ -700,9 +700,9 @@ TEST(RendererTest, LightsShadowsAndShadesLitCanvases) {
     const lighting2d::Occluder wall{.points = {{10.0F, -20.0F}, {10.0F, 20.0F}, {20.0F, 20.0F}}, .cull = lighting2d::Occluder::Cull::CounterClockwise};
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
-        renderer.beginWorld(Camera{}, {.sort = Renderer::SortMode::Y, .ambientLight = math::Color{0.1F, 0.1F, 0.1F, 1.0F}});
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
+        renderer.beginWorld(Camera{}, {.sort = Renderer2D::SortMode::Y, .ambientLight = math::Color{0.1F, 0.1F, 0.1F, 1.0F}});
         renderer.draw({.texture = texture, .order = {.normalMap = normals, .specular = 0.5F, .shininess = 64.0F}});
         renderer.draw({.texture = texture, .order = {.layer = 300, .emission = 2.0F, .lightMask = 2}});
         renderer.draw({.texture = texture, .order = {.blend = graphics::BlendMode::Type::Additive, .unshaded = true}});
@@ -737,14 +737,14 @@ TEST(RendererTest, LightsShadowsAndShadesLitCanvases) {
 }
 
 // Neighbouring lights of one blend mode and shape draw as the instances of one call, so a canvas of hundreds of lights costs a few calls, and lights of other kinds keep their order.
-TEST(RendererTest, DrawsNeighbouringLightsAlikeInOneCall) {
+TEST(Renderer2DTest, DrawsNeighbouringLightsAlikeInOneCall) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(8, 8, math::Color::white()));
     using Light = lighting2d::Light;
     // clang-format off
     const auto drawCalls = [&](const std::vector<Light>& lights) {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            Renderer& renderer = engine.getRenderer2D();
+            Renderer2D& renderer = engine.getRenderer2D();
             renderer.beginWorld(Camera{}, {.ambientLight = math::Color::black()});
             renderer.draw({.texture = texture});
 
@@ -768,9 +768,9 @@ TEST(RendererTest, DrawsNeighbouringLightsAlikeInOneCall) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-TEST(RendererTest, RejectsLightingMisuse) {
+TEST(Renderer2DTest, RejectsLightingMisuse) {
     test::EngineFixture fixture;
-    Renderer& renderer = fixture.engine().getRenderer2D();
+    Renderer2D& renderer = fixture.engine().getRenderer2D();
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(2, 2, math::Color::white()));
     const lighting2d::Occluder wall{.points = {{0.0F, 0.0F}, {5.0F, 0.0F}}, .closed = false};
 
@@ -786,7 +786,7 @@ TEST(RendererTest, RejectsLightingMisuse) {
     fixture.frames(1);
 }
 
-TEST(RendererTest, DrawsMetaballsFromManyPoints) {
+TEST(Renderer2DTest, DrawsMetaballsFromManyPoints) {
     test::EngineFixture fixture;
     std::vector<math::Vec2> points;
     for (int index = 0; index < 2000; ++index) {
@@ -794,8 +794,8 @@ TEST(RendererTest, DrawsMetaballsFromManyPoints) {
     }
 
     // clang-format off
-    const Renderer::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginWorld(Camera{});
         renderer.drawMetaballs(points, 6.0F, {.color = math::Color{0.2F, 0.5F, 1.0F, 1.0F}, .outlineColor = math::Color::white(), .outlineWidth = 0.1F});
         renderer.drawMetaballs(std::span<const math::Vec2>{}, 6.0F);
@@ -812,7 +812,7 @@ TEST(RendererTest, DrawsMetaballsFromManyPoints) {
     EXPECT_EQ(stats.passes, 2U + 2U + 1U);
     EXPECT_EQ(stats.drawCalls, 2U + 2U + 1U);
 
-    Renderer& renderer = fixture.engine().getRenderer2D();
+    Renderer2D& renderer = fixture.engine().getRenderer2D();
     renderer.beginScreen();
     EXPECT_THROW(renderer.drawMetaballs(points, 0.0F), std::invalid_argument);
     EXPECT_THROW(renderer.drawMetaballs(points, 4.0F, {.threshold = 1.0F}), std::invalid_argument);
@@ -836,7 +836,7 @@ TEST(RendererTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
     std::size_t quads = 20;
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&vertices, &indices, &quads](core::Engine& engine) {
-        Renderer& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getRenderer2D();
         renderer.beginScreen();
         renderer.drawMesh({}, std::span(vertices).first(quads * 4), std::span(indices).first(quads * 6), {}, false);
     }));
@@ -861,9 +861,9 @@ TEST(RendererTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
 }
 
 // An overlay whose function holds more than a function keeps in place runs in every canvas without copying the function, so it allocates nothing once the frames repeat.
-TEST(RendererTest, RunsCanvasOverlaysWithoutAllocating) {
+TEST(Renderer2DTest, RunsCanvasOverlaysWithoutAllocating) {
     test::EngineFixture fixture;
-    Renderer& renderer = fixture.engine().getRenderer2D();
+    Renderer2D& renderer = fixture.engine().getRenderer2D();
     // clang-format off
     const auto measure = [&fixture] {
         fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([](core::Engine& engine) {
@@ -879,7 +879,7 @@ TEST(RendererTest, RunsCanvasOverlaysWithoutAllocating) {
 
     const std::array<float, 16> corners{};
     // clang-format off
-    const std::uint64_t overlay = renderer.addCanvasOverlay([corners](Renderer& drawing) {
+    const std::uint64_t overlay = renderer.addCanvasOverlay([corners](Renderer2D& drawing) {
         drawing.drawRect({corners[0], corners[1], 4.0F, 4.0F}, math::Color::white());
     });
     // clang-format on
@@ -888,7 +888,7 @@ TEST(RendererTest, RunsCanvasOverlaysWithoutAllocating) {
 }
 
 // Once its storage has grown, a frame that draws every kind of draw allocates no more than an empty frame, so the renderer, the text painter and the submission reuse what they hold.
-TEST(RendererTest, DrawsEveryKindOfDrawWithoutAllocating) {
+TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
     graphics::Device& device = engine.getGraphics();
@@ -930,7 +930,7 @@ TEST(RendererTest, DrawsEveryKindOfDrawWithoutAllocating) {
     };
     const std::size_t empty = measure([](core::Engine&) {});
     const std::size_t drawn = measure([&](core::Engine& current) {
-        Renderer& renderer = current.getRenderer2D();
+        Renderer2D& renderer = current.getRenderer2D();
         renderer.beginCapture(capture);
         renderer.beginScreen();
         renderer.drawRect({0.0F, 0.0F, 10.0F, 10.0F}, math::Color::white());
@@ -940,7 +940,7 @@ TEST(RendererTest, DrawsEveryKindOfDrawWithoutAllocating) {
         batch.draw(renderer);
         renderer.drawStatic(baked, {}, {4.0F, 0.0F});
 
-        renderer.beginWorld(camera, {.sort = Renderer::SortMode::Y, .ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}, .postProcess = PostProcess{.blur = 2.0F, .bloomStrength = 0.5F}});
+        renderer.beginWorld(camera, {.sort = Renderer2D::SortMode::Y, .ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}, .postProcess = PostProcess{.blur = 2.0F, .bloomStrength = 0.5F}});
         renderer.pushFade({-50.0F, -50.0F, 100.0F, 100.0F}, {.length = 20.0F, .left = 1.0F, .bottom = 0.5F});
         renderer.draw({.texture = texture, .order = {.distortion = 0.5F}});
         renderer.draw({.texture = capture.getTexture(), .partColors = {.red = math::Color::black()}, .order = {.partMask = texture}});
@@ -979,7 +979,7 @@ TEST(RendererTest, DrawsEveryKindOfDrawWithoutAllocating) {
 }
 
 // A clip covers the pixels whose centers lie inside it, whatever the fractions of its edges, so content never shows one pixel past a scroll area nor loses one inside it.
-TEST(RendererTest, ClipsToThePixelsWhoseCentersLieInside) {
+TEST(Renderer2DTest, ClipsToThePixelsWhoseCentersLieInside) {
     const Canvas canvas{.viewSize = {100.0F, 100.0F}};
     const math::Rect pass{0.0F, 0.0F, 100.0F, 100.0F};
     EXPECT_EQ(FrameSubmitter::getScissor(canvas, {10.6F, 10.6F, 19.8F, 19.8F}, pass), (math::Rect{11.0F, 11.0F, 19.0F, 19.0F}));
@@ -992,7 +992,7 @@ TEST(RendererTest, ClipsToThePixelsWhoseCentersLieInside) {
 }
 
 // Every program of the renderer keeps a pipeline of its own for each blend, so the programs past the sixteenth never take the pipeline of an earlier program with another blend.
-TEST(RendererTest, KeepsAPipelineForEveryProgramAndBlend) {
+TEST(Renderer2DTest, KeepsAPipelineForEveryProgramAndBlend) {
     test::EngineFixture fixture;
     RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs());
     state.loadPrograms();
@@ -1006,7 +1006,7 @@ TEST(RendererTest, KeepsAPipelineForEveryProgramAndBlend) {
 }
 
 // A fade starts each edge at its strength below full coverage and reaches full coverage at its length inside the rectangle, and a draw takes only the edges that reach into its clip, so a draw away from every edge fades nothing.
-TEST(RendererTest, FadesDrawsAlongTheEdgesThatReachIntoTheirClip) {
+TEST(Renderer2DTest, FadesDrawsAlongTheEdgesThatReachIntoTheirClip) {
     test::EngineFixture fixture;
     RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs());
     state.pushFade({0.0F, 0.0F, 100.0F, 200.0F}, {.length = 20.0F, .top = 1.0F, .bottom = 0.5F});
@@ -1035,10 +1035,10 @@ TEST(RendererTest, FadesDrawsAlongTheEdgesThatReachIntoTheirClip) {
 }
 
 // Nested fades multiply, so a draw inside a horizontal list on a vertical page takes the edges of both, and goes back to the edges of the page once the list ends. A draw takes at most the edges the GPU holds.
-TEST(RendererTest, CombinesTheEdgesOfNestedFades) {
+TEST(Renderer2DTest, CombinesTheEdgesOfNestedFades) {
     test::EngineFixture fixture;
     RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs());
-    const Renderer::Fade page{.length = 20.0F, .top = 1.0F, .bottom = 1.0F};
+    const Renderer2D::Fade page{.length = 20.0F, .top = 1.0F, .bottom = 1.0F};
     state.pushFade({0.0F, 0.0F, 100.0F, 400.0F}, page);
     const std::uint32_t outer = state.getFade(0);
     state.pushFade({0.0F, 10.0F, 100.0F, 50.0F}, {.length = 8.0F, .left = 1.0F, .right = 0.25F});
@@ -1054,17 +1054,17 @@ TEST(RendererTest, CombinesTheEdgesOfNestedFades) {
     ASSERT_NE(after, 0U);
     EXPECT_TRUE(std::ranges::equal(std::span(state.fadeEdges).subspan(state.fades[after - 1U].first, state.fades[after - 1U].second), std::span(state.fadeEdges).subspan(state.fades[outer - 1U].first, state.fades[outer - 1U].second)));
 
-    for (std::size_t level = 1; level < Renderer::kMaxFadeEdges / 2; ++level) {
+    for (std::size_t level = 1; level < Renderer2D::kMaxFadeEdges / 2; ++level) {
         state.pushFade({0.0F, 0.0F, 100.0F, 400.0F}, page);
     }
 
-    EXPECT_EQ(state.fades[state.getFade(0) - 1U].second, Renderer::kMaxFadeEdges);
+    EXPECT_EQ(state.fades[state.getFade(0) - 1U].second, Renderer2D::kMaxFadeEdges);
     state.pushFade({0.0F, 0.0F, 100.0F, 400.0F}, {.length = 20.0F, .left = 1.0F});
     EXPECT_THROW((void)state.getFade(0), std::length_error);
 }
 
 // Canvases that split a destination of an odd size, such as two halves of a split screen, cover whole pixels and share their edge, with no column left to the clear color.
-TEST(RendererTest, SplitsADestinationIntoWholePixels) {
+TEST(Renderer2DTest, SplitsADestinationIntoWholePixels) {
     test::EngineFixture fixture;
     RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs());
     state.pixelRect = {0.0F, 0.0F, 1365.0F, 767.0F};

@@ -8,7 +8,7 @@
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -340,7 +340,7 @@ TEST(ParallaxTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
     layer.source = math::Rect{0.0F, 0.0F, 50.0F, 50.0F};
     EXPECT_EQ(sprites(), 132U);
 
-    Renderer& renderer = fixture.engine().getRenderer2D();
+    Renderer2D& renderer = fixture.engine().getRenderer2D();
     layer.repeatSize = {};
     layer.size = {0.0F, 10.0F};
     fixture.engine().getScenes().clear();

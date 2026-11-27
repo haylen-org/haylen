@@ -43,13 +43,13 @@ void Stats::measureFrames(core::Engine& engine) {
     frame.onePercentLow = std::accumulate(frameTimes.begin(), frameTimes.begin() + static_cast<std::ptrdiff_t>(slowest), 0.0) / static_cast<double>(slowest);
 }
 
-Stats Stats::capture(core::Engine& engine, const graphics2d::Renderer::Stats& lastFrame) {
+Stats Stats::capture(core::Engine& engine, const graphics2d::Renderer2D::Stats& lastFrame) {
     Stats stats;
     stats.update(engine, lastFrame);
     return stats;
 }
 
-void Stats::update(core::Engine& engine, const graphics2d::Renderer::Stats& lastFrame) {
+void Stats::update(core::Engine& engine, const graphics2d::Renderer2D::Stats& lastFrame) {
     measureFrames(engine);
     const core::Engine::EventLoopPoll& polled = engine.getEventLoopPoll();
     eventLoop = {.budget = std::chrono::duration<double, std::milli>(polled.budget).count(), .ran = polled.ran, .pending = polled.pending, .idle = polled.idleMilliseconds};

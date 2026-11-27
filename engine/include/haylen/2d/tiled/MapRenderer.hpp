@@ -33,7 +33,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::physics2d {
@@ -96,8 +96,8 @@ class MapRenderer final {
     void update(float deltaSeconds) noexcept;
 
     // Draws every visible layer in map order with the same draw order, so later layers cover earlier ones, unless `ysort` sets the depth of each row and object to the y it stands on. Each layer blends with its own Tiled blend mode.
-    void draw(graphics2d::Renderer& renderer, const View& view, const DrawOptions& options = kDefaultOptions);
-    void drawLayer(graphics2d::Renderer& renderer, std::string_view layer, const View& view, const DrawOptions& options = kDefaultOptions);
+    void draw(graphics2d::Renderer2D& renderer, const View& view, const DrawOptions& options = kDefaultOptions);
+    void drawLayer(graphics2d::Renderer2D& renderer, std::string_view layer, const View& view, const DrawOptions& options = kDefaultOptions);
 
     // Visits the objects of the named object layer, or of every object layer when the name is empty, in map order. The position is the object origin in world coordinates, including the offsets of its layer and groups.
     void forEachObject(std::string_view layer, const ObjectVisitor& visit) const;
@@ -192,13 +192,13 @@ class MapRenderer final {
     // Visits the cells of a tile layer in the order the map renders them, calling `visit` with each cell and gid.
     template <typename Visit> void forEachCell(const Layer& layer, Visit&& visit) const;
 
-    void drawTree(graphics2d::Renderer& renderer, const Layer& layer, const Inherited& parent, const View& view, const DrawOptions& options);
-    void drawTiles(graphics2d::Renderer& renderer, const Layer& layer, const Inherited& state, const View& view, const DrawOptions& options);
-    void drawObjects(graphics2d::Renderer& renderer, const Layer& layer, const Inherited& state, const View& view, const DrawOptions& options);
-    void drawImage(graphics2d::Renderer& renderer, const Layer& layer, const Inherited& state, const View& view, const graphics2d::DrawOrder& order);
+    void drawTree(graphics2d::Renderer2D& renderer, const Layer& layer, const Inherited& parent, const View& view, const DrawOptions& options);
+    void drawTiles(graphics2d::Renderer2D& renderer, const Layer& layer, const Inherited& state, const View& view, const DrawOptions& options);
+    void drawObjects(graphics2d::Renderer2D& renderer, const Layer& layer, const Inherited& state, const View& view, const DrawOptions& options);
+    void drawImage(graphics2d::Renderer2D& renderer, const Layer& layer, const Inherited& state, const View& view, const graphics2d::DrawOrder& order);
 
     // Bakes a tile layer into regions of 32 by 32 cells, or into rows of cells that stand on the same y for `ysort`. A layer that baked before bakes only its stale regions again.
-    void bake(graphics2d::Renderer& renderer, const Layer& layer, const Inherited& state, LayerCache& cache, bool rows) const;
+    void bake(graphics2d::Renderer2D& renderer, const Layer& layer, const Inherited& state, LayerCache& cache, bool rows) const;
 
     // Lists the indices of the objects an object layer draws, visible tile and text objects, in the order they draw.
     [[nodiscard]] std::vector<std::size_t> drawnObjects(const Layer& layer) const;

@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/Key.hpp"
@@ -54,11 +54,11 @@ TEST_F(FocusRingTest, FramesTheFocusWithTheImageOfTheTheme) {
     key(input::Key::Right);
     std::vector<math::Rect> frame;
     bool framing = false;
-    graphics2d::Renderer& renderer = getEngine().getRenderer2D();
+    graphics2d::Renderer2D& renderer = getEngine().getRenderer2D();
     // clang-format off
-    const std::uint64_t overlay = renderer.addCanvasOverlay([&](graphics2d::Renderer& drawing) {
+    const std::uint64_t overlay = renderer.addCanvasOverlay([&](graphics2d::Renderer2D& drawing) {
         frame.clear();
-        drawing.visitDrawn([&](const graphics2d::Renderer::Drawn& drawn) {
+        drawing.visitDrawn([&](const graphics2d::Renderer2D::Drawn& drawn) {
             if (drawn.text || !drawn.label.empty()) {
                 framing = drawn.label == "ui/frame.png";
             }

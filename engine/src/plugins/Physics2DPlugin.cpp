@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
@@ -12,7 +12,7 @@
 namespace haylen::plugins {
 
 void Physics2DPlugin::start(core::Engine& engine) {
-    drawer = engine.getPlugin<DebugPlugin>().addDrawer(std::string(kDrawing), [this](graphics2d::Renderer& renderer) { draw(renderer); });
+    drawer = engine.getPlugin<DebugPlugin>().addDrawer(std::string(kDrawing), [this](graphics2d::Renderer2D& renderer) { draw(renderer); });
 }
 
 void Physics2DPlugin::stop(core::Engine&) {
@@ -58,8 +58,8 @@ bool Physics2DPlugin::isAnimating() const {
     return false;
 }
 
-void Physics2DPlugin::draw(graphics2d::Renderer& renderer) {
-    if (renderer.getCanvasKind() == graphics2d::Renderer::CanvasKind::Screen) {
+void Physics2DPlugin::draw(graphics2d::Renderer2D& renderer) {
+    if (renderer.getCanvasKind() == graphics2d::Renderer2D::CanvasKind::Screen) {
         return;
     }
 

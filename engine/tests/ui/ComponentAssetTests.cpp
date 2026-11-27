@@ -14,7 +14,7 @@
 #include <imgui_internal.h>
 
 #include "core/EmbeddedFiles.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Geometry2D.hpp"
@@ -68,11 +68,11 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
     // Draws a frame and returns where each texture drawn through the 2D renderer landed, since every draw of a texture starts with a quad named after it and the quads after it belong to the same draw until a text starts another one.
     std::map<std::string, math::Rect, std::less<>> drawFrame() {
         std::map<std::string, math::Rect, std::less<>> drawn;
-        graphics2d::Renderer& renderer = getEngine().getRenderer2D();
+        graphics2d::Renderer2D& renderer = getEngine().getRenderer2D();
         // clang-format off
-        const std::uint64_t overlay = renderer.addCanvasOverlay([&drawn](graphics2d::Renderer& drawing) {
+        const std::uint64_t overlay = renderer.addCanvasOverlay([&drawn](graphics2d::Renderer2D& drawing) {
             std::string current;
-            drawing.visitDrawn([&](const graphics2d::Renderer::Drawn& quad) {
+            drawing.visitDrawn([&](const graphics2d::Renderer2D::Drawn& quad) {
                 if (quad.text) {
                     current.clear();
                     return;

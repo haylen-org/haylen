@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/TileLayer.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -72,7 +72,7 @@ TEST_F(TileLayerTest, KeepsSparseChunksAndBakesOnlyChangedOnes) {
     // clang-format on
 
     // The chunks bake on their first draw into one batch for each texture they use.
-    const haylen::graphics2d::Renderer::Stats stats = draw({});
+    const haylen::graphics2d::Renderer2D::Stats stats = draw({});
     EXPECT_EQ(stats.sprites, 7U);
     EXPECT_EQ(layer.getBatchCount(), 4U);
 
@@ -136,7 +136,7 @@ TEST_F(TileLayerTest, DrawsFramesAtTheirSizeOrTheSizeOfTheirSource) {
         engine.getRenderer2D().beginWorld(camera);
         layer.draw(engine.getRenderer2D());
         sizes.clear();
-        engine.getRenderer2D().visitDrawn([&sizes](const haylen::graphics2d::Renderer::Drawn& drawn) { sizes.push_back(drawn.corners[2] - drawn.corners[0]); });
+        engine.getRenderer2D().visitDrawn([&sizes](const haylen::graphics2d::Renderer2D::Drawn& drawn) { sizes.push_back(drawn.corners[2] - drawn.corners[0]); });
     });
     // clang-format on
     // The chunk bakes into one batch, which reaches from the 16 unit tile of the first cell to the end of the 40 by 24 unit frame of the second.

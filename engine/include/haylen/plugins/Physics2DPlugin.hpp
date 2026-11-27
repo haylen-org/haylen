@@ -8,7 +8,7 @@
 #include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::graphics2d {
-class Renderer;
+class Renderer2D;
 }
 
 namespace haylen::physics2d {
@@ -55,7 +55,7 @@ class Physics2DPlugin final : public Plugin {
 
   private:
     // Worlds draw in world and render target canvases, whose units are the units of the worlds.
-    void draw(graphics2d::Renderer& renderer);
+    void draw(graphics2d::Renderer2D& renderer);
 
     std::vector<std::shared_ptr<TrackedWorld>> worlds;
     core::Connection drawer;
