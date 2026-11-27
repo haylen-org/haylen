@@ -92,7 +92,7 @@ def pill(width: int, height: int, border: float) -> paintings.Image:
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit('Name the folder of the painting, such as "python3 pack-tank.py build/art/anim".')
-    painted = paintings.read(Path(sys.argv[1]) / "tank-parts.png")
+    painted = paintings.Image.read(Path(sys.argv[1]) / "tank-parts.png")
     boxes = identify(paintings.parts(paintings.key(painted)))
     hull = boxes["hull"]
     unit = HULL / (hull[2] - hull[0])
@@ -113,7 +113,7 @@ def main() -> None:
     atlas = paintings.Image.blank(x, max(image.height for image in images.values()) + 2 * GAP)
     for name, (left, top, _, _) in places.items():
         atlas.paste(images[name], left, top)
-    paintings.write(atlas, CONTENT / "parts.png")
+    paintings.Image.write(atlas, CONTENT / "parts.png")
 
     def sprite(name: str, **extra) -> dict:
         left, top, width, height = places[name]

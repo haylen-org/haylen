@@ -76,7 +76,7 @@ def main() -> None:
     if len(sys.argv) != 2:
         sys.exit('Name the folder of the paintings, such as "python3 pack-fighter.py build/art/anim".')
     folder = Path(sys.argv[1])
-    painted = paintings.read(folder / "fighter-sheet.png")
+    painted = paintings.Image.read(folder / "fighter-sheet.png")
     cells = [painted.crop(index % 2 * CELL[0], index // 2 * CELL[1], *CELL) for index in range(FRAMES)]
     standing = paintings.bounds(paintings.key(cells[0]))
     factor = HEIGHT / (standing[3] - standing[1] + 1)
@@ -121,7 +121,7 @@ def main() -> None:
             glove_height = pivot[1] - middle[1]
         frame_entries.append({"filename": f"punch {index}", "frame": {"x": index * width, "y": 0, "w": width, "h": height}, "duration": DURATIONS[index]})
     frame_entries[PUNCH]["data"] = "swing"
-    paintings.write(sheet, CONTENT / "fighter.png")
+    paintings.Image.write(sheet, CONTENT / "fighter.png")
 
     atlas = {
         "frames": frame_entries,
@@ -138,10 +138,10 @@ def main() -> None:
     }
     (CONTENT / "fighter.json").write_text(json.dumps(atlas, indent=4) + "\n")
 
-    dummy = paintings.read(folder / "dummy.png")
+    dummy = paintings.Image.read(folder / "dummy.png")
     standing = paintings.bounds(paintings.key(dummy))
     scale = glove_height / TARGET / (standing[3] - standing[1] + 1)
-    paintings.write(paintings.trimmed(paintings.cut(dummy, standing, scale)), CONTENT / "dummy.png")
+    paintings.Image.write(paintings.trimmed(paintings.cut(dummy, standing, scale)), CONTENT / "dummy.png")
 
 
 if __name__ == "__main__":

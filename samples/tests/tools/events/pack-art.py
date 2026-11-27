@@ -11,7 +11,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from paintings import bounds, cut, key, parts, read, write  # noqa: E402
+from paintings import bounds, cut, key, parts  # noqa: E402
 from png_image import Image  # noqa: E402
 
 CONTENT = Path(__file__).resolve().parents[2] / "content" / "events"

@@ -11,7 +11,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from paintings import cut, key, parts, read, trimmed, write  # noqa: E402
+from paintings import cut, key, parts, trimmed  # noqa: E402
+from png_image import Image  # noqa: E402
 
 CONTENT = Path(__file__).resolve().parents[2] / "content" / "input"
 # Each sheet with the pictures it holds in equal cells from the left, and the longer side each one is scaled to.
@@ -24,14 +25,14 @@ def main() -> None:
     folder = Path(sys.argv[1])
     CONTENT.mkdir(parents=True, exist_ok=True)
     for name, pictures in SHEETS:
-        sheet = read(folder / name)
+        sheet = Image.read(folder / name)
         width = sheet.width // len(pictures)
         for index, (picture, longest) in enumerate(pictures):
             cell = sheet.crop(index * width, 0, width, sheet.height)
             boxes = parts(key(cell))
             box = (min(box[0] for box in boxes), min(box[1] for box in boxes), max(box[2] for box in boxes), max(box[3] for box in boxes))
             factor = longest / max(box[2] - box[0], box[3] - box[1])
-            write(trimmed(cut(cell, box, factor), 4), CONTENT / f"{picture}.png")
+            Image.write(trimmed(cut(cell, box, factor), 4), CONTENT / f"{picture}.png")
             print(f"Wrote {picture}.png.")
 
 

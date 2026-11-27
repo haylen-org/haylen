@@ -22,7 +22,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from paintings import key, parts, read, scaled, write  # noqa: E402
+from paintings import key, parts, scaled  # noqa: E402
 from png_image import Image  # noqa: E402
 
 CONTENT = Path(__file__).resolve().parents[2] / "content" / "nine-slice"

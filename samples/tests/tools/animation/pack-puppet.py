@@ -70,7 +70,7 @@ def pack(images: dict) -> tuple[paintings.Image, dict]:
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit('Name the folder of the painting, such as "python3 pack-puppet.py build/art/anim".')
-    painted = paintings.read(Path(sys.argv[1]) / "puppet-parts.png")
+    painted = paintings.Image.read(Path(sys.argv[1]) / "puppet-parts.png")
     boxes = dict(zip(NAMES, paintings.parts(paintings.key(painted))))
 
     # The legs, the torso and the head set the height of the puppet, so one unit of the skeleton is this share of a pixel of the painting.
@@ -82,7 +82,7 @@ def main() -> None:
 
     images = {name: paintings.trimmed(paintings.cut(painted, box, unit * DENSITY * SIZES.get(name, 1.0), margin=8), margin=1) for name, box in boxes.items()}
     atlas, places = pack(images)
-    paintings.write(atlas, CONTENT / "puppet.png")
+    paintings.Image.write(atlas, CONTENT / "puppet.png")
     frames = {name: {"frame": {"x": x, "y": y, "w": w, "h": h}} for name, (x, y, w, h) in places.items()}
     (CONTENT / "puppet.json").write_text(json.dumps({"frames": frames, "meta": {"image": "puppet.png", "size": {"w": atlas.width, "h": atlas.height}}}, indent=4) + "\n")
     (CONTENT / "puppet.skeleton").write_text(json.dumps(skeleton(raw, images, unit, thigh, shin, upper, fore, leg), indent=4) + "\n")
