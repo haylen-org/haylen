@@ -456,7 +456,7 @@ jobs:
       # The NDK and the platform that the build guide of the engine lists for Android.
       - run: sdkmanager "ndk;30.0.16248370" "platforms;android-37.2"
       # The desktop SDK of this system holds the content tool of the release.
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev
       - uses: actions/cache@v6
         id: engine
         with:
@@ -556,7 +556,7 @@ jobs:
           ref: ${{ env.HAYLEN_REF }}
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev dpkg-dev
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev dpkg-dev
       # The AppImage generator of CPack needs a newer CMake than the one of the runner.
       - run: pip install cmake
       - uses: actions/cache@v6
@@ -598,7 +598,7 @@ jobs:
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
       # The desktop SDK of this system holds the content tool of the release.
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang lld llvm libx11-dev libxi-dev libxcursor-dev libxext-dev libxrandr-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdbus-1-dev libibus-1.0-dev libudev-dev
       - uses: actions/cache@v6
         id: engine
         with:

@@ -256,11 +256,12 @@ TEST_F(StreamedSoundTest, DecodesThroughAWindowOfTheFile) {
     const std::shared_ptr<test::CountingPackage> package = makePackage(makePositions(kLongFrames));
     const std::shared_ptr<io::PackageReader> reader = package->openAssetReader("music/long.wav");
 
-    // A standard library may give a large block room of its own, as MSVC does to align it, so the bound is the allocation of a buffer of one window.
+    // A standard library may give a large block room of its own, as MSVC does to align it, so the bound is the allocation of a buffer of one window, which the tracker keeps from the optimizer.
     // clang-format off
     const std::size_t windowAllocation = [] {
         const test::AllocationTracker probe;
         const std::vector<std::uint8_t> window(ReaderDecoder::kWindowSize);
+        test::AllocationTracker::keep(window.data());
         return probe.getLargest();
     }();
     // clang-format on

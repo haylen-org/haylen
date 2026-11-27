@@ -62,6 +62,7 @@ from haylen.platforms.verification_check import VerificationCheck
 from haylen.platforms.verification_report import VerificationReport
 from haylen.plugins.core_contributions import CoreContributions
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.linux_toolchain import LinuxToolchain
 from haylen.toolchains.path_tool import PathTool
 
 
@@ -170,6 +171,8 @@ class DesktopBackend(PlatformBackend):
         tools = [BuildTools.CMAKE.status()]
         if Host.system() != "windows":
             tools.append(BuildTools.NINJA.status())
+        if target.system == "linux":
+            tools.extend(LinuxToolchain.statuses())
         return EnvironmentReport(tuple(tools), tuple(problems))
 
     @staticmethod
@@ -216,8 +219,23 @@ class DesktopBackend(PlatformBackend):
         folders = prepared.folders
         configuration = prepared.product.configuration.value
         tree = CMakeTree(self.context, DesktopBackend.cmake_folder(folders))
+        # A Linux app compiles with Clang and links with lld, as its SDK does, and a tree of other compilers starts again from nothing.
+        compilers = LinuxToolchain.compilers()
+        tree.clear_for(compilers)
         if not tree.configured:
-            tree.configure(["cmake", "-S", prepared.project, "-B", tree.folder, *CMakeTree.generator(), f"-DCMAKE_BUILD_TYPE={configuration}", CMakeTree.WITHOUT_MODULE_SCAN])
+            tree.configure(
+                [
+                    "cmake",
+                    "-S",
+                    prepared.project,
+                    "-B",
+                    tree.folder,
+                    *CMakeTree.generator(),
+                    f"-DCMAKE_BUILD_TYPE={configuration}",
+                    CMakeTree.WITHOUT_MODULE_SCAN,
+                    *LinuxToolchain.cmake_options(compilers),
+                ]
+            )
         self.context.process.run(["cmake", "--build", tree.folder, "--config", configuration, "--parallel", str(self.context.jobs)])
         Folders.remove(folders.products)
         self.context.process.run(["cmake", "--install", tree.folder, "--config", configuration, "--prefix", folders.products])

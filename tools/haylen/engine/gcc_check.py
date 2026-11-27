@@ -29,9 +29,7 @@ class GccCheck:
         tree = EngineTree(self.context, EngineTree.host_name(configuration, suffix=GccCheck.SUFFIX))
         # The objects keep the file and line of each instruction alone, as the Debug trees of continuous integration do.
         options = [
-            *EngineTree.host_options(),
-            f"-DCMAKE_C_COMPILER={GccCheck.GCC.require().as_posix()}",
-            f"-DCMAKE_CXX_COMPILER={GccCheck.GXX.require().as_posix()}",
+            *EngineTree.host_options(compilers=(GccCheck.GCC.require(), GccCheck.GXX.require())),
             "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
             "-DHAYLEN_WARNINGS_AS_ERRORS=ON",
             "-DHAYLEN_DEBUG_INFO=LINES",

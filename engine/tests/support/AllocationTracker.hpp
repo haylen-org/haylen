@@ -29,6 +29,9 @@ class AllocationTracker final {
     // Called by the global allocation functions of the test program for every allocation, with the address of the code that asked for it.
     static void record(std::size_t size, const void* caller) noexcept;
 
+    // Keeps a block that a test allocates only to measure its allocation, which an optimizer removes when nothing reads the block, as Clang does in a Release build.
+    static void keep(const void* block) noexcept;
+
   private:
     // The bytes of the stack of an allocation that the web reads to see whether the WebGPU of the browser asked for it.
     static constexpr std::size_t kStackBytes = 16384;
@@ -54,6 +57,8 @@ class AllocationTracker final {
 #endif
 
     static thread_local AllocationTracker* active;
+    // The last block that a test kept, which the program writes as a side effect that no optimizer removes.
+    static const void* volatile kept;
 
     AllocationTracker* previous;
     std::size_t largest = 0;

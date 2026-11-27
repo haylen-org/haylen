@@ -36,8 +36,8 @@ env:
   AWS_SECRET_ACCESS_KEY: ${{ secrets.HAYLEN_R2_SECRET }}
   # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under "dependencies/".
   VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
-  # The development packages that the engine builds against on Linux: Ninja, the X11, Wayland and input libraries that SDL compiles against and loads when the app starts, and the headers of EGL and OpenGL.
-  LINUX_PACKAGES: ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev
+  # The packages that the engine builds with on Linux: Ninja, Clang with its sanitizer runtimes, lld and the archiver of LLVM, the one toolchain of Linux builds, the X11, Wayland and input libraries that SDL compiles against and loads when the app starts, and the headers of EGL and OpenGL.
+  LINUX_PACKAGES: ninja-build clang lld llvm libclang-rt-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev
   # Mesa lavapipe for Vulkan with its validation layers, and Mesa llvmpipe for OpenGL through EGL, which draw the GPU tests of Linux without a GPU, and Xvfb, the X server without a screen whose windows the tests of the surfaces beyond the window draw into.
   MESA_PACKAGES: mesa-vulkan-drivers libvulkan1 vulkan-validationlayers libegl-mesa0 libgl1-mesa-dri xvfb
 
@@ -289,6 +289,23 @@ jobs:
         if: always()
       - uses: ./.github/actions/caches
 
+  # Linux builds compile with Clang, so the check of GCC compiles every source of the engine with GCC and warnings as errors, without linking, and catches the warnings that only GCC raises.
+  gcc:
+    if: github.event_name == 'workflow_dispatch'
+    name: GCC warnings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build-environment
+        with:
+          dependencies: gcc
+          packages: ${{ env.LINUX_PACKAGES }}
+      - name: Compile with GCC
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --compiler gcc
+      - uses: ./.github/actions/compiler-cache
+        if: always()
+      - uses: ./.github/actions/caches
+
   # The headless player runs the categories of the test project in two shards, which together run every test once.
   test-project:
     if: github.event_name == 'workflow_dispatch'
@@ -323,7 +340,7 @@ jobs:
       - uses: ./.github/actions/build-environment
         with:
           dependencies: fuzz
-          packages: ${{ env.LINUX_PACKAGES }} clang libclang-rt-dev
+          packages: ${{ env.LINUX_PACKAGES }}
       - name: Fuzz each parser for a minute
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine fuzz --seconds 60 --llvm /usr/bin
       - uses: ./.github/actions/compiler-cache

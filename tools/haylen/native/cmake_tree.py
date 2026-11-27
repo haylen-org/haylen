@@ -3,6 +3,7 @@ import shutil
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 
@@ -43,6 +44,18 @@ class CMakeTree:
 
     def install(self, component: str, prefix: Path, configuration: str) -> None:
         self.context.process.run(["cmake", "--install", self.folder, "--config", configuration, "--component", component, "--prefix", prefix])
+
+    def holds_compiler(self, compilers: tuple[Path, Path] | None) -> bool:
+        """Tells whether CMake configured the tree with these C and C++ compilers, or with any for nothing, which a tree keeps for good, since CMake cannot switch the compilers of a tree."""
+        if compilers is None:
+            return True
+        c, cxx = compilers
+        return self.cache_value("CMAKE_C_COMPILER") == c.as_posix() and self.cache_value("CMAKE_CXX_COMPILER") == cxx.as_posix()
+
+    def clear_for(self, compilers: tuple[Path, Path] | None) -> None:
+        """Removes a configured tree of other compilers, so the next configure starts the tree again from nothing with these."""
+        if self.configured and not self.holds_compiler(compilers):
+            Folders.remove(self.folder)
 
     def cache_value(self, name: str) -> str | None:
         """Returns a value of the cache of the tree, or nothing when the tree has no cache or the cache lacks it."""

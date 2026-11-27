@@ -20,6 +20,7 @@ from haylen.sdk.sdk_manifest import SdkManifest
 from haylen.sdk.sdk_slice import SdkSlice
 from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.linux_toolchain import LinuxToolchain
 
 
 class DesktopPort(EnginePort):
@@ -56,6 +57,8 @@ class DesktopPort(EnginePort):
         if port_target is not None and port_target.system != Host.system():
             problems.append(f'The engine port "{DesktopPort.NAME}" builds the SDK of "{port_target.system}" only on a "{port_target.system}" machine, and this one runs "{Host.system()}".')
         tools = [BuildTools.CMAKE.status()]
+        if port_target is not None and port_target.system == "linux":
+            tools.extend(LinuxToolchain.statuses())
         # The build of Windows runs through Visual Studio, and the OpenSSL of its network configures itself with Perl and assembles with NASM, which other systems do not need.
         if Host.system() == "windows":
             tools.extend((BuildTools.PERL.status(), BuildTools.NASM.status()))
@@ -115,10 +118,12 @@ class DesktopPort(EnginePort):
         return folder.save(added, tools)
 
     def configure(self, tree: EngineSdkTree, configuration: str) -> None:
-        """Configures the engine tree when it was never configured, its configure failed or the shader compiler of another pin configured it."""
+        """Configures the engine tree when it was never configured, its configure failed or the shader compiler of another pin configured it, and starts it again from nothing when other compilers configured it. Linux builds compile with the toolchain of Linux."""
+        compilers = LinuxToolchain.compilers()
+        tree.tree.clear_for(compilers)
         if tree.is_current():
             return
-        options: list[object] = [*CMakeTree.generator(), "-DHAYLEN_BUILD_TOOLS=ON"]
+        options: list[object] = [*CMakeTree.generator(), "-DHAYLEN_BUILD_TOOLS=ON", *LinuxToolchain.cmake_options(compilers)]
         if Host.system() == "macos":
             options.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={AppleSdk.MINIMUM_VERSIONS['macOS']}")
         self.context.terminal.step(f"Configuring the engine of this machine in `{Repository.shown(tree.folder)}`")

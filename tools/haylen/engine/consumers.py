@@ -14,6 +14,7 @@ from haylen.sdk.sdk_catalog import SdkCatalog
 from haylen.sdk.sdk_manifest import SdkManifest
 from haylen.sdk.sdk_selector import SdkSelector
 from haylen.toolchains.apple_sdk import AppleSdk
+from haylen.toolchains.linux_toolchain import LinuxToolchain
 from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
@@ -54,8 +55,11 @@ class Consumers:
                 command += [f"-DHAYLEN_SHADERC={ShaderCompiler.path(self.context).as_posix()}", f"-DCPM_SOURCE_CACHE={CMakeTree.cpm_cache(self.context.environment)}"]
             if Host.system() == "macos":
                 command.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={AppleSdk.MINIMUM_VERSIONS['macOS']}")
+            compilers = LinuxToolchain.compilers()
+            command += LinuxToolchain.cmake_options(compilers)
 
             self.context.terminal.step(f"Building a project that adds the engine through {Consumers.MODES[mode]}")
+            tree.clear_for(compilers)
             tree.configure(command)
             self.context.process.run(["cmake", "--build", tree.folder, "--config", configuration, "--parallel", str(self.context.jobs)])
             if mode != "package":

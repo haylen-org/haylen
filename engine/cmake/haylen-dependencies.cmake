@@ -406,8 +406,6 @@ CPMAddPackage(
   SYSTEM YES
 )
 haylen_disable_warnings(libzstd_static)
-# Zstandard passes an option to the assembler, which the link of GCC drops from code compiled for link-time optimization with a warning, so it builds as machine code.
-set_property(TARGET libzstd_static PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
 
 # The decoder of libwebp reads WebP images, lossy, lossless and with alpha, behind `graphics::Image::decode`, on every target, the web included. The engine links its decoder alone, without threads of its own, since images decode on the task pool.
 CPMAddPackage(

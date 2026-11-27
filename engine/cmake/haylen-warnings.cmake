@@ -16,6 +16,16 @@ endif()
 if(HAYLEN_SANITIZERS STREQUAL "THREAD")
   add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
   add_link_options(-fsanitize=thread)
+  # The static runtime of ThreadSanitizer that Clang links on Linux defines the global allocation functions, which the test programs and the benchmarks replace to count allocations, so Clang links the shared runtime there, which the definitions of a program take the place of, as the runtime of GCC and of Apple platforms is. The runtimes of Clang lie in the folder of its builtins library, in the layout of every distribution, while "-frtlib-add-rpath" names only the folder of each target that the newer layout has, so each program names that folder in its path itself.
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" --rtlib=compiler-rt -print-libgcc-file-name OUTPUT_VARIABLE haylen_clang_builtins OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    cmake_path(GET haylen_clang_builtins PARENT_PATH haylen_clang_runtimes)
+    file(GLOB haylen_thread_runtime "${haylen_clang_runtimes}/libclang_rt.tsan*.so")
+    if(NOT haylen_thread_runtime)
+      message(FATAL_ERROR "ThreadSanitizer builds with Clang link its shared runtime, which the folder \"${haylen_clang_runtimes}\" of the runtimes of \"${CMAKE_CXX_COMPILER}\" lacks. Install the runtimes of Clang, such as with \"sudo apt install libclang-rt-dev\", and configure the build again.")
+    endif()
+    add_link_options(-shared-libsan "LINKER:-rpath,${haylen_clang_runtimes}")
+  endif()
 endif()
 
 # AddressSanitizer and UndefinedBehaviorSanitizer instrument the targets of the engine, which `haylen_enable_warnings` names, and every program and library of the build links their runtime, since each one that links an object of the engine, such as the player, links instrumented code.

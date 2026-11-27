@@ -24,6 +24,7 @@
 namespace haylen::test {
 
 thread_local AllocationTracker* AllocationTracker::active = nullptr;
+const void* volatile AllocationTracker::kept = nullptr;
 
 AllocationTracker::AllocationTracker() noexcept : previous(active) {
     active = this;
@@ -46,6 +47,10 @@ void AllocationTracker::record(std::size_t size, const void* caller) noexcept {
 
     active->largest = std::max(active->largest, size);
     active->total += size;
+}
+
+void AllocationTracker::keep(const void* block) noexcept {
+    kept = block;
 }
 
 // The GPU drivers of Apple platforms live in the extensions of the system, the simulators draw through the private frameworks of their Metal driver, and Metal validates through the private framework of its tools. On the web the WebGPU of the browser comes through its port, which makes a handle in the memory of the program for every command encoder, pass and command buffer, and the stack of an allocation names the functions of that port, which start with "wgpu" or "emwgpu". On Linux the Vulkan loader, its layers and the drivers, with the compiler that software drivers build their shaders with, are libraries of the system that allocate through the allocation functions of the program, and so are the libraries of EGL, OpenGL ES and Vulkan of Android, which the emulator and the vendors of GPUs bring.

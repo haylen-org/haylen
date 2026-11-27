@@ -120,7 +120,7 @@ A batch machine runs the checks of many changes at once and starts warm, so a ba
 
 The Linux batch machine starts from a machine image of EC2 that holds what the Linux jobs of continuous integration install, at the versions of the runner image:
 
-- The GCC and Clang of the Ubuntu release of the runners, the newest CMake, Ninja, and uv, which installs the Python that `.python-version` names.
+- The GCC, Clang, lld and LLVM of the Ubuntu release of the runners, the newest CMake, Ninja, and uv, which installs the Python that `.python-version` names.
 - Xvfb with Mesa lavapipe for Vulkan and llvmpipe for OpenGL, and Chrome for the checks of the web.
 - The Android SDK with the NDK, CMake, platform, emulator and system image that the Android jobs install, with their two virtual devices.
 - The pinned Emscripten and shader compiler, and sccache.

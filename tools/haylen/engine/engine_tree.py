@@ -7,11 +7,12 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.native.cmake_tree import CMakeTree
 from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.linux_toolchain import LinuxToolchain
 from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class EngineTree:
-    """A build tree of the root project under `build/engine/`, which builds the engine with its tests, benchmarks, fuzzers or the test port, for developing the engine itself. Apps never build against it, since they take the engine from an SDK. A tree that the shader compiler of another pin or another uv configured configures again, so its shaders and its tests never use an old tool."""
+    """A build tree of the root project under `build/engine/`, which builds the engine with its tests, benchmarks, fuzzers or the test port, for developing the engine itself. Apps never build against it, since they take the engine from an SDK. A tree that the shader compiler of another pin or another uv configured configures again, so its shaders and its tests never use an old tool, and a tree of other compilers starts again from nothing, since CMake cannot switch them."""
 
     CONFIGURATIONS = ("Debug", "Release", "RelWithDebInfo")
     SANITIZERS = ("address", "thread")
@@ -50,13 +51,27 @@ class EngineTree:
         ]
 
     @staticmethod
-    def host_options(sanitizers: str | None = None, xcode: bool = False) -> list[str]:
-        """The generator and the options of a tree that runs on this machine."""
+    def host_options(sanitizers: str | None = None, xcode: bool = False, compilers: tuple[Path, Path] | None = None) -> list[str]:
+        """The generator and the options of a tree that runs on this machine, which compiles on Linux with the compilers it is given, or with the toolchain of Linux builds."""
         options = ["-G", "Xcode"] if xcode else CMakeTree.generator()
         options.append(f"-DHAYLEN_SANITIZERS={(sanitizers or 'off').upper()}")
         if Host.system() == "macos":
             options.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={AppleSdk.MINIMUM_VERSIONS['macOS']}")
+        options += LinuxToolchain.cmake_options(compilers or LinuxToolchain.compilers())
         return options
+
+    @staticmethod
+    def compilers_of(command: Sequence[object]) -> tuple[Path, Path] | None:
+        """The C and C++ compilers that a configure command names, or nothing when it names none."""
+        named = {}
+        for part in map(str, command):
+            for language in ("C", "CXX"):
+                prefix = f"-DCMAKE_{language}_COMPILER="
+                if part.startswith(prefix):
+                    named[language] = Path(part.removeprefix(prefix))
+        if "C" not in named or "CXX" not in named:
+            return None
+        return named["C"], named["CXX"]
 
     def is_current(self) -> bool:
         """Tells whether CMake configured and generated the tree with the shader compiler of the current pin and the uv of this machine."""
@@ -73,7 +88,8 @@ class EngineTree:
         self.tree.configure(command, env)
 
     def ensure(self, command: Sequence[object], env: Mapping[str, str] | None = None) -> None:
-        """Configures the tree when it was never configured, its configure failed or another tool configured it."""
+        """Configures the tree when it was never configured, its configure failed or another tool configured it, and starts it again from nothing when other compilers configured it."""
+        self.tree.clear_for(EngineTree.compilers_of(command))
         if not self.is_current():
             self.configure(command, env)
 

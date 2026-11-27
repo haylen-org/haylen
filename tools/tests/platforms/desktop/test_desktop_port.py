@@ -1,12 +1,15 @@
+import re
 from pathlib import Path
 from types import MappingProxyType
 
 import pytest
 
 from haylen.core.configuration import Configuration
+from haylen.core.errors.incompatible_sdk import IncompatibleSdk
 from haylen.core.errors.unsupported_target import UnsupportedTarget
 from haylen.core.host import Host
 from haylen.core.target_environment import TargetEnvironment
+from haylen.core.target_id import TargetId
 from haylen.platforms.backend_registry import BackendRegistry
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_port import DesktopPort
@@ -16,6 +19,7 @@ from haylen.platforms.web.web_backend import WebBackend
 from haylen.platforms.web.web_port import WebPort
 from haylen.sdk.host_tool import HostTool
 from haylen.sdk.sdk_folder import SdkFolder
+from haylen.sdk.sdk_selector import SdkSelector
 from haylen.sdk.sdk_slice import SdkSlice
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -49,19 +53,34 @@ class DesktopPortTest:
         report = DesktopPort(fixture.context).check_environment(f"desktop-{foreign}")
         assert any(f'only on a "{foreign}" machine' in problem for problem in report.problems)
 
+    def test_the_desktop_port_of_linux_needs_clang_lld_and_the_archiver_of_llvm(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
+        report = DesktopPort(ToolingFixture(tmp_path).context).check_environment("desktop-linux")
+        assert [tool.name for tool in report.tools] == ["cmake", "clang", "clang++", "ld.lld", "llvm-ar", "ninja"]
+        assert DesktopPort(ToolingFixture(tmp_path).context).describe().target("desktop-linux").toolchain == "clang"
+
+    def test_a_linux_sdk_of_another_toolchain_serves_no_linux_app(self, tmp_path: Path):
+        folder = SdkFolder(tmp_path / "sdk", "desktop", "1.0.0", ToolingFixture.REVISION, Configuration.RELEASE)
+        folder.begin()
+        folder.slice_folder("linux-x86_64")
+        manifest = folder.save(DesktopPortTest.slice_of("x86_64", "gnu"), ())
+        target = TargetId("linux", "x86_64", "x86_64-linux-gnu", TargetEnvironment.HOST, Configuration.RELEASE, "clang")
+        with pytest.raises(IncompatibleSdk, match=re.escape('is built for the interface "x86_64-linux-gnu" with "gnu", and the target needs "x86_64-linux-gnu" with "clang".')):
+            SdkSelector((manifest,), ToolingFixture.REVISION).select(target, "linux", Configuration.RELEASE, None, ())
+
     def test_the_desktop_port_of_windows_needs_perl_and_nasm_for_openssl(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "windows"))
         report = DesktopPort(ToolingFixture(tmp_path).context).check_environment("desktop-windows")
         assert [tool.name for tool in report.tools] == ["cmake", "perl", "nasm"]
 
     @staticmethod
-    def slice_of(architecture: str) -> SdkSlice:
+    def slice_of(architecture: str, toolchain: str = "clang") -> SdkSlice:
         return SdkSlice(
             "linux",
             TargetEnvironment.HOST,
             (architecture,),
             f"{architecture}-linux-gnu",
-            "gnu",
+            toolchain,
             "libstdc++",
             "2.39",
             ("vulkan",),

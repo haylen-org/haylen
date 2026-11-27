@@ -3,9 +3,11 @@ from pathlib import Path
 import pytest
 
 from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.engine.engine_tree import EngineTree
 from haylen.native.cmake_tree import CMakeTree
+from haylen.toolchains.linux_toolchain import LinuxToolchain
 from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.support.recorded_commands import RecordedCommands
 
@@ -75,3 +77,24 @@ class EngineTreeTest:
         assert f"-DHAYLEN_SHADERC={compiler.as_posix()}" in command
         assert f"-DHAYLEN_UV={uv.as_posix()}" in command
         assert command[-1] == "-DHAYLEN_BUILD_TESTS=ON"
+
+    def test_a_tree_of_other_compilers_starts_again_from_nothing(self, tmp_path, monkeypatch):
+        compiler, uv = tmp_path / "haylen-shaderc", tmp_path / "uv"
+        tree, recorded = EngineTreeTest.tree(tmp_path, monkeypatch, compiler, uv)
+        clang = ["cmake", "-B", tree.folder, "-DCMAKE_C_COMPILER=/usr/bin/clang", "-DCMAKE_CXX_COMPILER=/usr/bin/clang++"]
+        current = f"HAYLEN_SHADERC:FILEPATH={compiler}\nHAYLEN_UV:FILEPATH={uv}\n"
+
+        EngineTreeTest.cache(tree, f"{current}CMAKE_C_COMPILER:FILEPATH=/usr/bin/clang\nCMAKE_CXX_COMPILER:FILEPATH=/usr/bin/clang++\n")
+        (tree.folder / "object.o").write_bytes(b"")
+        tree.ensure(clang)
+        assert recorded.commands == [] and (tree.folder / "object.o").is_file(), "A tree of the same compilers keeps what it built."
+
+        EngineTreeTest.cache(tree, f"{current}CMAKE_C_COMPILER:FILEPATH=/usr/bin/gcc\nCMAKE_CXX_COMPILER:FILEPATH=/usr/bin/g++\n")
+        tree.ensure(clang)
+        assert len(recorded.commands) == 1 and not (tree.folder / "object.o").exists(), "A tree that GCC configured configures again from nothing with Clang."
+
+    def test_a_linux_tree_compiles_with_the_compilers_it_is_given_or_with_clang(self, monkeypatch):
+        monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
+        monkeypatch.setattr(LinuxToolchain, "compilers", staticmethod(lambda: (Path("/usr/bin/clang"), Path("/usr/bin/clang++"))))
+        assert EngineTree.compilers_of(EngineTree.host_options()) == (Path("/usr/bin/clang"), Path("/usr/bin/clang++"))
+        assert EngineTree.compilers_of(EngineTree.host_options(compilers=(Path("/usr/bin/gcc"), Path("/usr/bin/g++")))) == (Path("/usr/bin/gcc"), Path("/usr/bin/g++"))

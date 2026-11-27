@@ -47,7 +47,7 @@ class DesktopSystem:
             DesktopSystem(
                 "linux",
                 MappingProxyType({"x86_64": "x86_64-linux-gnu", "arm64": "aarch64-linux-gnu"}),
-                "gnu",
+                "clang",
                 "libstdc++",
                 ("vulkan", "openGl"),
                 ("spirv", "glsl430"),
