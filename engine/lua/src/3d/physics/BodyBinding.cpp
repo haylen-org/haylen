@@ -6,8 +6,8 @@
 #include <optional>
 #include <stdexcept>
 
+#include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/ShapeBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -73,7 +73,7 @@ Body::Options BodyBinding::readOptions(lua_State* L, int index) {
         luaL_error(L, "A 3D body needs the option \"shape\", such as \"physics3d.newBox({1, 1, 1})\".");
     }
 
-    options.shape = ShapeBinding::check(L, -1);
+    options.shape = CollisionShape3DBinding::check(L, -1);
     lua_pop(L, 1);
     lua::Table::readField(L, index, "type", options.type);
     lua::Table::readField(L, index, "position", options.position);
@@ -241,13 +241,13 @@ int BodyBinding::setGroup(lua_State* L) {
 }
 
 int BodyBinding::getShape(lua_State* L) {
-    ShapeBinding::push(L, check(L, 1).getShape());
+    CollisionShape3DBinding::push(L, check(L, 1).getShape());
     return 1;
 }
 
 int BodyBinding::setShape(lua_State* L) {
     Body& body = check(L, 1);
-    body.setShape(ShapeBinding::check(L, 3));
+    body.setShape(CollisionShape3DBinding::check(L, 3));
     return 0;
 }
 
@@ -326,7 +326,7 @@ int BodyBinding::resetMass(lua_State* L) {
 // Adds a child to the own mutable compound of the body with `addChild(shape[, position[, rotation]])` and returns its index.
 int BodyBinding::addChild(lua_State* L) {
     Body& body = check(L, 1);
-    haylen::physics3d::Shape::Child child{.shape = ShapeBinding::check(L, 2)};
+    haylen::physics3d::CollisionShape3D::Child child{.shape = CollisionShape3DBinding::check(L, 2)};
     if (!lua_isnoneornil(L, 3)) {
         child.position = lua::Stack::read<haylen::math::Vec3>(L, 3);
     }

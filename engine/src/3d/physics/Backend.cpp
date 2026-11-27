@@ -2,7 +2,7 @@
 
 namespace haylen::physics3d {
 
-std::shared_ptr<const Shape> Backend::createShape(const Shape::Settings& settings) const {
+std::shared_ptr<const CollisionShape3D> Backend::createShape(const CollisionShape3D::Settings& settings) const {
     settings.validate(getName());
     return buildShape(settings);
 }

@@ -10,8 +10,8 @@
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionFilter.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
-#include "haylen/3d/physics/Shape.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/math/Box.hpp"
@@ -96,12 +96,12 @@ class Simulation {
     virtual void setBodyFilter(BodyId id, const CollisionFilter& value) = 0;
 
     // The shape the body took, or its own copy of a mutable compound.
-    [[nodiscard]] virtual std::shared_ptr<const Shape> getBodyShape(BodyId id) const = 0;
-    virtual void setBodyShape(BodyId id, const std::shared_ptr<const Shape>& value) = 0;
+    [[nodiscard]] virtual std::shared_ptr<const CollisionShape3D> getBodyShape(BodyId id) const = 0;
+    virtual void setBodyShape(BodyId id, const std::shared_ptr<const CollisionShape3D>& value) = 0;
 
     // The children of the own copy of a mutable compound of a body, which the world checked to be one, with an index the world checked.
     [[nodiscard]] virtual std::size_t getChildCount(BodyId id) const = 0;
-    virtual std::size_t addChild(BodyId id, const Shape::Child& child) = 0;
+    virtual std::size_t addChild(BodyId id, const CollisionShape3D::Child& child) = 0;
     virtual void removeChild(BodyId id, std::size_t index) = 0;
     virtual void setChildTransform(BodyId id, std::size_t index, const Body::Transform& value) = 0;
 

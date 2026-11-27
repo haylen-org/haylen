@@ -18,7 +18,7 @@ class Backend final : public physics3d::Backend {
     [[nodiscard]] std::unique_ptr<physics3d::Simulation> createSimulation(const WorldSettings& settings, core::JobSystem* jobs) override;
 
   protected:
-    [[nodiscard]] std::shared_ptr<const physics3d::Shape> buildShape(const physics3d::Shape::Settings& settings) const override;
+    [[nodiscard]] std::shared_ptr<const physics3d::CollisionShape3D> buildShape(const physics3d::CollisionShape3D::Settings& settings) const override;
 };
 
 } // namespace haylen::physics3d::jolt

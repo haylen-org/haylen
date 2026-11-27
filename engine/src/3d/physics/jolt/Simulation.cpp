@@ -10,9 +10,9 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/physics/jolt/CollisionShape3D.hpp"
 #include "3d/physics/jolt/Converter.hpp"
 #include "3d/physics/jolt/Materials.hpp"
-#include "3d/physics/jolt/Shape.hpp"
 #include "3d/physics/jolt/StateHasher.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -149,20 +149,20 @@ JPH::EActivation Simulation::activationOf(BodyId id) const {
     return getBody(id).IsStatic() ? JPH::EActivation::DontActivate : JPH::EActivation::Activate;
 }
 
-void Simulation::takeShape(Record& record, const std::shared_ptr<const physics3d::Shape>& shape) const {
+void Simulation::takeShape(Record& record, const std::shared_ptr<const physics3d::CollisionShape3D>& shape) const {
     record.compound = nullptr;
-    if (shape->getKind() != physics3d::Shape::Kind::MutableCompound) {
+    if (shape->getKind() != physics3d::CollisionShape3D::Kind::MutableCompound) {
         record.shape = shape;
         return;
     }
 
-    const auto& source = dynamic_cast<const JPH::MutableCompoundShape&>(Shape::of(*shape));
+    const auto& source = dynamic_cast<const JPH::MutableCompoundShape&>(CollisionShape3D::of(*shape));
     record.compound = source.Clone();
-    record.shape = std::make_shared<const Shape>(physics3d::Shape::Kind::MutableCompound, JPH::RefConst<JPH::Shape>(record.compound.GetPtr()), shape->isSolid());
+    record.shape = std::make_shared<const CollisionShape3D>(physics3d::CollisionShape3D::Kind::MutableCompound, JPH::RefConst<JPH::Shape>(record.compound.GetPtr()), shape->isSolid());
 }
 
 JPH::RefConst<JPH::Shape> Simulation::getJoltShape(const Record& record) const {
-    const JPH::RefConst<JPH::Shape> base = record.compound != nullptr ? JPH::RefConst<JPH::Shape>(record.compound.GetPtr()) : JPH::RefConst<JPH::Shape>(&Shape::of(*record.shape));
+    const JPH::RefConst<JPH::Shape> base = record.compound != nullptr ? JPH::RefConst<JPH::Shape>(record.compound.GetPtr()) : JPH::RefConst<JPH::Shape>(&CollisionShape3D::of(*record.shape));
     if (!record.centerOfMass) {
         return base;
     }
@@ -175,7 +175,7 @@ JPH::RefConst<JPH::Shape> Simulation::getJoltShape(const Record& record) const {
 
 // A shape without a volume has no mass, and only static and kinematic bodies take one, which never use their mass, so their motion takes the mass that was set or a mass of one kilogram that Jolt needs.
 JPH::MassProperties Simulation::getMass(const Record& record, const JPH::Shape& shape) {
-    if (!Shape::isSolid(shape)) {
+    if (!CollisionShape3D::isSolid(shape)) {
         JPH::MassProperties properties;
         properties.mMass = record.mass.value_or(1.0F);
         properties.mInertia = JPH::Mat44::sScale(record.inertia ? Converter::toJolt(*record.inertia) : JPH::Vec3::sReplicate(properties.mMass));
@@ -417,7 +417,7 @@ float Simulation::getBodyValue(BodyId id, Body::Value which) const {
     const JPH::MotionProperties& motion = *body.GetMotionPropertiesUnchecked();
     switch (which) {
     case Body::Value::Mass:
-        return Shape::isSolid(*body.GetShape()) || getRecord(id).mass ? getMass(getRecord(id), *body.GetShape()).mMass : 0.0F;
+        return CollisionShape3D::isSolid(*body.GetShape()) || getRecord(id).mass ? getMass(getRecord(id), *body.GetShape()).mMass : 0.0F;
     case Body::Value::LinearDamping:
         return motion.GetLinearDamping();
     case Body::Value::AngularDamping:
@@ -612,11 +612,11 @@ void Simulation::setBodyFilter(BodyId id, const CollisionFilter& value) {
     wake(id);
 }
 
-std::shared_ptr<const physics3d::Shape> Simulation::getBodyShape(BodyId id) const {
+std::shared_ptr<const physics3d::CollisionShape3D> Simulation::getBodyShape(BodyId id) const {
     return getRecord(id).shape;
 }
 
-void Simulation::setBodyShape(BodyId id, const std::shared_ptr<const physics3d::Shape>& value) {
+void Simulation::setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value) {
     takeShape(getRecord(id), value);
     applyShape(id);
 }
@@ -629,7 +629,7 @@ std::size_t Simulation::getChildCount(BodyId id) const {
 void Simulation::changeCompound(BodyId id, JPH::Vec3 previousCenter) {
     Record& record = getRecord(id);
     record.compound->AdjustCenterOfMass();
-    record.shape = std::make_shared<const Shape>(physics3d::Shape::Kind::MutableCompound, JPH::RefConst<JPH::Shape>(record.compound.GetPtr()), Shape::isSolid(*record.compound));
+    record.shape = std::make_shared<const CollisionShape3D>(physics3d::CollisionShape3D::Kind::MutableCompound, JPH::RefConst<JPH::Shape>(record.compound.GetPtr()), CollisionShape3D::isSolid(*record.compound));
     if (record.centerOfMass) {
         applyShape(id);
         return;
@@ -639,10 +639,10 @@ void Simulation::changeCompound(BodyId id, JPH::Vec3 previousCenter) {
     applyMass(id);
 }
 
-std::size_t Simulation::addChild(BodyId id, const physics3d::Shape::Child& child) {
+std::size_t Simulation::addChild(BodyId id, const physics3d::CollisionShape3D::Child& child) {
     Record& record = getRecord(id);
     const JPH::Vec3 previousCenter = record.compound->GetCenterOfMass();
-    const JPH::uint index = record.compound->AddShape(Converter::toJolt(child.position), Converter::toJolt(child.rotation), &Shape::of(*child.shape));
+    const JPH::uint index = record.compound->AddShape(Converter::toJolt(child.position), Converter::toJolt(child.rotation), &CollisionShape3D::of(*child.shape));
     changeCompound(id, previousCenter);
     return index;
 }

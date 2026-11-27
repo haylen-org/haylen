@@ -1,4 +1,4 @@
-#include "3d/physics/jolt/Shape.hpp"
+#include "3d/physics/jolt/CollisionShape3D.hpp"
 
 #include <Jolt/Physics/Collision/Shape/CompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/DecoratedShape.h>
@@ -7,11 +7,11 @@
 
 namespace haylen::physics3d::jolt {
 
-const JPH::Shape& Shape::of(const physics3d::Shape& value) {
-    return dynamic_cast<const Shape&>(value).getShape();
+const JPH::Shape& CollisionShape3D::of(const physics3d::CollisionShape3D& value) {
+    return dynamic_cast<const CollisionShape3D&>(value).getShape();
 }
 
-bool Shape::isSolid(const JPH::Shape& shape) noexcept {
+bool CollisionShape3D::isSolid(const JPH::Shape& shape) noexcept {
     switch (shape.GetType()) {
     case JPH::EShapeType::Convex:
         return true;
@@ -31,19 +31,19 @@ bool Shape::isSolid(const JPH::Shape& shape) noexcept {
     }
 }
 
-math::Box Shape::getBounds() const {
+math::Box CollisionShape3D::getBounds() const {
     return Converter::fromJolt(shape->GetLocalBounds());
 }
 
-math::Vec3 Shape::getCenterOfMass() const {
+math::Vec3 CollisionShape3D::getCenterOfMass() const {
     return Converter::fromJolt(shape->GetCenterOfMass());
 }
 
-float Shape::getVolume() const {
+float CollisionShape3D::getVolume() const {
     return solid ? shape->GetVolume() : 0.0F;
 }
 
-float Shape::getMass() const {
+float CollisionShape3D::getMass() const {
     return solid ? shape->GetMassProperties().mMass : 0.0F;
 }
 

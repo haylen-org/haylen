@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "haylen/3d/physics/CollisionFilter.hpp"
-#include "haylen/3d/physics/Shape.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -61,7 +61,7 @@ class Body final {
     // A body takes the mass and inertia of its shape and density unless the options give them. The inertia is the diagonal of the inertia around the center of mass along the axes of the body, in kilograms times square meters, and setting the mass alone scales the inertia of the shape to it. The center of mass moves the point the body turns around, away from where its shape puts it. A kinematic body or a sensor that collides with static bodies also meets static and kinematic bodies, such as a trigger that finds the walls. Unset internal edge removal takes the setting of the world. Speeds are in meters per second and radians per second.
     struct Options {
         Type type = Type::Dynamic;
-        std::shared_ptr<const Shape> shape{};
+        std::shared_ptr<const CollisionShape3D> shape{};
         math::Vec3 position{};
         math::Quat rotation = math::Quat::identity();
         math::Vec3 linearVelocity{};
@@ -239,15 +239,15 @@ class Body final {
     void setFilter(const CollisionFilter& value);
 
     // Replaces the shape and takes the mass of the new shape unless the mass was set. Throws `std::invalid_argument` as `World::createBody` does for the shape.
-    [[nodiscard]] std::shared_ptr<const Shape> getShape() const;
-    void setShape(std::shared_ptr<const Shape> value);
+    [[nodiscard]] std::shared_ptr<const CollisionShape3D> getShape() const;
+    void setShape(std::shared_ptr<const CollisionShape3D> value);
 
     // Returns the box that holds the body in the world.
     [[nodiscard]] math::Box getBounds() const;
 
     // The children of the own copy of a mutable compound that the body took, in the space of the body. Throws `std::logic_error` when the shape of the body is not a mutable compound and `std::out_of_range` for an index past the last child.
     [[nodiscard]] std::size_t getChildCount() const;
-    std::size_t addChild(const Shape::Child& child);
+    std::size_t addChild(const CollisionShape3D::Child& child);
     void removeChild(std::size_t index);
     void setChildTransform(std::size_t index, const Transform& value);
 
@@ -284,7 +284,7 @@ class Body final {
     static void requireRotation(std::string_view what, const math::Quat& value);
     static void requireSpeed(math::Vec3 velocity, float limit, std::string_view what, std::string_view option);
     static void requireTransform(const Transform& value);
-    static void requireShape(const std::shared_ptr<const Shape>& shape, Type type, std::string_view backend);
+    static void requireShape(const std::shared_ptr<const CollisionShape3D>& shape, Type type, std::string_view backend);
     static void requireFreeAxis(const MotionLocks& locks, Type type);
 
     World* world = nullptr;

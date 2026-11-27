@@ -10,8 +10,8 @@
 
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
-#include "haylen/3d/physics/Shape.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Spline3D.hpp"
@@ -26,7 +26,7 @@ class Joint3DTest : public ::testing::Test {
     // The solver holds limits with soft contacts, so a body pushed hard against a limit passes it by a little.
     static constexpr float kLimitSlack = 0.05F;
 
-    [[nodiscard]] std::shared_ptr<const Shape> make(Shape::Geometry geometry) const {
+    [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry) const {
         return backend.createShape({.geometry = std::move(geometry)});
     }
 
@@ -48,8 +48,8 @@ class Joint3DTest : public ::testing::Test {
     }
 
     jolt::Backend backend;
-    std::shared_ptr<const Shape> crate = make(Shape::Box{.size = {1.0F, 1.0F, 1.0F}});
-    std::shared_ptr<const Shape> plank = make(Shape::Box{.size = {2.0F, 0.2F, 0.2F}});
+    std::shared_ptr<const CollisionShape3D> crate = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}});
+    std::shared_ptr<const CollisionShape3D> plank = make(CollisionShape3D::Box{.size = {2.0F, 0.2F, 0.2F}});
 };
 
 TEST_F(Joint3DTest, KeepsAHingeWithinItsLimitsUnderAStrongTorque) {
@@ -110,7 +110,7 @@ TEST_F(Joint3DTest, BreaksAJointOnceWhenItsLoadPassesTheLimit) {
 
 TEST_F(Joint3DTest, DrivesHingesAndSlidersWithTheirMotors) {
     World world({.gravity = {}}, backend);
-    Body wheel = world.createBody({.shape = make(Shape::Cylinder{.height = 0.2F, .radius = 0.5F}), .angularDamping = 0.0F});
+    Body wheel = world.createBody({.shape = make(CollisionShape3D::Cylinder{.height = 0.2F, .radius = 0.5F}), .angularDamping = 0.0F});
     Joint axle = world.createJoint(Joint::Type::Hinge, wheel, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .motor = {.state = Joint::MotorState::Velocity, .targetVelocity = 3.0F}});
     Body carriage = world.createBody({.shape = crate, .position = {0.0F, 3.0F, 0.0F}});
     Joint rail = world.createJoint(Joint::Type::Slider, carriage, std::nullopt, {.point = {0.0F, 3.0F, 0.0F}, .axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}, .lower = -2.0F, .upper = 2.0F});
@@ -182,8 +182,8 @@ TEST_F(Joint3DTest, MovesABodyAlongItsPathAndGearsTwoHingesTogether) {
     EXPECT_NEAR(rail.getFraction(), 1.0F, 0.02F);
     EXPECT_NEAR(math::Vec3::distance(cart.getPosition(), {8.0F, 2.0F, 0.0F}), 0.0F, 0.2F);
 
-    Body driver = world.createBody({.shape = make(Shape::Cylinder{.height = 0.2F, .radius = 0.5F}), .position = {20.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
-    Body driven = world.createBody({.shape = make(Shape::Cylinder{.height = 0.2F, .radius = 1.0F}), .position = {22.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
+    Body driver = world.createBody({.shape = make(CollisionShape3D::Cylinder{.height = 0.2F, .radius = 0.5F}), .position = {20.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
+    Body driven = world.createBody({.shape = make(CollisionShape3D::Cylinder{.height = 0.2F, .radius = 1.0F}), .position = {22.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
     const Joint first = world.createJoint(Joint::Type::Hinge, driver, std::nullopt, {.point = {20.0F, 0.0F, 0.0F}, .motor = {.state = Joint::MotorState::Velocity, .targetVelocity = 4.0F}});
     const Joint second = world.createJoint(Joint::Type::Hinge, driven, std::nullopt, {.point = {22.0F, 0.0F, 0.0F}});
     const Joint gear = world.createJoint(Joint::Type::Gear, driver, driven, {.ratio = 2.0F, .joints = {first, second}});

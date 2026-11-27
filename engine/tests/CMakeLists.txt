@@ -70,8 +70,8 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/BackendRegistryTests.cpp
   3d/physics/BodyTests.cpp
   3d/physics/CollisionFilterTests.cpp
+  3d/physics/CollisionShape3DTests.cpp
   3d/physics/JointTests.cpp
-  3d/physics/ShapeTests.cpp
   3d/physics/WorldTests.cpp
   3d/physics/jolt/SimulationTests.cpp
   3d/spatial/GridRayTests.cpp

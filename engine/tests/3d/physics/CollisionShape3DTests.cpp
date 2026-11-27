@@ -11,14 +11,14 @@
 
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/Backend.hpp"
-#include "haylen/3d/physics/Shape.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/math/Math.hpp"
 #include "support/PhysicsShapeInputs.hpp"
 
 namespace haylen::physics3d {
 
-class PhysicsShape3DTest : public ::testing::Test {
+class CollisionShape3DTest : public ::testing::Test {
   protected:
     // A backend of another name, which makes the shapes of the backend it wraps, so shapes of two backends meet.
     class OtherBackend final : public Backend {
@@ -31,17 +31,17 @@ class PhysicsShape3DTest : public ::testing::Test {
         }
 
       protected:
-        [[nodiscard]] std::shared_ptr<const Shape> buildShape(const Shape::Settings&) const override {
+        [[nodiscard]] std::shared_ptr<const CollisionShape3D> buildShape(const CollisionShape3D::Settings&) const override {
             return nullptr;
         }
     };
 
-    [[nodiscard]] std::shared_ptr<const Shape> make(Shape::Geometry geometry, float density = 1000.0F) const {
+    [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry, float density = 1000.0F) const {
         return backend.createShape({.geometry = std::move(geometry), .density = density});
     }
 
     // Returns the message of the `std::invalid_argument` that making the shape throws, or an empty text when it throws none.
-    [[nodiscard]] std::string refusal(Shape::Geometry geometry) const {
+    [[nodiscard]] std::string refusal(CollisionShape3D::Geometry geometry) const {
         try {
             static_cast<void>(make(std::move(geometry)));
         } catch (const std::invalid_argument& error) {
@@ -72,113 +72,113 @@ class PhysicsShape3DTest : public ::testing::Test {
     }
 
     // A floor of two triangles, ten meters on each side.
-    [[nodiscard]] static Shape::Mesh floorMesh() {
+    [[nodiscard]] static CollisionShape3D::Mesh floorMesh() {
         return {.positions = {-5.0F, 0.0F, -5.0F, 5.0F, 0.0F, -5.0F, 5.0F, 0.0F, 5.0F, -5.0F, 0.0F, 5.0F}, .indices = {0, 2, 1, 0, 3, 2}};
     }
 
     jolt::Backend backend;
 };
 
-TEST_F(PhysicsShape3DTest, GivesEachPrimitiveTheVolumeMassAndBoundsOfItsSize) {
-    const std::shared_ptr<const Shape> sphere = make(Shape::Sphere{.radius = 0.5F});
-    EXPECT_EQ(sphere->getKind(), Shape::Kind::Sphere);
+TEST_F(CollisionShape3DTest, GivesEachPrimitiveTheVolumeMassAndBoundsOfItsSize) {
+    const std::shared_ptr<const CollisionShape3D> sphere = make(CollisionShape3D::Sphere{.radius = 0.5F});
+    EXPECT_EQ(sphere->getKind(), CollisionShape3D::Kind::Sphere);
     EXPECT_EQ(sphere->getBackendName(), "jolt");
     EXPECT_NEAR(sphere->getVolume(), 4.0F / 3.0F * math::Math::kPi * 0.125F, 1.0e-4F);
     EXPECT_NEAR(sphere->getMass(), sphere->getVolume() * 1000.0F, 0.1F);
     EXPECT_NEAR(sphere->getBounds().max.y, 0.5F, 1.0e-5F);
 
-    const std::shared_ptr<const Shape> box = make(Shape::Box{.size = {2.0F, 1.0F, 0.5F}}, 500.0F);
+    const std::shared_ptr<const CollisionShape3D> box = make(CollisionShape3D::Box{.size = {2.0F, 1.0F, 0.5F}}, 500.0F);
     EXPECT_NEAR(box->getVolume(), 1.0F, 1.0e-4F);
     EXPECT_NEAR(box->getMass(), 500.0F, 0.05F);
     EXPECT_NEAR(box->getBounds().min.x, -1.0F, 1.0e-5F);
     EXPECT_NEAR(box->getBounds().max.z, 0.25F, 1.0e-5F);
 
-    const std::shared_ptr<const Shape> wall = make(Shape::Box{.size = {0.02F, 2.0F, 2.0F}});
+    const std::shared_ptr<const CollisionShape3D> wall = make(CollisionShape3D::Box{.size = {0.02F, 2.0F, 2.0F}});
     EXPECT_NEAR(wall->getBounds().max.x, 0.01F, 1.0e-5F);
 
-    const std::shared_ptr<const Shape> capsule = make(Shape::Capsule{.height = 2.0F, .radius = 0.25F});
+    const std::shared_ptr<const CollisionShape3D> capsule = make(CollisionShape3D::Capsule{.height = 2.0F, .radius = 0.25F});
     EXPECT_NEAR(capsule->getBounds().max.y, 1.0F, 1.0e-5F);
     EXPECT_NEAR(capsule->getVolume(), math::Math::kPi * 0.0625F * 1.5F + 4.0F / 3.0F * math::Math::kPi * 0.015625F, 1.0e-4F);
 
-    const std::shared_ptr<const Shape> cylinder = make(Shape::Cylinder{.height = 2.0F, .radius = 0.5F});
+    const std::shared_ptr<const CollisionShape3D> cylinder = make(CollisionShape3D::Cylinder{.height = 2.0F, .radius = 0.5F});
     EXPECT_NEAR(cylinder->getVolume(), math::Math::kPi * 0.25F * 2.0F, 1.0e-3F);
     EXPECT_NEAR(cylinder->getBounds().max.y, 1.0F, 1.0e-5F);
 
-    const std::shared_ptr<const Shape> taperedCylinder = make(Shape::TaperedCylinder{.height = 1.0F, .topRadius = 0.25F, .bottomRadius = 0.5F});
+    const std::shared_ptr<const CollisionShape3D> taperedCylinder = make(CollisionShape3D::TaperedCylinder{.height = 1.0F, .topRadius = 0.25F, .bottomRadius = 0.5F});
     EXPECT_NEAR(taperedCylinder->getBounds().max.x, 0.5F, 1.0e-4F);
     EXPECT_LT(taperedCylinder->getCenterOfMass().y, 0.0F);
 
-    const std::shared_ptr<const Shape> taperedCapsule = make(Shape::TaperedCapsule{.height = 2.0F, .topRadius = 0.2F, .bottomRadius = 0.4F});
+    const std::shared_ptr<const CollisionShape3D> taperedCapsule = make(CollisionShape3D::TaperedCapsule{.height = 2.0F, .topRadius = 0.2F, .bottomRadius = 0.4F});
     EXPECT_NEAR(taperedCapsule->getBounds().max.y - taperedCapsule->getBounds().min.y, 2.0F, 1.0e-4F);
     EXPECT_TRUE(taperedCapsule->isSolid());
 }
 
-TEST_F(PhysicsShape3DTest, BuildsTheConvexHullOfItsPoints) {
+TEST_F(CollisionShape3DTest, BuildsTheConvexHullOfItsPoints) {
     std::vector<math::Vec3> points = cubeCorners();
     points.push_back({0.0F, 0.0F, 0.0F});
     points.push_back({0.1F, -0.2F, 0.3F});
-    const std::shared_ptr<const Shape> hull = make(Shape::ConvexHull{.points = points, .convexRadius = 0.0F});
-    EXPECT_EQ(hull->getKind(), Shape::Kind::ConvexHull);
+    const std::shared_ptr<const CollisionShape3D> hull = make(CollisionShape3D::ConvexHull{.points = points, .convexRadius = 0.0F});
+    EXPECT_EQ(hull->getKind(), CollisionShape3D::Kind::ConvexHull);
     EXPECT_NEAR(hull->getVolume(), 1.0F, 1.0e-3F);
     EXPECT_NEAR(hull->getMass(), 1000.0F, 1.0F);
     EXPECT_NEAR(hull->getCenterOfMass().getLength(), 0.0F, 1.0e-4F);
 }
 
-TEST_F(PhysicsShape3DTest, BuildsSurfacesWithoutVolumeForStaticBodies) {
-    const std::shared_ptr<const Shape> mesh = make(floorMesh());
+TEST_F(CollisionShape3DTest, BuildsSurfacesWithoutVolumeForStaticBodies) {
+    const std::shared_ptr<const CollisionShape3D> mesh = make(floorMesh());
     EXPECT_FALSE(mesh->isSolid());
     EXPECT_EQ(mesh->getMass(), 0.0F);
     EXPECT_NEAR(mesh->getBounds().max.x, 5.0F, 1.0e-4F);
 
     const spatial3d::MeshBvh bvh(floorMesh().positions, floorMesh().indices);
-    EXPECT_NEAR(make(Shape::Mesh::fromBvh(bvh))->getBounds().min.z, -5.0F, 1.0e-4F);
+    EXPECT_NEAR(make(CollisionShape3D::Mesh::fromBvh(bvh))->getBounds().min.z, -5.0F, 1.0e-4F);
 
     std::vector<float> heights(16, 0.0F);
     heights[5] = 2.0F;
-    const std::shared_ptr<const Shape> field = make(Shape::HeightField{.heights = heights, .sampleCount = 4, .scale = {1.0F, 1.0F, 1.0F}, .holes = {15}});
-    EXPECT_EQ(field->getKind(), Shape::Kind::HeightField);
+    const std::shared_ptr<const CollisionShape3D> field = make(CollisionShape3D::HeightField{.heights = heights, .sampleCount = 4, .scale = {1.0F, 1.0F, 1.0F}, .holes = {15}});
+    EXPECT_EQ(field->getKind(), CollisionShape3D::Kind::HeightField);
     EXPECT_FALSE(field->isSolid());
     EXPECT_NEAR(field->getBounds().max.y, 2.0F, 0.05F);
 
-    const std::shared_ptr<const Shape> plane = make(Shape::Plane{.normal = {0.0F, 2.0F, 0.0F}, .distance = 1.0F, .halfExtent = 50.0F});
+    const std::shared_ptr<const CollisionShape3D> plane = make(CollisionShape3D::Plane{.normal = {0.0F, 2.0F, 0.0F}, .distance = 1.0F, .halfExtent = 50.0F});
     EXPECT_FALSE(plane->isSolid());
     EXPECT_NEAR(plane->getBounds().max.x, 50.0F, 1.0e-3F);
 }
 
-TEST_F(PhysicsShape3DTest, CombinesScalesAndOffsetsShapes) {
-    const std::shared_ptr<const Shape> box = make(Shape::Box{.size = {1.0F, 1.0F, 1.0F}});
-    const std::shared_ptr<const Shape> ball = make(Shape::Sphere{.radius = 0.5F});
-    const std::shared_ptr<const Shape> compound = make(Shape::StaticCompound{.children = {{.shape = box, .position = {-2.0F, 0.0F, 0.0F}}, {.shape = box, .position = {2.0F, 0.0F, 0.0F}}}});
-    EXPECT_EQ(compound->getKind(), Shape::Kind::StaticCompound);
+TEST_F(CollisionShape3DTest, CombinesScalesAndOffsetsShapes) {
+    const std::shared_ptr<const CollisionShape3D> box = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}});
+    const std::shared_ptr<const CollisionShape3D> ball = make(CollisionShape3D::Sphere{.radius = 0.5F});
+    const std::shared_ptr<const CollisionShape3D> compound = make(CollisionShape3D::StaticCompound{.children = {{.shape = box, .position = {-2.0F, 0.0F, 0.0F}}, {.shape = box, .position = {2.0F, 0.0F, 0.0F}}}});
+    EXPECT_EQ(compound->getKind(), CollisionShape3D::Kind::StaticCompound);
     EXPECT_NEAR(compound->getMass(), 2.0F * box->getMass(), 0.5F);
     EXPECT_NEAR(compound->getBounds().max.x, 2.5F, 1.0e-4F);
     EXPECT_NEAR(compound->getCenterOfMass().x, 0.0F, 1.0e-4F);
 
-    const std::shared_ptr<const Shape> mutableCompound = make(Shape::MutableCompound{.children = {{.shape = ball, .position = {0.0F, 1.0F, 0.0F}}}});
-    EXPECT_EQ(mutableCompound->getKind(), Shape::Kind::MutableCompound);
+    const std::shared_ptr<const CollisionShape3D> mutableCompound = make(CollisionShape3D::MutableCompound{.children = {{.shape = ball, .position = {0.0F, 1.0F, 0.0F}}}});
+    EXPECT_EQ(mutableCompound->getKind(), CollisionShape3D::Kind::MutableCompound);
     EXPECT_NEAR(mutableCompound->getCenterOfMass().y, 1.0F, 1.0e-4F);
 
-    const std::shared_ptr<const Shape> scaled = make(Shape::Scaled{.shape = box, .scale = {2.0F, 3.0F, 4.0F}});
+    const std::shared_ptr<const CollisionShape3D> scaled = make(CollisionShape3D::Scaled{.shape = box, .scale = {2.0F, 3.0F, 4.0F}});
     EXPECT_NEAR(scaled->getVolume(), 24.0F * box->getVolume(), 1.0e-2F);
 
-    const std::shared_ptr<const Shape> offset = make(Shape::OffsetCenterOfMass{.shape = box, .offset = {0.0F, -0.4F, 0.0F}});
+    const std::shared_ptr<const CollisionShape3D> offset = make(CollisionShape3D::OffsetCenterOfMass{.shape = box, .offset = {0.0F, -0.4F, 0.0F}});
     EXPECT_NEAR(offset->getCenterOfMass().y, -0.4F, 1.0e-5F);
     EXPECT_NEAR(offset->getMass(), box->getMass(), 1.0e-2F);
 
-    const std::shared_ptr<const Shape> floor = make(floorMesh());
-    EXPECT_FALSE(make(Shape::StaticCompound{.children = {{.shape = box}, {.shape = floor, .position = {0.0F, -1.0F, 0.0F}}}})->isSolid());
+    const std::shared_ptr<const CollisionShape3D> floor = make(floorMesh());
+    EXPECT_FALSE(make(CollisionShape3D::StaticCompound{.children = {{.shape = box}, {.shape = floor, .position = {0.0F, -1.0F, 0.0F}}}})->isSolid());
 }
 
-TEST_F(PhysicsShape3DTest, RefusesShapesThatHoldNoSolidWithASentence) {
-    EXPECT_EQ(refusal(Shape::Sphere{.radius = 0.0F}), "The radius of a sphere must be a finite number above zero.");
-    EXPECT_EQ(refusal(Shape::Box{.size = {1.0F, 1.0F, 1.0F}, .convexRadius = 0.6F}), "The convex radius of a box must be from 0 to 0.5, half of its smallest size.");
-    EXPECT_EQ(refusal(Shape::Capsule{.height = 1.0F, .radius = 0.5F}), "The height of a capsule, from the bottom of one cap to the top of the other, must be more than twice its radius. Make a sphere for a shorter one.");
-    EXPECT_EQ(refusal(Shape::TaperedCapsule{.height = 1.0F, .topRadius = 0.05F, .bottomRadius = 0.5F}), "The caps of a tapered capsule must not hold each other. Make it taller than the sum of its radii plus their difference, or make a sphere.");
-    EXPECT_EQ(refusal(Shape::ConvexHull{.points = {{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 1.0F}, {0.5F, 0.0F, 0.5F}}}), "The points of a convex hull lie too close to one plane or one line to hold a volume that the physics builds. Spread them along every axis by at least a millimeter and a thousandth of the length of the hull.");
-    EXPECT_EQ(refusal(Shape::ConvexHull{.points = {{0.0F, 0.0F, 0.0F}}}), "A convex hull needs from 4 to 65536 points.");
+TEST_F(CollisionShape3DTest, RefusesShapesThatHoldNoSolidWithASentence) {
+    EXPECT_EQ(refusal(CollisionShape3D::Sphere{.radius = 0.0F}), "The radius of a sphere must be a finite number above zero.");
+    EXPECT_EQ(refusal(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}, .convexRadius = 0.6F}), "The convex radius of a box must be from 0 to 0.5, half of its smallest size.");
+    EXPECT_EQ(refusal(CollisionShape3D::Capsule{.height = 1.0F, .radius = 0.5F}), "The height of a capsule, from the bottom of one cap to the top of the other, must be more than twice its radius. Make a sphere for a shorter one.");
+    EXPECT_EQ(refusal(CollisionShape3D::TaperedCapsule{.height = 1.0F, .topRadius = 0.05F, .bottomRadius = 0.5F}), "The caps of a tapered capsule must not hold each other. Make it taller than the sum of its radii plus their difference, or make a sphere.");
+    EXPECT_EQ(refusal(CollisionShape3D::ConvexHull{.points = {{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 1.0F}, {0.5F, 0.0F, 0.5F}}}), "The points of a convex hull lie too close to one plane or one line to hold a volume that the physics builds. Spread them along every axis by at least a millimeter and a thousandth of the length of the hull.");
+    EXPECT_EQ(refusal(CollisionShape3D::ConvexHull{.points = {{0.0F, 0.0F, 0.0F}}}), "A convex hull needs from 4 to 65536 points.");
 }
 
-TEST_F(PhysicsShape3DTest, RefusesHullsTooThinForThePhysicsToBuild) {
+TEST_F(CollisionShape3DTest, RefusesHullsTooThinForThePhysicsToBuild) {
     const std::string sentence = "The points of a convex hull lie too close to one plane or one line to hold a volume that the physics builds. Spread them along every axis by at least a millimeter and a thousandth of the length of the hull.";
 
     // Inputs of the shape fuzzer that trapped the hull builder of the physics, which lost a point between the faces or made a face without area: points a kilometer apart that spread a few centimeters across, and points five meters apart that spread less than a millimeter across.
@@ -188,13 +188,13 @@ TEST_F(PhysicsShape3DTest, RefusesHullsTooThinForThePhysicsToBuild) {
     EXPECT_EQ(test::PhysicsShapeInputs::build(thinnerThanAMillimeter), sentence);
 
     // A plate of one meter builds two millimeters thick and not half a millimeter thick, and a plank of ten meters builds two centimeters thick and not four millimeters thick.
-    EXPECT_EQ(refusal(Shape::ConvexHull{.points = box({1.0F, 1.0F, 2.0e-3F})}), "");
-    EXPECT_EQ(refusal(Shape::ConvexHull{.points = box({1.0F, 1.0F, 0.5e-3F})}), sentence);
-    EXPECT_EQ(refusal(Shape::ConvexHull{.points = box({10.0F, 0.1F, 0.02F})}), "");
-    EXPECT_EQ(refusal(Shape::ConvexHull{.points = box({10.0F, 0.1F, 0.004F})}), sentence);
+    EXPECT_EQ(refusal(CollisionShape3D::ConvexHull{.points = box({1.0F, 1.0F, 2.0e-3F})}), "");
+    EXPECT_EQ(refusal(CollisionShape3D::ConvexHull{.points = box({1.0F, 1.0F, 0.5e-3F})}), sentence);
+    EXPECT_EQ(refusal(CollisionShape3D::ConvexHull{.points = box({10.0F, 0.1F, 0.02F})}), "");
+    EXPECT_EQ(refusal(CollisionShape3D::ConvexHull{.points = box({10.0F, 0.1F, 0.004F})}), sentence);
 }
 
-TEST_F(PhysicsShape3DTest, BuildsHullsUpToAKilometerOfTheirOriginAndRefusesFartherPoints) {
+TEST_F(CollisionShape3DTest, BuildsHullsUpToAKilometerOfTheirOriginAndRefusesFartherPoints) {
     const std::string sentence = "The points of a convex hull lie within 1000 meters of its origin along each axis. Place the points around the origin of the hull and move its body instead.";
 
     // Inputs of the shape fuzzer that trapped the hull builder of the physics: points billions of meters out beside points at the origin, and a hull of points almost a kilometer out whose tolerance once fell within the precision of its points.
@@ -205,39 +205,39 @@ TEST_F(PhysicsShape3DTest, BuildsHullsUpToAKilometerOfTheirOriginAndRefusesFarth
     EXPECT_EQ(test::PhysicsShapeInputs::build(faceWithoutArea), sentence);
     EXPECT_EQ(test::PhysicsShapeInputs::build(kilometerWide), std::nullopt);
 
-    std::vector<math::Vec3> corners = box({2.0F * Shape::kMaxHullCoordinate, 2.0F * Shape::kMaxHullCoordinate, 2.0F * Shape::kMaxHullCoordinate});
-    EXPECT_EQ(refusal(Shape::ConvexHull{.points = corners}), "");
+    std::vector<math::Vec3> corners = box({2.0F * CollisionShape3D::kMaxHullCoordinate, 2.0F * CollisionShape3D::kMaxHullCoordinate, 2.0F * CollisionShape3D::kMaxHullCoordinate});
+    EXPECT_EQ(refusal(CollisionShape3D::ConvexHull{.points = corners}), "");
 
-    corners.back().z = std::nextafter(Shape::kMaxHullCoordinate, 2.0F * Shape::kMaxHullCoordinate);
-    EXPECT_EQ(refusal(Shape::ConvexHull{.points = corners}), sentence);
+    corners.back().z = std::nextafter(CollisionShape3D::kMaxHullCoordinate, 2.0F * CollisionShape3D::kMaxHullCoordinate);
+    EXPECT_EQ(refusal(CollisionShape3D::ConvexHull{.points = corners}), sentence);
 }
 
-TEST_F(PhysicsShape3DTest, RefusesMalformedMeshesWithASentence) {
-    EXPECT_EQ(refusal(Shape::Mesh{.positions = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F}, .indices = {0, 1, 3}}), "A triangle of a triangle mesh names the vertex 3, and the mesh has 3 vertices.");
-    EXPECT_EQ(refusal(Shape::Mesh{.positions = {0.0F, 0.0F}}), "A triangle mesh takes three numbers for each vertex, for up to 16777216 vertices.");
-    EXPECT_EQ(refusal(Shape::Mesh{.positions = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F}}), "A triangle mesh needs at least one triangle with an area, and every triangle of this one has its corners on one line.");
-    EXPECT_EQ(refusal(Shape::Mesh{.positions = {0.0F, NAN, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F}}), "The positions of a triangle mesh must be finite numbers.");
-    EXPECT_EQ(refusal(Shape::Mesh{}), "A triangle mesh needs at least one triangle, with three vertices for each triangle.");
+TEST_F(CollisionShape3DTest, RefusesMalformedMeshesWithASentence) {
+    EXPECT_EQ(refusal(CollisionShape3D::Mesh{.positions = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F}, .indices = {0, 1, 3}}), "A triangle of a triangle mesh names the vertex 3, and the mesh has 3 vertices.");
+    EXPECT_EQ(refusal(CollisionShape3D::Mesh{.positions = {0.0F, 0.0F}}), "A triangle mesh takes three numbers for each vertex, for up to 16777216 vertices.");
+    EXPECT_EQ(refusal(CollisionShape3D::Mesh{.positions = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F}}), "A triangle mesh needs at least one triangle with an area, and every triangle of this one has its corners on one line.");
+    EXPECT_EQ(refusal(CollisionShape3D::Mesh{.positions = {0.0F, NAN, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F}}), "The positions of a triangle mesh must be finite numbers.");
+    EXPECT_EQ(refusal(CollisionShape3D::Mesh{}), "A triangle mesh needs at least one triangle, with three vertices for each triangle.");
 }
 
-TEST_F(PhysicsShape3DTest, RefusesHeightFieldsWhoseHeightsDoNotFillTheirGrid) {
-    EXPECT_EQ(refusal(Shape::HeightField{.heights = std::vector<float>(15, 0.0F), .sampleCount = 4}), "A heightfield of 4 samples on each side needs 16 heights, and it has 15.");
-    EXPECT_EQ(refusal(Shape::HeightField{.heights = std::vector<float>(4, 0.0F), .sampleCount = 2}), "A heightfield needs from 3 to 4096 samples on each side.");
-    EXPECT_EQ(refusal(Shape::HeightField{.heights = std::vector<float>(9, 0.0F), .sampleCount = 3, .holes = {9}}), "A hole of a heightfield names the sample 9, and the heightfield has 9 samples.");
-    EXPECT_EQ(refusal(Shape::HeightField{.heights = std::vector<float>(9, 0.0F), .sampleCount = 3, .scale = {1.0F, 0.0F, 1.0F}}), "The scale of a heightfield along y must be a finite number above zero.");
+TEST_F(CollisionShape3DTest, RefusesHeightFieldsWhoseHeightsDoNotFillTheirGrid) {
+    EXPECT_EQ(refusal(CollisionShape3D::HeightField{.heights = std::vector<float>(15, 0.0F), .sampleCount = 4}), "A heightfield of 4 samples on each side needs 16 heights, and it has 15.");
+    EXPECT_EQ(refusal(CollisionShape3D::HeightField{.heights = std::vector<float>(4, 0.0F), .sampleCount = 2}), "A heightfield needs from 3 to 4096 samples on each side.");
+    EXPECT_EQ(refusal(CollisionShape3D::HeightField{.heights = std::vector<float>(9, 0.0F), .sampleCount = 3, .holes = {9}}), "A hole of a heightfield names the sample 9, and the heightfield has 9 samples.");
+    EXPECT_EQ(refusal(CollisionShape3D::HeightField{.heights = std::vector<float>(9, 0.0F), .sampleCount = 3, .scale = {1.0F, 0.0F, 1.0F}}), "The scale of a heightfield along y must be a finite number above zero.");
 }
 
-TEST_F(PhysicsShape3DTest, RefusesCompoundsAndScalesThatDoNotSuitTheirShapes) {
-    const std::shared_ptr<const Shape> ball = make(Shape::Sphere{.radius = 0.5F});
-    const std::shared_ptr<const Shape> plane = make(Shape::Plane{});
-    EXPECT_EQ(refusal(Shape::StaticCompound{}), "A static compound needs at least one child.");
-    EXPECT_EQ(refusal(Shape::StaticCompound{.children = {{.shape = plane}}}), "A plane stands alone and is never the child of a static compound. Give the plane a body of its own.");
-    EXPECT_EQ(refusal(Shape::StaticCompound{.children = {{.shape = ball, .rotation = {0.0F, 0.0F, 0.0F, 2.0F}}}}), "The rotation of a child of a static compound must be a rotation, a quaternion of length one.");
-    EXPECT_EQ(refusal(Shape::Scaled{.shape = ball, .scale = {1.0F, 2.0F, 1.0F}}), "The scale does not suit the shape it scales. Spheres and capsules take the same scale on every axis, cylinders the same scale on x and z, and the children of a compound the scales their own shapes take.");
-    EXPECT_EQ(refusal(Shape::Scaled{.shape = ball, .scale = {1.0F, 0.0F, 1.0F}}), "The scale of a scaled shape must not be zero on any axis.");
+TEST_F(CollisionShape3DTest, RefusesCompoundsAndScalesThatDoNotSuitTheirShapes) {
+    const std::shared_ptr<const CollisionShape3D> ball = make(CollisionShape3D::Sphere{.radius = 0.5F});
+    const std::shared_ptr<const CollisionShape3D> plane = make(CollisionShape3D::Plane{});
+    EXPECT_EQ(refusal(CollisionShape3D::StaticCompound{}), "A static compound needs at least one child.");
+    EXPECT_EQ(refusal(CollisionShape3D::StaticCompound{.children = {{.shape = plane}}}), "A plane stands alone and is never the child of a static compound. Give the plane a body of its own.");
+    EXPECT_EQ(refusal(CollisionShape3D::StaticCompound{.children = {{.shape = ball, .rotation = {0.0F, 0.0F, 0.0F, 2.0F}}}}), "The rotation of a child of a static compound must be a rotation, a quaternion of length one.");
+    EXPECT_EQ(refusal(CollisionShape3D::Scaled{.shape = ball, .scale = {1.0F, 2.0F, 1.0F}}), "The scale does not suit the shape it scales. Spheres and capsules take the same scale on every axis, cylinders the same scale on x and z, and the children of a compound the scales their own shapes take.");
+    EXPECT_EQ(refusal(CollisionShape3D::Scaled{.shape = ball, .scale = {1.0F, 0.0F, 1.0F}}), "The scale of a scaled shape must not be zero on any axis.");
 
     const OtherBackend other;
-    const Shape::Settings foreign{.geometry = Shape::Scaled{.shape = ball, .scale = {2.0F, 2.0F, 2.0F}}};
+    const CollisionShape3D::Settings foreign{.geometry = CollisionShape3D::Scaled{.shape = ball, .scale = {2.0F, 2.0F, 2.0F}}};
     try {
         static_cast<void>(other.createShape(foreign));
         FAIL() << "A shape of another backend joined a shape.";

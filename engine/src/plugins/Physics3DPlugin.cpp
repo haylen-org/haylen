@@ -31,12 +31,12 @@ std::shared_ptr<physics3d::World> Physics3DPlugin::createWorld(const physics3d::
     return world;
 }
 
-std::shared_ptr<const physics3d::Shape> Physics3DPlugin::createShape(const physics3d::Shape::Settings& settings) const {
+std::shared_ptr<const physics3d::CollisionShape3D> Physics3DPlugin::createShape(const physics3d::CollisionShape3D::Settings& settings) const {
     return backends.getSelected().createShape(settings);
 }
 
 // The pools of the engine stop before its plugins, so the backend outlives every shape that builds on them.
-void Physics3DPlugin::createShapeAsync(physics3d::Shape::Settings settings, ShapeCompletion completion) const {
+void Physics3DPlugin::createShapeAsync(physics3d::CollisionShape3D::Settings settings, ShapeCompletion completion) const {
     const physics3d::Backend& backend = backends.getSelected();
     running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createShape(settings); }, std::move(completion));
 }

@@ -8,7 +8,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionCategories.hpp"
 #include "haylen/3d/physics/CollisionFilter.hpp"
-#include "haylen/3d/physics/Shape.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/core/Json.hpp"
@@ -22,13 +22,13 @@ class CollisionFilter3DTest : public ::testing::Test {
     static constexpr std::uint32_t kPlayer = 1U << 1;
     static constexpr std::uint32_t kGhost = 1U << 31;
 
-    [[nodiscard]] std::shared_ptr<const Shape> make(Shape::Geometry geometry) const {
+    [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry) const {
         return backend.createShape({.geometry = std::move(geometry)});
     }
 
     // A floor of the ground category whose top lies at zero.
     void addFloor(World& world) const {
-        world.createBody({.type = Body::Type::Static, .shape = make(Shape::Box{.size = {40.0F, 1.0F, 40.0F}}), .position = {0.0F, -0.5F, 0.0F}, .filter = {.category = kGround}});
+        world.createBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}), .position = {0.0F, -0.5F, 0.0F}, .filter = {.category = kGround}});
     }
 
     static void run(World& world, int steps) {
@@ -38,7 +38,7 @@ class CollisionFilter3DTest : public ::testing::Test {
     }
 
     jolt::Backend backend;
-    std::shared_ptr<const Shape> crate = make(Shape::Box{.size = {1.0F, 1.0F, 1.0F}});
+    std::shared_ptr<const CollisionShape3D> crate = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}});
 };
 
 TEST_F(CollisionFilter3DTest, CollidesWhenEachCategoryMeetsTheOtherMaskUnlessAGroupDecides) {

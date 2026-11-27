@@ -20,8 +20,8 @@ class MeshBvh;
 
 namespace haylen::physics3d {
 
-// The collision shape of 3D bodies, in meters, which the backend of the worlds makes from `Shape::Settings`. A shape never changes once it is made, so many bodies of any world of its backend share one, and it lives while a body or a compound holds it. Every round shape stands along `y`, so a capsule or a cylinder stands upright.
-class Shape {
+// The collision shape of 3D bodies, in meters, which the backend of the worlds makes from `CollisionShape3D::Settings`. A shape never changes once it is made, so many bodies of any world of its backend share one, and it lives while a body or a compound holds it. Every round shape stands along `y`, so a capsule or a cylinder stands upright.
+class CollisionShape3D {
   public:
     static constexpr float kDefaultConvexRadius = 0.05F;
 
@@ -106,7 +106,7 @@ class Shape {
 
     // A part of a compound, placed in the space of the compound.
     struct Child {
-        std::shared_ptr<const Shape> shape{};
+        std::shared_ptr<const CollisionShape3D> shape{};
         math::Vec3 position{};
         math::Quat rotation = math::Quat::identity();
     };
@@ -121,13 +121,13 @@ class Shape {
 
     // Spheres and capsules take the same scale on every axis, and cylinders the same scale on `x` and `z`. A negative scale mirrors the shape.
     struct Scaled {
-        std::shared_ptr<const Shape> shape{};
+        std::shared_ptr<const CollisionShape3D> shape{};
         math::Vec3 scale{1.0F, 1.0F, 1.0F};
     };
 
     // Moves the center of mass of the shape by the offset without moving the shape, such as the low center of mass of a car that stays on its wheels.
     struct OffsetCenterOfMass {
-        std::shared_ptr<const Shape> shape{};
+        std::shared_ptr<const CollisionShape3D> shape{};
         math::Vec3 offset{};
     };
 
@@ -158,11 +158,11 @@ class Shape {
     // The farthest a point of a hull lies from the origin of the hull along each axis, in meters, within which floats place the points of a hull finely enough for the physics to build it.
     static constexpr float kMaxHullCoordinate = 1000.0F;
 
-    explicit Shape(Kind shapeKind) noexcept : kind(shapeKind) {}
-    virtual ~Shape() = default;
+    explicit CollisionShape3D(Kind shapeKind) noexcept : kind(shapeKind) {}
+    virtual ~CollisionShape3D() = default;
 
-    Shape(const Shape&) = delete;
-    Shape& operator=(const Shape&) = delete;
+    CollisionShape3D(const CollisionShape3D&) = delete;
+    CollisionShape3D& operator=(const CollisionShape3D&) = delete;
 
     [[nodiscard]] static std::optional<Kind> kindFromName(std::string_view name) noexcept;
     [[nodiscard]] static std::string_view kindName(Kind value) noexcept;
@@ -198,7 +198,7 @@ class Shape {
     static void requireFinite(std::string_view what, math::Vec3 value);
     static void requireConvexRadius(std::string_view kind, float value, float largest);
     static void requireRotation(std::string_view what, const math::Quat& value);
-    static void requireChild(std::string_view what, const std::shared_ptr<const Shape>& child, std::string_view backend);
+    static void requireChild(std::string_view what, const std::shared_ptr<const CollisionShape3D>& child, std::string_view backend);
     static void checkHull(const ConvexHull& hull);
     [[nodiscard]] static bool spreadsAlongEveryAxis(const std::vector<math::Vec3>& points);
     static void checkMesh(const Mesh& mesh);

@@ -20,22 +20,22 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.backends()`](#physics3dbackends) | The names of the registered backends | [Backends and categories](#backends-and-categories) |
 | [`physics3d.category(name)`](#physics3dcategoryname) | The bit of a collision category | [Backends and categories](#backends-and-categories) |
 | [`physics3d.categories()`](#physics3dcategories) | The names of the collision categories | [Backends and categories](#backends-and-categories) |
-| [`physics3d.newSphere(radius, options)`](#physics3dnewsphereradius-options) | A [`Shape3D`](#shape3d) | [Shape3D](#shape3d) |
-| [`physics3d.newBox(size, options)`](#physics3dnewboxsize-options) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newCapsule(height, radius, options)`](#physics3dnewcapsuleheight-radius-options) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newTaperedCapsule(height, topRadius, bottomRadius, options)`](#physics3dnewtaperedcapsuleheight-topradius-bottomradius-options) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newCylinder(height, radius, options)`](#physics3dnewcylinderheight-radius-options) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newTaperedCylinder(height, topRadius, bottomRadius, options)`](#physics3dnewtaperedcylinderheight-topradius-bottomradius-options) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newConvexHull(points, options)`](#physics3dnewconvexhullpoints-options) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newMesh(positions, indices)`](#physics3dnewmeshpositions-indices) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newHeightField(heights, sampleCount, options)`](#physics3dnewheightfieldheights-samplecount-options) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newPlane(normal, distance, options)`](#physics3dnewplanenormal-distance-options) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newCompound(children, options)`](#physics3dnewcompoundchildren-options) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newScaled(shape, scale)`](#physics3dnewscaledshape-scale) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newOffsetCenterOfMass(shape, offset)`](#physics3dnewoffsetcenterofmassshape-offset) | A `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newConvexHullAsync(points, options)`](#asynchronous-shapes) | A promise of a `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newMeshAsync(positions, indices)`](#asynchronous-shapes) | A promise of a `Shape3D` | [Shape3D](#shape3d) |
-| [`physics3d.newHeightFieldAsync(heights, sampleCount, options)`](#asynchronous-shapes) | A promise of a `Shape3D` | [Shape3D](#shape3d) |
+| [`physics3d.newSphere(radius, options)`](#physics3dnewsphereradius-options) | A [`CollisionShape3D`](#collisionshape3d) | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newBox(size, options)`](#physics3dnewboxsize-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newCapsule(height, radius, options)`](#physics3dnewcapsuleheight-radius-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newTaperedCapsule(height, topRadius, bottomRadius, options)`](#physics3dnewtaperedcapsuleheight-topradius-bottomradius-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newCylinder(height, radius, options)`](#physics3dnewcylinderheight-radius-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newTaperedCylinder(height, topRadius, bottomRadius, options)`](#physics3dnewtaperedcylinderheight-topradius-bottomradius-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newConvexHull(points, options)`](#physics3dnewconvexhullpoints-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newMesh(positions, indices)`](#physics3dnewmeshpositions-indices) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newHeightField(heights, sampleCount, options)`](#physics3dnewheightfieldheights-samplecount-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newPlane(normal, distance, options)`](#physics3dnewplanenormal-distance-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newCompound(children, options)`](#physics3dnewcompoundchildren-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newScaled(shape, scale)`](#physics3dnewscaledshape-scale) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newOffsetCenterOfMass(shape, offset)`](#physics3dnewoffsetcenterofmassshape-offset) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newConvexHullAsync(points, options)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newMeshAsync(positions, indices)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newHeightFieldAsync(heights, sampleCount, options)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 
 ## PhysicsWorld3D
 
@@ -171,7 +171,7 @@ Makes a body and returns it. The table `options` needs `shape`, and every other 
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `shape` | Shape3D | none | The shape the body collides with. |
+| `shape` | CollisionShape3D | none | The shape the body collides with. |
 | `type` | string | `'dynamic'` | `'static'` never moves, `'kinematic'` moves only by its velocity and `moveTo`, and `'dynamic'` moves by forces and contacts. |
 | `position` | Vec3 or `{x, y, z}` | `{0, 0, 0}` | Where the origin of the shape lies. |
 | `rotation` | Quat or `{x, y, z, w}` | no turn | The rotation, a quaternion of length one. |
@@ -322,7 +322,7 @@ Destroys the body. Destroying a destroyed body does nothing.
 | `sensor`, `collideWithStatic`, `enhancedInternalEdgeRemoval`, `enabled` | boolean | read and write | The options of the same names. |
 | `category`, `mask` | integer | read and write | The options of the same names, read as integers and written in any of their forms. |
 | `group` | integer | read and write | The option `group`. |
-| `shape` | Shape3D | read and write | The shape, or the own copy of a mutable compound. A new shape gives the body its mass unless the mass was set. |
+| `shape` | CollisionShape3D | read and write | The shape, or the own copy of a mutable compound. A new shape gives the body its mass unless the mass was set. |
 | `bounds` | Box | read | The box that holds the body in the world. |
 | `childCount` | integer | read | The children of the own mutable compound of the body. |
 | `data` | any | read and write | A value of the app that the body keeps, such as the entity it belongs to. |
@@ -349,9 +349,9 @@ tween.to(door, 0.8, {rotation = m.fromAxisAngle(m.up(), math.pi / 2)}, {ease = '
 | `The 3D physics world of the body was destroyed.` | A member of a body whose world was destroyed. |
 | `The shape of a 3D body was made by the 3D physics backend "<name>", and the world takes only shapes of its own backend "<name>".` | A shape of another backend. |
 
-## Shape3D
+## CollisionShape3D
 
-A `Shape3D`, named `haylen.Shape3D` in messages, is the collision shape of 3D bodies. The functions `physics3d.new...` make one with the backend that new worlds take. A shape never changes once it is made, so many bodies share one, and two values of the same shape compare equal with `==`. Round shapes stand along `y` around their middle. The [guide](../3d/physics.md#shapes) explains which shape suits which object.
+A `CollisionShape3D`, named `haylen.CollisionShape3D` in messages, is the collision shape of 3D bodies. The functions `physics3d.new...` make one with the backend that new worlds take. A shape never changes once it is made, so many bodies share one, and two values of the same shape compare equal with `==`. Round shapes stand along `y` around their middle. The [guide](../3d/physics.md#shapes) explains which shape suits which object.
 
 A shape with a volume takes a mass from its density, in kilograms per cubic meter, which is `1000` unless the option `density` says otherwise, the density of water. A mesh, a heightfield and a plane have no volume, so only static and kinematic bodies take them.
 
@@ -491,7 +491,7 @@ async.spawn(function()
 end)
 ```
 
-### Shape3D properties
+### CollisionShape3D properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |

@@ -1,4 +1,4 @@
-#include "haylen/3d/physics/Shape.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,7 +11,7 @@
 
 namespace haylen::physics3d {
 
-const std::array<std::pair<std::string_view, Shape::Kind>, 14> Shape::kKindNames{{
+const std::array<std::pair<std::string_view, CollisionShape3D::Kind>, 14> CollisionShape3D::kKindNames{{
     {"sphere", Kind::Sphere},
     {"box", Kind::Box},
     {"capsule", Kind::Capsule},
@@ -28,7 +28,7 @@ const std::array<std::pair<std::string_view, Shape::Kind>, 14> Shape::kKindNames
     {"offsetCenterOfMass", Kind::OffsetCenterOfMass},
 }};
 
-std::optional<Shape::Kind> Shape::kindFromName(std::string_view name) noexcept {
+std::optional<CollisionShape3D::Kind> CollisionShape3D::kindFromName(std::string_view name) noexcept {
     for (const auto& [text, value] : kKindNames) {
         if (text == name) {
             return value;
@@ -38,7 +38,7 @@ std::optional<Shape::Kind> Shape::kindFromName(std::string_view name) noexcept {
     return std::nullopt;
 }
 
-std::string_view Shape::kindName(Kind value) noexcept {
+std::string_view CollisionShape3D::kindName(Kind value) noexcept {
     for (const auto& [text, each] : kKindNames) {
         if (each == value) {
             return text;
@@ -48,37 +48,37 @@ std::string_view Shape::kindName(Kind value) noexcept {
     return kKindNames.front().first;
 }
 
-Shape::Mesh Shape::Mesh::fromBvh(const spatial3d::MeshBvh& bvh) {
+CollisionShape3D::Mesh CollisionShape3D::Mesh::fromBvh(const spatial3d::MeshBvh& bvh) {
     return {.positions = bvh.getPositions(), .indices = bvh.getIndices()};
 }
 
-void Shape::requirePositive(std::string_view what, float value) {
+void CollisionShape3D::requirePositive(std::string_view what, float value) {
     if (!std::isfinite(value) || value <= 0.0F) {
         throw std::invalid_argument(std::format("The {} must be a finite number above zero.", what));
     }
 }
 
-void Shape::requireFinite(std::string_view what, math::Vec3 value) {
+void CollisionShape3D::requireFinite(std::string_view what, math::Vec3 value) {
     if (!value.isFinite()) {
         throw std::invalid_argument(std::format("The {} must be a vector of three finite numbers.", what));
     }
 }
 
 // A convex radius rounds the edges inside the shape, so it fits within the smallest half size.
-void Shape::requireConvexRadius(std::string_view kind, float value, float largest) {
+void CollisionShape3D::requireConvexRadius(std::string_view kind, float value, float largest) {
     if (!std::isfinite(value) || value < 0.0F || value > largest) {
         throw std::invalid_argument(std::format("The convex radius of a {} must be from 0 to {:.6g}, half of its smallest size.", kind, largest));
     }
 }
 
-void Shape::requireRotation(std::string_view what, const math::Quat& value) {
+void CollisionShape3D::requireRotation(std::string_view what, const math::Quat& value) {
     const float length = value.getLength();
     if (!std::isfinite(length) || std::abs(length - 1.0F) > kRotationTolerance) {
         throw std::invalid_argument(std::format("The {} must be a rotation, a quaternion of length one.", what));
     }
 }
 
-void Shape::requireChild(std::string_view what, const std::shared_ptr<const Shape>& child, std::string_view backend) {
+void CollisionShape3D::requireChild(std::string_view what, const std::shared_ptr<const CollisionShape3D>& child, std::string_view backend) {
     if (child == nullptr) {
         throw std::invalid_argument(std::format("The {} needs a shape.", what));
     }
@@ -88,7 +88,7 @@ void Shape::requireChild(std::string_view what, const std::shared_ptr<const Shap
     }
 }
 
-void Shape::checkHull(const ConvexHull& hull) {
+void CollisionShape3D::checkHull(const ConvexHull& hull) {
     if (hull.points.size() < 4 || hull.points.size() > kMaxHullPoints) {
         throw std::invalid_argument(std::format("A convex hull needs from 4 to {} points.", kMaxHullPoints));
     }
@@ -111,7 +111,7 @@ void Shape::checkHull(const ConvexHull& hull) {
 }
 
 // The points span a length from the first point to the point farthest from it, a width from that line to the point farthest from it and a thickness across the plane of the three, and each must reach the least spread. Every point lies within the length of the first point, so a finite length keeps every distance finite.
-bool Shape::spreadsAlongEveryAxis(const std::vector<math::Vec3>& points) {
+bool CollisionShape3D::spreadsAlongEveryAxis(const std::vector<math::Vec3>& points) {
     const math::Vec3 first = points.front();
     const auto byDistance = [first](math::Vec3 lhs, math::Vec3 rhs) { return math::Vec3::distanceSquared(first, lhs) < math::Vec3::distanceSquared(first, rhs); };
     const math::Vec3 line = *std::ranges::max_element(points, byDistance) - first;
@@ -136,7 +136,7 @@ bool Shape::spreadsAlongEveryAxis(const std::vector<math::Vec3>& points) {
     return acrossPlane(*highest) - acrossPlane(*lowest) >= leastSpread;
 }
 
-void Shape::checkMesh(const Mesh& mesh) {
+void CollisionShape3D::checkMesh(const Mesh& mesh) {
     const std::size_t vertices = mesh.positions.size() / 3;
     if (mesh.positions.size() % 3 != 0 || vertices > kMaxMeshVertices) {
         throw std::invalid_argument(std::format("A triangle mesh takes three numbers for each vertex, for up to {} vertices.", kMaxMeshVertices));
@@ -160,7 +160,7 @@ void Shape::checkMesh(const Mesh& mesh) {
     }
 }
 
-void Shape::checkHeightField(const HeightField& field) {
+void CollisionShape3D::checkHeightField(const HeightField& field) {
     if (field.sampleCount < 3 || field.sampleCount > kMaxHeightFieldSamples) {
         throw std::invalid_argument(std::format("A heightfield needs from 3 to {} samples on each side.", kMaxHeightFieldSamples));
     }
@@ -187,7 +187,7 @@ void Shape::checkHeightField(const HeightField& field) {
     }
 }
 
-void Shape::checkChildren(std::string_view kind, const std::vector<Child>& children, std::string_view backend, bool mayBeEmpty) {
+void CollisionShape3D::checkChildren(std::string_view kind, const std::vector<Child>& children, std::string_view backend, bool mayBeEmpty) {
     if (children.empty() && !mayBeEmpty) {
         throw std::invalid_argument(std::format("A {} needs at least one child.", kind));
     }
@@ -206,7 +206,7 @@ void Shape::checkChildren(std::string_view kind, const std::vector<Child>& child
     }
 }
 
-void Shape::Settings::validate(std::string_view backend) const {
+void CollisionShape3D::Settings::validate(std::string_view backend) const {
     requirePositive("density of a shape", density);
 
     // clang-format off

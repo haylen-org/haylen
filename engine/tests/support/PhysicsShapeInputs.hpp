@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
-#include "haylen/3d/physics/Shape.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 
 namespace haylen::test {
 
@@ -18,10 +18,10 @@ class PhysicsShapeInputs final {
 
   private:
     // The first half of the floats are positions and the rest are indices, so meshes of every size and every index meet the checks.
-    [[nodiscard]] static physics3d::Shape::Mesh readMesh(std::span<const std::uint8_t> body);
+    [[nodiscard]] static physics3d::CollisionShape3D::Mesh readMesh(std::span<const std::uint8_t> body);
 
     // Every float after the first byte is a height. An even first byte makes the largest grid that the heights fill, and an odd one names the side of the grid itself, so both grids that fill and grids that do not meet the checks.
-    [[nodiscard]] static physics3d::Shape::HeightField readHeightField(std::span<const std::uint8_t> body);
+    [[nodiscard]] static physics3d::CollisionShape3D::HeightField readHeightField(std::span<const std::uint8_t> body);
 
     [[nodiscard]] static std::vector<math::Vec3> readPoints(std::span<const std::uint8_t> body);
     [[nodiscard]] static std::vector<float> readFloats(std::span<const std::uint8_t> body);

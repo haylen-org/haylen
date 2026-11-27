@@ -9,7 +9,7 @@
 
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/Body.hpp"
-#include "haylen/3d/physics/Shape.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
 #include "support/AllocationTracker.hpp"
@@ -21,13 +21,13 @@ class PhysicsBody3DTest : public ::testing::Test {
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr float kRestTolerance = 0.005F;
 
-    [[nodiscard]] std::shared_ptr<const Shape> make(Shape::Geometry geometry, float density = 1000.0F) const {
+    [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry, float density = 1000.0F) const {
         return backend.createShape({.geometry = std::move(geometry), .density = density});
     }
 
     // A floor whose top lies at zero, a hundred meters wide.
     Body addFloor(World& world, float friction = 0.5F) const {
-        return world.createBody({.type = Body::Type::Static, .shape = make(Shape::Box{.size = {100.0F, 1.0F, 100.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = friction});
+        return world.createBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {100.0F, 1.0F, 100.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = friction});
     }
 
     // A body at rest sits on what holds it, within the overlap that the solver leaves to keep piles steady.
@@ -54,8 +54,8 @@ class PhysicsBody3DTest : public ::testing::Test {
     }
 
     jolt::Backend backend;
-    std::shared_ptr<const Shape> ball = make(Shape::Sphere{.radius = 0.25F});
-    std::shared_ptr<const Shape> crate = make(Shape::Box{.size = {1.0F, 1.0F, 1.0F}});
+    std::shared_ptr<const CollisionShape3D> ball = make(CollisionShape3D::Sphere{.radius = 0.25F});
+    std::shared_ptr<const CollisionShape3D> crate = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}});
 };
 
 TEST_F(PhysicsBody3DTest, LetsASphereFallOntoTheFloorAndRest) {
@@ -73,8 +73,8 @@ TEST_F(PhysicsBody3DTest, LetsASphereFallOntoTheFloorAndRest) {
 
 TEST_F(PhysicsBody3DTest, StopsAFastSphereAtAThinWallOnlyWithLinearCast) {
     World world({.gravity = {}}, backend);
-    world.createBody({.type = Body::Type::Static, .shape = make(Shape::Box{.size = {0.05F, 4.0F, 4.0F}}), .position = {5.0F, 0.0F, 0.0F}});
-    const std::shared_ptr<const Shape> bullet = make(Shape::Sphere{.radius = 0.05F});
+    world.createBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {0.05F, 4.0F, 4.0F}}), .position = {5.0F, 0.0F, 0.0F}});
+    const std::shared_ptr<const CollisionShape3D> bullet = make(CollisionShape3D::Sphere{.radius = 0.05F});
     const Body swept = world.createBody({.shape = bullet, .position = {0.0F, 1.0F, 0.0F}, .linearVelocity = {400.0F, 0.0F, 0.0F}, .motionQuality = Body::MotionQuality::LinearCast, .linearDamping = 0.0F});
     const Body jumping = world.createBody({.shape = bullet, .position = {0.0F, -1.0F, 0.0F}, .linearVelocity = {400.0F, 0.0F, 0.0F}, .linearDamping = 0.0F});
     run(world, 6);
@@ -183,7 +183,7 @@ TEST_F(PhysicsBody3DTest, BouncesAndSlidesByTheRulesThatCombineItsMaterial) {
 
     World slope({}, backend);
     const math::Quat tilt = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.3F);
-    slope.createBody({.type = Body::Type::Static, .shape = make(Shape::Box{.size = {40.0F, 1.0F, 40.0F}}), .position = {0.0F, -0.5F, 0.0F}, .rotation = tilt, .friction = 1.0F});
+    slope.createBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}), .position = {0.0F, -0.5F, 0.0F}, .rotation = tilt, .friction = 1.0F});
     const math::Vec3 above = math::Vec3{0.0F, -0.5F, 0.0F} + tilt.rotate({0.0F, 1.0F, 0.0F});
     const Body gripping = slope.createBody({.shape = crate, .position = above + math::Vec3{0.0F, 0.0F, -3.0F}, .rotation = tilt, .friction = 1.0F});
     const Body slipping = slope.createBody({.shape = crate, .position = above + math::Vec3{0.0F, 0.0F, 3.0F}, .rotation = tilt, .friction = 1.0F, .frictionCombine = Body::CombineRule::Multiply});
@@ -247,7 +247,7 @@ TEST_F(PhysicsBody3DTest, ChangesItsTypeAndSleepsAndWakesOnRequest) {
 
 TEST_F(PhysicsBody3DTest, CarriesWhatStandsOnAKinematicBodyThatMovesToItsTargets) {
     World world({}, backend);
-    Body platform = world.createBody({.type = Body::Type::Kinematic, .shape = make(Shape::Box{.size = {4.0F, 0.5F, 4.0F}}), .friction = 1.0F});
+    Body platform = world.createBody({.type = Body::Type::Kinematic, .shape = make(CollisionShape3D::Box{.size = {4.0F, 0.5F, 4.0F}}), .friction = 1.0F});
     const Body rider = world.createBody({.shape = crate, .position = {0.0F, 0.75F, 0.0F}, .friction = 1.0F});
     run(world, 30);
     for (int step = 1; step <= 60; ++step) {
@@ -355,7 +355,7 @@ TEST_F(PhysicsBody3DTest, TurnsItsHandlesInvalidOnceTheBodyOrItsWorldGoes) {
 
 TEST_F(PhysicsBody3DTest, GivesEachBodyItsOwnCopyOfAMutableCompound) {
     World world({.gravity = {}}, backend);
-    const std::shared_ptr<const Shape> ship = make(Shape::MutableCompound{.children = {{.shape = crate}}});
+    const std::shared_ptr<const CollisionShape3D> ship = make(CollisionShape3D::MutableCompound{.children = {{.shape = crate}}});
     Body first = world.createBody({.shape = ship});
     const Body second = world.createBody({.shape = ship, .position = {10.0F, 0.0F, 0.0F}});
     const float single = first.getMass();
@@ -382,7 +382,7 @@ TEST_F(PhysicsBody3DTest, GivesEachBodyItsOwnCopyOfAMutableCompound) {
 
 TEST_F(PhysicsBody3DTest, RefusesBodiesThatTheirShapeOrOptionsDoNotSuit) {
     World world({}, backend);
-    const std::shared_ptr<const Shape> floor = make(Shape::Mesh{.positions = {-5.0F, 0.0F, -5.0F, 5.0F, 0.0F, -5.0F, 0.0F, 0.0F, 5.0F}});
+    const std::shared_ptr<const CollisionShape3D> floor = make(CollisionShape3D::Mesh{.positions = {-5.0F, 0.0F, -5.0F, 5.0F, 0.0F, -5.0F, 0.0F, 0.0F, 5.0F}});
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.createBody({.shape = floor}); }), "A dynamic 3D body needs a shape with a volume, and a mesh has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.createBody({}); }), "A 3D body needs a shape.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.createBody({.shape = ball, .locks = {true, true, true, true, true, true}}); }), "A dynamic 3D body locked on every axis never moves. Make it static, or leave one axis free.");

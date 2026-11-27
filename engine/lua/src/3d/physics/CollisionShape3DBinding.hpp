@@ -7,24 +7,24 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/physics/Shape.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/lua/Table.hpp"
 
 namespace haylen::lua::physics3d {
 
-// Installs the `Shape3D` class of `haylen.physics3d` and the functions of the module that make shapes, with an asynchronous version of each heavy one that builds on the task pool. Vertices, triangles and samples count from one like a Lua array.
-class ShapeBinding final {
+// Installs the `CollisionShape3D` class of `haylen.physics3d` and the functions of the module that make shapes, with an asynchronous version of each heavy one that builds on the task pool. Vertices, triangles and samples count from one like a Lua array.
+class CollisionShape3DBinding final {
   public:
     static void install(lua_State* L);
 
     // Sets the functions that make shapes on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
-    // Pushes a shape as a `Shape3D`.
-    static void push(lua_State* L, std::shared_ptr<const haylen::physics3d::Shape> shape);
+    // Pushes a shape as a `CollisionShape3D`.
+    static void push(lua_State* L, std::shared_ptr<const haylen::physics3d::CollisionShape3D> shape);
 
-    // Returns the shape of the `Shape3D` at the stack index.
-    [[nodiscard]] static const std::shared_ptr<const haylen::physics3d::Shape>& check(lua_State* L, int index);
+    // Returns the shape of the `CollisionShape3D` at the stack index.
+    [[nodiscard]] static const std::shared_ptr<const haylen::physics3d::CollisionShape3D>& check(lua_State* L, int index);
 
   private:
     static constexpr std::array<std::string_view, 1> kDensityFields{"density"};
@@ -35,18 +35,18 @@ class ShapeBinding final {
     static constexpr std::array<std::string_view, 3> kChildFields{"shape", "position", "rotation"};
 
     // Reads the density and, for a shape with edges to round, the convex radius of the options at the stack index into the settings of the geometry.
-    template <typename Geometry> [[nodiscard]] static haylen::physics3d::Shape::Settings readSettings(lua_State* L, int options, Geometry geometry);
+    template <typename Geometry> [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readSettings(lua_State* L, int options, Geometry geometry);
 
-    [[nodiscard]] static haylen::physics3d::Shape::Settings readHull(lua_State* L);
-    [[nodiscard]] static haylen::physics3d::Shape::Settings readMesh(lua_State* L);
-    [[nodiscard]] static haylen::physics3d::Shape::Settings readHeightField(lua_State* L);
-    [[nodiscard]] static std::vector<haylen::physics3d::Shape::Child> readChildren(lua_State* L, int index);
+    [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHull(lua_State* L);
+    [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readMesh(lua_State* L);
+    [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHeightField(lua_State* L);
+    [[nodiscard]] static std::vector<haylen::physics3d::CollisionShape3D::Child> readChildren(lua_State* L, int index);
     [[nodiscard]] static std::vector<float> readHeights(lua_State* L, int index);
     [[nodiscard]] static std::vector<std::uint32_t> readHoles(lua_State* L, int index, std::size_t samples);
 
     // Makes the shape now and pushes it, or makes it on the task pool and pushes a promise of it.
-    static int make(lua_State* L, const haylen::physics3d::Shape::Settings& settings);
-    static int makeAsync(lua_State* L, haylen::physics3d::Shape::Settings settings);
+    static int make(lua_State* L, const haylen::physics3d::CollisionShape3D::Settings& settings);
+    static int makeAsync(lua_State* L, haylen::physics3d::CollisionShape3D::Settings settings);
 
     static int newSphere(lua_State* L);
     static int newBox(lua_State* L);

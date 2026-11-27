@@ -9,8 +9,8 @@
 
 #include "3d/physics/ScriptedBody.hpp"
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
-#include "haylen/3d/physics/Shape.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Type.hpp"
@@ -27,21 +27,21 @@ template <> struct Type<lua::physics3d::ScriptedBody> {
     using Storage = lua::physics3d::ScriptedBody;
 };
 
-template <> struct Type<const haylen::physics3d::Shape> {
-    static constexpr const char* name = "haylen.Shape3D";
-    using Storage = std::shared_ptr<const haylen::physics3d::Shape>;
+template <> struct Type<const haylen::physics3d::CollisionShape3D> {
+    static constexpr const char* name = "haylen.CollisionShape3D";
+    using Storage = std::shared_ptr<const haylen::physics3d::CollisionShape3D>;
 };
 
 } // namespace haylen::lua
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::physics3d::Shape::Kind> {
-    static std::optional<haylen::physics3d::Shape::Kind> fromName(std::string_view name) {
-        return haylen::physics3d::Shape::kindFromName(name);
+template <> struct EnumNames<haylen::physics3d::CollisionShape3D::Kind> {
+    static std::optional<haylen::physics3d::CollisionShape3D::Kind> fromName(std::string_view name) {
+        return haylen::physics3d::CollisionShape3D::kindFromName(name);
     }
-    static std::string_view name(haylen::physics3d::Shape::Kind value) {
-        return haylen::physics3d::Shape::kindName(value);
+    static std::string_view name(haylen::physics3d::CollisionShape3D::Kind value) {
+        return haylen::physics3d::CollisionShape3D::kindName(value);
     }
 };
 
@@ -130,7 +130,7 @@ template <> struct EnumNames<haylen::physics3d::Joint::PathRotation> {
 
 namespace haylen::lua::physics3d {
 
-// Installs `haylen.physics3d` with the `PhysicsWorld3D` class, the worlds in meters that the selected backend simulates, the `Body3D` class of their bodies, the `Joint3D` class of their joints and the `Shape3D` class of their collision shapes.
+// Installs `haylen.physics3d` with the `PhysicsWorld3D` class, the worlds in meters that the selected backend simulates, the `Body3D` class of their bodies, the `Joint3D` class of their joints and the `CollisionShape3D` class of their collision shapes.
 class Physics3DBinding final {
   public:
     static void install(lua_State* L);

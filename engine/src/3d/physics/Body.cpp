@@ -116,7 +116,7 @@ void Body::requireTransform(const Transform& value) {
     requireRotation("rotation", value.rotation);
 }
 
-void Body::requireShape(const std::shared_ptr<const Shape>& shape, Type type, std::string_view backend) {
+void Body::requireShape(const std::shared_ptr<const CollisionShape3D>& shape, Type type, std::string_view backend) {
     if (shape == nullptr) {
         throw std::invalid_argument("A 3D body needs a shape.");
     }
@@ -126,7 +126,7 @@ void Body::requireShape(const std::shared_ptr<const Shape>& shape, Type type, st
     }
 
     if (type == Type::Dynamic && !shape->isSolid()) {
-        throw std::invalid_argument(std::format("A dynamic 3D body needs a shape with a volume, and a {} has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.", Shape::kindName(shape->getKind())));
+        throw std::invalid_argument(std::format("A dynamic 3D body needs a shape with a volume, and a {} has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.", CollisionShape3D::kindName(shape->getKind())));
     }
 }
 
@@ -202,7 +202,7 @@ void Body::requireDynamic(std::string_view action) const {
 }
 
 void Body::requireMutableCompound() const {
-    if (getShape()->getKind() != Shape::Kind::MutableCompound) {
+    if (getShape()->getKind() != CollisionShape3D::Kind::MutableCompound) {
         throw std::logic_error("Only a 3D body whose shape is a mutable compound has children of its own.");
     }
 }
@@ -528,11 +528,11 @@ void Body::setFilter(const CollisionFilter& value) {
     checkedWorld().getSimulation().setBodyFilter(id, value);
 }
 
-std::shared_ptr<const Shape> Body::getShape() const {
+std::shared_ptr<const CollisionShape3D> Body::getShape() const {
     return checkedWorld().getSimulation().getBodyShape(id);
 }
 
-void Body::setShape(std::shared_ptr<const Shape> value) {
+void Body::setShape(std::shared_ptr<const CollisionShape3D> value) {
     Simulation& simulation = checkedWorld().getSimulation();
     requireShape(value, simulation.getBodyType(id), world->getBackendName());
     simulation.setBodyShape(id, value);
@@ -547,14 +547,14 @@ std::size_t Body::getChildCount() const {
     return world->getSimulation().getChildCount(id);
 }
 
-std::size_t Body::addChild(const Shape::Child& child) {
+std::size_t Body::addChild(const CollisionShape3D::Child& child) {
     requireMutableCompound();
     if (child.shape == nullptr) {
         throw std::invalid_argument("A child of a 3D body needs a shape.");
     }
 
     requireShape(child.shape, getType(), world->getBackendName());
-    if (child.shape->getKind() == Shape::Kind::Plane) {
+    if (child.shape->getKind() == CollisionShape3D::Kind::Plane) {
         throw std::invalid_argument("A plane stands alone and is never the child of a mutable compound. Give the plane a body of its own.");
     }
 

@@ -6,7 +6,7 @@
 
 #include "haylen/3d/physics/BackendRegistry.hpp"
 #include "haylen/3d/physics/CollisionCategories.hpp"
-#include "haylen/3d/physics/Shape.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/core/Connection.hpp"
@@ -64,11 +64,11 @@ class Physics3DPlugin final : public Plugin {
     [[nodiscard]] std::shared_ptr<physics3d::World> createWorld(const physics3d::WorldSettings& settings);
 
     // Makes a shape with the selected backend. Throws as `physics3d::Backend::createShape` does.
-    [[nodiscard]] std::shared_ptr<const physics3d::Shape> createShape(const physics3d::Shape::Settings& settings) const;
+    [[nodiscard]] std::shared_ptr<const physics3d::CollisionShape3D> createShape(const physics3d::CollisionShape3D::Settings& settings) const;
 
     // Makes a shape with the selected backend on the task pool, which suits meshes, hulls and heightfields, and hands the shape or the sentence of its failure to the completion on the frame thread.
-    using ShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const physics3d::Shape>>)>;
-    void createShapeAsync(physics3d::Shape::Settings settings, ShapeCompletion completion) const;
+    using ShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const physics3d::CollisionShape3D>>)>;
+    void createShapeAsync(physics3d::CollisionShape3D::Settings settings, ShapeCompletion completion) const;
 
   private:
     core::Engine* running = nullptr;

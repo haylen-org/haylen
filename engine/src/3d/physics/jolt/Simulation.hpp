@@ -64,12 +64,12 @@ class Simulation final : public physics3d::Simulation {
     [[nodiscard]] math::Vec3 getVelocityAt(BodyId id, math::Vec3 point) const override;
     void pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point) override;
     [[nodiscard]] math::Box getBodyBounds(BodyId id) const override;
-    [[nodiscard]] std::shared_ptr<const physics3d::Shape> getBodyShape(BodyId id) const override;
-    void setBodyShape(BodyId id, const std::shared_ptr<const physics3d::Shape>& value) override;
+    [[nodiscard]] std::shared_ptr<const physics3d::CollisionShape3D> getBodyShape(BodyId id) const override;
+    void setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
     [[nodiscard]] CollisionFilter getBodyFilter(BodyId id) const override;
     void setBodyFilter(BodyId id, const CollisionFilter& value) override;
     [[nodiscard]] std::size_t getChildCount(BodyId id) const override;
-    std::size_t addChild(BodyId id, const physics3d::Shape::Child& child) override;
+    std::size_t addChild(BodyId id, const physics3d::CollisionShape3D::Child& child) override;
     void removeChild(BodyId id, std::size_t index) override;
     void setChildTransform(BodyId id, std::size_t index, const Body::Transform& value) override;
     void collectActiveBodies(std::vector<BodyId>& ids) const override;
@@ -111,7 +111,7 @@ class Simulation final : public physics3d::Simulation {
   private:
     // What a body keeps beside its body of Jolt: the shape it took, its own copy of a mutable compound, and the mass, inertia and center of mass that were set.
     struct Record {
-        std::shared_ptr<const physics3d::Shape> shape;
+        std::shared_ptr<const physics3d::CollisionShape3D> shape;
         JPH::Ref<JPH::MutableCompoundShape> compound;
         std::optional<float> mass;
         std::optional<math::Vec3> inertia;
@@ -139,7 +139,7 @@ class Simulation final : public physics3d::Simulation {
     void applyShape(BodyId id);
 
     // A mutable compound becomes the own copy of the body, and every other shape is shared.
-    void takeShape(Record& record, const std::shared_ptr<const physics3d::Shape>& shape) const;
+    void takeShape(Record& record, const std::shared_ptr<const physics3d::CollisionShape3D>& shape) const;
 
     // Tells Jolt that the own compound of a body changed, and remakes the shape of the engine that reports it.
     void changeCompound(BodyId id, JPH::Vec3 previousCenter);

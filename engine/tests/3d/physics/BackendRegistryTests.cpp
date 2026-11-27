@@ -43,7 +43,7 @@ class BackendRegistryTest : public ::testing::Test {
         }
 
       protected:
-        [[nodiscard]] std::shared_ptr<const Shape> buildShape(const Shape::Settings&) const override {
+        [[nodiscard]] std::shared_ptr<const CollisionShape3D> buildShape(const CollisionShape3D::Settings&) const override {
             throw std::logic_error("The recording backend makes no shapes.");
         }
 
@@ -149,16 +149,16 @@ class BackendRegistryTest : public ::testing::Test {
             [[nodiscard]] math::Box getBodyBounds(BodyId) const override {
                 throw std::logic_error(kNoBodies);
             }
-            [[nodiscard]] std::shared_ptr<const Shape> getBodyShape(BodyId) const override {
+            [[nodiscard]] std::shared_ptr<const CollisionShape3D> getBodyShape(BodyId) const override {
                 throw std::logic_error(kNoBodies);
             }
-            void setBodyShape(BodyId, const std::shared_ptr<const Shape>&) override {
+            void setBodyShape(BodyId, const std::shared_ptr<const CollisionShape3D>&) override {
                 throw std::logic_error(kNoBodies);
             }
             [[nodiscard]] std::size_t getChildCount(BodyId) const override {
                 throw std::logic_error(kNoBodies);
             }
-            std::size_t addChild(BodyId, const Shape::Child&) override {
+            std::size_t addChild(BodyId, const CollisionShape3D::Child&) override {
                 throw std::logic_error(kNoBodies);
             }
             void removeChild(BodyId, std::size_t) override {

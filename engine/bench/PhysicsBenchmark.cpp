@@ -18,20 +18,20 @@
 #include "haylen/2d/physics/Raycaster.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
-#include "haylen/3d/physics/Shape.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
+#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
-#include "haylen/lua/ScriptPlugin.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -169,9 +169,9 @@ class PhysicsBenchmark final {
 
     // Drops boxes of half a meter into a pit of 30 meters, in a grid of columns.
     static std::vector<physics3d::Body> addPile3D(plugins::Physics3DPlugin& physics3d, physics3d::World& world, int count) {
-        const std::shared_ptr<const physics3d::Shape> floor = physics3d.createShape({.geometry = physics3d::Shape::Box{.size = {30.0F, 1.0F, 30.0F}}});
-        const std::shared_ptr<const physics3d::Shape> wall = physics3d.createShape({.geometry = physics3d::Shape::Box{.size = {1.0F, 20.0F, 30.0F}}});
-        const std::shared_ptr<const physics3d::Shape> crate = physics3d.createShape({.geometry = physics3d::Shape::Box{.size = {0.5F, 0.5F, 0.5F}}});
+        const std::shared_ptr<const physics3d::CollisionShape3D> floor = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {30.0F, 1.0F, 30.0F}}});
+        const std::shared_ptr<const physics3d::CollisionShape3D> wall = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {1.0F, 20.0F, 30.0F}}});
+        const std::shared_ptr<const physics3d::CollisionShape3D> crate = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.5F, 0.5F, 0.5F}}});
         world.createBody({.type = physics3d::Body::Type::Static, .shape = floor, .position = {0.0F, -0.5F, 0.0F}});
         world.createBody({.type = physics3d::Body::Type::Static, .shape = wall, .position = {-15.0F, 10.0F, 0.0F}});
         world.createBody({.type = physics3d::Body::Type::Static, .shape = wall, .position = {15.0F, 10.0F, 0.0F}});
@@ -196,7 +196,7 @@ class PhysicsBenchmark final {
     // A chain of 100 links on point joints that hangs from the world and swings.
     static void measureChain3D(plugins::Physics3DPlugin& physics3d) {
         const std::shared_ptr<physics3d::World> world = physics3d.createWorld(physics3d.getDefaultSettings());
-        const std::shared_ptr<const physics3d::Shape> link = physics3d.createShape({.geometry = physics3d::Shape::Capsule{.height = 0.6F, .radius = 0.1F}});
+        const std::shared_ptr<const physics3d::CollisionShape3D> link = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Capsule{.height = 0.6F, .radius = 0.1F}});
         std::optional<physics3d::Body> previous;
         for (int index = 0; index < 100; ++index) {
             const float x = static_cast<float>(index) * 0.5F;
