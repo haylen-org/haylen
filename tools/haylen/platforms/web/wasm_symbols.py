@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.damaged_file_error import DamagedFileError
 from haylen.core.repository import Repository
 from haylen.platforms.symbol_resolution import SymbolResolution
 
@@ -27,7 +28,7 @@ class WasmSymbols:
             raise BuildError(f"The module `{Repository.shown(module)}` is no WebAssembly module. Build the app again.")
         try:
             self.sections = self.read_sections()
-        except (IndexError, ValueError) as error:
+        except (DamagedFileError, IndexError, ValueError) as error:
             raise BuildError(f"The module `{Repository.shown(module)}` is damaged. Build the app again.") from error
 
     def leb(self, position: int) -> tuple[int, int]:
@@ -36,7 +37,7 @@ class WasmSymbols:
         shift = 0
         while True:
             if shift > WasmSymbols.NUMBER_BITS:
-                raise ValueError("A number of the module is longer than 64 bits.")
+                raise DamagedFileError("A number of the module is longer than 64 bits.")
             byte = self.data[position]
             position += 1
             value |= (byte & 0x7F) << shift
@@ -57,7 +58,7 @@ class WasmSymbols:
             size, start = self.leb(position + 1)
             end = start + size
             if end > len(self.data):
-                raise ValueError("A section of the module reaches past its end.")
+                raise DamagedFileError("A section of the module reaches past its end.")
             name = self.name(start)[0] if kind == WasmSymbols.CUSTOM else ""
             sections.append((kind, start, end, name))
             position = end
@@ -92,7 +93,7 @@ class WasmSymbols:
             return position + 2
         if description == 4:
             return self.leb(position + 1)[1]
-        raise ValueError("An import of the module has a kind that WebAssembly does not define.")
+        raise DamagedFileError("An import of the module has a kind that WebAssembly does not define.")
 
     def skip_limits(self, position: int) -> int:
         flags = self.data[position]
@@ -121,7 +122,7 @@ class WasmSymbols:
         shift = 0
         while True:
             if shift > WasmSymbols.NUMBER_BITS:
-                raise ValueError("A number of the source map is longer than 64 bits.")
+                raise DamagedFileError("A number of the source map is longer than 64 bits.")
             digit = WasmSymbols.BASE64.index(text[position])
             position += 1
             value |= (digit & 31) << shift
@@ -153,7 +154,7 @@ class WasmSymbols:
         """Resolves the function of the engine through the symbol map and the source map, which the reader treats as hostile, so a damaged file fails with its name instead of resolving to something wrong."""
         try:
             return self.find(symbol_map, source_map)
-        except (IndexError, KeyError, TypeError, ValueError) as error:
+        except (DamagedFileError, IndexError, KeyError, TypeError, ValueError) as error:
             raise BuildError(f"The symbols `{Repository.shown(symbol_map.parent)}` or the module `{Repository.shown(self.module)}` are damaged. Build the app again.") from error
 
     def find(self, symbol_map: Path, source_map: Path) -> SymbolResolution | None:

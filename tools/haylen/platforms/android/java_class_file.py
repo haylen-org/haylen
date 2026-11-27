@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.damaged_file_error import DamagedFileError
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,7 @@ class JavaClassFile:
             raise BuildError(f"The file {origin} is no Java class file. Build the engine SDK again.")
         try:
             return JavaClassFile.parse(data)
-        except (struct.error, KeyError, IndexError, UnicodeDecodeError) as error:
+        except (DamagedFileError, struct.error, KeyError, IndexError, UnicodeDecodeError) as error:
             raise BuildError(f"The class file {origin} cannot be read, since it ends early or holds a constant that no class file holds. Build the engine SDK again.") from error
 
     @staticmethod
@@ -87,5 +88,5 @@ class JavaClassFile:
             (length,) = struct.unpack_from(">I", data, offset + 2)
             offset += 6 + length
         if offset > len(data):
-            raise IndexError(offset)
+            raise DamagedFileError("An attribute of the class file reaches past its end.")
         return offset

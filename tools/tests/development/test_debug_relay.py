@@ -4,6 +4,7 @@ import socket
 
 import pytest
 
+from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.package_layout import PackageLayout
 from haylen.development.debug_message import DebugMessage
 from haylen.development.debug_relay import DebugRelay
@@ -94,9 +95,9 @@ class DebugRelayTest:
 
     def test_a_message_that_the_protocol_cannot_read_is_reported_and_a_failure_of_the_relay_is_never_an_editor_that_left(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
-        with pytest.raises(ValueError, match='header "Content-Length" is "ten"'):
+        with pytest.raises(DevelopmentError, match='header "Content-Length" is "ten"'):
             DebugMessage.read(io.BytesIO(b"Content-Length: ten\r\n\r\n{}"))
-        with pytest.raises(ValueError, match="not a JSON object"):
+        with pytest.raises(DevelopmentError, match="not a JSON object"):
             DebugMessage.read(io.BytesIO(DebugMessage.frame([])))
 
         relay = DebugRelay(PackageLayout.of(fixture.folder, {}, True), 0, fixture.context.terminal)

@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from haylen.core.errors.damaged_file_error import DamagedFileError
+
 
 @dataclass
 class Image:
@@ -80,10 +82,15 @@ class Image:
         return up if distances[1] <= distances[2] else corner
 
     @staticmethod
+    def origin(path: Path | bytes) -> str:
+        """Names the image that a read failed on: its file, or the bytes it came from."""
+        return "The image of the bytes" if isinstance(path, bytes) else f"The file `{path}`"
+
+    @staticmethod
     def read(path: Path | bytes) -> Image:
         data = path if isinstance(path, bytes) else Path(path).read_bytes()
         if not data.startswith(Image.SIGNATURE):
-            raise ValueError("The file is not a PNG image.")
+            raise DamagedFileError(f"{Image.origin(path)} is not a PNG image.")
 
         offset = len(Image.SIGNATURE)
         compressed = bytearray()
@@ -97,7 +104,7 @@ class Image:
             if kind == b"IHDR":
                 width, height, depth, color, _, _, interlace = struct.unpack(">IIBBBBB", chunk)
                 if depth != 8 or color not in Image.BYTES_PER_PIXEL or interlace:
-                    raise ValueError("Only 8-bit RGBA, RGB and palette PNG images without interlacing are supported.")
+                    raise DamagedFileError(f"{Image.origin(path)} is not an 8-bit RGBA, RGB or palette PNG image without interlacing, the only ones the tools read.")
             elif kind == b"PLTE":
                 palette = chunk
             elif kind == b"tRNS":

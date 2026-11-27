@@ -2,13 +2,15 @@ import json
 from collections.abc import Callable
 from typing import BinaryIO
 
+from haylen.core.errors.development_error import DevelopmentError
+
 
 class DebugMessage:
     """The messages of the Debug Adapter Protocol that the debugger relay carries: a header with the length of the body, then the body in JSON."""
 
     @staticmethod
     def read(stream: BinaryIO) -> dict | None:
-        """Reads one message, and returns nothing once the connection ended. A header without a whole length or a body that is not a JSON object fails with a `ValueError` whose message says which."""
+        """Reads one message, and returns nothing once the connection ended. A header without a whole length or a body that is not a JSON object fails with a `DevelopmentError` whose message says which."""
         length = None
         while True:
             line = stream.readline()
@@ -29,15 +31,15 @@ class DebugMessage:
         try:
             message = json.loads(body)
         except ValueError as error:
-            raise ValueError("The editor sent a message whose body is not JSON.") from error
+            raise DevelopmentError("The editor sent a message whose body is not JSON.") from error
         if not isinstance(message, dict):
-            raise ValueError("The editor sent a message whose body is not a JSON object.")
+            raise DevelopmentError("The editor sent a message whose body is not a JSON object.")
         return message
 
     @staticmethod
     def read_length(text: str) -> int:
         if not text.isdigit():
-            raise ValueError(f'The editor sent a message whose header "Content-Length" is "{text}", not a whole number of bytes.')
+            raise DevelopmentError(f'The editor sent a message whose header "Content-Length" is "{text}", not a whole number of bytes.')
         return int(text)
 
     @staticmethod

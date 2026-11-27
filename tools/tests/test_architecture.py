@@ -1,4 +1,5 @@
 import ast
+import builtins
 from pathlib import Path
 
 from haylen.core.repository import Repository
@@ -11,6 +12,8 @@ class ArchitectureTest:
     PACKAGE = Repository.ROOT / "tools" / "haylen"
     # The layers that know no backend: they reach backends only through the contracts of `haylen.platforms` and the registry.
     CORE_LAYERS = ("haylen.core", "haylen.plugins", "haylen.sdk", "haylen.native")
+    # The entry point of the command line, which ends the process with its status.
+    COMMAND_LINE = "tools/haylen/cli/application.py"
 
     @staticmethod
     def modules(root: Path) -> dict[str, Path]:
@@ -77,6 +80,21 @@ class ArchitectureTest:
         state[module] = "done"
 
     @staticmethod
+    def raised_builtins(name: str, text: str) -> list[str]:
+        """Returns the raises of a Python file that name a built-in exception instead of a typed error of `haylen.core.errors`, apart from the `SystemExit` with which the command line ends."""
+        found = []
+        for node in ast.walk(ast.parse(text)):
+            if not isinstance(node, ast.Raise) or node.exc is None:
+                continue
+            raised = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+            if not isinstance(raised, ast.Name) or not isinstance(getattr(builtins, raised.id, None), type):
+                continue
+            if raised.id == "SystemExit" and name == ArchitectureTest.COMMAND_LINE:
+                continue
+            found.append(f"{name}:{node.lineno} raises {raised.id}")
+        return found
+
+    @staticmethod
     def rule_problems(name: str, text: str) -> list[str]:
         """Returns how a Python file breaks the code rules: an `__init__.py` holds nothing, and any other file holds its docstring, its imports, one class and the `__main__` guard that calls the static `main` of that class, with no `from __future__`, no `TYPE_CHECKING` and no function inside a function."""
         if name.endswith("__init__.py"):
@@ -106,6 +124,16 @@ class ArchitectureTest:
         for name in TrackedFiles.names("*.py"):
             problems += ArchitectureTest.rule_problems(name, (Repository.ROOT / name).read_text(encoding="utf-8"))
         assert problems == []
+
+    def test_expected_failures_are_typed_errors(self):
+        # The doubles of the tests raise the failures of the system and the defects of the parts that they stand in for, so the tests stay out.
+        names = [name for name in TrackedFiles.names("*.py") if not name.startswith("tools/tests/")]
+        assert [problem for name in names for problem in ArchitectureTest.raised_builtins(name, (Repository.ROOT / name).read_text(encoding="utf-8"))] == []
+
+    def test_a_raise_of_a_built_in_exception_is_found(self):
+        source = 'import argparse\n\nraise ValueError("A value.")\nraise argparse.ArgumentTypeError("A type.")\nraise SystemExit(1)\n'
+        assert ArchitectureTest.raised_builtins("tools/script.py", source) == ["tools/script.py:3 raises ValueError", "tools/script.py:5 raises SystemExit"]
+        assert ArchitectureTest.raised_builtins(ArchitectureTest.COMMAND_LINE, "raise SystemExit(1)\n") == []
 
     def test_a_script_that_runs_code_outside_its_class_breaks_the_rules(self):
         script = 'import sys\n\nsys.dont_write_bytecode = True\n\n\ndef main() -> None:\n    pass\n\n\nif __name__ == "__main__":\n    main()\n'

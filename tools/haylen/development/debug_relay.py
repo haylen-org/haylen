@@ -80,8 +80,8 @@ class DebugRelay:
                 message = DebugMessage.read(stream)
             except OSError:
                 message = None
-            except ValueError as error:
-                self.terminal.error(f"{error} The debugger closed the connection of the editor.")
+            except DevelopmentError as error:
+                self.terminal.error(f"{error.message} The debugger closed the connection of the editor.")
                 return
             if message is None:
                 self.terminal.info("The editor left the debugger.")

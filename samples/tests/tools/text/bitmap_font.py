@@ -1,6 +1,7 @@
 """Builds the pages of Haylen Pixel and writes them as ".fnt" bitmap font files, in the text format and in the binary format of version 3."""
 
 import struct
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -56,7 +57,7 @@ class BitmapFont:
             if x + width + border * 2 >= page_width:
                 x, y = 1, y + height + 1
             if y + height > page_height:
-                raise ValueError(f"The glyphs need a page taller than {page_height} pixels.")
+                sys.exit(f"The glyphs need a page taller than {page_height} pixels, so make the page of the font taller.")
             lit = {(column - first + border, row + border) for column, row in Glyphs.pixels(character)}
             if outline:
                 for column, row in lit:

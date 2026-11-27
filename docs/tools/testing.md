@@ -844,6 +844,7 @@ The test `test_architecture.py` checks the rules that the design of the tooling 
 - The core layers, `haylen.core`, `haylen.plugins`, `haylen.sdk`, `haylen.native` and the contract modules directly in `haylen.platforms`, never import a concrete backend from `haylen.platforms.<name>`.
 - The imports of the package form no cycle.
 - Every Python file of the repository, the scripts of the samples and the actions of CI included, holds its docstring, its imports, one top-level class and, for a script that runs, the `__main__` guard that calls the static `main` of that class, with no free functions, no module-level variables and no function inside a function. Every `__init__.py` is empty, and no file uses `TYPE_CHECKING` or `from __future__`.
+- No Python file outside the tests raises a built-in exception, since expected failures are the typed errors of `haylen.core.errors`, apart from the `SystemExit` with which the command line ends. The doubles of the tests raise the failures of the system and the defects of the parts that they stand in for.
 
 The rules of the repository need no build either. The tests of `tools/tests/repository` check:
 

@@ -63,10 +63,10 @@ class BackendRegistry:
     def load_backend(self, name: str, loader: Callable[[], type]) -> BackendRegistry.Entry | None:
         try:
             backend = loader()(self.context)
-            if not isinstance(backend, PlatformBackend):
-                raise TypeError("it is not a PlatformBackend")
-            description = backend.describe()
+            description = backend.describe() if isinstance(backend, PlatformBackend) else None
         except Exception:
+            description = None
+        if description is None:
             self.problems.append(
                 f'The backend "{name}" does not load, since it is not a backend of Haylen or it fails as it starts. Install a version of it that works with this tooling, or uninstall it.'
             )
@@ -81,10 +81,10 @@ class BackendRegistry:
     def load_port(self, name: str, loader: Callable[[], type]) -> BackendRegistry.Port | None:
         try:
             port = loader()(self.context)
-            if not isinstance(port, EnginePort):
-                raise TypeError("it is not an EnginePort")
-            description = port.describe()
+            description = port.describe() if isinstance(port, EnginePort) else None
         except Exception:
+            description = None
+        if description is None:
             self.problems.append(
                 f'The engine port "{name}" does not load, since it is not an engine port of Haylen or it fails as it starts. Install a version of it that works with this tooling, or uninstall it.'
             )
