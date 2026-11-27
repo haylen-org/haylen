@@ -851,6 +851,7 @@ The rules of the repository need no build either. The tests of `tools/tests/repo
 
 - That every tracked file and folder uses dashes where nothing requires an underscore, and so does every target, project and install component of the CMake files.
 - That only the SDL platform layer reaches SDL, that only the GPU devices include the headers of their graphics APIs, that no Lua binding knows a host, that the portable code of the engine names no system, and that only Windows and Linux start the text input of SDL.
+- That every test source of `engine/tests` and `engine/lua/tests` is named by a CMake list, so no test file passes by never building, through `TestSourceTest`.
 - That the test port reaches the engine only through its public headers, and that the tooling names only the capabilities of the contract of ports.
 - That comments of every language and the texts of the interface are written as the project asks, that the Python of the repository reads and writes every text as UTF-8, that the launchers run the tooling through uv, that every name a Python file takes from a module of the repository exists there, that Ruff ignores no rule and no Python file turns one off, that the format check finds the lambdas and the raw strings of the tests without their markers, and that the package of the tooling carries the version of the engine.
 - That the animated sheets and the images of the samples hold their pivots and have clean edges.
