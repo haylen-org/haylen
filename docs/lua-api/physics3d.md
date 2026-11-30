@@ -1612,12 +1612,26 @@ Makes the smallest convex solid that holds the points, from a `FloatBuffer` of t
 local rock = physics3d.newConvexHull({{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.6, 0.6, 0.6}})
 ```
 
+With `physics3d.newConvexHull(document, node, options)`, the hull holds every position of the mesh of a node of a [glTF document](gltf.md), a node table of `document.nodes`. The positions are in the space of the node, moved by the morph weights of the node and sized by the absolute value of its scale in the world, which the hull keeps, so a body placed where the node is matches it. A node without a mesh raises `The node <index> of the glTF file "<file>" has no mesh to make a collision shape of.`.
+
+```lua
+local document = gltf.read('models/rock.glb')
+local rock = physics3d.newConvexHull(document, document.nodes[1])
+```
+
 ### physics3d.newMesh(positions, indices)
 
 Makes a triangle mesh from the positions and the optional indices that [`spatial3d.newMeshBvh`](spatial3d.md) takes, or from a `MeshBvh` itself with `physics3d.newMesh(meshBvh)`. The positions are a `FloatBuffer` of three numbers for each vertex or a list of `Vec3` values, and the indices name three vertices for each triangle, counted from 1. Without indices, the positions list every triangle in turn. The corners of a triangle run counter-clockwise on its front. Triangles without area are left out. A mesh is the shape of a level or a building that never moves.
 
 ```lua
 local ground = physics3d.newMesh({{-50, 0, -50}, {50, 0, -50}, {50, 0, 50}, {-50, 0, 50}}, {1, 3, 2, 1, 4, 3})
+```
+
+With `physics3d.newMesh(document, node)`, the mesh takes the triangles, strips and fans of the mesh of a node of a glTF document as `physics3d.newConvexHull(document, node, options)` takes its positions. A mesh that draws no triangles, only points or lines, raises `The mesh of the node <index> of the glTF file "<file>" draws no triangles, so it makes no triangle mesh. Make a convex hull of it instead.`.
+
+```lua
+local level = gltf.read('models/level.glb')
+local walls = physics3d.newMesh(level, level.nodes[2])
 ```
 
 ### physics3d.newHeightField(heights, sampleCount, options)

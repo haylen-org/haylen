@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::physics3d {
@@ -112,6 +113,25 @@ TEST(Physics3DLuaTest, MakesSurfacesFromBuffersMeshTreesAndHeights) {
 
     EXPECT_EQ(fixture.lua("return ground.kind .. ' ' .. tree.kind .. ' ' .. hills.kind .. ' ' .. sea.kind .. ' ' .. tostring(ground.solid) .. ' ' .. ground.mass"), "mesh mesh heightField plane false 0.0");
     EXPECT_EQ(fixture.lua("return string.format('%.1f %.1f %.1f', tree.bounds.min.z, hills.bounds.max.x, hills.bounds.max.y)"), "-5.0 6.0 3.0");
+}
+
+// The cube of the node "Box" of the file measures 2, 6 and 1 meters in the world, which its shapes take.
+TEST(Physics3DLuaTest, MakesShapesOfTheMeshesOfGltfNodes) {
+    test::LuaFixture fixture(test::GltfFiles::getPackageFiles());
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        gltf = require('haylen.gltf')
+        document = gltf.read('scaled-nodes.glb')
+        box = document.nodes[2]
+        surface = physics3d.newMesh(document, box)
+        hull = physics3d.newConvexHull(document, box, {convexRadius = 0, density = 500})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return string.format('%s %s %.1f %.1f %.1f %.0f', surface.kind, hull.kind, surface.bounds.max.x, surface.bounds.max.y, surface.bounds.max.z, hull.mass)"), "mesh convexHull 1.0 3.0 0.5 6000");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newMesh, document, document.nodes[3]) return message:match('The mesh.*')"), "The mesh of the node 2 of the glTF file \"scaled-nodes.glb\" draws no triangles, so it makes no triangle mesh. Make a convex hull of it instead.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics3d.newMesh, document, 2) return message:match('table expected.*')"), "table expected, got number)");
 }
 
 TEST(Physics3DLuaTest, BuildsHeavyShapesOnTheTaskPool) {

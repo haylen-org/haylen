@@ -37,6 +37,8 @@ class CollisionShape3DBinding final {
     // Reads the density and, for a shape with edges to round, the convex radius of the options at the stack index into the settings of the geometry.
     template <typename Geometry> [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readSettings(lua_State* L, int options, Geometry geometry);
 
+    // Returns the place in the file of the node table at index, a node of the glTF document at index 1.
+    [[nodiscard]] static std::size_t readGltfNode(lua_State* L, int index);
     [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHull(lua_State* L);
     [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readMesh(lua_State* L);
     [[nodiscard]] static haylen::physics3d::CollisionShape3D::Settings readHeightField(lua_State* L);

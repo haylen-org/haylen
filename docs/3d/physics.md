@@ -126,6 +126,13 @@ The edges of a box, a cylinder and a hull are rounded by a small convex radius i
 
 A triangle mesh takes its positions and triangles from a `FloatBuffer`, from lists or from a [`MeshBvh`](../lua-api/spatial3d.md) that the app already built for its ray casts. The corners of a triangle run counter-clockwise on its front. Triangles without area are left out, so a mesh exported with a few broken triangles still works.
 
+A model of a [glTF document](../lua-api/gltf.md) gives its shapes too: `physics3d.newMesh(document, node)` takes the triangles of the mesh of a node, and `physics3d.newConvexHull(document, node)` the hull of its positions. The shape keeps the space of the node, with the morph weights of the node applied and the size of the node in the world, so a body placed at the node lines up with what the model draws.
+
+```lua
+local level = gltf.read('models/level.glb')
+local walls = world:addBody({type = 'static', shape = physics3d.newMesh(level, level.nodes[2])})
+```
+
 A heightfield takes a square grid of heights, with the meters between samples and the factor of the heights in its scale. It stores the heights in less memory than a mesh of the same terrain and collides faster. The holes of a heightfield are samples without collision, such as the mouth of a cave.
 
 ```lua

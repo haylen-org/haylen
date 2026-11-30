@@ -6,7 +6,9 @@
 #include <stdexcept>
 #include <string>
 #include <type_traits>
+#include <utility>
 
+#include "3d/physics/GltfGeometry3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
 
 namespace haylen::physics3d {
@@ -50,6 +52,22 @@ std::string_view CollisionShape3D::kindName(Kind value) noexcept {
 
 CollisionShape3D::Mesh CollisionShape3D::Mesh::fromBvh(const spatial3d::MeshBvh& bvh) {
     return {.positions = bvh.getPositions(), .indices = bvh.getIndices()};
+}
+
+CollisionShape3D::Mesh CollisionShape3D::Mesh::fromGltf(const gltf::Document& document, std::size_t node) {
+    GltfGeometry3D::Surface surface = GltfGeometry3D::readTriangles(document, GltfGeometry3D::ofNode(document, node));
+    Mesh mesh;
+    mesh.positions.reserve(surface.positions.size() * 3);
+    for (const math::Vec3 position : surface.positions) {
+        mesh.positions.insert(mesh.positions.end(), {position.x, position.y, position.z});
+    }
+
+    mesh.indices = std::move(surface.indices);
+    return mesh;
+}
+
+CollisionShape3D::ConvexHull CollisionShape3D::ConvexHull::fromGltf(const gltf::Document& document, std::size_t node) {
+    return {.points = GltfGeometry3D::readPoints(document, GltfGeometry3D::ofNode(document, node))};
 }
 
 void CollisionShape3D::requirePositive(std::string_view what, float value) {

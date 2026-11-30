@@ -14,6 +14,10 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
+namespace haylen::gltf {
+struct Document;
+}
+
 namespace haylen::spatial3d {
 class MeshBvh;
 }
@@ -77,6 +81,9 @@ class CollisionShape3D {
     struct ConvexHull {
         std::vector<math::Vec3> points{};
         float convexRadius = kDefaultConvexRadius;
+
+        // Takes every position of the mesh of a node of a glTF file, in the space of the node, morphed by the weights of the node and sized by the absolute value of its scale in the world. Throws `std::invalid_argument` with a sentence that names the file and the node for a node that the file lacks or that has no mesh.
+        [[nodiscard]] static ConvexHull fromGltf(const gltf::Document& document, std::size_t node);
     };
 
     // The triangles of a surface, with three numbers for each vertex and three vertices for each triangle, or no indices for positions that list every triangle in turn, whose corners run counter-clockwise on their front. Triangles without area are left out. Only static and kinematic bodies take a mesh.
@@ -86,6 +93,9 @@ class CollisionShape3D {
 
         // Takes the positions and triangles of a mesh tree.
         [[nodiscard]] static Mesh fromBvh(const spatial3d::MeshBvh& bvh);
+
+        // Takes the triangles, strips and fans of the mesh of a node of a glTF file as `ConvexHull::fromGltf` takes its positions. Throws as it does, and for a mesh that draws no triangles.
+        [[nodiscard]] static Mesh fromGltf(const gltf::Document& document, std::size_t node);
     };
 
     // A terrain of `sampleCount` by `sampleCount` heights in rows along `z`, so the height of column `x` and row `z` is at `z * sampleCount + x`. A sample lies at `offset + scale * (x, height, z)`, and the holes list the samples without collision. Only static and kinematic bodies take a heightfield.

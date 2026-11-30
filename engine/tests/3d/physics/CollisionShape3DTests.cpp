@@ -10,10 +10,13 @@
 #include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
+#include "haylen/io/Package.hpp"
 #include "haylen/math/Math.hpp"
+#include "support/GltfFiles.hpp"
 #include "support/PhysicsShapeInputs.hpp"
 
 namespace haylen::physics3d {
@@ -71,6 +74,22 @@ class CollisionShape3DTest : public ::testing::Test {
         return corners;
     }
 
+    [[nodiscard]] static gltf::Document readGltf(std::string_view path) {
+        static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        return gltf::Reader::read(*files, path);
+    }
+
+    // Returns the message of the `std::invalid_argument` that the call throws, or an empty text when it throws none.
+    template <typename Call> [[nodiscard]] static std::string refusalOf(Call call) {
+        try {
+            call();
+        } catch (const std::invalid_argument& error) {
+            return error.what();
+        }
+
+        return {};
+    }
+
     // A floor of two triangles, ten meters on each side.
     [[nodiscard]] static CollisionShape3D::Mesh floorMesh() {
         return {.positions = {-5.0F, 0.0F, -5.0F, 5.0F, 0.0F, -5.0F, 5.0F, 0.0F, 5.0F, -5.0F, 0.0F, 5.0F}, .indices = {0, 2, 1, 0, 3, 2}};
@@ -122,6 +141,36 @@ TEST_F(CollisionShape3DTest, BuildsTheConvexHullOfItsPoints) {
     EXPECT_NEAR(hull->getVolume(), 1.0F, 1.0e-3F);
     EXPECT_NEAR(hull->getMass(), 1000.0F, 1.0F);
     EXPECT_NEAR(hull->getCenterOfMass().getLength(), 0.0F, 1.0e-4F);
+}
+
+// The cube of the node "Box" has a scale of 1, -3 and 0.5 under a parent of scale 2, so its shapes measure 2, 6 and 1 meters.
+TEST_F(CollisionShape3DTest, MakesShapesOfTheMeshesOfGltfNodesSizedByTheirScaleInTheWorld) {
+    const gltf::Document scaled = readGltf("scaled-nodes.glb");
+    const CollisionShape3D::Mesh triangles = CollisionShape3D::Mesh::fromGltf(scaled, 1);
+    EXPECT_EQ(triangles.indices.size(), 36U);
+    const math::Box bounds = make(triangles)->getBounds();
+    EXPECT_NEAR(bounds.max.x, 1.0F, 1.0e-4F);
+    EXPECT_NEAR(bounds.max.y, 3.0F, 1.0e-4F);
+    EXPECT_NEAR(bounds.max.z, 0.5F, 1.0e-4F);
+
+    CollisionShape3D::ConvexHull hull = CollisionShape3D::ConvexHull::fromGltf(scaled, 1);
+    hull.convexRadius = 0.0F;
+    EXPECT_NEAR(make(hull)->getVolume(), 12.0F, 1.0e-3F);
+
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(CollisionShape3D::Mesh::fromGltf(scaled, 0)); }), "The node 0 of the glTF file \"scaled-nodes.glb\" has no mesh to make a collision shape of.");
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(CollisionShape3D::Mesh::fromGltf(scaled, 2)); }), "The mesh of the node 2 of the glTF file \"scaled-nodes.glb\" draws no triangles, so it makes no triangle mesh. Make a convex hull of it instead.");
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(CollisionShape3D::ConvexHull::fromGltf(scaled, 7)); }), "The glTF file \"scaled-nodes.glb\" has no node 7.");
+}
+
+// The node of the quad weighs its targets by 0.25 and 0.75, which raise a corner by 0.125 and stretch the right side by 0.375, and strips and fans join their vertices into triangles.
+TEST_F(CollisionShape3DTest, MorphsAndJoinsTheTrianglesOfGltfMeshes) {
+    const CollisionShape3D::Mesh quad = CollisionShape3D::Mesh::fromGltf(readGltf("morph.glb"), 0);
+    const math::Box bounds = make(quad)->getBounds();
+    EXPECT_NEAR(bounds.max.x, 1.375F, 1.0e-4F);
+    EXPECT_NEAR(bounds.max.z, 0.125F, 1.0e-4F);
+
+    const CollisionShape3D::Mesh modes = CollisionShape3D::Mesh::fromGltf(readGltf("primitive-modes.gltf"), 0);
+    EXPECT_EQ(modes.indices.size(), 15U);
 }
 
 TEST_F(CollisionShape3DTest, BuildsSurfacesWithoutVolumeForStaticBodies) {

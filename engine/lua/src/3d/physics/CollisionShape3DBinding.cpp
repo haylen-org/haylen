@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/gltf/GltfBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/spatial/MeshBvhBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
@@ -99,7 +100,22 @@ int CollisionShape3DBinding::newTaperedCylinder(lua_State* L) {
     return make(L, readSettings(L, 4, CollisionShape3D::TaperedCylinder{.height = lua::Stack::read<float>(L, 1), .topRadius = lua::Stack::read<float>(L, 2), .bottomRadius = lua::Stack::read<float>(L, 3)}));
 }
 
+std::size_t CollisionShape3DBinding::readGltfNode(lua_State* L, int index) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua_getfield(L, index, "index");
+    int whole = 0;
+    const lua_Integer node = lua_tointegerx(L, -1, &whole);
+    lua_pop(L, 1);
+    luaL_argcheck(L, whole != 0 && node >= 0, index, "a node table of the glTF document expected");
+    return static_cast<std::size_t>(node);
+}
+
+// Takes the points of a float buffer of three numbers for each point or a list of `Vec3` values, or the mesh of a node of a glTF document.
 CollisionShape3D::Settings CollisionShape3DBinding::readHull(lua_State* L) {
+    if (const haylen::gltf::Document* document = lua::Userdata::test<haylen::gltf::Document>(L, 1)) {
+        return readSettings(L, 3, CollisionShape3D::ConvexHull::fromGltf(*document, readGltfNode(L, 2)));
+    }
+
     const std::vector<float> positions = lua::spatial3d::MeshBvhBinding::readPositions(L, 1);
     if (positions.size() % 3 != 0) {
         throw std::invalid_argument("The points of a convex hull take three numbers for each point.");
@@ -114,7 +130,7 @@ CollisionShape3D::Settings CollisionShape3DBinding::readHull(lua_State* L) {
     return readSettings(L, 2, std::move(hull));
 }
 
-// Makes the hull of the points with `newConvexHull(points[, {density, convexRadius}])`, from a float buffer of three numbers for each point or a list of `Vec3` values.
+// Makes the hull of the points with `newConvexHull(points[, {density, convexRadius}])` or `newConvexHull(document, node[, {density, convexRadius}])`.
 int CollisionShape3DBinding::newConvexHull(lua_State* L) {
     return make(L, readHull(L));
 }
@@ -123,10 +139,14 @@ int CollisionShape3DBinding::newConvexHullAsync(lua_State* L) {
     return makeAsync(L, readHull(L));
 }
 
-// Takes a `MeshBvh`, or the positions and the optional indices that `newMeshBvh` takes, with no options, since a mesh has no mass.
+// Takes a `MeshBvh`, a glTF document and one of its nodes, or the positions and the optional indices that `newMeshBvh` takes, with no options, since a mesh has no mass.
 CollisionShape3D::Settings CollisionShape3DBinding::readMesh(lua_State* L) {
     if (const lua::spatial3d::ScriptedMesh* scripted = lua::Userdata::test<lua::spatial3d::ScriptedMesh>(L, 1)) {
         return {.geometry = CollisionShape3D::Mesh::fromBvh(scripted->mesh)};
+    }
+
+    if (const haylen::gltf::Document* document = lua::Userdata::test<haylen::gltf::Document>(L, 1)) {
+        return {.geometry = CollisionShape3D::Mesh::fromGltf(*document, readGltfNode(L, 2))};
     }
 
     CollisionShape3D::Mesh mesh;
@@ -135,7 +155,7 @@ CollisionShape3D::Settings CollisionShape3DBinding::readMesh(lua_State* L) {
     return {.geometry = std::move(mesh)};
 }
 
-// Makes a triangle mesh with `newMesh(positions[, indices])` or `newMesh(meshBvh)`.
+// Makes a triangle mesh with `newMesh(positions[, indices])`, `newMesh(meshBvh)` or `newMesh(document, node)`.
 int CollisionShape3DBinding::newMesh(lua_State* L) {
     return make(L, readMesh(L));
 }

@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, scaled nodes and a mesh of points for collision shapes, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -402,6 +402,18 @@ class GltfFixtures:
         files["material-grid.glb"] = builder.glb()
 
     @staticmethod
+    def scaled_nodes_file(files: dict) -> None:
+        """Adds a cube under a scaled parent with a mirrored and stretched scale of its own, and a mesh of points alone, for the collision shapes that nodes give."""
+        builder = GltfBuilder()
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), None, "unsignedShort")
+        points = builder.add("meshes", {"name": "Points", "primitives": [{"attributes": {"POSITION": builder.accessor([(0, 0, 0), (1, 0, 0), (0, 1, 0)], "float", "VEC3")}, "mode": 0}]})
+        builder.add("nodes", {"name": "Root", "scale": [2, 2, 2], "children": [1]})
+        builder.add("nodes", {"name": "Box", "mesh": mesh, "translation": [1, 0, 0], "scale": [1, -3, 0.5]})
+        builder.add("nodes", {"name": "Points", "mesh": points})
+        builder.add("scenes", {"nodes": [0, 2]})
+        files["scaled-nodes.glb"] = builder.glb()
+
+    @staticmethod
     def primitive_modes_file(files: dict) -> None:
         """Adds one primitive of each mode of glTF, each with a vertex count that its mode joins."""
         builder = GltfBuilder()
@@ -558,6 +570,7 @@ class GltfFixtures:
         GltfFixtures.camera_file(files)
         GltfFixtures.material_grid_file(files)
         GltfFixtures.primitive_modes_file(files)
+        GltfFixtures.scaled_nodes_file(files)
         GltfFixtures.accessor_types_file(files)
         GltfFixtures.interleaved_file(files)
         GltfFixtures.samplers_file(files)
