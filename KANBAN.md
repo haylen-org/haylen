@@ -4240,7 +4240,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 7
-- **Progress:** A parte de CPU está na `main` (`b434b53ab`): clipes, trilhas de todos os tipos, interpolações, eventos com dono, clipes editados em C++ e Lua e players de clipe, com testes e docs. Passou no lote 3 com clang, GCC, o sanitizer de endereços, o fuzzer de glTF e o build web. Falta o componente de animador da árvore de nós, que a API de componentes do KB-144 já permite, e os canais do `KHR_animation_pointer`, no cartão das extensões do glTF.
+- **Progress:** Os componentes de nós 3D estão no `main`: a cópia de estado dos tipos de componente em `06141cf95`, o componente animador em `4c13983f7` e o redesenho de um app que só redesenha na mudança enquanto um animador, um tocador de clipes ou um lote de poses se move em `e39799005`, com o lote 8 verde no clang, no GCC, nos dois sanitizers e na web. Faltam os canais do `KHR_animation_pointer`, o skinning na GPU, que espera o renderizador 3D do [KB-076](#kb-076), e as referências do animador aos assets do [KB-146](#kb-146).
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -4268,7 +4268,7 @@ Este cartão traz também o componente de nós 3D de animador, registrado pela A
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 7
-- **Progress:** A parte de CPU está na `main` (`10ccc6fb2`): esqueletos, poses, skins, pesos por vértice, quaternion dual e multidões de personagens no job system, com o caminho de referência na CPU, testes e docs. Faltam o skinning na GPU e o pré-skinning em compute, que esperam o renderer 3D do [KB-076](#kb-076), o clone de modelo com skin e os componentes de malha com skin e de anexo a um osso da árvore de nós.
+- **Progress:** As fixações em ossos e os clones de personagens com skin estão no `main` em `aa027a7eb`, com o lote 8 verde. Faltam o componente de malha com skin e o empacotamento das morphs na GPU, que esperam o renderizador 3D do [KB-076](#kb-076).
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
