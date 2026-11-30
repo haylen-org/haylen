@@ -426,7 +426,7 @@ C++ apps take the same folders, so their Apple handlers register the same way, w
 
 ## Web
 
-The page side of the bridge lives in `engine/platform/web/haylen-page.js`. Every web target links it with `--pre-js`, a page of the [Worker mode](../tools/build.md#hosting-the-runtime) loads it alone, and it fills `Module.haylen`:
+The page side of the bridge lives in `engine/platform/web/haylen-page.js`. Every web target links it with `--pre-js`, a page of the [Worker mode](../tools/build.md#hosting-the-runtime) loads it alone, and its class `HaylenPage` alone writes these functions into `Module.haylen`:
 
 | Function | Meaning |
 | --- | --- |
@@ -444,21 +444,29 @@ The handler returns the result or a promise of it. `ArrayBuffer` and `Uint8Array
 
 The web build has one thread, so handlers run on the main thread of the browser between frames. An asynchronous handler, such as one that waits for `fetch` or for a sign-in popup, never blocks the app while it waits.
 
-The function `register` exists once the runtime script has run, so a page registers its handlers in `Module.preRun`. The page scripts of an app, which `platforms.web.scripts` of `haylen.json` names, such as `native/web/app.js`, load after the loader of the page and before the runtime starts, for Lua and C++ apps alike. Plugins register theirs with `context.register` of their web module. One such module is the sign-in of Tiny Island, which answers `sign-in.signIn`. It loads the script of the identity service only when the player first signs in and reads the client id from the parameters of the plugin. It resolves with `idToken`, `email`, `name` and `picture`, decoded from the credential that comes back. The development server sends no embedder policy, so the script loads. A site that serves the page with `Cross-Origin-Embedder-Policy: require-corp` blocks it, as the [distribution guide](../tools/distribution.md) explains.
+The function `register` exists once the runtime script has run, so a page registers its handlers in `Module.preRun`. A page script keeps its functions and its state in a class and starts it with one line, as the scripts of the engine do. The page scripts of an app, which `platforms.web.scripts` of `haylen.json` names, such as `native/web/app.js`, load after the loader of the page and before the runtime starts, for Lua and C++ apps alike. Plugins register theirs with `context.register` of their web module. One such module is the sign-in of Tiny Island, which answers `sign-in.signIn`. It loads the script of the identity service only when the player first signs in and reads the client id from the parameters of the plugin. It resolves with `idToken`, `email`, `name` and `picture`, decoded from the credential that comes back. The development server sends no embedder policy, so the script loads. A site that serves the page with `Cross-Origin-Embedder-Policy: require-corp` blocks it, as the [distribution guide](../tools/distribution.md) explains.
 
 ```js
 // native/web/app.js
-Module.preRun = Module.preRun ?? [];
-Module.preRun.push(() => {
-    Module.haylen.register("store.buy", async (params, context) => {
+class StorePage {
+    static start() {
+        Module.preRun = Module.preRun ?? [];
+        Module.preRun.push(() => {
+            Module.haylen.register("store.buy", (params, context) => StorePage.buy(params, context));
+            window.addEventListener("hashchange", () => Module.haylen.emit("app.link", { url: location.href }));
+        });
+    }
+
+    static async buy(params, context) {
         if (!params.item) {
             throw Object.assign(new Error("The method store.buy needs an item."), { code: "missingItem" });
         }
         const response = await fetch("/api/buy", { method: "POST", body: JSON.stringify(params), signal: context.signal });
         return await response.json();
-    });
-    window.addEventListener("hashchange", () => Module.haylen.emit("app.link", { url: location.href }));
-});
+    }
+}
+
+StorePage.start();
 ```
 
 ## Desktop
@@ -607,12 +615,18 @@ A page script of the app, `native/web/motion.js`, which `platforms.web.scripts` 
 
 ```js
 // native/web/motion.js
-Module.preRun = Module.preRun ?? [];
-Module.preRun.push(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    Module.haylen.register("accessibility.reducedMotion", () => ({ reduced: query.matches }));
-    query.addEventListener("change", () => Module.haylen.emit("accessibility.reducedMotionChanged", { reduced: query.matches }));
-});
+class MotionPage {
+    static start() {
+        Module.preRun = Module.preRun ?? [];
+        Module.preRun.push(() => {
+            const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+            Module.haylen.register("accessibility.reducedMotion", () => ({ reduced: query.matches }));
+            query.addEventListener("change", () => Module.haylen.emit("accessibility.reducedMotionChanged", { reduced: query.matches }));
+        });
+    }
+}
+
+MotionPage.start();
 ```
 
 ### Lua

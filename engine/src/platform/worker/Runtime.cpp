@@ -24,15 +24,15 @@ EM_JS(int, haylen_js_has_animation_frames, (), {
 });
 
 EM_JS(int, haylen_js_gamepads_revision, (), {
-    return Module.haylen.gamepads.revision;
+    return Module.haylenRuntime.page.gamepads().revision;
 });
 
 EM_JS(char*, haylen_js_gamepad_ids, (), {
-    return stringToNewUTF8(JSON.stringify(Module.haylen.gamepads.pads.map((pad) => pad.id)));
+    return stringToNewUTF8(JSON.stringify(Module.haylenRuntime.page.gamepads().pads.map((pad) => pad.id)));
 });
 
 EM_JS(int, haylen_js_read_gamepads, (float* values, int capacity, int recordSize), {
-    const pads = Module.haylen.gamepads.pads;
+    const pads = Module.haylenRuntime.page.gamepads().pads;
     const count = Math.min(pads.length, capacity);
     for (let pad = 0; pad < count; ++pad) {
         const record = (values >> 2) + pad * recordSize;

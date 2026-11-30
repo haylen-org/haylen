@@ -33,6 +33,8 @@ class WebProject:
     LANGUAGE = "{{LANGUAGE}}"
     DEFAULT_LANGUAGE = "en"
     LOADER = "loader.js"
+    # The splash of the engine, which the web SDK installs next to the runtime and the page loads before the loader.
+    SPLASH_SCRIPT = "haylen-splash.js"
     CONTRIBUTION = "webModule"
 
     product: ResolvedProduct
@@ -73,7 +75,7 @@ class WebProject:
                 f'The page "index.html" of the site has no "{WebProject.PLACEHOLDER}", where the tooling loads the loader and the page scripts. Keep it in the page that the "files" of "platforms.web" give.',
                 origin=self.product.app.origin,
             )
-        tags = "\n    ".join(f'<script src="{source}"></script>' for source in [WebProject.LOADER, *(f"{WebProject.SCRIPTS}/{script}" for script in scripts)])
+        tags = "\n    ".join(f'<script src="{source}"></script>' for source in [WebProject.SPLASH_SCRIPT, WebProject.LOADER, *(f"{WebProject.SCRIPTS}/{script}" for script in scripts)])
         page = index[0].replace(WebProject.PLACEHOLDER.encode(), tags.encode()).replace(WebProject.LANGUAGE.encode(), html.escape(self.language()).encode())
         files["index.html"] = (page, index[1])
 

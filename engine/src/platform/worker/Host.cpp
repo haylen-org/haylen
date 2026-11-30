@@ -15,15 +15,15 @@
 
 // clang-format off
 EM_JS(void, haylen_js_set_title, (const char* title), {
-    Module.haylen.setTitle(UTF8ToString(title));
+    Module.haylenRuntime.page.setTitle(UTF8ToString(title));
 });
 
 EM_JS(void, haylen_js_set_cursor, (const char* cursor), {
-    Module.haylen.setCursor(UTF8ToString(cursor));
+    Module.haylenRuntime.page.setCursor(UTF8ToString(cursor));
 });
 
 EM_JS(void, haylen_js_rumble_gamepad, (int index, float low, float high, float seconds), {
-    Module.haylen.rumbleGamepad(index, low, high, seconds);
+    Module.haylenRuntime.page.rumbleGamepad(index, low, high, seconds);
 });
 // clang-format on
 

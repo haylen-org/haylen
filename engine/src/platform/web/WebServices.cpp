@@ -24,46 +24,46 @@
 #include "platform/web/WebStoreFiles.hpp"
 #include "platform/web/WebVideoDecoder.hpp"
 
-// The page side lives in `platform/web/haylen-page.js` and the engine side in `platform/web/haylen-runtime.js`, which define `Module.haylen` before the runtime starts.
+// The engine side of `platform/web/haylen-runtime.js` lives in `Module.haylenRuntime`, whose `page` is the page side of `platform/web/haylen-page.js` on the page or the link that posts to it in the Worker mode.
 
 // clang-format off
 EM_JS(void, haylen_js_dispatch, (double call, const char* method, const char* params, const uint32_t* buffers, int count), {
-    Module.haylen.dispatch(call, UTF8ToString(method), UTF8ToString(params), Module.haylen.readBuffers(buffers, count));
+    Module.haylenRuntime.page.dispatch(call, UTF8ToString(method), UTF8ToString(params), HaylenEngineCalls.readBuffers(buffers, count));
 });
 
 EM_JS(void, haylen_js_cancel, (double call), {
-    Module.haylen.cancel(call);
+    Module.haylenRuntime.page.cancel(call);
 });
 
 EM_JS(void, haylen_js_open_screen, (double id, const char* plugin, const char* screen, const char* params, const uint32_t* buffers, int count, const char* state), {
-    Module.haylen.openScreen(id, UTF8ToString(plugin), UTF8ToString(screen), UTF8ToString(params), Module.haylen.readBuffers(buffers, count), UTF8ToString(state));
+    Module.haylenRuntime.page.openScreen(id, UTF8ToString(plugin), UTF8ToString(screen), UTF8ToString(params), HaylenEngineCalls.readBuffers(buffers, count), UTF8ToString(state));
 });
 
 EM_JS(void, haylen_js_cancel_screen, (double id), {
-    Module.haylen.cancelScreen(id);
+    Module.haylenRuntime.page.cancelScreen(id);
 });
 
 EM_JS(void, haylen_js_error, (const char* json), {
-    Module.haylen.reportError(JSON.parse(UTF8ToString(json)));
+    Module.haylenRuntime.page.reportError(JSON.parse(UTF8ToString(json)));
 });
 
 EM_JS(char*, haylen_js_native_plugins, (), {
-    return stringToNewUTF8(JSON.stringify(Module.haylen.nativePlugins()));
+    return stringToNewUTF8(JSON.stringify(Module.haylenRuntime.page.nativePlugins()));
 });
 
 EM_JS(void, haylen_js_log, (int level, const char* message), {
-    Module.haylen.reportLog(level, UTF8ToString(message));
+    Module.haylenRuntime.page.reportLog(level, UTF8ToString(message));
 });
 
 EM_JS(void, haylen_js_safe_area, (float* insets), {
-    const values = Module.haylen.safeAreaInsets();
+    const values = Module.haylenRuntime.page.safeAreaInsets();
     for (let index = 0; index < 4; ++index) {
         HEAPF32[(insets >> 2) + index] = values[index];
     }
 });
 
 EM_JS(int, haylen_js_fold, (float* values), {
-    const fold = Module.haylen.fold();
+    const fold = Module.haylenRuntime.page.fold();
     if (!fold) {
         return 0;
     }
@@ -76,47 +76,47 @@ EM_JS(int, haylen_js_fold, (float* values), {
 });
 
 EM_JS(void, haylen_js_persist, (), {
-    Module.haylen.persist();
+    Module.haylenRuntime.userData.persist();
 });
 
 EM_JS(void, haylen_js_shutdown, (), {
-    Module.haylen.reportShutdown();
+    Module.haylenRuntime.editor.reportShutdown();
 });
 
 EM_JS(char*, haylen_js_user_data_root, (), {
-    return stringToNewUTF8(Module.haylen.userDataRoot);
+    return stringToNewUTF8(Module.haylenRuntime.userData.root);
 });
 
 EM_JS(char*, haylen_js_user_data_refusal, (), {
-    return stringToNewUTF8(Module.haylen.userDataRefusal);
+    return stringToNewUTF8(Module.haylenRuntime.userData.refusal);
 });
 
 EM_JS(int, haylen_js_orientation, (), {
-    return Module.haylen.orientation();
+    return Module.haylenRuntime.page.orientation();
 });
 
 EM_JS(void, haylen_js_lock_orientation, (int value), {
-    Module.haylen.lockOrientation(value);
+    Module.haylenRuntime.page.lockOrientation(value);
 });
 
 EM_JS(char*, haylen_js_system_info, (), {
-    return stringToNewUTF8(Module.haylen.systemInfo());
+    return stringToNewUTF8(Module.haylenRuntime.page.systemInfo());
 });
 
 EM_JS(char*, haylen_js_languages, (), {
-    return stringToNewUTF8(Module.haylen.languages());
+    return stringToNewUTF8(Module.haylenRuntime.page.languages());
 });
 
 EM_JS(void, haylen_js_update_accessibility, (const char* tree), {
-    Module.haylen.accessibility.update(UTF8ToString(tree));
+    Module.haylenRuntime.page.accessibility.update(UTF8ToString(tree));
 });
 
 EM_JS(void, haylen_js_announce, (const char* text, int interrupt), {
-    Module.haylen.accessibility.announce(UTF8ToString(text), interrupt > 0);
+    Module.haylenRuntime.page.accessibility.announce(UTF8ToString(text), interrupt > 0);
 });
 
 EM_JS(char*, haylen_js_release_address, (), {
-    return stringToNewUTF8(Module.haylen.releaseAddress || "");
+    return stringToNewUTF8(Module.haylenRuntime.releaseAddress);
 });
 // clang-format on
 

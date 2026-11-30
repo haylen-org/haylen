@@ -11,6 +11,7 @@ from haylen.core.configuration import Configuration
 from haylen.core.errors.build_failed import BuildFailed
 from haylen.core.errors.unsupported_target import UnsupportedTarget
 from haylen.core.folders import Folders
+from haylen.core.package_layout import PackageLayout
 from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
 from haylen.core.target_id import TargetId
@@ -152,8 +153,9 @@ class WebChecks:
     MEMORY_WASM_LIMIT = MEMORY_FILE_SIZE // 2
     MEMORY_BUFFER_LIMIT = 64 * 1024**2
     MEMORY_SECONDS = 600
-    # The loading check: the page of the template, with its logo, and a page of the app without "#splash-logo", which shows the bar alone.
+    # The loading check: the page of the template, with its logo, a page of the app without "#splash-logo", which shows the bar alone, and the default shell of "haylen_add_app" of the web player, which plays the zipped package of its address.
     LOADING_APPS = {"web-loading": "with the logo of the template", "web-loading-bar": "without a logo"}
+    SHELL_PAGE = "haylen.html"
 
     def __init__(self, context: ToolingContext, pipeline: AppPipeline) -> None:
         self.context = context
@@ -266,7 +268,7 @@ class WebChecks:
         )
 
     def loading(self, api: str | None) -> None:
-        """Opens the page of the template and a page without a logo in browsers that draw through SwiftShader, as the start check of an app does, on the API that `api` names or on WebGPU."""
+        """Opens the page of the template, a page without a logo and the default shell of the web player in browsers that draw through SwiftShader, as the start check of an app does, on the API that `api` names or on WebGPU. Every page shows the splash of the engine with its variables."""
         each = api or WebChecks.GRAPHICS_APIS[0]
         for app, splash in WebChecks.LOADING_APPS.items():
             site = self.site(WebChecks.DATA / app)
@@ -277,9 +279,26 @@ class WebChecks:
                 report = self.drive(WebStartReport.DRIVER, HeadlessBrowser.SOFTWARE_GPU, "the loading check of the web", served.page(WebChecks.query(each)), str(WebStartReport.START_SECONDS))
             WebStartReport.check(report, each, page)
             WebStartReport.check_loading(report, config, page)
+            WebStartReport.check_splash(report, page)
+        self.loading_shell(each)
         self.context.terminal.success(
-            "The percentage of the splash grew to 100% before the splash ended, the logo arrived before the runtime and the package started to download, and a page without a logo showed the bar alone."
+            "The percentage of the splash grew to 100% before the splash ended, the logo arrived before the runtime and the package started to download, a page without a logo showed the bar alone, and the page of the template and the default shell of the web player showed the splash of the engine with its variables."
         )
+
+    def loading_shell(self, api: str) -> None:
+        """Serves the web player of the web SDK with the zipped package of the loading app next to it and opens its default shell with the address of the package."""
+        page = f'The default shell of the web player in the loading check on "{api}"'
+        with tempfile.TemporaryDirectory() as folder:
+            site = Path(folder)
+            shutil.copytree(self.web_player(), site, dirs_exist_ok=True)
+            PackageLayout.of(WebChecks.DATA / "web-loading", {}, True).zip(site / WebProject.ARCHIVE)
+            with ServedSite(site) as served:
+                self.context.terminal.step(f'Running the loading check of the web with the default shell of the web player on "{api}" in a headless browser')
+                address = served.page(f"{WebChecks.query(api)}&package={WebProject.ARCHIVE}", WebChecks.SHELL_PAGE)
+                report = self.drive(WebStartReport.DRIVER, HeadlessBrowser.SOFTWARE_GPU, "the loading check of the web", address, str(WebStartReport.START_SECONDS))
+        WebStartReport.check(report, api, page)
+        WebStartReport.check_loading(report, None, page)
+        WebStartReport.check_splash(report, page)
 
     def screens(self, api: str | None) -> None:
         site = self.site(WebChecks.DATA / "web-screens")

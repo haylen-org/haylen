@@ -60,13 +60,15 @@ function(haylen_setup_web_page target shell)
   endif()
   set_target_properties(${target} PROPERTIES SUFFIX ".html")
   target_link_options(${target} PRIVATE "--shell-file=${shell}")
-  set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${shell}" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-audio-worklet.js")
+  set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${shell}" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-audio-worklet.js" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-splash.css" "${HAYLEN_ENGINE_DIR}/platform/web/haylen-splash.js")
 
-  # The shell travels with the build output, next to the engine logo that the default shell shows as its icon.
+  # The shell travels with the build output, next to the engine logo that the default shell shows as its icon and the splash of the engine that every page shows.
   # The runtime loads the processor of its audio output and the worker of its content store from next to its script, and a page of the Worker mode loads the page side of the runtime and the worker that runs it from there, so they travel with the build output too.
   add_custom_command(TARGET ${target} POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${shell}" "$<TARGET_FILE_DIR:${target}>/${target}.shell.html"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-logo.svg" "$<TARGET_FILE_DIR:${target}>/haylen-logo.svg"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-splash.css" "$<TARGET_FILE_DIR:${target}>/haylen-splash.css"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-splash.js" "$<TARGET_FILE_DIR:${target}>/haylen-splash.js"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-audio-worklet.js" "$<TARGET_FILE_DIR:${target}>/haylen-audio-worklet.js"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-content-store.js" "$<TARGET_FILE_DIR:${target}>/haylen-content-store.js"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${HAYLEN_ENGINE_DIR}/platform/web/haylen-page.js" "$<TARGET_FILE_DIR:${target}>/haylen-page.js"
@@ -137,6 +139,7 @@ function(haylen_harden_release target)
       COMMAND "${HAYLEN_WASM_OBJCOPY}" --remove-section=sourceMappingURL "${module}"
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "${terser}" "$<TARGET_FILE_DIR:${target}>/haylen-audio-worklet.js" --compress --mangle --output "$<TARGET_FILE_DIR:${target}>/haylen-audio-worklet.js"
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "${terser}" "$<TARGET_FILE_DIR:${target}>/haylen-content-store.js" --compress --mangle --output "$<TARGET_FILE_DIR:${target}>/haylen-content-store.js"
+      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "${terser}" "$<TARGET_FILE_DIR:${target}>/haylen-splash.js" --compress --mangle --output "$<TARGET_FILE_DIR:${target}>/haylen-splash.js"
       VERBATIM
     )
   elseif(MSVC)

@@ -122,6 +122,37 @@ class WebStartReportTest:
         assert 'has no "#splash-logo" and did not show the bar of its splash.' in WebStartReportTest.loading_failure(WebStartReportTest.report(splash=hidden, resources=resources), config)
         assert 'without downloading "app.zip".' in WebStartReportTest.loading_failure(WebStartReportTest.report(splash=alone, resources=resources[:1]), config)
 
+    @staticmethod
+    def splash_failure(report: dict) -> str:
+        with pytest.raises(BuildFailed) as failed:
+            WebStartReport.check_splash(report, WebStartReportTest.PAGE)
+        return failed.value.message
+
     def test_a_page_without_a_percentage_skips_only_the_percentage(self):
         state = WebStartReportTest.state
         WebStartReport.check_loading(WebStartReportTest.report(splash=[state(None), state(None, ended=True)]), WebStartReportTest.CONFIG, WebStartReportTest.PAGE)
+
+    def test_the_default_shell_shows_its_logo_from_the_page_and_a_sweep_while_a_size_is_unknown(self):
+        state = WebStartReportTest.state
+        resource = WebStartReportTest.resource
+        resources = [resource("haylen.wasm", 2.0, 90.0), resource("app.zip", 2.0, 5.0)]
+        shell = [state("0%"), state(""), state("40%"), state("100%"), state("100%", ended=True)]
+        WebStartReport.check_loading(WebStartReportTest.report(splash=shell, resources=resources), None, WebStartReportTest.PAGE)
+
+        fell = [state("0%"), state("100%"), state(""), state("50%"), state("100%", ended=True)]
+        assert "go down from 100% to 50%." in WebStartReportTest.loading_failure(WebStartReportTest.report(splash=fell, resources=resources), None)
+
+    def test_a_page_shows_the_splash_of_the_engine_with_its_variables(self):
+        resource = WebStartReportTest.resource
+        expected = sorted(set(WebStartReport.SPLASH_VARIABLE.findall(WebStartReport.SPLASH_SOURCE.read_text(encoding="utf-8"))))
+        engine = [{"sheet": "/haylen-splash.css", "rule": ":root", "name": name} for name in expected]
+        resources = [*WebStartReportTest.report()["resources"], resource("haylen-splash.css", 1.0, 2.0), resource("haylen-splash.js", 1.0, 2.0)]
+        restyled = [*engine, {"sheet": "/loader.css", "rule": ":root", "name": "--splash-bar"}]
+        WebStartReport.check_splash(WebStartReportTest.report(variables=restyled, resources=resources), WebStartReportTest.PAGE)
+
+        missing = WebStartReportTest.report(variables=engine, resources=resources[:-1])
+        assert 'did not load "haylen-splash.js"' in WebStartReportTest.splash_failure(missing)
+        fewer = WebStartReportTest.report(variables=engine[1:], resources=resources)
+        assert f'differs from the splash of the engine in the variables "{expected[0]}".' in WebStartReportTest.splash_failure(fewer)
+        unknown = WebStartReportTest.report(variables=[*engine, {"sheet": "/loader.css", "rule": ":root", "name": "--splash-shadow"}], resources=resources)
+        assert 'declares the variable "--splash-shadow"' in WebStartReportTest.splash_failure(unknown)

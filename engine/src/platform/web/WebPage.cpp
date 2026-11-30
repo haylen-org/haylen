@@ -46,84 +46,84 @@
 
 // clang-format off
 EM_JS(void, haylen_js_started, (const char* json), {
-    Module.haylen.reportStarted(JSON.parse(UTF8ToString(json)));
+    Module.haylenRuntime.page.reportStarted(JSON.parse(UTF8ToString(json)));
 });
 
 EM_JS(void, haylen_js_declare_orientation, (int value), {
-    Module.haylen.declareOrientation(value);
+    Module.haylenRuntime.page.declareOrientation(value);
 });
 
 EM_JS(double, haylen_js_project_budget, (int bytes), {
-    const budget = Module.haylen.projectBudget;
+    const budget = Module.haylenRuntime.projectBudget;
     return bytes !== 0 ? budget.bytes : budget.files;
 });
 
 EM_JS(void, haylen_js_complete_request, (double request, int ok, const char* json), {
-    Module.haylen.completeRequest(request, ok !== 0, JSON.parse(UTF8ToString(json)));
+    Module.haylenRuntime.editor.completeRequest(request, ok !== 0, JSON.parse(UTF8ToString(json)));
 });
 
 EM_JS(void, haylen_js_set_drawable_width, (int width), {
-    Module.haylen.setDrawableWidth(width);
+    Module.haylenRuntime.page.setDrawableWidth(width);
 });
 
 EM_JS(void, haylen_js_end_splash, (float fadeOut), {
-    Module.haylen.reportSplashEnded(fadeOut);
+    Module.haylenRuntime.page.reportSplashEnded(fadeOut);
 });
 
 EM_JS(void, haylen_js_stopped, (), {
-    Module.haylen.reportStopped();
+    Module.haylenRuntime.page.reportStopped();
 });
 
 EM_JS(void, haylen_js_stats, (const char* json), {
-    Module.haylen.reportStats(JSON.parse(UTF8ToString(json)));
+    Module.haylenRuntime.page.reportStats(JSON.parse(UTF8ToString(json)));
 });
 
 EM_JS(void, haylen_js_reloaded, (const char* json), {
-    Module.haylen.reportReloaded(JSON.parse(UTF8ToString(json)));
+    Module.haylenRuntime.page.reportReloaded(JSON.parse(UTF8ToString(json)));
 });
 
 EM_JS(void, haylen_js_set_fullscreen, (double id, int value, const char* display), {
-    Module.haylen.setFullscreen(id, value !== 0, UTF8ToString(display));
+    Module.haylenRuntime.page.setFullscreen(id, value !== 0, UTF8ToString(display));
 });
 
 EM_JS(int, haylen_js_fullscreen, (), {
-    return Module.haylen.isFullscreen() ? 1 : 0;
+    return Module.haylenRuntime.page.isFullscreen() ? 1 : 0;
 });
 
 EM_JS(void, haylen_js_keep_screen_on, (double id, int value), {
-    Module.haylen.keepScreenOn(id, value !== 0);
+    Module.haylenRuntime.page.keepScreenOn(id, value !== 0);
 });
 
 EM_JS(void, haylen_js_await_pointer_lock, (double id, int value), {
-    Module.haylen.awaitPointerLock(id, value !== 0);
+    Module.haylenRuntime.page.awaitPointerLock(id, value !== 0);
 });
 
 EM_JS(void, haylen_js_lock_pointer, (double id, int value), {
-    Module.haylen.lockPointer(id, value !== 0);
+    Module.haylenRuntime.page.lockPointer(id, value !== 0);
 });
 
 EM_JS(void, haylen_js_write_clipboard, (double id, const char* text), {
-    Module.haylen.writeClipboard(id, UTF8ToString(text));
+    Module.haylenRuntime.page.writeClipboard(id, UTF8ToString(text));
 });
 
 EM_JS(void, haylen_js_read_clipboard, (double id), {
-    Module.haylen.readClipboard(id);
+    Module.haylenRuntime.page.readClipboard(id);
 });
 
 EM_JS(void, haylen_js_request_every_screen, (double id), {
-    Module.haylen.requestEveryScreen(id);
+    Module.haylenRuntime.page.requestEveryScreen(id);
 });
 
 EM_JS(char*, haylen_js_clipboard, (), {
-    return stringToNewUTF8(Module.haylen.clipboardText());
+    return stringToNewUTF8(Module.haylenRuntime.page.clipboardText());
 });
 
 EM_JS(char*, haylen_js_canvas_selector, (), {
-    return stringToNewUTF8(Module.haylen.canvasSelector());
+    return stringToNewUTF8(Module.haylenRuntime.page.canvasSelector());
 });
 
 EM_JS(char*, haylen_js_editor_location, (), {
-    const storageNamespace = Module.haylen.storageNamespace;
+    const storageNamespace = Module.haylenRuntime.userData.storageNamespace;
     return stringToNewUTF8(self.location.origin + (storageNamespace === undefined ? "" : "/" + storageNamespace));
 });
 // clang-format on
@@ -683,7 +683,7 @@ core::Json WebPage::getFrameStatistics(core::Engine& engine) {
 
 } // namespace haylen::platform
 
-// Entry points for the page, called through `Module.haylen` in `platform/web/haylen-runtime.js`.
+// Entry points for the page, called by the engine side of `platform/web/haylen-runtime.js`.
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_answer_gated_call(double id, const char* json) {

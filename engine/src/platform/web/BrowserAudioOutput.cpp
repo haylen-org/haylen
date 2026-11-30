@@ -10,27 +10,27 @@
 
 // clang-format off
 EM_JS(int, haylen_js_audio_supported, (), {
-    return Module.haylen.mixer.supported() ? 1 : 0;
+    return Module.haylenRuntime.mixer.isSupported() ? 1 : 0;
 });
 
 EM_JS(void, haylen_js_audio_open, (void* device, int channels, int sampleRate, int blockFrames, int bufferedFrames), {
-    Module.haylen.mixer.open(device, channels, sampleRate, blockFrames, bufferedFrames);
+    Module.haylenRuntime.mixer.open(device, channels, sampleRate, blockFrames, bufferedFrames);
 });
 
 EM_JS(void, haylen_js_audio_start, (void* device), {
-    Module.haylen.mixer.start(device);
+    Module.haylenRuntime.mixer.start(device);
 });
 
 EM_JS(void, haylen_js_audio_stop, (void* device), {
-    Module.haylen.mixer.stop(device);
+    Module.haylenRuntime.mixer.stop(device);
 });
 
 EM_JS(int, haylen_js_audio_locked, (const void* device), {
-    return Module.haylen.mixer.locked(device) ? 1 : 0;
+    return Module.haylenRuntime.mixer.isLocked(device) ? 1 : 0;
 });
 
 EM_JS(void, haylen_js_audio_close, (void* device), {
-    Module.haylen.mixer.close(device);
+    Module.haylenRuntime.mixer.close(device);
 });
 // clang-format on
 
@@ -79,7 +79,7 @@ void BrowserAudioOutput::PagePlayback::render(float* samples, std::uint32_t fram
 
 } // namespace haylen::audio
 
-// Entry point for the mixer of the audio output, called through `Module.haylen.mixer` in `platform/web/haylen-runtime.js`.
+// Entry point for the mixer of the audio output, called by the `HaylenMixer` of `platform/web/haylen-runtime.js`.
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_audio_render(void* playback, float* samples, int frames) {

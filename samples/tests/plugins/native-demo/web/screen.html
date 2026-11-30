@@ -59,36 +59,41 @@
         </main>
         <script>
             // The confirm screen of the Native Demo plugin. In a popup it posts the answer to the page of the app, which it names with the token of the screen, and after a redirect it goes back to the page of the app with the answer and the token in the address.
-            const query = new URLSearchParams(location.search);
-            document.getElementById("title").textContent = query.get("title") || "Native Demo";
-            document.getElementById("question").textContent = query.get("question") || "";
+            class NativeDemoScreen {
+                static start() {
+                    const query = new URLSearchParams(location.search);
+                    document.getElementById("title").textContent = query.get("title") || "Native Demo";
+                    document.getElementById("question").textContent = query.get("question") || "";
+                    document.getElementById("confirm").addEventListener("click", () => NativeDemoScreen.answer(query, true));
+                    document.getElementById("decline").addEventListener("click", () => NativeDemoScreen.answer(query, false));
+                }
 
-            const answer = (confirmed) => {
-                const token = query.get("token");
-                if (query.get("mode") === "redirect") {
-                    // Only a page of this site takes the answer, so the address cannot send it anywhere else.
-                    const back = new URL(query.get("back"), location.href);
-                    if (back.origin !== location.origin) {
+                static answer(query, confirmed) {
+                    const token = query.get("token");
+                    if (query.get("mode") === "redirect") {
+                        // Only a page of this site takes the answer, so the address cannot send it anywhere else.
+                        const back = new URL(query.get("back"), location.href);
+                        if (back.origin !== location.origin) {
+                            return;
+                        }
+                        back.searchParams.set("nativeDemoScreen", token);
+                        back.searchParams.set("nativeDemoAnswer", confirmed ? "confirmed" : "declined");
+                        location.assign(back.href);
                         return;
                     }
-                    back.searchParams.set("nativeDemoScreen", token);
-                    back.searchParams.set("nativeDemoAnswer", confirmed ? "confirmed" : "declined");
-                    location.assign(back.href);
-                    return;
-                }
 
-                // The opener hears the answer from this origin, and the channel of the runtime carries it when the popup lost its opener.
-                const message = { haylenScreen: token, result: { confirmed } };
-                if (window.opener) {
-                    window.opener.postMessage(message, location.origin);
-                } else {
-                    new BroadcastChannel("haylen-screens").postMessage(message);
+                    // The opener hears the answer from this origin, and the channel of the runtime carries it when the popup lost its opener.
+                    const message = { haylenScreen: token, result: { confirmed } };
+                    if (window.opener) {
+                        window.opener.postMessage(message, location.origin);
+                    } else {
+                        new BroadcastChannel("haylen-screens").postMessage(message);
+                    }
+                    window.close();
                 }
-                window.close();
-            };
+            }
 
-            document.getElementById("confirm").addEventListener("click", () => answer(true));
-            document.getElementById("decline").addEventListener("click", () => answer(false));
+            NativeDemoScreen.start();
         </script>
     </body>
 </html>

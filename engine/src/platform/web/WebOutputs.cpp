@@ -16,16 +16,16 @@
 EM_JS_DEPS(haylen_web_outputs, "$specialHTMLTargets");
 
 EM_JS(void, haylen_js_open_output, (int number, const char* display, const char* title, int fullscreen, int width, int height), {
-    Module.haylen.openOutput(number, UTF8ToString(display), UTF8ToString(title), fullscreen !== 0, width, height);
+    Module.haylenRuntime.page.openOutput(number, UTF8ToString(display), UTF8ToString(title), fullscreen !== 0, width, height);
 });
 
 EM_JS(void, haylen_js_close_output, (int number), {
     delete specialHTMLTargets["!haylen-output-" + number];
-    Module.haylen.closeOutput(number);
+    Module.haylenRuntime.page.closeOutput(number);
 });
 
 EM_JS(void, haylen_js_name_output_canvas, (int number), {
-    specialHTMLTargets["!haylen-output-" + number] = Module.haylen.outputCanvas(number);
+    specialHTMLTargets["!haylen-output-" + number] = Module.haylenRuntime.page.outputCanvas(number);
 });
 // clang-format on
 

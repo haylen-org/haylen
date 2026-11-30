@@ -15,7 +15,7 @@
 
 namespace haylen::platform {
 
-// The services of the web runtime, which reach the page through `Module.haylen`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the web parts of plugins, the mirror of the UI for screen readers and the video decoder of the browser. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
+// The services of the web runtime, which reach the page through the page side of `Module.haylenRuntime`: the platform, the screens the page knows, the screen of the page with its safe area, orientation and fold, the web parts of plugins, the mirror of the UI for screen readers and the video decoder of the browser. A page has no desktop, opens no process for a link, since it is the link that opened it, and reads no font of the system.
 class WebServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::AccessibilityService, public port::VideoService {
   public:
     [[nodiscard]] static port::Services create();

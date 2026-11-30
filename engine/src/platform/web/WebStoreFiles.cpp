@@ -13,39 +13,39 @@
 
 // clang-format off
 EM_JS(void, haylen_js_store_write, (const char* name, const uint8_t* data, int size), {
-    Module.haylen.contentStore.write(UTF8ToString(name), HEAPU8.slice(data, data + size));
+    Module.haylenRuntime.contentStore.write(UTF8ToString(name), HEAPU8.slice(data, data + size));
 });
 
 EM_JS(void, haylen_js_store_append, (const char* name, const uint8_t* data, int size), {
-    Module.haylen.contentStore.append(UTF8ToString(name), HEAPU8.slice(data, data + size));
+    Module.haylenRuntime.contentStore.append(UTF8ToString(name), HEAPU8.slice(data, data + size));
 });
 
 EM_JS(void, haylen_js_store_flush, (const char* name), {
-    Module.haylen.contentStore.flush(UTF8ToString(name));
+    Module.haylenRuntime.contentStore.flush(UTF8ToString(name));
 });
 
 EM_JS(void, haylen_js_store_truncate, (const char* name, double size), {
-    Module.haylen.contentStore.truncate(UTF8ToString(name), size);
+    Module.haylenRuntime.contentStore.truncate(UTF8ToString(name), size);
 });
 
 EM_JS(void, haylen_js_store_remove, (const char* name), {
-    Module.haylen.contentStore.remove(UTF8ToString(name));
+    Module.haylenRuntime.contentStore.remove(UTF8ToString(name));
 });
 
 EM_JS(void, haylen_js_store_read, (int request, const char* name, double offset, double size), {
-    Module.haylen.contentStore.read(request, UTF8ToString(name), offset, size);
+    Module.haylenRuntime.contentStore.read(request, UTF8ToString(name), offset, size);
 });
 
 EM_JS(int, haylen_js_store_persistent, (), {
-    return Module.haylen.contentStore.persistent() ? 1 : 0;
+    return Module.haylenRuntime.contentStore.isPersistent() ? 1 : 0;
 });
 
 EM_JS(double, haylen_js_store_unwritten, (), {
-    return Module.haylen.contentStore.unwritten();
+    return Module.haylenRuntime.contentStore.unwritten();
 });
 
 EM_JS(double, haylen_js_store_available, (), {
-    return Module.haylen.contentStore.available();
+    return Module.haylenRuntime.contentStore.available();
 });
 // clang-format on
 

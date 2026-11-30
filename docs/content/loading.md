@@ -502,7 +502,7 @@ The command `app build` makes the site in `build/apps/<app>-<hash>/web-release/p
 
 ```text
 index.html, loader.js, loader.css, app.js, config.json, splash.png
-haylen.js, haylen.wasm, haylen-audio-worklet.js, haylen-content-store.js
+haylen.js, haylen.wasm, haylen-audio-worklet.js, haylen-content-store.js, haylen-splash.css, haylen-splash.js
 app/app.hmanifest
 app/content.hmanifest
 app/<id>.hpak                  Every shard of the release.

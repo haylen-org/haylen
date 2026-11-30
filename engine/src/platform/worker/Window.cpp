@@ -18,7 +18,7 @@ EM_JS(void, haylen_js_name_canvas, (), {
 });
 
 EM_JS(void, haylen_js_canvas_box, (float* box), {
-    const values = Module.haylen.canvasBox();
+    const values = Module.haylenRuntime.page.canvasBox();
     for (let index = 0; index < 3; ++index) {
         HEAPF32[(box >> 2) + index] = values[index];
     }

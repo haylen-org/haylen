@@ -32,8 +32,10 @@ class WebPort(EnginePort):
     MINIMUM = "0"
     GRAPHICS_APIS = ("webGpu", "webGl2")
     SHADER_LANGUAGES = ("wgsl", "glsl300es")
-    # The runtime of a page loads the processor of its audio output and the worker of its content store from next to its script, and a page of the Worker mode loads the page side of the runtime and the worker that runs it from there too.
-    PLAYER_FILES = ("haylen.js", "haylen.wasm", "haylen-audio-worklet.js", "haylen-content-store.js", "haylen-page.js", "haylen-worker.js")
+    # The runtime of a page loads the processor of its audio output and the worker of its content store from next to its script, a page of the Worker mode loads the page side of the runtime and the worker that runs it from there too, and every page shows the splash of the engine.
+    PLAYER_FILES = ("haylen.js", "haylen.wasm", "haylen-audio-worklet.js", "haylen-content-store.js", "haylen-page.js", "haylen-worker.js", "haylen-splash.css", "haylen-splash.js")
+    # The page of the default shell of `haylen_add_app` with its logo, which plays the zipped package that its address names, as `haylen.html?package=app.zip`, and which the sites of apps leave out.
+    PLAYER_PAGE = ("haylen.html", "haylen-logo.svg")
     SLICE = "web-wasm32"
     TOOLS = ("cmake", "ninja", "Emscripten", "haylen-shaderc")
 
@@ -72,7 +74,7 @@ class WebPort(EnginePort):
         tree.tree.install("haylen-sdk", installed, configuration)
         player = installed / "player"
         player.mkdir()
-        for name in WebPort.PLAYER_FILES:
+        for name in (*WebPort.PLAYER_FILES, *WebPort.PLAYER_PAGE):
             shutil.copy2(tree.folder / "bin" / "haylen" / name, player / name)
 
         files = {

@@ -41,7 +41,7 @@ class WebBackendTest:
         project = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
 
         index = (project / "index.html").read_text(encoding="utf-8")
-        assert '<script src="loader.js"></script>\n    <script src="scripts/native/web/app.js"></script>' in index
+        assert '<script src="haylen-splash.js"></script>\n    <script src="loader.js"></script>\n    <script src="scripts/native/web/app.js"></script>' in index
         assert index.count('src="loader.js"') == 1
         assert (project / "scripts" / "native" / "web" / "app.js").is_file()
         assert (project / "loader.css").read_text(encoding="utf-8") == ":root {}\n"
@@ -86,12 +86,14 @@ class WebBackendTest:
         (built.path / "plugins" / "banner" / "banner.js").unlink()
         assert [check.detail for check in backend.verify(built).failures] == ['The site lacks the web module of the plugin "banner" that "config.json" lists. Prepare the app again.']
 
-    def test_every_site_holds_the_page_side_and_the_worker_of_the_worker_mode(self, fixture: DesktopFixture):
+    def test_every_site_holds_the_page_side_the_worker_of_the_worker_mode_and_the_splash(self, fixture: DesktopFixture):
         backend = WebBackend(fixture.context)
         product = fixture.resolve(self.app(fixture), "web")
         built = backend.build(backend.prepare(product, DesktopFixture.folders(product)))
         assert (built.path / "haylen-page.js").is_file()
         assert (built.path / "haylen-worker.js").is_file()
+        assert (built.path / "haylen-splash.css").is_file()
+        assert (built.path / "haylen-splash.js").is_file()
 
         (built.path / "haylen-worker.js").unlink()
         assert [check.detail for check in backend.verify(built).failures] == ['The site lacks "haylen-worker.js", which a page of the app loads.']

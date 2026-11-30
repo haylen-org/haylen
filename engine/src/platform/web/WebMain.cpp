@@ -9,7 +9,7 @@
 
 // clang-format off
 EM_JS(int, haylen_js_hosted_in_worker, (), {
-    return Module.haylen.hosting === "worker" ? 1 : 0;
+    return Module.haylenRuntime.hostedInWorker ? 1 : 0;
 });
 // clang-format on
 

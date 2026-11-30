@@ -3,11 +3,12 @@ from collections.abc import Mapping
 from urllib.parse import urlparse
 
 from haylen.core.errors.build_failed import BuildFailed
+from haylen.core.repository import Repository
 from haylen.platforms.web.web_project import WebProject
 
 
 class WebStartReport:
-    """The report of the driver `engine/tests/web/app-start-check.mjs`, which follows the start of the page of an app in a headless browser. The method `check` fails a start that went wrong, and `check_loading` fails a page whose splash or downloads went out of order."""
+    """The report of the driver `engine/tests/web/app-start-check.mjs`, which follows the start of the page of an app in a headless browser. The method `check` fails a start that went wrong, `check_loading` fails a page whose splash or downloads went out of order, and `check_splash` fails a page that does not show the splash of the engine with its variables."""
 
     DRIVER = "app-start-check.mjs"
     START_SECONDS = 180
@@ -20,6 +21,11 @@ class WebStartReport:
     ERROR = "error"
     RUNTIME = "haylen.wasm"
     PERCENT = re.compile(r"(\d+)%")
+    # The splash of the engine, which the default shell of `haylen_add_app` and the page of the web backend load from next to the runtime, with the variables that its style declares.
+    SPLASH_STYLE = "haylen-splash.css"
+    SPLASH_SCRIPT = "haylen-splash.js"
+    SPLASH_SOURCE = Repository.ENGINE / "platform" / "web" / SPLASH_STYLE
+    SPLASH_VARIABLE = re.compile(r"^\s*(--splash-[a-z-]+):", re.MULTILINE)
 
     @staticmethod
     def check(report: dict, api: str, page: str) -> None:
@@ -50,8 +56,8 @@ class WebStartReport:
             raise BuildFailed(f"{page} did not draw the first complete frame of the app within {seconds} seconds, since its splash never ended. The last lines of its console follow.", details=details)
 
     @staticmethod
-    def check_loading(report: dict, config: Mapping[str, object], page: str) -> None:
-        """Fails a page that started and loaded out of order, with `config` as the `config.json` of its site: a percentage that went down or that had not reached 100% when the splash ended, a splash whose content showed before its logo, a logo that arrived after the runtime or the package started to download, or a page without `#splash-logo` whose splash showed an image or no bar."""
+    def check_loading(report: dict, config: Mapping[str, object] | None, page: str) -> None:
+        """Fails a page that started and loaded out of order, with `config` as the `config.json` of its site, or nothing for the default shell of `haylen_add_app`, whose logo lies inside the page and which downloads the zipped package of its address: a percentage that went down or that had not reached 100% when the splash ended, a splash whose content showed before its logo, a logo that arrived after the runtime or the package started to download, or a page without `#splash-logo` whose splash showed an image or no bar."""
         states = report["splash"]
         shown = next((index for index, state in enumerate(states) if not state["starting"]), None)
         ended = next((index for index, state in enumerate(states) if state["ended"]), None)
@@ -66,12 +72,12 @@ class WebStartReport:
             raise BuildFailed(f"{page} showed its splash before its logo arrived.")
 
         downloads = WebStartReport.downloads(report["resources"])
-        release = config.get("release")
+        release = config.get("release") if config is not None else None
         files = [WebStartReport.RUNTIME, *(f"app/{name}" for name in release["files"])] if isinstance(release, Mapping) else [WebStartReport.RUNTIME, WebProject.ARCHIVE]
         missing = next((name for name in files if name not in downloads), None)
         if missing is not None:
             raise BuildFailed(f'{page} started the app without downloading "{missing}".')
-        if states[shown]["logo"] is None:
+        if states[shown]["logo"] is None or config is None:
             return
 
         logo = str(config["splash"]["logo"])
@@ -83,8 +89,8 @@ class WebStartReport:
 
     @staticmethod
     def check_percentages(states: list[dict], page: str) -> None:
-        """Fails percentages that go down or that end below 100%. A page without `#splash-percent` shows none."""
-        texts = [state["percent"] for state in states if state["percent"] is not None]
+        """Fails percentages that go down or that end below 100%. A page without `#splash-percent` shows none, and a splash shows none while the size of a download is unknown."""
+        texts = [state["percent"] for state in states if state["percent"]]
         if not texts:
             return
         values = []
@@ -116,3 +122,20 @@ class WebStartReport:
             path = urlparse(resource["url"]).path.lstrip("/")
             downloads.setdefault(path, resource)
         return downloads
+
+    @staticmethod
+    def check_splash(report: dict, page: str) -> None:
+        """Fails a page that did not load the style and the script of the splash of the engine, whose style does not declare every variable of `engine/platform/web/haylen-splash.css`, or whose other style sheets declare a variable of the splash that the engine does not have."""
+        downloads = WebStartReport.downloads(report["resources"])
+        missing = next((name for name in (WebStartReport.SPLASH_STYLE, WebStartReport.SPLASH_SCRIPT) if name not in downloads), None)
+        if missing is not None:
+            raise BuildFailed(f'{page} did not load "{missing}", the splash of the engine.')
+
+        expected = set(WebStartReport.SPLASH_VARIABLE.findall(WebStartReport.SPLASH_SOURCE.read_text(encoding="utf-8")))
+        declared = {entry["name"] for entry in report["variables"] if entry["sheet"].endswith(f"/{WebStartReport.SPLASH_STYLE}")}
+        if declared != expected:
+            names = ", ".join(f'"{name}"' for name in sorted(expected ^ declared))
+            raise BuildFailed(f"{page} showed a splash whose style differs from the splash of the engine in the variables {names}.")
+        unknown = sorted({entry["name"] for entry in report["variables"]} - expected)
+        if unknown:
+            raise BuildFailed(f'{page} declares the variable "{unknown[0]}", which the splash of the engine does not have.')

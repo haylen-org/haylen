@@ -578,42 +578,61 @@ The function `open` may be an async function. An error that it throws, or a prom
 
 ```js
 // plugins/checkout/web/checkout.js
-export default function load(context) {
-    context.registerScreen("pay", async (params, screen) => {
-        // The popup opens at once, inside the activation of the tap, and the provider returns to callback.html of this site with the answer.
+export class Checkout {
+    static load(context) {
+        context.registerScreen("pay", (params, screen) => Checkout.pay(params, screen));
+    }
+
+    // The popup opens at once, inside the activation of the tap, and the provider returns to callback.html of this site with the answer.
+    static async pay(params, screen) {
         const callback = new URL("callback.html", import.meta.url);
         callback.hash = screen.token;
         const answer = await screen.popup("https://pay.example.com/checkout?cart=" + params.cart + "&return=" + encodeURIComponent(callback.href), { width: 480, height: 700 });
         screen.resolve({ paid: answer.paid, receipt: answer.receipt });
-    });
+    }
+}
+
+export default function load(context) {
+    return Checkout.load(context);
 }
 ```
 
 ```html
 <!-- plugins/checkout/web/callback.html -->
 <script>
-    const query = new URLSearchParams(location.search);
-    const message = { haylenScreen: location.hash.slice(1), result: { paid: query.get("status") === "paid", receipt: query.get("receipt") } };
-    if (window.opener) {
-        window.opener.postMessage(message, location.origin);
-    } else {
-        new BroadcastChannel("haylen-screens").postMessage(message);
+    class CheckoutCallback {
+        static answer() {
+            const query = new URLSearchParams(location.search);
+            const message = { haylenScreen: location.hash.slice(1), result: { paid: query.get("status") === "paid", receipt: query.get("receipt") } };
+            if (window.opener) {
+                window.opener.postMessage(message, location.origin);
+            } else {
+                new BroadcastChannel("haylen-screens").postMessage(message);
+            }
+            window.close();
+        }
     }
-    window.close();
+
+    CheckoutCallback.answer();
 </script>
 ```
 
 **Redirects.** Providers that only redirect, and phones that open popups as tabs, suit `screen.redirect(url)`. The runtime keeps `{id, plugin, screen, token, state}` in the session storage of the page and leaves for the address, which stops the app. The provider returns to the page of the app with the answer in the address, and the page loads again. The runtime hands the kept screen to the context of its plugin as `context.restoredScreen`, with `id`, `name`, `token`, `resolve(value)` and `reject(error)`, or `null` without one. The module reads the answer from the address in `load`, ends the screen and cleans the address with `history.replaceState`. The runtime delivers the end to the app that starts as `screenRestored`, with the state that the earlier app gave. A module that finds no answer in the address rejects the screen with the code `cancelled`, so the app learns that the flow ended. A page that the browser brings back from its cache after the redirect, with the app still in it, ends the pending screen as `cancelled` too.
 
 ```js
-export default function load(context) {
-    context.registerScreen("signIn", (params, screen) => {
-        screen.redirect("https://accounts.example.com/authorize?client_id=" + context.config.clientId + "&state=" + screen.token + "&redirect_uri=" + encodeURIComponent(location.href));
-    });
+export class SignIn {
+    static load(context) {
+        context.registerScreen("signIn", (params, screen) => {
+            screen.redirect("https://accounts.example.com/authorize?client_id=" + context.config.clientId + "&state=" + screen.token + "&redirect_uri=" + encodeURIComponent(location.href));
+        });
+
+        if (context.restoredScreen) {
+            SignIn.finish(context.restoredScreen);
+        }
+    }
 
     // The provider came back to this page with the code and the state that names the screen.
-    const returned = context.restoredScreen;
-    if (returned) {
+    static finish(returned) {
         const address = new URL(location.href);
         const code = address.searchParams.get("code");
         if (code && address.searchParams.get("state") === returned.token) {
@@ -624,6 +643,10 @@ export default function load(context) {
         address.search = "";
         history.replaceState(history.state, "", address.href);
     }
+}
+
+export default function load(context) {
+    return SignIn.load(context);
 }
 ```
 
@@ -901,11 +924,17 @@ A plugin lists the plugins it builds on in `dependencies` of its `plugin.json`, 
 | Windows, Linux and the desktop player | A [native library](#native-libraries) is a program of its own that Lua loads, so it reaches another plugin through the Lua modules of the plugins. |
 
 ```javascript
-// The web module of a plugin that depends on the plugin "native-base".
-import { describe } from "haylen-plugin:native-base";
+// The web module of a plugin that depends on the plugin "native-base", whose module exports the class "NativeBase".
+import { NativeBase } from "haylen-plugin:native-base";
+
+export class NativeDemo {
+    static load(context) {
+        context.register("dependency", ({ text }) => NativeBase.describe(text));
+    }
+}
 
 export default function load(context) {
-    context.register("dependency", ({ text }) => describe(text));
+    return NativeDemo.load(context);
 }
 ```
 
@@ -1440,7 +1469,7 @@ The consumer rules of the engine library keep every class that extends `HaylenPl
 
 ### Web modules
 
-The web module of a plugin exports `default function load(context)`. The loader calls it before the runtime starts, and awaits its promise. The function `Module.haylen.createPluginContext(id, config)` of the runtime makes the context, once per plugin.
+The web module of a plugin exports the class of the plugin and `default function load(context)`, which hands the context to that class, so the module keeps its functions and its state in the class and nothing else at its top level. The loader calls `load` before the runtime starts, and awaits its promise. The function `Module.haylen.createPluginContext(id, config)` of the runtime makes the context, once per plugin.
 
 | Member | Meaning |
 | --- | --- |
@@ -1463,37 +1492,50 @@ A module may register, emit, cover and place elements from `load` already. The r
 
 ```js
 // plugins/banner-kit/web/banner-kit.js
-export default function load(context) {
-    let banner = null;
+export class BannerKit {
+    static load(context) {
+        const kit = new BannerKit(context);
+        context.register("showBanner", (params) => kit.showBanner(params));
+        context.register("hideBanner", () => kit.hideBanner());
+        context.register("showInterstitial", () => kit.showInterstitial());
+        context.onAppError((error) => console.warn("The app failed: " + error.message));
+    }
 
-    context.register("showBanner", (params) => {
+    constructor(context) {
+        this.context = context;
+        this.banner = null;
+    }
+
+    showBanner(params) {
         const element = document.createElement("div");
         element.textContent = params.text || "Banner";
         element.style.cssText = "background:#1d3557;color:#fff;font:16px system-ui;display:flex;align-items:center;justify-content:center;";
-        element.addEventListener("click", () => context.emit("clicked", { at: Date.now() }));
-        banner = context.overlay.add(element, { anchor: "bottom", height: 60, width: 320, reserve: true });
+        element.addEventListener("click", () => this.context.emit("clicked", { at: Date.now() }));
+        this.banner = this.context.overlay.add(element, { anchor: "bottom", height: 60, width: 320, reserve: true });
         return { shown: true };
-    });
+    }
 
-    context.register("hideBanner", () => {
-        if (banner) {
-            banner.remove();
-            banner = null;
+    hideBanner() {
+        if (this.banner) {
+            this.banner.remove();
+            this.banner = null;
         }
         return null;
-    });
+    }
 
-    context.register("showInterstitial", async () => {
-        context.coverApp();
+    async showInterstitial() {
+        this.context.coverApp();
         try {
             await new Promise((resolve) => setTimeout(resolve, 3000));
         } finally {
-            context.uncoverApp();
+            this.context.uncoverApp();
         }
         return { completed: true };
-    });
+    }
+}
 
-    context.onAppError((error) => console.warn("The app failed: " + error.message));
+export default function load(context) {
+    return BannerKit.load(context);
 }
 ```
 
@@ -1622,7 +1664,7 @@ It also simulates the SDKs that real plugins bring, with the same APIs alone: a 
 | [`source/init.lua`](../../samples/tests/plugins/native-demo/source/init.lua) | The Lua API on the plugin handle, the load of the C++ library where no other native part loaded, and the `start` call that tells the native part of every new app. |
 | [`apple/`](../../samples/tests/plugins/native-demo/apple) | `NativeDemoPlugin.swift`, the plugin class and the delegate of the notification center, which also draws its image, asks the system for the camera, the microphone, the location and notifications before it uses them, schedules notifications and checks its requirements. `NativeDemoScene.swift` draws the picture of the plugin with CoreGraphics, an island with a palm under the sun in a sea with waves, for the image and the video. `NativeDemoBanner.swift`, `NativeDemoScreen.swift`, `NativeDemoPicker.swift` and `NativeDemoConfirm.swift` serve both UIKit and AppKit. `NativeDemoConfirmView.swift` is the SwiftUI screen. `NativeDemoVideo.swift` and `NativeDemoTone.swift` feed the streams from dispatch queues. The simulations of SDKs are `NativeDemoDevice.swift`, for the camera, the microphone, the location, the map, sharing and other apps, `NativeDemoStore.swift`, for the store, the ads and the sign-in, and `NativeDemoSheet.swift`, the alert and the sheet of their screens. |
 | [`android/`](../../samples/tests/plugins/native-demo/android) | The library module with its manifest and its dependencies on `dev.haylen:haylen-plugins` and `dev.haylen:haylen-links`. `NativeDemoPlugin.kt` is the plugin class, which also draws its image and schedules notifications, and `NativeDemoAccess.kt` asks Android for the camera, the microphone, the location and notifications through screens of the plugin. `NativeDemoScene.kt` draws the same picture with a `Canvas`. `NativeDemoBanner.kt`, `NativeDemoScreen.kt`, `NativeDemoConfirm.kt` and `NativeDemoConfirmActivity.kt` hold the views, the contract and the AndroidX activity of the confirm screen. `NativeDemoNotifier.kt` posts the notifications. `NativeDemoVideo.kt` and `NativeDemoTone.kt` feed the streams from threads of their own. The simulations of SDKs are `NativeDemoDevice.kt`, for the camera, the microphone, the location, sharing and other apps, `NativeDemoMap.kt`, the drawn map, and `NativeDemoStore.kt`, for the store, the ads and the sign-in. |
-| [`web/`](../../samples/tests/plugins/native-demo/web) | `native-demo.js`, the web module, `simulations.js`, the simulations of SDKs, and `screen.html`, the confirm page of its popup and redirect screens. |
+| [`web/`](../../samples/tests/plugins/native-demo/web) | `native-demo.js`, the web module, `simulations.js`, the simulations of SDKs, `demo-shared.js`, what both share, and `screen.html`, the confirm page of its popup and redirect screens. |
 | [`native/`](../../samples/tests/plugins/native-demo/native) | `CMakeLists.txt`, `NativeDemo.cpp`, the init function, and the class `NativeDemoPlugin`, the library of the desktops, with the picture of `NativeDemoPicture`, the PNG encoder of `NativeDemoPng` and the threads that feed its streams. `NativeDemoScreen.cpp` and `NativeDemoScreen.mm` hold the windows of its confirm screen, and `NativeDemoStore` holds the store, the ads and the sign-in. |
 
 ### Its Lua API

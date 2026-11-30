@@ -12,23 +12,23 @@
 
 // clang-format off
 EM_JS(void, haylen_js_socket_open, (int id, const char* url, const char* protocols), {
-    Module.haylen.openSocket(id, UTF8ToString(url), JSON.parse(UTF8ToString(protocols)));
+    Module.haylenRuntime.sockets.connect(id, UTF8ToString(url), JSON.parse(UTF8ToString(protocols)));
 });
 
 EM_JS(void, haylen_js_socket_send, (int id, const char* data, int size, int binary), {
-    Module.haylen.sendSocket(id, HEAPU8.slice(data, data + size), binary !== 0);
+    Module.haylenRuntime.sockets.send(id, HEAPU8.slice(data, data + size), binary !== 0);
 });
 
 EM_JS(void, haylen_js_socket_close, (int id, int code, const char* reason), {
-    Module.haylen.closeSocket(id, code, UTF8ToString(reason));
+    Module.haylenRuntime.sockets.close(id, code, UTF8ToString(reason));
 });
 
 EM_JS(double, haylen_js_socket_buffered, (int id), {
-    return Module.haylen.socketBufferedAmount(id);
+    return Module.haylenRuntime.sockets.bufferedAmount(id);
 });
 
 EM_JS(void, haylen_js_socket_release, (int id), {
-    Module.haylen.releaseSocket(id);
+    Module.haylenRuntime.sockets.release(id);
 });
 // clang-format on
 
@@ -77,7 +77,7 @@ void BrowserWebSocket::deliver(int socket, Event event) {
 
 } // namespace haylen::net
 
-// Entry points for the browser socket events, called through `Module.haylen` in `platform/web/haylen-runtime.js`.
+// Entry points for the browser socket events, called by the `HaylenSockets` of `platform/web/haylen-runtime.js`.
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_socket_opened(int id, const char* protocol) {

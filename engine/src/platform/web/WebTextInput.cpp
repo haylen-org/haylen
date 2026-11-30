@@ -10,15 +10,15 @@
 
 // clang-format off
 EM_JS(void, haylen_js_text_edit, (const char* json), {
-    Module.haylen.textInput.edit(JSON.parse(UTF8ToString(json)));
+    Module.haylenRuntime.page.textFields.edit(JSON.parse(UTF8ToString(json)));
 });
 
 EM_JS(void, haylen_js_text_finish, (), {
-    Module.haylen.textInput.finish();
+    Module.haylenRuntime.page.textFields.finish();
 });
 
 EM_JS(void, haylen_js_text_fields, (const char* json, float tapSlop), {
-    Module.haylen.textInput.setFields(JSON.parse(UTF8ToString(json)), tapSlop);
+    Module.haylenRuntime.page.textFields.setFields(JSON.parse(UTF8ToString(json)), tapSlop);
 });
 // clang-format on
 

@@ -12,7 +12,7 @@
 
 // clang-format off
 EM_JS(char*, haylen_js_displays, (), {
-    return stringToNewUTF8(Module.haylen.displays());
+    return stringToNewUTF8(Module.haylenRuntime.page.displays());
 });
 // clang-format on
 

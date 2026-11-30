@@ -474,7 +474,7 @@ The resources are vector drawables of the Haylen brand. The adaptive launcher ic
 
 The web backend generates the project of the site into `project/` of the product:
 
-- The page files of the template, `index.html`, `loader.js` and `loader.css`, with the files of `platforms.web.files` in their place or next to them. The page takes the fallback language of `localization` in `haylen.json` as its `lang`, in the form of BCP 47 such as `pt-BR`, or `en` without one, so screen readers and the translation of browsers read it right, and a page that `files` gives sets it where it writes `{{LANGUAGE}}`.
+- The page files of the template, `index.html`, `loader.js` and `loader.css`, with the files of `platforms.web.files` in their place or next to them, and the splash of the engine, `haylen-splash.css` and `haylen-splash.js`, from next to the runtime. The page takes the fallback language of `localization` in `haylen.json` as its `lang`, in the form of BCP 47 such as `pt-BR`, or `en` without one, so screen readers and the translation of browsers read it right, and a page that `files` gives sets it where it writes `{{LANGUAGE}}`.
 - The page scripts of `platforms.web.scripts` under `scripts/`, which `index.html` loads after the loader where the template marks it.
 - The web module of every plugin with the files of its folder under `plugins/<id>/`.
 - The splash logo and `config.json`.
@@ -948,9 +948,9 @@ An app that stops or restarts leaves the server, which says so and keeps serving
 
 The file `loader.js` runs when the page loads:
 
-1. It creates `Module` with the canvas, so the page scripts of the app can add page handlers to `Module.preRun`.
+1. It creates `Module` with the canvas, so the page scripts of the app can add page handlers to `Module.preRun`. The class `HaylenLoader` holds every step, and the splash is the `HaylenSplash` of the engine, which the page loads before the loader.
 2. It reads `config.json`, which the web backend writes and which `index.html` preloads next to the style and the loader. It holds the app name and identifier, whether `window.transparent` is set, the splash logo and backgrounds, the files of the protected release that download before the app starts, or `app.zip` in development, the size of each of them and of `haylen.wasm`, and the plugins with a web module.
-3. It sets the title and the background, picks the light or the dark look of the splash, and downloads and decodes `splash.<ext>`, the logo of the app or the Haylen symbol, once for both the logo of the splash and the icon of the page. Only then does the content of the splash show, so its first paint already holds the logo, and only then do the runtime and the package start to download. For a transparent app the page itself has no background, so whatever holds the page, such as the page of an editor that embeds it in a frame, shows through the transparent pixels of the canvas. Only the splash keeps the splash background.
+3. It sets the title and the background of the splash, picks the light or the dark look of the splash, and downloads and decodes `splash.<ext>`, the logo of the app or the Haylen symbol, once for both the logo of the splash and the icon of the page. Only then does the content of the splash show, so its first paint already holds the logo, and only then do the runtime and the package start to download. For a transparent app the page itself has no background, so whatever holds the page, such as the page of an editor that embeds it in a frame, shows through the transparent pixels of the canvas. Only the splash keeps the splash background.
 4. It checks for WebAssembly and for WebGPU or WebGL2, and a browser with neither sees a message instead of a blank page. The runtime draws through WebGPU, or through WebGL2 where WebGPU does not start. Add `?graphicsApi=webGpu` or `?graphicsApi=webGl2` to the address to try one of them first, which the loader passes on as `Module.haylen.graphicsApi`. Add `?hosting=worker` to run the app in the [Worker mode](build.md#hosting-the-runtime), a dedicated worker that keeps the page answering whatever the scripts of the app do, which the loader passes on as `Module.haylen.hosting`. Those are the names that `graphics.apiName()` gives the two APIs. Any other name fails the app, and the page shows why.
 5. It downloads `haylen.wasm` with the manifests and the app domain of the protected release, or with `app.zip` in development, behind one progress bar with its percentage. Each download counts the bytes it streams against its `Content-Length`, or against the size in `config.json` when the length is missing or describes compressed bytes. Meanwhile it imports the web module of every plugin from `plugins/<id>/`.
 6. It hands the WebAssembly bytes to the runtime through `Module.instantiateWasm`, which compiles them instead of downloading `haylen.wasm` again, or through `Module.wasmBinary` to the worker of the Worker mode. It hands the release as `Module.haylen.release`, or the package as `Module.haylen.packageData` in development, then loads `haylen.js`, or `haylen-page.js` in the Worker mode. The runtime opens the [content store](../content/content.md#the-web) of the app before it starts, and the content of the release streams from `app/` as the app needs it. Every file of the page downloads once.
@@ -960,6 +960,8 @@ The file `loader.js` runs when the page loads:
 When `config.json` holds the `development` entry, which only the site server of a Debug run of `app run` adds as it answers the file, the loader sets `Module.haylen.development`, and the address of the development server with its token in `Module.haylen.developmentServer`. The [build guide](build.md#page-setup) lists every field that a page sets and the whole [runtime API](build.md#runtime-api) with its [editor contract](build.md#the-editor-contract), whose request `loadZip` replaces the running app later.
 
 ### Changing the splash
+
+The splash lives once in the engine, in `engine/platform/web/haylen-splash.css` and `haylen-splash.js`, which the web SDK installs next to the runtime and every site of the web backend carries next to its page. The default shell of `haylen_add_app` loads the same two files, so a CMake project and a site of the backend show the same splash with the same variables. The class `HaylenSplash` follows the elements of the page by their ids, and its methods `show`, `progress`, `fail` and `hide` show the content of the splash, draw the progress, show a failure and fade the splash out, while `turn` shows the turn screen and `setBackground` takes the background of `haylen.json`.
 
 The splash is the element `#splash` of `index.html`: the logo, a thin progress bar, the loading text with the percentage under it and, when the app cannot start, the message of the failure. It stays centered in the page in every browser, since it covers the page and centers its content with a flexible box.
 
@@ -976,10 +978,11 @@ The logo is optional. A page whose `index.html` has no `#splash-logo` shows the 
 </div>
 ```
 
-Every value that an app usually changes is a variable at the top of `loader.css`, so an app gives its own `loader.css` through `platforms.web.files`. The first block holds the values over a dark splash background, and the block of `#splash.light` holds the colors over a light one. The loader adds the class `light` when the relative luminance of the splash background of `haylen.json` passes one half, and checks again when the system switches between light and dark colors. So the text and the bar always stand out from the background.
+Every value that an app usually changes is a variable of `haylen-splash.css`, which gives each one its value. The page loads `loader.css` after it, which holds only the variables that the app changes, none in the template, so an app gives its own `loader.css` through `platforms.web.files`. The first block of `haylen-splash.css` holds the values over a dark splash background, and the block of `#splash.light, #turn.light` holds the colors over a light one. The splash adds the class `light` when the relative luminance of the splash background of `haylen.json` passes one half, and checks again when the system switches between light and dark colors. So the text and the bar always stand out from the background.
 
 | Variable | Meaning |
 | --- | --- |
+| `--splash-background` | The background of the splash, the turn screen and the page, which the loader takes from `haylen.json`. |
 | `--splash-logo-size` | The width and height of the logo, which keeps its proportions inside them. |
 | `--splash-bar-width`, `--splash-bar-height` | The size of the progress bar, whose ends are round. |
 | `--splash-gap` | The space between the logo, the bar and the failure message. The loading text and the percentage sit closer to the bar, at half of it. |
@@ -989,7 +992,7 @@ Every value that an app usually changes is a variable at the top of `loader.css`
 | `--splash-failed` | The color of the failure message. |
 | `--splash-details-background`, `--splash-details-text` | The colors of the box with the details of a failure, such as the Lua stack trace. |
 
-For example, an app with its brand color on the bar and a larger logo copies `loader.css` of the template and changes only the variables:
+For example, an app with its brand color on the bar and a larger logo gives a `loader.css` with only the variables it changes:
 
 ```css
 :root {
@@ -1002,7 +1005,7 @@ For example, an app with its brand color on the bar and a larger logo copies `lo
 }
 ```
 
-A deeper change, such as another layout, edits the rules below the variables and gives its own `index.html` through `files`, which keeps the mark `{{SCRIPTS}}` where the tooling loads the loader and the page scripts. The loader needs only the ids `splash`, `splash-progress`, `splash-bar`, `splash-percent`, `splash-status` and `splash-details`, and `splash-logo` when the splash shows a logo. It removes the class `starting`, which hides the content of `#splash` until the basic files arrived, and sets the classes `light`, `failed` and `hidden` on `#splash`.
+A deeper change, such as another layout, adds rules of its own to `loader.css` and gives its own `index.html` through `files`, which keeps the mark `{{SCRIPTS}}` where the tooling loads the splash, the loader and the page scripts. The splash needs only the ids `splash`, `splash-progress`, `splash-bar`, `splash-percent`, `splash-status` and `splash-details`, and `splash-logo` when the splash shows a logo. It removes the class `starting`, which hides the content of `#splash` until the basic files arrived, and sets the classes `light`, `failed` and `hidden` on `#splash` and `indeterminate` on `#splash-progress` while the size of a download is unknown.
 
 ## Platform support
 

@@ -8,6 +8,7 @@
     <link rel="icon" href="data:,">
     <!-- The configuration downloads next to the style and the loader, so the splash knows its background and its logo one round trip sooner. -->
     <link rel="preload" href="config.json" as="fetch" crossorigin="anonymous">
+    <link rel="stylesheet" href="haylen-splash.css">
     <link rel="stylesheet" href="loader.css">
 </head>
 <body>
@@ -30,7 +31,7 @@
         </svg>
         <p id="turn-caption"></p>
     </div>
-    <!-- The tooling puts the loader and the page scripts of the app here. -->
+    <!-- The tooling puts the splash, the loader and the page scripts of the app here. -->
     {{SCRIPTS}}
 </body>
 </html>
