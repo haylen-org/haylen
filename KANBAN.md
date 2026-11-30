@@ -4607,7 +4607,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** As formas de colisão de todo tipo estão no `main` (`b425cad4c`), com cascos e malhas de dados de malha e de `spatial3d::MeshBvh`, criação assíncrona e o fuzzer `haylen-physics-shape-fuzzer`. Falta a parte do glTF: as extensões `KHR_physics_rigid_bodies` e `KHR_collision_shapes`, formas de malhas de nós e de terreno, e `haylen app bake collision`.
+- **Progress:** As formas de colisão de todo tipo estão no `main` (`b425cad4c`), com cascos e malhas de dados de malha e de `spatial3d::MeshBvh`, criação assíncrona e o fuzzer `haylen-physics-shape-fuzzer`. Falta a parte do glTF: as extensões `KHR_physics_rigid_bodies` e `KHR_collision_shapes`, formas de malhas de nós e de terreno, e `haylen app bake collision`. Decisões de 30 de novembro: a leitura segue os rascunhos atuais do Khronos, o `KHR_physics_rigid_bodies` com o `KHR_implicit_shapes` (o nome `KHR_collision_shapes` é de um rascunho antigo), num leitor pronto para o array `shapes` do glTF 2.1. A decomposição convexa usa o V-HACD 4 só na ferramenta de conteúdo da máquina do desenvolvedor, nunca nos apps. As formas de terreno esperam o cartão do terreno.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -4721,7 +4721,7 @@ Este cartão traz também o componente de nós 3D de personagem, registrado pela
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Carros e motos com motor, câmbio, diferenciais e barras estabilizadoras em `world:addWheeledVehicle` estão no `main` em `2352c1742`, com o lote 7 verde. Faltam os veículos de esteira em `world:addTrackedVehicle`, os barcos que boiam na água 3D do [KB-178](#kb-178) em `world:addBoat` e o componente de veículo dos nós 3D, que uma sessão nova pega pelo arquivo de estado do stream.
+- **Progress:** Carros e motos com motor, câmbio, diferenciais e barras estabilizadoras em `world:addWheeledVehicle` estão no `main` em `2352c1742`, com o lote 7 verde. Faltam os veículos de esteira em `world:addTrackedVehicle`, os barcos que boiam na água 3D do [KB-178](#kb-178) em `world:addBoat` e o componente de veículo dos nós 3D, que uma sessão nova pega pelo arquivo de estado do stream. Os veículos de esteira estão em rascunho no branch `stream/physics3d`, seguidos dos barcos. O componente de veículo dos nós 3D espera o componente de corpo do [KB-144](#kb-144), que o [KB-357](#kb-357) constrói no modelo comum de nós.
 
 #### Description
 
@@ -9628,7 +9628,7 @@ Andamento: o primeiro commit, com o `core::Variant`, o `core::TypeDescriptor`, o
 - **Complexity:** 7
 - **Finished:** 2026-11-30
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
-- **Progress:** No `main` de `1bce69d51` a `a5d8e87ca`, com o Varn em `0eb2ba0a4`: o `core::Lifetime` e o `LifetimeSource` em sinais, barramento, ponte, timers, tweens, assets, leituras da GPU, GUIs e nos seis registros de pacotes, comandos, handlers, desenhistas, monitores e efeitos; o grafo de tarefas com `TaskHandle`, `InplaceFunction`, `FunctionRef` e `JobSystem::schedule`; a `core::SerialQueue` no armazenamento; o passo do Box2D por `TaskHandle::wait`; e o `LifetimesTest`. O pool do Varn não aloca por job quando a fila cabe. Os lotes passaram no clang, no GCC, no TSan e no ASan, e o Mac passou nos 3558 testes. O teste completo do Mac achou uma corrida rara entre a espera e o worker que deixa uma tarefa pronta, corrigida com um teste que a provoca. O conserto do C4268 do MSVC, o construtor `constexpr` das operações do `InplaceFunction`, passou no laptop Windows com o MSVC 19.51 e avisos como erros, com os 3587 testes, e roda no Linux antes de entrar no `main`.
+- **Progress:** No `main` de `1bce69d51` a `a5d8e87ca`, com o Varn em `0eb2ba0a4`: o `core::Lifetime` e o `LifetimeSource` em sinais, barramento, ponte, timers, tweens, assets, leituras da GPU, GUIs e nos seis registros de pacotes, comandos, handlers, desenhistas, monitores e efeitos; o grafo de tarefas com `TaskHandle`, `InplaceFunction`, `FunctionRef` e `JobSystem::schedule`; a `core::SerialQueue` no armazenamento; o passo do Box2D por `TaskHandle::wait`; e o `LifetimesTest`. O pool do Varn não aloca por job quando a fila cabe. Os lotes passaram no clang, no GCC, no TSan e no ASan, e o Mac passou nos 3558 testes. O teste completo do Mac achou uma corrida rara entre a espera e o worker que deixa uma tarefa pronta, corrigida com um teste que a provoca. O conserto do C4268 do MSVC, o construtor `constexpr` das operações do `InplaceFunction`, passou no laptop Windows com o MSVC 19.51 e avisos como erros, com os 3587 testes, O conserto entrou no `main` em `2aa641d85`, depois de passar no Linux com o clang e o GCC.
 
 #### Description
 
