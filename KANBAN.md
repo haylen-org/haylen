@@ -9571,7 +9571,7 @@ Achados cobertos: L-001, L-002 e L-006 (pastas), P-019, P-024, F-028 e a parte d
 - **Priority:** high
 - **Complexity:** 8
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
-- **Progress:** C1, C1b, C2 e C3 estão prontos localmente. O lote Linux mostrou falhas de testes no clang e no GCC, como o `TypeRegistryTest.RefusesTypesThatCannotRegister`, que o stream corrige na causa antes do próximo bundle. O C4, tweens por caminho de propriedade, nasce sobre o commit de tweens do [KB-364](#kb-364).
+- **Progress:** C1 a C4 estão prontos localmente, sobre o commit de tweens do [KB-364](#kb-364): o registro de tipos com o `core::Variant`, os eventos tipados num barramento só, plugins e cenas que ouvem só a entrada, o quadro-negro em variantes, e as propriedades registradas que um tween anima pelo nome e que o `debug::TypeInspector` mostra e edita. As falhas do lote 6 têm a causa corrigida no commit que as trouxe, e o lote 8 confere C1 a C3. O C5 espera o B8 do renderizador 3D.
 
 #### Description
 
@@ -9579,7 +9579,7 @@ As propriedades de um tipo são descritas quatro ou cinco vezes: nos lambdas de 
 
 Desenho:
 - `core::TypeRegistry` guarda o descritor de cada tipo: nome, base, propriedades (tipo do valor, leitura e escrita, marcas `serialize`, `animate`, `inspect` e `readOnly`, faixa, unidade e nomes de enum) e métodos para o console. Cada tipo se registra em C++, ao lado da sua classe, por chamadas explícitas, sem macro.
-- `core::Variant` é o valor pequeno que o quadro-negro da IA, as variáveis das conversas, o inspetor e os componentes de nó dividem.
+- `core::Variant` é o valor pequeno que o quadro-negro da IA, o inspetor e os componentes de nó dividem. As variáveis das conversas ficam em JSON, porque são documentos que o catálogo de idiomas e os arquivos salvos dividem e que guardam tabelas.
 - Os primeiros consumidores são o tween por caminho de propriedade, o `debug::Inspector` com um provedor nativo e os payloads do barramento.
 - Dois mecanismos só: sinais pertencem a objetos, e o barramento leva os eventos da engine e do app, cada um um tipo de C++ registrado uma vez com o seu nome e os seus campos. O C++ ouve por tipo, sem JSON, e o JSON existe só na fronteira com o Lua.
 - Os sinais do `Engine` saem, o `Plugin::event` recebe só a entrada crua da plataforma, e cada fato do ciclo de vida chega aos plugins como um evento tipado, numa ordem escrita.
