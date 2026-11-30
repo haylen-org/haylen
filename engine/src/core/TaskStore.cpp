@@ -71,17 +71,4 @@ void TaskStore::cancelRefused() {
     }
 }
 
-void TaskStore::releasePosted() {
-    ScheduledTask* listed = collect();
-    while (listed != nullptr) {
-        ScheduledTask* const next = listed->nextSwept;
-        if (listed->takePosted()) {
-            listed->release();
-        }
-
-        listed->release();
-        listed = next;
-    }
-}
-
 } // namespace haylen::core

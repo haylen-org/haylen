@@ -21,14 +21,11 @@ class TaskStore final {
     [[nodiscard]] ScheduledTask& take();
     void giveBack(ScheduledTask& task) noexcept;
 
-    // Keeps a ready task that a job system that stopped refuses to hand to a pool, with the reference that its pool job would have held, which the next sweep cancels and lets go of.
+    // Keeps a ready task that a job system that stopped refuses to queue, with the reference that its ready queue would have held, which the next sweep cancels and lets go of.
     void refuse(ScheduledTask& task) noexcept;
 
     // Cancels every ready task that no thread took and the tasks that become ready behind them, until no such task is left.
     void cancelReady();
-
-    // Lets go of the references of the pool jobs that never ran, once no worker runs anymore.
-    void releasePosted();
 
   private:
     static constexpr std::size_t kChunkTasks = 64;

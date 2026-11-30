@@ -30,6 +30,7 @@ class TraceRecorder;
 
 namespace haylen::core {
 
+class ReadyQueue;
 class ScheduledTask;
 class TaskStore;
 
@@ -137,6 +138,7 @@ class JobSystem final {
     void setTraceRecorder(std::shared_ptr<debug::TraceRecorder> value);
 
   private:
+    friend class ReadyQueue;
     friend class ScheduledTask;
 
     struct ParallelRange;
@@ -152,8 +154,13 @@ class JobSystem final {
     [[nodiscard]] static std::string describe(const std::exception_ptr& error);
     [[nodiscard]] TaskHandle scheduleTask(InplaceFunction<void()> work, const Options& options);
 
-    // Hands a ready task, which holds the reference of its pool job, to its pool, or to the store to cancel once the job system stopped.
+    // Hands a task whose dependencies finished, with the reference that the ready queue of its pool holds, to that queue, or to the store to cancel once the job system stopped.
     void post(ScheduledTask& task);
+
+    [[nodiscard]] ReadyQueue& getReadyQueue(Pool pool) noexcept;
+
+    // Hands a failure that reaches no caller to the error handler on the frame thread.
+    void reportFailure(const std::exception_ptr& error);
 
     // Runs the work of a task with the trace recorder of the job system, and answers whether it ended without an exception, which reaches the error handler.
     bool execute(InplaceFunction<void()>& work, Pool pool);
@@ -165,11 +172,13 @@ class JobSystem final {
     ErrorHandler onError;
     std::size_t workerCount;
     std::shared_ptr<TaskStore> store;
+    std::unique_ptr<ReadyQueue> taskQueue;
+    std::unique_ptr<ReadyQueue> ioQueue;
     std::atomic<bool> stopped = false;
     std::mutex tracing;
     std::shared_ptr<debug::TraceRecorder> tracer;
 
-    // Declared last, so the scheduler and the pool jobs it still holds go first, which only name their tasks.
+    // Declared last, so the scheduler and the runners it still holds go first, which only name their ready queues.
     std::unique_ptr<varn::runtime::Scheduler> scheduler;
 };
 

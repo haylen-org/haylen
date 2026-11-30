@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "core/ReadyQueue.hpp"
 #include "core/TaskStore.hpp"
 
 namespace haylen::core {
@@ -14,7 +15,6 @@ void ScheduledTask::prepare(JobSystem& owningJobs, InplaceFunction<void()> funct
     pool = target;
     references.store(1, std::memory_order_relaxed);
     unfinished.store(1, std::memory_order_relaxed);
-    posted.store(false, std::memory_order_relaxed);
     dependents = nullptr;
     closed = false;
     edgesReleased = false;
@@ -69,9 +69,7 @@ void ScheduledTask::release() noexcept {
     owningStore->giveBack(*this);
 }
 
-void ScheduledTask::runPosted() {
-    (void)takePosted();
-
+void ScheduledTask::runQueued() {
     if (claim()) {
         run();
     }
@@ -89,7 +87,7 @@ bool ScheduledTask::cancel() {
     return true;
 }
 
-// A waiter that finds the task ready runs it. One that finds it waiting goes down to a task it waits for, holding a reference of each task it reaches, and one that finds a task running sleeps until that task finishes, and then looks again from the start.
+// A waiter that finds the task ready takes it out of the ready queue and runs it, so its record never waits for a worker to go back to the store. One that finds it waiting goes down to a task it waits for, holding a reference of each task it reaches, and one that finds a task running sleeps until that task finishes, and then looks again from the start.
 void ScheduledTask::wait() {
     while (!isFinal(getState())) {
         retain();
@@ -99,6 +97,7 @@ void ScheduledTask::wait() {
             const State seen = current->getState();
             if (seen == State::Ready) {
                 if (current->claim()) {
+                    current->jobs->getReadyQueue(current->pool).remove(*current);
                     current->run();
                 }
 
@@ -178,18 +177,19 @@ void ScheduledTask::finish(State outcome) {
     release();
 }
 
-// A waiter may run a task the moment it reads as ready and let go of the reference of the job system, so the pool job takes its own reference first, which keeps the task alive while this thread hands it to its pool.
+// A waiter may run a task the moment it reads as ready and let go of the reference of the job system, so the ready queue takes its own reference first, which keeps the task alive while this thread hands it to the queue.
 void ScheduledTask::dependencyFinished() {
     if (unfinished.fetch_sub(1, std::memory_order_acq_rel) != 1) {
         return;
     }
 
     retain();
-    markPosted();
-    JobSystem& owningJobs = *jobs;
+    jobs->post(*this);
+}
+
+void ScheduledTask::becomeReady() noexcept {
     state.store(State::Ready, std::memory_order_release);
     state.notify_all();
-    owningJobs.post(*this);
 }
 
 void ScheduledTask::releaseDependencies() noexcept {

@@ -432,6 +432,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/MessagePack.cpp
   src/core/PropertyTrack.cpp
   src/core/PropertyTween.cpp
+  src/core/ReadyQueue.cpp
   src/core/Scene.cpp
   src/core/SceneLoad.cpp
   src/core/SceneManager.cpp

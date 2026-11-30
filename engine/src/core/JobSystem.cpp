@@ -5,6 +5,7 @@
 #include <atomic>
 #include <thread>
 
+#include "core/ReadyQueue.hpp"
 #include "core/ScheduledTask.hpp"
 #include "core/TaskStore.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
@@ -39,7 +40,7 @@ struct JobSystem::ParallelRange {
     }
 };
 
-JobSystem::JobSystem(ErrorHandler errorHandler) : onError(std::move(errorHandler)), workerCount(std::max(1U, std::thread::hardware_concurrency())), store(std::make_shared<TaskStore>()), scheduler(std::make_unique<varn::runtime::Scheduler>()) {}
+JobSystem::JobSystem(ErrorHandler errorHandler) : onError(std::move(errorHandler)), workerCount(std::max(1U, std::thread::hardware_concurrency())), store(std::make_shared<TaskStore>()), taskQueue(std::make_unique<ReadyQueue>(*this, Pool::Task)), ioQueue(std::make_unique<ReadyQueue>(*this, Pool::Io)), scheduler(std::make_unique<varn::runtime::Scheduler>()) {}
 
 JobSystem::~JobSystem() {
     stop();
@@ -75,24 +76,18 @@ TaskHandle JobSystem::scheduleTask(InplaceFunction<void()> work, const Options& 
     return handle;
 }
 
-// The pool job only names its task, which keeps it small enough for the inline room of every standard function, so posting allocates nothing. The task arrives with the reference of its pool job, which a job system that stopped hands to its store instead.
 void JobSystem::post(ScheduledTask& task) {
-    if (isStopped()) {
-        (void)task.takePosted();
+    if (!getReadyQueue(task.getPool()).push(task)) {
         store->refuse(task);
-        return;
     }
+}
 
-    varn::runtime::TaskPool& target = task.getPool() == Pool::Io ? scheduler->ioPool() : scheduler->taskPool();
+ReadyQueue& JobSystem::getReadyQueue(Pool pool) noexcept {
+    return pool == Pool::Io ? *ioQueue : *taskQueue;
+}
 
-    try {
-        target.post([&task] { task.runPosted(); });
-    } catch (...) {
-        // A pool that starts no thread for the job never runs it, so a wait runs the task instead, and the failure reaches the frame thread.
-        (void)task.takePosted();
-        task.release();
-        postToFrame([this, message = describe(std::current_exception())] { onError(message); });
-    }
+void JobSystem::reportFailure(const std::exception_ptr& error) {
+    postToFrame([this, message = describe(error)] { onError(message); });
 }
 
 // The trace spans of the task record into the recorder of the job system, and the thread gets its own back after, since a wait may run a task on the frame thread. The span of the task begins before its work, which may hand its result to the frame thread before it returns, so a trace that stops once the app has the result still holds the task.
@@ -112,7 +107,7 @@ bool JobSystem::execute(InplaceFunction<void()>& work, Pool pool) {
         work();
     } catch (...) {
         succeeded = false;
-        postToFrame([this, message = describe(std::current_exception())] { onError(message); });
+        reportFailure(std::current_exception());
     }
 
     debug::TraceRecorder::setThreadRecorder(previous);
@@ -129,13 +124,14 @@ void JobSystem::setTraceRecorder(std::shared_ptr<debug::TraceRecorder> value) {
     tracer = std::move(value);
 }
 
-// The ready tasks go before the pools stop, so a worker that finishes its job finds nothing more, and the stop of the pools waits for the tasks that workers run. The tasks that those finish make ready are cancelled after, and the pool jobs that never ran let go of their tasks once no worker can run them.
+// The ready queues close and the ready tasks go before the pools stop, so a runner finds nothing more, and the stop of the pools waits for the tasks that workers run. The tasks that those finish make ready reach the store, which cancels them after.
 void JobSystem::stop() noexcept {
     stopped.store(true, std::memory_order_release);
+    taskQueue->close();
+    ioQueue->close();
     store->cancelReady();
     scheduler->stop();
     store->cancelReady();
-    store->releasePosted();
 }
 
 void JobSystem::postToFrame(std::function<void()> work, Lifetime owner) {

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <numeric>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -70,6 +71,27 @@ class JobSystemTest : public ::testing::Test {
         }
 
         return phases;
+    }
+
+    // Runs a frame like the ones of an app: a chain of tasks that each run after the one before, a wait for its last, a parallel loop over the values, and the release of every handle.
+    static void runFrame(JobSystem& jobs, std::span<TaskHandle> chain, std::atomic<std::size_t>& ran, std::vector<int>& values) {
+        for (std::size_t index = 0; index < chain.size(); ++index) {
+            const std::array<TaskHandle, 1> after{index == 0 ? TaskHandle() : chain[index - 1]};
+            chain[index] = jobs.schedule([&ran] { ++ran; }, {.after = after});
+        }
+
+        chain.back().wait();
+        // clang-format off
+        jobs.parallelFor(0, values.size(), 16, [&values](std::size_t begin, std::size_t end) {
+            for (std::size_t index = begin; index < end; ++index) {
+                ++values[index];
+            }
+        });
+        // clang-format on
+
+        for (TaskHandle& handle : chain) {
+            handle = TaskHandle();
+        }
     }
 };
 
@@ -380,53 +402,51 @@ TEST_F(JobSystemTest, SchedulingWaitingAndParallelForAllocateNothingOnceWarm) {
     std::vector<int> values(4096, 0);
     std::atomic<std::size_t> ran{0};
 
-    // A pool starts a worker and grows its queue only when a backlog needs them, and how large a backlog a frame makes depends on how fast the workers take its tasks. So the warm-up holds every worker and queues more tasks at once than a frame of the test ever queues, which starts every worker and grows the queue past what a frame needs.
+    // A pool starts a worker only when a task waits and every worker it started is busy, so the warm-up holds every worker, which starts all of them.
     Gate gate;
     occupyWorkers(jobs, gate);
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
-    std::vector<TaskHandle> backlog;
-    for (std::size_t index = 0; index < kTasks * 2; ++index) {
-        backlog.push_back(jobs.schedule([] {}));
-    }
-
     gate.open = true;
-    for (const TaskHandle& task : backlog) {
-        task.wait();
-    }
-
-    backlog.clear();
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
 
-    // clang-format off
-    const auto frame = [&](std::size_t count) {
-        for (std::size_t index = 0; index < count; ++index) {
-            const std::array<TaskHandle, 1> after{index == 0 ? TaskHandle() : chain[index - 1]};
-            chain[index] = jobs.schedule([&ran] { ++ran; }, {.after = after});
-        }
-
-        chain[count - 1].wait();
-        jobs.parallelFor(0, values.size(), 16, [&values](std::size_t begin, std::size_t end) {
-            for (std::size_t index = begin; index < end; ++index) {
-                ++values[index];
-            }
-        });
-
-        for (TaskHandle& handle : chain) {
-            handle = TaskHandle();
-        }
-    };
-    // clang-format on
-
-    frame(kTasks * 2);
+    runFrame(jobs, chain, ran, values);
     std::size_t allocated = 0;
     {
         const test::AllocationTracker tracker;
-        frame(kTasks);
+        runFrame(jobs, std::span(chain).first(kTasks), ran, values);
         allocated = tracker.getTotal();
     }
 
     EXPECT_EQ(allocated, 0U);
     EXPECT_EQ(ran.load(), kTasks * 3);
+    EXPECT_EQ(values.front(), 2);
+}
+
+// Frames whose waits run every task because no worker gets to run, as on a machine busy with other work, leave nothing behind for the workers, so a frame like an earlier one allocates nothing however late the workers come.
+TEST_F(JobSystemTest, FramesAllocateNothingOnceWarmWhileNoWorkerRuns) {
+    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+
+    constexpr std::size_t kTasks = 200;
+    std::vector<TaskHandle> chain(kTasks);
+    std::vector<int> values(4096, 0);
+    std::atomic<std::size_t> ran{0};
+
+    Gate gate;
+    occupyWorkers(jobs, gate);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+
+    runFrame(jobs, chain, ran, values);
+    std::size_t allocated = 0;
+    {
+        const test::AllocationTracker tracker;
+        runFrame(jobs, chain, ran, values);
+        allocated = tracker.getTotal();
+    }
+
+    gate.open = true;
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
+    EXPECT_EQ(allocated, 0U);
+    EXPECT_EQ(ran.load(), kTasks * 2);
     EXPECT_EQ(values.front(), 2);
 }
 
@@ -492,7 +512,7 @@ TEST_F(JobSystemTest, AStopSweepsWhileWorkersReleaseFinishedTasks) {
     }
 }
 
-// A wait runs a task the moment a worker makes it ready, while that worker still hands it to its pool, and a chain keeps only the handle of its last task, so the pool job holds a reference of its own and the task outlives both.
+// A wait runs a task the moment a worker makes it ready, while that worker still hands it to its ready queue, and a chain keeps only the handle of its last task, so the queue holds a reference of its own and the task outlives both.
 TEST_F(JobSystemTest, AWaitRacesTheWorkerThatMakesATaskReady) {
     JobSystem jobs([](const std::string& message) { FAIL() << message; });
 

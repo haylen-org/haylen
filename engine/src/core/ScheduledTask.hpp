@@ -17,7 +17,7 @@ namespace haylen::core {
 
 class TaskStore;
 
-// The record of a task that the job system schedules: its work, its owner, its state, the tasks it runs after and the tasks that run after it. A task waits until the tasks it runs after finished, is ready, runs once a thread claims it and finishes, and only a ready task is ever cancelled. A record comes from a `TaskStore` and goes back to it once the last of its references leaves: the one of the job system until the task finishes, the ones of its handles, the one of the pool job that runs it and the ones of the tasks that run after it until they finish.
+// The record of a task that the job system schedules: its work, its owner, its state, the tasks it runs after and the tasks that run after it. A task waits until the tasks it runs after finished, is ready, runs once a thread claims it and finishes, and only a ready task is ever cancelled. A record comes from a `TaskStore` and goes back to it once the last of its references leaves: the one of the job system until the task finishes, the ones of its handles, the one of the ready queue of its pool while it waits there or a runner of that queue holds it, and the ones of the tasks that run after it until they finish.
 class ScheduledTask final {
   public:
     using State = TaskHandle::State;
@@ -54,18 +54,8 @@ class ScheduledTask final {
         return value == State::Done || value == State::Cancelled || value == State::Failed;
     }
 
-    // Marks the pool job that holds a reference of the task, which the job clears once it runs.
-    void markPosted() noexcept {
-        posted.store(true, std::memory_order_release);
-    }
-
-    // Clears the mark of the pool job and answers whether it was set.
-    [[nodiscard]] bool takePosted() noexcept {
-        return posted.exchange(false, std::memory_order_acq_rel);
-    }
-
-    // Runs the task from the pool job that holds a reference of it, unless another thread took it first, and lets go of that reference.
-    void runPosted();
+    // Runs the task that a runner took from the ready queue with the reference of the queue, unless a waiter claimed it first, and lets go of that reference.
+    void runQueued();
 
     // Cancels a ready task that no thread took and finishes it, and answers whether it did.
     bool cancel();
@@ -74,6 +64,7 @@ class ScheduledTask final {
     void wait();
 
   private:
+    friend class ReadyQueue;
     friend class TaskStore;
 
     // The dependencies that every record keeps room for from the start, so a task that runs after that many tasks allocates nothing.
@@ -100,6 +91,9 @@ class ScheduledTask final {
 
     void dependencyFinished();
 
+    // Reads as ready and wakes the threads that wait for it, which the ready queue does under its lock.
+    void becomeReady() noexcept;
+
     // Lets go of the tasks it ran after, so a long chain of tasks never keeps the ones that finished.
     void releaseDependencies() noexcept;
 
@@ -116,7 +110,6 @@ class ScheduledTask final {
 
     // The tasks it still waits for, plus one while the setup runs.
     std::atomic<std::uint32_t> unfinished = 0;
-    std::atomic<bool> posted = false;
 
     // Guards the list of dependents, which closes when the task finishes, and the edges of the tasks it runs after, which a waiter walks.
     std::mutex links;
@@ -133,6 +126,11 @@ class ScheduledTask final {
     // The next record of a list that the store sweeps outside its lock, and of the ready tasks that a job system that stopped handed it.
     ScheduledTask* nextSwept = nullptr;
     ScheduledTask* nextRefused = nullptr;
+
+    // The place of the task in the ready queue of its pool, which only that queue reads and writes under its lock.
+    ScheduledTask* previousReady = nullptr;
+    ScheduledTask* nextReady = nullptr;
+    bool queued = false;
 };
 
 } // namespace haylen::core
