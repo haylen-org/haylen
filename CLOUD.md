@@ -10,7 +10,7 @@
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 13:59 UTC
+Last updated: 2026-11-30 14:15 UTC
 
 ## 🏃 Running Now
 
@@ -69,7 +69,8 @@ Monthly limit: US$120. Month: 2026-11. Days left in the month: 4.
 
 | Status | Batch | Service | Platforms | Jobs | Estimated duration | Estimated cost | Cost status | Planned for |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🔵 | Full CI matrix | ⚙️ CI | Every platform of CI | main, once the current block of streams lands | 1 to 2 h | Public repository | 🟢 | After batch4 lands |
+| 🔵 | Prepared Linux image | 🔶 AWS EC2 | 🐧 Linux | A new prepared image with Clang, lld, LLVM and the runtime of the sanitizers of Clang, which the Linux builds of main need since KB-345, and the deletion of the old image and its snapshot | 30 min | US$1 | 🟢 | The next batch day |
+| 🔵 | Full CI matrix | ⚙️ CI | Every platform of CI | main, once the streams of KB-363, KB-364, the physics sweep, the 3D renderer and KB-359 land | 1 to 2 h | Public repository | 🟢 | After those landings |
 
 Next cloud Mac day: not planned. Card KB-346 prepares it.
 
