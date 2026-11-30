@@ -24,6 +24,7 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::tiled {
 
@@ -323,7 +324,7 @@ haylen::tiled::MapRenderer::View TiledBinding::readView(lua_State* L, int index)
         return {};
     }
 
-    return {.center = lua::Userdata::check<haylen::graphics2d::Camera>(L, index).getRenderPosition(), .visible = lua::Runtime::getEngine(L).getRenderer2D().getCanvasBounds()};
+    return {.center = lua::Userdata::check<haylen::graphics2d::Camera>(L, index).getRenderPosition(), .visible = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getCanvasBounds()};
 }
 
 // Reads `{layer, depth, sortOffset, visibility, blend, x, y, ysort}`, where `x` and `y` place the map origin in the world.
@@ -354,12 +355,12 @@ int TiledBinding::newMapRenderer(lua_State* L) {
 }
 
 int TiledBinding::mapDraw(lua_State* L) {
-    checkRenderer(L).draw(lua::Runtime::getEngine(L).getRenderer2D(), readView(L, 2), readDrawOptions(L, 3));
+    checkRenderer(L).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), readView(L, 2), readDrawOptions(L, 3));
     return 0;
 }
 
 int TiledBinding::mapDrawLayer(lua_State* L) {
-    checkRenderer(L).drawLayer(lua::Runtime::getEngine(L).getRenderer2D(), lua::Stack::read<std::string_view>(L, 2), readView(L, 3), readDrawOptions(L, 4));
+    checkRenderer(L).drawLayer(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::Stack::read<std::string_view>(L, 2), readView(L, 3), readDrawOptions(L, 4));
     return 0;
 }
 

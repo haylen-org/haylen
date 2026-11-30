@@ -13,7 +13,6 @@
 
 #include "2d/graphics/BlendDraw.hpp"
 #include "2d/graphics/Canvas.hpp"
-#include "2d/graphics/Capture.hpp"
 #include "2d/graphics/Command.hpp"
 #include "2d/graphics/DrawItem.hpp"
 #include "2d/graphics/FadeEdge.hpp"
@@ -30,7 +29,6 @@
 #include "2d/graphics/PassLayout2D.hpp"
 #include "2d/graphics/PassTarget2D.hpp"
 #include "2d/graphics/PolygonMesh.hpp"
-#include "2d/graphics/Presentation.hpp"
 #include "2d/graphics/Program.hpp"
 #include "2d/graphics/Shade.hpp"
 #include "2d/graphics/StaticBatchResource.hpp"
@@ -48,6 +46,8 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -116,6 +116,10 @@ struct RendererState {
     graphics::Device& device;
     core::JobSystem& jobs;
 
+    // The composer of the frames, which orders the canvases with the entries of the other renderers, and the renderer that records them as its entries.
+    graphics::FrameComposer& composer;
+    graphics::FrameSource& frameSource;
+
     graphics::Texture white;
     graphics::Texture light;
     graphics::Texture metaball;
@@ -146,10 +150,6 @@ struct RendererState {
     std::vector<DrawItem> items;
     std::vector<Command> commands;
     std::vector<Canvas> canvases;
-    std::vector<Capture> captures;
-    std::vector<Presentation> presentations;
-    std::vector<std::size_t> openCaptures;
-    std::vector<std::size_t> closedCaptures;
     std::vector<math::Rect> clips;
     std::vector<std::uint32_t> clipStack;
 
@@ -170,11 +170,10 @@ struct RendererState {
     std::vector<MetaballDraw> metaballs;
     std::vector<LitTargets> litTargets;
 
-    // The glass draws of the frame with their shapes, the images of glass of each size of destination they draw over, and the image the screen draws into instead of the swapchain while its canvases hold glass, which reads what they drew.
+    // The glass draws of the frame with their shapes and the images of glass of each size of destination they draw over.
     std::vector<GlassDraw> glasses;
     std::vector<GpuInstance> glassInstances;
     std::vector<GlassTargets> glassTargets;
-    graphics::RenderTarget screenImage;
 
     // The open groups and masks from the outermost, the clips, fades and layer offsets of the canvases they draw over, and the images they draw into, which frames reuse by their order.
     std::vector<GroupScope> groups;
@@ -199,11 +198,10 @@ struct RendererState {
     std::vector<NineSlice::Patch> patches;
     std::vector<math::Vec2> curvePoints;
 
-    // Reused by the submission of every frame: the draw items of a canvas in their sorted order, the instance ranges of the commands in draw order, the shadowed lights with their canvases, and the canvases of a destination by their order.
+    // Reused by the submission of every frame: the draw items of a canvas in their sorted order, the instance ranges of the commands in draw order, and the shadowed lights with their canvases.
     std::vector<std::uint32_t> itemOrder;
     std::vector<std::pair<std::uint32_t, std::uint32_t>> placements;
     std::vector<std::pair<LightDraw*, const Canvas*>> shadowCasts;
-    std::vector<const Canvas*> orderedCanvases;
 
     graphics::GpuObject<gpu::Device::Buffer> instanceBuffer;
     std::size_t instanceCapacity = 0;
@@ -237,14 +235,13 @@ struct RendererState {
     math::Rect pixelRect{};
     math::Rect visibleRect{};
     math::Vec2 framebufferSize{};
-    math::Color clearColor = math::Color::black();
     std::uint64_t frame = 0;
     std::uint32_t sequence = 0;
     int layerOffset = 0;
     bool canvasOpen = false;
     Renderer2D::Stats stats{};
 
-    RendererState(graphics::Device& graphicsDevice, core::JobSystem& jobSystem) : device(graphicsDevice), jobs(jobSystem), white(graphicsDevice.getWhiteTexture()), vectors(graphicsDevice, jobSystem), painter(white, vectors) {}
+    RendererState(graphics::Device& graphicsDevice, core::JobSystem& jobSystem, graphics::FrameComposer& frameComposer, graphics::FrameSource& renderer) : device(graphicsDevice), jobs(jobSystem), composer(frameComposer), frameSource(renderer), white(graphicsDevice.getWhiteTexture()), vectors(graphicsDevice, jobSystem), painter(white, vectors) {}
 
     [[nodiscard]] gpu::Device& getGpu() noexcept {
         return device.getGpu();
@@ -278,7 +275,6 @@ struct RendererState {
 
     void openCanvas(Canvas next);
     void closeCanvas();
-    void closeCapture();
     void resetFrame() noexcept;
 
     // Throws when a draw would sample the image its canvas draws into, which no GPU can read and write in one pass.

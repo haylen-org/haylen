@@ -9,6 +9,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -264,8 +265,8 @@ TEST_F(Graphics2DLuaTest, SortsMasksOffsetsAndCapturesCanvases) {
     const std::string body = R"(
         local camera = graphics2d.newCamera()
         target = graphics.newRenderTarget(64, 32)
-        graphics2d.beginCapture(target, {clear = '#102030'})
-        capturing = graphics2d.capturing()
+        graphics.beginCapture(target, {clear = '#102030'})
+        capturing = graphics.capturing()
         camera.zoom = {4, 4}
         graphics2d.beginWorld(camera, {sort = 'y', order = 2, visibilityMask = 1})
         unit = graphics2d.canvasUnitSize()
@@ -275,19 +276,19 @@ TEST_F(Graphics2DLuaTest, SortsMasksOffsetsAndCapturesCanvases) {
         graphics2d.pushLayerOffset(3)
         graphics2d.drawRect({0, 0, 4, 4}, '#FFFFFF', {visibility = 3})
         graphics2d.popLayerOffset()
-        graphics2d.endCapture()
+        graphics.endCapture()
         graphics2d.beginScreen()
         graphics2d.drawImageBlend(target.texture, graphics.whiteTexture(), {0, 0, 64, 32}, {pattern = 'radial', progress = 0.25, center = {0.25, 0.75}, reversed = true, color = '#FF0000', layer = 1})
         graphics2d.drawImageBlend(target.texture, target.texture, {0, 0, 8, 8}, {pattern = 'pixelate', blockSize = 16, cellSize = 2, angle = 1})
         graphics2d.drawImageBlend(target.texture, hero, {0, 0, 8, 8})
-        after = graphics2d.capturing()
+        after = graphics.capturing()
     )";
     // clang-format on
     EXPECT_EQ(render(body), "nil");
     EXPECT_EQ(lua("return tostring(capturing) .. ' ' .. tostring(after) .. ' ' .. graphics2d.stats().sprites"), "true false 3");
     EXPECT_EQ(lua("return unit"), "0.25");
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.popLayerOffset()").find("The \"popLayerOffset\" call has no matching \"pushLayerOffset\""), std::string::npos);
-    EXPECT_NE(render("graphics2d.endCapture()").find("The \"endCapture\" call has no matching \"beginCapture\""), std::string::npos);
+    EXPECT_NE(render("graphics.endCapture()").find("The \"endCapture\" call has no matching \"beginCapture\""), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawImageBlend(hero, hero, {0, 0, 1, 1}, {pattern = 'swirl'})").find("unknown value 'swirl'"), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawImageBlend(hero, hero, {0, 0, 1, 1}, {speed = 1})").find("Unknown option \"speed\""), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen({order = 'first'})").find("The option \"order\""), std::string::npos);
@@ -447,14 +448,14 @@ TEST_F(Graphics2DLuaTest, KeepsGpuPoolsSteadyAcrossFrames) {
                     end
                 end,
                 render = function()
-                    graphics2d.beginCapture(capture, {clear = '#000000'})
+                    graphics.beginCapture(capture, {clear = '#000000'})
                     graphics2d.beginWorld(camera, {ambientLight = '#202040', postProcess = {vignetteStrength = 0.4}})
                     graphics2d.draw(hero, 0, 0, {normalMap = hero})
                     graphics2d.drawOccluder(occluder)
                     graphics2d.drawLight(lamp)
                     graphics2d.drawText(nil, 'Frame ' .. frame, 0, 0, {size = 12 + frame % 5})
                     graphics2d.drawMetaballs({0, 0, 10, 0}, 8)
-                    graphics2d.endCapture()
+                    graphics.endCapture()
                     graphics2d.beginTarget(target, camera, {clear = '#00000000'})
                     graphics2d.drawRect({0, 0, 4, 4}, '#FFFFFF')
                     graphics2d.beginScreen()
@@ -546,7 +547,7 @@ TEST_F(Graphics2DLuaTest, DrawsGlassOverWhatLiesBehindIt) {
     )";
     // clang-format on
     EXPECT_EQ(render(body), "nil");
-    EXPECT_EQ(lua("return graphics2d.stats().passes"), "17");
+    EXPECT_EQ(lua("return graphics2d.stats().passes"), "15");
 
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawGlass({0, 0, 8, 8}, {texture = hero})").find("Unknown option \"texture\"."), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawGlass({0, 0, 8, 8}, {frost = 1})").find("Unknown option \"frost\"."), std::string::npos);
@@ -767,7 +768,7 @@ TEST_F(Graphics2DLuaTest, DrawsEveryKindOfDrawWithoutAllocating) {
     const std::size_t empty = measure("");
     EXPECT_EQ(measure(frame), empty);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getRenderer2D().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
 }
 
 } // namespace haylen::lua::graphics2d

@@ -10,6 +10,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -26,7 +27,7 @@ int GlassBinding::drawGlass(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getRenderer2D().drawGlass(shape, glass, lua::TypeConverter::readDrawOrder(L, 2, {kGlassFields}));
+    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawGlass(shape, glass, lua::TypeConverter::readDrawOrder(L, 2, {kGlassFields}));
     return 0;
 }
 

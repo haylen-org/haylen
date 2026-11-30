@@ -22,6 +22,8 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -180,14 +182,14 @@ class ParticleBenchmark final {
             }
         }
 
-        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         double total = 0.0;
         gpu.resetFrames();
 
         for (int frame = 0; frame < kFrames; ++frame) {
             const auto began = std::chrono::steady_clock::now();
-            renderer.beginFrame(engine.getViewport(), math::Color::black());
+            engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
 
@@ -196,7 +198,7 @@ class ParticleBenchmark final {
             }
 
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            renderer.endFrame(host.isFrameTransparent());
+            engine.getFrameComposer().endFrame(host.isFrameTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 
@@ -205,7 +207,7 @@ class ParticleBenchmark final {
 
     // Times the draw calls of the emitters alone, which build the instances of every particle, inside real frames.
     static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture) {
-        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         for (const auto& [count, size] : {std::pair<std::size_t, std::size_t>{1, 100000}, std::pair<std::size_t, std::size_t>{1000, 100}}) {
             std::vector<particles2d::Emitter> emitters;
@@ -219,7 +221,7 @@ class ParticleBenchmark final {
 
             for (int frame = 0; frame < kFrames; ++frame) {
                 const auto began = std::chrono::steady_clock::now();
-                renderer.beginFrame(engine.getViewport(), math::Color::black());
+                engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
                 renderer.beginWorld(camera);
                 const auto start = std::chrono::steady_clock::now();
 
@@ -228,7 +230,7 @@ class ParticleBenchmark final {
                 }
 
                 total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-                renderer.endFrame(host.isFrameTransparent());
+                engine.getFrameComposer().endFrame(host.isFrameTransparent());
                 gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
             }
 

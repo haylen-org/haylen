@@ -301,6 +301,7 @@ The same tree is `haylen::nodes2d::NodeTree` in `haylen/2d/nodes/NodeTree.hpp`. 
 #include "haylen/2d/nodes/NodeTree.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 class Garage final : public haylen::core::Scene {
   public:
@@ -315,8 +316,8 @@ class Garage final : public haylen::core::Scene {
     }
 
     void render(haylen::core::Engine& engine) override {
-        engine.getRenderer2D().beginWorld(camera);
-        tree->draw(engine.getRenderer2D());
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+        tree->draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
     }
 
   private:

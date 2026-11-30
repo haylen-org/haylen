@@ -53,9 +53,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.popFade()`](#graphics2dpopfade) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.pushLayerOffset(offset)`](#graphics2dpushlayeroffsetoffset) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.popLayerOffset()`](#graphics2dpoplayeroffset) | Nothing | [Canvases](#canvases) |
-| [`graphics2d.beginCapture(target, options)`](#graphics2dbegincapturetarget-options) | Nothing | [Captures](#captures) |
-| [`graphics2d.endCapture()`](#graphics2dendcapture) | Nothing | [Captures](#captures) |
-| [`graphics2d.capturing()`](#graphics2dcapturing) | Whether a capture is open | [Captures](#captures) |
 | [`graphics2d.newCamera()`](#graphics2dnewcamera) | A camera | [Camera](#camera) |
 | [`graphics2d.blendCameras(from, to, amount)`](#graphics2dblendcamerasfrom-to-amount) | A camera between two views | [Camera](#camera) |
 | [`graphics2d.newCameraRig(options)`](#graphics2dnewcamerarigoptions) | A camera rig | [CameraRig](#camerarig) |
@@ -496,92 +493,6 @@ scene.push({
         graphics2d.drawRect({100, 100, 200, 200}, '#FFFF8040')
         graphics2d.popLayerOffset()
         graphics2d.drawRect({150, 150, 200, 200}, '#FF4080FF', {layer = 4})
-    end,
-})
-```
-
-## Captures
-
-A capture sends whole canvases into a render target instead of the screen, lit and post-processed canvases included, ready to draw as a texture, blend or keep. Scene transitions use captures to render the scenes before and after a change into images of their own, as the [scene reference](scene.md#effects-that-show-both-scenes) explains. The [rendering guide](../2d/graphics.md#captures) explains when a capture renders.
-
-### graphics2d.beginCapture(target, options)
-
-Starts a capture: the world and screen canvases that begin until `graphics2d.endCapture` render into the render target `target` instead of the screen. The target is cleared first to the color of the option `clear`, transparent by default, and other keys raise `Unknown option "<key>".`. The visible area covers the whole target, so give it the pixel size of the viewport to keep every pixel.
-
-- Render target canvases begun during a capture still draw into their own targets.
-- A capture can begin while another one is open, such as in a scene that a transition captures. The canvases that begin until it ends go into its own target, and the canvases after its end go back into the outer capture.
-- A capture left open ends with the frame.
-
-The target holds colors premultiplied by their alpha, so draw its texture with `blend = 'premultiplied'` wherever it is not fully opaque. The canvases of the capture cannot sample its texture, which raises `A draw cannot sample the render target that its canvas draws into.`. A target that is not valid raises `A capture needs a valid render target.`.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-local viewport = require('haylen.viewport')
-
-local camera = graphics2d.newCamera()
-local pixels = viewport.pixelRect()
-local frame = graphics.newRenderTarget(math.floor(pixels.width), math.floor(pixels.height))
-
-scene.push({
-    render = function(self)
-        graphics2d.beginCapture(frame, {clear = '#FF101820'})
-        graphics2d.beginWorld(camera, {ambientLight = '#FF404060'})
-        graphics2d.drawRect({-300, -200, 600, 400}, '#FF3A7D44')
-        graphics2d.drawLight({x = 0, y = 0, radius = 300, color = '#FFFFD080'})
-        graphics2d.beginScreen()
-        graphics2d.drawText(nil, 'Captured', 60, 60, {size = 64})
-        graphics2d.endCapture()
-
-        -- The whole frame is one texture now, drawn here small and tilted.
-        graphics2d.beginScreen()
-        local area = graphics2d.canvasBounds()
-        graphics2d.draw(frame.texture, area.x + area.width / 2, area.y + area.height / 2, {width = area.width / 2, height = area.height / 2, rotation = 0.1})
-    end,
-})
-```
-
-### graphics2d.endCapture()
-
-Ends the capture that `graphics2d.beginCapture` began, so the following canvases reach the screen again. A call without an open capture raises `The "endCapture" call has no matching "beginCapture".`.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local mirror = graphics.newRenderTarget(480, 270)
-
-scene.push({
-    render = function(self)
-        graphics2d.beginCapture(mirror)
-        graphics2d.beginScreen()
-        graphics2d.drawCircle(960, 540, 300, '#FFFF8040')
-        graphics2d.endCapture()
-
-        graphics2d.beginScreen()
-        graphics2d.draw(mirror.texture, 0, 0, {pivotX = 0, pivotY = 0, flipHorizontal = true})
-    end,
-})
-```
-
-### graphics2d.capturing()
-
-Returns `true` while a capture is open.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local target = graphics.newRenderTarget(64, 64)
-
-scene.push({
-    render = function(self)
-        graphics2d.beginCapture(target)
-        print('Capturing: ' .. tostring(graphics2d.capturing()))
-        graphics2d.endCapture()
     end,
 })
 ```
@@ -4139,19 +4050,17 @@ These messages come from the functions and methods of the module, besides the er
 | `Screen canvases do not support lighting or post-processing.` | A screen canvas got `ambientLight` or `postProcess`. |
 | `Screen canvases do not support a clear color.` | A screen canvas got a `clear` color. |
 | `A render target canvas needs a valid render target.` | The target of `graphics2d.beginTarget` is not valid. |
-| `A canvas draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...` | The first color of the target of `graphics2d.beginTarget` or `graphics2d.beginCapture` is in a format the device does not blend into. |
+| `A canvas draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...` | The first color of the target of `graphics2d.beginTarget` is in a format the device does not blend into. |
 | `A glass reads what its canvas drew before it, which a memoryless render target of several samples keeps only inside each pass. ...` | A glass draws into a canvas whose target is memoryless and has several samples. |
 | `A draw takes a depth texture only through a material texture of the sample type "depth".` | A draw, a batch or a part mask names the depth texture of a render target. |
 | `The texture "<name>" of the shader "<shader>" takes the depth texture of a render target.` | `material:set` gives a texture of colors to a texture of the sample type `depth`. |
 | `The texture "<name>" of the shader "<shader>" takes a texture of colors, not the depth texture of a render target.` | `material:set` gives the depth texture of a render target to a texture of colors. |
-| `A capture needs a valid render target.` | The target of `graphics2d.beginCapture` is not valid. |
 | `A draw cannot sample the render target that its canvas draws into.` | A draw used the texture of its own target. |
 | `The "popClip" call has no matching "pushClip".` | The function `graphics2d.popClip` had no clip to remove. |
 | `The "popFade" call has no matching "pushFade".` | The function `graphics2d.popFade` had no fade to remove. |
 | `A fade needs a length of zero or more and strengths from 0 to 1.` | The `length` of a fade is negative, or one of its strengths is outside `0` to `1`. |
 | `A draw takes <count> edges of the fades around it, and the most it takes is 8. Nest fewer fading areas around it.` | Too many fading edges reach into the clip of one draw. |
 | `The "popLayerOffset" call has no matching "pushLayerOffset".` | The function `graphics2d.popLayerOffset` had no offset to remove. |
-| `The "endCapture" call has no matching "beginCapture".` | The function `graphics2d.endCapture` had no open capture. |
 | `The "endGroup" call has no matching "beginGroup".` | The function `graphics2d.endGroup` had no open group. |
 | `The "popMask" call has no matching "pushMask" whose shape ended with "endMaskShape".` | The function `graphics2d.popMask` had no open mask. |
 | `A group needs an opacity from 0 to 1.` | The `opacity` of a group is out of range. |

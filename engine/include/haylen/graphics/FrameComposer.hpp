@@ -1,0 +1,111 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FramePass.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::core {
+class JobSystem;
+} // namespace haylen::core
+
+namespace haylen::graphics {
+
+class FrameSource;
+class ScreenCanvas;
+
+// Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, renders the passes of each entry, the captures and the swapchain pass, shows the outputs on other displays, commits the frame and reads back the screen that the app asked for. Every method runs on the frame thread.
+class FrameComposer final {
+  public:
+    // The passes and draw calls that the composer itself made in the last frame: captures, the swapchain pass, the screen image and the outputs.
+    struct Stats {
+        std::size_t passes = 0;
+        std::size_t drawCalls = 0;
+        std::size_t uploadedBytes = 0;
+    };
+
+    FrameComposer(Device& device, core::JobSystem& jobs);
+    ~FrameComposer();
+
+    FrameComposer(const FrameComposer&) = delete;
+    FrameComposer& operator=(const FrameComposer&) = delete;
+
+    // Sources take part in the frames that begin while they are added, in the order they were added.
+    void addSource(FrameSource& source);
+    void removeSource(FrameSource& source) noexcept;
+
+    // The canvas that the parts of the engine without a dimension draw on, such as the error screen, which a renderer gives the composer. Throws `std::logic_error` while none is given.
+    void setScreenCanvas(ScreenCanvas* value) noexcept;
+    [[nodiscard]] ScreenCanvas& getScreenCanvas() const;
+
+    void beginFrame(const Viewport& viewport, math::Color clearColor);
+    [[nodiscard]] const Viewport& getViewport() const noexcept;
+    [[nodiscard]] math::Color getClearColor() const noexcept;
+    [[nodiscard]] Device& getDevice() const noexcept;
+
+    // Adds an entry of the source to the frame, after the entries before it, and returns its destination: 0 for the screen or the capture it goes to, counted from 1. An entry without an order renders only passes of its own, such as a canvas of a render target, and reaches no destination.
+    std::size_t addEntry(FrameSource& source, std::size_t entry, std::optional<int> order);
+
+    // Sends the entries that begin until the capture ends into the target instead of the screen, cleared to the color first. A capture can begin inside another one, which takes the entries back once it ends, and a capture left open ends with the frame.
+    void beginCapture(const RenderTarget& target, math::Color clear = math::Color::transparent());
+    void endCapture();
+    [[nodiscard]] bool isCapturing() const noexcept;
+
+    // The target of a destination that `addEntry` returned, counted from 1.
+    [[nodiscard]] const RenderTarget& getCaptureTarget(std::size_t destination) const;
+
+    // Shows a render target in the swapchain of a surface beyond the window, such as an output on another display, once the frame drew, as large as it fits with bars of the clear color around it.
+    void present(const RenderTarget& target, int surface, math::Vec2 size, math::Color clear);
+
+    // Reads the visible area of the next frame back as an image, once the GPU finished it.
+    void readScreen(Device::ReadCallback done);
+    [[nodiscard]] bool isReadingScreen() const noexcept;
+
+    // Drops the reads of the screen that have not answered, such as when the app stops.
+    void cancelScreenReads() noexcept;
+
+    // The pixels of a texture that the frame writes along with the dynamic textures, such as a shadow atlas, which stay valid until the frame ends.
+    void addImageWrite(const gpu::Device::ImageWrite& write);
+
+    // Begins and ends a pass for a source, which keeps the count of the passes of the frame and ends a pass left open when the frame fails.
+    void beginPass(const gpu::Device::PassDesc& desc);
+    void endPass();
+    [[nodiscard]] bool isPassOpen() const noexcept;
+
+    // Renders and commits the frame. A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws. A failure inside a pass ends it and the frame before it goes on, and every source drops what it recorded either way.
+    void endFrame(bool transparent);
+
+    // Hands the GPU capture of the frame to its tool, reads the screen back for the reads that the frame answers and runs the reads of the device that finished.
+    void processReads();
+
+    [[nodiscard]] const Stats& getStats() const noexcept;
+
+  private:
+    struct State;
+
+    void renderOffscreen();
+    void renderCapture(std::size_t index);
+    void renderScreen(bool transparent);
+    void renderPresentations();
+    void compositeEntries(std::size_t destination, const FramePass& pass);
+    [[nodiscard]] FramePass makeImagePass(const RenderTarget& image, bool transparent) const;
+    void beginImagePass(const RenderTarget& image, math::Color clear);
+    void copy(const RenderTarget& image, const math::Rect& area, const FramePass& pass, bool over, Texture::Filter filter);
+    [[nodiscard]] gpu::Device::Pipeline getCopyPipeline(const FramePass& pass, bool over);
+    void finishFrame() noexcept;
+
+    std::unique_ptr<State> state;
+};
+
+} // namespace haylen::graphics

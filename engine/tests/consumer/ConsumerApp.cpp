@@ -10,6 +10,7 @@
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 
 namespace consumer {
@@ -31,7 +32,7 @@ class ConsumerApp final : public haylen::core::Application {
         explicit GreetingScene(bool value) : quits(value) {}
 
         void renderUi(haylen::core::Engine& engine) override {
-            haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+            haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
             renderer.drawText(*engine.getDefaultFont(), "Haylen from another project", engine.getViewport().getSafeRect().getMin(), {.size = 48.0F});
             if (quits) {

@@ -13,6 +13,7 @@
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 
 namespace embedding {
@@ -41,7 +42,7 @@ class EmbeddingApp final : public haylen::core::Application {
         void renderUi(haylen::core::Engine& engine) override {
             using haylen::math::Color;
             using haylen::math::Vec2;
-            haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+            haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             haylen::text::Font& font = *engine.getDefaultFont();
             const haylen::math::Rect safe = engine.getViewport().getSafeRect();
             const Vec2 center = safe.getCenter() + Vec2{0.0F, 40.0F};

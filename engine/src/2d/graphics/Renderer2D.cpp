@@ -24,6 +24,8 @@
 #include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -122,7 +124,7 @@ float Renderer2D::lowestPoint(std::span<const math::Vec2> points) noexcept {
     return lowest;
 }
 
-Renderer2D::Renderer2D(graphics::Device& device, core::JobSystem& jobs) : state(std::make_unique<RendererState>(device, jobs)) {
+Renderer2D::Renderer2D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer) : state(std::make_unique<RendererState>(device, jobs, composer, *this)), submitter(std::make_unique<FrameSubmitter>(*state, composer)) {
     constexpr std::array<float, 8> kCorners = {0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F};
     state->quad = device.own(device.getGpu().makeBuffer({.data = std::as_bytes(std::span(kCorners)), .usage = {.vertex = true}, .label = "haylen-quad"}));
 
@@ -148,13 +150,44 @@ Renderer2D::Renderer2D(graphics::Device& device, core::JobSystem& jobs) : state(
 
 Renderer2D::~Renderer2D() = default;
 
-void Renderer2D::beginFrame(const graphics::Viewport& viewport, math::Color clearColor) {
+void Renderer2D::beginFrame(graphics::FrameComposer& composer) {
+    const graphics::Viewport& viewport = composer.getViewport();
     ++state->frame;
     state->pixelRect = viewport.getPixelRect();
     state->visibleRect = viewport.getVisibleRect();
     state->framebufferSize = viewport.getFramebufferSize();
-    state->clearColor = clearColor;
     state->stats = {};
+}
+
+void Renderer2D::closeEntry() {
+    finishCanvas();
+}
+
+void Renderer2D::prepare(graphics::FrameComposer&) {
+    finishCanvas();
+    submitter->prepare();
+}
+
+void Renderer2D::upload(graphics::FrameComposer&) {
+    submitter->upload();
+}
+
+bool Renderer2D::readsScreen() const {
+    return submitter->readsScreen();
+}
+
+void Renderer2D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
+    submitter->renderOffscreen(entry);
+}
+
+void Renderer2D::composite(graphics::FrameComposer&, std::size_t entry, const graphics::FramePass& pass) {
+    submitter->composite(entry, pass);
+}
+
+// The frame drops what it recorded whether it was submitted or failed on the way, such as a group left open that cannot close, so the next frame starts clean.
+void Renderer2D::endFrame() noexcept {
+    submitter->clearFrame();
+    state->resetFrame();
 }
 
 void Renderer2D::beginWorld(const Camera& camera, const CanvasOptions& options) {
@@ -207,26 +240,6 @@ void Renderer2D::requireBlendedColor(const graphics::RenderTarget& target) const
 
     const auto named = std::ranges::find(gpu::Device::kPixelFormatNames, format, &std::pair<std::string_view, gpu::Device::PixelFormat>::second);
     throw std::invalid_argument(std::format("A canvas draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", named->first, state->device.getApiName()));
-}
-
-void Renderer2D::beginCapture(const graphics::RenderTarget& target, math::Color clear) {
-    if (!target.isValid()) {
-        throw std::invalid_argument("A capture needs a valid render target.");
-    }
-
-    requireBlendedColor(target);
-    finishCanvas();
-    FrameStorage::append(state->openCaptures, state->captures.size());
-    FrameStorage::append(state->captures, {.target = target, .clear = clear});
-}
-
-void Renderer2D::endCapture() {
-    if (state->openCaptures.empty()) {
-        throw std::logic_error("The \"endCapture\" call has no matching \"beginCapture\".");
-    }
-
-    finishCanvas();
-    state->closeCapture();
 }
 
 void Renderer2D::draw(const Sprite& sprite) {
@@ -1303,36 +1316,6 @@ float Renderer2D::getCanvasUnitSize() const {
 
 bool Renderer2D::isCanvasLit() const {
     return state->getCanvas().isLit();
-}
-
-bool Renderer2D::isCapturing() const noexcept {
-    return !state->openCaptures.empty();
-}
-
-void Renderer2D::present(const graphics::RenderTarget& target, int surface, math::Vec2 size, math::Color clear) {
-    if (!target.isValid() || surface == 0) {
-        throw std::invalid_argument("A presentation needs a valid render target and a surface beyond the window.");
-    }
-
-    FrameStorage::append(state->presentations, {.target = target, .surface = surface, .size = size, .clear = clear});
-}
-
-// A failure on the way, such as a group left open that cannot close, still drops what the frame drew, so the next frame starts clean.
-void Renderer2D::endFrame(bool transparent) {
-    try {
-        finishCanvas();
-
-        while (!state->openCaptures.empty()) {
-            state->closeCapture();
-        }
-
-        FrameSubmitter(*state, transparent).submit();
-    } catch (...) {
-        state->resetFrame();
-        throw;
-    }
-
-    state->resetFrame();
 }
 
 } // namespace haylen::graphics2d

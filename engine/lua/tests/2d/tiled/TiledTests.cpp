@@ -9,6 +9,7 @@
 
 #include "haylen/2d/tiled/Map.hpp"
 #include "haylen/2d/tiled/MapRenderer.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TiledMaps.hpp"
@@ -200,13 +201,13 @@ TEST(TiledLuaTest, BuildsMapsAtRunTime) {
     fixture.frames(1);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return first .. ' ' .. map:tile('ground', 5, 2) .. ' ' .. map:tile('ground', 6, 2) .. ' ' .. map:tile('ground', 6, 3) .. ' ' .. #map:layers() .. ' ' .. map.width"), "1 0 4 4 2 8");
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().sprites, 3U);
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 3U);
 
     // Painting a corner terrain gives the cell the full tile and the neighbours the tiles of the corners they share, and erasing empties them.
     fixture.runLua("map:paintTerrain('ground', 'grass', 2, 1, 1)");
     EXPECT_EQ(fixture.lua("return map:tile('ground', 2, 1) .. ' ' .. map:tile('ground', 1, 0) .. ' ' .. map:tile('ground', 3, 0) .. ' ' .. map:tile('ground', 1, 2) .. ' ' .. map:tile('ground', 3, 2)"), "1 2 3 4 5");
     fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().sprites, 12U);
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 12U);
     fixture.runLua("map:paintTerrain('ground', 'grass', 2, 1, 0)");
     EXPECT_EQ(fixture.lua("return map:tile('ground', 2, 1) .. ' ' .. map:tile('ground', 1, 0) .. ' ' .. map:tile('ground', 3, 2)"), "0 0 0");
     EXPECT_EQ(fixture.lua("map:paintTerrain('ground', 'grass', 0, 0, 1) local painted = map:tile('ground', 0, 0) map:paintTerrain('ground', 'grass', 0, 0, 0) return painted .. ' ' .. map:tile('ground', 1, 1)"), "1 0");

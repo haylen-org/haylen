@@ -260,7 +260,7 @@ class EmbeddingApp final : public haylen::core::Application {
         }
 
         void renderUi(haylen::core::Engine& engine) override {
-            haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+            haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             const haylen::math::Rect safe = engine.getViewport().getSafeRect();
             const haylen::math::Vec2 center = safe.getCenter() + haylen::math::Vec2{std::cos(angle), std::sin(angle)} * 200.0F;
             renderer.beginScreen();
@@ -288,7 +288,7 @@ The class `core::Application` has these hooks:
 - `start(Engine&)` runs once the engine is ready.
 - `stop(Engine&)` runs when the app ends.
 
-The class `core::Engine` gives access to every service, such as `getRenderer2D()`, `getScenes()`, `getAssets()`, `getAudio()`, `getInput()`, `getActions()`, `getTimers()`, `getTweens()`, `getJobs()` and `getPlatform()`. A `core::Scene` has the same callbacks as a Lua scene. A C++ app links nothing of Lua unless the key `lua` of its `cpp` section is `true`, which links the Lua layer, and then it runs Lua by delegating to a `lua::Application`, as the [Lua guide](../core/lua.md#extending-the-engine-from-c) shows. The [distribution guide](distribution.md#c-apps-and-lua) lists what a C++ app has without Lua and with it.
+The class `core::Engine` gives access to every service, such as `getFrameComposer()`, `getScenes()`, `getAssets()`, `getAudio()`, `getInput()`, `getActions()`, `getTimers()`, `getTweens()`, `getJobs()` and `getPlatform()`, and to every plugin through `getPlugin`, such as the 2D renderer of `getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer()`. A `core::Scene` has the same callbacks as a Lua scene. A C++ app links nothing of Lua unless the key `lua` of its `cpp` section is `true`, which links the Lua layer, and then it runs Lua by delegating to a `lua::Application`, as the [Lua guide](../core/lua.md#extending-the-engine-from-c) shows. The [distribution guide](distribution.md#c-apps-and-lua) lists what a C++ app has without Lua and with it.
 
 ## Plugins of an app
 

@@ -18,6 +18,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::physics2d {
 
@@ -412,7 +413,7 @@ int WorldBinding::queryPoint(lua_State* L) {
 }
 
 int WorldBinding::debugDraw(lua_State* L) {
-    check(L).debugDraw(lua::Runtime::getEngine(L).getRenderer2D(), lua::TypeConverter::readDrawOrder(L, 2));
+    check(L).debugDraw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter::readDrawOrder(L, 2));
     return 0;
 }
 

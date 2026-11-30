@@ -19,6 +19,8 @@
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/BlendMode.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
@@ -36,14 +38,30 @@ struct GlassDraw;
 struct RendererState;
 struct Shade;
 
-// Turns the canvases recorded during a frame into GPU passes: it casts the shadow maps, orders and merges the draws, uploads the instance data and renders the metaball fields, the offscreen, light, post-processing and capture passes, the passes of glass and the swapchain pass.
+// Turns the canvases recorded during a frame into GPU passes as the composer of the frame asks: it casts the shadow maps, orders and merges the draws, uploads the instance data, renders the metaball fields and the offscreen, light, post-processing and glass passes of each canvas, and draws each canvas into the pass of its destination.
 class FrameSubmitter final {
   public:
-    // A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws.
-    FrameSubmitter(RendererState& rendererState, bool transparentFrame) : state(rendererState), transparent(transparentFrame) {}
+    FrameSubmitter(RendererState& rendererState, graphics::FrameComposer& frameComposer) : state(rendererState), composer(frameComposer) {}
 
-    // Every render target is created before the first pass, and a failure inside a pass ends it and the frame before it goes on.
-    void submit();
+    // Makes every render target of the frame before the first pass, casts the shadows, merges the draws into commands and hands the composer the pixels of the shadow atlas.
+    void prepare();
+
+    // Writes the instances, vertices, indices and lights of the frame.
+    void upload();
+
+    // Renders the passes of a canvas of its own, before its destination draws it.
+    void renderOffscreen(std::size_t index);
+
+    // Draws a world or screen canvas into the pass of its destination.
+    void composite(std::size_t index, const graphics::FramePass& pass);
+
+    // Forgets what the last frame recorded, which the next frame records again.
+    void clearFrame() noexcept;
+
+    // Whether a canvas of the screen holds glass, which reads what the screen drew under it.
+    [[nodiscard]] bool readsScreen() const noexcept {
+        return screenGlass;
+    }
 
     // Returns the pixels of a pass that a clip rectangle of a canvas covers, those whose centers lie inside it.
     [[nodiscard]] static math::Rect getScissor(const Canvas& canvas, const math::Rect& clip, const math::Rect& passRect) noexcept;
@@ -210,29 +228,17 @@ class FrameSubmitter final {
     void buildCommands();
     void append(const DrawItem& item);
     void appendCanvas(const std::vector<std::uint32_t>& order, bool distortion, std::uint32_t& expected, bool& inOrder);
-    void upload();
     void writeInstances(std::span<const GpuInstance> data, std::size_t offset);
     void writeBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffer, std::size_t& capacity, std::span<const std::byte> data, std::size_t elementSize, bool indexBuffer);
 
     // Applies the values of a uniform block of the applied pipeline.
     template <typename Block> void applyBlock(int slot, const Block& block);
 
-    void renderOffscreen();
     void renderFields(const Canvas& canvas);
     void renderCanvasOffscreen(Canvas& canvas);
     void renderLights(const Canvas& canvas, const LitTargets& targets);
     [[nodiscard]] const graphics::TextureResource& getLightShape(const lighting2d::Light& light) const;
     void renderPostChain(Canvas& canvas, LitTargets& targets);
-    void renderCapture(std::size_t index);
-    void renderSwapchain();
-    void renderPresentations();
-
-    // Draws the world and screen canvases of a destination, the screen or a capture, into the pass, which draws into the image, or into the swapchain without one.
-    void drawCanvases(std::size_t capture, PassTarget2D pass, const graphics::RenderTarget* image);
-
-    // Draws the image of the screen into the swapchain one pixel to one pixel.
-    void drawScreenImage(PassTarget2D pass);
-
     // Draws the finished image of a composited canvas into the pass: the composite, or the last post-processing material over the image before it.
     void drawFinal(const Canvas& canvas, PassTarget2D pass);
 
@@ -308,7 +314,8 @@ class FrameSubmitter final {
     [[nodiscard]] const graphics::TextureResource& getMaterialTexture(const Shade& shade, const graphics::TextureResource& texture, Program program, int slot) const;
 
     RendererState& state;
-    bool transparent = false;
+    graphics::FrameComposer& composer;
+    bool screenGlass = false;
     std::size_t instanceCursor = 0;
     std::size_t splatBase = 0;
     std::size_t glassBase = 0;
@@ -316,7 +323,6 @@ class FrameSubmitter final {
     std::span<const GpuInstance> uploaded;
     std::size_t commandFloor = 0;
     bool identity = true;
-    bool passOpen = false;
     PassLayout2D passLayout{};
 
     // The pixels of the shadow atlas that the shadowed lights of the frame cast, which reach the GPU with the dynamic textures.

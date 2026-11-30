@@ -34,11 +34,13 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -106,7 +108,7 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
     void readScene(std::string_view name, Draw draw, std::optional<graphics::Image>& image) {
         // clang-format off
         fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, draw = std::move(draw)](core::Engine& engine) {
-            draw(engine, engine.getRenderer2D(), target);
+            draw(engine, engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), target);
         }));
         // clang-format on
         fixture->frames(2);
@@ -472,7 +474,7 @@ TEST_P(GpuRenderer2DTest, DrawsGlassOverWhatLiesBehindIt) {
 TEST_P(GpuRenderer2DTest, DrawsGlassFramesWithoutAllocating) {
     // clang-format off
     fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
-        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginTarget(target, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
         renderer.drawCircle({40.0F, 40.0F}, 18.0F, math::Color::fromHex(0x2A9D8FFFU));
         renderer.drawCircle({96.0F, 92.0F}, 22.0F, math::Color::fromHex(0xE9C46AFFU));
@@ -520,12 +522,12 @@ TEST_P(GpuRenderer2DTest, ReadsWhatEarlierCanvasesOfACaptureDrew) {
     // clang-format off
     readScene("glass over canvases", [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         const math::Rect visible = engine.getViewport().getVisibleRect();
-        renderer.beginCapture(into, math::Color::black());
+        engine.getFrameComposer().beginCapture(into, math::Color::black());
         renderer.beginScreen();
         renderer.drawRect(visible, math::Color(1.0F, 0.0F, 0.0F, 1.0F));
         renderer.beginScreen();
         renderer.drawGlass({.bounds = {visible.x + visible.width * 0.25F, visible.y + visible.height * 0.25F, visible.width * 0.5F, visible.height * 0.5F}}, {.blur = 0.0F, .saturation = 0.0F});
-        renderer.endCapture();
+        engine.getFrameComposer().endCapture();
     }, image);
     // clang-format on
     ASSERT_TRUE(image.has_value());

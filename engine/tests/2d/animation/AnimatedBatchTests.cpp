@@ -9,6 +9,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 
@@ -141,8 +142,8 @@ TEST_F(AnimatedBatchTest, DrawsEverySpriteInOneCall) {
 
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&batch](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginScreen();
-        batch.draw(engine.getRenderer2D());
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        batch.draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
     });
     // clang-format on
     EXPECT_EQ(stats.sprites, 500U);

@@ -8,9 +8,9 @@ The renderer is `graphics2d::Renderer2D` (`engine/include/haylen/2d/graphics/Ren
 
 A frame goes through these steps:
 
-1. After the app updates, `Engine::frame` calls `Renderer2D::beginFrame` with the viewport and the `clearColor` of `haylen.json`.
+1. After the app updates, `Engine::frame` begins the frame of the [frame composer](../graphics/rendering.md#frame-composition) with the viewport and the `clearColor` of `haylen.json`, which begins the frame of the renderer, a source of the composer that `plugins::Graphics2DPlugin` owns.
 2. Scenes and plugins record their draws in `render` and then in `renderUi`. The functions `beginWorld`, `beginScreen` and `beginTarget` open a canvas, and each one closes the canvas before it. Every draw turns its data into GPU instances or vertices at once and stores a draw item with its sort key. During a scene transition this step runs twice: once for the scenes before the change and once for the scenes after it. Each run draws inside a capture of its own image, as [scene transitions](#scene-transitions) explains.
-3. The method `Renderer2D::endFrame` submits the frame. The profiler shows it as `submit`. It creates the render targets that lighting, post-processing and metaballs need, casts the shadow maps of the frame on the task pool, sorts each canvas and merges its items into commands. Then it uploads the instance, vertex and index data of the whole frame. It renders the offscreen passes and the captures in the order the frame recorded them, then the screen pass, and commits.
+3. The composer submits the frame, which the profiler shows as `submit`. It asks the renderer to prepare: the renderer creates the render targets that lighting, post-processing and metaballs need, casts the shadow maps of the frame on the task pool, sorts each canvas and merges its items into commands. Once the composer uploaded the textures of the frame, the renderer uploads the instance, vertex and index data of the whole frame. Each canvas then renders its offscreen passes in the order the frame recorded them, the captures render, and the world and screen canvases draw into the passes of their destinations by their order before the composer commits.
 4. The method `Device::collectGarbage` destroys the GPU objects whose last handle went away during the frame.
 
 Canvases only exist inside this window, so draws belong in `render` and `renderUi`, never in `update`. A draw without an open canvas raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
@@ -508,6 +508,7 @@ In C++, `Renderer2D::fillPath` and `Renderer2D::strokePath` draw a path with a `
 #include "haylen/core/Scene.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Transform2D.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 class RingScene final : public haylen::core::Scene {
   public:
@@ -519,7 +520,7 @@ class RingScene final : public haylen::core::Scene {
     }
 
     void renderUi(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+        haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const haylen::math::Transform2D place = haylen::math::Transform2D::compose({400.0F, 300.0F}, 0.0F, {1.5F, 1.5F});
         renderer.beginScreen();
         renderer.fillPath(ring, {.color = haylen::math::Color::fromHex(0x3A7BD5FFU), .rule = haylen::graphics2d::Path::FillRule::EvenOdd}, {}, place);
@@ -730,30 +731,25 @@ scene.push({
 
 ## Captures
 
-A capture sends whole canvases into a render target instead of the screen. The functions `graphics2d.beginCapture(target, {clear = color})` and `graphics2d.endCapture()`, `Renderer2D::beginCapture(target, clear)` and `endCapture()` in C++, send the world and screen canvases that begin between them into the target. Lighting, post-processing, clips and viewports work as they do on the screen.
-
-The visible area covers the whole target. So a target with the pixel size of the viewport, `viewport.pixelRect()`, holds the frame exactly as the screen would show it, ready to draw as a texture, blend or keep. The capture pass clears the target and draws its canvases by order. It runs once the canvases recorded before its end have their offscreen passes, and before any canvas recorded after it. So a later canvas that draws the captured texture shows this frame.
-
-Render target canvases begun during a capture still draw into their own targets. A capture can begin inside another one, such as in a scene that a transition renders into its image. The inner capture renders before the outer one, and the outer one takes the canvases after the end of the inner one. A capture left open ends with the frame.
+The world and screen canvases that begin inside a capture of the [frame composer](../graphics/rendering.md#frame-composition), which `graphics.beginCapture` and `graphics.endCapture` open and close, draw into its target instead of the screen, with lighting, post-processing, clips and viewports as on the screen. Each canvas is an entry of the composer, so the capture takes the canvases by their order with the entries of other renderers. A render target canvas begun inside a capture still draws into its own target, and a canvas that draws the captured texture after the capture ended shows this frame.
 
 ```lua
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
-local viewport = require('haylen.viewport')
 
-local pixels = viewport.pixelRect()
-local frame = graphics.newRenderTarget(math.floor(pixels.width), math.floor(pixels.height))
+local mirror = graphics.newRenderTarget(256, 256)
+local camera = graphics2d.newCamera()
 
 scene.push({
     render = function(self)
-        graphics2d.beginCapture(frame)
-        graphics2d.beginScreen()
-        graphics2d.drawText(nil, 'Captured', 60, 60, {size = 64})
-        graphics2d.endCapture()
+        graphics.beginCapture(mirror, {clear = '#FF101820'})
+        graphics2d.beginWorld(camera, {ambientLight = '#FF404060'})
+        graphics2d.drawCircle(0, 0, 40, '#FFFFC080')
+        graphics.endCapture()
 
         graphics2d.beginScreen()
-        graphics2d.draw(frame.texture, 960, 540, {width = 960, height = 540, rotation = 0.1, blend = 'premultiplied'})
+        graphics2d.draw(mirror.texture, 40, 40, {width = 256, height = 256, blend = 'premultiplied'})
     end,
 })
 ```
@@ -1159,7 +1155,7 @@ Labels that stay find their layouts in the cache of their font, so they cost wha
 
 ## Using the renderer from C++
 
-C++ apps and plugins reach the same renderer through `engine.getRenderer2D()`. This scene bakes a row of ground tiles once, draws it in a lit world canvas with a light, and draws a label in a screen canvas:
+C++ apps and plugins reach the same renderer through `engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer()`. This scene bakes a row of ground tiles once, draws it in a lit world canvas with a light, and draws a label in a screen canvas:
 
 ```cpp
 #include "haylen/2d/graphics/Camera.hpp"
@@ -1170,6 +1166,7 @@ C++ apps and plugins reach the same renderer through `engine.getRenderer2D()`. T
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 
 class NightScene final : public haylen::core::Scene {
@@ -1179,19 +1176,19 @@ class NightScene final : public haylen::core::Scene {
         for (int column = 0; column < 64; ++column) {
             row.add({.position = {static_cast<float>(column) * 32.0F, 0.0F}, .size = {30.0F, 30.0F}, .pivot = {0.0F, 0.0F}, .color = haylen::math::Color::fromHex(0x3A7D44FFU)});
         }
-        ground = row.bake(engine.getRenderer2D());
+        ground = row.bake(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
     }
 
     void render(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+        haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera, {.sort = haylen::graphics2d::Renderer2D::SortMode::Depth, .ambientLight = haylen::math::Color::fromHex(0x303050FFU)});
         renderer.drawStatic(ground);
         renderer.drawLight({.position = {400.0F, 16.0F}, .radius = 240.0F, .color = haylen::math::Color::fromHex(0xFFB060FFU)});
     }
 
     void renderUi(haylen::core::Engine& engine) override {
-        engine.getRenderer2D().beginScreen();
-        engine.getRenderer2D().drawText(*engine.getDefaultFont(), "Night 3", {48.0F, 48.0F}, {.size = 48.0F});
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(*engine.getDefaultFont(), "Night 3", {48.0F, 48.0F}, {.size = 48.0F});
     }
 
   private:

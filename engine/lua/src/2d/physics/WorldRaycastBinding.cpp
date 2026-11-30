@@ -23,6 +23,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/Raycast.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua {
 
@@ -372,7 +373,7 @@ int WorldRaycastBinding::debugDrawRays(lua_State* L) {
     const haylen::graphics2d::DrawOrder order = lua::TypeConverter::readDrawOrder(L, 2);
     lua_getiuservalue(L, 1, 1);
     if (lua_getfield(L, -1, "rayDebug") == LUA_TUSERDATA) {
-        lua::Userdata::check<haylen::physics2d::RayDebugDraw>(L, -1).draw(lua::Runtime::getEngine(L).getRenderer2D(), order);
+        lua::Userdata::check<haylen::physics2d::RayDebugDraw>(L, -1).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), order);
     }
 
     return 0;
@@ -470,7 +471,7 @@ int WorldRaycastBinding::drawRay(lua_State* L) {
         hit = mark;
     }
 
-    haylen::physics2d::RayDebugDraw::drawRay(lua::Runtime::getEngine(L).getRenderer2D(), from, to, hit, lua::TypeConverter::readDrawOrder(L, 6));
+    haylen::physics2d::RayDebugDraw::drawRay(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), from, to, hit, lua::TypeConverter::readDrawOrder(L, 6));
     return 0;
 }
 

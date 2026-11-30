@@ -24,6 +24,8 @@
 #include "haylen/lua/Application.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -111,7 +113,7 @@ class AnimationBenchmark final {
     static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture) {
         animation2d::AnimatedBatch batch(texture);
         addWalkers(batch, texture);
-        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         graphics2d::Camera camera;
         camera.anchor = graphics2d::Camera::Anchor::TopLeft;
         const math::Vec2 visible = engine.getViewport().getVisibleRect().getSize();
@@ -123,12 +125,12 @@ class AnimationBenchmark final {
         for (int frame = 0; frame < kFrames; ++frame) {
             const auto began = std::chrono::steady_clock::now();
             batch.update(1.0F / 60.0F, &engine.getJobs());
-            renderer.beginFrame(engine.getViewport(), math::Color::black());
+            engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
             batch.draw(renderer);
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            renderer.endFrame(host.isFrameTransparent());
+            engine.getFrameComposer().endFrame(host.isFrameTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 

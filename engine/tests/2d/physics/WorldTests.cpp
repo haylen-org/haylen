@@ -17,6 +17,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -650,12 +651,12 @@ TEST_F(PhysicsWorld2DTest, DrawsDebugShapes) {
 
     // clang-format off
     fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&world](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginWorld(haylen::graphics2d::Camera{});
-        world.debugDraw(engine.getRenderer2D(), {.layer = 10});
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
+        world.debugDraw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
     }));
     // clang-format on
     fixture.frames(1);
-    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getRenderer2D().getStats();
+    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
     EXPECT_GT(stats.instances, stats.sprites);
 }
 

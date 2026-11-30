@@ -19,6 +19,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
@@ -220,8 +221,8 @@ TEST_F(ShaderTest, MakesTheProgramsOfTheRendererWhenDrawsFirstNeedThem) {
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&texture](core::Engine& engine) {
-        engine.getRenderer2D().beginScreen();
-        engine.getRenderer2D().draw({.texture = texture});
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = texture});
     }));
     // clang-format on
     fixture.frames(1);

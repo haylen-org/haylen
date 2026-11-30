@@ -20,9 +20,11 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/debug/ProfileScope.hpp"
+#include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/LinkRelay.hpp"
@@ -103,8 +105,7 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     current.outputs = std::make_unique<platform::Outputs>(host, *current.displays, *current.graphics, current.events);
     current.accessibility = std::make_unique<platform::Accessibility>(host, current.events);
     current.screens = std::make_unique<platform::Screens>(host, *current.platform, [this] { return getAppState(); });
-    current.renderer = std::make_unique<graphics2d::Renderer2D>(*current.graphics, *current.jobs);
-    current.screenCanvas = std::make_unique<graphics2d::ScreenCanvas2D>(*current.renderer);
+    current.composer = std::make_unique<graphics::FrameComposer>(*current.graphics, *current.jobs);
     current.assets = std::make_unique<assets::Manager>(*current.package, *current.jobs, *current.graphics, current.events);
     current.content = std::make_unique<content::ContentManager>(*this, current.package, current.config);
 
@@ -192,8 +193,7 @@ Engine::~Engine() {
     current.audio.reset();
     current.assets.reset();
     current.defaultFont.reset();
-    current.screenCanvas.reset();
-    current.renderer.reset();
+    current.composer.reset();
     current.graphics->collectGarbage();
     current.graphics.reset();
 }
@@ -321,8 +321,7 @@ void Engine::stop() {
     attempt([&current] { current.scenes->clear(); });
     attempt([this, &current] { current.application->stop(*this); });
 
-    current.screenCaptures.clear();
-    current.capturingScreen.clear();
+    current.composer->cancelScreenReads();
     current.graphics->cancelReads();
     current.graphics->cancelCapture();
 
@@ -505,7 +504,7 @@ bool Engine::isRedrawNeeded(bool halted) const {
         return true;
     }
 
-    if (!current.screenCaptures.empty() || current.graphics->isCapturing() || current.graphics->getPendingReadCount() > 0) {
+    if (current.composer->isReadingScreen() || current.graphics->isCapturing() || current.graphics->getPendingReadCount() > 0) {
         return true;
     }
 
@@ -614,21 +613,10 @@ void Engine::publishDeviceChanges() {
 void Engine::render(std::size_t plugins) {
     EngineState& current = *state;
     debug::Profiler& profiler = current.profiler;
+    graphics::FrameComposer& composer = *current.composer;
 
-    // Rendering records every canvas and submits the whole frame at the end. A frame the app asked to capture renders into an image of the pixel size of the viewport, which then covers the screen.
-    current.renderer->beginFrame(current.viewport, current.config.clearColor);
-    const bool capturing = !current.screenCaptures.empty();
-    if (capturing) {
-        std::swap(current.capturingScreen, current.screenCaptures);
-        const math::Vec2 size = current.viewport.getPixelRect().getSize();
-        const int width = std::max(1, static_cast<int>(std::lround(size.x)));
-        const int height = std::max(1, static_cast<int>(std::lround(size.y)));
-        if (!current.screenImage.isValid() || current.screenImage.getWidth() != width || current.screenImage.getHeight() != height) {
-            current.screenImage = current.graphics->createRenderTarget(width, height);
-        }
-
-        current.renderer->beginCapture(current.screenImage, current.config.clearColor);
-    }
+    // Rendering records the entries of every renderer and the composer submits the whole frame at the end. A frame the app asked to read back renders into an image of the pixel size of the viewport, which then covers the screen.
+    composer.beginFrame(current.viewport, current.config.clearColor);
 
     try {
         const debug::ProfileScope scope(profiler, "render");
@@ -656,43 +644,21 @@ void Engine::render(std::size_t plugins) {
         reportError(exception);
     }
 
-    if (capturing) {
-        try {
-            current.renderer->endCapture();
-            current.screenCanvas->begin({});
-            current.screenCanvas->drawImage(current.screenImage.getTexture(), current.viewport.getVisibleRect(), graphics::BlendMode::Type::Premultiplied);
-        } catch (const std::exception& exception) {
-            reportError(exception);
-        }
-    }
-
     for (const std::shared_ptr<platform::Output>& output : current.outputs->getAll()) {
         if (output->getSurface() != 0) {
-            current.renderer->present(output->getTarget(), output->getSurface(), output->getSurfaceSize(), output->getClearColor());
+            composer.present(output->getTarget(), output->getSurface(), output->getSurfaceSize(), output->getClearColor());
         }
     }
 
     try {
         const debug::ProfileScope scope(profiler, "submit");
-        current.renderer->endFrame(current.host.isFrameTransparent());
+        composer.endFrame(current.host.isFrameTransparent());
     } catch (const std::exception& exception) {
         reportError(exception);
     }
 
     try {
-        current.graphics->processCapture();
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-
-    for (graphics::Device::ReadCallback& done : current.capturingScreen) {
-        current.graphics->readTarget(current.screenImage, std::move(done));
-    }
-
-    current.capturingScreen.clear();
-
-    try {
-        current.graphics->processReads(*current.jobs);
+        composer.processReads();
     } catch (const std::exception& exception) {
         reportError(exception);
     }
@@ -716,24 +682,25 @@ void Engine::paintStatusBar(math::Color color) {
     }
 
     const math::Rect visible = viewport.getVisibleRect();
-    current.screenCanvas->begin({});
-    current.screenCanvas->drawRect({visible.x, visible.y, visible.width, covered / viewport.getPixelsPerUnit().y}, color);
+    graphics::ScreenCanvas& canvas = getScreenCanvas();
+    canvas.begin({});
+    canvas.drawRect({visible.x, visible.y, visible.width, covered / viewport.getPixelsPerUnit().y}, color);
 }
 
 // Each view renders its scenes, with the drawing of the plugins in the current view and the interface of the plugins in every view. During a transition the views before the last one go into their own images, and the last one draws the effect on the screen before its own scenes.
 void Engine::renderScenes(std::size_t plugins) {
     EngineState& current = *state;
-    graphics2d::Renderer2D& renderer = *current.renderer;
+    graphics::FrameComposer& composer = *current.composer;
     SceneManager& scenes = *current.scenes;
     scenes.prepareViews();
 
     for (const SceneView& view : scenes.getViews()) {
         if (view.target.isValid()) {
-            renderer.beginCapture(view.target, current.config.clearColor);
+            composer.beginCapture(view.target, current.config.clearColor);
         }
 
         if (view.effect) {
-            scenes.renderTransition(renderer, view);
+            scenes.renderTransition(getPlugin<plugins::Graphics2DPlugin>().getRenderer(), view);
         }
 
         scenes.render(view);
@@ -751,7 +718,7 @@ void Engine::renderScenes(std::size_t plugins) {
         }
 
         if (view.target.isValid()) {
-            renderer.endCapture();
+            composer.endCapture();
         }
     }
 }
@@ -1538,7 +1505,7 @@ storage::UserStorage& Engine::getStorage() noexcept {
 }
 
 void Engine::captureScreen(graphics::Device::ReadCallback done) {
-    state->screenCaptures.push_back(std::move(done));
+    state->composer->readScreen(std::move(done));
 }
 
 JobSystem& Engine::getJobs() noexcept {
@@ -1581,12 +1548,12 @@ graphics::Device& Engine::getGraphics() noexcept {
     return *state->graphics;
 }
 
-graphics2d::Renderer2D& Engine::getRenderer2D() noexcept {
-    return *state->renderer;
+graphics::FrameComposer& Engine::getFrameComposer() noexcept {
+    return *state->composer;
 }
 
-graphics::ScreenCanvas& Engine::getScreenCanvas() noexcept {
-    return *state->screenCanvas;
+graphics::ScreenCanvas& Engine::getScreenCanvas() {
+    return state->composer->getScreenCanvas();
 }
 
 audio::Mixer& Engine::getAudio() noexcept {

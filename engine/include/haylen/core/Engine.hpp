@@ -56,13 +56,10 @@ class Profiler;
 }
 
 namespace haylen::graphics {
+class FrameComposer;
 class ScreenCanvas;
 class Viewport;
 } // namespace haylen::graphics
-
-namespace haylen::graphics2d {
-class Renderer2D;
-}
 
 namespace haylen::text {
 class Font;
@@ -422,10 +419,12 @@ class Engine final {
     void captureScreen(graphics::Device::ReadCallback done);
 
     [[nodiscard]] graphics::Device& getGraphics() noexcept;
-    [[nodiscard]] graphics2d::Renderer2D& getRenderer2D() noexcept;
 
-    // The canvas of the screen that the parts of the engine without a dimension draw on, such as the error screen and the compact statistics.
-    [[nodiscard]] graphics::ScreenCanvas& getScreenCanvas() noexcept;
+    // The composer of the frames, which the renderers of the engine and of plugins add their entries to, such as the canvases of 2D.
+    [[nodiscard]] graphics::FrameComposer& getFrameComposer() noexcept;
+
+    // The canvas of the screen that the parts of the engine without a dimension draw on, such as the error screen and the compact statistics, which a renderer gives the frame composer. Throws `std::logic_error` while no renderer gives one.
+    [[nodiscard]] graphics::ScreenCanvas& getScreenCanvas();
     [[nodiscard]] audio::Mixer& getAudio() noexcept;
     [[nodiscard]] graphics::Viewport& getViewport() noexcept;
     [[nodiscard]] input::Input& getInput() noexcept;

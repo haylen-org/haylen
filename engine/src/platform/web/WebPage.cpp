@@ -23,6 +23,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/Profiler.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -32,6 +33,7 @@
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "haylen/platform/native/HaylenNative.h"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -669,7 +671,8 @@ int WebPage::getAudioStreamRoom(void* stream) noexcept {
 
 core::Json WebPage::getFrameStatistics(core::Engine& engine) {
     const debug::Profiler& profiler = engine.getProfiler();
-    const graphics2d::Renderer2D::Stats& render = engine.getRenderer2D().getStats();
+    const graphics2d::Renderer2D::Stats& render = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
+    const graphics::FrameComposer::Stats& composed = engine.getFrameComposer().getStats();
     const double average = profiler.getAverageFrameMilliseconds();
     core::Json scopes = core::Json::array();
     for (const debug::ProfileSample& sample : profiler.getLastFrame()) {
@@ -677,7 +680,7 @@ core::Json WebPage::getFrameStatistics(core::Engine& engine) {
     }
 
     return {
-        {"fps", profiler.getFramesPerSecond()}, {"frameMilliseconds", profiler.getLastFrameMilliseconds()}, {"averageMilliseconds", average}, {"drawCalls", render.drawCalls}, {"sprites", render.sprites}, {"vertices", render.vertices}, {"textureSwitches", render.textureSwitches}, {"uploadedBytes", render.uploadedBytes}, {"assets", engine.getAssets().getCachedCount()}, {"voices", engine.getAudio().getVoiceCount()}, {"scopes", std::move(scopes)},
+        {"fps", profiler.getFramesPerSecond()}, {"frameMilliseconds", profiler.getLastFrameMilliseconds()}, {"averageMilliseconds", average}, {"drawCalls", render.drawCalls + composed.drawCalls}, {"sprites", render.sprites}, {"vertices", render.vertices}, {"textureSwitches", render.textureSwitches}, {"uploadedBytes", render.uploadedBytes + composed.uploadedBytes}, {"assets", engine.getAssets().getCachedCount()}, {"voices", engine.getAudio().getVoiceCount()}, {"scopes", std::move(scopes)},
     };
 }
 

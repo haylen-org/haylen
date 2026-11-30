@@ -22,6 +22,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TimerScheduler.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/Input.hpp"
@@ -32,6 +33,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Plugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
@@ -200,7 +202,7 @@ TEST_F(EngineTest, DrivesPluginsScenesAndTimers) {
     EXPECT_EQ(plugin->endedFrames, 6);
     EXPECT_GE(plugin->fixedSteps, 5);
     EXPECT_EQ(fixture.engine().getClock().getFrameIndex(), 6U);
-    EXPECT_GT(fixture.engine().getRenderer2D().getStats().passes, 0U);
+    EXPECT_GT(fixture.engine().getFrameComposer().getStats().passes, 0U);
 
     haylen::platform::Event event;
     event.type = haylen::platform::Event::Type::KeyDown;
@@ -458,9 +460,9 @@ TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
 
     engine.handleEvent({.type = haylen::platform::Event::Type::Suspended});
     EXPECT_TRUE(engine.isHalted());
-    const std::uint64_t passes = engine.getRenderer2D().getStats().passes;
+    const std::uint64_t passes = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().passes;
     fixture.frames(3);
-    EXPECT_EQ(engine.getRenderer2D().getStats().passes, passes);
+    EXPECT_EQ(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().passes, passes);
     engine.setLifecycle({.pauseOnBackground = false});
     EXPECT_FALSE(engine.isHalted());
     fixture.frames(1, 0.06);
@@ -585,7 +587,7 @@ TEST_F(EngineTest, ReportsErrorsAndKeepsRendering) {
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "first failure");
     EXPECT_EQ(scene->updates, 1);
-    EXPECT_GT(fixture.engine().getRenderer2D().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
 }
 
 // A Lua file that does not compile stops the app with the code "syntax", whether the engine loads it, a "require" of the app does or the app raises the message of that failure again.
@@ -816,14 +818,14 @@ TEST_F(EngineTest, StopsTheAppWhenARejectionOfNativeCodeIsNotObserved) {
 TEST_F(EngineTest, ReportsRenderSubmissionFailures) {
     test::LuaFixture fixture;
     fixture.host().resize({20000.0F, 20000.0F});
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) { engine.getRenderer2D().beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::black()}); }));
+    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) { engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::black()}); }));
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("Texture dimensions exceed the device limit"), std::string::npos);
 
     fixture.host().resize({1024.0F, 768.0F});
     fixture.frames(1);
-    EXPECT_GT(fixture.engine().getRenderer2D().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
 }
 
 TEST_F(EngineTest, AllowsOnlyOneEngineAtATime) {

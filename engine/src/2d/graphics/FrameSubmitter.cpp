@@ -53,31 +53,35 @@ bool FrameSubmitter::isInstanced(const DrawItem& item) noexcept {
     return (item.program == Program::Sprite || item.program == Program::Text || item.program == Program::PlainText || item.program == Program::Recolor || item.program == Program::Effect || item.program == Program::Shape || item.program == Program::Batch || item.program == Program::GradientText) && item.batch == nullptr;
 }
 
-void FrameSubmitter::submit() {
+// The vector images and the shadow atlas of the frame reach the GPU with the dynamic textures, which the composer uploads once for every renderer.
+void FrameSubmitter::prepare() {
+    clearFrame();
     prepareTargets();
     castShadows();
     buildCommands();
-    upload();
-
-    // A draw can still fail inside a pass, such as a material whose program the GPU device rejects, so the pass and the frame end before the error goes on and the next frame starts clean.
-    try {
-        renderOffscreen();
-        renderSwapchain();
-    } catch (...) {
-        if (passOpen) {
-            endPass();
-        }
-
-        state.getGpu().commit();
-        throw;
+    state.vectors.stage();
+    if (shadowWrite) {
+        composer.addImageWrite(*shadowWrite);
     }
+}
+
+void FrameSubmitter::clearFrame() noexcept {
+    instanceCursor = 0;
+    splatBase = 0;
+    glassBase = 0;
+    uploaded = {};
+    commandFloor = 0;
+    identity = true;
+    passLayout = {};
+    shadowWrite.reset();
+    screenGlass = false;
 }
 
 void FrameSubmitter::prepareTargets() {
     std::size_t litCount = 0;
     std::size_t fieldCount = 0;
     std::size_t glassCount = 0;
-    bool screenGlass = false;
+    bool glassOnScreen = false;
     for (Canvas& canvas : state.canvases) {
         const math::Vec2 size = state.getPassRect(canvas).getSize();
         if (canvas.isComposited()) {
@@ -99,7 +103,7 @@ void FrameSubmitter::prepareTargets() {
         }
 
         if (canvas.glass) {
-            screenGlass = prepareGlass(canvas, glassCount) || screenGlass;
+            glassOnScreen = prepareGlass(canvas, glassCount) || glassOnScreen;
         }
     }
 
@@ -108,14 +112,7 @@ void FrameSubmitter::prepareTargets() {
     state.fields.resize(fieldCount);
     state.glassTargets.resize(glassCount);
 
-    // The screen draws into an image of its own only while its canvases hold glass.
-    const int screenWidth = std::max(1, static_cast<int>(std::lround(state.framebufferSize.x)));
-    const int screenHeight = std::max(1, static_cast<int>(std::lround(state.framebufferSize.y)));
-    if (!screenGlass) {
-        state.screenImage = {};
-    } else if (!state.screenImage.isValid() || state.screenImage.getWidth() != screenWidth || state.screenImage.getHeight() != screenHeight) {
-        state.screenImage = state.device.createRenderTarget(screenWidth, screenHeight, {.filter = graphics::Texture::Filter::Nearest});
-    }
+    screenGlass = glassOnScreen;
 }
 
 // The draws of one shade take the lights alike, and distortion draws never reach the scene. A light reaches a draw when its item mask shares a bit with the light mask of the draw and the layer of the draw lies in its range.
@@ -187,7 +184,7 @@ math::Vec2 FrameSubmitter::getDestinationSize(const Canvas& canvas) const {
     }
 
     if (canvas.capture != 0) {
-        return state.captures[canvas.capture - 1].target.getSize();
+        return composer.getCaptureTarget(canvas.capture).getSize();
     }
 
     return state.framebufferSize;
@@ -405,9 +402,6 @@ void FrameSubmitter::append(const DrawItem& item) {
 
 // The splats of metaball fields and the shapes of glass follow the instances of the draws in the same buffer.
 void FrameSubmitter::upload() {
-    state.vectors.stage();
-    state.stats.uploadedBytes += state.device.uploadTextures(shadowWrite ? std::span(&*shadowWrite, 1) : std::span<const gpu::Device::ImageWrite>());
-
     const std::vector<GpuInstance>* source = &state.instances;
     if (!identity) {
         FrameStorage::reserveFor(state.upload, instanceCursor);
@@ -473,21 +467,9 @@ void FrameSubmitter::writeBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffe
 }
 
 // Passes run in the order the frame recorded them, so a capture renders once the canvases it holds have their offscreen passes, and before any later canvas that draws its texture. Captures render in the order they closed, which puts a capture inside another one before the outer one.
-void FrameSubmitter::renderOffscreen() {
-    const std::vector<std::size_t>& captures = state.closedCaptures;
-    std::size_t nextCapture = 0;
-    for (std::size_t index = 0; index < state.canvases.size(); ++index) {
-        while (nextCapture < captures.size() && state.captures[captures[nextCapture]].canvasEnd <= index) {
-            renderCapture(captures[nextCapture++]);
-        }
-
-        renderFields(state.canvases[index]);
-        renderCanvasOffscreen(state.canvases[index]);
-    }
-
-    while (nextCapture < captures.size()) {
-        renderCapture(captures[nextCapture++]);
-    }
+void FrameSubmitter::renderOffscreen(std::size_t index) {
+    renderFields(state.canvases[index]);
+    renderCanvasOffscreen(state.canvases[index]);
 }
 
 // Every point of a metaball draw adds its soft circle to the field, which covers the view of the canvas.
@@ -529,7 +511,7 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
 
     LitTargets& targets = state.litTargets[canvas.litIndex];
     const math::Rect full{0.0F, 0.0F, static_cast<float>(targets.scene.getWidth()), static_cast<float>(targets.scene.getHeight())};
-    const math::Color clear = canvas.options.clear.value_or(canvas.kind == Canvas::Kind::Target ? math::Color::transparent() : state.clearColor).getPremultiplied();
+    const math::Color clear = canvas.options.clear.value_or(canvas.kind == Canvas::Kind::Target ? math::Color::transparent() : composer.getClearColor()).getPremultiplied();
 
     // The distortion map blurs by a deviation that grows with the bend distance, so the slope the composite bends the image along stays smooth and never folds the image into copies of itself, whatever the sharp edges of the textures of the distortion draws.
     if (canvas.distortEnd > canvas.distortBegin) {
@@ -669,100 +651,25 @@ void FrameSubmitter::renderPostChain(Canvas& canvas, LitTargets& targets) {
     canvas.postImage = current;
 }
 
-void FrameSubmitter::renderCapture(std::size_t index) {
-    const Capture& capture = state.captures[index];
-    beginOffscreenPass(capture.target, capture.clear.getPremultiplied());
-    drawCanvases(index + 1, PassTarget2D::Offscreen, &capture.target);
-    endPass();
-}
-
-// The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, and a transparent window holds premultiplied colors. A screen whose canvases hold glass draws them into its image first, which the glass reads, and the swapchain pass draws that image.
-void FrameSubmitter::renderSwapchain() {
-    const math::Color clear = transparent ? state.clearColor.getPremultiplied() : state.clearColor.withAlpha(1.0F);
-    const PassTarget2D pass = transparent ? PassTarget2D::TransparentSwapchain : PassTarget2D::Swapchain;
-    const bool imaged = state.screenImage.isValid();
-    if (imaged) {
-        beginOffscreenPass(state.screenImage, clear);
-        drawCanvases(0, PassTarget2D::Offscreen, &state.screenImage);
-        endPass();
+// A canvas draws into the swapchain with alpha 1 there unless the window is transparent, or into an image of the format and samples of the pass, which glass reads. The clip of an earlier canvas stays applied until something sets another one.
+void FrameSubmitter::composite(std::size_t index, const graphics::FramePass& pass) {
+    const Canvas& canvas = state.canvases[index];
+    PassTarget2D target = PassTarget2D::Offscreen;
+    passLayout = {.color = pass.color, .samples = pass.samples};
+    if (pass.kind == graphics::FramePass::Kind::Swapchain) {
+        target = pass.transparent ? PassTarget2D::TransparentSwapchain : PassTarget2D::Swapchain;
+        passLayout = {};
     }
 
-    openPass({.load = gpu::Device::Load::Clear, .clear = clear, .label = "haylen-swapchain-pass"}, {});
-
-    if (imaged) {
-        drawScreenImage(pass);
-    } else {
-        drawCanvases(0, pass, nullptr);
+    const math::Rect rect = state.getPassRect(canvas);
+    state.getGpu().applyViewport(rect);
+    if (canvas.isComposited()) {
+        state.getGpu().applyScissor(rect);
+        drawFinal(canvas, target);
+        return;
     }
 
-    endPass();
-    renderPresentations();
-    state.getGpu().commit();
-}
-
-// Each presented image covers the largest area of its aspect that fits in the middle of its surface, sampled from its pixels as they are when it fits them one to one.
-void FrameSubmitter::renderPresentations() {
-    for (const Presentation& presentation : state.presentations) {
-        openPass({.load = gpu::Device::Load::Clear, .clear = presentation.clear.withAlpha(1.0F), .label = "haylen-presentation-pass", .surface = presentation.surface}, {});
-
-        const math::Vec2 image = presentation.target.getSize();
-        const float fit = std::min(presentation.size.x / image.x, presentation.size.y / image.y);
-        const math::Vec2 shown{std::round(image.x * fit), std::round(image.y * fit)};
-        state.getGpu().applyViewport({std::round((presentation.size.x - shown.x) * 0.5F), std::round((presentation.size.y - shown.y) * 0.5F), shown.x, shown.y});
-        state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Swapchain, passLayout));
-        gpu::Device::Bindings bindings;
-        bindings.textures[RendererState::kFilterSource] = presentation.target.getTexture().getResource()->getImage();
-        bindings.samplers[0] = state.device.getSampler({.filter = shown == image ? graphics::Texture::Filter::Nearest : graphics::Texture::Filter::Linear});
-        state.getGpu().applyBindings(bindings);
-        const FilterParams params{.settings = {2.0F, 0.0F, state.getGpu().getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F}, .offset = {}};
-        applyTurn();
-        applyBlock(0, params);
-        state.getGpu().draw(0, 3, 1);
-        ++state.stats.drawCalls;
-        endPass();
-    }
-}
-
-void FrameSubmitter::drawScreenImage(PassTarget2D pass) {
-    state.getGpu().applyViewport({0.0F, 0.0F, state.screenImage.getSize().x, state.screenImage.getSize().y});
-    state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), pass, passLayout));
-    gpu::Device::Bindings bindings;
-    bindings.textures[RendererState::kFilterSource] = state.screenImage.getTexture().getResource()->getImage();
-    bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    state.getGpu().applyBindings(bindings);
-
-    const FilterParams params{.settings = {2.0F, 0.0F, state.getGpu().getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F}, .offset = {}};
-    applyTurn();
-    applyBlock(0, params);
-    state.getGpu().draw(0, 3, 1);
-    ++state.stats.drawCalls;
-}
-
-// Draws the world and screen canvases of a destination, the screen or a capture, by their order and then in the order they began, which is their place in the list of canvases. A stable sort would take a buffer of its own in some standard libraries.
-void FrameSubmitter::drawCanvases(std::size_t capture, PassTarget2D pass, const graphics::RenderTarget* image) {
-    std::vector<const Canvas*>& ordered = state.orderedCanvases;
-    ordered.clear();
-    for (const Canvas& canvas : state.canvases) {
-        if (canvas.kind != Canvas::Kind::Target && canvas.capture == capture) {
-            FrameStorage::append(ordered, &canvas);
-        }
-    }
-
-    std::ranges::sort(ordered, [](const Canvas* lhs, const Canvas* rhs) { return lhs->options.order != rhs->options.order ? lhs->options.order < rhs->options.order : lhs < rhs; });
-
-    for (const Canvas* canvas : ordered) {
-        const math::Rect rect = state.getPassRect(*canvas);
-        state.getGpu().applyViewport(rect);
-
-        if (canvas->isComposited()) {
-            // The clip of an earlier canvas stays applied until something sets another one.
-            state.getGpu().applyScissor(rect);
-            drawFinal(*canvas, pass);
-            continue;
-        }
-
-        drawCommands(*canvas, canvas->sceneBegin, canvas->sceneEnd, pass, rect, image);
-    }
+    drawCommands(canvas, canvas.sceneBegin, canvas.sceneEnd, target, rect, pass.image);
 }
 
 void FrameSubmitter::drawFinal(const Canvas& canvas, PassTarget2D pass) {
@@ -789,8 +696,7 @@ void FrameSubmitter::beginOffscreenPass(const graphics::RenderTarget& renderTarg
 }
 
 void FrameSubmitter::openPass(const gpu::Device::PassDesc& desc, const PassLayout2D& layout) {
-    state.getGpu().beginPass(desc);
-    passOpen = true;
+    composer.beginPass(desc);
     passLayout = layout;
     ++state.stats.passes;
 }
@@ -823,8 +729,7 @@ void FrameSubmitter::beginLitPass(const LitTargets& targets, math::Color clear) 
 }
 
 void FrameSubmitter::endPass() {
-    state.getGpu().endPass();
-    passOpen = false;
+    composer.endPass();
 }
 
 // The first stage reads the scene, the light, the emission and the distortion map, and the finish reads the image of the first stage, or its blur, and the bloom. The textures a stage leaves out bind the scene, which the shader never reads.

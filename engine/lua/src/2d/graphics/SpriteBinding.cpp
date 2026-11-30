@@ -11,6 +11,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -57,7 +58,7 @@ int SpriteBinding::setPartMask(lua_State* L) {
 
 int SpriteBinding::draw(lua_State* L) {
     const haylen::graphics2d::Sprite& sprite = lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1);
-    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getRenderer2D();
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
     renderer.draw(sprite);
     if (renderer.isPicking()) {
         offerPick(L, renderer, sprite);

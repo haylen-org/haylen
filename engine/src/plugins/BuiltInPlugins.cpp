@@ -5,6 +5,7 @@
 #include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/HotReloadPlugin.hpp"
 #include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/plugins/Navigation3DPlugin.hpp"
@@ -30,6 +31,7 @@
 namespace haylen::plugins {
 
 void BuiltInPlugins::registerAll(PluginRegistry& registry, platform::Host& host) {
+    registry.add(std::make_unique<Graphics2DPlugin>());
     registry.add(std::make_unique<ContentPlugin>());
     registry.add(std::make_unique<TextPlugin>(host));
     registry.add(std::make_unique<Animation2DPlugin>());

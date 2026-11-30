@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -83,20 +84,20 @@ TEST_F(WindowEngineTest, ShowsTheStatusBarAndPaintsItsColor) {
     EXPECT_EQ(host.getStatusBar(), haylen::platform::Window::StatusBar::Light);
     EXPECT_EQ(fixture.engine().getStatusBarColor(), haylen::math::Color::fromHex(0x102030FFU));
     fixture.frames(1);
-    const std::size_t canvases = fixture.engine().getRenderer2D().getStats().canvases;
+    const std::size_t canvases = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().canvases;
 
     host.setStatusBarHeight(90.0F);
     fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().canvases, canvases + 1);
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().canvases, canvases + 1);
 
     host.setStatusBar(haylen::platform::Window::StatusBar::Hidden);
     fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().canvases, canvases);
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().canvases, canvases);
 
     host.setStatusBar(haylen::platform::Window::StatusBar::Dark);
     fixture.engine().setStatusBarColor(std::nullopt);
     fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().canvases, canvases);
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().canvases, canvases);
 }
 
 TEST_F(WindowEngineTest, TurnsTransparencyOffAndOnAgain) {

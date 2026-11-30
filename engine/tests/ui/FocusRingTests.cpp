@@ -13,6 +13,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Geometry2D.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -54,7 +55,7 @@ TEST_F(FocusRingTest, FramesTheFocusWithTheImageOfTheTheme) {
     key(input::Key::Right);
     std::vector<math::Rect> frame;
     bool framing = false;
-    graphics2d::Renderer2D& renderer = getEngine().getRenderer2D();
+    graphics2d::Renderer2D& renderer = getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
     // clang-format off
     const std::uint64_t overlay = renderer.addCanvasOverlay([&](graphics2d::Renderer2D& drawing) {
         frame.clear();

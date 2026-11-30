@@ -36,6 +36,7 @@
 #include "haylen/io/Path.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -355,7 +356,7 @@ void UiPlugin::deliverAtOnce(ui::Gui& gui, const ui::Event& event) {
 void UiPlugin::renderUi(core::Engine& engine, const core::SceneView& view) {
     ui::Backend& drawing = getBackend();
     if (view.effect && !view.current) {
-        drawing.renderDeferred(engine.getRenderer2D());
+        drawing.renderDeferred(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
         return;
     }
     if (!drawing.isFrameActive()) {
@@ -604,7 +605,7 @@ void UiPlugin::drawLeaving(core::Engine& engine, const core::SceneView& view) {
     focus.suspendTargets(false);
     const ImGuiWindow& window = *ImGui::GetCurrentWindow();
     ImGui::End();
-    getBackend().renderWindow(engine.getRenderer2D(), window);
+    getBackend().renderWindow(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), window);
 }
 
 // The GUIs of no scene take no input and no focus during an effect that shows both scenes. They draw first, so the GUIs of their regions lay out in the areas of this frame, but they reach the screen only once the effect drew.
@@ -660,7 +661,7 @@ void UiPlugin::drawUnder(core::Engine& engine, std::size_t count) {
 
     const ImGuiWindow& window = *ImGui::GetCurrentWindow();
     ImGui::End();
-    getBackend().renderWindow(engine.getRenderer2D(), window);
+    getBackend().renderWindow(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), window);
 }
 
 void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
@@ -696,7 +697,7 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
         drawSafeArea();
     }
 
-    drawing.render(engine.getRenderer2D());
+    drawing.render(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
     engine.getAppTextField().setTakenOver(drawing.getTextSession().isActive());
     context->applyControls(engine.getVirtualInput());
 

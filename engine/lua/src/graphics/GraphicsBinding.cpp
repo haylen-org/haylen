@@ -20,6 +20,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -726,6 +727,29 @@ int GraphicsBinding::rasterizeVector(lua_State* L) {
     return 1;
 }
 
+// Captures the entries of every renderer that begin next with `beginCapture(target, options)`, whose `clear` color is transparent unless given.
+int GraphicsBinding::beginCapture(lua_State* L) {
+    haylen::math::Color clear = haylen::math::Color::transparent();
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {kCaptureFields});
+        lua::Table::readField(L, 2, "clear", clear);
+    }
+
+    lua::Runtime::getEngine(L).getFrameComposer().beginCapture(lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1), clear);
+    return 0;
+}
+
+int GraphicsBinding::endCapture(lua_State* L) {
+    lua::Runtime::getEngine(L).getFrameComposer().endCapture();
+    return 0;
+}
+
+int GraphicsBinding::capturing(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getFrameComposer().isCapturing());
+    return 1;
+}
+
 int GraphicsBinding::open(lua_State* L) {
     // clang-format off
     const luaL_Reg functions[] = {
@@ -740,6 +764,9 @@ int GraphicsBinding::open(lua_State* L) {
         {"decodePlaceholder", &lua::Binding::native<&ImageBinding::decodePlaceholder>},
         {"readTarget", &lua::Binding::native<&ImageBinding::readTarget>},
         {"captureScreen", &lua::Binding::native<&ImageBinding::captureScreen>},
+        {"beginCapture", &lua::Binding::native<&beginCapture>},
+        {"endCapture", &lua::Binding::native<&endCapture>},
+        {"capturing", &capturing},
         {"whiteTexture", &whiteTexture},
         {"apiName", &apiName},
         {"maxTextureSize", &maxTextureSize},

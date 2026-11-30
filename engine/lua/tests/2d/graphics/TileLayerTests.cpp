@@ -11,6 +11,7 @@
 #include "haylen/2d/graphics/TileLayer.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/FrameRenderer.hpp"
@@ -65,8 +66,8 @@ TEST_F(TileLayerTest, KeepsSparseChunksAndBakesOnlyChangedOnes) {
     // clang-format off
     const auto draw = [&](haylen::math::Vec2 offset) {
         return test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-            engine.getRenderer2D().beginWorld(camera);
-            layer.draw(engine.getRenderer2D(), {}, offset);
+            engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+            layer.draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), {}, offset);
         });
     };
     // clang-format on
@@ -100,8 +101,8 @@ TEST_F(TileLayerTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
     std::size_t inside = 0;
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginWorld(camera);
-        const haylen::math::Rect view = engine.getRenderer2D().getCanvasBounds();
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+        const haylen::math::Rect view = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getCanvasBounds();
         inside = 0;
         for (int row = 0; row < 16; ++row) {
             for (int column = 0; column < 16; ++column) {
@@ -109,13 +110,13 @@ TEST_F(TileLayerTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
             }
         }
 
-        layer.draw(engine.getRenderer2D());
+        layer.draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
     }));
     // clang-format on
     fixture.frames(3);
     EXPECT_GT(inside, 0U);
     EXPECT_LT(inside, 256U);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().sprites, inside * 256U);
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, inside * 256U);
     EXPECT_EQ(layer.getBatchCount(), inside);
 
     const test::AllocationTracker tracker;
@@ -133,10 +134,10 @@ TEST_F(TileLayerTest, DrawsFramesAtTheirSizeOrTheSizeOfTheirSource) {
     std::vector<haylen::math::Vec2> sizes;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginWorld(camera);
-        layer.draw(engine.getRenderer2D());
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+        layer.draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
         sizes.clear();
-        engine.getRenderer2D().visitDrawn([&sizes](const haylen::graphics2d::Renderer2D::Drawn& drawn) { sizes.push_back(drawn.corners[2] - drawn.corners[0]); });
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().visitDrawn([&sizes](const haylen::graphics2d::Renderer2D::Drawn& drawn) { sizes.push_back(drawn.corners[2] - drawn.corners[0]); });
     });
     // clang-format on
     // The chunk bakes into one batch, which reaches from the 16 unit tile of the first cell to the end of the 40 by 24 unit frame of the second.
@@ -212,7 +213,7 @@ TEST_F(TileLayerTest, BuildsLayersFromLua) {
     fixture.frames(1);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return layer:cell(0, 0) .. ' ' .. layer:cell(-2, 1) .. ' ' .. layer:cell(300, 300) .. ' ' .. layer.chunkCount .. ' ' .. layer.batchCount"), "2 1 2 3 3");
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().sprites, 20U);
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 20U);
 
     fixture.runLua("layer:clear()");
     EXPECT_EQ(fixture.lua("return layer.chunkCount .. ' ' .. layer:cell(0, 0)"), "0 0");

@@ -8,6 +8,7 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -54,7 +55,7 @@ TEST_F(MeshFringeTest, DrawsMeshesWithFadedOutlines) {
     // clang-format off
     const auto render = [&](bool fadeEdges) {
         return test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-            haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+            haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(haylen::graphics2d::Camera{});
             renderer.drawMesh({}, quad, triangles, {}, fadeEdges);
         }).vertices;

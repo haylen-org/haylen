@@ -23,6 +23,8 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -143,7 +145,7 @@ class NodeBenchmark final {
     // Times the draw of the whole tree into a world canvas whose view covers every node, or a corner of 2000 by 1000 units.
     static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture, bool culled) {
         auto [tree, roots] = makeTree(texture);
-        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         graphics2d::Camera camera;
         camera.anchor = graphics2d::Camera::Anchor::TopLeft;
         const math::Vec2 visible = engine.getViewport().getVisibleRect().getSize();
@@ -155,12 +157,12 @@ class NodeBenchmark final {
 
         for (int frame = 0; frame < kFrames; ++frame) {
             const auto began = std::chrono::steady_clock::now();
-            renderer.beginFrame(engine.getViewport(), math::Color::black());
+            engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
             tree->draw(renderer);
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            renderer.endFrame(host.isFrameTransparent());
+            engine.getFrameComposer().endFrame(host.isFrameTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 

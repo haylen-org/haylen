@@ -12,6 +12,7 @@
 #include "haylen/2d/physics/Raycaster.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/Physics2DHelper.hpp"
@@ -198,22 +199,22 @@ TEST_F(RaycasterTest, DrawsRaysHitsAndNormalsForDebugging) {
     std::optional<RayDebugDraw::Hit> mark;
     // clang-format off
     fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&rays, &mark](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginWorld(haylen::graphics2d::Camera{});
-        rays.draw(engine.getRenderer2D(), {.layer = 10});
-        RayDebugDraw::drawRay(engine.getRenderer2D(), {0.0F, 20.0F}, {100.0F, 20.0F}, mark);
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
+        rays.draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
+        RayDebugDraw::drawRay(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), {0.0F, 20.0F}, {100.0F, 20.0F}, mark);
     }));
     // clang-format on
 
     // The collected rays draw once, and a hit adds its dot and normal to a plain ray.
     fixture.frames(1);
-    const auto withCollected = fixture.engine().getRenderer2D().getStats().instances;
+    const auto withCollected = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
     EXPECT_EQ(rays.size(), 0U);
     fixture.frames(1);
-    const auto missOnly = fixture.engine().getRenderer2D().getStats().instances;
+    const auto missOnly = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
     mark = RayDebugDraw::Hit{.point = {60.0F, 20.0F}, .normal = {-1.0F, 0.0F}};
     fixture.frames(1);
     EXPECT_GT(withCollected, missOnly);
-    EXPECT_GT(fixture.engine().getRenderer2D().getStats().instances, missOnly);
+    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, missOnly);
 }
 
 } // namespace haylen::physics2d

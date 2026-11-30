@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/TestFiles.hpp"
 #include "support/UiFixture.hpp"
 
@@ -25,7 +26,7 @@ class RichTextComponentTest : public ::testing::Test, public test::UiFixture {
     }
 
     [[nodiscard]] std::size_t drawnSprites() {
-        return getEngine().getRenderer2D().getStats().sprites;
+        return getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
     }
 };
 

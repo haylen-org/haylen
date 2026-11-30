@@ -14,6 +14,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -48,29 +49,29 @@ class GlassTest : public ::testing::Test {
 TEST_F(GlassTest, ReadsTheScreenThroughAnImageOfItsOwn) {
     // clang-format off
     const Renderer2D::Stats plain = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera);
         renderer.drawRect({-200.0F, -200.0F, 400.0F, 400.0F}, math::Color::white());
     });
     const Renderer2D::Stats glassy = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera);
         renderer.drawRect({-200.0F, -200.0F, 400.0F, 400.0F}, math::Color::white());
         renderer.beginScreen();
         renderer.drawGlass({.bounds = {100.0F, 100.0F, 400.0F, 120.0F}, .radii = {24.0F, 24.0F, 24.0F, 24.0F}}, {.blur = 16.0F, .rim = 0.5F, .refraction = 8.0F});
     });
     const Renderer2D::Stats sharp = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawGlass({.bounds = {100.0F, 100.0F, 400.0F, 120.0F}}, {.blur = 0.0F});
     });
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(plain.passes, 1U);
-    EXPECT_EQ(glassy.passes, 9U);
+    EXPECT_EQ(plain.passes, 0U);
+    EXPECT_EQ(glassy.passes, 7U);
 
     // A glass without a blur copies what lies behind it in one pass.
-    EXPECT_EQ(sharp.passes, 4U);
+    EXPECT_EQ(sharp.passes, 2U);
 }
 
 // A render target canvas holds what its glass reads, so the screen keeps drawing into the swapchain. A blur of 8 pixels spans 4 texels at half the size, where it blurs at once.
@@ -78,7 +79,7 @@ TEST_F(GlassTest, ReadsARenderTargetCanvasWhereItDraws) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginTarget(target, topLeft(), {.clear = math::Color::black()});
         renderer.drawCircle({128.0F, 128.0F}, 60.0F, math::Color::white());
         renderer.drawGlass({.bounds = {32.0F, 96.0F, 192.0F, 64.0F}}, {.blur = 8.0F});
@@ -86,7 +87,7 @@ TEST_F(GlassTest, ReadsARenderTargetCanvasWhereItDraws) {
     });
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(stats.passes, 7U);
+    EXPECT_EQ(stats.passes, 6U);
     EXPECT_EQ(stats.drawCalls, 7U);
 }
 
@@ -97,7 +98,7 @@ TEST_F(GlassTest, SharesOneEndOfThePassWhileNothingDrawnSinceReachesWhatTheyRead
     // clang-format off
     const auto passes = [&](const std::function<void(core::Engine&, Renderer2D&)>& between, const Shape& second) {
         const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            Renderer2D& renderer = engine.getRenderer2D();
+            Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginTarget(target, topLeft(), {.clear = math::Color::black()});
             renderer.drawCircle({256.0F, 256.0F}, 200.0F, math::Color::white());
             renderer.drawGlass({.bounds = {0.0F, 0.0F, 512.0F, 48.0F}}, {.blur = 8.0F});
@@ -121,7 +122,7 @@ TEST_F(GlassTest, SkipsAGlassOutsideItsClip) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginTarget(target, topLeft());
         renderer.pushClip({0.0F, 0.0F, 64.0F, 64.0F});
         renderer.drawGlass({.bounds = {128.0F, 128.0F, 64.0F, 64.0F}}, {});
@@ -129,7 +130,7 @@ TEST_F(GlassTest, SkipsAGlassOutsideItsClip) {
     });
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(stats.passes, 2U);
+    EXPECT_EQ(stats.passes, 1U);
 }
 
 TEST_F(GlassTest, RejectsWhatAGlassCannotDraw) {
@@ -137,7 +138,7 @@ TEST_F(GlassTest, RejectsWhatAGlassCannotDraw) {
     const graphics::Texture white = fixture.engine().getGraphics().getWhiteTexture();
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         record(errors, [&renderer, &white] { renderer.drawGlass({.bounds = {0.0F, 0.0F, 8.0F, 8.0F}, .texture = white}, {}); });
         record(errors, [&renderer] { renderer.drawGlass({.bounds = {0.0F, 0.0F, 8.0F, 8.0F}, .softness = -1.0F}, {}); });
@@ -159,7 +160,7 @@ TEST_F(GlassTest, DrawsTheSameGlassEveryFrameWithoutAllocating) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginTarget(target, topLeft(), {.clear = math::Color::black()});
         renderer.drawRect({0.0F, 0.0F, 128.0F, 256.0F}, math::Color::white());
         renderer.drawGlass({.bounds = {64.0F, 64.0F, 128.0F, 128.0F}, .rotation = 0.3F}, {.blur = 40.0F, .refraction = 6.0F});

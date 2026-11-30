@@ -15,6 +15,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -171,7 +172,7 @@ int MeshBinding::draw(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getRenderer2D().drawMesh(mesh, lua::TypeConverter::readDrawOrder(L, 4, {kDrawFields}), haylen::math::Transform2D::compose(position, rotation, scale), fadeEdges);
+    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawMesh(mesh, lua::TypeConverter::readDrawOrder(L, 4, {kDrawFields}), haylen::math::Transform2D::compose(position, rotation, scale), fadeEdges);
     return 0;
 }
 

@@ -23,6 +23,7 @@
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::bench {
 
@@ -109,7 +110,7 @@ class SpriteBenchmark final : public core::Application {
         }
 
         void render(core::Engine& engine) override {
-            graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+            graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(camera);
 
             if (kPhases[phaseIndex].baked) {
@@ -160,7 +161,7 @@ class SpriteBenchmark final : public core::Application {
                 sprites[index] = {.position = origins[index], .size = {3.0F, 3.0F}, .color = {0.4F + hue * 0.6F, 0.8F - hue * 0.5F, 1.0F - hue * 0.3F, 1.0F}};
             }
 
-            baked = current.baked ? engine.getRenderer2D().createStaticBatch(texture, sprites) : graphics2d::StaticSpriteBatch{};
+            baked = current.baked ? engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().createStaticBatch(texture, sprites) : graphics2d::StaticSpriteBatch{};
         }
 
         void loadTextures(core::Engine& engine, int count) {

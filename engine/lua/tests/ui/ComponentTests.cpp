@@ -20,6 +20,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
@@ -81,7 +82,7 @@ TEST_F(ComponentTest, DrawsEveryKind) {
     // clang-format on
     frames(3);
     EXPECT_EQ(getEngine().getError(), nullptr) << getEngine().getError()->what();
-    EXPECT_GT(getEngine().getRenderer2D().getStats().instances, 0U);
+    EXPECT_GT(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
 }
 
 TEST_F(ComponentTest, WrapsTextTheSameWayAtItsMeasuredWidth) {

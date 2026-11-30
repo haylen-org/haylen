@@ -1,0 +1,144 @@
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "gpu/NullDevice.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/FramePass.hpp"
+#include "haylen/graphics/FrameSource.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::graphics {
+
+// Composes frames from the entries of several sources: their order across sources and destinations, the passes of their own before the captures that take them, the screen image of entries that read the screen, and frames that fail.
+class FrameComposerTest : public ::testing::Test {
+  protected:
+    // A source that records what the composer asks of it, by its name and the entry, and draws nothing.
+    class RecordingSource final : public FrameSource {
+      public:
+        RecordingSource(std::string sourceName, std::vector<std::string>& sharedCalls) : label(std::move(sourceName)), calls(sharedCalls) {}
+
+        void beginFrame(FrameComposer&) override {
+            calls.push_back(label + " begin");
+        }
+        void closeEntry() override {}
+        void prepare(FrameComposer&) override {
+            calls.push_back(label + " prepare");
+        }
+        void upload(FrameComposer&) override {
+            calls.push_back(label + " upload");
+        }
+        [[nodiscard]] bool readsScreen() const override {
+            return reading;
+        }
+        void renderOffscreen(FrameComposer&, std::size_t entry) override {
+            calls.push_back(label + " offscreen " + std::to_string(entry));
+        }
+        void composite(FrameComposer&, std::size_t entry, const FramePass& pass) override {
+            if (failing) {
+                throw std::runtime_error("The source failed.");
+            }
+
+            calls.push_back(label + " composite " + std::to_string(entry) + (pass.kind == FramePass::Kind::Image ? " image" : " swapchain"));
+        }
+        void endFrame() noexcept override {
+            calls.push_back(label + " end");
+        }
+
+        bool reading = false;
+        bool failing = false;
+
+      private:
+        std::string label;
+        std::vector<std::string>& calls;
+    };
+
+    [[nodiscard]] gpu::NullDevice& getGpu() {
+        return fixture.host().getGpu();
+    }
+
+    test::EngineFixture fixture;
+    std::vector<std::string> log;
+    FrameComposer composer{fixture.engine().getGraphics(), fixture.engine().getJobs()};
+    RecordingSource first{"first", log};
+    RecordingSource second{"second", log};
+};
+
+TEST_F(FrameComposerTest, DrawsEveryDestinationByOrderAndRendersCapturesAfterTheirEntries) {
+    composer.addSource(first);
+    composer.addSource(second);
+    const RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
+    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    EXPECT_EQ(composer.addEntry(first, 0, 1), 0U);
+    EXPECT_EQ(composer.addEntry(second, 0, 0), 0U);
+    EXPECT_EQ(composer.addEntry(first, 1, 0), 0U);
+    composer.beginCapture(target);
+    EXPECT_TRUE(composer.isCapturing());
+    EXPECT_EQ(composer.addEntry(first, 2, 0), 1U);
+    EXPECT_EQ(composer.addEntry(second, 1, std::nullopt), 0U);
+    composer.endCapture();
+    EXPECT_EQ(composer.addEntry(second, 2, std::nullopt), 0U);
+    log.clear();
+    composer.endFrame(false);
+
+    // The capture renders once the entries before its end rendered their own passes, then the screen draws its entries by their order and then in the order they began.
+    const std::vector<std::string> expected{
+        "first prepare", "second prepare", "first upload", "second upload", "first offscreen 0", "second offscreen 0", "first offscreen 1", "first offscreen 2", "second offscreen 1", "first composite 2 image", "second offscreen 2", "second composite 0 swapchain", "first composite 1 swapchain", "first composite 0 swapchain", "first end", "second end",
+    };
+    EXPECT_EQ(log, expected);
+    ASSERT_EQ(getGpu().getLastFrame().passes.size(), 2U);
+    EXPECT_FALSE(getGpu().getLastFrame().passes[0].swapchain);
+    EXPECT_TRUE(getGpu().getLastFrame().passes[1].swapchain);
+    EXPECT_EQ(composer.getStats().passes, 2U);
+}
+
+TEST_F(FrameComposerTest, DrawsTheScreenIntoAnImageWhileAnEntryReadsWhatLiesUnderIt) {
+    composer.addSource(first);
+    first.reading = true;
+    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    static_cast<void>(composer.addEntry(first, 0, 0));
+    log.clear();
+    composer.endFrame(false);
+
+    EXPECT_EQ(log[3], "first composite 0 image");
+    ASSERT_EQ(getGpu().getLastFrame().passes.size(), 2U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[1].draws, 1);
+    EXPECT_EQ(composer.getStats().drawCalls, 1U);
+}
+
+TEST_F(FrameComposerTest, EndsAFailedFrameAndLetsEverySourceDropIt) {
+    composer.addSource(first);
+    composer.addSource(second);
+    second.failing = true;
+    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    static_cast<void>(composer.addEntry(second, 0, 0));
+    log.clear();
+
+    EXPECT_THROW(composer.endFrame(false), std::runtime_error);
+    EXPECT_FALSE(composer.isPassOpen());
+    EXPECT_EQ(log.back(), "second end");
+
+    // The next frame starts clean on a device that the failed frame left between passes.
+    second.failing = false;
+    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    composer.endFrame(false);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 1U);
+}
+
+TEST_F(FrameComposerTest, RefusesCapturesAndPresentationsWithoutTheirTargets) {
+    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    EXPECT_THROW(composer.beginCapture({}), std::invalid_argument);
+    EXPECT_THROW(composer.endCapture(), std::logic_error);
+    EXPECT_THROW(composer.present({}, 1, {16.0F, 16.0F}, math::Color::black()), std::invalid_argument);
+    composer.endFrame(false);
+}
+
+} // namespace haylen::graphics

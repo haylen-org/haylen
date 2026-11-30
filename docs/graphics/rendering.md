@@ -1,6 +1,6 @@
 # 🖌️ Rendering
 
-This guide covers what every renderer of Haylen draws through: the GPU device of each graphics API, the canvas of the screen that the parts of the engine without a dimension draw on, the pixel density of the window, textures with their filters, mipmaps and compressed formats, render targets, reading pixels back and the pools of GPU objects. The renderer of 2D, with its canvases, cameras, batching and effects, has the [2D graphics guide](../2d/graphics.md), and the [`haylen.graphics` reference](../lua-api/graphics.md) lists every function of textures and render targets.
+This guide covers what every renderer of Haylen draws through: the GPU device of each graphics API, the composition of each frame from the entries of every renderer with its captures, the canvas of the screen that the parts of the engine without a dimension draw on, the pixel density of the window, textures with their filters, mipmaps and compressed formats, render targets, reading pixels back and the pools of GPU objects. The renderer of 2D, with its canvases, cameras, batching and effects, has the [2D graphics guide](../2d/graphics.md), and the [`haylen.graphics` reference](../lua-api/graphics.md) lists every function of textures and render targets.
 
 ## The GPU device
 
@@ -40,6 +40,81 @@ class Banner final : public haylen::plugins::Plugin {
         const haylen::math::Rect bounds = canvas.getBounds();
         canvas.drawPanel({.bounds = {bounds.x + 16.0F, bounds.y + 16.0F, 240.0F, 48.0F}, .radius = 12.0F, .color = haylen::math::Color::fromHex(0x161925E6U)});
     }
+};
+```
+
+## Frame composition
+
+The engine composes every frame through `graphics::FrameComposer`, which `Engine::getFrameComposer()` returns. A renderer, such as the 2D renderer of `plugins::Graphics2DPlugin` or a renderer of a plugin, is a `graphics::FrameSource` that the composer holds. Each renderer records entries, such as the canvases of 2D, and adds each one to the composer as it begins. The composer then puts the entries of every renderer in one order, so a HUD of one renderer draws over the world of another by the order of its entries.
+
+A frame goes through these steps:
+
+1. `FrameComposer::beginFrame` takes the viewport and the clear color of the frame and begins the frame of every source.
+2. The scenes and the plugins draw. Each entry that begins reaches the screen, or the capture that is open, with the order it gives, and an entry without an order, such as a canvas of a render target, reaches only its own target.
+3. `FrameComposer::endFrame` asks every source to prepare: it makes the render targets of its passes and hands the composer the pixels of the textures that the frame writes. The composer uploads the textures of the frame once, and the sources write their buffers.
+4. Every entry renders the passes of its own in the order the entries began, and each capture renders as soon as the entries before its end did.
+5. The composer opens the pass of the screen, and each entry of the screen draws into it by its order and then in the order it began. When an entry reads what lies under it, such as glass, the screen draws into an image of its own first, which the pass of the window then copies.
+6. The composer draws the outputs on other displays, commits the frame and reads the screen back for the reads that the app asked for.
+
+A capture sends the entries that begin while it is open into a render target instead of the screen. The functions `graphics.beginCapture(target, {clear = color})` and `graphics.endCapture()`, `FrameComposer::beginCapture(target, clear)` and `endCapture()` in C++, take the entries of every renderer. The visible area covers the whole target, so a target with the pixel size of the viewport holds the frame as the screen would show it. A capture can begin inside another one, which takes the entries back once it ends, and a capture left open ends with the frame. The engine renders the scenes of a transition inside captures of their own images this way.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local viewport = require('haylen.viewport')
+
+local pixels = viewport.pixelRect()
+local frame = graphics.newRenderTarget(math.floor(pixels.width), math.floor(pixels.height))
+
+scene.push({
+    render = function(self)
+        graphics.beginCapture(frame)
+        graphics2d.beginScreen()
+        graphics2d.drawText(nil, 'Captured', 60, 60, {size = 64})
+        graphics.endCapture()
+
+        graphics2d.beginScreen()
+        graphics2d.draw(frame.texture, 960, 540, {width = 960, height = 540, rotation = 0.1, blend = 'premultiplied'})
+    end,
+})
+```
+
+A renderer of a plugin joins the frame as the built-in renderers do. It implements `graphics::FrameSource`, adds itself with `FrameComposer::addSource` when its plugin starts and removes itself when the plugin stops. It opens its passes with `FrameComposer::beginPass` and `endPass`, so a frame that fails inside a pass still ends cleanly. The composer counts the passes and draw calls it makes itself in `FrameComposer::getStats`, and the statistics of the debug tools add them to those of the renderers.
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/FramePass.hpp"
+#include "haylen/graphics/FrameSource.hpp"
+#include "haylen/plugins/Plugin.hpp"
+
+// Records one entry each frame, which draws over the canvases of order 0 and below.
+class Overlay final : public haylen::graphics::FrameSource, public haylen::plugins::Plugin {
+  public:
+    [[nodiscard]] std::string_view getName() const noexcept override {
+        return "overlay";
+    }
+    void start(haylen::core::Engine& engine) override {
+        engine.getFrameComposer().addSource(*this);
+    }
+    void stop(haylen::core::Engine& engine) override {
+        engine.getFrameComposer().removeSource(*this);
+    }
+    void beginFrame(haylen::graphics::FrameComposer& composer) override {
+        static_cast<void>(composer.addEntry(*this, 0, 1));
+    }
+    void closeEntry() override {}
+    void prepare(haylen::graphics::FrameComposer& composer) override {}
+    void upload(haylen::graphics::FrameComposer& composer) override {}
+    [[nodiscard]] bool readsScreen() const override {
+        return false;
+    }
+    void renderOffscreen(haylen::graphics::FrameComposer& composer, std::size_t entry) override {}
+    void composite(haylen::graphics::FrameComposer& composer, std::size_t entry, const haylen::graphics::FramePass& pass) override {
+        // Applies its pipeline, bindings and uniforms and draws into the open pass.
+    }
+    void endFrame() noexcept override {}
 };
 ```
 

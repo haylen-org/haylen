@@ -529,11 +529,11 @@ TEST(UiLuaThemeTest, DrawsGlassSurfacesPlainWhileTheSystemReducesTransparency) {
     // clang-format on
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.lua("return graphics2d.stats().passes"), "28");
+    EXPECT_EQ(fixture.lua("return graphics2d.stats().passes"), "26");
 
     fixture.host().setAccessibilitySettings({.reducedTransparency = true});
     fixture.frames(2);
-    EXPECT_EQ(fixture.lua("return ui.themeColor('glass'):toHex() .. ' ' .. graphics2d.stats().passes"), "#FF1B1E2B 1");
+    EXPECT_EQ(fixture.lua("return ui.themeColor('glass'):toHex() .. ' ' .. graphics2d.stats().passes"), "#FF1B1E2B 0");
     EXPECT_NE(fixture.lua("ui.mount(ui.panel{glass = 'yes'})").find("glass"), std::string::npos);
 }
 

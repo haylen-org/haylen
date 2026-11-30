@@ -3,6 +3,7 @@
 #include <string>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::physics2d {
@@ -93,7 +94,7 @@ TEST(WorldRaycastLuaTest, CastsRaysAndShapesFromLua) {
     // clang-format on
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getRenderer2D().getStats();
+    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
     EXPECT_GT(stats.instances, stats.sprites);
 
     EXPECT_EQ(fixture.lua("camera.position = {200, 0} local picked = world:pick(camera, cx, cy) return #picked .. ' ' .. picked[1].body.data.name"), "1 post2");

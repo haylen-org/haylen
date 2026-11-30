@@ -1,0 +1,478 @@
+#include "haylen/graphics/FrameComposer.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <format>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+
+#include "core/EmbeddedFiles.hpp"
+#include "haylen/gpu/SurfaceTurn.hpp"
+#include "haylen/graphics/FrameSource.hpp"
+#include "haylen/graphics/ScreenCanvas.hpp"
+#include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/TextureResource.hpp"
+
+namespace haylen::graphics {
+
+// What the composer keeps between frames and what one frame recorded.
+struct FrameComposer::State {
+    // An entry of a source in the order of the frame, with the destination it reaches.
+    struct Entry {
+        FrameSource* source = nullptr;
+        std::size_t index = 0;
+        std::optional<int> order;
+        std::size_t destination = 0;
+    };
+
+    // A capture renders once every entry before its end rendered its own passes.
+    struct Capture {
+        RenderTarget target;
+        math::Color clear = math::Color::transparent();
+        std::size_t entryEnd = 0;
+    };
+
+    struct Presentation {
+        RenderTarget target;
+        int surface = 0;
+        math::Vec2 size;
+        math::Color clear;
+    };
+
+    // The uniform blocks of the copy of the filter program, laid out under the std140 rules: the turn of the pass in clip space for the vertex stage, and the settings and offsets of the fragment stage.
+    struct TurnParams {
+        std::array<float, 4> turn{};
+    };
+
+    struct CopyParams {
+        std::array<float, 4> settings{};
+        std::array<float, 4> offset{};
+    };
+
+    // The slots of the uniform blocks and of the source image of the filter program.
+    static constexpr int kCopyBlock = 0;
+    static constexpr int kTurnBlock = 1;
+    static constexpr int kSourceImage = 0;
+
+    // The filter program copies an image when the first of its settings is 2, and flips its rows when the third is 1.
+    static constexpr float kCopyMode = 2.0F;
+
+    static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+
+    State(Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers) {}
+
+    Device& device;
+    core::JobSystem& jobs;
+    std::vector<FrameSource*> sources;
+    ScreenCanvas* screenCanvas = nullptr;
+    Viewport viewport;
+    math::Color clearColor = math::Color::black();
+
+    std::vector<Entry> entries;
+    std::vector<const Entry*> ordered;
+    std::vector<Capture> captures;
+    std::vector<std::size_t> openCaptures;
+    std::vector<std::size_t> closedCaptures;
+    std::vector<Presentation> presentations;
+    std::vector<gpu::Device::ImageWrite> imageWrites;
+
+    // The image the screen draws into while an entry reads what lies under it, and the image of the visible area that the frame reads back, with the reads it answers and the ones that wait for the next frame.
+    RenderTarget screenImage;
+    RenderTarget readImage;
+    std::vector<Device::ReadCallback> waitingReads;
+    std::vector<Device::ReadCallback> frameReads;
+
+    std::optional<Shader> filter;
+    bool passOpen = false;
+    bool submitting = false;
+    Stats stats;
+};
+
+FrameComposer::FrameComposer(Device& device, core::JobSystem& jobs) : state(std::make_unique<State>(device, jobs)) {}
+
+FrameComposer::~FrameComposer() = default;
+
+void FrameComposer::addSource(FrameSource& source) {
+    state->sources.push_back(&source);
+}
+
+void FrameComposer::removeSource(FrameSource& source) noexcept {
+    std::erase(state->sources, &source);
+}
+
+void FrameComposer::setScreenCanvas(ScreenCanvas* value) noexcept {
+    state->screenCanvas = value;
+}
+
+ScreenCanvas& FrameComposer::getScreenCanvas() const {
+    if (state->screenCanvas == nullptr) {
+        throw std::logic_error("No renderer draws the canvas of the screen.");
+    }
+
+    return *state->screenCanvas;
+}
+
+// A frame that reads the screen back sends every entry into an image of the visible area, which then covers the screen.
+void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor) {
+    state->viewport = viewport;
+    state->clearColor = clearColor;
+    state->stats = {};
+    for (FrameSource* source : state->sources) {
+        source->beginFrame(*this);
+    }
+
+    if (state->waitingReads.empty()) {
+        return;
+    }
+
+    std::swap(state->frameReads, state->waitingReads);
+    const math::Vec2 size = viewport.getPixelRect().getSize();
+    const int width = std::max(1, static_cast<int>(std::lround(size.x)));
+    const int height = std::max(1, static_cast<int>(std::lround(size.y)));
+    if (!state->readImage.isValid() || state->readImage.getWidth() != width || state->readImage.getHeight() != height) {
+        state->readImage = state->device.createRenderTarget(width, height);
+    }
+
+    beginCapture(state->readImage, clearColor);
+}
+
+const Viewport& FrameComposer::getViewport() const noexcept {
+    return state->viewport;
+}
+
+math::Color FrameComposer::getClearColor() const noexcept {
+    return state->clearColor;
+}
+
+Device& FrameComposer::getDevice() const noexcept {
+    return state->device;
+}
+
+std::size_t FrameComposer::addEntry(FrameSource& source, std::size_t entry, std::optional<int> order) {
+    const std::size_t destination = order && !state->openCaptures.empty() ? state->openCaptures.back() + 1 : 0;
+    state->entries.push_back({.source = &source, .index = entry, .order = order, .destination = destination});
+    return destination;
+}
+
+// A capture draws into the first color of its target, where the draws of its entries blend.
+void FrameComposer::beginCapture(const RenderTarget& target, math::Color clear) {
+    if (!target.isValid()) {
+        throw std::invalid_argument("A capture needs a valid render target.");
+    }
+
+    const gpu::Device::PixelFormat format = target.getTexture().getFormat();
+    if (!state->device.getGpu().getCapabilities().getFormat(format).blend) {
+        const auto named = std::ranges::find(gpu::Device::kPixelFormatNames, format, &std::pair<std::string_view, gpu::Device::PixelFormat>::second);
+        throw std::invalid_argument(std::format("A capture draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", named->first, state->device.getApiName()));
+    }
+
+    for (FrameSource* source : state->sources) {
+        source->closeEntry();
+    }
+
+    state->openCaptures.push_back(state->captures.size());
+    state->captures.push_back({.target = target, .clear = clear});
+}
+
+void FrameComposer::endCapture() {
+    if (state->openCaptures.empty()) {
+        throw std::logic_error("The \"endCapture\" call has no matching \"beginCapture\".");
+    }
+
+    for (FrameSource* source : state->sources) {
+        source->closeEntry();
+    }
+
+    state->captures[state->openCaptures.back()].entryEnd = state->entries.size();
+    state->closedCaptures.push_back(state->openCaptures.back());
+    state->openCaptures.pop_back();
+}
+
+bool FrameComposer::isCapturing() const noexcept {
+    return !state->openCaptures.empty();
+}
+
+const RenderTarget& FrameComposer::getCaptureTarget(std::size_t destination) const {
+    return state->captures.at(destination - 1).target;
+}
+
+void FrameComposer::present(const RenderTarget& target, int surface, math::Vec2 size, math::Color clear) {
+    if (!target.isValid() || surface == 0) {
+        throw std::invalid_argument("A presentation needs a valid render target and a surface beyond the window.");
+    }
+
+    state->presentations.push_back({.target = target, .surface = surface, .size = size, .clear = clear});
+}
+
+void FrameComposer::readScreen(Device::ReadCallback done) {
+    state->waitingReads.push_back(std::move(done));
+}
+
+bool FrameComposer::isReadingScreen() const noexcept {
+    return !state->waitingReads.empty() || !state->frameReads.empty();
+}
+
+void FrameComposer::cancelScreenReads() noexcept {
+    state->waitingReads.clear();
+    state->frameReads.clear();
+}
+
+void FrameComposer::addImageWrite(const gpu::Device::ImageWrite& write) {
+    state->imageWrites.push_back(write);
+}
+
+void FrameComposer::beginPass(const gpu::Device::PassDesc& desc) {
+    state->device.getGpu().beginPass(desc);
+    state->passOpen = true;
+}
+
+void FrameComposer::endPass() {
+    state->device.getGpu().endPass();
+    state->passOpen = false;
+}
+
+bool FrameComposer::isPassOpen() const noexcept {
+    return state->passOpen;
+}
+
+void FrameComposer::endFrame(bool transparent) {
+    State& current = *state;
+    try {
+        for (FrameSource* source : current.sources) {
+            source->closeEntry();
+        }
+
+        while (!current.openCaptures.empty()) {
+            endCapture();
+        }
+
+        for (FrameSource* source : current.sources) {
+            source->prepare(*this);
+        }
+
+        current.stats.uploadedBytes += current.device.uploadTextures(current.imageWrites);
+        for (FrameSource* source : current.sources) {
+            source->upload(*this);
+        }
+
+        current.submitting = true;
+        renderOffscreen();
+        renderScreen(transparent);
+        renderPresentations();
+        current.submitting = false;
+        current.device.getGpu().commit();
+    } catch (...) {
+        // A draw can still fail inside a pass, such as a material whose program the GPU device rejects, so the pass and the frame end before the error goes on and the next frame starts clean.
+        if (current.passOpen) {
+            endPass();
+        }
+
+        if (current.submitting) {
+            current.submitting = false;
+            current.device.getGpu().commit();
+        }
+
+        finishFrame();
+        throw;
+    }
+
+    finishFrame();
+}
+
+void FrameComposer::processReads() {
+    State& current = *state;
+    current.device.processCapture();
+    for (Device::ReadCallback& done : current.frameReads) {
+        current.device.readTarget(current.readImage, std::move(done));
+    }
+
+    current.frameReads.clear();
+    current.device.processReads(current.jobs);
+}
+
+const FrameComposer::Stats& FrameComposer::getStats() const noexcept {
+    return state->stats;
+}
+
+// Every entry renders its own passes in the order the entries began, and a capture renders as soon as the entries before its end did.
+void FrameComposer::renderOffscreen() {
+    State& current = *state;
+    std::size_t nextCapture = 0;
+    for (std::size_t index = 0; index < current.entries.size(); ++index) {
+        while (nextCapture < current.closedCaptures.size() && current.captures[current.closedCaptures[nextCapture]].entryEnd <= index) {
+            renderCapture(current.closedCaptures[nextCapture++]);
+        }
+
+        const State::Entry& entry = current.entries[index];
+        entry.source->renderOffscreen(*this, entry.index);
+    }
+
+    while (nextCapture < current.closedCaptures.size()) {
+        renderCapture(current.closedCaptures[nextCapture++]);
+    }
+}
+
+void FrameComposer::renderCapture(std::size_t index) {
+    const State::Capture& capture = state->captures[index];
+    beginImagePass(capture.target, capture.clear.getPremultiplied());
+    compositeEntries(index + 1, makeImagePass(capture.target, false));
+    endPass();
+}
+
+// The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, and a transparent window holds premultiplied colors. A screen whose entries read what lies under them draws into its image first, and the swapchain pass copies that image, then the image of a frame read back covers the visible area.
+void FrameComposer::renderScreen(bool transparent) {
+    State& current = *state;
+    const math::Color clear = transparent ? current.clearColor.getPremultiplied() : current.clearColor.withAlpha(1.0F);
+    const bool imaged = std::ranges::any_of(current.sources, [](const FrameSource* source) { return source->readsScreen(); });
+    if (imaged) {
+        const math::Vec2 size = current.viewport.getFramebufferSize();
+        const int width = std::max(1, static_cast<int>(std::lround(size.x)));
+        const int height = std::max(1, static_cast<int>(std::lround(size.y)));
+        if (!current.screenImage.isValid() || current.screenImage.getWidth() != width || current.screenImage.getHeight() != height) {
+            current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest});
+        }
+
+        beginImagePass(current.screenImage, clear);
+        compositeEntries(0, makeImagePass(current.screenImage, transparent));
+        endPass();
+    } else {
+        current.screenImage = {};
+    }
+
+    beginPass({.load = gpu::Device::Load::Clear, .clear = clear, .label = "haylen-swapchain-pass"});
+    ++current.stats.passes;
+    const FramePass swapchain{.kind = FramePass::Kind::Swapchain, .transparent = transparent, .bounds = {0.0F, 0.0F, current.viewport.getFramebufferSize().x, current.viewport.getFramebufferSize().y}};
+    if (imaged) {
+        const math::Vec2 size = current.screenImage.getSize();
+        copy(current.screenImage, {0.0F, 0.0F, size.x, size.y}, swapchain, false, Texture::Filter::Nearest);
+    } else {
+        compositeEntries(0, swapchain);
+    }
+
+    if (!current.frameReads.empty()) {
+        copy(current.readImage, current.viewport.getPixelRect(), swapchain, true, Texture::Filter::Nearest);
+    }
+
+    endPass();
+}
+
+// Each presented image covers the largest area of its aspect that fits in the middle of its surface, sampled from its pixels as they are when it fits them one to one.
+void FrameComposer::renderPresentations() {
+    for (const State::Presentation& presentation : state->presentations) {
+        beginPass({.load = gpu::Device::Load::Clear, .clear = presentation.clear.withAlpha(1.0F), .label = "haylen-presentation-pass", .surface = presentation.surface});
+        ++state->stats.passes;
+
+        const math::Vec2 image = presentation.target.getSize();
+        const float fit = std::min(presentation.size.x / image.x, presentation.size.y / image.y);
+        const math::Vec2 shown{std::round(image.x * fit), std::round(image.y * fit)};
+        const math::Rect area{std::round((presentation.size.x - shown.x) * 0.5F), std::round((presentation.size.y - shown.y) * 0.5F), shown.x, shown.y};
+        const FramePass pass{.kind = FramePass::Kind::Swapchain, .bounds = {0.0F, 0.0F, presentation.size.x, presentation.size.y}};
+        copy(presentation.target, area, pass, false, shown == image ? Texture::Filter::Nearest : Texture::Filter::Linear);
+        endPass();
+    }
+}
+
+// Draws the entries of a destination by their order and then in the order they began. A stable sort would take a buffer of its own in some standard libraries.
+void FrameComposer::compositeEntries(std::size_t destination, const FramePass& pass) {
+    State& current = *state;
+    std::vector<const State::Entry*>& ordered = current.ordered;
+    ordered.clear();
+    for (const State::Entry& entry : current.entries) {
+        if (entry.order && entry.destination == destination) {
+            ordered.push_back(&entry);
+        }
+    }
+
+    // clang-format off
+    std::ranges::sort(ordered, [](const State::Entry* lhs, const State::Entry* rhs) {
+        return *lhs->order != *rhs->order ? *lhs->order < *rhs->order : lhs < rhs;
+    });
+    // clang-format on
+
+    for (const State::Entry* entry : ordered) {
+        entry->source->composite(*this, entry->index, pass);
+    }
+}
+
+FramePass FrameComposer::makeImagePass(const RenderTarget& image, bool transparent) const {
+    const math::Vec2 size = image.getSize();
+    return {.kind = FramePass::Kind::Image, .transparent = transparent, .color = image.getTexture().getFormat(), .samples = image.getOptions().samples, .image = &image, .bounds = {0.0F, 0.0F, size.x, size.y}};
+}
+
+// A pass draws into the first color of the image, into its samples when it has several, which resolve into its texture as the pass ends and stay for a later pass unless the image is memoryless. The clear color is premultiplied by its alpha, like everything drawn into the image.
+void FrameComposer::beginImagePass(const RenderTarget& image, math::Color clear) {
+    const RenderTarget::Options& options = image.getOptions();
+    gpu::Device::ColorAttachment attachment{.image = image.getColorAttachment(0), .load = gpu::Device::Load::Clear, .clear = clear};
+    if (options.samples > 1) {
+        attachment.store = options.memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
+        attachment.resolve = image.getTexture().getResource()->getImage();
+    }
+
+    beginPass({.colors = std::span(&attachment, 1), .label = "haylen-composer-pass"});
+    ++state->stats.passes;
+}
+
+// Copies the whole image into an area of the open pass with the copy of the filter program, replacing what lies there or over it with colors premultiplied by their alpha.
+void FrameComposer::copy(const RenderTarget& image, const math::Rect& area, const FramePass& pass, bool over, Texture::Filter filter) {
+    State& current = *state;
+    gpu::Device& gpu = current.device.getGpu();
+    gpu.applyViewport(area);
+    gpu.applyScissor(pass.bounds);
+    gpu.applyPipeline(getCopyPipeline(pass, over));
+
+    gpu::Device::Bindings bindings;
+    bindings.textures[State::kSourceImage] = image.getTexture().getResource()->getImage();
+    bindings.samplers[0] = current.device.getSampler({.filter = filter});
+    gpu.applyBindings(bindings);
+
+    const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(State::kIdentity, gpu.getPassTurns());
+    const State::TurnParams turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
+    const State::CopyParams params{.settings = {State::kCopyMode, 0.0F, gpu.getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F}};
+    gpu.applyUniforms(State::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.applyUniforms(State::kCopyBlock, std::as_bytes(std::span(&params, 1)));
+    gpu.draw(0, 3, 1);
+    ++current.stats.drawCalls;
+}
+
+// The pipelines of the copy live with the filter program, one for each kind of swapchain and each blend, and the program is made the first time a frame needs it.
+gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool over) {
+    State& current = *state;
+    if (!current.filter) {
+        current.filter = Shader::parse(core::EmbeddedFiles::getFilterShader());
+        current.filter->prepare(current.device, current.jobs);
+    }
+
+    const std::uint64_t key = (pass.transparent ? 2U : 0U) | (over ? 1U : 0U);
+    if (const gpu::Device::Pipeline found = current.filter->findPipeline(key); found.isValid()) {
+        return found;
+    }
+
+    using Factor = gpu::Device::BlendFactor;
+    gpu::Device::ColorTarget color{.writeMask = pass.transparent ? gpu::Device::ColorMask::All : gpu::Device::ColorMask::Rgb};
+    if (over) {
+        color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
+    }
+
+    const Shader::Program& program = current.filter->getProgram(current.device, "filter");
+    GpuObject<gpu::Device::Pipeline> made = current.device.own(current.device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .swapchain = true, .label = "haylen-composer-copy"}));
+    return current.filter->keepPipeline(key, std::move(made));
+}
+
+// Every source drops the frame, and the composer keeps only what lives between frames.
+void FrameComposer::finishFrame() noexcept {
+    State& current = *state;
+    for (FrameSource* source : current.sources) {
+        source->endFrame();
+    }
+
+    current.entries.clear();
+    current.captures.clear();
+    current.openCaptures.clear();
+    current.closedCaptures.clear();
+    current.presentations.clear();
+    current.imageWrites.clear();
+}
+
+} // namespace haylen::graphics

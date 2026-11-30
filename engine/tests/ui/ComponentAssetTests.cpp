@@ -21,6 +21,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -68,7 +69,7 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
     // Draws a frame and returns where each texture drawn through the 2D renderer landed, since every draw of a texture starts with a quad named after it and the quads after it belong to the same draw until a text starts another one.
     std::map<std::string, math::Rect, std::less<>> drawFrame() {
         std::map<std::string, math::Rect, std::less<>> drawn;
-        graphics2d::Renderer2D& renderer = getEngine().getRenderer2D();
+        graphics2d::Renderer2D& renderer = getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         // clang-format off
         const std::uint64_t overlay = renderer.addCanvasOverlay([&drawn](graphics2d::Renderer2D& drawing) {
             std::string current;

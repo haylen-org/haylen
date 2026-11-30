@@ -19,6 +19,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::spatial2d {
 
@@ -212,7 +213,7 @@ int OverlapWorldBinding::clear(lua_State* L) {
 }
 
 int OverlapWorldBinding::debugDraw(lua_State* L) {
-    check(L).world.debugDraw(lua::Runtime::getEngine(L).getRenderer2D(), lua::TypeConverter::readDrawOrder(L, 2));
+    check(L).world.debugDraw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter::readDrawOrder(L, 2));
     return 0;
 }
 

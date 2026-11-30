@@ -14,6 +14,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -118,7 +119,7 @@ int CameraBinding::screenToWorld(lua_State* L) {
 }
 
 int CameraBinding::drawDebug(lua_State* L) {
-    lua::Userdata::check<haylen::graphics2d::Camera>(L, 1).drawDebug(lua::Runtime::getEngine(L).getRenderer2D(), getScreen(L), lua::TypeConverter::readDrawOrder(L, 2));
+    lua::Userdata::check<haylen::graphics2d::Camera>(L, 1).drawDebug(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), getScreen(L), lua::TypeConverter::readDrawOrder(L, 2));
     return 0;
 }
 

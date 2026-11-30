@@ -58,7 +58,6 @@ class Graphics2DBinding final {
     static constexpr std::array<std::string_view, 1> kMeshFields{"fadeEdges"};
     static constexpr std::array<std::string_view, 4> kDrawFields{"scaleX", "scaleY", "partColors", "effect"};
     static constexpr std::array<std::string_view, 4> kNineSliceFields{"source", "borders", "pieces", "fill"};
-    static constexpr std::array<std::string_view, 1> kCaptureFields{"clear"};
     static constexpr std::array<std::string_view, 1> kNineSliceDrawFields{"borderScale"};
     static constexpr std::array<std::string_view, 4> kPointFields{"radius", "color", "colors", "count"};
     static constexpr std::array<std::string_view, 10> kShapeFields{"kind", "radius", "rotation", "startAngle", "sweep", "color", "texture", "borderWidth", "borderColor", "softness"};
@@ -98,8 +97,6 @@ class Graphics2DBinding final {
     static int beginWorld(lua_State* L);
     static int beginScreen(lua_State* L);
     static int beginTarget(lua_State* L);
-    static int beginCapture(lua_State* L);
-    static int endCapture(lua_State* L);
 
     static int draw(lua_State* L);
     static int drawVector(lua_State* L);
@@ -137,7 +134,6 @@ class Graphics2DBinding final {
     static int canvasBounds(lua_State* L);
     static int canvasUnitSize(lua_State* L);
     static int canvasLit(lua_State* L);
-    static int capturing(lua_State* L);
     static int lightTexture(lua_State* L);
     static int hdrLighting(lua_State* L);
     static int defaultFont(lua_State* L);

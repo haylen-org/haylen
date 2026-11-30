@@ -37,6 +37,8 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -489,7 +491,7 @@ class PhysicsBenchmark final {
         physics2d::World world;
         addPit(world, 2400.0F, 3000.0F);
         (void)addBoxes(world, 2000, 2300.0F, 24.0F);
-        graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+        graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         constexpr int kRuns = 60;
         double total = 0.0;
@@ -497,12 +499,12 @@ class PhysicsBenchmark final {
 
         for (int run = 0; run < kRuns; ++run) {
             const auto began = std::chrono::steady_clock::now();
-            renderer.beginFrame(engine.getViewport(), math::Color::black());
+            engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
             world.debugDraw(renderer);
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            renderer.endFrame(host.isFrameTransparent());
+            engine.getFrameComposer().endFrame(host.isFrameTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 

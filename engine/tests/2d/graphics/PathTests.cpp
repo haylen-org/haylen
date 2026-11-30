@@ -20,6 +20,7 @@
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Transform2D.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -282,7 +283,7 @@ TEST_F(PathCoverageTest, StrokesEveryOutlineAndKeepsItsTriangles) {
 // A tinted mesh takes the color with the coverage of each vertex as its alpha, lands where the transform places it and flips its rows for a texture that starts at the bottom.
 TEST(PathDrawTest, TintsPlacesAndFlipsTheTrianglesOfAPath) {
     test::EngineFixture fixture;
-    RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs()};
+    RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer()};
     state.pixelRect = {0.0F, 0.0F, 100.0F, 100.0F};
     state.visibleRect = {0.0F, 0.0F, 100.0F, 100.0F};
     state.openCanvas({.kind = Canvas::Kind::Screen, .viewSize = {100.0F, 100.0F}});
@@ -315,7 +316,7 @@ TEST(PathDrawTest, DrawsPathsEveryFrameWithoutAllocating) {
     const std::array<float, 2> dashes{6.0F, 3.0F};
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&kept, &rebuilt, &dashes](haylen::core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.fillPath(kept, {.color = haylen::math::Color{0.2F, 0.6F, 1.0F, 1.0F}, .rule = Path::FillRule::EvenOdd});
         renderer.strokePath(kept, {.width = 3.0F, .join = Stroke::Join::Round, .dashes = dashes}, {}, haylen::math::Transform2D::compose({200.0F, 100.0F}, 0.3F, {1.5F, 1.5F}));
@@ -330,7 +331,7 @@ TEST(PathDrawTest, DrawsPathsEveryFrameWithoutAllocating) {
     // clang-format on
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().drawCalls, 1U);
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().drawCalls, 1U);
     const test::AllocationTracker tracker;
     fixture.frames(3);
     EXPECT_EQ(tracker.getTotal(), 0U);

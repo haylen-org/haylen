@@ -12,6 +12,7 @@
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::debug {
@@ -38,12 +39,12 @@ TEST(DebugPluginTest, CyclesTheStatisticsAndKeepsRecentLines) {
     press(haylen::input::Key::F3);
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Compact);
     fixture.frames(3);
-    EXPECT_GT(fixture.engine().getRenderer2D().getStats().instances, 0U);
+    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
     press(haylen::input::Key::F3);
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getRenderer2D().getStats().vertices, 0U);
+    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
 
     plugin.setToggleKey(haylen::input::Key::F4);
     press(haylen::input::Key::F3);

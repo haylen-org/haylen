@@ -25,8 +25,10 @@
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordingEffect.hpp"
@@ -342,7 +344,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     EXPECT_EQ(log, (std::vector<std::string>{"menu:exitTransitionStarted", "sceneExitTransitionStarted menu", "transitionOutStarted menu>game"}));
     EXPECT_EQ(menu->getState(), Scene::State::Exiting);
     EXPECT_EQ(menu->updates, updates + 1);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().passes, 3U);
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 3U);
 
     // At full cover the menu leaves before the game loads, and the hold draws the covered frame alone.
     log.clear();
@@ -353,7 +355,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     EXPECT_EQ(game->getState(), Scene::State::Loading);
     EXPECT_TRUE(scenes.empty());
     EXPECT_EQ(menu->renders, renders);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().passes, 1U);
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 1U);
     fixture.frames(3, 0.25);
     EXPECT_EQ(effect->progresses.back(), 0.5F);
     EXPECT_EQ(std::any_cast<std::string>(game->loadParams), "level 3");
@@ -431,14 +433,14 @@ TEST_F(SceneManagerTest, LoadsFirstForEffectsThatShowBothScenes) {
     EXPECT_EQ(menu->updates, updates + 3);
     EXPECT_TRUE(effect->progresses.empty());
     EXPECT_TRUE(scenes.isInputBlocked());
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().passes, 1U);
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 1U);
 
     // Then both scenes play the effect alive, each in its image, and the menu exits at the exit point.
     game->completeLoad();
     fixture.frames(1, 0.25);
     EXPECT_EQ(log, (std::vector<std::string>{"game:load", "menu:exitTransitionStarted", "game:enter"}));
     EXPECT_EQ(menu->getState(), Scene::State::Exiting);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().passes, 3U);
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 3U);
     ASSERT_TRUE(effect->last.outgoing.isValid());
     EXPECT_NE(effect->last.outgoing, effect->last.incoming);
     const int renders = menu->renders;
@@ -446,7 +448,7 @@ TEST_F(SceneManagerTest, LoadsFirstForEffectsThatShowBothScenes) {
     EXPECT_EQ(menu->renders, renders + 3);
     fixture.frames(1, 0.25);
     EXPECT_EQ(log, (std::vector<std::string>{"game:load", "menu:exitTransitionStarted", "game:enter", "menu:exit", "menu:unload", "game:enterTransitionFinished"}));
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().passes, 1U);
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 1U);
 }
 
 // An effect that shows both scenes hides the current scenes while it shows the next ones, so its two halves start together, and the out half ends at its exit point.
@@ -522,7 +524,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
     EXPECT_EQ(view->uiRenders, 3);
     EXPECT_EQ(view->updates, 3);
     EXPECT_EQ(view->last.value, 0.0F);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().passes, 1U);
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 1U);
 
     // A load that finished early still shows the view for its minimum time.
     game->completeLoad();
@@ -535,7 +537,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
     EXPECT_EQ(scenes.getLoadingViewOpacity(), 1.0F);
     fixture.frames(1, 0.125);
     EXPECT_EQ(scenes.getLoadingViewOpacity(), 0.5F);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().passes, 2U);
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 2U);
     fixture.frames(1, 0.125);
     EXPECT_FALSE(scenes.isLoadingViewShown());
     EXPECT_EQ(scenes.getLoadingViewOpacity(), 0.0F);
@@ -1309,7 +1311,7 @@ TEST_F(SceneManagerTest, PopsWithLeavingScenesAndClearsThem) {
     EXPECT_EQ(log, (std::vector<std::string>{"overlay:exitTransitionStarted", "base:resume", "base:exit", "base:unload", "overlay:exit", "overlay:unload"}));
     fixture.frames(1);
     EXPECT_EQ(overlay->renders, rendered + 1);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().passes, 1U);
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 1U);
 }
 
 // Every step of a change runs hooks and listeners that may clear the stack, which drops the change, so no step goes on with a change that is gone.

@@ -13,6 +13,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "math/Spline2DBinding.hpp"
 
 namespace haylen::lua::graphics2d {
@@ -82,7 +83,7 @@ int StrokeBinding::drawStroke(lua_State* L) {
     stroke.widths = widths;
     stroke.colors = colors;
     stroke.dashes = dashes;
-    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getRenderer2D();
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
     if (spline != nullptr) {
         if (count) {
             return luaL_error(L, "A stroke along a spline draws the whole curve, without \"count\".");

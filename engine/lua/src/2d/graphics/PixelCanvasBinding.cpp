@@ -11,6 +11,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -28,7 +29,7 @@ int PixelCanvasBinding::create(lua_State* L) {
 
 // Begins with `begin(camera, canvasOptions)`, which takes the options of `graphics2d.beginTarget`.
 int PixelCanvasBinding::begin(lua_State* L) {
-    lua::Userdata::check<haylen::graphics2d::PixelCanvas>(L, 1).begin(lua::Runtime::getEngine(L).getRenderer2D(), lua::Userdata::check<haylen::graphics2d::Camera>(L, 2), Graphics2DBinding::readCanvasOptions(L, 3));
+    lua::Userdata::check<haylen::graphics2d::PixelCanvas>(L, 1).begin(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::Userdata::check<haylen::graphics2d::Camera>(L, 2), Graphics2DBinding::readCanvasOptions(L, 3));
     return 0;
 }
 
@@ -36,7 +37,7 @@ int PixelCanvasBinding::begin(lua_State* L) {
 int PixelCanvasBinding::draw(lua_State* L) {
     const haylen::graphics2d::PixelCanvas& canvas = lua::Userdata::check<haylen::graphics2d::PixelCanvas>(L, 1);
     const haylen::math::Rect area{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)};
-    canvas.draw(lua::Runtime::getEngine(L).getRenderer2D(), area, lua::TypeConverter::readDrawOrder(L, 6));
+    canvas.draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), area, lua::TypeConverter::readDrawOrder(L, 6));
     return 0;
 }
 

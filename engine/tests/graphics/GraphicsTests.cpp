@@ -21,11 +21,13 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -531,7 +533,7 @@ TEST(DeviceTest, UploadsEachChangedDynamicTextureOncePerFrame) {
     fixture.frames(1);
     EXPECT_EQ(gpu.getLastFrame().imageWrites, 1);
     EXPECT_EQ(gpu.getLastFrame().imageWriteBytes, 16U);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().uploadedBytes, 16U);
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().uploadedBytes, 16U);
     EXPECT_EQ(atlas.getResource()->getImage().id, atlasImage);
 
     fixture.frames(1);
@@ -580,7 +582,7 @@ TEST(DeviceTest, UploadsOnlyTheRegionOfADynamicTextureThatChanged) {
     ASSERT_EQ(gpu.getLastWrites().size(), 1U);
     EXPECT_EQ(gpu.getLastWrites().front().region, (graphics::Device::Region{1, 2, 2, 1}));
     EXPECT_TRUE(std::ranges::equal(gpu.getLastWrites().front().pixels, std::as_bytes(std::span(row))));
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().uploadedBytes, 8U);
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().uploadedBytes, 8U);
 
     device.updateTexture(texture, pixels, {0, 0, 1, 1});
     pixels[60] = 200;
@@ -658,7 +660,7 @@ TEST(DeviceTest, UpdatesDynamicTexturesEveryFrameWithoutAllocating) {
     }
 
     const std::size_t updated = measure(true);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().uploadedBytes, pixels.size());
+    EXPECT_EQ(fixture.engine().getFrameComposer().getStats().uploadedBytes, pixels.size());
     EXPECT_EQ(updated, measure(false));
 
     // The frames without a change gave the staging memory back, so the next change takes it again.

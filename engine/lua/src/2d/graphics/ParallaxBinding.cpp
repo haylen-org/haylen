@@ -9,6 +9,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -23,7 +24,7 @@ int ParallaxBinding::offset(lua_State* L) {
 int ParallaxBinding::draw(lua_State* L) {
     const haylen::graphics2d::Parallax& layer = lua::Userdata::check<haylen::graphics2d::Parallax>(L, 1);
     const haylen::graphics2d::Camera& camera = lua::Userdata::check<haylen::graphics2d::Camera>(L, 2);
-    layer.draw(lua::Runtime::getEngine(L).getRenderer2D(), camera, lua::TypeConverter::readDrawOrder(L, 3));
+    layer.draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), camera, lua::TypeConverter::readDrawOrder(L, 3));
     return 0;
 }
 

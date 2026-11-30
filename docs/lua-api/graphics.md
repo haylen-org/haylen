@@ -441,7 +441,7 @@ end)
 
 ## RenderTarget
 
-A `RenderTarget` is an image on the GPU that canvases draw into, such as a minimap, a mirror or a captured frame. Draw into it with `graphics2d.beginTarget` or `graphics2d.beginCapture`, and draw its picture with `target.texture`. A target holds up to four colors, a depth with or without stencil, and several samples for each pixel that resolve into its textures, which a scene of a renderer of 3D takes. Canvases draw into its first color, as the [rendering guide](../graphics/rendering.md#render-targets) explains. Two target values compare equal with `==` when they refer to the same target.
+A `RenderTarget` is an image on the GPU that canvases draw into, such as a minimap, a mirror or a captured frame. Draw into it with `graphics2d.beginTarget` or [`graphics.beginCapture`](#graphicsbegincapturetarget-options), and draw its picture with `target.texture`. A target holds up to four colors, a depth with or without stencil, and several samples for each pixel that resolve into its textures, which a scene of a renderer of 3D takes. Canvases draw into its first color, as the [rendering guide](../graphics/rendering.md#render-targets) explains. Two target values compare equal with `==` when they refer to the same target.
 
 ### graphics.newRenderTarget(width, height, options)
 
@@ -496,6 +496,92 @@ local graphics2d = require('haylen.graphics2d')
 
 local target = graphics.newRenderTarget(128, 64)
 local preview = graphics2d.newSprite(target.texture, {x = 64, y = 32, blend = 'premultiplied'})
+```
+
+## Captures
+
+A capture sends the entries of every renderer into a render target instead of the screen, such as the canvases of [`haylen.graphics2d`](graphics2d.md) with their lights and post-processing, ready to draw as a texture, blend or keep. Scene transitions use captures to render the scenes before and after a change into images of their own, as the [scene reference](scene.md#effects-that-show-both-scenes) explains. The [rendering guide](../graphics/rendering.md#frame-composition) explains when a capture renders.
+
+### graphics.beginCapture(target, options)
+
+Starts a capture: the entries that begin until `graphics.endCapture`, such as the world and screen canvases of 2D, render into the render target `target` instead of the screen. The target is cleared first to the color of the option `clear`, transparent by default, and other keys raise `Unknown option "<key>".`. The visible area covers the whole target, so give it the pixel size of the viewport to keep every pixel.
+
+- Render target canvases begun during a capture still draw into their own targets.
+- A capture can begin while another one is open, such as in a scene that a transition captures. The entries that begin until it ends go into its own target, and the entries after its end go back into the outer capture.
+- A capture left open ends with the frame.
+
+The target holds colors premultiplied by their alpha, so draw its texture with `blend = 'premultiplied'` wherever it is not fully opaque. The canvases of the capture cannot sample its texture, which raises `A draw cannot sample the render target that its canvas draws into.`. A target that is not valid raises `A capture needs a valid render target.`, and a target whose first color the device does not blend into raises `A capture draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...`.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local viewport = require('haylen.viewport')
+
+local camera = graphics2d.newCamera()
+local pixels = viewport.pixelRect()
+local frame = graphics.newRenderTarget(math.floor(pixels.width), math.floor(pixels.height))
+
+scene.push({
+    render = function(self)
+        graphics.beginCapture(frame, {clear = '#FF101820'})
+        graphics2d.beginWorld(camera, {ambientLight = '#FF404060'})
+        graphics2d.drawRect({-300, -200, 600, 400}, '#FF3A7D44')
+        graphics2d.drawLight({x = 0, y = 0, radius = 300, color = '#FFFFD080'})
+        graphics2d.beginScreen()
+        graphics2d.drawText(nil, 'Captured', 60, 60, {size = 64})
+        graphics.endCapture()
+
+        -- The whole frame is one texture now, drawn here small and tilted.
+        graphics2d.beginScreen()
+        local area = graphics2d.canvasBounds()
+        graphics2d.draw(frame.texture, area.x + area.width / 2, area.y + area.height / 2, {width = area.width / 2, height = area.height / 2, rotation = 0.1})
+    end,
+})
+```
+
+### graphics.endCapture()
+
+Ends the capture that `graphics.beginCapture` began, so the following entries reach the screen again. A call without an open capture raises `The "endCapture" call has no matching "beginCapture".`.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local mirror = graphics.newRenderTarget(480, 270)
+
+scene.push({
+    render = function(self)
+        graphics.beginCapture(mirror)
+        graphics2d.beginScreen()
+        graphics2d.drawCircle(960, 540, 300, '#FFFF8040')
+        graphics.endCapture()
+
+        graphics2d.beginScreen()
+        graphics2d.draw(mirror.texture, 0, 0, {pivotX = 0, pivotY = 0, flipHorizontal = true})
+    end,
+})
+```
+
+### graphics.capturing()
+
+Returns `true` while a capture is open.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local target = graphics.newRenderTarget(64, 64)
+
+scene.push({
+    render = function(self)
+        graphics.beginCapture(target)
+        print('Capturing: ' .. tostring(graphics.capturing()))
+        graphics.endCapture()
+    end,
+})
 ```
 
 ## Image
@@ -1485,6 +1571,9 @@ These messages come from the functions and methods of the module.
 | Message | Cause |
 | --- | --- |
 | `Texture dimensions must be positive.` | A texture or render target has a size of 0 or less. |
+| `A capture needs a valid render target.` | The target of `graphics.beginCapture` is not valid. |
+| `A capture draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...` | The first color of the target of `graphics.beginCapture` is in a format that the device does not blend into. |
+| `The "endCapture" call has no matching "beginCapture".` | The function `graphics.endCapture` had no open capture. |
 | `Texture dimensions exceed the device limit.` | A texture or render target is larger than `graphics.maxTextureSize()`. |
 | `Image dimensions cannot be negative.` | The size of `graphics.newTexture` with `pixels` is negative. |
 | `Image pixel data does not match its dimensions.` | The `pixels` of `graphics.newTexture` have another length than `width * height * 4`. |

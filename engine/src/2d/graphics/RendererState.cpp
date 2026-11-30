@@ -179,7 +179,7 @@ math::Rect RendererState::getPassRect(const Canvas& canvas) const {
     if (canvas.kind == Canvas::Kind::Target) {
         destination = {0.0F, 0.0F, canvas.target.getSize().x, canvas.target.getSize().y};
     } else if (canvas.capture != 0) {
-        const math::Vec2 size = captures[canvas.capture - 1].target.getSize();
+        const math::Vec2 size = composer.getCaptureTarget(canvas.capture).getSize();
         destination = {0.0F, 0.0F, size.x, size.y};
     }
 
@@ -261,16 +261,16 @@ void RendererState::openCanvas(Canvas next) {
     next.metaballBegin = metaballs.size();
     next.metaballEnd = metaballs.size();
 
-    if (!openCaptures.empty() && next.kind != Canvas::Kind::Target) {
-        next.capture = openCaptures.back() + 1;
-    }
-
+    // A render target canvas renders into its target alone, and the other canvases reach the destination that the composer gives them.
+    const std::optional<int> order = next.kind == Canvas::Kind::Target ? std::nullopt : std::optional(next.options.order);
+    next.capture = composer.addEntry(frameSource, canvases.size(), order);
     if (!next.isComposited() && next.kind == Canvas::Kind::Target) {
         next.destination = next.target.getTexture().getResource().get();
         next.losesSamples = next.target.losesSamples();
     } else if (!next.isComposited() && next.capture != 0) {
-        next.destination = captures[next.capture - 1].target.getTexture().getResource().get();
-        next.losesSamples = captures[next.capture - 1].target.losesSamples();
+        const graphics::RenderTarget& captured = composer.getCaptureTarget(next.capture);
+        next.destination = captured.getTexture().getResource().get();
+        next.losesSamples = captured.losesSamples();
     }
 
     FrameStorage::append(canvases, std::move(next));
@@ -311,13 +311,6 @@ void RendererState::closeCanvas() {
     canvasOpen = false;
 }
 
-void RendererState::closeCapture() {
-    closeCanvas();
-    captures[openCaptures.back()].canvasEnd = canvases.size();
-    FrameStorage::append(closedCaptures, openCaptures.back());
-    openCaptures.pop_back();
-}
-
 void RendererState::resetFrame() noexcept {
     instances.clear();
     upload.clear();
@@ -340,10 +333,6 @@ void RendererState::resetFrame() noexcept {
     items.clear();
     commands.clear();
     canvases.clear();
-    captures.clear();
-    presentations.clear();
-    openCaptures.clear();
-    closedCaptures.clear();
     clips.clear();
     clipStack.clear();
     clearFades();

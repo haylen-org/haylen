@@ -14,6 +14,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/Animation2DPlugin.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::animation2d {
@@ -287,7 +288,7 @@ int SkeletonBinding::bounds(lua_State* L) {
 }
 
 int SkeletonBinding::draw(lua_State* L) {
-    check(L).draw(lua::Runtime::getEngine(L).getRenderer2D(), lua::TypeConverter::readDrawOrder(L, 2));
+    check(L).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter::readDrawOrder(L, 2));
     return 0;
 }
 

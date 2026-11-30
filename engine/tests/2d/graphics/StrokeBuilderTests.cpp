@@ -12,6 +12,7 @@
 #include "haylen/2d/graphics/Mesh.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
@@ -230,8 +231,8 @@ TEST(StrokeDrawTest, DrawsLinesPolylinesAndOutlinesAsStrokes) {
     // clang-format off
     const auto render = [&fixture](const std::function<void(Renderer2D&)>& draw) {
         return test::FrameRenderer::renderOnce(fixture, [&draw](core::Engine& engine) {
-            engine.getRenderer2D().beginScreen();
-            draw(engine.getRenderer2D());
+            engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+            draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
         });
     };
     // clang-format on
@@ -285,14 +286,14 @@ TEST(MeshTest, DeformsKeptVerticesAndDrawsThemWithoutAllocating) {
     const std::array<float, 2> pattern{30.0F, 12.0F};
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        engine.getRenderer2D().beginWorld(camera);
-        engine.getRenderer2D().drawMesh(grid, {}, math::Transform2D::compose({5.0F, 5.0F}, 0.5F, {2.0F, 2.0F}));
-        engine.getRenderer2D().drawStroke(path, {.width = 12.0F, .join = Stroke::Join::Round, .cap = Stroke::Cap::Round, .dashes = pattern});
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawMesh(grid, {}, math::Transform2D::compose({5.0F, 5.0F}, 0.5F, {2.0F, 2.0F}));
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawStroke(path, {.width = 12.0F, .join = Stroke::Join::Round, .cap = Stroke::Cap::Round, .dashes = pattern});
     }));
     // clang-format on
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().drawCalls, 1U);
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().drawCalls, 1U);
     const test::AllocationTracker tracker;
     fixture.frames(5);
     EXPECT_EQ(tracker.getTotal(), 0U);

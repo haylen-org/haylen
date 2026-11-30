@@ -20,9 +20,11 @@
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/System.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/ConsoleRelay.hpp"
@@ -55,11 +57,11 @@ void DebugPlugin::start(core::Engine& engine) {
     statsDisplay.setItems(engine.getConfig().debug.statsItems);
     setObjectEvents(engine.getConfig().debug.objectEvents);
     drawings.insert(engine.getConfig().debug.drawings.begin(), engine.getConfig().debug.drawings.end());
-    overlay = engine.getRenderer2D().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
+    overlay = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
 
     // Only development gives the renderer something to offer its draws to, so outside it no draw ever offers itself.
     if (development) {
-        engine.getRenderer2D().setPicking(&picker);
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().setPicking(&picker);
     }
 }
 
@@ -83,10 +85,10 @@ void DebugPlugin::stop(core::Engine& engine) {
     inspectorVisible = false;
     picking = false;
     picker.clear();
-    engine.getRenderer2D().setPicking(nullptr);
+    engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().setPicking(nullptr);
     detachTrace();
     trace.reset();
-    engine.getRenderer2D().removeCanvasOverlay(overlay);
+    engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
     setObjectEvents(false);
     core::Log::removeListener(listener);
     removeMonitors([](const MonitorEntry&) { return true; });
@@ -750,9 +752,13 @@ void DebugPlugin::renderOverlay(core::Engine& engine) {
     statsDisplay.drawCompact(engine, lastRendering);
 }
 
-// The renderer has just submitted the frame, so its statistics are complete, and monitors sample what the frame left behind. A monitor may add or remove monitors while it samples, so the loop walks a copy, kept in a member like the copy of the drawers, and skips the ones removed meanwhile.
+// The composer has just submitted the frame, so the statistics are complete, the passes, draw calls and uploads of the 2D renderer and those of the composer itself, and monitors sample what the frame left behind. A monitor may add or remove monitors while it samples, so the loop walks a copy, kept in a member like the copy of the drawers, and skips the ones removed meanwhile.
 void DebugPlugin::endFrame(core::Engine& engine) {
-    lastRendering = engine.getRenderer2D().getStats();
+    const graphics::FrameComposer::Stats& composed = engine.getFrameComposer().getStats();
+    lastRendering = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
+    lastRendering.passes += composed.passes;
+    lastRendering.drawCalls += composed.drawCalls;
+    lastRendering.uploadedBytes += composed.uploadedBytes;
 
     if (logChanged.exchange(false) || std::exchange(breadcrumbsChanged, false)) {
         publishCrashContext(engine);

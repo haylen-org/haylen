@@ -16,6 +16,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/SkeletonFiles.hpp"
@@ -176,9 +177,9 @@ TEST_F(SkeletonTest, SwapsSkinsAttachmentsAndDeformsMeshes) {
     // The body, the cape and the fist draw as one mesh of 4, 4 and 4 vertices.
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&skeleton](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginScreen();
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
         skeleton.pose();
-        skeleton.draw(engine.getRenderer2D());
+        skeleton.draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
     });
     // clang-format on
     EXPECT_EQ(stats.drawCalls, 1U);

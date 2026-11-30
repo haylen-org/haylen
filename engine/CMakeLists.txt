@@ -492,6 +492,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/CaptureRequest.cpp
   src/graphics/Device.cpp
   src/graphics/DeviceState.cpp
+  src/graphics/FrameComposer.cpp
   src/graphics/GpuObject.cpp
   src/graphics/Gradient.cpp
   src/graphics/ImageFilters.cpp
@@ -648,6 +649,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/ContentPlugin.cpp
   src/plugins/ConversationPlugin.cpp
   src/plugins/DebugPlugin.cpp
+  src/plugins/Graphics2DPlugin.cpp
   src/plugins/HotReloadPlugin.cpp
   src/plugins/LocalizationPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp

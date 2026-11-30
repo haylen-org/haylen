@@ -11,8 +11,6 @@
 #include <vector>
 
 #include "core/ErrorScreen.hpp"
-#include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/ScreenCanvas2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/content/ContentManager.hpp"
@@ -30,6 +28,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
@@ -89,13 +88,7 @@ struct EngineState {
     std::unique_ptr<platform::Outputs> outputs;
     std::unique_ptr<platform::Accessibility> accessibility;
     std::unique_ptr<platform::Screens> screens;
-    std::unique_ptr<graphics2d::Renderer2D> renderer;
-    std::unique_ptr<graphics2d::ScreenCanvas2D> screenCanvas;
-
-    // The callbacks of the screen captures the next frame takes, those of the frame that renders now, and the image the frame renders into while it is captured.
-    std::vector<graphics::Device::ReadCallback> screenCaptures;
-    std::vector<graphics::Device::ReadCallback> capturingScreen;
-    graphics::RenderTarget screenImage;
+    std::unique_ptr<graphics::FrameComposer> composer;
 
     std::unique_ptr<assets::Manager> assets;
     std::unique_ptr<SceneManager> scenes;

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/FrameRenderer.hpp"
@@ -32,7 +33,7 @@ TEST(PolygonDrawTest, DrawsShapesWithHolesFromLuaWithoutAllocating) {
     // clang-format on
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.engine().getRenderer2D().getStats().drawCalls, 1U);
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().drawCalls, 1U);
     EXPECT_EQ(fixture.lua("local m = require('haylen.math') return #m.triangulate(m.polygon.subtract({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {{30, 30}, {30, 70}, {70, 70}, {70, 30}}))"), "24");
 
     const std::vector<std::vector<haylen::math::Vec2>> shape{{{0.0F, 0.0F}, {50.0F, 0.0F}, {50.0F, 50.0F}, {0.0F, 50.0F}}, {{10.0F, 10.0F}, {10.0F, 40.0F}, {40.0F, 40.0F}, {40.0F, 10.0F}}};
@@ -40,9 +41,9 @@ TEST(PolygonDrawTest, DrawsShapesWithHolesFromLuaWithoutAllocating) {
     const std::array<std::uint32_t, 2> counts{4, 4};
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&shape, &points, &counts](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginScreen();
-        engine.getRenderer2D().drawPolygon(shape, haylen::math::Color::white());
-        engine.getRenderer2D().drawPolygon(points, counts, haylen::math::Color::white());
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawPolygon(shape, haylen::math::Color::white());
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawPolygon(points, counts, haylen::math::Color::white());
     }));
     // clang-format on
     fixture.frames(3);
@@ -53,7 +54,7 @@ TEST(PolygonDrawTest, DrawsShapesWithHolesFromLuaWithoutAllocating) {
 
     // The outlines of a shape in flat storage count every point it has.
     const std::array<std::uint32_t, 2> missing{4, 3};
-    EXPECT_THROW(fixture.engine().getRenderer2D().drawPolygon(points, missing, haylen::math::Color::white()), std::invalid_argument);
+    EXPECT_THROW(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawPolygon(points, missing, haylen::math::Color::white()), std::invalid_argument);
 }
 
 } // namespace haylen::lua::graphics2d

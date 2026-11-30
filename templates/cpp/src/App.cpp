@@ -16,6 +16,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Bridge.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 
 namespace app {
@@ -53,7 +54,7 @@ class App final : public haylen::core::Application {
         }
 
         void renderUi(haylen::core::Engine& engine) override {
-            haylen::graphics2d::Renderer2D& renderer = engine.getRenderer2D();
+            haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             haylen::text::Font& font = *engine.getDefaultFont();
             const haylen::math::Vec2 center = engine.getViewport().getSafeRect().getCenter();
             renderer.beginScreen();

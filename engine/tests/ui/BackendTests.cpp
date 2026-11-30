@@ -20,9 +20,11 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -42,11 +44,11 @@ class BackendTest : public ::testing::Test {
     }
 
     void frame(const std::function<void()>& build) {
-        getEngine().getRenderer2D().beginFrame(getEngine().getViewport(), math::Color::black());
+        getEngine().getFrameComposer().beginFrame(getEngine().getViewport(), math::Color::black());
         backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getInput(), navigation);
         build();
-        backend.render(getEngine().getRenderer2D());
-        getEngine().getRenderer2D().endFrame(fixture.host().isFrameTransparent());
+        backend.render(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        getEngine().getFrameComposer().endFrame(fixture.host().isFrameTransparent());
     }
 
     void send(platform::Event::Type type, math::Vec2 position = {}) {
@@ -87,8 +89,8 @@ TEST_F(BackendTest, DrawsMeshesAndReportsClicks) {
     // clang-format on
 
     frame(build);
-    EXPECT_GT(getEngine().getRenderer2D().getStats().vertices, 0U);
-    EXPECT_GT(getEngine().getRenderer2D().getStats().indices, 0U);
+    EXPECT_GT(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
+    EXPECT_GT(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().indices, 0U);
     EXPECT_EQ(backend.getDisplayRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
     EXPECT_EQ(backend.getSafeRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
 
@@ -210,11 +212,11 @@ TEST_F(BackendTest, PassesThePointerThroughTransparentWindows) {
 TEST_F(BackendTest, RecoversFromFramesLeftOpenAndReportsMisuse) {
     EXPECT_THROW(frame([] { ImGui::End(); }), std::logic_error);
 
-    getEngine().getRenderer2D().beginFrame(getEngine().getViewport(), math::Color::black());
+    getEngine().getFrameComposer().beginFrame(getEngine().getViewport(), math::Color::black());
     backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getInput(), navigation);
     beginWindow("broken", {0.0F, 0.0F});
     EXPECT_TRUE(backend.isFrameActive());
-    getEngine().getRenderer2D().endFrame(fixture.host().isFrameTransparent());
+    getEngine().getFrameComposer().endFrame(fixture.host().isFrameTransparent());
 
     bool drawn = false;
     // clang-format off
@@ -244,7 +246,7 @@ TEST_F(BackendTest, ManagesFontsAndAppTextures) {
         ImGui::End();
     });
     // clang-format on
-    EXPECT_GE(getEngine().getRenderer2D().getStats().drawCalls, 1U);
+    EXPECT_GE(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().drawCalls, 1U);
 }
 
 // The atlas of the UI sends the GPU the box of the glyphs that a frame added to it, never the whole atlas again.

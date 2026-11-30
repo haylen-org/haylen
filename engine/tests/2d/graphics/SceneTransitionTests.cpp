@@ -5,6 +5,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 
@@ -18,7 +19,7 @@ class SceneTransitionTest : public ::testing::Test {
     [[nodiscard]] std::size_t spritesAt(SceneTransition::Kind kind, float progress) {
         SceneTransition transition({.kind = kind});
         const core::TransitionEffect::Frames frames{.outgoing = outgoing.getTexture(), .incoming = incoming.getTexture()};
-        return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) { transition.render(engine.getRenderer2D(), frames, progress); }).sprites;
+        return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) { transition.render(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), frames, progress); }).sprites;
     }
 
     test::EngineFixture fixture;

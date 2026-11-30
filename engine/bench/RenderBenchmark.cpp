@@ -44,6 +44,7 @@
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Placement.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -137,10 +138,10 @@ class RenderBenchmark final {
             engine.frame(kFrameSeconds);
             Allocations::counting = false;
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
-            uploaded += engine.getRenderer2D().getStats().uploadedBytes;
+            uploaded += engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().uploadedBytes;
         }
 
-        const graphics2d::Renderer2D::Stats stats = engine.getRenderer2D().getStats();
+        const graphics2d::Renderer2D::Stats stats = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
         std::printf("%-44.*s %9s %9s %7zu %9zu %11.1f %9.1f %11.2f\n", static_cast<int>(name.size()), name.data(), gpu.formatFrameTime().c_str(), gpu.formatGpuTime().c_str(), stats.drawCalls, stats.instances, static_cast<double>(uploaded) / kFrames / 1024.0, static_cast<double>(Allocations::count) / kFrames, static_cast<double>(Allocations::total) / kFrames / 1024.0);
     }
 
@@ -155,7 +156,7 @@ class RenderBenchmark final {
         for (const bool alternate : {false, true}) {
             // clang-format off
             measure(engine, gpu, alternate ? "Sprites, 10000 alternating 4 textures" : "Sprites, 10000 in runs of 4 textures", [&textures, &camera, alternate](core::Engine& current) {
-                graphics2d::Renderer2D& renderer = current.getRenderer2D();
+                graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
                 renderer.beginWorld(camera);
 
                 for (int index = 0; index < 10000; ++index) {
@@ -177,7 +178,7 @@ class RenderBenchmark final {
         const animation2d::SpriteAtlas atlas = animation2d::AtlasBuilder::finish(std::move(packed), image);
         // clang-format off
         measure(engine, gpu, "Sprites, 10000 alternating 4 atlas frames", [&atlas, &camera](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getRenderer2D();
+            graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(camera);
 
             for (int index = 0; index < 10000; ++index) {
@@ -208,7 +209,7 @@ class RenderBenchmark final {
     static void measureShapes(core::Engine& engine, BenchmarkGpu& gpu) {
         // clang-format off
         measure(engine, gpu, "Shapes, 3000 circles, panels and lines", [](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getRenderer2D();
+            graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 
             for (int index = 0; index < 1000; ++index) {
@@ -226,7 +227,7 @@ class RenderBenchmark final {
         for (const bool glass : {false, true}) {
             // clang-format off
             measure(engine, gpu, glass ? "Glass, a bar, a card and a sheet over shapes" : "Glass, the same shapes without the glass", [glass](core::Engine& current) {
-                graphics2d::Renderer2D& renderer = current.getRenderer2D();
+                graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
                 renderer.beginScreen();
                 for (int index = 0; index < 400; ++index) {
                     const math::Vec2 place{static_cast<float>(index % 20) * 96.0F + 48.0F, static_cast<float>(index / 20) * 54.0F + 27.0F};
@@ -263,7 +264,7 @@ class RenderBenchmark final {
 
         // clang-format off
         measure(engine, gpu, "Paths, 200 kept, filled and stroked", [&paths](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getRenderer2D();
+            graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 
             for (std::size_t index = 0; index < paths.size(); ++index) {
@@ -290,7 +291,7 @@ class RenderBenchmark final {
             wave.lineTo({1860.0F, 1000.0F});
             wave.lineTo({100.0F, 1000.0F});
             wave.close();
-            graphics2d::Renderer2D& renderer = current.getRenderer2D();
+            graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
             renderer.fillPath(wave, {.color = math::Color{0.2F, 0.7F, 0.5F, 1.0F}});
             renderer.strokePath(wave, {.width = 4.0F, .color = math::Color::white(), .join = graphics2d::Stroke::Join::Round});
@@ -307,7 +308,7 @@ class RenderBenchmark final {
 
         // clang-format off
         measure(engine, gpu, "Text, 200 labels that stay", [&labels](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getRenderer2D();
+            graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 
             for (std::size_t index = 0; index < labels.size(); ++index) {
@@ -316,7 +317,7 @@ class RenderBenchmark final {
         });
         std::string changing;
         measure(engine, gpu, "Text, 200 labels that change every frame", [&changing](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getRenderer2D();
+            graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 
             for (int index = 0; index < 200; ++index) {
@@ -338,7 +339,7 @@ class RenderBenchmark final {
 
             character.clear();
             core::Utf8::append(character, next++);
-            graphics2d::Renderer2D& renderer = current.getRenderer2D();
+            graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
             renderer.drawText(font, character, {20.0F, 20.0F}, {.size = 32.0F});
         });
@@ -355,7 +356,7 @@ class RenderBenchmark final {
 
         // clang-format off
         measure(engine, gpu, "Rich text, 20 blocks with a wave", [&blocks](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getRenderer2D();
+            graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 
             for (std::size_t index = 0; index < blocks.size(); ++index) {

@@ -15,6 +15,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Event.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -136,7 +137,7 @@ class ComponentFixture {
     // Counts what the GUIs draw: the ImGui vertices of their window and the glyphs their text draws through the renderer.
     [[nodiscard]] int countDrawn() {
         frames();
-        return UiFixture::getGuiDrawList(getUi()).VtxBuffer.Size + static_cast<int>(getEngine().getRenderer2D().getStats().instances);
+        return UiFixture::getGuiDrawList(getUi()).VtxBuffer.Size + static_cast<int>(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances);
     }
 
     std::unique_ptr<test::EngineFixture> fixture;

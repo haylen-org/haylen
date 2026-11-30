@@ -29,6 +29,7 @@
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/debug/Picking.hpp"
+#include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -44,7 +45,8 @@ class JobSystem;
 
 namespace haylen::graphics {
 class Device;
-class Viewport;
+class FrameComposer;
+struct FramePass;
 } // namespace haylen::graphics
 
 namespace haylen::lighting2d {
@@ -65,11 +67,12 @@ struct Layout;
 
 namespace haylen::graphics2d {
 
+class FrameSubmitter;
 struct GroupScope;
 struct RendererState;
 
-// Records 2D draw commands into canvases during a frame and submits them to the GPU at the end of the frame.
-class Renderer2D final {
+// Records 2D draw commands into canvases during a frame, which reach the frame as entries of the frame composer of the engine, ordered with the entries of every other renderer, and submits them to the GPU when the composer renders the frame.
+class Renderer2D final : public graphics::FrameSource {
   public:
     // The edges of the fades around a draw that the GPU takes at once, two for each of four nested areas that fade along one axis.
     static constexpr std::size_t kMaxFadeEdges = 8;
@@ -166,8 +169,8 @@ class Renderer2D final {
         std::size_t uploadedBytes = 0;
     };
 
-    Renderer2D(graphics::Device& device, core::JobSystem& jobs);
-    ~Renderer2D();
+    Renderer2D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer);
+    ~Renderer2D() override;
 
     Renderer2D(const Renderer2D&) = delete;
     Renderer2D& operator=(const Renderer2D&) = delete;
@@ -176,10 +179,6 @@ class Renderer2D final {
     void beginWorld(const Camera& camera, const CanvasOptions& options = kDefaultCanvas);
     void beginScreen(const CanvasOptions& options = kDefaultCanvas);
     void beginTarget(const graphics::RenderTarget& target, const Camera& camera, const CanvasOptions& options = kDefaultCanvas);
-
-    // Sends the world and screen canvases that begin until the capture ends into the target instead of the screen, cleared to the color first. The visible area covers the whole target, so a target with the pixel size of the viewport captures the frame as the screen would show it. A capture can begin inside another one, which takes the canvases back once it ends. A capture left open ends with the frame.
-    void beginCapture(const graphics::RenderTarget& target, math::Color clear = math::Color::transparent());
-    void endCapture();
 
     // A sprite or a batch whose order has a part mask recolors its parts with the part colors of each sprite, where a batch gives white to the sprites past the end of its part colors.
     void draw(const Sprite& sprite);
@@ -331,14 +330,16 @@ class Renderer2D final {
 
     // Tells whether the open canvas is lit, the only kind of canvas that takes lights. It needs an active canvas.
     [[nodiscard]] bool isCanvasLit() const;
-    [[nodiscard]] bool isCapturing() const noexcept;
 
-    // Shows the image of the target in the swapchain of a surface of the GPU device beyond the window, at the end of the frame, as large as it fits in the surface of the size in pixels with bars of the clear color around it. The engine presents the target of every output that shows this way.
-    void present(const graphics::RenderTarget& target, int surface, math::Vec2 size, math::Color clear);
-
-    // The engine begins and ends every frame, and submits everything drawn in between at its end into the swapchain, whose alpha a transparent window composes with the desktop.
-    void beginFrame(const graphics::Viewport& viewport, math::Color clearColor);
-    void endFrame(bool transparent);
+    // The steps of the frame that the composer runs. A world or screen canvas is an entry that reaches the screen or a capture of the composer, and a render target canvas is one that renders into its target alone.
+    void beginFrame(graphics::FrameComposer& composer) override;
+    void closeEntry() override;
+    void prepare(graphics::FrameComposer& composer) override;
+    void upload(graphics::FrameComposer& composer) override;
+    [[nodiscard]] bool readsScreen() const override;
+    void renderOffscreen(graphics::FrameComposer& composer, std::size_t entry) override;
+    void composite(graphics::FrameComposer& composer, std::size_t entry, const graphics::FramePass& pass) override;
+    void endFrame() noexcept override;
 
   private:
     static const CanvasOptions kDefaultCanvas;
@@ -384,6 +385,7 @@ class Renderer2D final {
     template <typename DataAt> static void checkBatch(std::span<const graphics::Texture> textures, std::size_t count, const DataAt& dataAt, bool hasData);
 
     std::unique_ptr<RendererState> state;
+    std::unique_ptr<FrameSubmitter> submitter;
     debug::Picking* picking = nullptr;
 };
 

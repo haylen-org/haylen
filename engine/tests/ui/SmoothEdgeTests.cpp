@@ -13,6 +13,7 @@
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -166,7 +167,7 @@ TEST_F(SmoothEdgeTest, DrawsTheCurvesOfControlsAsShapes) {
     ]})");
     // clang-format on
     frames(2);
-    EXPECT_EQ(getEngine().getRenderer2D().getStats().vertices, 0U);
+    EXPECT_EQ(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
     EXPECT_GE(getUi().getBackend().getShapes().size(), 25U);
 }
 

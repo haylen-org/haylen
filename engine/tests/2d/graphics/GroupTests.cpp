@@ -9,6 +9,7 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
@@ -36,7 +37,7 @@ TEST_F(GroupTest, RendersGroupsApartAndDrawsThemAsOneImage) {
     std::size_t visited = 0;
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         text::Font& font = *engine.getDefaultFont();
         renderer.beginWorld(camera);
         renderer.drawText(font, "Before", {0.0F, 0.0F});
@@ -56,14 +57,14 @@ TEST_F(GroupTest, RendersGroupsApartAndDrawsThemAsOneImage) {
     // The canvas keeps only its own draws around the image of the group, which renders in a pass of its own.
     EXPECT_EQ(visited, 2U);
     EXPECT_EQ(stats.canvases, 2U);
-    EXPECT_EQ(stats.passes, 2U);
+    EXPECT_EQ(stats.passes, 1U);
 }
 
 TEST_F(GroupTest, NestsGroupsAndMasksWithEveryKindOfDraw) {
     const std::array<math::Vec2, 3> points{{{0.0F, 0.0F}, {8.0F, 0.0F}, {4.0F, 6.0F}}};
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera);
         renderer.drawMetaballs(points, 4.0F);
         renderer.pushMask({.mode = Renderer2D::MaskMode::Outside, .order = {.layer = 1}});
@@ -89,7 +90,7 @@ TEST_F(GroupTest, NestsGroupsAndMasksWithEveryKindOfDraw) {
 TEST_F(GroupTest, ClosesWhatACanvasLeavesOpen) {
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera);
         renderer.beginGroup({});
         renderer.pushMask({});
@@ -108,7 +109,7 @@ TEST_F(GroupTest, RejectsCallsThatMatchNothing) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         record(errors, [&renderer] { renderer.beginGroup({}); });
         renderer.beginWorld(camera);
         record(errors, [&renderer] { renderer.endGroup(); });
@@ -137,7 +138,7 @@ TEST_F(GroupTest, RejectsCallsThatMatchNothing) {
 TEST_F(GroupTest, BlendsAGroupWithACopyOfWhatLiesBelowIt) {
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera);
         renderer.drawRect({0.0F, 0.0F, 80.0F, 80.0F}, math::Color::white());
         renderer.beginGroup({.order = {.layer = 1, .blend = graphics::BlendMode::Type::Overlay}});
@@ -148,15 +149,15 @@ TEST_F(GroupTest, BlendsAGroupWithACopyOfWhatLiesBelowIt) {
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    // The group renders, the canvas draws offscreen up to the group, copies what it drew, goes on in a pass that keeps it and reaches the screen.
-    EXPECT_EQ(stats.passes, 5U);
+    // The group renders, the canvas draws offscreen up to the group, copies what it drew and goes on in a pass that keeps it, before it reaches the pass of the screen that the composer opens.
+    EXPECT_EQ(stats.passes, 4U);
 }
 
 TEST_F(GroupTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera, {.ambientLight = math::Color(0.5F, 0.5F, 0.5F, 1.0F)});
         record(errors, [&renderer] { renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white(), {.blend = graphics::BlendMode::Type::Difference}); });
         renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::SoftLight}});
@@ -173,20 +174,20 @@ TEST_F(GroupTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
 TEST_F(GroupTest, DropsAFrameWhoseGroupsCannotCloseAtItsEnd) {
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera, {.ambientLight = math::Color(0.5F, 0.5F, 0.5F, 1.0F)});
         renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::SoftLight}});
         renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white());
     });
     // clang-format on
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_THROW((void)fixture.engine().getRenderer2D().isCanvasLit(), std::logic_error);
+    EXPECT_THROW((void)fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().isCanvasLit(), std::logic_error);
 }
 
 TEST_F(GroupTest, DrawsTheSameGroupsEveryFrameWithoutAllocating) {
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getRenderer2D();
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera);
         renderer.pushClip({0.0F, 0.0F, 100.0F, 100.0F});
         renderer.pushFade({0.0F, 0.0F, 100.0F, 100.0F}, {.length = 20.0F, .top = 1.0F, .right = 0.5F});

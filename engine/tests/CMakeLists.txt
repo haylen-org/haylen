@@ -157,6 +157,7 @@ set(HAYLEN_TEST_SOURCES
   gpu/HandleTableTests.cpp
   gpu/NullDeviceTests.cpp
   gpu/SurfaceTurnTests.cpp
+  graphics/FrameComposerTests.cpp
   graphics/GradientTests.cpp
   graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp

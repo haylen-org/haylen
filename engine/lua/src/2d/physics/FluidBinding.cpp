@@ -17,6 +17,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua {
 
@@ -149,7 +150,7 @@ int FluidBinding::draw(lua_State* L) {
     }
 
     if (fluid.size() > 0) {
-        lua::Runtime::getEngine(L).getRenderer2D().drawMetaballs(fluid.getPositions(), ball, style, lua::TypeConverter::readDrawOrder(L, 2, {kDrawFields}));
+        lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawMetaballs(fluid.getPositions(), ball, style, lua::TypeConverter::readDrawOrder(L, 2, {kDrawFields}));
     }
 
     return 0;

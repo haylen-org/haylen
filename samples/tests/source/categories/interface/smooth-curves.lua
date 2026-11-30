@@ -229,7 +229,7 @@ function SmoothCurves:renderUi()
     if not shapes then
         return
     end
-    if graphics2d.capturing() then
+    if graphics.capturing() then
         self:drawScrolledShapes(shapes)
         return
     end
@@ -239,7 +239,7 @@ function SmoothCurves:renderUi()
     graphics2d.beginScreen()
     graphics2d.draw(target.texture, visible.x, visible.y, {width = visible.width, height = visible.height, pivotX = 0, pivotY = 0, blend = 'premultiplied'})
     self:drawCrops(target, visible, viewport.pixelRect())
-    graphics2d.beginCapture(target)
+    graphics.beginCapture(target)
     self:drawScrolledShapes(shapes)
 end
 

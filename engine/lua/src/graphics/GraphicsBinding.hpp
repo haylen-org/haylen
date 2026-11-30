@@ -27,8 +27,12 @@ class GraphicsBinding final {
     static constexpr std::array<std::string_view, 4> kBufferFields{"data", "usage", "update", "label"};
     static constexpr std::array<std::string_view, 3> kCopyFields{"sourceOffset", "offset", "size"};
     static constexpr std::array<std::string_view, 6> kTargetFields{"colors", "depthFormat", "samples", "depthTexture", "depthResolve", "memoryless"};
+    static constexpr std::array<std::string_view, 1> kCaptureFields{"clear"};
 
     static int newBuffer(lua_State* L);
+    static int beginCapture(lua_State* L);
+    static int endCapture(lua_State* L);
+    static int capturing(lua_State* L);
     [[nodiscard]] static haylen::graphics::Buffer::Usage readUsage(lua_State* L, int index);
     static int bufferSize(lua_State* L);
     static int bufferUsage(lua_State* L);

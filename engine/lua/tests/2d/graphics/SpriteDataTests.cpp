@@ -19,6 +19,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/FrameRenderer.hpp"
@@ -60,8 +61,8 @@ TEST_F(SpriteDataTest, DrawsTheSpritesOfSeveralTexturesInOneCall) {
 
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginScreen();
-        engine.getRenderer2D().drawBatch(textures, sprites, data);
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawBatch(textures, sprites, data);
     });
     // clang-format on
     EXPECT_EQ(stats.sprites, 6U);
@@ -70,8 +71,8 @@ TEST_F(SpriteDataTest, DrawsTheSpritesOfSeveralTexturesInOneCall) {
 
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats sorted = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginWorld(haylen::graphics2d::Camera{}, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
-        engine.getRenderer2D().drawBatch(textures, sprites, data);
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawBatch(textures, sprites, data);
     });
     // clang-format on
     EXPECT_EQ(sorted.instances, 12U);
@@ -79,8 +80,8 @@ TEST_F(SpriteDataTest, DrawsTheSpritesOfSeveralTexturesInOneCall) {
 
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats plain = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginScreen();
-        engine.getRenderer2D().drawBatch(std::span(textures).first(1), sprites, std::vector<haylen::graphics2d::SpriteData>(6, haylen::graphics2d::SpriteData{.values = {1.0F}}));
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawBatch(std::span(textures).first(1), sprites, std::vector<haylen::graphics2d::SpriteData>(6, haylen::graphics2d::SpriteData{.values = {1.0F}}));
     });
     // clang-format on
     EXPECT_EQ(plain.instances, 6U);
@@ -89,7 +90,7 @@ TEST_F(SpriteDataTest, DrawsTheSpritesOfSeveralTexturesInOneCall) {
     // A drawn sprite of the batch names the texture it draws from.
     std::vector<std::string> labels;
     fixture.engine().getGraphics().setTextureLabel(textures[1], "middle.png");
-    haylen::graphics2d::Renderer2D& renderer = fixture.engine().getRenderer2D();
+    haylen::graphics2d::Renderer2D& renderer = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
     renderer.beginScreen();
     renderer.drawBatch(textures, std::span(sprites).first(1), std::span(data).subspan(1, 1));
     renderer.visitDrawn([&labels](const haylen::graphics2d::Renderer2D::Drawn& drawn) { labels.emplace_back(drawn.label); });
@@ -101,7 +102,7 @@ TEST_F(SpriteDataTest, RejectsTexturesThatCannotShareABatch) {
     const haylen::graphics::Texture nearest = makeTexture();
     const haylen::graphics::Texture linear = makeTexture(8, {.filter = haylen::graphics::Texture::Filter::Linear});
     const std::vector<haylen::graphics2d::SpriteInstance> sprites(2);
-    haylen::graphics2d::Renderer2D& renderer = fixture.engine().getRenderer2D();
+    haylen::graphics2d::Renderer2D& renderer = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
     renderer.beginScreen();
 
     EXPECT_THROW(renderer.drawBatch(std::vector<haylen::graphics::Texture>{nearest, linear}, sprites, {}), std::invalid_argument);
@@ -134,7 +135,7 @@ TEST_F(SpriteDataTest, KeepsTheDataOfABatchWithItsSprites) {
     EXPECT_EQ(batch.getData(0).values[0], 2.0F);
     batch.resize(4);
     EXPECT_EQ(batch.getData(3), haylen::graphics2d::SpriteData{});
-    EXPECT_THROW((void)batch.bake(fixture.engine().getRenderer2D()), std::logic_error);
+    EXPECT_THROW((void)batch.bake(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer()), std::logic_error);
 
     // Fields of the data write every sprite, or none when a value names a texture the batch lacks, and read back with the texture counted from 1.
     const haylen::graphics2d::SpriteLayout layout(std::array{haylen::graphics2d::SpriteLayout::Field::Texture, haylen::graphics2d::SpriteLayout::Field::Data2});
@@ -158,8 +159,8 @@ TEST_F(SpriteDataTest, DrawsFramesWithoutAllocating) {
 
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&batch](haylen::core::Engine& engine) {
-        engine.getRenderer2D().beginWorld(haylen::graphics2d::Camera{}, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
-        batch.draw(engine.getRenderer2D());
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
+        batch.draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
     }));
     // clang-format on
     fixture.frames(5);

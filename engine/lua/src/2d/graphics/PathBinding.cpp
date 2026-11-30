@@ -19,6 +19,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Transform2D.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -103,7 +104,7 @@ int PathBinding::fill(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getRenderer2D().fillPath(path, style, order, haylen::math::Transform2D::compose(position, rotation, scale));
+    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().fillPath(path, style, order, haylen::math::Transform2D::compose(position, rotation, scale));
     return 0;
 }
 
@@ -152,7 +153,7 @@ int PathBinding::stroke(lua_State* L) {
     }
 
     style.dashes = dashes;
-    lua::Runtime::getEngine(L).getRenderer2D().strokePath(path, style, order, haylen::math::Transform2D::compose(position, rotation, scale));
+    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().strokePath(path, style, order, haylen::math::Transform2D::compose(position, rotation, scale));
     return 0;
 }
 

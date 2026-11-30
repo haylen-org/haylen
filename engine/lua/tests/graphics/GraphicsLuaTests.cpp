@@ -172,7 +172,7 @@ TEST(GraphicsLuaTest, UpdatesDynamicTextures) {
     fixture.frames(1);
     EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWrites, 1);
     EXPECT_EQ(fixture.host().getGpu().getLastFrame().imageWriteBytes, 8U);
-    EXPECT_EQ(fixture.lua("return require('haylen.graphics2d').stats().uploadedBytes"), "8");
+    EXPECT_EQ(fixture.lua("return require('haylen.debug').stats().rendering.uploadedBytes"), "8");
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(1, 1, {dynamic = true, pixels = string.char(1, 2, 3, 4)}) return t.width"), "1");
     EXPECT_NE(fixture.lua("minimap:update('short')").find("The pixels do not match the size of the dynamic texture."), std::string::npos);
     EXPECT_NE(fixture.lua("graphics.newTexture(1, 1):update(string.char(1, 2, 3, 4))").find("Only a dynamic texture changes its pixels in place."), std::string::npos);

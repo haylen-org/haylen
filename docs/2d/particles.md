@@ -443,6 +443,7 @@ The classes live in `haylen/2d/particles/`, in the namespace `haylen::particles2
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 class Campfire final : public haylen::core::Scene {
   public:
@@ -459,8 +460,8 @@ class Campfire final : public haylen::core::Scene {
     }
 
     void render(haylen::core::Engine& engine) override {
-        engine.getRenderer2D().beginWorld(camera);
-        fire->draw(engine.getRenderer2D());
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+        fire->draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
     }
 
   private:
