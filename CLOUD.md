@@ -10,7 +10,7 @@
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 10:20 UTC
+Last updated: 2026-11-30 10:40 UTC
 
 ## 🏃 Running Now
 
@@ -18,7 +18,7 @@ Last updated: 2026-11-30 10:20 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | batch7 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:00 | 2026-11-30 14:00 | The two fixes of main: every form of the allocation functions in the benchmarks, so a thread sanitizer build links, and the dashed page names of the module reference test, with clang, GCC, the address and thread sanitizers, format and pytest. Kept for the bundles of the streams that follow | US$1.50 | US$0.50 (estimate) |
+| 🟢 | batch7 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:00 | 2026-11-30 18:08, extended for the bundles of the streams | The two fixes of main with clang, GCC, the address and thread sanitizers, format and pytest, the landing of KB-350, KB-355 and KB-356 at the head with the Vulkan and OpenGL GPU tests, the web of KB-362, and the six commits of the 3D renderer with sanitizers and the web | US$1.50 | US$1 (estimate) |
 
 ### 🔷 Azure
 
