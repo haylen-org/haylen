@@ -10,7 +10,7 @@
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 14:15 UTC
+Last updated: 2026-11-30 16:40 UTC
 
 ## 🏃 Running Now
 
@@ -18,7 +18,7 @@ Last updated: 2026-11-30 14:15 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | batch7 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:00 | 2026-11-30 18:08, extended for the bundles of the streams | The two fixes of main with clang, GCC, the address and thread sanitizers, format and pytest, the landing of KB-350, KB-355 and KB-356, which passed, the web of KB-362 and its checks again, KB-359, and the 3D renderer once it sits on the fixes of main, since its first bundle failed on the missing fix of the reference test | US$1.50 | US$1 (estimate) |
+| 🟠 | batch7 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:00 | 2026-11-30 21:10, extended again for the frame composer of the 3D renderer | The fixes of main, KB-355, KB-362, KB-359, the test port, the vehicles of KB-174 and the 3D renderer up to B6, which passed or run now, and B4 to B6 | US$1.50 | US$10 (estimate) |
 | 🟢 | batch8 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:10 | 2026-11-30 18:10 | The ten commits of KB-364, each with clang and GCC, and the head with the thread and address sanitizers, the web SDK, format and pytest, the four commits of the animation3d node components and the five commits of KB-363 to the blackboard | US$1.50 | US$0.75 (estimate) |
 
 ### 🔷 Azure
