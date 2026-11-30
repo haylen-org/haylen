@@ -86,4 +86,34 @@ TEST(PhysicsVehicle3DLuaTest, DrivesATankOnItsTracksAndTurnsItOnTheSpot) {
     EXPECT_EQ(fixture.lua("tank:destroy() return string.format('%s %d', tostring(tank.valid), world.bodyCount)"), "false 1");
 }
 
+TEST(PhysicsVehicle3DLuaTest, SailsABoatOnWater) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        world = physics3d.newWorld()
+        lake = world:addForceField({kind = 'buoyancy', position = {0, -5, 0}, size = {400, 10, 400}, linearDrag = 0.5, angularDrag = 0.05})
+        hull = world:addBody({shape = physics3d.newBox({2, 1, 5}, {density = 300}), position = {0, 0.5, 0}})
+        boat = world:addBoat({body = hull, water = lake, thrustPoint = {0, -0.4, 2.4}, maxThrust = 12000})
+        for step = 1, 120 do world:step(1 / 60) end
+        boat.forward = 1
+        for step = 1, 300 do world:step(1 / 60) end
+        speed = -hull.linearVelocity.z
+        boat.right = 1
+        turned = 0
+        for step = 1, 180 do
+            world:step(1 / 60)
+            turned = turned + hull.angularVelocity.y / 60
+        end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return string.format('%s %s %s %s %s', tostring(boat.inWater), tostring(speed > 2), tostring(turned < -0.5), tostring(boat.body == hull), tostring(boat.water == lake))"), "true true true true true");
+    EXPECT_EQ(fixture.lua("return string.format('%.0f %.0f', boat.forward, boat.right)"), "1 1");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() boat.right = 2 end) return message:match('The \"forward\".*')"), "The \"forward\" and \"right\" inputs of a 3D boat go from -1 to 1.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addBoat, world, {body = hull}) return message:match('A 3D boat.*')"), "A 3D boat needs the options \"body\", the dynamic body of its hull, and \"water\", a force field of the kind \"buoyancy\" that it floats on.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addBoat, world, {body = hull, water = lake, sails = 2}) return message:match('Unknown.*')"), "Unknown option \"sails\".");
+    EXPECT_EQ(fixture.lua("boat:destroy() local ok, message = pcall(function() return boat.forward end) return string.format('%s %s', tostring(boat.valid), message:match('The 3D boat.*'))"), "false The 3D boat was destroyed.");
+}
+
 } // namespace haylen::lua::physics3d

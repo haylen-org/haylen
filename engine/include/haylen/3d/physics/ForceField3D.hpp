@@ -84,6 +84,13 @@ class ForceField3D final {
     // The box that holds the area of the field in the world.
     [[nodiscard]] math::Box getBounds() const;
 
+    // Whether the point lies in the area of the field, which for water is under its surface.
+    [[nodiscard]] bool contains(math::Vec3 point) const;
+
+    [[nodiscard]] const World& getWorld() const noexcept {
+        return world;
+    }
+
     // The bodies that the last step acted on.
     [[nodiscard]] std::size_t getBodyCount() const noexcept {
         return bodyCount;
@@ -94,7 +101,6 @@ class ForceField3D final {
     static const std::array<std::pair<std::string_view, Falloff>, 3> kFalloffNames;
 
     static void check(const Options& value);
-    [[nodiscard]] bool contains(math::Vec3 point) const;
     [[nodiscard]] float fade(float distance) const;
     [[nodiscard]] math::Vec3 getPush(const Body& body, math::Vec3 center) const;
     void update(float deltaSeconds);

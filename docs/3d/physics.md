@@ -341,6 +341,18 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
+A [`Boat3D`](../lua-api/physics3d.md#boat3d), which `world:addBoat` makes, drives a body that floats on water, a force field of the kind `'buoyancy'`. The water floats the hull by the volume it has under the surface, and the boat adds what a hull and a propeller do. A propeller at `thrustPoint` pushes the hull while it is under the surface, and the rudder turns that push, so a propeller behind the center of mass turns the bow toward the side the rudder steers to. The water holds the hull much more across its direction than along it, so the boat goes where it points instead of sliding sideways, and slows its turns. A boat without input only slows its hull and leaves a hull that sleeps alone, so in still water its hull falls asleep as any body that floats does.
+
+```lua
+local boat = world:addBoat({body = hull, water = lake, thrustPoint = {0, -0.4, 2.4}, maxThrust = 12000})
+
+function scene:fixedUpdate(seconds)
+    boat.forward = input.value('throttle')
+    boat.right = input.value('steer')
+    self.world:step(seconds)
+end
+```
+
 ## Contacts and events
 
 A world tells the app what happened in a step through the events that `world:on` connects to, such as `contactBegin` when two bodies start touching or `sensorBegin` when a body enters a trigger zone. A listener ends with its owner, so the listeners of a scene end when it unloads. The [reference](../lua-api/physics3d.md#contacts-and-events) lists every event and the tables its listeners receive.

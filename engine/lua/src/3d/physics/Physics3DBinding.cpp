@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "3d/physics/Boat3DBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Cast3DBinding.hpp"
 #include "3d/physics/Character3DBinding.hpp"
@@ -130,6 +131,7 @@ void Physics3DBinding::install(lua_State* L) {
     WheeledVehicle3DBinding::install(L);
     Senses3DBinding::install(L);
     TrackedVehicle3DBinding::install(L);
+    Boat3DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics3d", &open);
 }
 

@@ -1025,6 +1025,49 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 | `body` | Body3D | read | The chassis, which belongs to the vehicle as the chassis of a [`WheeledVehicle3D`](#wheeledvehicle3d) does. |
 | `valid` | boolean | read | Whether the vehicle and its world live. |
 
+## Boat3D
+
+A `Boat3D`, named `haylen.Boat3D` in messages, drives a dynamic body that floats on the water of a [`ForceField3D`](#forcefield3d) of the kind `'buoyancy'`: a propeller at a point of the hull pushes it and a rudder steers it by turning that push, while the water holds the hull more across its direction than along it. Its world runs it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how it moves. Every member but `valid` and `destroy` raises `The 3D boat was destroyed.` once it is gone, and `The 3D physics world of the boat was destroyed.` once its world is gone.
+
+### world:addBoat(options)
+
+Makes a boat of the world on a body that the app made. The table `options` needs `body` and `water`, and an unknown key raises `Unknown option "<key>".`. Points and directions are in the space of the body, which faces negative `z` and has `y` up unless `forward` and `up` say otherwise. The boat keeps its body and its water alive, while the body stays a body of the world that the app changes and destroys as any other.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `body` | Body3D | required | The hull, a dynamic body of the world light enough to float. |
+| `water` | ForceField3D | required | The water it floats on, a force field of the kind `'buoyancy'` of the world. |
+| `thrustPoint` | Vec3 | `{0, 0, 2}` | Where the propeller pushes, under the surface and behind the center of mass, so the rudder turns the boat. |
+| `forward`, `up` | Vec3 | `{0, 0, -1}`, `{0, 1, 0}` | The forward and up directions of the hull, unit vectors at a right angle. |
+| `maxThrust` | number | `5000` | The most the propeller pushes, in newtons. |
+| `maxRudderAngle` | number | `0.5` | How far the rudder turns the push, in radians. |
+| `forwardDrag`, `sideDrag`, `turnDrag` | number | `0.1`, `2`, `1` | The rates per second at which the hull loses its speed through the water along its direction, across it and in turns around its up direction. A drag of `1` takes away about 63 percent of that speed each second. |
+
+- A missing body or water raises `A 3D boat needs the options "body", the dynamic body of its hull, and "water", a force field of the kind "buoyancy" that it floats on.`.
+- A body that is not a live dynamic body of the world raises `A 3D boat needs the option "body", a live dynamic body of its world.`, and a field of another kind or world raises `A 3D boat floats on water, a force field of the kind "buoyancy" of its world.`.
+- Directions that are not unit vectors at a right angle raise `The "forward" and "up" directions of a 3D boat must be vectors of length one at a right angle.`, and other values out of range raise `A 3D boat needs a finite "thrustPoint" and a "maxThrust", a "maxRudderAngle" and drags of zero or more.`.
+
+```lua
+local lake = world:addForceField({kind = 'buoyancy', position = {0, -5, 0}, size = {400, 10, 400}, linearDrag = 0.5, angularDrag = 0.05})
+local hull = world:addBody({shape = physics3d.newBox({2, 1, 5}, {density = 300}), position = {0, 0.5, 0}})
+local boat = world:addBoat({body = hull, water = lake, thrustPoint = {0, -0.4, 2.4}, maxThrust = 12000})
+```
+
+### boat:destroy()
+
+Stops the boat at once and leaves its body to the world. Destroying a destroyed boat does nothing.
+
+### Boat3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `forward` | number | read and write | The throttle, from -1, full astern, to 1. A throttle wakes the body. |
+| `right` | number | read and write | The rudder, from -1, left, to 1, right. A value out of range raises `The "forward" and "right" inputs of a 3D boat go from -1 to 1.`. |
+| `inWater` | boolean | read | Whether the hull touched the water in the last step. |
+| `body` | Body3D | read | The hull. |
+| `water` | ForceField3D | read | The water it floats on. |
+| `valid` | boolean | read | Whether the boat and its world live. |
+
 ## Senses
 
 The senses give the agents of a world what they see and hear, and publish it into the [perception](ai.md#perceptions) of each agent. A [sight](#sight3d) and a [hearing](#hearing3d) sit on the body of an agent, look and listen after every step of the world in C++, and the perception calls its listeners as `world:step` returns. The sights of a step cast their rays of line of sight together on the job system, so a world of a thousand guards makes no call of Lua for each one. Teams are the collision categories of the bodies. The [AI guide](../core/ai.md#perception) explains how senses, memory and decisions fit together.
