@@ -66,6 +66,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   content/BootstrapWriterTests.cpp
   content/CatalogTests.cpp
   content/ChannelPublisherTests.cpp
+  content/CollisionBakerTests.cpp
   content/ContentLuaTests.cpp
   content/ContentManagerTests.cpp
   content/ContentPackTests.cpp

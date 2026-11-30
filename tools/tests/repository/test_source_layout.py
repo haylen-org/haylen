@@ -16,7 +16,9 @@ class SourceLayoutTest:
     QUOTED_INCLUDE = re.compile(r'^\s*#\s*(?:include|import)\s*"([^"]+)"', re.MULTILINE)
     DEFINE = re.compile(r"^\s*#\s*define\s+([^\s(]+)", re.MULTILINE)
     # The macros that configure a dependency before its header or its implementation, the system headers of Windows among them, and the macro that exports the functions of a native library.
-    DEPENDENCY_MACROS = re.compile(r"^(?:STB\w*|STBI_\w+|MINIAUDIO_\w+|VMA_\w+|NANOSVG\w*|SDL_\w+|IMGUI_\w+|IM_\w+|WIN32_LEAN_AND_MEAN|NOMINMAX|[A-Z0-9_]+_EXPORT|\{\{MACRO\}\}_EXPORT)$")
+    DEPENDENCY_MACROS = re.compile(
+        r"^(?:STB\w*|STBI_\w+|MINIAUDIO_\w+|ENABLE_VHACD_\w+|VMA_\w+|NANOSVG\w*|SDL_\w+|IMGUI_\w+|IM_\w+|WIN32_LEAN_AND_MEAN|NOMINMAX|[A-Z0-9_]+_EXPORT|\{\{MACRO\}\}_EXPORT)$"
+    )
 
     @staticmethod
     def misplaced_source(name: str, text: str) -> str | None:

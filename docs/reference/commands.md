@@ -12,6 +12,7 @@ haylen plugin add|update|remove|list|new
 haylen project inspect
 haylen sdk build|join|list
 haylen app prepare|build|verify|run|package|sign|zip|shaders|serve|capture
+haylen app bake collision
 haylen serve <folder>
 haylen content build|verify|inspect|diff|publish|compact|keys
 haylen test
@@ -161,6 +162,16 @@ haylen app shaders [app] [--force]
 Compiles every shader under `content/shaders/` of the app into a `.shader` package with the code of every shader language of the engine. It compiles only the shaders whose package is out of date, or every one with `--force`.
 
 Result: `sources`, the shader sources, and `compiled`, the packages it wrote.
+
+### app bake collision
+
+```sh
+haylen app bake collision [app] --model <file> [--output <file>] [--max-hulls <count>] [--resolution <voxels>] [--max-vertices <count>]
+```
+
+Splits the triangle mesh of every collider of a body that moves by itself in a glTF file of the content of the app, such as `models/robot.glb`, into convex hulls, which a dynamic body takes and a triangle mesh is not, and writes the hulls into the file through `KHR_physics_rigid_bodies`, as the [3D physics guide](../3d/physics.md#baking-convex-hulls) describes. It writes the model itself unless `--output` names another file of the content of the same form. The content tool of the SDK of this machine bakes the hulls with V-HACD, which `--max-hulls`, 64 by default, `--resolution`, 400000 voxels by default, and `--max-vertices`, 64 points by default, steer. A model outside the content, one that is no glTF file or one without such a collider fails with a sentence that says what to change.
+
+Result: `model`, `output`, the file it wrote, and `report`, the lines of the content tool, one for each collider it split.
 
 ### app serve
 

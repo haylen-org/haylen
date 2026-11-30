@@ -7,7 +7,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class DependenciesTest:
-    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, and no sample, template or plugin of the repository brings a library, SDK or script of a third party."""
+    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the convex decomposition stays in the content tool, and no sample, template or plugin of the repository brings a library, SDK or script of a third party."""
 
     DEPENDENCIES = Repository.ENGINE / "cmake" / "haylen-dependencies.cmake"
     PATCHES = Repository.ENGINE / "cmake" / "patches"
@@ -85,6 +85,14 @@ class DependenciesTest:
             if not listed or not keyed or f"CUSTOM_CACHE_KEY ${{{prefix}_cache_key}}" not in arguments or f"SHA256=${{{prefix}_hash}}" not in arguments:
                 unkeyed.append(name)
         assert unkeyed == []
+
+    def test_convex_decomposition_stays_in_the_content_tool(self):
+        """V-HACD splits meshes for the content tool alone, so only its sources include it and only its library links it, and no app carries it."""
+        including = [name for name in TrackedFiles.names("engine") if PurePosixPath(name).suffix in (".cpp", ".hpp") and "VHACD.h" in (Repository.ROOT / name).read_text(encoding="utf-8")]
+        assert including
+        assert [name for name in including if not name.startswith("engine/tools/content/")] == []
+        linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if "haylen-vhacd" in (Repository.ROOT / name).read_text(encoding="utf-8")]
+        assert linking == ["engine/tools/content/CMakeLists.txt"]
 
     def test_no_sample_template_or_plugin_brings_code_of_a_third_party(self):
         bringing = []

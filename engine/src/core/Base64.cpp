@@ -1,5 +1,6 @@
 #include "core/Base64.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
 
@@ -8,7 +9,6 @@ namespace haylen::core {
 std::array<int, 256> Base64::makeTable() noexcept {
     std::array<int, 256> table{};
     table.fill(-1);
-    constexpr std::string_view kAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     for (std::size_t index = 0; index < kAlphabet.size(); ++index) {
         table[static_cast<unsigned char>(kAlphabet[index])] = static_cast<int>(index);
     }
@@ -56,6 +56,26 @@ std::optional<std::vector<std::uint8_t>> Base64::decode(std::string_view text) {
     }
 
     return bytes;
+}
+
+// Each group of three bytes is four characters of six bits, and the last group of one or two bytes pads its four characters with `=`.
+std::string Base64::encode(std::span<const std::uint8_t> bytes) {
+    std::string text;
+    text.reserve((bytes.size() + 2) / 3 * 4);
+    for (std::size_t start = 0; start < bytes.size(); start += 3) {
+        const std::size_t count = std::min<std::size_t>(3, bytes.size() - start);
+        std::uint32_t group = 0;
+        for (std::size_t index = 0; index < 3; ++index) {
+            group = (group << 8U) | (index < count ? bytes[start + index] : 0U);
+        }
+
+        for (std::size_t symbol = 0; symbol < 4; ++symbol) {
+            const auto value = (group >> (18U - 6U * symbol)) & 0x3FU;
+            text.push_back(symbol <= count ? kAlphabet[value] : '=');
+        }
+    }
+
+    return text;
 }
 
 } // namespace haylen::core

@@ -473,6 +473,16 @@ if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)
   )
 endif()
 
+# V-HACD splits a concave mesh into convex hulls, which the content tool writes into glTF files for the bodies that move. Only the content tool of the desktop SDK compiles it, so no app carries it.
+if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
+  CPMAddPackage(
+    NAME vhacd
+    URL "https://github.com/kmammou/v-hacd/archive/refs/tags/v4.1.0.tar.gz"
+    URL_HASH SHA256=9fe895cd10ec995d2171b11bde97aaaa221b418a3aaed0f5d9a068ae057d626b
+    DOWNLOAD_ONLY YES
+  )
+endif()
+
 if(HAYLEN_BUILD_TESTS AND (HAYLEN_DESKTOP OR HAYLEN_GPU_TESTS_ALONE))
   CPMAddPackage(
     NAME googletest

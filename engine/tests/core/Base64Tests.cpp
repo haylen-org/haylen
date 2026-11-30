@@ -25,4 +25,15 @@ TEST(Base64Test, RefusesTextThatIsNotBase64) {
     EXPECT_EQ(Base64::decode("UE9S@A=="), std::nullopt);
 }
 
+TEST(Base64Test, EncodesBytesWithThePaddingOfTheirLastGroup) {
+    const std::vector<std::uint8_t> port{'P', 'O', 'R', 'T'};
+    const std::vector<std::uint8_t> porte{'P', 'O', 'R', 'T', 'E'};
+    const std::vector<std::uint8_t> every{0x00, 0xFF, 0x10, 0xFB};
+    EXPECT_EQ(Base64::encode(port), "UE9SVA==");
+    EXPECT_EQ(Base64::encode(porte), "UE9SVEU=");
+    EXPECT_EQ(Base64::encode(std::vector<std::uint8_t>{'P', 'O', 'R'}), "UE9S");
+    EXPECT_EQ(Base64::encode({}), "");
+    EXPECT_EQ(Base64::decode(Base64::encode(every)), every);
+}
+
 } // namespace haylen::core

@@ -394,6 +394,14 @@ A file whose physics the world cannot hold fails with a sentence that names the 
 
 A joint whose two nodes do not move, or move with one body, holds nothing, so the world makes no joint for it.
 
+### Baking convex hulls
+
+A dynamic body collides only with convex shapes, so a collider that is the triangle mesh of a concave model, such as a chair or a car, makes the world refuse the body. The command `haylen app bake collision` splits each such mesh into convex hulls ahead of time with V-HACD, and writes them into the file: every hull becomes a mesh of its points and a child of the node of the collider, whose collider is the hull of that mesh, with the material and the filter of the collider it replaces. The body then loads as a compound of the hulls. The [command reference](../reference/commands.md#app-bake-collision) lists its options.
+
+```sh
+haylen app bake collision --model models/chair.glb --max-hulls 16
+```
+
 ## Contacts and events
 
 A world tells the app what happened in a step through the events that `world:on` connects to, such as `contactBegin` when two bodies start touching or `sensorBegin` when a body enters a trigger zone. A listener ends with its owner, so the listeners of a scene end when it unloads. The [reference](../lua-api/physics3d.md#contacts-and-events) lists every event and the tables its listeners receive.

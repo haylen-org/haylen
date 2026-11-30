@@ -14,6 +14,7 @@
 #include "content/BootstrapWriter.hpp"
 #include "content/BytecodeCompiler.hpp"
 #include "content/ChannelPublisher.hpp"
+#include "content/CollisionBaker.hpp"
 #include "content/RecordCache.hpp"
 #include "content/ReleaseBuilder.hpp"
 #include "content/ReleasePackage.hpp"
@@ -131,7 +132,7 @@ ContentTool::ContentTool(std::ostream& standardOutput, std::ostream& errorOutput
 int ContentTool::run(std::span<const std::string> arguments) {
     try {
         if (arguments.empty()) {
-            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\" or \"bootstrap\".");
+            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\" or \"collision\".");
         }
 
         const std::string& command = arguments.front();
@@ -154,8 +155,10 @@ int ContentTool::run(std::span<const std::string> arguments) {
             runCompact(rest);
         } else if (command == "bootstrap") {
             runBootstrap(rest);
+        } else if (command == "collision") {
+            runCollision(rest);
         } else {
-            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\" and \"bootstrap\".");
+            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\" and \"collision\".");
         }
 
         return 0;
@@ -399,6 +402,24 @@ void ContentTool::runCompact(Arguments& arguments) {
     const ChannelPublisher publisher(store.getContentKeys(), store.getActiveKeyId(), store.getSigningKey());
     const ChannelPublisher::Compaction compaction = publisher.compact(tree, keep);
     output << std::format("Removed {} manifests and {} packs of {} bytes that no channel reaches within its last {} generations.\n", compaction.manifests, compaction.packs, compaction.bytes, keep);
+}
+
+// Bakes the convex hulls of the colliders of a glTF file of the app, in place or into another file of its content.
+void ContentTool::runCollision(Arguments& arguments) {
+    const std::filesystem::path app = arguments.takeOption("app");
+    const std::string model = arguments.takeOption("model");
+    const std::string target = arguments.takeOptional("output").value_or(model);
+    CollisionBaker::Options options;
+    options.maxHulls = static_cast<std::uint32_t>(arguments.takeOptionalNumber("max-hulls").value_or(options.maxHulls));
+    options.resolution = static_cast<std::uint32_t>(arguments.takeOptionalNumber("resolution").value_or(options.resolution));
+    options.maxVertices = static_cast<std::uint32_t>(arguments.takeOptionalNumber("max-vertices").value_or(options.maxVertices));
+    arguments.finish();
+
+    for (const CollisionBaker::Split& split : CollisionBaker::bake(app, model, target, options)) {
+        output << std::format("Split the collider of the node {} into {} convex hulls.\n", split.node, split.hulls);
+    }
+
+    output << std::format("Wrote the hulls into \"{}\".\n", target);
 }
 
 void ContentTool::runBootstrap(Arguments& arguments) {
