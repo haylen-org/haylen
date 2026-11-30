@@ -9,7 +9,7 @@
 
 namespace haylen::animation3d {
 
-// Reads the accessors of a glTF document for the clips, skeletons, skins and morph targets that the document makes, and reports an accessor that the document lacks, of the wrong kind, whose data lies outside its buffers or that gives more values than the reader holds as the `gltf::ReadError` of the file, with the part of the file that `owner` names.
+// Reads the accessors of a glTF document for the clips, skeletons, skins and morph targets that the document makes, and reports an accessor that the document lacks or of the wrong kind as the `gltf::ReadError` of the file, with the part of the file that `owner` names, while `gltf::AccessorReader` reports the rest of what an accessor does wrong.
 class GltfAccessors3D final {
   public:
     [[nodiscard]] static std::vector<float> readFloats(const gltf::Document& document, std::size_t accessor, const std::string& owner);

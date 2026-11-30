@@ -1,7 +1,6 @@
 #include "3d/animation/GltfAccessors3D.hpp"
 
 #include <format>
-#include <stdexcept>
 
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
@@ -13,11 +12,7 @@ std::vector<float> GltfAccessors3D::readFloats(const gltf::Document& document, s
         fail(accessor, owner);
     }
 
-    try {
-        return gltf::AccessorReader::readFloats(document, accessor);
-    } catch (const std::invalid_argument& error) {
-        throw gltf::ReadError(gltf::ReadError::Problem::AccessorOutOfRange, std::format("The accessor {} of {} does not give its values. {} Export the model again from the tool that made it, so it follows glTF 2.0.", accessor, owner, error.what()));
-    }
+    return gltf::AccessorReader::readFloats(document, accessor);
 }
 
 std::vector<std::uint32_t> GltfAccessors3D::readUnsigned(const gltf::Document& document, std::size_t accessor, const std::string& owner) {
@@ -31,11 +26,7 @@ std::vector<std::uint32_t> GltfAccessors3D::readUnsigned(const gltf::Document& d
         throw gltf::ReadError(gltf::ReadError::Problem::AccessorFormat, std::format("The accessor {} of {} holds numbers other than whole unsigned numbers. Export the model again from the tool that made it, so it follows glTF 2.0.", accessor, owner));
     }
 
-    try {
-        return gltf::AccessorReader::readUnsigned(document, accessor);
-    } catch (const std::invalid_argument& error) {
-        throw gltf::ReadError(gltf::ReadError::Problem::AccessorOutOfRange, std::format("The accessor {} of {} does not give its values. {} Export the model again from the tool that made it, so it follows glTF 2.0.", accessor, owner, error.what()));
-    }
+    return gltf::AccessorReader::readUnsigned(document, accessor);
 }
 
 void GltfAccessors3D::fail(std::size_t accessor, const std::string& owner) {

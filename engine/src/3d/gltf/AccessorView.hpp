@@ -4,19 +4,21 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
 
 namespace haylen::gltf {
 
-// Walks the elements of an accessor in order, with the values of its sparse part in place, and hands each one as the numbers it stores, so integers stay exact and normalized integers can be turned into floats by `normalize`. It checks at construction that the accessor and its buffer views lie inside the loaded buffers, and while it walks that the sparse indices grow and stay below the count, so a document that code changed never reads outside its bytes.
+// Walks the elements of an accessor in order, with the values of its sparse part in place, and hands each one as the numbers it stores, so integers stay exact and normalized integers can be turned into floats by `normalize`. It checks at construction that the accessor and its buffer views lie inside the loaded buffers, and while it walks that the sparse indices grow and stay below the count, so a document that code changed never reads outside its bytes, and reports what it finds wrong as the `ReadError` of the file.
 class AccessorView final {
   public:
     static constexpr std::size_t kMaxComponents = 16;
 
-    // Throws `std::out_of_range` for an accessor that the document lacks and `std::invalid_argument` for one whose bytes lie outside its buffers.
+    // Throws `std::out_of_range` for an accessor that the document lacks, and `ReadError` for one that names a buffer view or a buffer that the document lacks, whose bytes lie outside its buffers or whose sparse part replaces more elements than it holds or has indices that are not integers. A walk throws `ReadError` too for sparse indices that do not grow or pass the count.
     AccessorView(const Document& document, std::size_t accessor);
 
     [[nodiscard]] const Accessor& getAccessor() const noexcept {
@@ -64,6 +66,9 @@ class AccessorView final {
     [[nodiscard]] static bool fits(std::uint64_t offset, std::uint64_t count, std::uint64_t stride, std::uint64_t size, std::uint64_t length) noexcept;
     [[nodiscard]] const std::uint8_t* locateView(const Document& document, std::size_t view, std::uint64_t offset, std::uint64_t count, std::uint64_t stride, std::uint64_t size) const;
 
+    // Throws the read error of the file with a sentence that names the accessor and what it does wrong.
+    [[noreturn]] void fail(ReadError::Problem problem, std::string_view reason) const;
+
     template <typename T> void read(const std::uint8_t* element, std::array<double, kMaxComponents>& values) const {
         for (std::size_t component = 0; component < components; ++component) {
             T value{};
@@ -84,7 +89,7 @@ class AccessorView final {
                 ++position;
                 replaced = position < sparseCount ? getSparseIndex(position) : accessor->count;
                 if (replaced <= previous) {
-                    throw std::invalid_argument("The sparse indices of an accessor do not grow from one to the next.");
+                    fail(ReadError::Problem::InvalidSparseIndices, "has sparse indices that do not grow from one to the next");
                 }
             } else if (base != nullptr) {
                 read<T>(base + element * stride, values);
@@ -96,10 +101,12 @@ class AccessorView final {
         }
 
         if (position < sparseCount) {
-            throw std::invalid_argument("A sparse index of an accessor lies past its count.");
+            fail(ReadError::Problem::InvalidSparseIndices, "has a sparse index past its count");
         }
     }
 
+    const std::string* file;
+    std::size_t index;
     const Accessor* accessor;
     std::size_t components;
     std::size_t elementSize;

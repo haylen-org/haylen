@@ -133,6 +133,8 @@ const std::vector<float> positions = haylen::gltf::AccessorReader::readFloats(do
 
 The function `Reader::read` runs the three steps at once, from a package or from bytes in memory, and every step takes the limits as its last argument.
 
+`AccessorReader` reads an accessor as floats with `readFloats`, or as whole unsigned numbers with `readUnsigned`. It checks a document again, since code may change a document after the reader read it, and refuses what the document gives wrong with a `ReadError` that names the file and the accessor: a buffer view or a buffer that the document lacks (`InvalidIndex`), a buffer view outside its buffer (`BufferViewOutOfRange`), an accessor outside its buffer view (`AccessorOutOfRange`), a sparse part whose indices pass the count, do not grow or are not integers (`InvalidSparseIndices` or `AccessorFormat`), and more values than the reader holds from one accessor (`LimitExceeded`). An accessor that the document lacks is a wrong call, which throws `std::out_of_range`.
+
 ## Performance
 
 The model benchmark, `haylen engine bench --suite models`, reads a skinned grid of a million vertices with normals, tangents, texture coordinates, joints and weights and two million triangles, a GLB file of 88 MiB in memory, and times each step on its own. On a Linux machine with an Intel Xeon Platinum 8488C, in the Release build:

@@ -1,12 +1,13 @@
 #include "3d/gltf/AccessorView.hpp"
 
 #include <algorithm>
+#include <format>
 #include <limits>
 #include <string>
 
 namespace haylen::gltf {
 
-AccessorView::AccessorView(const Document& document, std::size_t index) : accessor(&document.accessors.at(index)), components(accessor->getComponentCount()), elementSize(accessor->getElementSize()) {
+AccessorView::AccessorView(const Document& document, std::size_t accessorIndex) : file(&document.file), index(accessorIndex), accessor(&document.accessors.at(accessorIndex)), components(accessor->getComponentCount()), elementSize(accessor->getElementSize()) {
     const std::size_t componentSize = Accessor::getComponentSize(accessor->componentType);
     const std::size_t rows = Accessor::getColumnRows(accessor->type);
     const std::size_t columnSize = components == rows ? componentSize * rows : (componentSize * rows + 3) / 4 * 4;
@@ -15,7 +16,11 @@ AccessorView::AccessorView(const Document& document, std::size_t index) : access
     }
 
     if (accessor->bufferView) {
-        const BufferView& view = document.bufferViews.at(*accessor->bufferView);
+        if (*accessor->bufferView >= document.bufferViews.size()) {
+            fail(ReadError::Problem::InvalidIndex, std::format("names buffer view {}, which the file lacks", *accessor->bufferView));
+        }
+
+        const BufferView& view = document.bufferViews[*accessor->bufferView];
         stride = view.byteStride.value_or(static_cast<std::uint32_t>(elementSize));
         base = locateView(document, *accessor->bufferView, accessor->byteOffset, accessor->count, stride, elementSize);
     }
@@ -24,8 +29,12 @@ AccessorView::AccessorView(const Document& document, std::size_t index) : access
         const Accessor::Sparse& sparse = *accessor->sparse;
         sparseCount = sparse.count;
         sparseIndexSize = Accessor::getComponentSize(sparse.indicesComponentType);
-        if (sparseCount > accessor->count || sparse.indicesComponentType == Accessor::ComponentType::Float) {
-            throw std::invalid_argument("The sparse part of an accessor replaces more elements than it holds or has indices that are not integers.");
+        if (sparseCount > accessor->count) {
+            fail(ReadError::Problem::InvalidSparseIndices, std::format("has a sparse part that replaces {} elements of its {}", sparseCount, accessor->count));
+        }
+
+        if (sparse.indicesComponentType == Accessor::ComponentType::Float) {
+            fail(ReadError::Problem::AccessorFormat, "has sparse indices that are not integers");
         }
 
         sparseIndices = locateView(document, sparse.indicesBufferView, sparse.indicesByteOffset, sparseCount, sparseIndexSize, sparseIndexSize);
@@ -48,11 +57,22 @@ bool AccessorView::fits(std::uint64_t offset, std::uint64_t count, std::uint64_t
 }
 
 const std::uint8_t* AccessorView::locateView(const Document& document, std::size_t view, std::uint64_t offset, std::uint64_t count, std::uint64_t step, std::uint64_t size) const {
-    const BufferView& bufferView = document.bufferViews.at(view);
-    const Buffer& buffer = document.buffers.at(bufferView.buffer);
-    const bool viewFits = fits(bufferView.byteOffset, 1, 0, bufferView.byteLength, buffer.data.size());
-    if (!viewFits || !fits(offset, count, step, size, bufferView.byteLength)) {
-        throw std::invalid_argument("An accessor of the glTF document reads outside the bytes of its buffer view or its buffer.");
+    if (view >= document.bufferViews.size()) {
+        fail(ReadError::Problem::InvalidIndex, std::format("names buffer view {}, which the file lacks", view));
+    }
+
+    const BufferView& bufferView = document.bufferViews[view];
+    if (bufferView.buffer >= document.buffers.size()) {
+        fail(ReadError::Problem::InvalidIndex, std::format("reads buffer view {}, which names buffer {}, which the file lacks", view, bufferView.buffer));
+    }
+
+    const Buffer& buffer = document.buffers[bufferView.buffer];
+    if (!fits(bufferView.byteOffset, 1, 0, bufferView.byteLength, buffer.data.size())) {
+        fail(ReadError::Problem::BufferViewOutOfRange, std::format("reads buffer view {}, which lies outside the bytes of its buffer", view));
+    }
+
+    if (!fits(offset, count, step, size, bufferView.byteLength)) {
+        fail(ReadError::Problem::AccessorOutOfRange, std::format("reads outside the bytes of buffer view {}", view));
     }
 
     return buffer.data.data() + bufferView.byteOffset + offset;
@@ -74,6 +94,10 @@ std::uint64_t AccessorView::getSparseIndex(std::uint64_t position) const noexcep
         return value;
     }
     }
+}
+
+void AccessorView::fail(ReadError::Problem problem, std::string_view reason) const {
+    throw ReadError(problem, std::format("The accessor {} of the glTF file \"{}\" {}. Export the model again from the tool that made it, so it follows glTF 2.0.", index, *file, reason));
 }
 
 double AccessorView::normalize(Accessor::ComponentType componentType, double stored) noexcept {

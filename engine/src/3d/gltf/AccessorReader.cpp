@@ -1,10 +1,12 @@
 #include "haylen/3d/gltf/AccessorReader.hpp"
 
 #include <array>
+#include <format>
 #include <stdexcept>
 
 #include "3d/gltf/AccessorView.hpp"
 #include "haylen/3d/gltf/Limits.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
 
 namespace haylen::gltf {
 
@@ -12,7 +14,7 @@ std::vector<float> AccessorReader::readFloats(const Document& document, std::siz
     const AccessorView view(document, accessor);
     const std::size_t components = view.getComponents();
     if (view.getCount() > Limits{}.maxBufferBytes / (components * sizeof(float))) {
-        throw std::invalid_argument("An accessor of the glTF document gives more values than the reader holds.");
+        tooMany(document, accessor);
     }
 
     std::vector<float> values;
@@ -40,7 +42,7 @@ std::vector<std::uint32_t> AccessorReader::readUnsigned(const Document& document
 
     const std::size_t components = view.getComponents();
     if (view.getCount() > Limits{}.maxBufferBytes / (components * sizeof(std::uint32_t))) {
-        throw std::invalid_argument("An accessor of the glTF document gives more values than the reader holds.");
+        tooMany(document, accessor);
     }
 
     std::vector<std::uint32_t> values;
@@ -53,6 +55,10 @@ std::vector<std::uint32_t> AccessorReader::readUnsigned(const Document& document
     });
     // clang-format on
     return values;
+}
+
+void AccessorReader::tooMany(const Document& document, std::size_t accessor) {
+    throw ReadError(ReadError::Problem::LimitExceeded, std::format("The accessor {} of the glTF file \"{}\" gives more values than the {} bytes of numbers that the reader holds from one accessor. Split the model into smaller files.", accessor, document.file, Limits{}.maxBufferBytes));
 }
 
 } // namespace haylen::gltf
