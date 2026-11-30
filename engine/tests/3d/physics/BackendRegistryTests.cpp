@@ -186,6 +186,9 @@ class BackendRegistryTest : public ::testing::Test {
             [[nodiscard]] std::unique_ptr<WheeledVehicleMotion3D> createWheeledVehicle(BodyId, const WheeledVehicle3D::Options&) override {
                 throw std::logic_error(kNoBodies);
             }
+            [[nodiscard]] std::unique_ptr<TrackedVehicleMotion3D> createTrackedVehicle(BodyId, const TrackedVehicle3D::Options&) override {
+                throw std::logic_error(kNoBodies);
+            }
             bool applyBuoyancy(BodyId, const Body::Water&, math::Vec3, float, bool) override {
                 throw std::logic_error(kNoBodies);
             }

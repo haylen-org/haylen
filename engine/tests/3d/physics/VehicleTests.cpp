@@ -8,6 +8,7 @@
 #include <string>
 
 #include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
@@ -50,14 +51,51 @@ class PhysicsVehicle3DTest : public ::testing::Test {
         return options;
     }
 
-    static void drive(World& world, WheeledVehicle3D& vehicle, WheeledVehicle3D::Input input, int steps) {
+    // A tank of five wheels on each track that faces negative z and drives each track by its rearmost wheel.
+    [[nodiscard]] TrackedVehicle3D::Options tank() const {
+        TrackedVehicle3D::Options options{.shape = make(CollisionShape3D::Box{.size = {3.4F, 1.0F, 6.4F}}), .position = {0.0F, 1.2F, 0.0F}};
+        for (TrackedVehicle3D::Track* track : {&options.leftTrack, &options.rightTrack}) {
+            const float side = track == &options.leftTrack ? -1.7F : 1.7F;
+            for (const float z : {-2.4F, -1.2F, 0.0F, 1.2F, 2.4F}) {
+                track->wheels.push_back(options.wheels.size());
+                options.wheels.push_back({.position = {side, -0.5F, z}});
+            }
+
+            track->drivenWheel = track->wheels.back();
+        }
+
+        return options;
+    }
+
+    // A static ramp that rises toward negative z by the angle, whose surface passes through the origin.
+    Body addRamp(World& world, float angle) const {
+        const math::Quat tilt = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, angle);
+        const math::Vec3 normal = tilt.rotate({0.0F, 1.0F, 0.0F});
+        return world.addBody({.type = Body::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 80.0F}}), .position = normal * -0.5F, .rotation = tilt, .friction = 1.0F});
+    }
+
+    // Drives a vehicle of 4000 kilograms up a ramp of the angle with the throttle open for five seconds, and returns how far up the ramp it went.
+    template <typename Vehicle> [[nodiscard]] float climb(typename Vehicle::Options options, float angle) {
+        World world({}, backend);
+        addRamp(world, angle);
+        const math::Quat tilt = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, angle);
+        options.mass = 4000.0F;
+        options.position = tilt.rotate({0.0F, 1.2F, 0.0F});
+        options.rotation = tilt;
+        Vehicle vehicle(world, options);
+        drive(world, vehicle, typename Vehicle::Input{.forward = 1.0F}, 300);
+        const math::Vec3 uphill = tilt.rotate(math::Vec3::forward());
+        return math::Vec3::dot(vehicle.getBody().getPosition() - options.position, uphill);
+    }
+
+    template <typename Vehicle, typename Input> static void drive(World& world, Vehicle& vehicle, Input input, int steps) {
         vehicle.setInput(input);
         for (int step = 0; step < steps; ++step) {
             world.step(kStep);
         }
     }
 
-    [[nodiscard]] static float uprightness(const WheeledVehicle3D& vehicle) {
+    template <typename Vehicle> [[nodiscard]] static float uprightness(const Vehicle& vehicle) {
         return vehicle.getBody().getRotation().rotate({0.0F, 1.0F, 0.0F}).y;
     }
 
@@ -79,12 +117,12 @@ TEST_F(PhysicsVehicle3DTest, AcceleratesStraightAlongItsForwardDirectionAndShift
     World world({}, backend);
     const Body floor = addFloor(world);
     WheeledVehicle3D vehicle(world, car());
-    drive(world, vehicle, {}, 60);
+    drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
     ASSERT_TRUE(vehicle.getWheel(0).contact);
     ASSERT_TRUE(vehicle.getWheel(0).ground);
     EXPECT_EQ(*vehicle.getWheel(0).ground, floor);
 
-    drive(world, vehicle, {.forward = 1.0F}, 420);
+    drive(world, vehicle, WheeledVehicle3D::Input{.forward = 1.0F}, 420);
     const math::Vec3 velocity = vehicle.getBody().getLinearVelocity();
     EXPECT_GT(-velocity.z, 14.0F);
     EXPECT_LT(std::abs(vehicle.getBody().getPosition().x), 0.5F);
@@ -97,12 +135,12 @@ TEST_F(PhysicsVehicle3DTest, BrakesToAStopWithoutTurningOrTipping) {
     World world({}, backend);
     addFloor(world);
     WheeledVehicle3D vehicle(world, car());
-    drive(world, vehicle, {}, 60);
-    drive(world, vehicle, {.forward = 1.0F}, 180);
+    drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+    drive(world, vehicle, WheeledVehicle3D::Input{.forward = 1.0F}, 180);
     const float moving = vehicle.getBody().getLinearVelocity().getLength();
     ASSERT_GT(moving, 8.0F);
 
-    drive(world, vehicle, {.brake = 1.0F}, 240);
+    drive(world, vehicle, WheeledVehicle3D::Input{.brake = 1.0F}, 240);
     EXPECT_LT(vehicle.getBody().getLinearVelocity().getLength(), 0.1F);
     EXPECT_LT(std::abs(vehicle.getBody().getPosition().x), 0.5F);
     EXPECT_GT(uprightness(vehicle), 0.98F);
@@ -113,8 +151,8 @@ TEST_F(PhysicsVehicle3DTest, CornersStablyWhereItSteers) {
     World world({}, backend);
     addFloor(world);
     WheeledVehicle3D vehicle(world, car());
-    drive(world, vehicle, {}, 60);
-    drive(world, vehicle, {.forward = 0.5F}, 120);
+    drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+    drive(world, vehicle, WheeledVehicle3D::Input{.forward = 0.5F}, 120);
     float lowest = 1.0F;
     float turned = 0.0F;
     vehicle.setInput({.forward = 0.5F, .right = 1.0F});
@@ -132,12 +170,12 @@ TEST_F(PhysicsVehicle3DTest, RidesAMotorcycleUprightAndLeansIntoItsTurns) {
     World world({}, backend);
     addFloor(world);
     WheeledVehicle3D bike(world, motorcycle());
-    drive(world, bike, {}, 60);
-    drive(world, bike, {.forward = 0.6F}, 180);
+    drive(world, bike, WheeledVehicle3D::Input{}, 60);
+    drive(world, bike, WheeledVehicle3D::Input{.forward = 0.6F}, 180);
     EXPECT_GT(uprightness(bike), 0.98F);
     EXPECT_GT(-bike.getBody().getLinearVelocity().z, 4.0F);
 
-    drive(world, bike, {.forward = 0.6F, .right = 0.5F}, 60);
+    drive(world, bike, WheeledVehicle3D::Input{.forward = 0.6F, .right = 0.5F}, 60);
     const math::Vec3 side = bike.getBody().getRotation().rotate({1.0F, 0.0F, 0.0F});
     EXPECT_LT(side.y, -0.05F);
     EXPECT_GT(uprightness(bike), 0.7F);
@@ -163,6 +201,73 @@ TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsCh
     EXPECT_EQ(world.getStats().bodies, 1);
     vehicle.reset();
     EXPECT_FALSE(chassis.isValid());
+    EXPECT_EQ(world.getStats().bodies, 0);
+}
+
+TEST_F(PhysicsVehicle3DTest, DrivesATrackedVehicleStraightAndShiftsUp) {
+    World world({}, backend);
+    const Body floor = addFloor(world);
+    TrackedVehicle3D vehicle(world, tank());
+    drive(world, vehicle, TrackedVehicle3D::Input{}, 60);
+    ASSERT_TRUE(vehicle.getWheel(2).contact);
+    ASSERT_TRUE(vehicle.getWheel(2).ground);
+    EXPECT_EQ(*vehicle.getWheel(2).ground, floor);
+
+    drive(world, vehicle, TrackedVehicle3D::Input{.forward = 1.0F}, 360);
+    EXPECT_GT(-vehicle.getBody().getLinearVelocity().z, 4.0F);
+    EXPECT_LT(std::abs(vehicle.getBody().getPosition().x), 0.5F);
+    EXPECT_GE(vehicle.getGear(), 2);
+    EXPECT_GT(vehicle.getWheel(0).angularVelocity, 0.0F);
+    EXPECT_GT(uprightness(vehicle), 0.98F);
+}
+
+// Running the left track forward and the right track backward turns the tank clockwise as seen from above, where it stands.
+TEST_F(PhysicsVehicle3DTest, TurnsATrackedVehicleOnTheSpotWhenItsTracksRunOppositeWays) {
+    World world({}, backend);
+    addFloor(world);
+    TrackedVehicle3D vehicle(world, tank());
+    drive(world, vehicle, TrackedVehicle3D::Input{}, 60);
+    const math::Vec3 start = vehicle.getBody().getPosition();
+    float turned = 0.0F;
+    vehicle.setInput({.forward = 1.0F, .leftRatio = 1.0F, .rightRatio = -1.0F});
+    for (int step = 0; step < 240; ++step) {
+        world.step(kStep);
+        turned += vehicle.getBody().getAngularVelocity().y * kStep;
+    }
+
+    const math::Vec3 moved = vehicle.getBody().getPosition() - start;
+    const math::Vec3 sideways{moved.x, 0.0F, moved.z};
+    EXPECT_LT(turned, -1.0F);
+    EXPECT_LT(sideways.getLength(), 1.0F);
+    EXPECT_GT(uprightness(vehicle), 0.98F);
+}
+
+// A ramp of 30 degrees takes more than the engine of the car gives its wheels, while the tank grips it with its tracks and climbs.
+TEST_F(PhysicsVehicle3DTest, ClimbsASlopeOnTracksThatACarOfTheSameMassCannot) {
+    const float angle = 30.0F * math::Math::kPi / 180.0F;
+    EXPECT_GT(climb<TrackedVehicle3D>(tank(), angle), 3.0F);
+    EXPECT_LT(climb<WheeledVehicle3D>(car(), angle), 0.5F);
+}
+
+TEST_F(PhysicsVehicle3DTest, RefusesTracksWithSentencesThatNameThem) {
+    World world({}, backend);
+    TrackedVehicle3D::Options stray = tank();
+    stray.leftTrack.wheels.pop_back();
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(TrackedVehicle3D(world, stray)); }), "Each track of a 3D tracked vehicle needs its wheels, by their places in the list of wheels, with its \"drivenWheel\" among them.");
+    TrackedVehicle3D::Options shared = tank();
+    shared.rightTrack.wheels.push_back(0);
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(TrackedVehicle3D(world, shared)); }), "Every wheel of a 3D tracked vehicle belongs to exactly one of its tracks.");
+    TrackedVehicle3D::Options heavy = tank();
+    heavy.leftTrack.differentialRatio = 0.0F;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(TrackedVehicle3D(world, heavy)); }), "The tracks of a 3D tracked vehicle need an \"inertia\" and a \"differentialRatio\" above zero and an \"angularDamping\" and a \"maxBrakeTorque\" of zero or more.");
+    TrackedVehicle3D::Options stalling = tank();
+    stalling.gearbox.shiftUpRPM = 5000.0F;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(TrackedVehicle3D(world, stalling)); }), "The gearbox of a 3D vehicle needs times and a \"clutchStrength\" of zero or more and a \"shiftDownRPM\" above zero and below its \"shiftUpRPM\", which an automatic gearbox keeps below the \"maxRPM\" of the engine.");
+
+    TrackedVehicle3D vehicle(world, tank());
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { vehicle.setInput({.forward = 1.0F, .leftRatio = 0.0F}); }), "The \"forward\" input of a 3D tracked vehicle goes from -1 to 1, its \"leftRatio\" and \"rightRatio\" from -1 to 1 without 0, and its \"brake\" from 0 to 1.");
+    EXPECT_EQ(world.getStats().bodies, 1);
+    vehicle.destroy();
     EXPECT_EQ(world.getStats().bodies, 0);
 }
 

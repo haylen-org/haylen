@@ -329,6 +329,18 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
+A [`TrackedVehicle3D`](../lua-api/physics3d.md#trackedvehicle3d), which `world:addTrackedVehicle` makes, runs on two tracks, such as a tank or a bulldozer. Each track lists its wheels and names the driven wheel, which the engine turns through the gearbox, and the track turns its other wheels at the same speed. A track grips the ground under all of its wheels with much more friction than a tire, so a tracked vehicle climbs slopes that a car of the same mass cannot. It has no steering wheels: it steers by running its tracks at different speeds. The inputs `leftRatio` and `rightRatio` set how fast each track runs as a share of the speed the engine gives it, so `0.5` on one side turns toward that side, and a ratio of `-1` on one side with the throttle open turns the vehicle on the spot.
+
+```lua
+function scene:fixedUpdate(seconds)
+    local steer = input.value('steer')
+    tank.forward = math.max(input.value('throttle'), math.abs(steer))
+    tank.leftRatio = steer < 0 and -1 or 1
+    tank.rightRatio = steer > 0 and -1 or 1
+    self.world:step(seconds)
+end
+```
+
 ## Contacts and events
 
 A world tells the app what happened in a step through the events that `world:on` connects to, such as `contactBegin` when two bodies start touching or `sensorBegin` when a body enters a trigger zone. A listener ends with its owner, so the listeners of a scene end when it unloads. The [reference](../lua-api/physics3d.md#contacts-and-events) lists every event and the tables its listeners receive.

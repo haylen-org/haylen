@@ -892,6 +892,8 @@ Each wheel takes these keys:
 | `maxBrakeTorque`, `maxHandBrakeTorque` | number | `1500`, `4000` | The most the brake and the hand brake hold the wheel, in newton meters. |
 
 - No wheels raise `A 3D vehicle needs at least one wheel.`, and a missing list raises `A 3D vehicle needs the option "wheels", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.`.
+- A wheel whose position is not finite, whose directions are zero, whose radius is not above zero, whose `suspensionMaxLength` is below its `suspensionMinLength` or whose sizes or springs are negative raises `The wheels of a 3D vehicle need finite positions, directions that are not zero, a radius above zero, a "suspensionMaxLength" of at least the "suspensionMinLength" and sizes and springs of zero or more.`, and negative steering or brakes raise `The "maxSteerAngle", "maxBrakeTorque" and "maxHandBrakeTorque" of the wheels of a 3D vehicle must be finite numbers of zero or more.`.
+- An engine or a gearbox out of range raises `The engine of a 3D vehicle needs a "maxTorque", an "inertia" and an "angularDamping" of zero or more and a "minRPM" above zero and below its "maxRPM".`, `The gearbox of a 3D vehicle needs at least one gear with a ratio above zero, and reverse gears with ratios below zero.` or `The gearbox of a 3D vehicle needs times and a "clutchStrength" of zero or more and a "shiftDownRPM" above zero and below its "shiftUpRPM", which an automatic gearbox keeps below the "maxRPM" of the engine.`.
 - A differential or an anti-roll bar of a wheel that is not in the list, or of the same wheel twice, raises `The differentials and anti-roll bars of a 3D vehicle name two different wheels, or a differential one wheel, by their places in the list of wheels.`.
 - A motorcycle of another number of wheels raises `A 3D motorcycle needs two wheels, the front wheel first.`.
 - A world that holds `maxBodies` bodies already raises `The 3D physics world holds "maxBodies" bodies already.` with what to do.
@@ -933,6 +935,94 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 | `gear` | integer | read and write | The gear, above 0 forward, below 0 reverse and 0 for neutral. Writing shifts, and a gear that the gearbox lacks raises `The gearbox of the 3D vehicle has no such gear.`. |
 | `wheelCount` | integer | read | The number of wheels. |
 | `body` | Body3D | read | The chassis, whose events, data, friction and filters change through it, while destroying it or changing its type or shape raises `The body of a 3D vehicle belongs to the vehicle. Change it through the vehicle.`. |
+| `valid` | boolean | read | Whether the vehicle and its world live. |
+
+## TrackedVehicle3D
+
+A `TrackedVehicle3D`, named `haylen.TrackedVehicle3D` in messages, is a vehicle on two tracks, such as a tank or a bulldozer: a dynamic body, its chassis, held up by the wheels of its tracks, which cast down to the ground in every step, and driven by an engine through a gearbox into the driven wheel of each track. Its world drives it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how it steers. Every member but `valid` and `destroy` raises `The 3D vehicle was destroyed.` once it is gone, and `The 3D physics world of the vehicle was destroyed.` once its world is gone.
+
+### world:addTrackedVehicle(options)
+
+Makes a tracked vehicle of the world with its chassis. The table `options` needs `shape`, `wheels`, `leftTrack` and `rightTrack`, and an unknown key in it or in its tables raises `Unknown option "<key>".`. Directions and positions are in the space of the chassis, which faces negative `z` and has `y` up unless `forward` and `up` say otherwise, so its left side is at negative `x`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | CollisionShape3D | required | The shape of the chassis, which needs a volume. |
+| `position`, `rotation` | Vec3, Quat | the origin, no turn | Where the vehicle starts. |
+| `mass` | number | `4000` | The mass of the chassis in kilograms. |
+| `centerOfMass` | Vec3 | the center of the shape | The center of mass of the chassis. |
+| `category`, `mask` | string, integer or list | the first category, every category | The categories of the chassis and of the bodies that it and its wheels collide with. |
+| `up`, `forward` | Vec3 | `{0, 1, 0}`, `{0, 0, -1}` | The up and forward directions of the chassis, unit vectors. |
+| `maxPitchRollAngle` | number | pi | How far the chassis may pitch or roll, in radians, pi for no limit. |
+| `wheels` | list | required | The wheels of both tracks, as the next table lists. |
+| `leftTrack`, `rightTrack` | table | required | The tracks, as the table after it lists. Every wheel belongs to one track. |
+| `engine` | table | | `maxTorque` in newton meters, `500`, `minRPM` and `maxRPM`, `500` and `4000`, `inertia`, `0.5`, and `angularDamping`, `0.2`. |
+| `gearbox` | table | | `mode`, `'automatic'` or `'manual'`, `gearRatios`, `{4, 3, 2, 1}`, `reverseGearRatios`, `{-4, -3}`, `switchTime`, `0.5`, `clutchReleaseTime`, `0.3`, `switchLatency`, `0.5`, `shiftUpRPM` and `shiftDownRPM`, `3500` and `1000`, and `clutchStrength`, `10`. |
+
+Each wheel takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `position` | Vec3 | the origin | Where its suspension starts on the chassis. |
+| `suspensionDirection`, `up`, `forward` | Vec3 | `{0, -1, 0}`, `{0, 1, 0}`, `{0, 0, -1}` | How the suspension travels, and the up and forward of the wheel. |
+| `suspensionMinLength`, `suspensionMaxLength` | number | `0.3`, `0.5` | How far the suspension travels, in meters. |
+| `suspensionFrequency`, `suspensionDamping` | number | `1`, `0.5` | The spring of the suspension in hertz and its damping ratio. |
+| `radius`, `width` | number | `0.3`, `0.1` | The size of the wheel in meters. |
+| `longitudinalFriction`, `lateralFriction` | number | `4`, `2` | How well the track grips the ground under the wheel along and across the direction of the vehicle. |
+
+Each track takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `wheels` | list | required | The places of the wheels of the track in `wheels`, counted from 1. |
+| `drivenWheel` | integer | required | The place of the wheel that the engine turns, one of the wheels of the track. |
+| `inertia` | number | `10` | The inertia of the track and its wheels as seen on the driven wheel, in kilograms times square meters. |
+| `angularDamping` | number | `0.5` | How fast the track slows by itself. |
+| `maxBrakeTorque` | number | `15000` | The most the brake holds the driven wheel, in newton meters. |
+| `differentialRatio` | number | `6` | The ratio between the gearbox and the driven wheel. |
+
+- A missing track, or one without `wheels` or `drivenWheel`, raises `A 3D tracked vehicle needs the options "leftTrack" and "rightTrack", tables of "wheels", the places of the wheels of the track in the list of wheels, and "drivenWheel", the place of the wheel that the engine turns, such as {wheels = {1, 2, 3}, drivenWheel = 3}.`.
+- A track without wheels, with a wheel outside the list or whose driven wheel is not one of its wheels raises `Each track of a 3D tracked vehicle needs its wheels, by their places in the list of wheels, with its "drivenWheel" among them.`.
+- A wheel in no track or in both raises `Every wheel of a 3D tracked vehicle belongs to exactly one of its tracks.`.
+- A track whose `inertia` or `differentialRatio` is not above zero, or whose `angularDamping` or `maxBrakeTorque` is negative, raises `The tracks of a 3D tracked vehicle need an "inertia" and a "differentialRatio" above zero and an "angularDamping" and a "maxBrakeTorque" of zero or more.`, and negative friction raises `The "longitudinalFriction" and "lateralFriction" of the wheels of a 3D tracked vehicle must be finite numbers of zero or more.`.
+- The shape, the wheels, the engine, the gearbox and a full world raise the sentences of [`world:addWheeledVehicle`](#worldaddwheeledvehicleoptions).
+
+```lua
+local wheels = {}
+for _, x in ipairs({-1.7, 1.7}) do
+    for _, z in ipairs({-2.4, -1.2, 0, 1.2, 2.4}) do
+        wheels[#wheels + 1] = {position = {x, -0.5, z}}
+    end
+end
+
+local tank = world:addTrackedVehicle({
+    shape = physics3d.newBox({3.4, 1, 6.4}),
+    position = {0, 1.2, 0},
+    wheels = wheels,
+    leftTrack = {wheels = {1, 2, 3, 4, 5}, drivenWheel = 5},
+    rightTrack = {wheels = {6, 7, 8, 9, 10}, drivenWheel = 10},
+})
+```
+
+### tank:wheel(index)
+
+Returns the state of the wheel at the place `index` after the last step, in the table of [`vehicle:wheel`](#vehiclewheelindex). A wheel of a track does not steer and reports no slip of its own, so its `steerAngle`, `longitudinalSlip` and `lateralSlip` stay `0`. An index outside the vehicle raises a bad argument error with `the wheel index is outside the vehicle`.
+
+### tank:destroy()
+
+Takes the vehicle and its chassis out of the world at once. Destroying a destroyed vehicle does nothing.
+
+### TrackedVehicle3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `forward` | number | read and write | The throttle, from -1 to 1. A throttle below 0 reverses an automatic gearbox, and a throttle or a brake wakes the vehicle. |
+| `leftRatio`, `rightRatio` | number | read and write | How fast each track runs as a share of the speed the engine gives it, from -1 to 1 but not 0, `1` by default. A ratio below 0 runs the track backward. |
+| `brake` | number | read and write | The brake of both tracks, from 0 to 1. A value out of range raises `The "forward" input of a 3D tracked vehicle goes from -1 to 1, its "leftRatio" and "rightRatio" from -1 to 1 without 0, and its "brake" from 0 to 1.`. |
+| `rpm` | number | read | The revolutions per minute of the engine. |
+| `gear` | integer | read and write | The gear, above 0 forward, below 0 reverse and 0 for neutral. Writing shifts, and a gear that the gearbox lacks raises `The gearbox of the 3D vehicle has no such gear.`. |
+| `wheelCount` | integer | read | The number of wheels of both tracks. |
+| `body` | Body3D | read | The chassis, which belongs to the vehicle as the chassis of a [`WheeledVehicle3D`](#wheeledvehicle3d) does. |
 | `valid` | boolean | read | Whether the vehicle and its world live. |
 
 ## Senses

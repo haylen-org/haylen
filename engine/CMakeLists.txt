@@ -293,7 +293,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/Senses3D.cpp
   src/3d/physics/ShapeCast3D.cpp
   src/3d/physics/Sight3D.cpp
+  src/3d/physics/TrackedVehicle3D.cpp
   src/3d/physics/VehicleGearbox3D.cpp
+  src/3d/physics/VehicleHelper3D.cpp
   src/3d/physics/WheeledVehicle3D.cpp
   src/3d/physics/World.cpp
   src/3d/physics/WorldSettings.cpp
@@ -322,6 +324,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/jolt/StateHasher.cpp
   src/3d/physics/jolt/StepAllocator.cpp
   src/3d/physics/jolt/StepJobs.cpp
+  src/3d/physics/jolt/TrackedConstraint3D.cpp
+  src/3d/physics/jolt/VehicleConstraintBuilder3D.cpp
   src/3d/physics/jolt/VirtualCharacter3D.cpp
   src/3d/physics/jolt/WheeledConstraint3D.cpp
   src/3d/spatial/AabbTree.cpp

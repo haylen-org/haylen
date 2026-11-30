@@ -13,6 +13,7 @@
 #include "3d/physics/JointBinding.hpp"
 #include "3d/physics/RigidCharacter3DBinding.hpp"
 #include "3d/physics/Senses3DBinding.hpp"
+#include "3d/physics/TrackedVehicle3DBinding.hpp"
 #include "3d/physics/WheeledVehicle3DBinding.hpp"
 #include "3d/physics/World3DQueryBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
@@ -128,6 +129,7 @@ void Physics3DBinding::install(lua_State* L) {
     RigidCharacter3DBinding::install(L);
     WheeledVehicle3DBinding::install(L);
     Senses3DBinding::install(L);
+    TrackedVehicle3DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics3d", &open);
 }
 

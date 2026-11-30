@@ -19,6 +19,7 @@
 #include "haylen/3d/physics/ContactPoint3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
+#include "haylen/3d/physics/TrackedVehicleMotion3D.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
@@ -234,6 +235,9 @@ class Simulation {
 
     // Makes the motion of a wheeled vehicle of options that the vehicle checked on the chassis, a dynamic body of the simulation, which then belongs to the vehicle. The world destroys the chassis once the motion is gone.
     [[nodiscard]] virtual std::unique_ptr<WheeledVehicleMotion3D> createWheeledVehicle(BodyId chassis, const WheeledVehicle3D::Options& options) = 0;
+
+    // Makes the motion of a tracked vehicle of options that the vehicle checked on the chassis, as `createWheeledVehicle` does.
+    [[nodiscard]] virtual std::unique_ptr<TrackedVehicleMotion3D> createTrackedVehicle(BodyId chassis, const TrackedVehicle3D::Options& options) = 0;
 
     // Fills `ids` with the bodies that are awake, in the storage it holds, so a world that keeps the vector allocates nothing once it grew.
     virtual void collectActiveBodies(std::vector<BodyId>& ids) const = 0;

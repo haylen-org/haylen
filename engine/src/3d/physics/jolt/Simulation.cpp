@@ -16,6 +16,7 @@
 #include "3d/physics/jolt/DynamicCharacter3D.hpp"
 #include "3d/physics/jolt/Materials.hpp"
 #include "3d/physics/jolt/StateHasher.hpp"
+#include "3d/physics/jolt/TrackedConstraint3D.hpp"
 #include "3d/physics/jolt/VirtualCharacter3D.hpp"
 #include "3d/physics/jolt/WheeledConstraint3D.hpp"
 
@@ -763,6 +764,12 @@ std::unique_ptr<RigidCharacterMotion3D> Simulation::createRigidCharacter(const R
 
 std::unique_ptr<WheeledVehicleMotion3D> Simulation::createWheeledVehicle(BodyId chassis, const WheeledVehicle3D::Options& options) {
     auto motion = std::make_unique<WheeledConstraint3D>(system, getBody(chassis), options);
+    setBodyOwner(chassis, BodyOwner::Vehicle);
+    return motion;
+}
+
+std::unique_ptr<TrackedVehicleMotion3D> Simulation::createTrackedVehicle(BodyId chassis, const TrackedVehicle3D::Options& options) {
+    auto motion = std::make_unique<TrackedConstraint3D>(system, getBody(chassis), options);
     setBodyOwner(chassis, BodyOwner::Vehicle);
     return motion;
 }

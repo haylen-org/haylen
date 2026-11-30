@@ -1,0 +1,63 @@
+#include "3d/physics/jolt/VehicleConstraintBuilder3D.hpp"
+
+#include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
+
+namespace haylen::physics3d::jolt {
+
+void VehicleConstraintBuilder3D::setEngine(JPH::VehicleEngineSettings& target, const VehicleEngine3D& engine) {
+    target.mMaxTorque = engine.maxTorque;
+    target.mMinRPM = engine.minRPM;
+    target.mMaxRPM = engine.maxRPM;
+    target.mInertia = engine.inertia;
+    target.mAngularDamping = engine.angularDamping;
+}
+
+void VehicleConstraintBuilder3D::setGearbox(JPH::VehicleTransmissionSettings& target, const VehicleGearbox3D& gearbox) {
+    target.mMode = gearbox.mode == VehicleGearbox3D::Mode::Automatic ? JPH::ETransmissionMode::Auto : JPH::ETransmissionMode::Manual;
+    target.mGearRatios.assign(gearbox.gearRatios.begin(), gearbox.gearRatios.end());
+    target.mReverseGearRatios.assign(gearbox.reverseGearRatios.begin(), gearbox.reverseGearRatios.end());
+    target.mSwitchTime = gearbox.switchTime;
+    target.mClutchReleaseTime = gearbox.clutchReleaseTime;
+    target.mSwitchLatency = gearbox.switchLatency;
+    target.mShiftUpRPM = gearbox.shiftUpRPM;
+    target.mShiftDownRPM = gearbox.shiftDownRPM;
+    target.mClutchStrength = gearbox.clutchStrength;
+}
+
+JPH::Ref<JPH::VehicleConstraint> VehicleConstraintBuilder3D::add(JPH::PhysicsSystem& system, JPH::Body& chassis, const JPH::VehicleConstraintSettings& settings) {
+    JPH::Ref<JPH::VehicleConstraint> constraint = new JPH::VehicleConstraint(chassis, settings);
+    constraint->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(chassis.GetObjectLayer()));
+    system.AddConstraint(constraint);
+    system.AddStepListener(constraint);
+    return constraint;
+}
+
+void VehicleConstraintBuilder3D::remove(JPH::PhysicsSystem& system, JPH::VehicleConstraint& constraint) {
+    system.RemoveStepListener(&constraint);
+    system.RemoveConstraint(&constraint);
+}
+
+void VehicleConstraintBuilder3D::wake(JPH::PhysicsSystem& system, const JPH::VehicleConstraint& constraint) {
+    system.GetBodyInterfaceNoLock().ActivateBody(constraint.GetVehicleBody()->GetID());
+}
+
+// The model of a wheel has its axle along x and its up along y.
+VehicleWheelState3D VehicleConstraintBuilder3D::readWheel(const JPH::VehicleConstraint& constraint, std::size_t index) {
+    const auto wheelIndex = static_cast<JPH::uint>(index);
+    const JPH::Wheel& wheel = *constraint.GetWheel(wheelIndex);
+    const JPH::RMat44 transform = constraint.GetWheelWorldTransform(wheelIndex, JPH::Vec3::sAxisX(), JPH::Vec3::sAxisY());
+    VehicleWheelState3D state{.transform = {.position = Converter::fromJolt(transform.GetTranslation()), .rotation = Converter::fromJolt(transform.GetQuaternion())}};
+    state.contact = wheel.HasContact();
+    if (state.contact) {
+        state.groundId = wheel.GetContactBodyID().GetIndexAndSequenceNumber();
+        state.contactPoint = Converter::fromJolt(wheel.GetContactPosition());
+        state.contactNormal = Converter::fromJolt(wheel.GetContactNormal());
+    }
+
+    state.suspensionLength = wheel.GetSuspensionLength();
+    state.angularVelocity = wheel.GetAngularVelocity();
+    state.steerAngle = wheel.GetSteerAngle();
+    return state;
+}
+
+} // namespace haylen::physics3d::jolt

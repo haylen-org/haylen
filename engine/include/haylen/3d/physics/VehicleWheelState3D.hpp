@@ -8,7 +8,7 @@
 
 namespace haylen::physics3d {
 
-// A wheel of a 3D vehicle as the last step left it: where its model goes in the world, with its axle along the x axis of the model, whether it touches the ground, what and where it touches, how long its suspension is in meters, how fast it spins in radians per second, its steering angle in radians and how much it slips along and across its direction. The backend fills `groundId` with the id of the body of the simulation, which the vehicle turns into `ground`.
+// A wheel of a 3D vehicle as the last step left it: where its model goes in the world, with its axle along the x axis of the model, whether it touches the ground, what and where it touches, how long its suspension is in meters, how fast it spins in radians per second, its steering angle in radians and how much it slips along and across its direction. A wheel of a track reports no steering and no slip, which stay 0. The backend fills `groundId` with the id of the body of the simulation, which the vehicle turns into `ground`.
 struct VehicleWheelState3D {
     Body::Transform transform{};
     bool contact = false;

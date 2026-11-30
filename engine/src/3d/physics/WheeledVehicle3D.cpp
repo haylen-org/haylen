@@ -6,8 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/physics/CharacterChecks3D.hpp"
-#include "3d/physics/QueryValidator3D.hpp"
+#include "3d/physics/VehicleHelper3D.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 
@@ -19,17 +18,9 @@ WheeledVehicle3D::WheeledVehicle3D(World& owner, Options settings) : world(owner
         throw std::logic_error("The 3D physics world was destroyed.");
     }
 
+    const Body::Options chassis = VehicleHelper3D::describeChassis(options);
     check(options);
-    QueryValidator3D::checkTransform({.position = options.position, .rotation = options.rotation});
-    options.rotation = options.rotation.getNormalized();
-    Body::Options chassis;
-    chassis.shape = options.shape;
-    chassis.position = options.position;
-    chassis.rotation = options.rotation;
-    chassis.mass = options.mass;
-    chassis.centerOfMass = options.centerOfMass;
-    chassis.filter.category = options.category;
-    chassis.filter.mask = options.mask;
+    options.rotation = chassis.rotation;
     body = world.addBody(chassis);
     motion = world.changeSimulation().createWheeledVehicle(body.getId(), options);
 }
@@ -50,21 +41,14 @@ void WheeledVehicle3D::destroy() noexcept {
 }
 
 void WheeledVehicle3D::check(const Options& value) const {
-    if (value.shape == nullptr || !value.shape->isSolid()) {
-        throw std::invalid_argument("The chassis of a 3D vehicle needs a shape with a volume, such as a box.");
-    }
-
-    CharacterChecks3D::checkUp(value.up);
-    CharacterChecks3D::checkUp(value.forward);
-    if (value.wheels.empty()) {
-        throw std::invalid_argument("A 3D vehicle needs at least one wheel.");
-    }
-
     for (const Wheel& wheel : value.wheels) {
-        const std::array<float, 9> sizes{wheel.suspensionMinLength, wheel.suspensionMaxLength, wheel.suspensionFrequency, wheel.suspensionDamping, wheel.radius, wheel.width, wheel.maxSteerAngle, wheel.maxBrakeTorque, wheel.maxHandBrakeTorque};
-        const bool finite = std::ranges::all_of(sizes, [](float each) { return std::isfinite(each) && each >= 0.0F; }) && wheel.position.isFinite();
-        if (!finite || wheel.radius <= 0.0F || wheel.suspensionMaxLength < wheel.suspensionMinLength) {
-            throw std::invalid_argument("The wheels of a 3D vehicle need finite positions, a radius above zero, a \"suspensionMaxLength\" of at least the \"suspensionMinLength\" and sizes, springs, steering and brakes of zero or more.");
+        const std::array<float, 3> limits{wheel.maxSteerAngle, wheel.maxBrakeTorque, wheel.maxHandBrakeTorque};
+        if (!VehicleHelper3D::isNonNegative(limits)) {
+            throw std::invalid_argument("The \"maxSteerAngle\", \"maxBrakeTorque\" and \"maxHandBrakeTorque\" of the wheels of a 3D vehicle must be finite numbers of zero or more.");
+        }
+
+        if (!wheel.steeringAxis.isFinite() || wheel.steeringAxis.isZero()) {
+            throw std::invalid_argument("The \"steeringAxis\" of a wheel of a 3D vehicle must be a finite direction that is not zero.");
         }
     }
 
@@ -76,16 +60,7 @@ void WheeledVehicle3D::check(const Options& value) const {
         throw std::invalid_argument("The differentials and anti-roll bars of a 3D vehicle name two different wheels, or a differential one wheel, by their places in the list of wheels.");
     }
 
-    const VehicleGearbox3D& gearbox = value.gearbox;
-    if (gearbox.gearRatios.empty() || std::ranges::any_of(gearbox.gearRatios, [](float each) { return !std::isfinite(each) || each <= 0.0F; }) || std::ranges::any_of(gearbox.reverseGearRatios, [](float each) { return !std::isfinite(each) || each >= 0.0F; })) {
-        throw std::invalid_argument("The gearbox of a 3D vehicle needs at least one gear with a ratio above zero, and reverse gears with ratios below zero.");
-    }
-
-    const VehicleEngine3D& engine = value.engine;
-    if (!std::isfinite(engine.maxTorque) || engine.maxTorque < 0.0F || !(engine.minRPM > 0.0F && engine.minRPM < engine.maxRPM) || !std::isfinite(engine.maxRPM)) {
-        throw std::invalid_argument("The engine of a 3D vehicle needs a \"maxTorque\" of zero or more and a \"minRPM\" above zero and below its \"maxRPM\".");
-    }
-
+    VehicleHelper3D::checkDrive(value.engine, value.gearbox);
     if (value.lean && value.wheels.size() != 2) {
         throw std::invalid_argument("A 3D motorcycle needs two wheels, the front wheel first.");
     }
@@ -125,12 +100,7 @@ int WheeledVehicle3D::getGear() const {
 
 void WheeledVehicle3D::setGear(int value) {
     requireLive();
-    const auto forwardGears = static_cast<int>(options.gearbox.gearRatios.size());
-    const auto reverseGears = static_cast<int>(options.gearbox.reverseGearRatios.size());
-    if (value > forwardGears || value < -reverseGears) {
-        throw std::invalid_argument("The gearbox of the 3D vehicle has no such gear.");
-    }
-
+    VehicleHelper3D::checkGear(options.gearbox, value);
     motion->setGear(value);
 }
 
@@ -146,13 +116,7 @@ VehicleWheelState3D WheeledVehicle3D::getWheel(std::size_t index) const {
     }
 
     VehicleWheelState3D state = motion->getWheel(index);
-    if (state.groundId) {
-        const Body ground{&world, world.getKey(), *state.groundId};
-        if (ground.isValid()) {
-            state.ground = ground;
-        }
-    }
-
+    VehicleHelper3D::findGround(world, state);
     return state;
 }
 
