@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/ConnectionScope.hpp"
@@ -256,7 +257,7 @@ TEST_F(SceneManagerTest, UsesTheDefaultHooksOfALoadingView) {
     SceneManager& scenes = fixture.engine().getScenes();
     auto slow = std::make_shared<test::RecordingScene>("slow", log);
     slow->loading = test::RecordingScene::Load::Deferred;
-    scenes.push(slow, {.transition = SceneManager::Transition::fade(0.2F), .loading = std::make_shared<LoadingView>()});
+    scenes.push(slow, {.transition = graphics2d::SceneTransition::fade(0.2F), .loading = std::make_shared<LoadingView>()});
     fixture.frames(3, 0.1);
     EXPECT_TRUE(scenes.isLoadingViewShown());
     slow->completeLoad();
@@ -390,7 +391,7 @@ TEST_F(SceneManagerTest, KeepsTheReplacedSceneUntilTheNextOneLoadedWhenAsked) {
     // The load starts with the cover, and the menu waits to exit until the game loaded.
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loading = test::RecordingScene::Load::Deferred;
-    scenes.replace(game, {.transition = SceneManager::Transition::fade(1.0F), .unloadBeforeLoad = false});
+    scenes.replace(game, {.transition = graphics2d::SceneTransition::fade(1.0F), .unloadBeforeLoad = false});
     log.clear();
     fixture.frames(1, 0.25);
     EXPECT_EQ(log, (std::vector<std::string>{"menu:exitTransitionStarted", "game:load"}));
@@ -405,9 +406,9 @@ TEST_F(SceneManagerTest, KeepsTheReplacedSceneUntilTheNextOneLoadedWhenAsked) {
     // A pushed-over scene only pauses at full cover and comes back when the pushed scene pops.
     fixture.frames(2, 0.25);
     log.clear();
-    scenes.push(std::make_shared<test::RecordingScene>("map", log), {.transition = SceneManager::Transition::fade(0.5F)});
+    scenes.push(std::make_shared<test::RecordingScene>("map", log), {.transition = graphics2d::SceneTransition::fade(0.5F)});
     fixture.frames(4, 0.125);
-    scenes.pop(SceneManager::Transition::fade(0.5F));
+    scenes.pop(graphics2d::SceneTransition::fade(0.5F));
     fixture.frames(4, 0.125);
     EXPECT_EQ(log, (std::vector<std::string>{"game:exitTransitionStarted", "map:load", "game:pause", "map:enter", "map:enterTransitionFinished", "map:exitTransitionStarted", "map:exit", "map:unload", "game:resume", "game:enterTransitionFinished"}));
 }
@@ -510,7 +511,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
     auto view = std::make_shared<RecordingView>(log);
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loading = test::RecordingScene::Load::Deferred;
-    scenes.replace(game, {.transition = SceneManager::Transition::fade(0.5F), .loading = view, .loadingDelay = 0.2F, .minimumLoadingTime = 0.5F});
+    scenes.replace(game, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = view, .loadingDelay = 0.2F, .minimumLoadingTime = 0.5F});
     fixture.frames(2, 0.125);
     fixture.frames(1, 0.125);
     EXPECT_FALSE(scenes.isLoadingViewShown());
@@ -547,7 +548,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
     // Without a fade-out the view goes away as soon as the load is done.
     auto cave = std::make_shared<test::RecordingScene>("cave", log);
     cave->loading = test::RecordingScene::Load::Deferred;
-    scenes.replace(cave, {.transition = SceneManager::Transition::fade(0.5F), .loading = view, .loadingFadeOut = 0.0F});
+    scenes.replace(cave, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = view, .loadingFadeOut = 0.0F});
     ASSERT_TRUE(fixture.frameUntil([&scenes] { return scenes.isLoadingViewShown(); }));
     cave->completeLoad();
     fixture.frames(1, 0.125);
@@ -627,7 +628,7 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
     broken->loading = test::RecordingScene::Load::Failing;
     std::vector<SceneManager::Result> results;
-    scenes.push(broken, {.transition = SceneManager::Transition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { results.push_back(result); }});
+    scenes.push(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { results.push_back(result); }});
     log.clear();
     fixture.frames(4, 0.125);
     EXPECT_EQ(log, (std::vector<std::string>{"menu:exitTransitionStarted", "sceneExitTransitionStarted menu", "transitionOutStarted menu>broken", "sceneLoading broken", "broken:load", "sceneLoadFailed broken broken cannot load", "broken:unload", "sceneUnloaded broken", "transitionOutFinished menu>broken", "transitionInStarted menu>menu", "transitionInFinished menu>menu", "menu:enterTransitionFinished", "sceneEnterTransitionFinished menu"}));
@@ -644,7 +645,7 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
     // A load that fails during the hold brings back the menu, which waited to exit.
     auto late = std::make_shared<test::RecordingScene>("late", log);
     late->loading = test::RecordingScene::Load::Deferred;
-    scenes.replace(late, {.transition = SceneManager::Transition::fade(0.5F), .unloadBeforeLoad = false});
+    scenes.replace(late, {.transition = graphics2d::SceneTransition::fade(0.5F), .unloadBeforeLoad = false});
     fixture.frames(2, 0.125);
     EXPECT_EQ(menu->getState(), Scene::State::Exiting);
     log.clear();
@@ -669,7 +670,7 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     auto view = std::make_shared<RecordingView>(log);
     auto shop = std::make_shared<test::RecordingScene>("shop", log);
     shop->loading = test::RecordingScene::Load::Deferred;
-    scenes.push(shop, {.transition = SceneManager::Transition::fade(0.5F), .loading = view, .minimumLoadingTime = 5.0F, .onError = [&](const core::AppError& error) { log.push_back(std::string("error ") + error.what()); }});
+    scenes.push(shop, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = view, .minimumLoadingTime = 5.0F, .onError = [&](const core::AppError& error) { log.push_back(std::string("error ") + error.what()); }});
     fixture.frames(3, 0.125);
     EXPECT_EQ(menu->getState(), Scene::State::Covered);
     EXPECT_TRUE(scenes.isLoadingViewShown());
@@ -682,7 +683,7 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     // A replace that fails after the menu unloaded uncovers the scene below it, while the failure reaches the error screen.
     auto cave = std::make_shared<test::RecordingScene>("cave", log);
     cave->loading = test::RecordingScene::Load::Deferred;
-    scenes.replace(cave, {.transition = SceneManager::Transition::fade(0.5F)});
+    scenes.replace(cave, {.transition = graphics2d::SceneTransition::fade(0.5F)});
     fixture.frames(2, 0.125);
     log.clear();
     cave->failLoad(core::AppError("flooded"));
@@ -703,7 +704,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
         fixture.frames(1);
         auto broken = std::make_shared<test::RecordingScene>("broken", log);
         broken->loading = test::RecordingScene::Load::Deferred;
-        scenes.replace(broken, {.transition = SceneManager::Transition::fade(0.5F)});
+        scenes.replace(broken, {.transition = graphics2d::SceneTransition::fade(0.5F)});
         fixture.frames(2, 0.125);
         broken->failLoad(core::AppError("no map"));
         fixture.frames(1, 0.125);
@@ -732,7 +733,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
     std::vector<std::string> errors;
     std::vector<SceneManager::Outcome> outcomes;
     // clang-format off
-    scenes.replace(broken, {.transition = SceneManager::Transition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .onError = [&](const core::AppError& error) {
+    scenes.replace(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .onError = [&](const core::AppError& error) {
         errors.emplace_back(error.what());
         scenes.replace(fallback);
     }});
@@ -826,7 +827,7 @@ TEST_F(SceneManagerTest, ChangesWhoseHookFailsEndWhereTheyFailed) {
     scenes.push(menu);
     scenes.push(pause);
     fixture.frames(1);
-    scenes.pop(SceneManager::Transition::fade(0.2F), [&](const SceneManager::Result& result) { popped = result; });
+    scenes.pop(graphics2d::SceneTransition::fade(0.2F), [&](const SceneManager::Result& result) { popped = result; });
     fixture.frames(10, 0.05);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "the exit broke");
@@ -902,7 +903,7 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     auto next = std::make_shared<test::RecordingScene>("next", log);
     next->loading = test::RecordingScene::Load::Deferred;
     scenes.preload(next);
-    scenes.replace(next, {.transition = SceneManager::Transition::fade(0.5F)});
+    scenes.replace(next, {.transition = graphics2d::SceneTransition::fade(0.5F)});
     fixture.frames(3, 0.125);
     EXPECT_EQ(next->getState(), Scene::State::Loading);
     EXPECT_EQ(std::count(log.begin(), log.end(), "next:load"), 1);
@@ -988,7 +989,7 @@ TEST_F(SceneManagerTest, LoadsThroughThePauseAndHaltsWithTheApp) {
     auto view = std::make_shared<RecordingView>(log);
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loading = test::RecordingScene::Load::Deferred;
-    scenes.replace(game, {.transition = SceneManager::Transition::fade(0.5F), .loading = view});
+    scenes.replace(game, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = view});
     engine.setPaused(true);
     fixture.frames(2, 0.125);
     EXPECT_EQ(game->getState(), Scene::State::Loading);
@@ -1058,7 +1059,7 @@ TEST_F(SceneManagerTest, StoppingTheEngineDuringALoadUnloadsEveryScene) {
         SceneManager& scenes = fixture.engine().getScenes();
         scenes.push(std::make_shared<test::RecordingScene>("menu", log));
         fixture.frames(1);
-        scenes.replace(game, {.transition = SceneManager::Transition::fade(0.5F), .loading = std::make_shared<RecordingView>(log)});
+        scenes.replace(game, {.transition = graphics2d::SceneTransition::fade(0.5F), .loading = std::make_shared<RecordingView>(log)});
         scenes.preload(spare);
         fixture.frames(2, 0.125);
         log.clear();
@@ -1094,7 +1095,7 @@ TEST_F(SceneManagerTest, ClearingDropsPendingChangesAndEndsConnections) {
     auto spare = std::make_shared<test::RecordingScene>("spare", log);
     spare->loading = test::RecordingScene::Load::Deferred;
     scenes.preload(spare, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); });
-    scenes.push(std::make_shared<test::RecordingScene>("dropped", log), {.transition = SceneManager::Transition::fade(1.0F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
+    scenes.push(std::make_shared<test::RecordingScene>("dropped", log), {.transition = graphics2d::SceneTransition::fade(1.0F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
     scenes.pop({}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); });
     signal.emit();
     scenes.clear();
@@ -1152,7 +1153,7 @@ TEST_F(SceneManagerTest, ChangesHoldInputBack) {
     engine.getScenes().push(std::make_shared<test::RecordingScene>("scene", log));
     fixture.frames(1);
 
-    SceneManager::Transition transition = SceneManager::Transition::fade(1.0F);
+    SceneManager::Transition transition = graphics2d::SceneTransition::fade(1.0F);
     engine.getScenes().push(std::make_shared<test::RecordingScene>("next", log), {.transition = transition});
     engine.handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Space});
     fixture.frames(1);
@@ -1180,7 +1181,7 @@ TEST_F(SceneManagerTest, EasesTransitionsOnRealTime) {
     Engine& engine = fixture.engine();
     engine.getClock().setTimeScale(0.0);
     engine.setPaused(true);
-    SceneManager::Transition transition = SceneManager::Transition::fade(1.0F);
+    SceneManager::Transition transition = graphics2d::SceneTransition::fade(1.0F);
     transition.ease = math::EasingCurve(math::Easing::Type::QuadIn);
     engine.getScenes().push(std::make_shared<test::RecordingScene>("menu", log), {.transition = transition});
 
@@ -1200,7 +1201,7 @@ TEST_F(SceneManagerTest, ShortensOrSkipsTransitionsUnderReducedMotion) {
     fixture.host().setAccessibilitySettings({.reducedMotion = true});
     fixture.frames(1);
     SceneManager& scenes = fixture.engine().getScenes();
-    SceneManager::Transition skipped = SceneManager::Transition::fade(1.0F);
+    SceneManager::Transition skipped = graphics2d::SceneTransition::fade(1.0F);
     skipped.motionReduction = MotionReduction::Skip;
     scenes.push(std::make_shared<test::RecordingScene>("menu", log), {.transition = skipped});
     fixture.frames(1, 0.01);
@@ -1208,7 +1209,7 @@ TEST_F(SceneManagerTest, ShortensOrSkipsTransitionsUnderReducedMotion) {
     EXPECT_FALSE(scenes.isTransitioning());
 
     // A shortened fade of a second switches at the middle of its quarter of a second.
-    SceneManager::Transition shortened = SceneManager::Transition::fade(1.0F);
+    SceneManager::Transition shortened = graphics2d::SceneTransition::fade(1.0F);
     shortened.motionReduction = MotionReduction::Shorten;
     scenes.push(std::make_shared<test::RecordingScene>("map", log), {.transition = shortened});
     fixture.frames(1, 0.1);
@@ -1219,7 +1220,7 @@ TEST_F(SceneManagerTest, ShortensOrSkipsTransitionsUnderReducedMotion) {
     EXPECT_FALSE(scenes.isTransitioning());
 
     // Transitions that keep their motion play as they are.
-    scenes.push(std::make_shared<test::RecordingScene>("shop", log), {.transition = SceneManager::Transition::fade(1.0F)});
+    scenes.push(std::make_shared<test::RecordingScene>("shop", log), {.transition = graphics2d::SceneTransition::fade(1.0F)});
     fixture.frames(2, 0.2);
     EXPECT_EQ(log.back(), "shop:load");
     EXPECT_TRUE(scenes.isTransitioning());
@@ -1371,7 +1372,7 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
             listener = ScopedConnection(fixture.engine().getEvents().on(*type, [&clearOn, &entry](EventBus::Event&) { clearOn(entry.trigger); }));
         }
 
-        const SceneManager::Options options{.transition = entry.covering ? SceneManager::Transition::fade(0.5F) : SceneManager::Transition{}, .unloadBeforeLoad = !entry.keepCurrent, .completion = [&outcomes](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .onError = [&clearOn](const core::AppError&) { clearOn("onError"); }};
+        const SceneManager::Options options{.transition = entry.covering ? graphics2d::SceneTransition::fade(0.5F) : SceneManager::Transition{}, .unloadBeforeLoad = !entry.keepCurrent, .completion = [&outcomes](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .onError = [&clearOn](const core::AppError&) { clearOn("onError"); }};
         if (entry.push) {
             scenes.push(game, options);
         } else {
@@ -1460,7 +1461,7 @@ TEST_F(SceneManagerTest, ScenesThatFailToLeaveStillUnloadAndRaiseTheFirstFailure
         };
         // clang-format on
 
-        scenes.replace(std::make_shared<test::RecordingScene>("game", log), {.transition = SceneManager::Transition::fade(0.5F), .unloadBeforeLoad = !entry.keepCurrent});
+        scenes.replace(std::make_shared<test::RecordingScene>("game", log), {.transition = graphics2d::SceneTransition::fade(0.5F), .unloadBeforeLoad = !entry.keepCurrent});
         fixture.frames(4, 0.125);
         ASSERT_NE(fixture.engine().getError(), nullptr) << entry.error;
         EXPECT_EQ(std::string_view(fixture.engine().getError()->what()), entry.error);

@@ -149,7 +149,7 @@ TEST(Renderer2DTest, DrawsTheScreenCanvasOfTheEngine) {
         order = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getCanvasOptions().order;
         canvas.drawPanel({.bounds = {0.0F, 0.0F, 40.0F, 20.0F}, .radius = 4.0F, .color = math::Color::white(), .borderWidth = 1.0F, .borderColor = math::Color::black()});
         canvas.pushClip(canvas.getBounds());
-        canvas.drawImage(texture, {10.0F, 10.0F, 8.0F, 8.0F}, graphics::BlendMode::Type::Premultiplied);
+        canvas.drawImage(texture, {10.0F, 10.0F, 8.0F, 8.0F}, graphics::BlendMode::Type::Premultiplied, math::Color::white());
         canvas.drawText(*current.getDefaultFont(), "Error", {4.0F, 4.0F}, {.size = 16.0F});
         canvas.popClip();
     });

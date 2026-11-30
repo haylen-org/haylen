@@ -7,6 +7,7 @@
 
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TransitionEffect.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -94,7 +95,11 @@ class SceneTransition final : public core::TransitionEffect {
 
     [[nodiscard]] float getSwitchProgress() const noexcept override;
     [[nodiscard]] float getExitProgress() const noexcept override;
-    void render(Renderer2D& renderer, const Frames& frames, float progress) override;
+    // Draws through the 2D renderer of the engine.
+    void render(core::Engine& engine, const Frames& frames, float progress) override;
+
+    // A transition that fades through a color, the classic one.
+    [[nodiscard]] static core::SceneManager::Transition fade(float seconds, math::Color color = math::Color::black());
 
   private:
     // A turn draws as a grid whose corners follow the perspective, fine enough that the image stays straight inside each cell.

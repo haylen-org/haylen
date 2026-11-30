@@ -8,21 +8,16 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Event.hpp"
 
 namespace haylen::core {
-
-SceneManager::Transition SceneManager::Transition::fade(float seconds, math::Color color) {
-    return {.duration = seconds, .effect = std::make_shared<graphics2d::SceneTransition>(graphics2d::SceneTransition::Options{.kind = graphics2d::SceneTransition::Kind::Fade, .color = color})};
-}
 
 SceneManager::SceneManager(Engine& owner) : engine(owner) {}
 
@@ -1248,7 +1243,7 @@ void SceneManager::renderUi(const SceneView& view) {
 }
 
 // The covered screen draws the effect at its switch progress, where it covers the screen, and the in phase of an effect that covers the screen never goes back below it.
-void SceneManager::renderTransition(graphics2d::Renderer2D& renderer, const SceneView& view) {
+void SceneManager::renderTransition(const SceneView& view) {
     if (!isEffectShown()) {
         return;
     }
@@ -1263,17 +1258,16 @@ void SceneManager::renderTransition(graphics2d::Renderer2D& renderer, const Scen
         progress = std::max(progress, effect->getSwitchProgress());
     }
 
-    effect->render(renderer, {.outgoing = outgoingImage.getTexture(), .incoming = incomingImage.getTexture()}, progress);
+    effect->render(engine, {.outgoing = outgoingImage, .incoming = incomingImage}, progress);
 
     if (pending != change || !change->fading || view.current) {
         return;
     }
 
     // The loading view that fades out rendered over the covered frame into its own image, which now blends over the covered frame of the screen.
-    renderer.beginScreen();
-    const math::Rect area = renderer.getCanvasBounds();
-    const graphics::Texture& image = loadingImage.getTexture();
-    renderer.draw({.texture = image, .source = {0.0F, 0.0F, image.getSize().x, image.getSize().y}, .position = area.getMin(), .size = area.getSize(), .pivot = {}, .color = math::Color::white().withAlpha(getLoadingViewOpacity())});
+    graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
+    canvas.begin({});
+    canvas.drawImage(loadingImage.getTexture(), canvas.getBounds(), graphics::BlendMode::Type::Alpha, math::Color::white().withAlpha(getLoadingViewOpacity()));
 }
 
 } // namespace haylen::core

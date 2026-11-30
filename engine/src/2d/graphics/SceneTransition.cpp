@@ -10,7 +10,9 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::graphics2d {
 
@@ -118,13 +120,18 @@ float SceneTransition::getExitProgress() const noexcept {
     return switchProgress > 0.0F ? switchProgress : 1.0F;
 }
 
-void SceneTransition::render(Renderer2D& renderer, const Frames& frames, float progress) {
+core::SceneManager::Transition SceneTransition::fade(float seconds, math::Color color) {
+    return {.duration = seconds, .effect = std::make_shared<SceneTransition>(Options{.kind = Kind::Fade, .color = color})};
+}
+
+void SceneTransition::render(core::Engine& engine, const Frames& frames, float progress) {
+    Renderer2D& renderer = engine.getPlugin<plugins::Graphics2DPlugin>().getRenderer();
     renderer.beginScreen();
     const math::Rect area = renderer.getCanvasBounds();
     const float first = std::clamp(progress * 2.0F, 0.0F, 1.0F);
     const float second = std::clamp(progress * 2.0F - 1.0F, 0.0F, 1.0F);
     const bool before = progress < 0.5F;
-    const graphics::Texture& shown = before ? frames.outgoing : frames.incoming;
+    const graphics::Texture& shown = before ? frames.outgoing.getTexture() : frames.incoming.getTexture();
 
     switch (options.kind) {
     case Kind::Fade:
@@ -132,8 +139,8 @@ void SceneTransition::render(Renderer2D& renderer, const Frames& frames, float p
         renderer.drawRect(area, options.color.withAlpha(options.color.a * (before ? first : 1.0F - second)));
         return;
     case Kind::CrossFade:
-        drawImage(renderer, frames.outgoing, area);
-        drawImage(renderer, frames.incoming, area, math::Color{progress, progress, progress, progress});
+        drawImage(renderer, frames.outgoing.getTexture(), area);
+        drawImage(renderer, frames.incoming.getTexture(), area, math::Color{progress, progress, progress, progress});
         return;
     case Kind::MoveIn:
     case Kind::SlideIn:
@@ -142,8 +149,8 @@ void SceneTransition::render(Renderer2D& renderer, const Frames& frames, float p
         return;
     case Kind::ShrinkGrow:
         renderer.drawRect(area, options.color);
-        drawTransformed(renderer, area, frames.outgoing, {2.0F / 3.0F, 0.5F}, 1.0F - progress, 0.0F);
-        drawTransformed(renderer, area, frames.incoming, {1.0F / 3.0F, 0.5F}, progress, 0.0F);
+        drawTransformed(renderer, area, frames.outgoing.getTexture(), {2.0F / 3.0F, 0.5F}, 1.0F - progress, 0.0F);
+        drawTransformed(renderer, area, frames.incoming.getTexture(), {1.0F / 3.0F, 0.5F}, progress, 0.0F);
         return;
     case Kind::FlipX:
     case Kind::FlipY:
@@ -174,8 +181,8 @@ void SceneTransition::render(Renderer2D& renderer, const Frames& frames, float p
         return;
     case Kind::TurnOffTiles:
     case Kind::FadeTiles:
-        drawImage(renderer, frames.incoming, area);
-        drawGrid(renderer, area, frames.outgoing, progress, options.kind == Kind::FadeTiles);
+        drawImage(renderer, frames.incoming.getTexture(), area);
+        drawGrid(renderer, area, frames.outgoing.getTexture(), progress, options.kind == Kind::FadeTiles);
         return;
     case Kind::Wipe: {
         // The uncovered part is the unit square behind an edge that crosses it toward the direction.
@@ -188,20 +195,20 @@ void SceneTransition::render(Renderer2D& renderer, const Frames& frames, float p
             high = std::max(high, math::Vec2::dot(corner, normal));
         }
 
-        drawImage(renderer, frames.outgoing, area);
-        drawRegion(renderer, area, frames.incoming, clip(square, normal, math::Math::lerp(low, high, progress)));
+        drawImage(renderer, frames.outgoing.getTexture(), area);
+        drawRegion(renderer, area, frames.incoming.getTexture(), clip(square, normal, math::Math::lerp(low, high, progress)));
         return;
     }
     case Kind::InOut: {
         const math::Rect part = math::Rect::fromCenter({0.5F, 0.5F}, {progress, progress});
-        drawImage(renderer, frames.outgoing, area);
-        drawImage(renderer, frames.incoming, getPlace(area, part), math::Color::white(), part);
+        drawImage(renderer, frames.outgoing.getTexture(), area);
+        drawImage(renderer, frames.incoming.getTexture(), getPlace(area, part), math::Color::white(), part);
         return;
     }
     case Kind::OutIn: {
         const math::Rect part = math::Rect::fromCenter({0.5F, 0.5F}, {1.0F - progress, 1.0F - progress});
-        drawImage(renderer, frames.incoming, area);
-        drawImage(renderer, frames.outgoing, getPlace(area, part), math::Color::white(), part);
+        drawImage(renderer, frames.incoming.getTexture(), area);
+        drawImage(renderer, frames.outgoing.getTexture(), getPlace(area, part), math::Color::white(), part);
         return;
     }
     case Kind::PageTurn:
@@ -330,7 +337,7 @@ void SceneTransition::drawGrid(Renderer2D& renderer, const math::Rect& area, con
 // The outgoing strips leave in alternating directions and the incoming strips come back the same way.
 void SceneTransition::drawSplit(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress, bool columns) const {
     const bool before = progress < 0.5F;
-    const graphics::Texture& texture = before ? frames.outgoing : frames.incoming;
+    const graphics::Texture& texture = before ? frames.outgoing.getTexture() : frames.incoming.getTexture();
     const float travel = before ? progress * 2.0F : 2.0F - progress * 2.0F;
     const math::Vec2 steps = getSteps(options.direction);
     const float first = (columns ? steps.y : steps.x) < 0.0F ? -1.0F : 1.0F;
@@ -352,7 +359,7 @@ void SceneTransition::drawSplit(Renderer2D& renderer, const math::Rect& area, co
 // A quarter to shrink the outgoing scene, a quarter for it to jump out, a quarter for the incoming scene to jump in and a quarter to grow it.
 void SceneTransition::drawJump(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress) const {
     const bool before = progress < 0.5F;
-    const graphics::Texture& texture = before ? frames.outgoing : frames.incoming;
+    const graphics::Texture& texture = before ? frames.outgoing.getTexture() : frames.incoming.getTexture();
     const float phase = std::clamp(progress * 4.0F, 0.0F, 4.0F);
     const math::Vec2 steps = getSteps(options.direction);
 
@@ -379,15 +386,15 @@ void SceneTransition::drawMotion(Renderer2D& renderer, const math::Rect& area, c
     const math::Rect incoming = area.translated(-travel * (1.0F - progress));
 
     if (options.kind == Kind::MoveIn) {
-        drawImage(renderer, frames.outgoing, area);
+        drawImage(renderer, frames.outgoing.getTexture(), area);
     } else if (options.kind == Kind::SlideIn) {
         const float shade = 1.0F - 0.5F * progress;
-        drawImage(renderer, frames.outgoing, area.translated(travel * progress / 3.0F), math::Color{shade, shade, shade, 1.0F});
+        drawImage(renderer, frames.outgoing.getTexture(), area.translated(travel * progress / 3.0F), math::Color{shade, shade, shade, 1.0F});
     } else {
-        drawImage(renderer, frames.outgoing, area.translated(travel * progress));
+        drawImage(renderer, frames.outgoing.getTexture(), area.translated(travel * progress));
     }
 
-    drawImage(renderer, frames.incoming, incoming);
+    drawImage(renderer, frames.incoming.getTexture(), incoming);
 }
 
 // Every pattern reads only its own settings, so the blend carries all of them sized to the image.
@@ -396,8 +403,8 @@ void SceneTransition::drawBlend(Renderer2D& renderer, const math::Rect& area, co
     renderer.drawImageBlend(
         {
             .pattern = pattern,
-            .from = frames.outgoing,
-            .to = frames.incoming,
+            .from = frames.outgoing.getTexture(),
+            .to = frames.incoming.getTexture(),
             .area = area,
             .progress = progress,
             .cellSize = std::max(1.0F, height / 360.0F),

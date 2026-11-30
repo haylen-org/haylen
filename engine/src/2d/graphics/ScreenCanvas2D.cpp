@@ -35,8 +35,8 @@ void ScreenCanvas2D::drawText(text::Font& font, std::string_view content, math::
     renderer.drawText(font, content, position, style);
 }
 
-void ScreenCanvas2D::drawImage(const graphics::Texture& texture, const math::Rect& area, graphics::BlendMode::Type blend) {
-    renderer.draw({.texture = texture, .position = area.getMin(), .size = area.getSize(), .pivot = {0.0F, 0.0F}, .order = {.blend = blend}});
+void ScreenCanvas2D::drawImage(const graphics::Texture& texture, const math::Rect& area, graphics::BlendMode::Type blend, math::Color color) {
+    renderer.draw({.texture = texture, .position = area.getMin(), .size = area.getSize(), .pivot = {0.0F, 0.0F}, .color = color, .order = {.blend = blend}});
 }
 
 void ScreenCanvas2D::pushClip(const math::Rect& rect) {

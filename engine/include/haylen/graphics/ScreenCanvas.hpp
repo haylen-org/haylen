@@ -54,8 +54,8 @@ class ScreenCanvas {
     // Draws text with the font in the style, with its anchor at the position.
     virtual void drawText(text::Font& font, std::string_view content, math::Vec2 position, const text::Style& style) = 0;
 
-    // Draws the whole texture stretched over the area with the blend, such as an image of the frame that a capture holds.
-    virtual void drawImage(const Texture& texture, const math::Rect& area, BlendMode::Type blend) = 0;
+    // Draws the whole texture stretched over the area with the blend, multiplied by the color, such as an image of the frame that a capture holds faded by its alpha.
+    virtual void drawImage(const Texture& texture, const math::Rect& area, BlendMode::Type blend, math::Color color) = 0;
 
     // Keeps the draws that follow inside a rectangle until the matching `popClip`.
     virtual void pushClip(const math::Rect& rect) = 0;

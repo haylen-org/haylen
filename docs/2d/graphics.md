@@ -772,7 +772,7 @@ An effect that covers the screen works in three phases:
 
 An effect that shows both scenes starts once the next scene has loaded. The scenes that leave the stack keep rendering into the outgoing image until its exit point. There they exit before that frame renders, so nothing draws them after they exit, and the image keeps their last frame.
 
-The built-in effects of `graphics2d::SceneTransition` draw the images with sprites, perspective meshes and clipped polygons. The effects `dissolve`, `pixelate`, the radial wipes, `iris` and `pageTurn` use the patterns of `Renderer2D::drawImageBlend`, one full-rectangle draw of the `blend.glsl` program that reads both images.
+An effect is a `core::TransitionEffect`, which knows no dimension: it receives the engine and the two images as render targets, and draws through any renderer it reaches. The built-in effects of `graphics2d::SceneTransition` draw the images through the 2D renderer of `plugins::Graphics2DPlugin` with sprites, perspective meshes and clipped polygons, and `SceneTransition::fade` makes the classic transition through a color. The effects `dissolve`, `pixelate`, the radial wipes, `iris` and `pageTurn` use the patterns of `Renderer2D::drawImageBlend`, one full-rectangle draw of the `blend.glsl` program that reads both images.
 
 The images hold colors premultiplied by their alpha, since the scenes render over the clear color, which a [transparent window](../platform/desktop.md#transparency) keeps transparent. So the built-in effects draw them with the `premultiplied` blend mode, which looks the same as `alpha` over an opaque clear color. Custom effects that should compose with the desktop do the same. The [scene reference](../lua-api/scene.md#changes) lists the effects and the Lua API, and custom effects in Lua or C++ receive both images too. In C++, a transition takes a `graphics2d::SceneTransition` or any `core::TransitionEffect`:
 
@@ -784,6 +784,7 @@ The images hold colors premultiplied by their alpha, since the scenes render ove
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TransitionEffect.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 
 // Shows the incoming scene through a growing band in the middle of the outgoing one.
 class BandTransition final : public haylen::core::TransitionEffect {
@@ -794,13 +795,14 @@ class BandTransition final : public haylen::core::TransitionEffect {
     [[nodiscard]] float getExitProgress() const noexcept override {
         return 1.0F;
     }
-    void render(haylen::graphics2d::Renderer2D& renderer, const Frames& frames, float progress) override {
+    void render(haylen::core::Engine& engine, const Frames& frames, float progress) override {
+        haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         const haylen::math::Rect area = renderer.getCanvasBounds();
-        renderer.draw({.texture = frames.outgoing, .position = area.getMin(), .size = area.getSize(), .pivot = {}});
+        renderer.draw({.texture = frames.outgoing.getTexture(), .position = area.getMin(), .size = area.getSize(), .pivot = {}});
         const float height = area.height * progress;
         const haylen::math::Vec2 pixels = frames.incoming.getSize();
-        renderer.draw({.texture = frames.incoming, .source = {0.0F, pixels.y * (1.0F - progress) * 0.5F, pixels.x, pixels.y * progress}, .position = {area.x, area.getCenter().y - height * 0.5F}, .size = {area.width, height}, .pivot = {}});
+        renderer.draw({.texture = frames.incoming.getTexture(), .source = {0.0F, pixels.y * (1.0F - progress) * 0.5F, pixels.x, pixels.y * progress}, .position = {area.x, area.getCenter().y - height * 0.5F}, .size = {area.width, height}, .pivot = {}});
     }
 };
 

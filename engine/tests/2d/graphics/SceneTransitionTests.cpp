@@ -18,8 +18,8 @@ class SceneTransitionTest : public ::testing::Test {
 
     [[nodiscard]] std::size_t spritesAt(SceneTransition::Kind kind, float progress) {
         SceneTransition transition({.kind = kind});
-        const core::TransitionEffect::Frames frames{.outgoing = outgoing.getTexture(), .incoming = incoming.getTexture()};
-        return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) { transition.render(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), frames, progress); }).sprites;
+        const core::TransitionEffect::Frames frames{.outgoing = outgoing, .incoming = incoming};
+        return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) { transition.render(engine, frames, progress); }).sprites;
     }
 
     test::EngineFixture fixture;

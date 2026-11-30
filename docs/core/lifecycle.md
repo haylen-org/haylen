@@ -932,6 +932,7 @@ Its `load(engine, context)` receives a `core::SceneLoad`:
 #include <memory>
 #include <optional>
 
+#include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Scene.hpp"
@@ -960,6 +961,6 @@ class Level final : public haylen::core::Scene {
 };
 
 void openLevel(haylen::core::Engine& engine) {
-    engine.getScenes().replace(std::make_shared<Level>(), {.transition = haylen::core::SceneManager::Transition::fade(0.8F), .params = 2});
+    engine.getScenes().replace(std::make_shared<Level>(), {.transition = haylen::graphics2d::SceneTransition::fade(0.8F), .params = 2});
 }
 ```

@@ -24,7 +24,6 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
-#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/LinkRelay.hpp"
@@ -700,7 +699,7 @@ void Engine::renderScenes(std::size_t plugins) {
         }
 
         if (view.effect) {
-            scenes.renderTransition(getPlugin<plugins::Graphics2DPlugin>().getRenderer(), view);
+            scenes.renderTransition(view);
         }
 
         scenes.render(view);

@@ -20,7 +20,7 @@ class ScreenCanvas2D final : public graphics::ScreenCanvas {
     void drawLine(math::Vec2 from, math::Vec2 to, float thickness, math::Color color) override;
     void drawPanel(const Panel& panel) override;
     void drawText(text::Font& font, std::string_view content, math::Vec2 position, const text::Style& style) override;
-    void drawImage(const graphics::Texture& texture, const math::Rect& area, graphics::BlendMode::Type blend) override;
+    void drawImage(const graphics::Texture& texture, const math::Rect& area, graphics::BlendMode::Type blend, math::Color color) override;
     void pushClip(const math::Rect& rect) override;
     void popClip() override;
 

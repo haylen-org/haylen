@@ -26,10 +26,6 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
 
-namespace haylen::graphics2d {
-class Renderer2D;
-}
-
 namespace haylen::core {
 
 // Stack of scenes that changes through one pipeline. A change starts at the next update, loads the next scene of a push or a replace through its load hook and plays its transition on real time, so it runs even while the game is paused. An effect that covers the screen covers the current scenes, changes the stack at full cover, holds the covered frame while the next scene loads and then reveals it. An effect that shows both scenes loads the next scene while the current scenes stay on screen, and then plays with both scenes alive until the leaving scenes exit at its exit point. A change without an effect loads and then switches at once. Changes requested during a change wait for it in request order, and scenes publish their lifecycle and the phases of each transition on the event bus of the engine.
@@ -47,9 +43,6 @@ class SceneManager final {
 
         // What the transition does while the system asks for reduced motion, which the change reads when it starts.
         MotionReduction motionReduction = MotionReduction::Keep;
-
-        // Fades through a color, the classic transition.
-        [[nodiscard]] static Transition fade(float seconds, math::Color color = math::Color::black());
     };
 
     // How a change or a preload ended: done, dropped by a clear or by cancelling the preload, or failed because the next scene could not load.
@@ -288,7 +281,7 @@ class SceneManager final {
     void renderUi(const SceneView& view);
 
     // Draws the effect of the transition for a view that has one. While the loading view fades out, the current view renders the view over the covered frame into an image of its own, and the effect blends that image over the covered frame of the screen.
-    void renderTransition(graphics2d::Renderer2D& renderer, const SceneView& view);
+    void renderTransition(const SceneView& view);
 
   private:
     // A transition that shortens under reduced motion plays this many times faster.

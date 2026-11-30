@@ -17,7 +17,7 @@ class RecordingEffect final : public core::TransitionEffect {
     [[nodiscard]] float getExitProgress() const noexcept override {
         return exitProgress;
     }
-    void render(graphics2d::Renderer2D&, const Frames& frames, float progress) override {
+    void render(core::Engine&, const Frames& frames, float progress) override {
         progresses.push_back(progress);
         last = frames;
     }
