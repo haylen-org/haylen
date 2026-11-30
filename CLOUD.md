@@ -8,7 +8,7 @@
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
-| ⚪ | 🟣 Scaleway | None. The credentials work, and every Mac mini type was out of stock in fr-par-1 and fr-par-3 on 2026-11-30 | US$0 | Inside the AWS share, for cloud Mac days | 🟢 |
+| 🟢 | 🟣 Scaleway | haylen-mac-1, a Mac mini M4-M, since 2026-11-30 23:36, with its deletion scheduled at the end of its 24-hour minimum | About €7 (estimate) | Inside the cloud Mac share | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
 Last updated: 2026-11-30 22:40 UTC
@@ -20,6 +20,12 @@ Last updated: 2026-11-30 22:40 UTC
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | batch14 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 22:25 | 2026-12-01 06:25, terminated by its timer | The thirteen commits of the 3D renderer line on main, each with clang and GCC, and the head with both sanitizers, Vulkan, OpenGL, WebGPU, WebGL2 and the web checks | US$1.50 | US$0.20 (estimate) |
+
+### 🟣 Scaleway
+
+| Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟡 | haylen-mac-1 | 🍎 macOS 27 with Xcode 27 | M4-M (M4 10 cores, 32 GB, 1 TB) | Hourly, 24-hour minimum | fr-par-1 | 2026-11-30 23:36 | 2026-12-01 23:36, deleted by the scheduled deletion | Being prepared as a second Mac for the Apple work of the streams | About €0.29 | starting |
 
 ### 🔷 Azure
 
