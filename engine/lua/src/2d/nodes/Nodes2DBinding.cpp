@@ -17,6 +17,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -140,8 +141,8 @@ haylen::nodes2d::NodeContent Nodes2DBinding::readContent(lua_State* L, int index
         } else {
             luaL_checktype(L, text, LUA_TTABLE);
             haylen::nodes2d::NodeContent::Text shownText{
-                .style = lua::TypeConverter::readTextStyle(L, text, {kTextFields, lua::TypeConverter::kDrawOrderFields}),
-                .order = lua::TypeConverter::readDrawOrder(L, text, {kTextFields, lua::TypeConverter::kTextStyleFields}),
+                .style = lua::TypeConverter::readTextStyle(L, text, {kTextFields, lua::TypeConverter2D::kDrawOrderFields}),
+                .order = lua::TypeConverter2D::readDrawOrder(L, text, {kTextFields, lua::TypeConverter::kTextStyleFields}),
             };
             lua::Table::readField(L, text, "text", shownText.content);
             shownText.font = lua_getfield(L, text, "font") != LUA_TNIL ? lua::Userdata::checkShared<haylen::text::Font>(L, -1) : lua::Runtime::getEngine(L).getDefaultFont();
@@ -157,7 +158,7 @@ haylen::nodes2d::NodeContent Nodes2DBinding::readContent(lua_State* L, int index
     if (lua_getfield(L, table, "frame") != LUA_TNIL) {
         const int frame = lua_gettop(L);
         luaL_checktype(L, frame, LUA_TTABLE);
-        haylen::nodes2d::NodeContent::Frame shownFrame{.order = lua::TypeConverter::readDrawOrder(L, frame, {kFrameFields, kFrameColorFields})};
+        haylen::nodes2d::NodeContent::Frame shownFrame{.order = lua::TypeConverter2D::readDrawOrder(L, frame, {kFrameFields, kFrameColorFields})};
         if (lua_getfield(L, frame, "slice") == LUA_TNIL) {
             luaL_error(L, "A frame needs the nine-slice it draws in \"slice\".");
         }

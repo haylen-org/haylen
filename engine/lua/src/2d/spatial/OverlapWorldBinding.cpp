@@ -12,6 +12,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -213,7 +214,7 @@ int OverlapWorldBinding::clear(lua_State* L) {
 }
 
 int OverlapWorldBinding::debugDraw(lua_State* L) {
-    check(L).world.debugDraw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter::readDrawOrder(L, 2));
+    check(L).world.debugDraw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 

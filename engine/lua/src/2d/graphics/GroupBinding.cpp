@@ -5,6 +5,7 @@
 #include <new>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Table.hpp"
@@ -17,7 +18,7 @@ namespace haylen::lua::graphics2d {
 int GroupBinding::beginGroup(lua_State* L) {
     haylen::graphics2d::Renderer2D::GroupOptions options;
     if (!lua_isnoneornil(L, 1)) {
-        options.order = lua::TypeConverter::readDrawOrder(L, 1, {kGroupFields});
+        options.order = lua::TypeConverter2D::readDrawOrder(L, 1, {kGroupFields});
         lua::Table::readField(L, 1, "opacity", options.opacity);
         lua::Table::readField(L, 1, "dither", options.dither);
     }
@@ -34,7 +35,7 @@ int GroupBinding::endGroup(lua_State* L) {
 int GroupBinding::beginMask(lua_State* L) {
     haylen::graphics2d::Renderer2D::MaskOptions options;
     if (!lua_isnoneornil(L, 1)) {
-        options.order = lua::TypeConverter::readDrawOrder(L, 1, {kMaskFields});
+        options.order = lua::TypeConverter2D::readDrawOrder(L, 1, {kMaskFields});
         lua::Table::readField(L, 1, "mode", options.mode);
         lua::Table::readField(L, 1, "dither", options.dither);
     }

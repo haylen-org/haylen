@@ -13,6 +13,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -370,7 +371,7 @@ int WorldRaycastBinding::setDebuggingRays(lua_State* L) {
 // Draws the rays recorded since the last call with `debugDrawRays([order])` and clears them.
 int WorldRaycastBinding::debugDrawRays(lua_State* L) {
     (void)lua::Userdata::check<haylen::physics2d::World>(L, 1);
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter::readDrawOrder(L, 2);
+    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 2);
     lua_getiuservalue(L, 1, 1);
     if (lua_getfield(L, -1, "rayDebug") == LUA_TUSERDATA) {
         lua::Userdata::check<haylen::physics2d::RayDebugDraw>(L, -1).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), order);
@@ -471,7 +472,7 @@ int WorldRaycastBinding::drawRay(lua_State* L) {
         hit = mark;
     }
 
-    haylen::physics2d::RayDebugDraw::drawRay(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), from, to, hit, lua::TypeConverter::readDrawOrder(L, 6));
+    haylen::physics2d::RayDebugDraw::drawRay(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), from, to, hit, lua::TypeConverter2D::readDrawOrder(L, 6));
     return 0;
 }
 

@@ -17,6 +17,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Utf8.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -116,7 +117,7 @@ int RichTextBinding::newRichText(lua_State* L) {
 haylen::math::Color RichTextBinding::readTint(lua_State* L, int index) {
     haylen::math::Color tint = haylen::math::Color::white();
     if (!lua_isnoneornil(L, index)) {
-        lua::Table::readFields(L, index, kTintFields, {kOptionFields, lua::TypeConverter::kDrawOrderFields}, [L, &tint](std::string_view key) { lua::Table::readValue(L, key, tint); });
+        lua::Table::readFields(L, index, kTintFields, {kOptionFields, lua::TypeConverter2D::kDrawOrderFields}, [L, &tint](std::string_view key) { lua::Table::readValue(L, key, tint); });
     }
 
     return tint;
@@ -128,7 +129,7 @@ haylen::text::RichText& RichTextBinding::getDrawnText(lua_State* L, int options)
     haylen::plugins::TextPlugin& plugin = engine.getPlugin<haylen::plugins::TextPlugin>();
     std::vector<haylen::plugins::TextPlugin::FontName>& fonts = plugin.getDrawnFonts();
     fonts.clear();
-    const haylen::text::RichTextOptions read = readOptions(L, options, {lua::TypeConverter::kDrawOrderFields, kTintFields}, &fonts);
+    const haylen::text::RichTextOptions read = readOptions(L, options, {lua::TypeConverter2D::kDrawOrderFields, kTintFields}, &fonts);
     haylen::text::RichText& drawn = plugin.getDrawnText(lua::Stack::read<std::string_view>(L, 1), read, fonts, engine.getClock().getElapsed());
     fonts.clear();
     return drawn;
@@ -137,7 +138,7 @@ haylen::text::RichText& RichTextBinding::getDrawnText(lua_State* L, int options)
 // Draws markup with `drawRichText(markup, x, y, options)`, where the options also take the tint and the draw order, and effects follow the time the app has run.
 int RichTextBinding::drawRichText(lua_State* L) {
     haylen::text::RichText& richText = getDrawnText(L, 4);
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(richText, {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::TypeConverter::readDrawOrder(L, 4, {kOptionFields, kTintFields}), {1.0F, 1.0F}, readTint(L, 4));
+    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(richText, {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::TypeConverter2D::readDrawOrder(L, 4, {kOptionFields, kTintFields}), {1.0F, 1.0F}, readTint(L, 4));
     return 0;
 }
 
@@ -249,12 +250,12 @@ int RichTextBinding::update(lua_State* L) {
 
 // Draws the text with `text:draw(x, y, options)`, where the options take the scale of the block from its top-left corner, the tint of every color and the draw order keys.
 int RichTextBinding::draw(lua_State* L) {
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter::readDrawOrder(L, 4, {kDrawFields});
+    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 4, {kDrawFields});
     haylen::math::Vec2 scale{1.0F, 1.0F};
     haylen::math::Color tint = haylen::math::Color::white();
     if (!lua_isnoneornil(L, 4)) {
         // clang-format off
-        lua::Table::readFields(L, 4, kDrawFields, {lua::TypeConverter::kDrawOrderFields}, [L, &scale, &tint](std::string_view key) {
+        lua::Table::readFields(L, 4, kDrawFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &scale, &tint](std::string_view key) {
             if (key == "scale") {
                 lua::Table::readValue(L, key, scale);
             } else {

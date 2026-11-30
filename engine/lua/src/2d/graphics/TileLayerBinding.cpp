@@ -5,6 +5,7 @@
 
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -85,7 +86,7 @@ int TileLayerBinding::clear(lua_State* L) {
 // Draws with `draw(order, offsetX, offsetY)`.
 int TileLayerBinding::draw(lua_State* L) {
     haylen::graphics2d::TileLayer& layer = check(L);
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter::readDrawOrder(L, 2);
+    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 2);
     const haylen::math::Vec2 offset{lua::Converter<float>::readOr(L, 3, 0.0), lua::Converter<float>::readOr(L, 4, 0.0)};
     layer.draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), order, offset);
     return 0;

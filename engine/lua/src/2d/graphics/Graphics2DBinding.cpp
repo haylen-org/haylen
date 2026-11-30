@@ -35,6 +35,7 @@
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -270,7 +271,7 @@ int Graphics2DBinding::draw(lua_State* L) {
     sprite.texture = lua::Stack::read<haylen::graphics::Texture>(L, 1);
     sprite.position = {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
     if (!lua_isnoneornil(L, 4)) {
-        const haylen::graphics2d::SpriteInstance instance = lua::TypeConverter::readSpriteInstance(L, 4, sprite.texture, {.position = sprite.position}, {kDrawFields, lua::TypeConverter::kDrawOrderFields});
+        const haylen::graphics2d::SpriteInstance instance = lua::TypeConverter2D::readSpriteInstance(L, 4, sprite.texture, {.position = sprite.position}, {kDrawFields, lua::TypeConverter2D::kDrawOrderFields});
         sprite.position = instance.position;
         sprite.source = instance.source;
         sprite.size = instance.size;
@@ -281,7 +282,7 @@ int Graphics2DBinding::draw(lua_State* L) {
         sprite.flash = instance.flash;
         sprite.flip = instance.flip;
         // clang-format off
-        lua::Table::readFields(L, 4, kDrawFields, {lua::TypeConverter::kSpriteInstanceFields, lua::TypeConverter::kDrawOrderFields}, [L, &sprite](std::string_view key) {
+        lua::Table::readFields(L, 4, kDrawFields, {lua::TypeConverter2D::kSpriteInstanceFields, lua::TypeConverter2D::kDrawOrderFields}, [L, &sprite](std::string_view key) {
             if (key == "scaleX") {
                 lua::Table::readValue(L, key, sprite.scale.x);
             } else if (key == "scaleY") {
@@ -293,7 +294,7 @@ int Graphics2DBinding::draw(lua_State* L) {
             }
         });
         // clang-format on
-        sprite.order = lua::TypeConverter::readDrawOrder(L, 4, {lua::TypeConverter::kSpriteInstanceFields, kDrawFields});
+        sprite.order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter2D::kSpriteInstanceFields, kDrawFields});
     }
 
     getRenderer(L).draw(sprite);
@@ -308,7 +309,7 @@ int Graphics2DBinding::drawVector(lua_State* L) {
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         // clang-format off
-        lua::Table::readFields(L, 4, kVectorFields, {lua::TypeConverter::kDrawOrderFields}, [L, &sprite](std::string_view key) {
+        lua::Table::readFields(L, 4, kVectorFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &sprite](std::string_view key) {
             if (key == "x") {
                 lua::Table::readValue(L, key, sprite.position.x);
             } else if (key == "y") {
@@ -342,7 +343,7 @@ int Graphics2DBinding::drawVector(lua_State* L) {
             }
         });
         // clang-format on
-        sprite.order = lua::TypeConverter::readDrawOrder(L, 4, {kVectorFields});
+        sprite.order = lua::TypeConverter2D::readDrawOrder(L, 4, {kVectorFields});
     }
 
     getRenderer(L).drawVector(image, sprite);
@@ -375,7 +376,7 @@ int Graphics2DBinding::drawBatch(lua_State* L) {
             data[index] = *spriteData;
         }
 
-        sprites[index] = lua::TypeConverter::readSpriteInstance(L, -1, textures[spriteData ? spriteData->texture : 0], {}, {SpriteBatchBinding::kPartColorFields, SpriteBatchBinding::kDataFields});
+        sprites[index] = lua::TypeConverter2D::readSpriteInstance(L, -1, textures[spriteData ? spriteData->texture : 0], {}, {SpriteBatchBinding::kPartColorFields, SpriteBatchBinding::kDataFields});
         if (lua_getfield(L, -1, "partColors") != LUA_TNIL) {
             partColors.resize(sprites.size());
             partColors[index] = lua::Stack::read<haylen::graphics2d::PartColors>(L, -1);
@@ -384,7 +385,7 @@ int Graphics2DBinding::drawBatch(lua_State* L) {
         lua_pop(L, 2);
     }
 
-    getRenderer(L).drawBatch(textures, sprites, data, lua::TypeConverter::readDrawOrder(L, 3), partColors);
+    getRenderer(L).drawBatch(textures, sprites, data, lua::TypeConverter2D::readDrawOrder(L, 3), partColors);
     return 0;
 }
 
@@ -392,46 +393,46 @@ int Graphics2DBinding::drawBatch(lua_State* L) {
 int Graphics2DBinding::drawBufferBatch(lua_State* L, std::span<const haylen::graphics::Texture> textures, const haylen::core::FloatBuffer& buffer) {
     luaL_checktype(L, 3, LUA_TTABLE);
     const haylen::graphics2d::SpriteData data = SpriteBatchBinding::readSpriteData(L, 3, textures.size()).value_or(haylen::graphics2d::SpriteData{});
-    const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter::readSpriteInstance(L, 3, textures[data.texture], {}, {SpriteBatchBinding::kLayoutFields, SpriteBatchBinding::kDataFields});
+    const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter2D::readSpriteInstance(L, 3, textures[data.texture], {}, {SpriteBatchBinding::kLayoutFields, SpriteBatchBinding::kDataFields});
     if (lua_getfield(L, 3, "fields") != LUA_TTABLE) {
         return luaL_error(L, "A \"drawBatch\" call with a float buffer needs the fields each sprite takes, such as \"fields = {'x', 'y'}\".");
     }
 
     const haylen::graphics2d::SpriteLayout layout = SpriteBatchBinding::readLayout(L, -1, sprite, data);
     lua_pop(L, 1);
-    getRenderer(L).drawBatch(textures, buffer.getValues(), layout, lua::TypeConverter::readDrawOrder(L, 4));
+    getRenderer(L).drawBatch(textures, buffer.getValues(), layout, lua::TypeConverter2D::readDrawOrder(L, 4));
     return 0;
 }
 
 // Draws a baked batch with `drawStatic(batch[, x, y[, order]])`, where `x` and `y` shift the whole batch without rebaking it.
 int Graphics2DBinding::drawStatic(lua_State* L) {
     const haylen::math::Vec2 offset{lua::Converter<float>::readOr(L, 2, 0.0), lua::Converter<float>::readOr(L, 3, 0.0)};
-    getRenderer(L).drawStatic(lua::Userdata::check<haylen::graphics2d::StaticSpriteBatch>(L, 1), lua::TypeConverter::readDrawOrder(L, 4), offset);
+    getRenderer(L).drawStatic(lua::Userdata::check<haylen::graphics2d::StaticSpriteBatch>(L, 1), lua::TypeConverter2D::readDrawOrder(L, 4), offset);
     return 0;
 }
 
 int Graphics2DBinding::drawRect(lua_State* L) {
-    getRenderer(L).drawRect(lua::Stack::read<haylen::math::Rect>(L, 1), lua::Stack::read<haylen::math::Color>(L, 2), lua::TypeConverter::readDrawOrder(L, 3));
+    getRenderer(L).drawRect(lua::Stack::read<haylen::math::Rect>(L, 1), lua::Stack::read<haylen::math::Color>(L, 2), lua::TypeConverter2D::readDrawOrder(L, 3));
     return 0;
 }
 
 int Graphics2DBinding::drawRectOutline(lua_State* L) {
-    getRenderer(L).drawRectOutline(lua::Stack::read<haylen::math::Rect>(L, 1), lua::Stack::read<float>(L, 2), lua::Stack::read<haylen::math::Color>(L, 3), lua::TypeConverter::readDrawOrder(L, 4));
+    getRenderer(L).drawRectOutline(lua::Stack::read<haylen::math::Rect>(L, 1), lua::Stack::read<float>(L, 2), lua::Stack::read<haylen::math::Color>(L, 3), lua::TypeConverter2D::readDrawOrder(L, 4));
     return 0;
 }
 
 int Graphics2DBinding::drawLine(lua_State* L) {
-    getRenderer(L).drawLine({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)}, {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, lua::Stack::read<float>(L, 5), lua::Stack::read<haylen::math::Color>(L, 6), lua::TypeConverter::readDrawOrder(L, 7));
+    getRenderer(L).drawLine({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)}, {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, lua::Stack::read<float>(L, 5), lua::Stack::read<haylen::math::Color>(L, 6), lua::TypeConverter2D::readDrawOrder(L, 7));
     return 0;
 }
 
 int Graphics2DBinding::drawCircle(lua_State* L) {
-    getRenderer(L).drawCircle({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)}, lua::Stack::read<float>(L, 3), lua::Stack::read<haylen::math::Color>(L, 4), lua::TypeConverter::readDrawOrder(L, 5));
+    getRenderer(L).drawCircle({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)}, lua::Stack::read<float>(L, 3), lua::Stack::read<haylen::math::Color>(L, 4), lua::TypeConverter2D::readDrawOrder(L, 5));
     return 0;
 }
 
 int Graphics2DBinding::drawEllipse(lua_State* L) {
-    getRenderer(L).drawEllipse({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)}, {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, lua::Stack::read<haylen::math::Color>(L, 5), lua::TypeConverter::readDrawOrder(L, 6));
+    getRenderer(L).drawEllipse({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)}, {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, lua::Stack::read<haylen::math::Color>(L, 5), lua::TypeConverter2D::readDrawOrder(L, 6));
     return 0;
 }
 
@@ -446,9 +447,9 @@ int Graphics2DBinding::drawPoints(lua_State* L) {
     haylen::graphics2d::DrawOrder order;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        order = lua::TypeConverter::readDrawOrder(L, 2, {kPointFields});
+        order = lua::TypeConverter2D::readDrawOrder(L, 2, {kPointFields});
         // clang-format off
-        lua::Table::readFields(L, 2, kPointFields, {lua::TypeConverter::kDrawOrderFields}, [L, &radius, &count, &color, &eachColor](std::string_view key) {
+        lua::Table::readFields(L, 2, kPointFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &radius, &count, &color, &eachColor](std::string_view key) {
             if (key == "radius") {
                 lua::Table::readValue(L, key, radius);
             } else if (key == "color") {
@@ -486,12 +487,12 @@ int Graphics2DBinding::drawPoints(lua_State* L) {
 }
 
 int Graphics2DBinding::drawRing(lua_State* L) {
-    getRenderer(L).drawRing({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)}, lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4), lua::Stack::read<haylen::math::Color>(L, 5), lua::TypeConverter::readDrawOrder(L, 6));
+    getRenderer(L).drawRing({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)}, lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4), lua::Stack::read<haylen::math::Color>(L, 5), lua::TypeConverter2D::readDrawOrder(L, 6));
     return 0;
 }
 
 int Graphics2DBinding::drawArc(lua_State* L) {
-    getRenderer(L).drawArc({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)}, lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5), lua::Stack::read<float>(L, 6), lua::Stack::read<haylen::math::Color>(L, 7), lua::TypeConverter::readDrawOrder(L, 8));
+    getRenderer(L).drawArc({lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2)}, lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5), lua::Stack::read<float>(L, 6), lua::Stack::read<haylen::math::Color>(L, 7), lua::TypeConverter2D::readDrawOrder(L, 8));
     return 0;
 }
 
@@ -543,26 +544,26 @@ int Graphics2DBinding::drawShape(lua_State* L) {
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         // clang-format off
-        lua::Table::readFields(L, 2, kShapeFields, {lua::TypeConverter::kDrawOrderFields}, [L, &shape](std::string_view key) {
+        lua::Table::readFields(L, 2, kShapeFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &shape](std::string_view key) {
             readShapeField(L, key, shape);
         });
         // clang-format on
     }
 
-    getRenderer(L).drawShape(shape, lua::TypeConverter::readDrawOrder(L, 2, {kShapeFields}));
+    getRenderer(L).drawShape(shape, lua::TypeConverter2D::readDrawOrder(L, 2, {kShapeFields}));
     return 0;
 }
 
 // Fills a polygon or a shape of outlines with `drawPolygon(points or shape, color, order)`, where a shape takes the outlines of `m.polygon`.
 int Graphics2DBinding::drawPolygon(lua_State* L) {
     lua::math::PolygonBinding::readShape(L, 1, pointScratch, countScratch);
-    getRenderer(L).drawPolygon(pointScratch, countScratch, lua::Stack::read<haylen::math::Color>(L, 2), lua::TypeConverter::readDrawOrder(L, 3));
+    getRenderer(L).drawPolygon(pointScratch, countScratch, lua::Stack::read<haylen::math::Color>(L, 2), lua::TypeConverter2D::readDrawOrder(L, 3));
     return 0;
 }
 
 int Graphics2DBinding::drawPolyline(lua_State* L) {
     lua::Stack::readInto(L, 1, pointScratch);
-    getRenderer(L).drawPolyline(pointScratch, lua::Stack::read<float>(L, 2), lua::Stack::read<haylen::math::Color>(L, 3), lua_toboolean(L, 4) != 0, lua::TypeConverter::readDrawOrder(L, 5));
+    getRenderer(L).drawPolyline(pointScratch, lua::Stack::read<float>(L, 2), lua::Stack::read<haylen::math::Color>(L, 3), lua_toboolean(L, 4) != 0, lua::TypeConverter2D::readDrawOrder(L, 5));
     return 0;
 }
 
@@ -578,7 +579,7 @@ int Graphics2DBinding::drawMesh(lua_State* L) {
         lua::Table::readField(L, 4, "fadeEdges", fadeEdges);
     }
 
-    getRenderer(L).drawMesh(texture, vertices, indices, lua::TypeConverter::readDrawOrder(L, 4, {kMeshFields}), fadeEdges);
+    getRenderer(L).drawMesh(texture, vertices, indices, lua::TypeConverter2D::readDrawOrder(L, 4, {kMeshFields}), fadeEdges);
     return 0;
 }
 
@@ -586,8 +587,8 @@ int Graphics2DBinding::drawMesh(lua_State* L) {
 int Graphics2DBinding::drawText(lua_State* L) {
     const std::string_view content = lua::Stack::read<std::string_view>(L, 2);
     const haylen::math::Vec2 position{lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
-    const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 5, {lua::TypeConverter::kDrawOrderFields});
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter::readDrawOrder(L, 5, {lua::TypeConverter::kTextStyleFields});
+    const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 5, {lua::TypeConverter2D::kDrawOrderFields});
+    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 5, {lua::TypeConverter::kTextStyleFields});
     if (haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1)) {
         getRenderer(L).drawText(*family, content, position, style, order);
     } else {
@@ -600,7 +601,7 @@ int Graphics2DBinding::drawText(lua_State* L) {
 // Measures text with the same font or family and style table `drawText` takes, whose draw order keys change nothing, so the size is the block `drawText` covers.
 int Graphics2DBinding::measureText(lua_State* L) {
     const std::string_view content = lua::Stack::read<std::string_view>(L, 2);
-    const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 3, {lua::TypeConverter::kDrawOrderFields});
+    const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 3, {lua::TypeConverter2D::kDrawOrderFields});
     haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1);
     const haylen::math::Vec2 size = family != nullptr ? family->measure(content, style) : fontArgument(L, 1).measure(content, style);
     lua::Stack::push(L, size.x);
@@ -615,13 +616,13 @@ int Graphics2DBinding::drawNineSlice(lua_State* L) {
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         // clang-format off
-        lua::Table::readFields(L, 4, kNineSliceDrawFields, {lua::TypeConverter::kDrawOrderFields}, [L, &borderScale](std::string_view key) {
+        lua::Table::readFields(L, 4, kNineSliceDrawFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &borderScale](std::string_view key) {
             lua::Table::readValue(L, key, borderScale);
         });
         // clang-format on
     }
 
-    getRenderer(L).drawNineSlice(lua::Userdata::check<haylen::graphics2d::NineSlice>(L, 1), lua::Stack::read<haylen::math::Rect>(L, 2), color, lua::TypeConverter::readDrawOrder(L, 4, {kNineSliceDrawFields}), borderScale);
+    getRenderer(L).drawNineSlice(lua::Userdata::check<haylen::graphics2d::NineSlice>(L, 1), lua::Stack::read<haylen::math::Rect>(L, 2), color, lua::TypeConverter2D::readDrawOrder(L, 4, {kNineSliceDrawFields}), borderScale);
     return 0;
 }
 
@@ -661,7 +662,7 @@ int Graphics2DBinding::drawMetaballs(lua_State* L) {
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         // clang-format off
-        lua::Table::readFields(L, 3, kMetaballFields, {lua::TypeConverter::kDrawOrderFields}, [L, &style](std::string_view key) {
+        lua::Table::readFields(L, 3, kMetaballFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &style](std::string_view key) {
             if (key == "color") {
                 lua::Table::readValue(L, key, style.color);
             } else if (key == "outlineColor") {
@@ -675,7 +676,7 @@ int Graphics2DBinding::drawMetaballs(lua_State* L) {
         // clang-format on
     }
 
-    getRenderer(L).drawMetaballs(points, lua::Stack::read<float>(L, 2), style, lua::TypeConverter::readDrawOrder(L, 3, {kMetaballFields}));
+    getRenderer(L).drawMetaballs(points, lua::Stack::read<float>(L, 2), style, lua::TypeConverter2D::readDrawOrder(L, 3, {kMetaballFields}));
     return 0;
 }
 
@@ -685,7 +686,7 @@ int Graphics2DBinding::drawImageBlend(lua_State* L) {
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         // clang-format off
-        lua::Table::readFields(L, 4, kImageBlendFields, {lua::TypeConverter::kDrawOrderFields}, [L, &blend](std::string_view key) {
+        lua::Table::readFields(L, 4, kImageBlendFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &blend](std::string_view key) {
             if (key == "pattern") {
                 lua::Table::readValue(L, key, blend.pattern);
             } else if (key == "progress") {
@@ -707,7 +708,7 @@ int Graphics2DBinding::drawImageBlend(lua_State* L) {
         // clang-format on
     }
 
-    getRenderer(L).drawImageBlend(blend, lua::TypeConverter::readDrawOrder(L, 4, {kImageBlendFields}));
+    getRenderer(L).drawImageBlend(blend, lua::TypeConverter2D::readDrawOrder(L, 4, {kImageBlendFields}));
     return 0;
 }
 

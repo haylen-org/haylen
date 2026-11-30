@@ -8,6 +8,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -68,7 +69,7 @@ void AnimatedBatchBinding::readAnimationFields(lua_State* L, int table, haylen::
 // A sprite starts with the animation its table names, or with the first animation of the batch by name.
 int AnimatedBatchBinding::add(lua_State* L) {
     haylen::animation2d::AnimatedBatch& batch = check(L);
-    const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter::readSpriteInstance(L, 2, batch.getTexture(), {}, {kAnimationFields});
+    const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter2D::readSpriteInstance(L, 2, batch.getTexture(), {}, {kAnimationFields});
     std::string animation;
     lua::Table::readField(L, 2, "animation", animation);
     if (animation.empty()) {
@@ -89,7 +90,7 @@ int AnimatedBatchBinding::add(lua_State* L) {
 int AnimatedBatchBinding::set(lua_State* L) {
     haylen::animation2d::AnimatedBatch& batch = check(L);
     const std::size_t index = checkIndex(L, 2, batch);
-    batch.set(index, lua::TypeConverter::readSpriteInstance(L, 3, batch.getTexture(), batch.get(index), {kAnimationFields}));
+    batch.set(index, lua::TypeConverter2D::readSpriteInstance(L, 3, batch.getTexture(), batch.get(index), {kAnimationFields}));
     readAnimationFields(L, 3, batch, index);
     return 0;
 }
@@ -221,7 +222,7 @@ int AnimatedBatchBinding::finished(lua_State* L) {
 }
 
 int AnimatedBatchBinding::draw(lua_State* L) {
-    check(L).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter::readDrawOrder(L, 2));
+    check(L).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 

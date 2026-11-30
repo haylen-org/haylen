@@ -32,6 +32,7 @@
 #include "runtime/ProbeLua.hpp"
 #include "runtime/WeakReference.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/EnumNamesCheck.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 
@@ -871,30 +872,14 @@ TEST(ConverterTest, TellsWhichValuesEachConverterReads) {
 
 // Every value of the enums that cross the Lua boundary has a name that reads back as the same value.
 TEST(ConverterTest, NamesEveryValueOfTheEnumsOfTheEngine) {
-    // clang-format off
-    const auto namesEveryValue = []<haylen::core::NamedEnum Enum>(Enum last) {
-        for (int value = 0; value <= static_cast<int>(last); ++value) {
-            const auto original = static_cast<Enum>(value);
-            if (haylen::core::EnumNames<Enum>::name(original).empty() || haylen::core::EnumNames<Enum>::fromName(haylen::core::EnumNames<Enum>::name(original)) != original) {
-                return false;
-            }
-        }
-
-        return true;
-    };
-    // clang-format on
-    EXPECT_TRUE(namesEveryValue(haylen::graphics2d::Renderer2D::SortMode::Y));
-    EXPECT_TRUE(namesEveryValue(haylen::graphics2d::ImageBlend::Pattern::PageTurn));
-    EXPECT_TRUE(namesEveryValue(haylen::graphics2d::SceneTransition::Kind::Pixelate));
-    EXPECT_TRUE(namesEveryValue(haylen::graphics2d::SceneTransition::Direction::DownRight));
-    EXPECT_TRUE(namesEveryValue(haylen::platform::Window::Cursor::NotAllowed));
-    EXPECT_TRUE(namesEveryValue(haylen::platform::Window::Passthrough::Regions));
-    EXPECT_TRUE(namesEveryValue(haylen::input::InputDevice::Gamepad));
-    EXPECT_TRUE(namesEveryValue(haylen::input::TouchPhase::Cancelled));
-    EXPECT_TRUE(namesEveryValue(haylen::input::GamepadButton::DpadRight));
-    EXPECT_TRUE(namesEveryValue(haylen::input::GamepadAxis::RightTrigger));
-    EXPECT_TRUE(namesEveryValue(haylen::platform::Event::Type::DisplaysChanged));
-    EXPECT_TRUE(namesEveryValue(haylen::platform::TextInput::Action::Dismissed));
+    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::platform::Window::Cursor::NotAllowed));
+    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::platform::Window::Passthrough::Regions));
+    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::input::InputDevice::Gamepad));
+    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::input::TouchPhase::Cancelled));
+    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::input::GamepadButton::DpadRight));
+    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::input::GamepadAxis::RightTrigger));
+    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::platform::Event::Type::DisplaysChanged));
+    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::platform::TextInput::Action::Dismissed));
 }
 
 TEST(WeakReferenceTest, RefersOnlyToTablesAndUserdata) {

@@ -4,6 +4,7 @@
 
 #include "2d/graphics/Graphics2DBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -37,7 +38,7 @@ int PixelCanvasBinding::begin(lua_State* L) {
 int PixelCanvasBinding::draw(lua_State* L) {
     const haylen::graphics2d::PixelCanvas& canvas = lua::Userdata::check<haylen::graphics2d::PixelCanvas>(L, 1);
     const haylen::math::Rect area{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5)};
-    canvas.draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), area, lua::TypeConverter::readDrawOrder(L, 6));
+    canvas.draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), area, lua::TypeConverter2D::readDrawOrder(L, 6));
     return 0;
 }
 

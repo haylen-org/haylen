@@ -6,6 +6,7 @@
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -20,14 +21,14 @@ int GlassBinding::drawGlass(lua_State* L) {
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         // clang-format off
-        lua::Table::readFields(L, 2, kGlassFields, {lua::TypeConverter::kDrawOrderFields}, [L, &shape, &glass](std::string_view key) {
+        lua::Table::readFields(L, 2, kGlassFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &shape, &glass](std::string_view key) {
             readGlassField(L, key, glass);
             Graphics2DBinding::readShapeField(L, key, shape);
         });
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawGlass(shape, glass, lua::TypeConverter::readDrawOrder(L, 2, {kGlassFields}));
+    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawGlass(shape, glass, lua::TypeConverter2D::readDrawOrder(L, 2, {kGlassFields}));
     return 0;
 }
 

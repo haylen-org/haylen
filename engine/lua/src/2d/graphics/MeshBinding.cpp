@@ -8,6 +8,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -158,7 +159,7 @@ int MeshBinding::draw(lua_State* L) {
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         // clang-format off
-        lua::Table::readFields(L, 4, kDrawFields, {lua::TypeConverter::kDrawOrderFields}, [L, &rotation, &scale, &fadeEdges](std::string_view key) {
+        lua::Table::readFields(L, 4, kDrawFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &rotation, &scale, &fadeEdges](std::string_view key) {
             if (key == "rotation") {
                 lua::Table::readValue(L, key, rotation);
             } else if (key == "scaleX") {
@@ -172,7 +173,7 @@ int MeshBinding::draw(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawMesh(mesh, lua::TypeConverter::readDrawOrder(L, 4, {kDrawFields}), haylen::math::Transform2D::compose(position, rotation, scale), fadeEdges);
+    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawMesh(mesh, lua::TypeConverter2D::readDrawOrder(L, 4, {kDrawFields}), haylen::math::Transform2D::compose(position, rotation, scale), fadeEdges);
     return 0;
 }
 

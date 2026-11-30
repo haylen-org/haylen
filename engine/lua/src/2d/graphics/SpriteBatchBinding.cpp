@@ -13,6 +13,7 @@
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -163,7 +164,7 @@ int SpriteBatchBinding::add(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
     const std::optional<haylen::graphics2d::SpriteData> data = readSpriteData(L, 2, batch.getTextures().size());
     const haylen::graphics::Texture& texture = batch.getTextures()[data ? data->texture : 0];
-    const std::size_t index = batch.add(lua::TypeConverter::readSpriteInstance(L, 2, texture, {}, {kPartColorFields, kDataFields}));
+    const std::size_t index = batch.add(lua::TypeConverter2D::readSpriteInstance(L, 2, texture, {}, {kPartColorFields, kDataFields}));
     readPartColors(L, 2, batch, index);
 
     if (data) {
@@ -180,7 +181,7 @@ int SpriteBatchBinding::set(lua_State* L) {
     luaL_checktype(L, 3, LUA_TTABLE);
     const std::optional<haylen::graphics2d::SpriteData> data = readSpriteData(L, 3, batch.getTextures().size(), batch.getData(index));
     const haylen::graphics::Texture& texture = batch.getTextures()[data ? data->texture : batch.getData(index).texture];
-    batch.set(index, lua::TypeConverter::readSpriteInstance(L, 3, texture, batch.get(index), {kPartColorFields, kDataFields}));
+    batch.set(index, lua::TypeConverter2D::readSpriteInstance(L, 3, texture, batch.get(index), {kPartColorFields, kDataFields}));
     readPartColors(L, 3, batch, index);
 
     if (data) {
@@ -209,7 +210,7 @@ int SpriteBatchBinding::resize(lua_State* L) {
     luaL_argcheck(L, count >= 0, 2, "the count cannot be negative");
     haylen::graphics2d::SpriteInstance sprite{.size = batch.getTexture().getSize()};
     if (!lua_isnoneornil(L, 3)) {
-        sprite = lua::TypeConverter::readSpriteInstance(L, 3, batch.getTexture());
+        sprite = lua::TypeConverter2D::readSpriteInstance(L, 3, batch.getTexture());
     }
 
     batch.resize(static_cast<std::size_t>(count), sprite);
@@ -251,7 +252,7 @@ int SpriteBatchBinding::size(lua_State* L) {
 }
 
 int SpriteBatchBinding::draw(lua_State* L) {
-    lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter::readDrawOrder(L, 2));
+    lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 

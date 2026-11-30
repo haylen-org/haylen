@@ -11,6 +11,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Fluid.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -141,7 +142,7 @@ int FluidBinding::draw(lua_State* L) {
     float ball = fluid.getOptions().smoothingRadius * kBallRadius;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kDrawFields, lua::TypeConverter::kDrawOrderFields});
+        lua::Table::checkFields(L, 2, {kDrawFields, lua::TypeConverter2D::kDrawOrderFields});
         lua::Table::readField(L, 2, "radius", ball);
         lua::Table::readField(L, 2, "color", style.color);
         lua::Table::readField(L, 2, "outlineColor", style.outlineColor);
@@ -150,7 +151,7 @@ int FluidBinding::draw(lua_State* L) {
     }
 
     if (fluid.size() > 0) {
-        lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawMetaballs(fluid.getPositions(), ball, style, lua::TypeConverter::readDrawOrder(L, 2, {kDrawFields}));
+        lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawMetaballs(fluid.getPositions(), ball, style, lua::TypeConverter2D::readDrawOrder(L, 2, {kDrawFields}));
     }
 
     return 0;

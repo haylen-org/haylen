@@ -7,6 +7,7 @@
 #include "haylen/2d/animation/SkeletonData.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"

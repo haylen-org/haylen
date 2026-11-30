@@ -3,6 +3,7 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -24,7 +25,7 @@ int ParallaxBinding::offset(lua_State* L) {
 int ParallaxBinding::draw(lua_State* L) {
     const haylen::graphics2d::Parallax& layer = lua::Userdata::check<haylen::graphics2d::Parallax>(L, 1);
     const haylen::graphics2d::Camera& camera = lua::Userdata::check<haylen::graphics2d::Camera>(L, 2);
-    layer.draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), camera, lua::TypeConverter::readDrawOrder(L, 3));
+    layer.draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), camera, lua::TypeConverter2D::readDrawOrder(L, 3));
     return 0;
 }
 

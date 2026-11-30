@@ -7,6 +7,7 @@
 
 #include "2d/graphics/CameraBinding.hpp"
 #include "2d/graphics/StrokeBinding.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"

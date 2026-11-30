@@ -11,6 +11,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -84,9 +85,9 @@ int PathBinding::fill(lua_State* L) {
     haylen::math::Vec2 scale{1.0F, 1.0F};
     haylen::graphics2d::DrawOrder order;
     if (!lua_isnoneornil(L, 4)) {
-        order = lua::TypeConverter::readDrawOrder(L, 4, {kFillFields});
+        order = lua::TypeConverter2D::readDrawOrder(L, 4, {kFillFields});
         // clang-format off
-        lua::Table::readFields(L, 4, kFillFields, {lua::TypeConverter::kDrawOrderFields}, [L, &style, &rotation, &scale](std::string_view key) {
+        lua::Table::readFields(L, 4, kFillFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &style, &rotation, &scale](std::string_view key) {
             if (key == "color") {
                 lua::Table::readValue(L, key, style.color);
             } else if (key == "fillRule") {
@@ -118,9 +119,9 @@ int PathBinding::stroke(lua_State* L) {
     haylen::graphics2d::DrawOrder order;
     dashes.clear();
     if (!lua_isnoneornil(L, 4)) {
-        order = lua::TypeConverter::readDrawOrder(L, 4, {kStrokeFields});
+        order = lua::TypeConverter2D::readDrawOrder(L, 4, {kStrokeFields});
         // clang-format off
-        lua::Table::readFields(L, 4, kStrokeFields, {lua::TypeConverter::kDrawOrderFields}, [L, &style, &rotation, &scale](std::string_view key) {
+        lua::Table::readFields(L, 4, kStrokeFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &style, &rotation, &scale](std::string_view key) {
             if (key == "width") {
                 lua::Table::readValue(L, key, style.width);
             } else if (key == "color") {

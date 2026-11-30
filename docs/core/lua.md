@@ -739,7 +739,8 @@ A C++ project can add Lua modules of its own, backed by a plugin of its own, whi
 | `JsonConverter.hpp` | `JsonConverter::push` and `JsonConverter::read`, which move JSON between C++ and Lua tables. |
 | `ObjectEvents.hpp` | `ObjectEvents`, the events of a bound object, which its method `on(event, listener, options)` connects to with `ObjectEvents::connect`, with the owner of each listener and the one sentence for an event the object lacks, and which its binding calls with `ObjectEvents::dispatch`. |
 | `Promise.hpp` | `Promise`, a result that a Lua task awaits and that native code settles later, from any thread, with `Promise::isSettled`, and `Promise::isPromise`, which recognizes any Varn promise on the stack. |
-| `TypeConverter.hpp` | The bindings of engine types such as `math::Vec2`, `math::Rect`, `math::Color`, `graphics::Texture` and `graphics2d::Sprite`, so bindings take and return them. |
+| `TypeConverter.hpp` | The bindings of the engine types that know no dimension, such as `math::Vec2`, `math::Rect`, `math::Color` and `graphics::Texture`, so bindings take and return them, with the readers of text styles and texture options and `TypeConverter::NameTable`, `fromTable` and `toName`, which give an enum the names of a table. |
+| `2d/TypeConverter2D.hpp` | The bindings of the types of 2D, such as `graphics2d::Sprite`, `graphics2d::Camera` and `animation2d::Animator`, with `TypeConverter2D::readDrawOrder`, `readSpriteInstance` and the option fields that the draws of 2D share. |
 | `Application.hpp` | `Application`, the application that runs `source/main.lua`. |
 | `Module.hpp` | `Module`, the interface of a Lua module, which installs its `haylen.<module>` modules into the Lua state. |
 | `Modules.hpp` | `Modules`, which keeps the modules of the app in the order they install and finds them by type. |

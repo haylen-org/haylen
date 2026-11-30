@@ -8,6 +8,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -44,9 +45,9 @@ int StrokeBinding::drawStroke(lua_State* L) {
     colors.clear();
     dashes.clear();
     if (!lua_isnoneornil(L, 2)) {
-        order = lua::TypeConverter::readDrawOrder(L, 2, {kFields});
+        order = lua::TypeConverter2D::readDrawOrder(L, 2, {kFields});
         // clang-format off
-        lua::Table::readFields(L, 2, kFields, {lua::TypeConverter::kDrawOrderFields}, [L, &stroke, &count](std::string_view key) {
+        lua::Table::readFields(L, 2, kFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &stroke, &count](std::string_view key) {
             if (key == "count") {
                 lua::Table::readValue(L, key, count.emplace());
             } else if (key == "width") {

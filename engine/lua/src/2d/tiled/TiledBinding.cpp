@@ -1,6 +1,7 @@
 #include "2d/tiled/TiledBinding.hpp"
 
 #include "2d/tiled/MapBuilderBinding.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 
 #include <string>
 #include <utility>
@@ -329,7 +330,7 @@ haylen::tiled::MapRenderer::View TiledBinding::readView(lua_State* L, int index)
 
 // Reads `{layer, depth, sortOffset, visibility, blend, x, y, ysort}`, where `x` and `y` place the map origin in the world.
 haylen::tiled::MapRenderer::DrawOptions TiledBinding::readDrawOptions(lua_State* L, int index) {
-    haylen::tiled::MapRenderer::DrawOptions options{.order = lua::TypeConverter::readDrawOrder(L, index, {kMapDrawFields})};
+    haylen::tiled::MapRenderer::DrawOptions options{.order = lua::TypeConverter2D::readDrawOrder(L, index, {kMapDrawFields})};
     if (!lua_isnoneornil(L, index)) {
         lua::Table::readField(L, index, "x", options.offset.x);
         lua::Table::readField(L, index, "y", options.offset.y);

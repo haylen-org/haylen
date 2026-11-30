@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Material.hpp"
+#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
