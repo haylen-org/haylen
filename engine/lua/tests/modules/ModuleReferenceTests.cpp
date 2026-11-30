@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <map>
 #include <regex>
@@ -150,8 +151,29 @@ class ModuleReferenceTest : public ::testing::Test {
         return named;
     }
 
-    // The name that the examples of a page give the module, such as `m` for `haylen.math`, or the last part of its name.
-    static std::string getAlias(const Page& page, const std::string& module, const std::string& stem) {
+    // The name of the module after `haylen.`, such as `hotReload` for `haylen.hotReload`, or `haylen` for the module itself.
+    static std::string getShortName(const std::string& module) {
+        return module == "haylen" ? module : module.substr(std::string("haylen.").size());
+    }
+
+    // The stem of the reference page of a module, its short name in dashes, such as `hot-reload` for `haylen.hotReload`.
+    static std::string getPageStem(const std::string& module) {
+        std::string stem;
+        for (const char c : getShortName(module)) {
+            if (std::isupper(static_cast<unsigned char>(c)) != 0) {
+                stem += '-';
+                stem += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                continue;
+            }
+
+            stem += c;
+        }
+
+        return stem;
+    }
+
+    // The name that the examples of a page give the module, such as `m` for `haylen.math`, or the short name of the module.
+    static std::string getAlias(const Page& page, const std::string& module) {
         const std::regex pattern("local\\s+(\\w+)\\s*=\\s*require\\s*\\(?\\s*['\"]" + std::regex_replace(module, std::regex("\\."), "\\.") + "['\"]");
         for (const std::string& example : page.examples) {
             std::smatch match;
@@ -160,7 +182,7 @@ class ModuleReferenceTest : public ::testing::Test {
             }
         }
 
-        return stem;
+        return getShortName(module);
     }
 
     // Whether a heading names exactly the type, with or without backticks.
@@ -205,14 +227,14 @@ TEST_F(ModuleReferenceTest, EveryModuleAndEveryMemberHasItsPlaceInTheReference) 
     lua_State* L = fixture.lua();
     std::vector<std::string> missing;
     for (const std::string& module : getModules(L)) {
-        const std::string stem = module == "haylen" ? "haylen" : module.substr(7);
+        const std::string stem = getPageStem(module);
         const auto page = pages.find(stem);
         if (page == pages.end()) {
             missing.push_back(module + " has no page \"docs/lua-api/" + stem + ".md\".");
             continue;
         }
 
-        const std::string alias = getAlias(page->second, module, stem);
+        const std::string alias = getAlias(page->second, module);
         lua_getglobal(L, "require");
         lua_pushstring(L, module.c_str());
         lua_call(L, 1, 1);
