@@ -4,13 +4,13 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch7, batch8, batch9 and batch10 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch7, batch8 and batch10 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
 | 🟢 | 🔷 Azure | windows-kb355-shared | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 10:54 UTC
+Last updated: 2026-11-30 11:44 UTC
 
 ## 🏃 Running Now
 
@@ -20,7 +20,6 @@ Last updated: 2026-11-30 10:54 UTC
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | batch7 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:00 | 2026-11-30 18:08, extended for the bundles of the streams | The two fixes of main with clang, GCC, the address and thread sanitizers, format and pytest, the landing of KB-350, KB-355 and KB-356, which passed, the web of KB-362 and its checks again, KB-359, and the 3D renderer once it sits on the fixes of main, since its first bundle failed on the missing fix of the reference test | US$1.50 | US$1 (estimate) |
 | 🟢 | batch8 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:10 | 2026-11-30 18:10 | The ten commits of KB-364, each with clang and GCC, and the head with the thread and address sanitizers, the web SDK, format and pytest, the four commits of the animation3d node components and the five commits of KB-363 to the blackboard | US$1.50 | US$0.75 (estimate) |
-| 🟢 | batch9 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:16 | 2026-11-30 17:16 | KB-345 and KB-347 alone, since they measure the memory and the time of each link: Clang, thin LTO and lld, the path maps, about 14 builds without the cache, the two trees with one cache and the static runtime of the thread sanitizer | US$1.50 | starting |
 | 🟡 | batch10 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:54 | 2026-11-30 18:54 | The physics3d vocabulary sweep with KB-173 and KB-176 to KB-178, twelve commits with clang and GCC, and the head with both sanitizers, the web SDK and the fuzzers | US$1.50 | starting |
 
 ### 🔷 Azure
@@ -96,6 +95,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟠 | 2026-11-30 11:44 | batch9 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 86 min | US$2.15 (estimate) | KB-345 and KB-347: ✅ both commits with clang and GCC, the head tests, the link measurements with lld, GNU ld and bfd, the debuggers, the SDK, the apps and both regressions, ❌ the thread sanitizer runtime that the tests do not find, the object path test, 17 objects that differ between folders and 683 misses of the shared cache | No cache by design | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-11-27 11:42 | batch5b | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web | c8i.8xlarge on-demand | 6 h 8 min | US$9.20 (estimate) | Stopped at the owner's request before the remaining results were collected | | ✅ terminated, no tagged resources left |
 | 🔴 | 2026-11-27 11:42 | batch6 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 5 h 41 min | US$8.53 (estimate) | Stopped at the owner's request before the remaining results were collected | | ✅ terminated, no tagged resources left |
 | 🔴 | 2026-11-27 11:39 | windows-kb355-shared | 🔷 Azure | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1 | 3 h 49 min at most | US$2.42 (maximum estimate) | Stopped at the owner's request before results were collected | | ✅ deallocated, no session IP or rule |
