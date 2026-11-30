@@ -5,12 +5,12 @@
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
 | 🟢 | 🔶 AWS EC2 | batch7, batch8 and batch9 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
-| ⚪ | 🔷 Azure | None | US$8.07 (maximum estimate) | US$10 | 🟠 |
+| 🟢 | 🔷 Azure | windows-kb355-shared | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 10:35 UTC
+Last updated: 2026-11-30 10:55 UTC
 
 ## 🏃 Running Now
 
@@ -26,7 +26,7 @@ Last updated: 2026-11-30 10:35 UTC
 
 | Status | Session | Platform | Machine type | Market | Region | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | windows-kb355-shared | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1 (AMD V620) | regular, deallocated between batches | eastus2 | 2026-11-30 10:30 | Within 2 hours, the rest of the share of the month | The proof of KB-355 under MSVC: two trees of main with one cache must leak the folder of the first tree, the head must not, with `haylen test` and Direct3D 11 at the head | US$0.64 | US$0.30 (estimate) |
 
 ### 🏠 Own Machines
 
