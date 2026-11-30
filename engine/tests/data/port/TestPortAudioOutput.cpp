@@ -41,8 +41,8 @@ std::optional<std::string> TestPortAudioOutput::TestPortPlayback::getFailure() c
     return std::nullopt;
 }
 
-void TestPortAudioOutput::TestPortPlayback::render(std::vector<float>& samples) noexcept {
-    stream.render(samples);
+void TestPortAudioOutput::TestPortPlayback::render(std::vector<float>& buffer) noexcept {
+    stream.render(buffer);
 }
 
 } // namespace haylen::platform

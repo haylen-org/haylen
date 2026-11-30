@@ -44,7 +44,7 @@ class TestPortAudioOutput final : public port::AudioOutput {
         [[nodiscard]] bool isLocked() const noexcept override;
         [[nodiscard]] std::optional<std::string> getFailure() const override;
 
-        void render(std::vector<float>& samples) noexcept;
+        void render(std::vector<float>& buffer) noexcept;
 
       private:
         TestPortAudioOutput& owner;
