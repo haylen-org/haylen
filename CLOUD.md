@@ -5,12 +5,12 @@
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
 | 🟢 | 🔶 AWS EC2 | batch7, batch8 and batch10 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
-| 🟢 | 🔷 Azure | windows-kb355-shared | US$8.07 (maximum estimate) | US$10 | 🟠 |
+| ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 11:44 UTC
+Last updated: 2026-11-30 11:56 UTC
 
 ## 🏃 Running Now
 
@@ -26,14 +26,14 @@ Last updated: 2026-11-30 11:44 UTC
 
 | Status | Session | Platform | Machine type | Market | Region | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | windows-kb355-shared | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1 (AMD V620) | regular, deallocated between batches | eastus2 | 2026-11-30 10:30 | Within 2 hours, the rest of the share of the month | The proof of KB-355 under MSVC: two trees of main with one cache must leak the folder of the first tree, the head must not, with `haylen test` and Direct3D 11 at the head | US$0.64 | US$0.30 (estimate) |
+| ⚪ | None | | | | | | | | | |
 
 ### 🏠 Own Machines
 
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | The Mac | 🍎 macOS | Only during incremental test builds | 2026-11-27 | physics3d: the character body and the rigid character, outside the bundles | 111 GB |
-| ⚪ | Windows laptop | 🪟 Windows | No | | Idle, a clean clone at main | 80 GB |
+| 🟢 | Windows laptop | 🪟 Windows | No | 2026-11-30 | The six commits of the 3D renderer with MSVC, and Direct3D 11, Direct3D 12 and WARP at the head | 80 GB |
 
 ### 📱 AWS Device Farm
 
@@ -60,7 +60,7 @@ Monthly limit: US$120. Month: 2026-11. Days left in the month: 4.
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | 🔶 AWS EC2 | US$110 (Linux batches US$75, the monthly cloud Mac day US$30, the image US$5) | US$43.28 | Billing data of 2026-11-26 (US$23.85), plus estimates after it | US$66.72 | US$16.68 | US$64.18 |
-| 🟠 | 🔷 Azure | US$10 | US$8.07 (maximum estimate) | Estimate, since the usage listing of this subscription returns nothing | US$1.93 | US$0.48 | US$8.07 |
+| 🟠 | 🔷 Azure | US$10 | US$9.14 (maximum estimate) | Estimate, since the usage listing of this subscription returns nothing | US$1.93 | US$0.48 | US$8.07 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
@@ -95,6 +95,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-11-30 11:56 | windows-kb355-shared | 🔷 Azure | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1 | 100 min over two starts | US$1.07 (estimate) | ✅ KB-355 under MSVC: main leaked the folder of the first tree 11 times, the head none, 3417 tests on the head and on its first commit, ❌ one Vulkan swapchain test over SSH without a desktop, now KB-406 | 95.4 % | ✅ deallocated, no public IP or rule |
 | 🟠 | 2026-11-30 11:44 | batch9 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 86 min | US$2.15 (estimate) | KB-345 and KB-347: ✅ both commits with clang and GCC, the head tests, the link measurements with lld, GNU ld and bfd, the debuggers, the SDK, the apps and both regressions, ❌ the thread sanitizer runtime that the tests do not find, the object path test, 17 objects that differ between folders and 683 misses of the shared cache | No cache by design | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-11-27 11:42 | batch5b | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web | c8i.8xlarge on-demand | 6 h 8 min | US$9.20 (estimate) | Stopped at the owner's request before the remaining results were collected | | ✅ terminated, no tagged resources left |
 | 🔴 | 2026-11-27 11:42 | batch6 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 5 h 41 min | US$8.53 (estimate) | Stopped at the owner's request before the remaining results were collected | | ✅ terminated, no tagged resources left |
