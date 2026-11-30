@@ -4,13 +4,13 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch7 and batch8 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch7, batch8 and batch9 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
 | ⚪ | 🔷 Azure | None | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 11:00 UTC
+Last updated: 2026-11-30 11:25 UTC
 
 ## 🏃 Running Now
 
@@ -19,7 +19,8 @@ Last updated: 2026-11-30 11:00 UTC
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | batch7 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:00 | 2026-11-30 18:08, extended for the bundles of the streams | The two fixes of main with clang, GCC, the address and thread sanitizers, format and pytest, the landing of KB-350, KB-355 and KB-356 at the head with the Vulkan and OpenGL GPU tests, the web of KB-362, and the six commits of the 3D renderer with sanitizers and the web | US$1.50 | US$1 (estimate) |
-| 🟢 | batch8 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:55 | 2026-11-30 18:55 | The ten commits of KB-364, each with clang and GCC, and the head with the thread and address sanitizers, the web SDK, format and pytest. Kept for the toolchain bundle of KB-345 and KB-347 | US$1.50 | US$0.20 (estimate) |
+| 🟢 | batch8 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:55 | 2026-11-30 18:55 | The ten commits of KB-364, each with clang and GCC, and the head with the thread and address sanitizers, the web SDK, format and pytest. | US$1.50 | US$0.75 (estimate) |
+| 🟢 | batch9 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 11:20 | 2026-11-30 18:20 | KB-345 and KB-347 alone, since they measure the memory and the time of each link: Clang, thin LTO and lld, the path maps, about 14 builds without the cache, the two trees with one cache and the static runtime of the thread sanitizer | US$1.50 | starting |
 
 ### 🔷 Azure
 
