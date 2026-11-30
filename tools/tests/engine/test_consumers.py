@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +12,7 @@ from haylen.platforms.apple.apple_backend import AppleBackend
 from haylen.platforms.backend_registry import BackendRegistry
 from haylen.platforms.player.player_backend import PlayerBackend
 from haylen.sdk.sdk_catalog import SdkCatalog
+from haylen.toolchains.linux_toolchain import LinuxToolchain
 from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.platforms.apple.apple_fixture import AppleFixture
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
@@ -36,6 +38,8 @@ class ConsumersTest:
             consumers.sdk(None, Configuration.RELEASE)
 
     def test_a_way_from_the_sources_runs_the_app_on_the_headless_host_once_it_built(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
+        monkeypatch.setattr(LinuxToolchain, "compilers", staticmethod(lambda: (Path("/usr/bin/clang"), Path("/usr/bin/clang++"))))
         recorded = RecordedCommands(tmp_path)
         monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / "engine")
         monkeypatch.setattr(ShaderCompiler, "path", staticmethod(lambda context: tmp_path / "haylen-shaderc"))
@@ -44,5 +48,6 @@ class ConsumersTest:
         Consumers(recorded.context, registry).run(["subdirectory"], "Release", None)
 
         tree = tmp_path / "engine" / "consumers" / "subdirectory-release"
+        assert recorded.commands[0][-2:] == ["-DCMAKE_C_COMPILER=/usr/bin/clang", "-DCMAKE_CXX_COMPILER=/usr/bin/clang++"]
         assert recorded.commands[1] == ["cmake", "--build", str(tree), "--config", "Release", "--parallel", "4"]
         assert recorded.commands[2] == [str(tree / "bin" / Host.executable(Consumers.HEADLESS)), str(tree / "package"), "--frames", "600", "--", "--quit"]
