@@ -8,6 +8,7 @@
 
 #include "3d/animation/GltfNodeNames3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
 
 namespace haylen::animation3d {
 
@@ -45,14 +46,14 @@ Skeleton3D Skeleton3D::fromGltf(const gltf::Document& document, std::size_t skin
     std::vector<bool> included(count, false);
     for (const std::size_t joint : document.skins[skin].joints) {
         if (joint >= count) {
-            throw std::invalid_argument(std::format("The skin {} of the glTF file \"{}\" names node {}, which the file lacks. Export the model again from the tool that made it, so it follows glTF 2.0.", skin, document.file, joint));
+            throw gltf::ReadError(gltf::ReadError::Problem::InvalidIndex, std::format("The skin {} of the glTF file \"{}\" names node {}, which the file lacks. Export the model again from the tool that made it, so it follows glTF 2.0.", skin, document.file, joint));
         }
 
         // A walk up the hierarchy longer than its nodes would go around a cycle.
         std::vector<std::size_t> path;
         for (std::optional<std::size_t> node = joint; node; node = document.nodes[*node].parent) {
             if (*node >= count || path.size() == count) {
-                throw std::invalid_argument(std::format("The nodes above node {} of the glTF file \"{}\" do not form a tree. Export the model again from the tool that made it, so it follows glTF 2.0.", joint, document.file));
+                throw gltf::ReadError(gltf::ReadError::Problem::NodeCycle, std::format("The nodes above node {} of the glTF file \"{}\" do not form a tree. Export the model again from the tool that made it, so it follows glTF 2.0.", joint, document.file));
             }
 
             path.push_back(*node);
@@ -71,6 +72,10 @@ Skeleton3D Skeleton3D::fromGltf(const gltf::Document& document, std::size_t skin
         }
     }
 
+    if (order.size() > kMaxBones) {
+        throw gltf::ReadError(gltf::ReadError::Problem::LimitExceeded, std::format("The skin {} of the glTF file \"{}\" makes a skeleton of {} bones with the nodes above its joints, while a skeleton holds {} at most. Export the model again from the tool that made it with fewer bones.", skin, document.file, order.size(), kMaxBones));
+    }
+
     std::ranges::stable_sort(order, {}, [&depths](std::size_t node) { return depths[node]; });
     std::vector<std::size_t> boneOfNode(count, 0);
     for (std::size_t bone = 0; bone < order.size(); ++bone) {
@@ -86,10 +91,11 @@ Skeleton3D Skeleton3D::fromGltf(const gltf::Document& document, std::size_t skin
         skeletonBones.push_back({.name = names[node], .parent = parent, .rest = {.position = source.translation, .rotation = source.rotation, .scale = source.scale}});
     }
 
+    // The bones have names of their own, come after their parents and stay within the limit, so what the skeleton refuses is the transform of a node of the file.
     try {
         return Skeleton3D(std::move(skeletonBones));
     } catch (const std::invalid_argument& error) {
-        throw std::invalid_argument(std::format("The skin {} of the glTF file \"{}\" does not make a skeleton. {}", skin, document.file, error.what()));
+        throw gltf::ReadError(gltf::ReadError::Problem::NodeTransform, std::format("The skin {} of the glTF file \"{}\" does not make a skeleton. {} Export the model again from the tool that made it, so it follows glTF 2.0.", skin, document.file, error.what()));
     }
 }
 

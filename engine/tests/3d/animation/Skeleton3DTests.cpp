@@ -3,7 +3,10 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -14,9 +17,11 @@
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/DualQuat.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/GltfFiles.hpp"
 
@@ -51,6 +56,17 @@ class Skeleton3DTest : public ::testing::Test {
         return gltf::Reader::read(test::GltfFiles::glb(file), "models/fan.glb");
     }
 
+    // The problem of the read error that a call throws, or nothing for a call that throws none.
+    [[nodiscard]] static std::optional<gltf::ReadError::Problem> problemOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const gltf::ReadError& error) {
+            return error.getProblem();
+        }
+
+        return std::nullopt;
+    }
+
     // A root and a bone that twists half a turn around the x axis, as a forearm twists at the wrist.
     [[nodiscard]] static std::shared_ptr<const Skeleton3D> twist() {
         return std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Root"}, {.name = "Wrist", .parent = 0}});
@@ -83,7 +99,53 @@ TEST_F(Skeleton3DTest, RefusesBonesThatBreakTheRules) {
 
     gltf::Document cycle = character();
     cycle.nodes[2].parent = 5;
-    EXPECT_THROW((void)Skeleton3D::fromGltf(cycle, 0), std::invalid_argument);
+    EXPECT_EQ(problemOf([&cycle] { (void)Skeleton3D::fromGltf(cycle, 0); }), gltf::ReadError::Problem::NodeCycle);
+    gltf::Document missing = character();
+    missing.skins[0].joints.push_back(99);
+    EXPECT_EQ(problemOf([&missing] { (void)Skeleton3D::fromGltf(missing, 0); }), gltf::ReadError::Problem::InvalidIndex);
+}
+
+// A skin whose inverse bind matrix scales an axis to zero, or so far down or up that the length of the axis is no number above zero, still bends its vertices by matrices, while dual quaternions refuse the joint that holds no rotation.
+TEST_F(Skeleton3DTest, TakesSkinsWhoseInverseBindMatricesFlattenAnAxis) {
+    static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    for (const char* path : {"skin-zero-axis.glb", "skin-tiny-axis.glb", "skin-huge-axis.glb"}) {
+        const gltf::Document document = gltf::Reader::read(*files, path);
+        auto skeleton = std::make_shared<const Skeleton3D>(Skeleton3D::fromGltf(document, 0));
+        const Skin3D skin = Skin3D::fromGltf(document, 0, skeleton);
+        const Pose3D pose(skeleton);
+        std::vector<math::Mat4> palette(skin.getJointCount());
+        std::vector<math::DualQuat> dualQuats(skin.getJointCount());
+        skin.computePalette(pose, palette);
+        EXPECT_THROW(skin.computeDualQuatPalette(pose, dualQuats), std::domain_error) << path;
+    }
+}
+
+// A skin of a document made in code whose joints or inverse bind matrices break the rules is refused as a read error of the file.
+TEST_F(Skeleton3DTest, RefusesHostileGltfSkinsAsReadErrors) {
+    auto skeleton = std::make_shared<const Skeleton3D>(Skeleton3D::fromGltf(character(), 0));
+    gltf::Document wrongKind = character();
+    wrongKind.skins[0].inverseBindMatrices = wrongKind.meshes[0].primitives[0].findAttribute("POSITION");
+    EXPECT_EQ(problemOf([&] { (void)Skin3D::fromGltf(wrongKind, 0, skeleton); }), gltf::ReadError::Problem::AccessorFormat);
+
+    gltf::Document missing = character();
+    missing.skins[0].inverseBindMatrices = 99;
+    EXPECT_EQ(problemOf([&] { (void)Skin3D::fromGltf(missing, 0, skeleton); }), gltf::ReadError::Problem::InvalidIndex);
+
+    // The last row of the first matrix holds a scale of two, which no affine matrix has.
+    gltf::Document projective = character();
+    const gltf::Accessor& matrices = projective.accessors[*projective.skins[0].inverseBindMatrices];
+    const gltf::BufferView& view = projective.bufferViews[*matrices.bufferView];
+    const float two = 2.0F;
+    std::memcpy(projective.buffers[view.buffer].data.data() + view.byteOffset + matrices.byteOffset + (15 * sizeof(float)), &two, sizeof(float));
+    EXPECT_EQ(problemOf([&] { (void)Skin3D::fromGltf(projective, 0, skeleton); }), gltf::ReadError::Problem::InvalidInverseBindMatrix);
+
+    gltf::Document fewer = character();
+    fewer.skins[0].joints.push_back(fewer.skins[0].joints[0]);
+    EXPECT_EQ(problemOf([&] { (void)Skin3D::fromGltf(fewer, 0, skeleton); }), gltf::ReadError::Problem::InvalidInverseBindMatrix);
+
+    // A skeleton of another skin is a wrong call, not a wrong file.
+    const auto other = std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Root"}});
+    EXPECT_THROW((void)Skin3D::fromGltf(character(), 0, other), std::invalid_argument);
 }
 
 // A clip of the file poses the bones of its names, and the palette of the skin is the identity at rest, since the inverse bind matrices undo the rest pose.
@@ -135,7 +197,7 @@ TEST_F(Skeleton3DTest, PacksFourOrEightInfluencesPerVertex) {
     EXPECT_EQ(std::vector<std::uint16_t>(column.getJoints().begin(), column.getJoints().begin() + 4), (std::vector<std::uint16_t>{0, 1, 2, 0}));
 
     EXPECT_THROW((void)SkinWeights3D::fromGltf(document, 0, 0, 6, 5), std::invalid_argument);
-    EXPECT_THROW((void)SkinWeights3D::fromGltf(document, 0, 0, 4, 4), std::invalid_argument);
+    EXPECT_EQ(problemOf([&document] { (void)SkinWeights3D::fromGltf(document, 0, 0, 4, 4); }), gltf::ReadError::Problem::InvalidJoint);
 }
 
 // Joints and weights that break the rules are refused with sentences that name the vertex.

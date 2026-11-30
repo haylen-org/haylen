@@ -499,7 +499,7 @@ Writes the palette of a pose of the skeleton of the skin into a `FloatBuffer`, f
 
 ### skin:dualQuatPalette(pose, buffer, first)
 
-Writes the palette of a pose as dual quaternions, eight floats for each joint: the real part and then the dual part, each `x, y, z, w`. The rotation of each joint comes from the rotations of the pose, since dual quaternions hold no scale. A joint whose inverse bind matrix scales an axis to zero raises `The inverse bind matrix of joint <index> of the skin scales an axis to zero, so it holds no rotation for dual quaternion skinning. Skin it with matrices.`.
+Writes the palette of a pose as dual quaternions, eight floats for each joint: the real part and then the dual part, each `x, y, z, w`. The rotation of each joint comes from the rotations of the pose, since dual quaternions hold no scale. A joint whose inverse bind matrix scales an axis to zero raises `The inverse bind matrix of joint <index> of the skin scales an axis to zero or to infinity, so it holds no rotation for dual quaternion skinning. Skin it with matrices.`.
 
 ## SkinWeights3D
 

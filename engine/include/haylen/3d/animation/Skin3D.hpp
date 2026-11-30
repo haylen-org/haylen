@@ -32,7 +32,7 @@ class Skin3D final {
     // Throws `std::invalid_argument` for no skeleton, no joints, a joint of a bone that the skeleton lacks and an inverse bind matrix that is not finite or not affine.
     Skin3D(std::shared_ptr<const Skeleton3D> skeleton, std::vector<Joint> joints);
 
-    // Makes the skin of a glTF document for the skeleton that `Skeleton3D::fromGltf` made of it, with an identity for each joint when the skin has no inverse bind matrices. Throws `std::out_of_range` for a skin the document lacks and `std::invalid_argument` with a sentence that names the file for a skin that does not fit the skeleton.
+    // Makes the skin of a glTF document for the skeleton that `Skeleton3D::fromGltf` made of it, with an identity for each joint when the skin has no inverse bind matrices. Throws `std::out_of_range` for a skin the document lacks, `std::invalid_argument` for a skeleton that lacks a joint of the skin, and `gltf::ReadError` with a sentence that names the file for a skin whose joints or inverse bind matrices the file gives wrong.
     [[nodiscard]] static Skin3D fromGltf(const gltf::Document& document, std::size_t skin, std::shared_ptr<const Skeleton3D> skeleton);
 
     [[nodiscard]] const Skeleton3D& getSkeleton() const noexcept {
@@ -51,7 +51,7 @@ class Skin3D final {
     // Writes the matrix of each joint, the model matrix of its bone as of the last `Pose3D::computeModelMatrices` times its inverse bind matrix. Allocates nothing. Throws `std::invalid_argument` for a pose of another skeleton or a palette of another size than the joints.
     void computePalette(const Pose3D& pose, std::span<math::Mat4> palette) const;
 
-    // Writes the rotation and translation of each joint as a dual quaternion, which blends without the loss of volume of blended matrices at twisted joints. Dual quaternions hold no scale, so the rotation of each joint comes from the rotations of the pose and of its inverse bind matrix, and a skin whose joints scale blends its matrices instead. Allocates nothing. Throws as `computePalette` does, and `std::domain_error` for a joint whose inverse bind matrix scales an axis to zero, which holds no rotation.
+    // Writes the rotation and translation of each joint as a dual quaternion, which blends without the loss of volume of blended matrices at twisted joints. Dual quaternions hold no scale, so the rotation of each joint comes from the rotations of the pose and of its inverse bind matrix, and a skin whose joints scale blends its matrices instead. Allocates nothing. Throws as `computePalette` does, and `std::domain_error` for a joint whose inverse bind matrix scales an axis to zero or to infinity, which holds no rotation.
     void computeDualQuatPalette(const Pose3D& pose, std::span<math::DualQuat> palette) const;
 
     // Writes each matrix of a palette as `kRowFloats` floats into `rows`. Throws `std::invalid_argument` for rows of another size.
@@ -64,7 +64,7 @@ class Skin3D final {
     std::vector<Joint> joints;
     std::vector<math::Mat4> inverseBindMatrices;
 
-    // The rotation of each inverse bind matrix, which the dual quaternions of the joints take, or nothing for a matrix that scales an axis to zero.
+    // The rotation of each inverse bind matrix, which the dual quaternions of the joints take, or nothing for a matrix that scales an axis to zero or to infinity.
     std::vector<std::optional<math::Quat>> bindRotations;
 };
 

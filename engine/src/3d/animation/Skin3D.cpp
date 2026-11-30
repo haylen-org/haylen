@@ -7,9 +7,10 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/animation/GltfAccessors3D.hpp"
 #include "3d/animation/GltfNodeNames3D.hpp"
-#include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/math/MatrixBatch.hpp"
 
 namespace haylen::animation3d {
@@ -36,8 +37,10 @@ Skin3D::Skin3D(std::shared_ptr<const Skeleton3D> bent, std::vector<Joint> skinJo
             throw std::invalid_argument(std::format("The inverse bind matrix of joint {} of a skin is not a finite affine matrix, whose last row is 0, 0, 0 and 1.", index));
         }
 
+        // A matrix that scales an axis to zero, or so far that the length of the axis is no finite number, holds no rotation that a dual quaternion could take.
         const math::Mat3 linear = joint.inverseBindMatrix.getLinear();
-        const bool flat = linear.getColumn(0).isZero() || linear.getColumn(1).isZero() || linear.getColumn(2).isZero();
+        const math::Vec3 lengths{linear.getColumn(0).getLength(), linear.getColumn(1).getLength(), linear.getColumn(2).getLength()};
+        const bool flat = lengths.x == 0.0F || lengths.y == 0.0F || lengths.z == 0.0F || !lengths.isFinite();
         inverseBindMatrices.push_back(joint.inverseBindMatrix);
         bindRotations.push_back(flat ? std::nullopt : std::optional(joint.inverseBindMatrix.decompose().rotation));
     }
@@ -53,15 +56,20 @@ Skin3D Skin3D::fromGltf(const gltf::Document& document, std::size_t skin, std::s
     }
 
     const gltf::Skin& source = document.skins[skin];
+    const std::string owner = std::format("skin {} of the glTF file \"{}\"", skin, document.file);
+    if (source.joints.empty() || source.joints.size() > Skeleton3D::kMaxBones) {
+        throw gltf::ReadError(gltf::ReadError::Problem::LimitExceeded, std::format("The {} has {} joints, while a skin holds from 1 to {}. Export the model again from the tool that made it with fewer bones.", owner, source.joints.size(), Skeleton3D::kMaxBones));
+    }
+
     std::vector<float> matrices;
     if (source.inverseBindMatrices) {
-        if (*source.inverseBindMatrices >= document.accessors.size() || document.accessors[*source.inverseBindMatrices].type != gltf::Accessor::Type::Mat4) {
-            throw std::invalid_argument(std::format("The inverse bind matrices of skin {} of the glTF file \"{}\" are not an accessor of matrices of the file. Export the model again from the tool that made it, so it follows glTF 2.0.", skin, document.file));
+        if (*source.inverseBindMatrices < document.accessors.size() && document.accessors[*source.inverseBindMatrices].type != gltf::Accessor::Type::Mat4) {
+            throw gltf::ReadError(gltf::ReadError::Problem::AccessorFormat, std::format("The inverse bind matrices of the {} are not an accessor of matrices. Export the model again from the tool that made it, so it follows glTF 2.0.", owner));
         }
 
-        matrices = gltf::AccessorReader::readFloats(document, *source.inverseBindMatrices);
+        matrices = GltfAccessors3D::readFloats(document, *source.inverseBindMatrices, owner);
         if (matrices.size() < source.joints.size() * 16) {
-            throw std::invalid_argument(std::format("Skin {} of the glTF file \"{}\" holds fewer inverse bind matrices than its {} joints. Export the model again from the tool that made it, so it follows glTF 2.0.", skin, document.file, source.joints.size()));
+            throw gltf::ReadError(gltf::ReadError::Problem::InvalidInverseBindMatrix, std::format("The {} holds fewer inverse bind matrices than its {} joints. Export the model again from the tool that made it, so it follows glTF 2.0.", owner, source.joints.size()));
         }
     }
 
@@ -83,10 +91,11 @@ Skin3D Skin3D::fromGltf(const gltf::Document& document, std::size_t skin, std::s
         skinJoints.push_back(joint);
     }
 
+    // The joints are within the limit and name bones of the skeleton, so what the skin refuses is an inverse bind matrix of the file.
     try {
         return Skin3D(std::move(skeleton), std::move(skinJoints));
     } catch (const std::invalid_argument& error) {
-        throw std::invalid_argument(std::format("The skin {} of the glTF file \"{}\" does not make a skin. {}", skin, document.file, error.what()));
+        throw gltf::ReadError(gltf::ReadError::Problem::InvalidInverseBindMatrix, std::format("The {} does not make a skin. {} Export the model again from the tool that made it, so it follows glTF 2.0.", owner, error.what()));
     }
 }
 
@@ -124,7 +133,7 @@ void Skin3D::computeDualQuatPalette(const Pose3D& pose, std::span<math::DualQuat
         }
 
         if (!bindRotations[index]) {
-            throw std::domain_error(std::format("The inverse bind matrix of joint {} of the skin scales an axis to zero, so it holds no rotation for dual quaternion skinning. Skin it with matrices.", index));
+            throw std::domain_error(std::format("The inverse bind matrix of joint {} of the skin scales an axis to zero or to infinity, so it holds no rotation for dual quaternion skinning. Skin it with matrices.", index));
         }
 
         const math::Vec3 translation = model[bone].apply(inverseBindMatrices[index].getTranslation());

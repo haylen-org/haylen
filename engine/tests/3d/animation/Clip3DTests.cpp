@@ -3,11 +3,13 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Quat.hpp"
@@ -34,6 +36,17 @@ class Clip3DTest : public ::testing::Test {
         tracks.push_back(line("Lamp", "light.intensity", {0.0F, 0.5F, 1.0F}, {1.0F, 3.0F, 1.0F}));
         tracks.push_back(Track3D({.target = "Hips", .property = "mood", .type = Track3D::Type::String, .interpolation = Track3D::Interpolation::Step, .times = {0.0F, 0.5F}, .strings = {"calm", "happy"}}));
         return Clip3D({.name = "walk", .tracks = std::move(tracks), .events = {{.time = 0.75F, .name = "step", .data = {{"foot", "right"}}}, {.time = 0.25F, .name = "step", .data = {{"foot", "left"}}}}});
+    }
+
+    // The problem of the read error that the clip of the first animation of a document throws, or nothing for a document that makes a clip.
+    [[nodiscard]] static std::optional<gltf::ReadError::Problem> problemOf(const gltf::Document& document) {
+        try {
+            (void)Clip3D::fromGltf(document, 0);
+        } catch (const gltf::ReadError& error) {
+            return error.getProblem();
+        }
+
+        return std::nullopt;
     }
 
     [[nodiscard]] static std::vector<float> sample(const Clip3D& clip, float time) {
@@ -119,24 +132,31 @@ TEST_F(Clip3DTest, ReadsTheAnimationsOfAGltfFile) {
     EXPECT_THROW((void)Clip3D::fromGltf(document, 1), std::out_of_range);
 }
 
-// A document made in code is checked again, so a hostile channel is refused with a sentence that names the file and the animation.
+// A document made in code is checked again, so a hostile channel is refused as a read error of the file, with a sentence that names the file and the animation.
 TEST_F(Clip3DTest, RefusesHostileGltfAnimations) {
     gltf::Document document = read("character.glb");
     document.animations[0].channels[0].sampler = 9;
-    EXPECT_THROW((void)Clip3D::fromGltf(document, 0), std::invalid_argument);
     try {
         (void)Clip3D::fromGltf(document, 0);
-    } catch (const std::invalid_argument& error) {
+        ADD_FAILURE() << "The clip of a channel without its sampler was made.";
+    } catch (const gltf::ReadError& error) {
+        EXPECT_EQ(error.getProblem(), gltf::ReadError::Problem::InvalidIndex);
         EXPECT_STREQ(error.what(), "The animation 0 of the glTF file \"character.glb\" does not make a clip, since channel 0 names sampler 9, which the animation lacks. Export the model again from the tool that made it, so it follows glTF 2.0.");
     }
 
     gltf::Document weights = read("character.glb");
     weights.animations[0].channels[0].path = gltf::Animation::Path::Weights;
-    EXPECT_THROW((void)Clip3D::fromGltf(weights, 0), std::invalid_argument);
+    EXPECT_EQ(problemOf(weights), gltf::ReadError::Problem::AccessorFormat);
+    weights.animations[0].samplers[0].output = weights.animations[0].samplers[0].input;
+    EXPECT_EQ(problemOf(weights), gltf::ReadError::Problem::AnimationTarget);
 
     gltf::Document unordered = read("character.glb");
     unordered.animations[0].samplers[0].input = unordered.animations[0].samplers[0].output;
-    EXPECT_THROW((void)Clip3D::fromGltf(unordered, 0), std::invalid_argument);
+    EXPECT_EQ(problemOf(unordered), gltf::ReadError::Problem::AccessorFormat);
+
+    gltf::Document missing = read("character.glb");
+    missing.animations[0].samplers[0].output = 99;
+    EXPECT_EQ(problemOf(missing), gltf::ReadError::Problem::InvalidIndex);
 
     gltf::Document duplicated = read("character.glb");
     duplicated.nodes[5].name = "Spine";

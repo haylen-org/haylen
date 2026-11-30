@@ -45,7 +45,7 @@ class MorphTargets3D final {
     // Throws `std::invalid_argument` for a target whose vertices are not in increasing order or past the vertices of the mesh, whose differences do not match its vertices or are not finite, and for two targets of the same name.
     MorphTargets3D(std::size_t vertexCount, std::vector<Target> targets);
 
-    // Reads the morph targets of a primitive of a glTF mesh, keeping the vertices that each target moves, with the names that the `targetNames` of the `extras` of the mesh give them when it names every target. Throws `std::out_of_range` for a mesh or a primitive the document lacks and `std::invalid_argument` with a sentence that names the file for targets that break the rules.
+    // Reads the morph targets of a primitive of a glTF mesh, keeping the vertices that each target moves, with the names that the `targetNames` of the `extras` of the mesh give them when it names every target. Throws `std::out_of_range` for a mesh or a primitive the document lacks and `gltf::ReadError` with a sentence that names the file for targets that break the rules.
     [[nodiscard]] static MorphTargets3D fromGltf(const gltf::Document& document, std::size_t mesh, std::size_t primitive);
 
     [[nodiscard]] std::size_t getVertexCount() const noexcept {

@@ -213,6 +213,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/animation/BoneAttachmentComponent3D.cpp
   src/3d/animation/Clip3D.cpp
   src/3d/animation/ClipPlayer3D.cpp
+  src/3d/animation/GltfAccessors3D.cpp
   src/3d/animation/GltfClip3DReader.cpp
   src/3d/animation/GltfNodeNames3D.cpp
   src/3d/animation/MorphTargets3D.cpp

@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, a mesh with morph targets, cameras with a light, a grid of 7 by 7 materials, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -335,6 +335,41 @@ class GltfFixtures:
         files["morph.glb"] = builder.glb()
 
     @staticmethod
+    def flat_skin_files(files: dict) -> None:
+        """Adds triangles bent by one joint whose inverse bind matrix the reader takes but which scales its x axis to zero, so far down that the length of the axis is zero, or so far up that the length is no finite number, so the joint holds no rotation for dual quaternions."""
+        for name, scale in (("skin-zero-axis.glb", 0.0), ("skin-tiny-axis.glb", 1e-30), ("skin-huge-axis.glb", 3e38)):
+            builder = GltfBuilder()
+            primitive = {
+                "attributes": {
+                    "POSITION": builder.accessor([(0, 0, 0), (1, 0, 0), (0, 1, 0)], "float", "VEC3"),
+                    "JOINTS_0": builder.accessor([(0, 0, 0, 0)] * 3, "unsignedByte", "VEC4", bounds=False),
+                    "WEIGHTS_0": builder.accessor([(1.0, 0.0, 0.0, 0.0)] * 3, "float", "VEC4", bounds=False),
+                }
+            }
+            mesh = builder.add("meshes", {"name": "Triangle", "primitives": [primitive]})
+            matrices = builder.accessor([(scale, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)], "float", "MAT4", bounds=False)
+            builder.add("nodes", {"name": "Body", "mesh": mesh, "skin": 0})
+            builder.add("nodes", {"name": "Joint"})
+            builder.add("skins", {"inverseBindMatrices": matrices, "joints": [1]})
+            builder.add("scenes", {"nodes": [0, 1]})
+            files[name] = builder.glb()
+
+    @staticmethod
+    def duplicate_target_names_file(files: dict) -> None:
+        """Adds a quad with two morph targets whose names in the extras of its mesh are the same, which the reader takes and morph targets refuse."""
+        builder = GltfBuilder()
+        attributes = {"POSITION": builder.accessor([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], "float", "VEC3")}
+        raised = builder.accessor([(0, 0, 0), (0, 0, 0), (0, 0, 0.5), (0, 0, 0)], "float", "VEC3")
+        indices = builder.accessor([0, 1, 2, 0, 2, 3], "unsignedByte", "SCALAR")
+        builder.add(
+            "meshes",
+            {"name": "Quad", "primitives": [{"attributes": attributes, "indices": indices, "targets": [{"POSITION": raised}, {"POSITION": raised}]}], "extras": {"targetNames": ["Smile", "Smile"]}},
+        )
+        builder.add("nodes", {"name": "Quad", "mesh": 0})
+        builder.add("scenes", {"nodes": [0]})
+        files["morph-duplicate-names.glb"] = builder.glb()
+
+    @staticmethod
     def camera_file(files: dict) -> None:
         """Adds cameras of both projections, one perspective without a far plane, and a light of an extension the file uses without requiring it."""
         builder = GltfBuilder()
@@ -518,6 +553,8 @@ class GltfFixtures:
         GltfFixtures.hierarchy_file(files)
         GltfFixtures.character_file(files)
         GltfFixtures.morph_file(files)
+        GltfFixtures.flat_skin_files(files)
+        GltfFixtures.duplicate_target_names_file(files)
         GltfFixtures.camera_file(files)
         GltfFixtures.material_grid_file(files)
         GltfFixtures.primitive_modes_file(files)

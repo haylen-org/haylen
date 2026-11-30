@@ -3,12 +3,14 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "haylen/3d/animation/MorphTargets3D.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/io/Package.hpp"
 #include "support/AllocationTracker.hpp"
@@ -22,6 +24,17 @@ class MorphTargets3DTest : public ::testing::Test {
     [[nodiscard]] static gltf::Document quad() {
         static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
         return gltf::Reader::read(*files, "morph.glb");
+    }
+
+    // The problem of the read error that the targets of the first primitive of a document throw, or nothing for a document that makes them.
+    [[nodiscard]] static std::optional<gltf::ReadError::Problem> problemOf(const gltf::Document& document) {
+        try {
+            (void)MorphTargets3D::fromGltf(document, 0, 0);
+        } catch (const gltf::ReadError& error) {
+            return error.getProblem();
+        }
+
+        return std::nullopt;
     }
 
     [[nodiscard]] static std::string refusal(std::size_t vertexCount, std::vector<MorphTargets3D::Target> targets) {
@@ -75,6 +88,21 @@ TEST_F(MorphTargets3DTest, RefusesWeightsAndTargetsPastTheirLimits) {
     EXPECT_EQ(refusal(4, {{.name = "smile", .vertices = {1}, .positions = {{}, {}}}}), "The morph target \"smile\" holds 2 differences of an attribute for its 1 vertices.");
     EXPECT_EQ(refusal(4, {{.name = "smile", .vertices = {1}, .normals = {{std::nanf(""), 0.0F, 0.0F}}}}), "The morph target \"smile\" holds a difference that is not finite.");
     EXPECT_EQ(refusal(4, {{.name = "smile"}, {.name = "smile"}}), "The morph target \"smile\" has the name of another target, while each target needs a name of its own.");
+}
+
+// Targets of a file that break the rules, such as two targets that the extras of the mesh give one name, are refused as a read error of the file.
+TEST_F(MorphTargets3DTest, RefusesHostileGltfTargetsAsReadErrors) {
+    static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    const gltf::Document named = gltf::Reader::read(*files, "morph-duplicate-names.glb");
+    EXPECT_EQ(problemOf(named), gltf::ReadError::Problem::MorphTargets);
+
+    gltf::Document flat = quad();
+    flat.meshes[0].primitives[0].targets[1][0].accessor = flat.meshes[0].primitives[0].findAttribute("TANGENT").value();
+    EXPECT_EQ(problemOf(flat), gltf::ReadError::Problem::AccessorFormat);
+
+    gltf::Document missing = quad();
+    missing.meshes[0].primitives[0].targets[1][0].accessor = 99;
+    EXPECT_EQ(problemOf(missing), gltf::ReadError::Problem::InvalidIndex);
 }
 
 // Many targets that each move a few vertices of a large mesh take the memory of those vertices alone, and a blend of them allocates nothing.
