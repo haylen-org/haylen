@@ -28,6 +28,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Breadcrumb.hpp"
 #include "haylen/debug/Console.hpp"
+#include "haylen/debug/Counters.hpp"
 #include "haylen/debug/DebugDraw.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/LogLine.hpp"
@@ -336,7 +337,7 @@ class DebugPlugin final : public Plugin {
     std::set<std::string, std::less<>> drawings;
     core::Engine* owner = nullptr;
     platform::DevelopmentSession* session = nullptr;
-    graphics2d::Renderer2D::Stats lastRendering;
+    debug::Counters lastRendering;
     std::uint64_t listener = 0;
     std::uint64_t overlay = 0;
     std::optional<input::Key> toggleKey = input::Key::F3;

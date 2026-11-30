@@ -53,6 +53,7 @@
             outsideApp: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.editorcheck", debug: { console: true } }),
             outside: "outside = pcall(debug.sethook)",
             errors: [],
+            stats: null,
         };
 
         // The editor of the page, which the steps of the driver use.
@@ -73,6 +74,7 @@
                     projectBudget: { files: 16, bytes: 1048576 },
                     graphicsApi: params.get("graphicsApi") || undefined,
                     onError: (error) => EditorCheckPage.check.errors.push(error),
+                    onStats: (stats) => (EditorCheckPage.check.stats = stats),
                 },
             };
             const runtime = document.createElement("script");

@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "core/EmbeddedFiles.hpp"
+#include "haylen/debug/Counters.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
@@ -294,6 +295,16 @@ void FrameComposer::processReads() {
 
 const FrameComposer::Stats& FrameComposer::getStats() const noexcept {
     return state->stats;
+}
+
+void FrameComposer::reportStats(debug::Counters& counters) const {
+    const State& current = *state;
+    counters.add("passes", "Passes", current.stats.passes);
+    counters.add("drawCalls", "Draw calls", current.stats.drawCalls);
+    counters.add("uploadedBytes", "Uploaded bytes", current.stats.uploadedBytes);
+    for (const FrameSource* source : current.sources) {
+        source->reportStats(counters);
+    }
 }
 
 // Every entry renders its own passes in the order the entries began, and a capture renders as soon as the entries before its end did.

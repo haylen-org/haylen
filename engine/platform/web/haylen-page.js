@@ -2719,10 +2719,10 @@ class HaylenOrientation {
     }
 }
 
-// The editor contract of `Module.haylen.editor`, version 1 of `protocol`, whose requests the engine side answers: the `HaylenEditorHost` of `haylen-runtime.js` on the page, or the worker in the Worker mode.
+// The editor contract of `Module.haylen.editor`, version 2 of `protocol`, whose requests the engine side answers: the `HaylenEditorHost` of `haylen-runtime.js` on the page, or the worker in the Worker mode.
 class HaylenEditor {
     constructor(engine) {
-        this.protocol = 1;
+        this.protocol = 2;
         this.engine = engine;
     }
 

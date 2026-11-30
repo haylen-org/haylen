@@ -100,6 +100,7 @@ class WebChecks:
         "hid and showed the canvas",
         "ran",
         "stopped a failed page call",
+        "reported the counters of the rendering",
         "reloaded",
         "rejected a syntax error",
         "restored",
@@ -130,6 +131,7 @@ class WebChecks:
         "kept the storage namespace to one tab",
         "hid and showed the canvas",
         "ran",
+        "reported the counters of the rendering",
         "reloaded",
         "rejected a syntax error",
         "restored",
@@ -397,7 +399,7 @@ class WebChecks:
                 report = self.drive("editor-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query(api, WebChecks.WORKER_HOSTING)), "worker")
                 WebChecks.check_steps(report, WebChecks.WORKER_STEPS, "The page of the editor check in the Worker mode")
         self.context.terminal.success(
-            "The editor of the page built, ran, reloaded, rejected, restored, stopped, inspected and disposed of a project through the editor contract of the web player, and the execution budget stopped code that never ends while the page answered, both with the runtime on the page and in the Worker mode, where the app also played without a refused audio output, took input, read a gamepad, mirrored its interface, answered through a plugin and played a video, and the editor terminated a worker that stopped answering."
+            "The editor of the page built, ran, read the counters of the rendering of the statistics, reloaded, rejected, restored, stopped, inspected and disposed of a project through the editor contract of the web player, and the execution budget stopped code that never ends while the page answered, both with the runtime on the page and in the Worker mode, where the app also played without a refused audio output, took input, read a gamepad, mirrored its interface, answered through a plugin and played a video, and the editor terminated a worker that stopped answering."
         )
 
     def memory(self, api: str | None) -> dict:

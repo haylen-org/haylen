@@ -216,32 +216,14 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_setfield(L, -2, "idle");
     lua_setfield(L, -2, "eventLoop");
 
-    const haylen::graphics2d::Renderer2D::Stats& rendering = snapshot.rendering;
-    lua_createtable(L, 0, 12);
-    lua::Stack::push(L, rendering.canvases);
-    lua_setfield(L, -2, "canvases");
-    lua::Stack::push(L, rendering.passes);
-    lua_setfield(L, -2, "passes");
-    lua::Stack::push(L, rendering.drawCalls);
-    lua_setfield(L, -2, "drawCalls");
-    lua::Stack::push(L, rendering.sprites);
-    lua_setfield(L, -2, "sprites");
-    lua::Stack::push(L, rendering.instances);
-    lua_setfield(L, -2, "instances");
-    lua::Stack::push(L, rendering.vertices);
-    lua_setfield(L, -2, "vertices");
-    lua::Stack::push(L, rendering.indices);
-    lua_setfield(L, -2, "indices");
-    lua::Stack::push(L, rendering.lights);
-    lua_setfield(L, -2, "lights");
-    lua::Stack::push(L, rendering.occluders);
-    lua_setfield(L, -2, "occluders");
-    lua::Stack::push(L, rendering.shadows);
-    lua_setfield(L, -2, "shadows");
-    lua::Stack::push(L, rendering.textureSwitches);
-    lua_setfield(L, -2, "textureSwitches");
-    lua::Stack::push(L, rendering.uploadedBytes);
-    lua_setfield(L, -2, "uploadedBytes");
+    const std::span<const haylen::debug::Counters::Counter> rendering = snapshot.rendering.getCounters();
+    lua_createtable(L, 0, static_cast<int>(rendering.size()));
+    for (const haylen::debug::Counters::Counter& counter : rendering) {
+        lua::Stack::push(L, counter.name);
+        lua::Stack::push(L, counter.value);
+        lua_rawset(L, -3);
+    }
+
     lua_setfield(L, -2, "rendering");
 
     lua_createtable(L, 0, 7);

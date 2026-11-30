@@ -147,6 +147,7 @@ set(HAYLEN_TEST_SOURCES
   core/TypeRegistryTests.cpp
   core/VariantTests.cpp
   debug/ConsoleTests.cpp
+  debug/CountersTests.cpp
   debug/ProfilerTests.cpp
   debug/TraceRecorderTests.cpp
   debug/TypeInspectorTests.cpp

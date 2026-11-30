@@ -2,20 +2,16 @@
 
 #include <cstddef>
 
+#include "haylen/debug/StatsSource.hpp"
+
 namespace haylen::graphics {
 
 class FrameComposer;
 struct FramePass;
 
-// A renderer that draws into the frame that `FrameComposer` composes, such as the 2D renderer or the 3D renderer of the engine or a renderer of a plugin. It records entries, such as the canvases of 2D or the views of 3D, which the composer orders with the entries of every other source, and it renders them when the composer asks, on the frame thread.
-class FrameSource {
+// A renderer that draws into the frame that `FrameComposer` composes, such as the 2D renderer or the 3D renderer of the engine or a renderer of a plugin. It records entries, such as the canvases of 2D or the views of 3D, which the composer orders with the entries of every other source, and it renders them when the composer asks, on the frame thread. It reports the counters of its last frame, which the composer adds to its own.
+class FrameSource : public debug::StatsSource {
   public:
-    FrameSource() = default;
-    virtual ~FrameSource() = default;
-
-    FrameSource(const FrameSource&) = delete;
-    FrameSource& operator=(const FrameSource&) = delete;
-
     // Starts the frame, which the composer begins with the viewport and the clear color of the frame.
     virtual void beginFrame(FrameComposer& composer) = 0;
 

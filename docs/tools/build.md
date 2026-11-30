@@ -919,7 +919,7 @@ The runtime reports back through callbacks that the page assigns to `Module.hayl
 | `onSplashEnded(splash)` | `{fadeOut}`, the seconds of the fade out of `haylen.json`. The runtime ended the splash screen, which the page then fades out over those seconds. |
 | `onTurnDevice(screen)` | `{turn, orientation}`. A phone or a tablet holds the page in an orientation that the app does not take, the one of `window.lockOrientation` or else of `haylen.json`, while the browser keeps the screen from turning, so `turn` is `true` and the page shows its turn screen over the canvas with the `orientation` the app wants, `'landscape'` or `'portrait'`. It is called again with `turn` set to `false` as soon as the device turns. The app runs on under the screen. Desktop browsers never call it, since their windows do not turn. |
 | `onReloaded(report)` | In development, after every batch of changes that hot reload applied, the [reload report](#reload-reports). |
-| `onStats(stats)` | About once per second: `fps`, `frameMilliseconds`, `averageMilliseconds`, `drawCalls`, `sprites`, `vertices`, `textureSwitches`, `uploadedBytes`, `assets`, `voices`, `scopes` and `audio`. The `scopes` are a list of `{name, milliseconds, calls, depth}` profiler scopes. The `audio` is the output of the app as `{available, state, sampleRate, bufferedMilliseconds, blocks, underruns}`, or only `{available}` while the app runs without an audio output. |
+| `onStats(stats)` | About once per second: `fps`, `frameMilliseconds`, `averageMilliseconds`, `rendering`, `assets`, `voices`, `scopes` and `audio`. The `rendering` holds the counters of the frame composer and of every renderer by name, the same as `rendering` of [`debug.stats`](../lua-api/debug.md#debugstats), such as `drawCalls`, `passes`, `sprites`, `vertices`, `textureSwitches` and `uploadedBytes`. The `scopes` are a list of `{name, milliseconds, calls, depth}` profiler scopes. The `audio` is the output of the app as `{available, state, sampleRate, bufferedMilliseconds, blocks, underruns}`, or only `{available}` while the app runs without an audio output. |
 
 In `onStats`, `available` tells whether the app plays sound, `state` is the state of its `AudioContext` and `bufferedMilliseconds` is the mixed audio that waits ahead of the output. The `blocks` count the blocks mixed so far, and `underruns` the render quanta that the processor played without samples.
 
@@ -929,7 +929,7 @@ Callbacks run in a microtask right after the frame that raised them. So they may
 
 An editor, such as a playground of a website, edits a project and runs it with `Module.haylen.editor`. The playground runs Lua, JSON and assets against the precompiled engine of the page, so it never compiles C++ or native plugins.
 
-The contract has a version, `Module.haylen.editor.protocol`, which is `1`. A later version that changes a request or a record raises it. Every request goes through one function:
+The contract has a version, `Module.haylen.editor.protocol`, which is `2`. A later version that changes a request or a record raises it. Every request goes through one function:
 
 ```js
 const answer = await Module.haylen.editor.request(method, params);

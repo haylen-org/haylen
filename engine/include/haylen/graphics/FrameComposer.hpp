@@ -7,6 +7,7 @@
 #include <span>
 #include <vector>
 
+#include "haylen/debug/StatsSource.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FramePass.hpp"
@@ -25,8 +26,8 @@ namespace haylen::graphics {
 class FrameSource;
 class ScreenCanvas;
 
-// Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, renders the passes of each entry, the captures and the swapchain pass, shows the outputs on other displays, commits the frame and reads back the screen that the app asked for. Every method runs on the frame thread.
-class FrameComposer final {
+// Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, renders the passes of each entry, the captures and the swapchain pass, shows the outputs on other displays, commits the frame and reads back the screen that the app asked for. It reports its own counters and those of every source as the counters of the rendering of the last frame. Every method runs on the frame thread.
+class FrameComposer final : public debug::StatsSource {
   public:
     // The passes and draw calls that the composer itself made in the last frame: captures, the swapchain pass, the screen image and the outputs.
     struct Stats {
@@ -90,6 +91,7 @@ class FrameComposer final {
     void processReads();
 
     [[nodiscard]] const Stats& getStats() const noexcept;
+    void reportStats(debug::Counters& counters) const override;
 
   private:
     struct State;

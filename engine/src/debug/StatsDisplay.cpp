@@ -75,7 +75,7 @@ std::uint64_t StatsDisplay::countAlive(std::string_view counter) {
 }
 
 // The strings keep their capacity, so the numbers format in place.
-void StatsDisplay::format(core::Engine& engine, const graphics2d::Renderer2D::Stats& rendering) {
+void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
     lineCount = 0;
     for (const auto& [name, item] : kItemNames) {
         if (!isShowing(item)) {
@@ -90,10 +90,10 @@ void StatsDisplay::format(core::Engine& engine, const graphics2d::Renderer2D::St
             std::format_to(out, "FPS {:.1f}, frame {:.2f} ms", engine.getProfiler().getFramesPerSecond(), engine.getProfiler().getLastFrameMilliseconds());
             break;
         case Item::DrawCalls:
-            std::format_to(out, "Draw calls {}, passes {}", rendering.drawCalls, rendering.passes);
+            std::format_to(out, "Draw calls {}, passes {}", rendering.get("drawCalls"), rendering.get("passes"));
             break;
         case Item::Geometry:
-            std::format_to(out, "Vertices {}, instances {}", rendering.vertices, rendering.instances);
+            std::format_to(out, "Vertices {}, instances {}", rendering.get("vertices"), rendering.get("instances"));
             break;
         case Item::Memory: {
             const std::optional<ObjectCounter::Snapshot> textures = ObjectCounter::find("Texture");
@@ -117,7 +117,7 @@ void StatsDisplay::format(core::Engine& engine, const graphics2d::Renderer2D::St
     }
 }
 
-void StatsDisplay::drawCompact(core::Engine& engine, const graphics2d::Renderer2D::Stats& rendering) {
+void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) {
     const core::FrameClock& clock = engine.getClock();
     const bool drewLastFrame = clock.getFrameIndex() == drawnFrame + 1 && !std::exchange(itemsChanged, false);
     sinceRefresh = drewLastFrame ? sinceRefresh + clock.getUnscaledDelta() : kRefreshSeconds;

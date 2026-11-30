@@ -80,10 +80,11 @@ scene.push({
 })
 ```
 
-A renderer of a plugin joins the frame as the built-in renderers do. It implements `graphics::FrameSource`, adds itself with `FrameComposer::addSource` when its plugin starts and removes itself when the plugin stops. It opens its passes with `FrameComposer::beginPass` and `endPass`, so a frame that fails inside a pass still ends cleanly. The composer counts the passes and draw calls it makes itself in `FrameComposer::getStats`, and the statistics of the debug tools add them to those of the renderers.
+A renderer of a plugin joins the frame as the built-in renderers do. It implements `graphics::FrameSource`, adds itself with `FrameComposer::addSource` when its plugin starts and removes itself when the plugin stops. It opens its passes with `FrameComposer::beginPass` and `endPass`, so a frame that fails inside a pass still ends cleanly. The composer counts the passes and draw calls it makes itself in `FrameComposer::getStats`. Every frame source is a `debug::StatsSource`, whose `reportStats` adds the counters of its last frame to a `debug::Counters` by name and label, such as `drawCalls` and `meshes`. The composer reports its own counters and then those of every source, so the counters of one name add up. The statistics of the debug tools, `debug.stats().rendering` and the statistics of the web page show them.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
+#include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/FrameSource.hpp"
@@ -115,6 +116,9 @@ class Overlay final : public haylen::graphics::FrameSource, public haylen::plugi
         // Applies its pipeline, bindings and uniforms and draws into the open pass.
     }
     void endFrame() noexcept override {}
+    void reportStats(haylen::debug::Counters& counters) const override {
+        counters.add("drawCalls", "Draw calls", 1);
+    }
 };
 ```
 

@@ -340,6 +340,7 @@ class Renderer2D final : public graphics::FrameSource {
     void renderOffscreen(graphics::FrameComposer& composer, std::size_t entry) override;
     void composite(graphics::FrameComposer& composer, std::size_t entry, const graphics::FramePass& pass) override;
     void endFrame() noexcept override;
+    void reportStats(debug::Counters& counters) const override;
 
   private:
     static const CanvasOptions kDefaultCanvas;

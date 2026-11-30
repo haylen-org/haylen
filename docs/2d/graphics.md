@@ -386,7 +386,7 @@ Everything a frame records and submits goes into storage that the renderer keeps
 
 ### Measuring a frame
 
-The function `graphics2d.stats()`, `Renderer2D::getStats()` in C++, reports the counters of a frame: canvases, passes, draw calls, sprites, uploaded instances, vertices, indices, lights, occluders, shadow maps, texture switches and uploaded bytes. The compact statistics and the debug overlay, which F3 cycles as the [debug reference](../lua-api/debug.md) describes, show them live. The web runtime passes them to the page through `onStats`.
+The function `graphics2d.stats()`, `Renderer2D::getStats()` in C++, reports the counters of a frame: canvases, passes, draw calls, sprites, uploaded instances, vertices, indices, lights, occluders, shadow maps, texture switches and uploaded bytes. The 2D renderer reports the same counters to the statistics of the engine, which add them to those of the frame composer and the other renderers by name, so `debug.stats().rendering` holds the draw calls and passes of the whole frame. The compact statistics and the debug overlay, which F3 cycles as the [debug reference](../lua-api/debug.md) describes, show them live, and the web runtime passes them to the page in the `rendering` of `onStats`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

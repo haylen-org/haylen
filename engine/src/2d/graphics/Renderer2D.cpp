@@ -23,6 +23,7 @@
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
@@ -1303,6 +1304,22 @@ bool Renderer2D::isHdrLighting() const noexcept {
 
 const Renderer2D::Stats& Renderer2D::getStats() const noexcept {
     return state->stats;
+}
+
+void Renderer2D::reportStats(debug::Counters& counters) const {
+    const Stats& stats = state->stats;
+    counters.add("canvases", "Canvases", stats.canvases);
+    counters.add("passes", "Passes", stats.passes);
+    counters.add("drawCalls", "Draw calls", stats.drawCalls);
+    counters.add("sprites", "Sprites", stats.sprites);
+    counters.add("instances", "Instances", stats.instances);
+    counters.add("vertices", "Vertices", stats.vertices);
+    counters.add("indices", "Indices", stats.indices);
+    counters.add("lights", "Lights", stats.lights);
+    counters.add("occluders", "Occluders", stats.occluders);
+    counters.add("shadows", "Shadow maps", stats.shadows);
+    counters.add("textureSwitches", "Texture switches", stats.textureSwitches);
+    counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes);
 }
 
 math::Rect Renderer2D::getCanvasBounds() const noexcept {

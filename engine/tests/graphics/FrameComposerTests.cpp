@@ -4,11 +4,13 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
@@ -18,10 +20,10 @@
 
 namespace haylen::graphics {
 
-// Composes frames from the entries of several sources: their order across sources and destinations, the passes of their own before the captures that take them, the screen image of entries that read the screen, and frames that fail.
+// Composes frames from the entries of several sources: their order across sources and destinations, the passes of their own before the captures that take them, the screen image of entries that read the screen, frames that fail and the counters of the composer and its sources.
 class FrameComposerTest : public ::testing::Test {
   protected:
-    // A source that records what the composer asks of it, by its name and the entry, and draws nothing.
+    // A source that records what the composer asks of it, by its name and the entry, draws nothing and counts its composites as draw calls.
     class RecordingSource final : public FrameSource {
       public:
         RecordingSource(std::string sourceName, std::vector<std::string>& sharedCalls) : label(std::move(sourceName)), calls(sharedCalls) {}
@@ -48,13 +50,19 @@ class FrameComposerTest : public ::testing::Test {
             }
 
             calls.push_back(label + " composite " + std::to_string(entry) + (pass.kind == FramePass::Kind::Image ? " image" : " swapchain"));
+            ++composites;
         }
         void endFrame() noexcept override {
             calls.push_back(label + " end");
         }
+        void reportStats(debug::Counters& counters) const override {
+            counters.add("drawCalls", "Draw calls", composites);
+            counters.add("entries", "Entries", composites);
+        }
 
         bool reading = false;
         bool failing = false;
+        std::size_t composites = 0;
 
       private:
         std::string label;
@@ -131,6 +139,28 @@ TEST_F(FrameComposerTest, EndsAFailedFrameAndLetsEverySourceDropIt) {
     composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
     composer.endFrame(false);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 1U);
+}
+
+TEST_F(FrameComposerTest, ReportsItsCountersAndAddsTheCountersOfEverySourceByName) {
+    composer.addSource(first);
+    composer.addSource(second);
+    first.reading = true;
+    composer.beginFrame(fixture.engine().getViewport(), math::Color::black());
+    static_cast<void>(composer.addEntry(first, 0, 0));
+    static_cast<void>(composer.addEntry(second, 0, 1));
+    composer.endFrame(false);
+
+    debug::Counters counters;
+    composer.reportStats(counters);
+    std::vector<std::string_view> names;
+    for (const debug::Counters::Counter& counter : counters.getCounters()) {
+        names.push_back(counter.name);
+    }
+
+    EXPECT_EQ(names, (std::vector<std::string_view>{"passes", "drawCalls", "uploadedBytes", "entries"}));
+    EXPECT_EQ(counters.get("passes"), composer.getStats().passes);
+    EXPECT_EQ(counters.get("drawCalls"), composer.getStats().drawCalls + 2U);
+    EXPECT_EQ(counters.get("entries"), 2U);
 }
 
 TEST_F(FrameComposerTest, RefusesCapturesAndPresentationsWithoutTheirTargets) {

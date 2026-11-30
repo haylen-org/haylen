@@ -7,8 +7,8 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/debug/Counters.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/graphics/Device.hpp"
 
@@ -65,15 +65,15 @@ class Stats final {
         std::uint64_t particles = 0;
     };
 
-    // Takes the snapshot with the renderer statistics of the last frame the renderer finished.
-    [[nodiscard]] static Stats capture(core::Engine& engine, const graphics2d::Renderer2D::Stats& lastFrame);
+    // Takes the snapshot with the counters of the rendering of the last frame the frame composer finished.
+    [[nodiscard]] static Stats capture(core::Engine& engine, const Counters& lastFrame);
 
     // Takes the snapshot again into this one, in the storage that its lists hold, so a reader that keeps it allocates nothing once its lists grew.
-    void update(core::Engine& engine, const graphics2d::Renderer2D::Stats& lastFrame);
+    void update(core::Engine& engine, const Counters& lastFrame);
 
     Frame frame;
     EventLoop eventLoop;
-    graphics2d::Renderer2D::Stats rendering;
+    Counters rendering;
     Memory memory;
     Counts counts;
     std::vector<graphics::Device::Pool> pools;

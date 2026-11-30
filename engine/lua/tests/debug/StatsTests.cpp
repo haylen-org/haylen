@@ -32,6 +32,7 @@
 #include "haylen/debug/TrackedCount.hpp"
 #include "haylen/debug/TrackedObject.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
@@ -354,6 +355,30 @@ TEST(StatsTest, ReturnsStatisticsToLua) {
         }, ' ')
     )"), "1 1 true true true true userdata true");
     // clang-format on
+}
+
+// The rendering of the statistics holds the counters of the frame composer and of every renderer, where the counters of one name add up, such as the draw calls of the composer and of the 2D renderer.
+TEST(StatsTest, ReturnsTheCountersOfTheComposerAndOfEveryRendererByName) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        debugging = require('haylen.debug')
+        local graphics2d = require('haylen.graphics2d')
+        require('haylen.scene').push({render = function()
+            graphics2d.beginScreen()
+            graphics2d.drawRect({0, 0, 8, 8}, '#FFFFFF')
+        end})
+    )");
+    // clang-format on
+    fixture.frames(2);
+
+    const haylen::graphics::FrameComposer::Stats& composed = fixture.engine().getFrameComposer().getStats();
+    const haylen::graphics2d::Renderer2D::Stats& drawn = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
+    ASSERT_GT(drawn.drawCalls, 0U);
+    EXPECT_EQ(fixture.lua("return debugging.stats().rendering.drawCalls"), std::to_string(composed.drawCalls + drawn.drawCalls));
+    EXPECT_EQ(fixture.lua("return debugging.stats().rendering.passes"), std::to_string(composed.passes + drawn.passes));
+    EXPECT_EQ(fixture.lua("return debugging.stats().rendering.canvases"), std::to_string(drawn.canvases));
+    EXPECT_EQ(fixture.lua("local names = {} for name in pairs(debugging.stats().rendering) do names[#names + 1] = name end table.sort(names) return table.concat(names, ' ')"), "canvases drawCalls indices instances lights occluders passes shadows sprites textureSwitches uploadedBytes vertices");
 }
 
 // The age of the input reaches Lua in milliseconds where the GPU device reports when the display showed a frame, and stays out of the statistics elsewhere.

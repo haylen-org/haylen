@@ -97,12 +97,25 @@ void OverlayWindow::drawProfiler(const Profiler& profiler) {
     ImGui::EndTable();
 }
 
-void OverlayWindow::drawRendering(const graphics2d::Renderer2D::Stats& rendering) {
-    ImGui::TextWrapped("Draw calls %zu, passes %zu, canvases %zu", rendering.drawCalls, rendering.passes, rendering.canvases);
-    ImGui::TextWrapped("Sprites %zu, instances %zu, lights %zu, occluders %zu, shadows %zu", rendering.sprites, rendering.instances, rendering.lights, rendering.occluders, rendering.shadows);
-    ImGui::TextWrapped("Vertices %zu, indices %zu, texture switches %zu", rendering.vertices, rendering.indices, rendering.textureSwitches);
-    ByteText uploaded{};
-    ImGui::TextWrapped("Uploaded %s", formatBytes(uploaded, static_cast<std::int64_t>(rendering.uploadedBytes)));
+// The counters come from the frame composer and every renderer, so the table lists whatever they reported, by their labels.
+void OverlayWindow::drawRendering(const Counters& rendering) {
+    if (!ImGui::BeginTable("##rendering", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+        return;
+    }
+
+    ImGui::TableSetupColumn("Counter", ImGuiTableColumnFlags_WidthStretch, 3.0F);
+    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 1.0F);
+    ImGui::TableHeadersRow();
+
+    for (const Counters::Counter& counter : rendering.getCounters()) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(counter.label.data(), counter.label.data() + counter.label.size());
+        ImGui::TableNextColumn();
+        ImGui::Text("%llu", static_cast<unsigned long long>(counter.value));
+    }
+
+    ImGui::EndTable();
 }
 
 void OverlayWindow::drawResources() {

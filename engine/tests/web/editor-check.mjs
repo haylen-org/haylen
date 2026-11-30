@@ -20,7 +20,7 @@ class EditorCheck {
     }
 
     static readyScript(worker) {
-        return `for (let tries = 0; tries < 300 && !(window.Module && Module.haylen && Module.haylen.editor); ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } const hello = await Module.haylen.editor.request('hello'); return hello.protocol === 1 && hello.capabilities.packageEditing && hello.capabilities.developmentReload && hello.capabilities.workerHosting === ${worker} && hello.storage.available && hello.storage.namespace === 'editor-check';`;
+        return `for (let tries = 0; tries < 300 && !(window.Module && Module.haylen && Module.haylen.editor); ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } const hello = await Module.haylen.editor.request('hello'); return hello.protocol === 2 && hello.capabilities.packageEditing && hello.capabilities.developmentReload && hello.capabilities.workerHosting === ${worker} && hello.storage.available && hello.storage.namespace === 'editor-check';`;
     }
 
     static font(name) {
@@ -98,6 +98,7 @@ class EditorCheck {
             await this.step("stopped a failed page call", "const lines = []; Module.haylen.onLog = (level, message) => { if (level === 'error') lines.push(message); }; Module.ccall('haylen_web_languages', null, ['string'], ['not JSON']); for (let tries = 0; tries < 50 && lines.length === 0; ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } Module.haylen.onLog = undefined; const answer = await editor.request('console', { line: 'lua 1 + 1' }); return (lines.some((line) => line.includes('\"haylen_web_languages\"')) && answer.output.includes('2')) || JSON.stringify({ lines, output: answer.output });", 20);
         }
 
+        await this.step("reported the counters of the rendering", "check.stats = null; for (let tries = 0; tries < 50 && check.stats === null; ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } return check.stats !== null && check.stats.drawCalls === undefined && typeof check.stats.rendering.drawCalls === 'number' && typeof check.stats.rendering.passes === 'number';", 30);
         await this.step("reloaded", "await editor.request('edit', { operations: [{ op: 'write', path: 'source/settings.lua', content: check.second }] }); const applied = await editor.request('applyChanges'); return applied.report.modules[0] === 'source/settings.lua' && applied.report.rejected.length === 0;", 20);
         await this.step("rejected a syntax error", "await editor.request('edit', { operations: [{ op: 'write', path: 'source/settings.lua', content: 'return {step = ' }] }); const applied = await editor.request('applyChanges'); const rejected = applied.report.rejected[0]; return rejected.path === 'source/settings.lua' && rejected.error.code === 'syntax' && rejected.error.phase === 'reload' && rejected.error.file === 'source/settings.lua' && rejected.error.line === 1;", 20);
         await this.step("restored", "await editor.request('edit', { operations: [{ op: 'write', path: 'source/settings.lua', content: check.second }] }); const applied = await editor.request('applyChanges'); const answer = await editor.request('console', { line: 'lua settings.step' }); return applied.report.restored[0] === 'source/settings.lua' && applied.report.resumed && answer.output.includes('2');", 20);

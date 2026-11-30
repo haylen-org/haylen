@@ -756,13 +756,10 @@ void DebugPlugin::renderOverlay(core::Engine& engine) {
     statsDisplay.drawCompact(engine, lastRendering);
 }
 
-// The composer has just submitted the frame, so the statistics are complete, the passes, draw calls and uploads of the 2D renderer and those of the composer itself, and monitors sample what the frame left behind. A monitor may add or remove monitors while it samples, so the loop walks a copy, kept in a member like the copy of the drawers, and skips the ones removed meanwhile.
+// The composer has just submitted the frame, so the counters of the composer and of every renderer are complete, and monitors sample what the frame left behind. A monitor may add or remove monitors while it samples, so the loop walks a copy, kept in a member like the copy of the drawers, and skips the ones removed meanwhile.
 void DebugPlugin::endFrame(core::Engine& engine) {
-    const graphics::FrameComposer::Stats& composed = engine.getFrameComposer().getStats();
-    lastRendering = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
-    lastRendering.passes += composed.passes;
-    lastRendering.drawCalls += composed.drawCalls;
-    lastRendering.uploadedBytes += composed.uploadedBytes;
+    lastRendering.clear();
+    engine.getFrameComposer().reportStats(lastRendering);
 
     if (logChanged.exchange(false) || std::exchange(breadcrumbsChanged, false)) {
         publishCrashContext(engine);

@@ -472,6 +472,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Utf8.cpp
   src/core/Variant.cpp
   src/debug/Console.cpp
+  src/debug/Counters.cpp
   src/debug/DebugWindow.cpp
   src/debug/Inspector.cpp
   src/debug/InspectorWindow.cpp

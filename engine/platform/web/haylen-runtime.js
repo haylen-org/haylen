@@ -104,9 +104,9 @@ class HaylenEngineCalls {
     }
 }
 
-// The editor contract, version 1 of `Module.haylen.editor.protocol`: the requests that the editor of the page side sends to the runtime. Every request gets an id and a promise, which resolves with the result and the id as `request` once the request completed, and rejects with an `Error` whose `code` is a stable code of the contract and whose message is a sentence for the person. The callbacks `onLog`, `onError`, `onStarted`, `onStopped`, `onReloaded` and `onStats` carry what the app does by itself.
+// The editor contract, version 2 of `Module.haylen.editor.protocol`: the requests that the editor of the page side sends to the runtime. Every request gets an id and a promise, which resolves with the result and the id as `request` once the request completed, and rejects with an `Error` whose `code` is a stable code of the contract and whose message is a sentence for the person. The callbacks `onLog`, `onError`, `onStarted`, `onStopped`, `onReloaded` and `onStats` carry what the app does by itself.
 class HaylenEditorHost {
-    static kProtocol = 1;
+    static kProtocol = 2;
 
     constructor(runtime) {
         this.runtime = runtime;
