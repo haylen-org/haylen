@@ -8,6 +8,7 @@
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
+| ⚪ | 🟣 Scaleway | None. The credentials work, and every Mac mini type was out of stock in fr-par-1 and fr-par-3 on 2026-11-30 | US$0 | Inside the AWS share, for cloud Mac days | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
 Last updated: 2026-11-30 22:40 UTC
