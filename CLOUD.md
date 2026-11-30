@@ -4,13 +4,13 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch7 and batch8 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch7 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 18:25 UTC
+Last updated: 2026-11-30 18:48 UTC
 
 ## 🏃 Running Now
 
@@ -19,7 +19,6 @@ Last updated: 2026-11-30 18:25 UTC
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟠 | batch7 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:00 | 2026-11-30 21:10, extended again for the frame composer of the 3D renderer | The fixes of main, KB-355, KB-362, KB-359, the test port, the vehicles of KB-174 and the 3D renderer up to B6, which passed or run now, and B4 to B6 | US$1.50 | US$10 (estimate) |
-| 🟢 | batch8 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:10 | 2026-11-30 18:10 | The ten commits of KB-364, each with clang and GCC, and the head with the thread and address sanitizers, the web SDK, format and pytest, the four commits of the animation3d node components and the five commits of KB-363 to the blackboard | US$1.50 | US$0.75 (estimate) |
 
 ### 🔷 Azure
 
@@ -95,6 +94,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-11-30 18:48 | batch8 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 516 min | US$12.90 (estimate) | ✅ KB-364 with its race fix, ✅ KB-363 in two bundles, ✅ the animation3d components, ✅ the thread sanitizer runs with GCC of the physics sweep, the renderer and the animation, ✅ the Linux gates of the fixes of the Windows test environment and of the object paths check | 10 % | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-11-30 18:25 | windows-laptop-graphics3d | 🏠 Own Machines | 🪟 Windows, 🎮 GPU | The Windows laptop, NVIDIA MX110 | About 6 h | US$0 | ✅ the six commits of the 3D renderer with MSVC and no failure of their own, ✅ Direct3D 11 and 12 on the GPU and on WARP, ✅ the fix of the Windows environment of the tests, 3510 of 3510, which removed the 11 failures of main | Local cache | not needed |
 | 🟢 | 2026-11-30 13:59 | batch12 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 15 min | US$0.40 (estimate) | KB-345 and KB-347, the failed groups: ✅ the SDK, both Release apps with the paths check of what ships and their symbols, the shared cache with no miss in the build | No cache by design | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-11-30 13:53 | batch10 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 179 min | US$4.50 (estimate) | The physics3d sweep: ✅ twelve commits with clang and GCC, the address sanitizer, the web, format, pytest and the fuzzers, ❌ only the thread sanitizer link of Clang that main has, which KB-345 fixes, so its check runs with GCC on batch8 | 10.4 % | ✅ terminated, no volume, group or key left |
