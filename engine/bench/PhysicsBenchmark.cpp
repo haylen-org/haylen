@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Fluid.hpp"
 #include "haylen/2d/physics/Ragdoll.hpp"
@@ -502,7 +503,8 @@ class PhysicsBenchmark final {
             engine.getFrameComposer().beginFrame(engine.getViewport(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
-            world.debugDraw(renderer);
+            graphics2d::DebugDraw2D drawing(renderer, {});
+            world.debugDraw(drawing);
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
             engine.getFrameComposer().endFrame(host.isFrameTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());

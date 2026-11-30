@@ -10,7 +10,6 @@
 #include <unordered_set>
 #include <vector>
 
-#include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/physics/Body.hpp"
 #include "haylen/2d/physics/CollisionFilter.hpp"
 #include "haylen/2d/physics/ContactEvent.hpp"
@@ -27,8 +26,8 @@ namespace haylen::core {
 class JobSystem;
 }
 
-namespace haylen::graphics2d {
-class Renderer2D;
+namespace haylen::debug {
+class DebugDraw;
 }
 
 namespace haylen::physics2d {
@@ -207,8 +206,8 @@ class World final {
     // Hashes the transforms and velocities of the bodies bit for bit, so two runs that should match can compare one number.
     [[nodiscard]] std::uint64_t computeStateHash(std::span<const Body> bodies) const;
 
-    // Draws shape outlines and joints on top of the current canvas, which helps while tuning collisions.
-    void debugDraw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order = {}) const;
+    // Draws shape outlines, joints and contacts into a debug drawing, such as the open canvas of the 2D renderer, which helps while tuning collisions.
+    void debugDraw(debug::DebugDraw& target) const;
 
     [[nodiscard]] float getPixelsPerMeter() const noexcept {
         return pixelsPerMeter;

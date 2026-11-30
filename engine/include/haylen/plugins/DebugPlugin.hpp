@@ -28,6 +28,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Breadcrumb.hpp"
 #include "haylen/debug/Console.hpp"
+#include "haylen/debug/DebugDraw.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/LogLine.hpp"
 #include "haylen/debug/Monitor.hpp"
@@ -98,8 +99,8 @@ class DebugPlugin final : public Plugin {
     // The titles of the windows of the tools, which draw over the surface of the pick.
     static constexpr std::array<const char*, 2> kToolWindows{"Statistics", "Inspector"};
 
-    // Draws a drawing into the open canvas, whose kind the renderer tells.
-    using Drawer = std::function<void(graphics2d::Renderer2D& renderer)>;
+    // Draws a drawing into the debug drawing of the open canvas or view, which tells where it draws.
+    using Drawer = std::function<void(debug::DebugDraw& target)>;
 
     // A development run, which has the development session of the process, turns the console on whatever `haylen.json` says, offers the command `lua` and reports its GPU captures to the development server.
     explicit DebugPlugin(platform::DevelopmentSession* developmentSession);

@@ -18,6 +18,7 @@
 #include "debug/TraceBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/debug/DebugDraw.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/debug/Stats.hpp"
@@ -153,9 +154,9 @@ int DebugBinding::addDrawer(lua_State* L) {
     auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
-    haylen::core::Connection connection = getPlugin(L).addDrawer(std::move(name), [function, main](haylen::graphics2d::Renderer2D& renderer) {
+    haylen::core::Connection connection = getPlugin(L).addDrawer(std::move(name), [function, main](haylen::debug::DebugDraw& target) {
         if (function->push(main)) {
-            lua::Stack::push(main, haylen::graphics2d::Renderer2D::canvasKindName(renderer.getCanvasKind()));
+            lua::Stack::push(main, haylen::core::EnumNames<haylen::debug::DebugDraw::Destination>::name(target.getDestination()));
             lua::Runtime::protectedCall(main, 1, 0);
         }
     });

@@ -5,12 +5,14 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
 #include "debug/InspectorWindow.hpp"
 #include "debug/OverlayWindow.hpp"
 #include "debug/SelectionOverlay.hpp"
+#include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -169,11 +171,13 @@ void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer2D& rend
         return;
     }
 
+    // The debug drawings draw over everything else the canvas holds and take no light.
+    graphics2d::DebugDraw2D target(renderer, {.layer = std::numeric_limits<int>::max() / 2, .unshaded = true});
     std::vector<std::shared_ptr<DrawerEntry>> snapshot = std::exchange(drawerSnapshot, {});
     snapshot.assign(drawers.begin(), drawers.end());
     for (const std::shared_ptr<DrawerEntry>& entry : snapshot) {
         if (entry->isConnected() && !entry->blocked && drawings.contains(entry->name)) {
-            entry->drawer(renderer);
+            entry->drawer(target);
         }
     }
 

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -652,7 +653,8 @@ TEST_F(PhysicsWorld2DTest, DrawsDebugShapes) {
     // clang-format off
     fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&world](haylen::core::Engine& engine) {
         engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        world.debugDraw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
+        graphics2d::DebugDraw2D drawing(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
+        world.debugDraw(drawing);
     }));
     // clang-format on
     fixture.frames(1);

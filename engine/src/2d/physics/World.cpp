@@ -962,8 +962,8 @@ std::uint64_t World::computeStateHash(std::span<const Body> bodies) const {
     return hash;
 }
 
-void World::debugDraw(graphics2d::Renderer2D& renderer, const graphics2d::DrawOrder& order) const {
-    DebugDraw(renderer, order, pixelsPerMeter).draw(b2LoadWorldId(getHandle()));
+void World::debugDraw(debug::DebugDraw& target) const {
+    DebugDraw(target, pixelsPerMeter).draw(b2LoadWorldId(getHandle()));
 }
 
 std::size_t World::getBodyCount() const {

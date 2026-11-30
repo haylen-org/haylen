@@ -17,6 +17,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/debug/DebugDraw.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/platform/Event.hpp"
@@ -72,8 +73,8 @@ class DebugDrawingTest : public ::testing::Test {
 
 TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
     haylen::plugins::DebugPlugin& plugin = getPlugin();
-    std::vector<haylen::graphics2d::Renderer2D::CanvasKind> kinds;
-    haylen::core::Connection drawer = plugin.addDrawer("marks", [&kinds](haylen::graphics2d::Renderer2D& renderer) { kinds.push_back(renderer.getCanvasKind()); });
+    std::vector<haylen::debug::DebugDraw::Destination> kinds;
+    haylen::core::Connection drawer = plugin.addDrawer("marks", [&kinds](haylen::debug::DebugDraw& target) { kinds.push_back(target.getDestination()); });
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
 
     (void)drawFrame(texture);
@@ -82,7 +83,7 @@ TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
 
     plugin.setDrawing("marks", true);
     (void)drawFrame(texture);
-    EXPECT_EQ(std::set(kinds.begin(), kinds.end()), (std::set{haylen::graphics2d::Renderer2D::CanvasKind::World, haylen::graphics2d::Renderer2D::CanvasKind::Screen}));
+    EXPECT_EQ(std::set(kinds.begin(), kinds.end()), (std::set{haylen::debug::DebugDraw::Destination::World, haylen::debug::DebugDraw::Destination::Screen}));
     EXPECT_EQ(plugin.getDrawings(), (std::vector<std::string>{"marks"}));
 
     // The key turns every drawing off while any is on, and then every drawing the engine and the app know.
@@ -107,8 +108,8 @@ TEST_F(DebugDrawingTest, ADrawerWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) 
     haylen::core::LifetimeSource owner;
     int owned = 0;
     int unowned = 0;
-    const haylen::core::Connection ownedDrawer = plugin.addDrawer("marks", [&owned](haylen::graphics2d::Renderer2D&) { ++owned; }, owner.getLifetime());
-    haylen::core::Connection unownedDrawer = plugin.addDrawer("marks", [&unowned](haylen::graphics2d::Renderer2D&) { ++unowned; });
+    const haylen::core::Connection ownedDrawer = plugin.addDrawer("marks", [&owned](haylen::debug::DebugDraw&) { ++owned; }, owner.getLifetime());
+    haylen::core::Connection unownedDrawer = plugin.addDrawer("marks", [&unowned](haylen::debug::DebugDraw&) { ++unowned; });
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
     plugin.setDrawing("marks", true);
     (void)drawFrame(texture);

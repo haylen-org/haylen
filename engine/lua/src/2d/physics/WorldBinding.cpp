@@ -9,6 +9,7 @@
 #include "2d/physics/ShapeBinding.hpp"
 #include "2d/physics/WorldRaycastBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/physics/PathPredictor.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -413,7 +414,8 @@ int WorldBinding::queryPoint(lua_State* L) {
 }
 
 int WorldBinding::debugDraw(lua_State* L) {
-    check(L).debugDraw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter::readDrawOrder(L, 2));
+    haylen::graphics2d::DebugDraw2D drawing(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter::readDrawOrder(L, 2));
+    check(L).debugDraw(drawing);
     return 0;
 }
 

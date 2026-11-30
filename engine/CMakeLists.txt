@@ -93,6 +93,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/StateGraphPlayer.cpp
   src/2d/graphics/Camera.cpp
   src/2d/graphics/CameraRig.cpp
+  src/2d/graphics/DebugDraw2D.cpp
   src/2d/graphics/DrawItem.cpp
   src/2d/graphics/FrameSubmitter.cpp
   src/2d/graphics/GpuInstance.cpp
