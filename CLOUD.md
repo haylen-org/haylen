@@ -4,13 +4,13 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | 🔶 AWS EC2 | None | US$43.48 (estimate) | US$110 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch7 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
 | ⚪ | 🔷 Azure | None | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-27 11:45 UTC
+Last updated: 2026-11-30 10:20 UTC
 
 ## 🏃 Running Now
 
@@ -18,7 +18,7 @@ Last updated: 2026-11-27 11:45 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | batch7 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:00 | 2026-11-30 14:00 | The two fixes of main: every form of the allocation functions in the benchmarks, so a thread sanitizer build links, and the dashed page names of the module reference test, with clang, GCC, the address and thread sanitizers, format and pytest. Kept for the bundles of the streams that follow | US$1.50 | US$0.50 (estimate) |
 
 ### 🔷 Azure
 
