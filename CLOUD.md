@@ -4,13 +4,13 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch7 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch7 and batch13 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 18:48 UTC
+Last updated: 2026-11-30 19:03 UTC
 
 ## 🏃 Running Now
 
@@ -19,6 +19,7 @@ Last updated: 2026-11-30 18:48 UTC
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟠 | batch7 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:00 | 2026-11-30 21:10, extended again for the frame composer of the 3D renderer | The fixes of main, KB-355, KB-362, KB-359, the test port, the vehicles of KB-174 and the 3D renderer up to B6, which passed or run now, and B4 to B6 | US$1.50 | US$10 (estimate) |
+| 🟡 | batch13 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 19:03 | 2026-12-01 01:03 | The nine commits of the 3D renderer on main with KB-363 and KB-364, each with clang and GCC, and the head with both sanitizers, Vulkan, OpenGL and the web | US$1.50 | starting |
 
 ### 🔷 Azure
 
@@ -31,7 +32,7 @@ Last updated: 2026-11-30 18:48 UTC
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | The Mac | 🍎 macOS | Only during incremental test builds | 2026-11-27 | physics3d: the character body and the rigid character, outside the bundles | 111 GB |
-| ⚪ | Windows laptop | 🪟 Windows | No | | Idle, a clean clone at main | 82 GB |
+| 🟢 | Windows laptop | 🪟 Windows | No | 2026-11-30 | The rebased 3D renderer with MSVC on B4 to B6, and Direct3D 11 and 12 on the GPU and on WARP | 82 GB |
 
 ### 📱 AWS Device Farm
 
