@@ -10,7 +10,7 @@
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 16:40 UTC
+Last updated: 2026-11-30 18:25 UTC
 
 ## 🏃 Running Now
 
@@ -32,7 +32,7 @@ Last updated: 2026-11-30 16:40 UTC
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | The Mac | 🍎 macOS | Only during incremental test builds | 2026-11-27 | physics3d: the character body and the rigid character, outside the bundles | 111 GB |
-| 🟢 | Windows laptop | 🪟 Windows | No | 2026-11-30 | The six commits of the 3D renderer with MSVC, and Direct3D 11, Direct3D 12 and WARP at the head | 80 GB |
+| ⚪ | Windows laptop | 🪟 Windows | No | | Idle, a clean clone at main | 82 GB |
 
 ### 📱 AWS Device Farm
 
@@ -95,6 +95,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-11-30 18:25 | windows-laptop-graphics3d | 🏠 Own Machines | 🪟 Windows, 🎮 GPU | The Windows laptop, NVIDIA MX110 | About 6 h | US$0 | ✅ the six commits of the 3D renderer with MSVC and no failure of their own, ✅ Direct3D 11 and 12 on the GPU and on WARP, ✅ the fix of the Windows environment of the tests, 3510 of 3510, which removed the 11 failures of main | Local cache | not needed |
 | 🟢 | 2026-11-30 13:59 | batch12 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 15 min | US$0.40 (estimate) | KB-345 and KB-347, the failed groups: ✅ the SDK, both Release apps with the paths check of what ships and their symbols, the shared cache with no miss in the build | No cache by design | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-11-30 13:53 | batch10 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 179 min | US$4.50 (estimate) | The physics3d sweep: ✅ twelve commits with clang and GCC, the address sanitizer, the web, format, pytest and the fuzzers, ❌ only the thread sanitizer link of Clang that main has, which KB-345 fixes, so its check runs with GCC on batch8 | 10.4 % | ✅ terminated, no volume, group or key left |
 | 🟠 | 2026-11-30 13:38 | batch11 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 94 min | US$2.35 (estimate) | KB-345 and KB-347: ✅ identical objects in three trees, both sanitizers, Release, every link measurement with the thread sanitizer, the debuggers, the SDK and the regressions, ❌ the debug file of the starter names the SDK folder, 302 misses of the shared cache | No cache by design | ✅ terminated, no volume, group or key left |
