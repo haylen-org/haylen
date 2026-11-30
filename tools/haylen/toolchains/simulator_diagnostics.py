@@ -10,8 +10,9 @@ from haylen.core.tooling_context import ToolingContext
 class SimulatorDiagnostics:
     """What a simulator and the service of the simulators wrote from the moment it was made, which a failed run keeps in a folder, so a run that nobody watched, such as one of continuous integration, tells why the simulator stopped or what the system did meanwhile. The simulator writes its unified log into its own log store, which the Mac reads also once the simulator is shut down, the service of the simulators writes its log on the Mac, and the Mac keeps a crash report of every process of the simulator that crashed."""
 
-    SERVICE_LOG = Path.home() / "Library" / "Logs" / "CoreSimulator" / "CoreSimulator.log"
-    CRASH_REPORTS = Path.home() / "Library" / "Logs" / "DiagnosticReports"
+    # The logs of the Mac in the home folder, which the diagnostics find only when they read them, since a process without a home folder, such as one that a test starts with a bare environment, imports this module too.
+    SERVICE_LOG = Path("Library") / "Logs" / "CoreSimulator" / "CoreSimulator.log"
+    CRASH_REPORTS = Path("Library") / "Logs" / "DiagnosticReports"
     # The files of a kept folder: the simulator with its state as the run ended, its unified log, the log of the service of the simulators and the crash reports of its processes.
     SIMULATOR_FILE = "simulator.json"
     LOG_FILE = "simulator.log"
@@ -22,7 +23,18 @@ class SimulatorDiagnostics:
         self.context = context
         self.simulator = simulator
         self.started = time.time()
-        self.service_offset = SimulatorDiagnostics.SERVICE_LOG.stat().st_size if SimulatorDiagnostics.SERVICE_LOG.exists() else 0
+        service_log = SimulatorDiagnostics.service_log_file()
+        self.service_offset = service_log.stat().st_size if service_log.exists() else 0
+
+    @staticmethod
+    def service_log_file() -> Path:
+        """The log of the service of the simulators on the Mac."""
+        return Path.home() / SimulatorDiagnostics.SERVICE_LOG
+
+    @staticmethod
+    def crash_reports_folder() -> Path:
+        """The folder of the crash reports of the Mac."""
+        return Path.home() / SimulatorDiagnostics.CRASH_REPORTS
 
     @staticmethod
     def log_command(data: Path, started: float) -> list[str]:
@@ -54,11 +66,12 @@ class SimulatorDiagnostics:
         if code != 0:
             self.context.terminal.warning(f'The unified log of the simulator "{self.simulator["name"]}" could not be read, since "log" failed with exit code {code}.')
 
-        if SimulatorDiagnostics.SERVICE_LOG.exists():
-            service = SimulatorDiagnostics.service_log(SimulatorDiagnostics.SERVICE_LOG.read_bytes(), self.service_offset)
+        service_log = SimulatorDiagnostics.service_log_file()
+        if service_log.exists():
+            service = SimulatorDiagnostics.service_log(service_log.read_bytes(), self.service_offset)
             (folder / SimulatorDiagnostics.SERVICE_FILE).write_bytes(service)
 
-        reports = SimulatorDiagnostics.crash_reports(SimulatorDiagnostics.CRASH_REPORTS, udid, self.started)
+        reports = SimulatorDiagnostics.crash_reports(SimulatorDiagnostics.crash_reports_folder(), udid, self.started)
         if reports:
             (folder / SimulatorDiagnostics.CRASH_FOLDER).mkdir(exist_ok=True)
             for report in reports:

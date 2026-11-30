@@ -95,6 +95,17 @@ class ArchitectureTest:
         return found
 
     @staticmethod
+    def import_time_folders(name: str, tree: ast.Module) -> list[str]:
+        """Returns the class constants that look up the home or the current folder, which runs when the module is imported, so a process without a home folder, such as one that a program starts with a bare environment on Windows, fails to import the tooling."""
+        found = []
+        for node in (node for node in tree.body if isinstance(node, ast.ClassDef)):
+            for statement in (statement for statement in node.body if isinstance(statement, ast.Assign | ast.AnnAssign) and statement.value is not None):
+                calls = (call for call in ast.walk(statement.value) if isinstance(call, ast.Call))
+                if any(ast.unparse(call.func) in ("Path.home", "Path.cwd") for call in calls):
+                    found.append(f"{name}:{statement.lineno} looks up a folder when the module is imported")
+        return found
+
+    @staticmethod
     def rule_problems(name: str, text: str) -> list[str]:
         """Returns how a Python file breaks the code rules: an `__init__.py` holds nothing, and any other file holds its docstring, its imports, one class and the `__main__` guard that calls the static `main` of that class, with no `from __future__`, no `TYPE_CHECKING` and no function inside a function."""
         if name.endswith("__init__.py"):
@@ -106,6 +117,7 @@ class ArchitectureTest:
         if any(isinstance(node, ast.ImportFrom) and node.module == "__future__" for node in tree.body):
             problems.append(f"{name} imports from __future__")
         problems += [f"{name} nests the function {function}" for function in ArchitectureTest.nested_functions(tree)]
+        problems += ArchitectureTest.import_time_folders(name, tree)
         classes = [node.name for node in tree.body if isinstance(node, ast.ClassDef)]
         if len(classes) != 1:
             problems.append(f"{name} holds the classes {classes} instead of one")
@@ -134,6 +146,10 @@ class ArchitectureTest:
         source = 'import argparse\n\nraise ValueError("A value.")\nraise argparse.ArgumentTypeError("A type.")\nraise SystemExit(1)\n'
         assert ArchitectureTest.raised_builtins("tools/script.py", source) == ["tools/script.py:3 raises ValueError", "tools/script.py:5 raises SystemExit"]
         assert ArchitectureTest.raised_builtins(ArchitectureTest.COMMAND_LINE, "raise SystemExit(1)\n") == []
+
+    def test_a_class_constant_that_looks_up_the_home_folder_breaks_the_rules(self):
+        source = 'from pathlib import Path\n\n\nclass Logs:\n    """Logs."""\n\n    FOLDER = Path.home() / "Library"\n    RELATIVE = Path("Library")\n'
+        assert ArchitectureTest.rule_problems("tools/logs.py", source) == ["tools/logs.py:7 looks up a folder when the module is imported"]
 
     def test_a_script_that_runs_code_outside_its_class_breaks_the_rules(self):
         script = 'import sys\n\nsys.dont_write_bytecode = True\n\n\ndef main() -> None:\n    pass\n\n\nif __name__ == "__main__":\n    main()\n'

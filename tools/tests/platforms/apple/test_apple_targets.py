@@ -1,3 +1,4 @@
+import functools
 import json
 from pathlib import Path
 
@@ -91,8 +92,8 @@ class AppleTargetsTest:
     @staticmethod
     def simulator(tmp_path, monkeypatch, report: str, stops: bool = False, stopped: dict[str, bool] | None = None) -> RecordedCommands:
         """Commands of a phone simulator that is off until it boots, and with `stops` shuts down by itself after its boot, so reading its log fails, as a runner of CI showed, or shuts down once `stopped` says so. The diagnostics of the simulator read the folders of this test instead of those of the Mac."""
-        monkeypatch.setattr(SimulatorDiagnostics, "SERVICE_LOG", tmp_path / "CoreSimulator.log")
-        monkeypatch.setattr(SimulatorDiagnostics, "CRASH_REPORTS", tmp_path / "DiagnosticReports")
+        monkeypatch.setattr(SimulatorDiagnostics, "service_log_file", staticmethod(functools.partial(Path, tmp_path / "CoreSimulator.log")))
+        monkeypatch.setattr(SimulatorDiagnostics, "crash_reports_folder", staticmethod(functools.partial(Path, tmp_path / "DiagnosticReports")))
         phone = AppleTargetsTest.PhoneSimulator(tmp_path, report, stops, stopped)
         phone.recorded = RecordedCommands(tmp_path, answer=phone.answer)
         return phone.recorded
