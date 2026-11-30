@@ -157,6 +157,8 @@ TEST_F(ReaderRulesTest, RefusesExtensionsItCannotRead) {
     EXPECT_EQ(messageOf(requiring("KHR_materials_pbrSpecularGlossiness")), "The glTF file \"models/triangle.glb\" requires the extension \"KHR_materials_pbrSpecularGlossiness\", which Haylen does not support. Export the model again without that extension.");
     EXPECT_EQ(problemOf(requiring("EXT_texture_avif")), Problem::UnsupportedImageFormat);
     EXPECT_EQ(problemOf(requiring("EXT_texture_webp")), std::nullopt);
+    EXPECT_EQ(problemOf(requiring("KHR_physics_rigid_bodies")), std::nullopt);
+    EXPECT_EQ(problemOf(requiring("KHR_implicit_shapes")), std::nullopt);
     EXPECT_EQ(problemOf([](test::GltfFiles::File& file) { file.document["extensionsRequired"] = {"EXT_texture_webp"}; }), Problem::UndeclaredExtension);
     EXPECT_EQ(problemOf([](test::GltfFiles::File& file) { file.document["nodes"][0]["extensions"] = {{"VENDOR_thing", {}}}; }), Problem::UndeclaredExtension);
     EXPECT_EQ(problemOf([](test::GltfFiles::File& file) { file.document["extensionsUsed"] = {"VENDOR_thing", "VENDOR_thing"}; }), Problem::DuplicateElement);

@@ -70,6 +70,7 @@ class CollisionShape3D {
         float radius = 0.5F;
         std::optional<float> convexRadius{};
     };
+    // A tapered cylinder whose top or bottom radius is zero is a cone.
     struct TaperedCylinder {
         float height = 1.0F;
         float topRadius = 0.3F;

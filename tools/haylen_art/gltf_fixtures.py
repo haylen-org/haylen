@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, scaled nodes and a mesh of points for collision shapes, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -414,6 +414,69 @@ class GltfFixtures:
         files["scaled-nodes.glb"] = builder.glb()
 
     @staticmethod
+    def rigid_bodies(**values: dict) -> dict:
+        """Returns the extensions of a node with the values of its rigid body."""
+        return {"KHR_physics_rigid_bodies": values}
+
+    @staticmethod
+    def physics_file(files: dict) -> None:
+        """Adds the rigid bodies, colliders, triggers and joints of the extensions of glTF physics: a static ground, a ball, a cart of two parts with a trigger that rides it, a door whose edge hangs on a hinge to the world, a kinematic ghost, a static cone, a hull of a mesh, a plane under everything and a trigger zone."""
+        builder = GltfBuilder()
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), None, "unsignedShort")
+        builder.document["extensionsUsed"] = ["KHR_implicit_shapes", "KHR_physics_rigid_bodies"]
+        shapes = [
+            {"type": "box", "box": {"size": [20, 1, 20]}},
+            {"type": "sphere", "sphere": {"radius": 0.5}},
+            {"type": "capsule", "capsule": {"height": 1, "radiusTop": 0.25, "radiusBottom": 0.25}},
+            {"type": "cylinder", "cylinder": {"height": 1, "radiusTop": 0, "radiusBottom": 0.5}},
+            {"type": "box"},
+            {"type": "plane"},
+        ]
+        builder.document["extensions"] = {
+            "KHR_implicit_shapes": {"shapes": shapes},
+            "KHR_physics_rigid_bodies": {
+                "physicsMaterials": [{"dynamicFriction": 0.8, "restitution": 0.3, "frictionCombine": "maximum"}, {"staticFriction": 0.2, "dynamicFriction": 0.1}],
+                "collisionFilters": [{"collisionSystems": ["props"], "notCollideWithSystems": ["ghosts"]}, {"collisionSystems": ["ghosts"], "collideWithSystems": ["ghosts"]}],
+                "physicsJoints": [
+                    {
+                        "limits": [{"linearAxes": [0, 1, 2], "max": 0}, {"angularAxes": [0, 2], "max": 0}, {"angularAxes": [1], "min": -1, "max": 1}],
+                        "drives": [{"type": "angular", "mode": "force", "axis": 1, "velocityTarget": 2, "maxForce": 1000}],
+                    }
+                ],
+            },
+        }
+
+        nodes = [
+            {"name": "Ground", "translation": [0, -0.5, 0], "extensions": GltfFixtures.rigid_bodies(collider={"geometry": {"shape": 0}, "physicsMaterial": 0})},
+            {
+                "name": "Ball",
+                "translation": [0, 3, 0],
+                "extensions": GltfFixtures.rigid_bodies(motion={"mass": 2, "linearVelocity": [1, 0, 0]}, collider={"geometry": {"shape": 1}, "physicsMaterial": 1, "collisionFilter": 0}),
+            },
+            {"name": "Cart", "translation": [3, 1, 0], "children": [3, 4], "extensions": GltfFixtures.rigid_bodies(motion={}, collider={"geometry": {"shape": 4}})},
+            {"name": "Wheel", "translation": [0.5, -0.5, 0], "extensions": GltfFixtures.rigid_bodies(collider={"geometry": {"shape": 1}})},
+            {"name": "Rider", "translation": [0, 1, 0], "extensions": GltfFixtures.rigid_bodies(trigger={"geometry": {"shape": 4}})},
+            {
+                "name": "Door",
+                "translation": [6, 1.5, 0],
+                "scale": [1, 2, 0.2],
+                "children": [12],
+                "extensions": GltfFixtures.rigid_bodies(motion={"gravityFactor": 0}, collider={"geometry": {"shape": 4}}),
+            },
+            {"name": "Hinge", "translation": [5.5, 1.5, 0], "extensions": GltfFixtures.rigid_bodies(joint={"connectedNode": 12, "joint": 0})},
+            {"name": "Ghost", "translation": [0, 3, 3], "extensions": GltfFixtures.rigid_bodies(motion={"isKinematic": True}, collider={"geometry": {"shape": 2}, "collisionFilter": 1})},
+            {"name": "Cone", "translation": [-3, 0.5, 0], "extensions": GltfFixtures.rigid_bodies(collider={"geometry": {"shape": 3}})},
+            {"name": "Zone", "translation": [0, 2, -5], "scale": [4, 4, 4], "extensions": GltfFixtures.rigid_bodies(trigger={"geometry": {"shape": 4}})},
+            {"name": "Crate", "mesh": mesh, "translation": [-6, 2, 0], "extensions": GltfFixtures.rigid_bodies(motion={}, collider={"geometry": {"mesh": mesh, "convexHull": True}})},
+            {"name": "Sea", "translation": [0, -20, 0], "extensions": GltfFixtures.rigid_bodies(collider={"geometry": {"shape": 5}})},
+            {"name": "Edge", "translation": [-0.5, 0, 0]},
+        ]
+        for node in nodes:
+            builder.add("nodes", node)
+        builder.add("scenes", {"nodes": [0, 1, 2, 5, 6, 7, 8, 9, 10, 11]})
+        files["physics.gltf"] = builder.embedded()
+
+    @staticmethod
     def primitive_modes_file(files: dict) -> None:
         """Adds one primitive of each mode of glTF, each with a vertex count that its mode joins."""
         builder = GltfBuilder()
@@ -571,6 +634,7 @@ class GltfFixtures:
         GltfFixtures.material_grid_file(files)
         GltfFixtures.primitive_modes_file(files)
         GltfFixtures.scaled_nodes_file(files)
+        GltfFixtures.physics_file(files)
         GltfFixtures.accessor_types_file(files)
         GltfFixtures.interleaved_file(files)
         GltfFixtures.samplers_file(files)

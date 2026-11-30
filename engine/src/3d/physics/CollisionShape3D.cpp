@@ -261,8 +261,11 @@ void CollisionShape3D::Settings::validate(std::string_view backend) const {
             }
         } else if constexpr (std::is_same_v<Alternative, TaperedCylinder>) {
             requirePositive("height of a tapered cylinder", shape.height);
-            requirePositive("top radius of a tapered cylinder", shape.topRadius);
-            requirePositive("bottom radius of a tapered cylinder", shape.bottomRadius);
+            const bool radii = std::isfinite(shape.topRadius) && std::isfinite(shape.bottomRadius) && shape.topRadius >= 0.0F && shape.bottomRadius >= 0.0F;
+            if (!radii || (shape.topRadius == 0.0F && shape.bottomRadius == 0.0F)) {
+                throw std::invalid_argument("The top and bottom radii of a tapered cylinder must be finite numbers of zero or more, one of them above zero, which makes a cone.");
+            }
+
             if (shape.convexRadius) {
                 requireConvexRadius("tapered cylinder", *shape.convexRadius, std::min({shape.height * 0.5F, shape.topRadius, shape.bottomRadius}));
             }

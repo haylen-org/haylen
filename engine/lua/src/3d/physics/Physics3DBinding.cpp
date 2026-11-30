@@ -10,6 +10,7 @@
 #include "3d/physics/Character3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/ForceField3DBinding.hpp"
+#include "3d/physics/GltfPhysics3DBinding.hpp"
 #include "3d/physics/Grabber3DBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
 #include "3d/physics/RigidCharacter3DBinding.hpp"
@@ -132,6 +133,7 @@ void Physics3DBinding::install(lua_State* L) {
     Senses3DBinding::install(L);
     TrackedVehicle3DBinding::install(L);
     Boat3DBinding::install(L);
+    GltfPhysics3DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics3d", &open);
 }
 

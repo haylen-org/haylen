@@ -33,13 +33,13 @@ void World::checkStepTime(float deltaSeconds) {
 }
 
 // The slot of the world comes last, once the backend made the simulation, so a world that fails to start holds none.
-World::World(const WorldSettings& initial, Backend& backend, core::JobSystem* jobSystem) : settings(initial), backendName(backend.getName()), jobs(jobSystem) {
+World::World(const WorldSettings& initial, Backend& source, core::JobSystem* jobSystem) : settings(initial), backend(source), jobs(jobSystem) {
     settings.validate();
     if (settings.threads > 1 && jobSystem == nullptr) {
         throw std::invalid_argument("A 3D physics world that steps on more than one thread needs the job system of the engine.");
     }
 
-    simulation = backend.createSimulation(settings, jobSystem);
+    simulation = source.createSimulation(settings, jobSystem);
     activeBodies.reserve(static_cast<std::size_t>(settings.maxBodies));
     if (settings.interpolate) {
         motions.resize(static_cast<std::size_t>(settings.maxBodies));
@@ -87,7 +87,7 @@ Simulation& World::getSimulation() const {
 
 Body World::addBody(const Body::Options& options) {
     Simulation& simulated = changeSimulation();
-    options.validate(backendName);
+    options.validate(getBackendName());
 
     Body::Options resolved = options;
     resolved.rotation = options.rotation.getNormalized();
@@ -628,7 +628,7 @@ void World::raycastAll(const math::Ray3D& ray, std::vector<RaycastHit3D>& hits, 
 
 void World::checkShapeQuery(const CollisionShape3D& shape, const Body::Transform& transform) const {
     checkLive();
-    QueryValidator3D::checkShape(shape, backendName);
+    QueryValidator3D::checkShape(shape, getBackendName());
     QueryValidator3D::checkTransform(transform);
 }
 

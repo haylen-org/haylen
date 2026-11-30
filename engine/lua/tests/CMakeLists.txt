@@ -45,6 +45,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/nodes/NodeTree3DTests.cpp
   3d/physics/CharacterTests.cpp
   3d/physics/ContactTests.cpp
+  3d/physics/GltfPhysicsTests.cpp
   3d/physics/HelperTests.cpp
   3d/physics/Physics3DTests.cpp
   3d/physics/QueryTests.cpp

@@ -77,6 +77,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/CollisionFilterTests.cpp
   3d/physics/CollisionShape3DTests.cpp
   3d/physics/ContactTests.cpp
+  3d/physics/GltfPhysicsTests.cpp
   3d/physics/HelperTests.cpp
   3d/physics/JointTests.cpp
   3d/physics/QueryTests.cpp
@@ -499,6 +500,7 @@ if(HAYLEN_BUILD_FUZZERS)
 
   add_executable(haylen-gltf-fuzzer fuzz/GltfFuzzer.cpp)
   set_target_properties(haylen-gltf-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-gltf-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
   target_link_libraries(haylen-gltf-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-gltf-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-gltf-fuzzer)

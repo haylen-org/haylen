@@ -360,6 +360,40 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
+## Physics of glTF files
+
+A glTF file can carry its physics: which nodes are bodies, the shapes they collide with, their materials, the triggers and the joints between them. A modeling tool writes them with the extensions `KHR_physics_rigid_bodies` and `KHR_implicit_shapes`, and `world:addGltf(document)` adds them to a world as a [`GltfPhysics3D`](../lua-api/physics3d.md#gltfphysics3d), where the nodes of a scene of the document stand. Haylen reads the drafts of both extensions as the Khronos Group published them on 20 January 2026. glTF 2.1 makes those shapes a part of the core of the format, and Haylen reads them there once glTF 2.1 is released.
+
+```lua
+local level = gltf.read('models/level.gltf')
+local physics = world:addGltf(level, {position = {0, 0, -20}})
+local door = physics:body(level.nodes[6])
+```
+
+Each part of the file becomes a part of the world:
+
+| Part of the file | What the world makes |
+| --- | --- |
+| A node with a `motion` | A dynamic body, or a kinematic one with `isKinematic`, at the node, made of the colliders of the node and of the children that move with it, which a compound joins. Its `mass`, `centerOfMass`, `inertiaDiagonal`, velocities and `gravityFactor` become those of the body. |
+| A `collider` outside every node with a motion | A static body at the node. |
+| A `trigger` | A sensor body. A trigger inside a moving body is a kinematic sensor that takes its place in that body again after every step, and a trigger of `nodes` joins the triggers of those nodes. |
+| A `joint` | A joint of six degrees of freedom between the bodies of the two nodes, or between one body and the world. Its limits fix, limit or keep in a cone the axes of the frame of the node, and its drives become the motors of those axes, a spring of accelerations becoming a spring of frequency. |
+| A physics material | The `dynamicFriction`, since a body has one friction, the `restitution` and the combine rules. When two touching bodies combine by different rules, the rule that comes later in `average`, `minimum`, `multiply` and `maximum` wins. |
+| A collision filter | The categories of the body, its collision systems, which are names of `physics3d.categories` in `haylen.json`, or every category without one, and its mask, the systems it collides with, or all but those it does not. |
+
+Shapes stand in the space of their node, sized by the absolute value of the scale of the node in the world. A box takes the scale on every axis, a sphere needs the same scale on every axis, and a capsule or a cylinder the same scale on `x` and `z`, taking the scale along `y` for its height. A cylinder with a radius of zero at one end is a cone. A plane without an end that collides from above is the space under it, and any other plane is a rectangle. A mesh is a triangle mesh, which only static and kinematic bodies take, or the hull of its positions with `convexHull`, with the morph weights of the node applied. A collider scaled to zero on every axis has no shape.
+
+A file whose physics the world cannot hold fails with a sentence that names the file, the node and what to change, and adds nothing. The world refuses:
+
+- A moving node without a collider in it or in its children.
+- A sphere scaled unevenly, a capsule or a cylinder scaled unevenly across its height, and a capsule with a radius of zero at one end.
+- A triangle mesh in a dynamic body.
+- An `inertiaOrientation` that turns the inertia, since a body takes its inertia along its own axes.
+- The colliders of one body with different physics materials or collision filters, since a body has one of each.
+- A joint whose two nodes are turned differently, a soft limit of the turns of a joint, a limit of a turn that is uneven on its two sides when another axis is the twist of the joint, limits of the distance or the turn along more than one axis that allow motion, and cones around two different axes.
+
+A joint whose two nodes do not move, or move with one body, holds nothing, so the world makes no joint for it.
+
 ## Contacts and events
 
 A world tells the app what happened in a step through the events that `world:on` connects to, such as `contactBegin` when two bodies start touching or `sensorBegin` when a body enters a trigger zone. A listener ends with its owner, so the listeners of a scene end when it unloads. The [reference](../lua-api/physics3d.md#contacts-and-events) lists every event and the tables its listeners receive.

@@ -224,8 +224,12 @@ class World final {
     [[nodiscard]] const WorldSettings& getSettings() const noexcept {
         return settings;
     }
+    // The backend that simulates the world, which makes the shapes of its bodies and outlives it.
+    [[nodiscard]] const Backend& getBackend() const noexcept {
+        return backend;
+    }
     [[nodiscard]] std::string_view getBackendName() const noexcept {
-        return backendName;
+        return backend.getName();
     }
     [[nodiscard]] float getLastStep() const noexcept {
         return lastStep;
@@ -366,7 +370,7 @@ class World final {
     static constexpr std::size_t kBatchChunk = 64;
 
     WorldSettings settings;
-    std::string backendName;
+    const Backend& backend;
     core::JobSystem* jobs = nullptr;
     std::unique_ptr<Simulation> simulation;
     std::uint64_t key = 0;

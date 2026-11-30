@@ -23,8 +23,8 @@ namespace haylen::gltf {
 // Reads a glTF 2.0 file, a GLB file or a `.gltf` text file, into a document of CPU-side data, treating every byte as hostile. A file in a package reads its buffers and images from the binary chunk of the GLB file, from files beside it inside the package or from `data:` URIs, and bytes in memory read only a GLB file or a `.gltf` file whose resources are `data:` URIs. Reading runs in three steps, so a caller can bring the files beside a document onto the device between them: `open` reads the document and checks its shape and links, `loadResources` reads its buffers and images, and `finish` checks the data of its accessors and hands the document out. Every step throws `ReadError` for a file that breaks a rule of glTF 2.0 or a limit. Opening and loading read files and belong on the I/O pool, and finishing is one pass over the data that belongs on the task pool.
 class Reader final {
   public:
-    // The extensions the reader knows besides the core of glTF 2.0. A file that requires any other extension fails with a sentence that names it, and other extensions that a file only uses are kept as their JSON.
-    static constexpr std::array<std::string_view, 1> kSupportedExtensions{"EXT_texture_webp"};
+    // The extensions the reader knows besides the core of glTF 2.0, of which the physics of `physics3d::GltfPhysics3D` reads the rigid bodies and the shapes. A file that requires any other extension fails with a sentence that names it, and other extensions that a file only uses are kept as their JSON.
+    static constexpr std::array<std::string_view, 3> kSupportedExtensions{"EXT_texture_webp", "KHR_implicit_shapes", "KHR_physics_rigid_bodies"};
 
     [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, Limits limits = {});
 

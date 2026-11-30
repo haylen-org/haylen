@@ -1068,6 +1068,51 @@ Stops the boat at once and leaves its body to the world. Destroying a destroyed 
 | `water` | ForceField3D | read | The water it floats on. |
 | `valid` | boolean | read | Whether the boat and its world live. |
 
+## GltfPhysics3D
+
+A `GltfPhysics3D`, named `haylen.GltfPhysics3D` in messages, holds the bodies, triggers and joints that a [glTF document](gltf.md) describes with the extensions `KHR_physics_rigid_bodies` and `KHR_implicit_shapes`, added to a world. The [guide](../3d/physics.md#physics-of-gltf-files) explains what each part of the file becomes. Every member but `valid` and `destroy` raises `The glTF physics was destroyed.` once it is gone, and `The 3D physics world of the glTF physics was destroyed.` once its world is gone.
+
+### world:addGltf(document, options)
+
+Adds the physics of a scene of the document to the world, where the nodes of the scene stand, and returns a `GltfPhysics3D`. The collision systems that the filters of the file name are the categories of `physics3d.categories` in `haylen.json`. An unknown key of `options` raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `scene` | table | the default scene, or the first | A scene table of `document.scenes`. A document without scenes takes every node without a parent. |
+| `position`, `rotation` | Vec3, Quat | the origin, no turn | Where the scene stands in the world. |
+
+- A file whose physics a world cannot hold raises a sentence that names the file, the node and what to change, such as `The node 7 of the glTF file "models/level.gltf" moves as a body without a collider in it or in the children that move with it, which a body needs. Give it a collider.`, and adds nothing. The [guide](../3d/physics.md#physics-of-gltf-files) lists what the world refuses.
+- A value of the wrong type raises a sentence that names the key, such as `The key "mass" of the motion of node 1 of the glTF file "models/level.gltf" must be a number above zero.`.
+- A filter that names a system that is not a category raises `The collision filter <index> of the glTF file "<file>" names the collision system "<name>", which no category of "physics3d.categories" in "haylen.json" has. Add it there.`.
+
+```lua
+local level = gltf.read('models/level.gltf')
+local physics = world:addGltf(level)
+for _, entry in ipairs(physics.bodies) do
+    print(entry.node.name, entry.body.type)
+end
+```
+
+### physics:body(node)
+
+Returns the [`Body3D`](#body3d) made for a node table of the document, a node with a motion, a collider outside every moving node or a trigger, or `nil`.
+
+### physics:joint(node)
+
+Returns the [`Joint3D`](#joint3d) made for a node table of the document whose node has a joint, or `nil`.
+
+### physics:destroy()
+
+Takes every body and joint that the physics made out of the world. Destroying a destroyed physics does nothing.
+
+### GltfPhysics3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `bodies` | list | read | Tables of `node`, the node table, and `body`, in the order of the nodes. |
+| `joints` | list | read | Tables of `node` and `joint`, in the order of the nodes. |
+| `valid` | boolean | read | Whether the physics and its world live. |
+
 ## Senses
 
 The senses give the agents of a world what they see and hear, and publish it into the [perception](ai.md#perceptions) of each agent. A [sight](#sight3d) and a [hearing](#hearing3d) sit on the body of an agent, look and listen after every step of the world in C++, and the perception calls its listeners as `world:step` returns. The sights of a step cast their rays of line of sight together on the job system, so a world of a thousand guards makes no call of Lua for each one. Teams are the collision categories of the bodies. The [AI guide](../core/ai.md#perception) explains how senses, memory and decisions fit together.
@@ -1598,7 +1643,7 @@ local barrel = physics3d.newCylinder(0.9, 0.3, {density = 300})
 
 ### physics3d.newTaperedCylinder(height, topRadius, bottomRadius, options)
 
-Makes a cylinder whose top and bottom have radii of their own, such as a bucket or a cone with a flat top.
+Makes a cylinder whose top and bottom have radii of their own, such as a bucket, or a cone when one of the radii is `0`. A radius below zero, or two radii of zero, raises `The top and bottom radii of a tapered cylinder must be finite numbers of zero or more, one of them above zero, which makes a cone.`.
 
 ```lua
 local bucket = physics3d.newTaperedCylinder(0.4, 0.15, 0.12)

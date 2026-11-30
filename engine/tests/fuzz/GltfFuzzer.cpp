@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
@@ -16,11 +17,14 @@
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/physics/CollisionCategories.hpp"
+#include "haylen/3d/physics/GltfPhysics3D.hpp"
+#include "haylen/3d/physics/World.hpp"
 #include "haylen/graphics/Image.hpp"
 
 namespace haylen::gltf {
 
-// Feeds the glTF reader the inputs libFuzzer generates. An input that starts like a GLB file or a JSON object is a whole file, which covers the container, the JSON and the rules of the document. Any other input gives its first byte to pick a document whose shape is fixed and its other bytes to the data of that document: the binary chunk of a GLB file with accessors of every use, so the rules of the data and the reading of accessors run on hostile bytes, or the text of the `data:` URIs of a buffer and an image. A document that reads has every accessor read, every image decoded within 64 pixels every animation made into a clip that samples at times across it and past both ends, every skin made into a skeleton and a skin whose palette bends the vertices of each primitive it bends with 4 and 8 influences, and the morph targets of every primitive blended at half their weights. Only the failures of reading a file, of decoding an image, of sampling a rotation that a spline passes through zero and of the dual quaternion of a joint whose inverse bind matrix scales an axis to zero may leave, so any other exception, such as a clip or a skin that a valid document does not make, is a bug that the fuzzer reports.
+// Feeds the glTF reader the inputs libFuzzer generates. An input that starts like a GLB file or a JSON object is a whole file, which covers the container, the JSON and the rules of the document. Any other input gives its first byte to pick a document whose shape is fixed and its other bytes to the data of that document: the binary chunk of a GLB file with accessors of every use, so the rules of the data and the reading of accessors run on hostile bytes, or the text of the `data:` URIs of a buffer and an image. A document that reads has every accessor read, every image decoded within 64 pixels every animation made into a clip that samples at times across it and past both ends, every skin made into a skeleton and a skin whose palette bends the vertices of each primitive it bends with 4 and 8 influences, the morph targets of every primitive blended at half their weights, and the physics of its extensions added to a world of a few bodies and taken out again. Only the failures of reading a file, of physics that the world refuses or cannot hold, of decoding an image, of sampling a rotation that a spline passes through zero and of the dual quaternion of a joint whose inverse bind matrix scales an axis to zero may leave, so any other exception, such as a clip or a skin that a valid document does not make, is a bug that the fuzzer reports.
 class GltfFuzzer final {
   public:
     static void run(std::span<const std::uint8_t> input) {
@@ -44,6 +48,17 @@ class GltfFuzzer final {
     }
 
   private:
+    // The world that the physics of every input joins and leaves, which lives until the process ends, with the collision systems that the test files name.
+    struct Scene {
+        Scene() {
+            categories.readSection(haylen::core::Json::parse(R"({"categories": ["props", "ghosts"]})"));
+        }
+
+        haylen::physics3d::jolt::Backend backend;
+        std::unique_ptr<haylen::physics3d::World> world = std::make_unique<haylen::physics3d::World>(haylen::physics3d::WorldSettings{.maxBodies = 64}, backend);
+        haylen::physics3d::CollisionCategories categories;
+    };
+
     // Limits that keep each input fast, which the limits of the reader enforce like any other.
     static constexpr haylen::gltf::Limits kLimits{.maxJsonBytes = 1U << 16U, .maxBufferBytes = 1U << 20U, .maxDataUriBytes = 1U << 16U, .maxImageBytes = 1U << 16U, .maxObjects = 4096};
 
@@ -71,7 +86,18 @@ class GltfFuzzer final {
             for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
                 morph(document, mesh);
             }
+
+            physics(document);
         } catch (const haylen::gltf::ReadError&) {}
+    }
+
+    // The physics of a document refuses what the world cannot hold with a sentence, and a world full of bodies refuses one more.
+    static void physics(const haylen::gltf::Document& document) {
+        static Scene& scene = *new Scene;
+        try {
+            haylen::physics3d::GltfPhysics3D added(*scene.world, document, {.categories = &scene.categories});
+        } catch (const std::invalid_argument&) {
+        } catch (const std::length_error&) {}
     }
 
     static void skin(const haylen::gltf::Document& document, std::size_t mesh, std::size_t skin) {

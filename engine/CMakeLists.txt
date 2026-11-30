@@ -283,6 +283,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/Explosion3D.cpp
   src/3d/physics/ForceField3D.cpp
   src/3d/physics/GltfGeometry3D.cpp
+  src/3d/physics/GltfPhysics3D.cpp
+  src/3d/physics/GltfPhysicsBuilder3D.cpp
+  src/3d/physics/GltfPhysicsParser3D.cpp
   src/3d/physics/Grabber3D.cpp
   src/3d/physics/Hearing3D.cpp
   src/3d/physics/Joint.cpp

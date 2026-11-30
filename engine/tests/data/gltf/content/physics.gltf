@@ -1,0 +1,492 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Haylen test files"
+  },
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 288,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 576,
+      "byteLength": 384,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 960,
+      "byteLength": 192,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1152,
+      "byteLength": 72,
+      "target": 34963
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -0.5,
+        -0.5,
+        -0.5
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR",
+      "min": [
+        0
+      ],
+      "max": [
+        23
+      ]
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Mesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TANGENT": 2,
+            "TEXCOORD_0": 3
+          },
+          "indices": 4
+        }
+      ]
+    }
+  ],
+  "extensionsUsed": [
+    "KHR_implicit_shapes",
+    "KHR_physics_rigid_bodies"
+  ],
+  "extensions": {
+    "KHR_implicit_shapes": {
+      "shapes": [
+        {
+          "type": "box",
+          "box": {
+            "size": [
+              20,
+              1,
+              20
+            ]
+          }
+        },
+        {
+          "type": "sphere",
+          "sphere": {
+            "radius": 0.5
+          }
+        },
+        {
+          "type": "capsule",
+          "capsule": {
+            "height": 1,
+            "radiusTop": 0.25,
+            "radiusBottom": 0.25
+          }
+        },
+        {
+          "type": "cylinder",
+          "cylinder": {
+            "height": 1,
+            "radiusTop": 0,
+            "radiusBottom": 0.5
+          }
+        },
+        {
+          "type": "box"
+        },
+        {
+          "type": "plane"
+        }
+      ]
+    },
+    "KHR_physics_rigid_bodies": {
+      "physicsMaterials": [
+        {
+          "dynamicFriction": 0.8,
+          "restitution": 0.3,
+          "frictionCombine": "maximum"
+        },
+        {
+          "staticFriction": 0.2,
+          "dynamicFriction": 0.1
+        }
+      ],
+      "collisionFilters": [
+        {
+          "collisionSystems": [
+            "props"
+          ],
+          "notCollideWithSystems": [
+            "ghosts"
+          ]
+        },
+        {
+          "collisionSystems": [
+            "ghosts"
+          ],
+          "collideWithSystems": [
+            "ghosts"
+          ]
+        }
+      ],
+      "physicsJoints": [
+        {
+          "limits": [
+            {
+              "linearAxes": [
+                0,
+                1,
+                2
+              ],
+              "max": 0
+            },
+            {
+              "angularAxes": [
+                0,
+                2
+              ],
+              "max": 0
+            },
+            {
+              "angularAxes": [
+                1
+              ],
+              "min": -1,
+              "max": 1
+            }
+          ],
+          "drives": [
+            {
+              "type": "angular",
+              "mode": "force",
+              "axis": 1,
+              "velocityTarget": 2,
+              "maxForce": 1000
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "name": "Ground",
+      "translation": [
+        0,
+        -0.5,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "collider": {
+            "geometry": {
+              "shape": 0
+            },
+            "physicsMaterial": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "Ball",
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "motion": {
+            "mass": 2,
+            "linearVelocity": [
+              1,
+              0,
+              0
+            ]
+          },
+          "collider": {
+            "geometry": {
+              "shape": 1
+            },
+            "physicsMaterial": 1,
+            "collisionFilter": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "Cart",
+      "translation": [
+        3,
+        1,
+        0
+      ],
+      "children": [
+        3,
+        4
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "motion": {},
+          "collider": {
+            "geometry": {
+              "shape": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Wheel",
+      "translation": [
+        0.5,
+        -0.5,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "collider": {
+            "geometry": {
+              "shape": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Rider",
+      "translation": [
+        0,
+        1,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "trigger": {
+            "geometry": {
+              "shape": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Door",
+      "translation": [
+        6,
+        1.5,
+        0
+      ],
+      "scale": [
+        1,
+        2,
+        0.2
+      ],
+      "children": [
+        12
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "motion": {
+            "gravityFactor": 0
+          },
+          "collider": {
+            "geometry": {
+              "shape": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Hinge",
+      "translation": [
+        5.5,
+        1.5,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "joint": {
+            "connectedNode": 12,
+            "joint": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "Ghost",
+      "translation": [
+        0,
+        3,
+        3
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "motion": {
+            "isKinematic": true
+          },
+          "collider": {
+            "geometry": {
+              "shape": 2
+            },
+            "collisionFilter": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "Cone",
+      "translation": [
+        -3,
+        0.5,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "collider": {
+            "geometry": {
+              "shape": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Zone",
+      "translation": [
+        0,
+        2,
+        -5
+      ],
+      "scale": [
+        4,
+        4,
+        4
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "trigger": {
+            "geometry": {
+              "shape": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Crate",
+      "mesh": 0,
+      "translation": [
+        -6,
+        2,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "motion": {},
+          "collider": {
+            "geometry": {
+              "mesh": 0,
+              "convexHull": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Sea",
+      "translation": [
+        0,
+        -20,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "collider": {
+            "geometry": {
+              "shape": 5
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Edge",
+      "translation": [
+        -0.5,
+        0,
+        0
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "nodes": [
+        0,
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 1224,
+      "uri": "data:application/octet-stream;base64,AAAAPwAAAL8AAAA/AAAAPwAAAL8AAAC/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAA/AAAAvwAAAL8AAAC/AAAAvwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAvwAAAD8AAAC/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAC/AAAAvwAAAD8AAAC/AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAPwAAAL8AAAA/AAAAvwAAAL8AAAA/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAPwAAAD8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAL8AAAC/AAAAvwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AACAPwAAAAAAAAAAAACAvwAAgD8AAAAAAAAAAAAAgL8AAIA/AAAAAAAAAAAAAIC/AACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AACAPwAAAAAAAAAAAACAPwAAgD8AAIA/AAAAAAAAAAAAAIA/AACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAIC/AAAAAAAAAAAAAIA/AACAvwAAAAAAAAAAAACAPwAAgL8AAAAAAAAAAAAAgD8AAIC/AAAAAAAAAAAAAIA/AAAAAAAAgD8AAIA/AACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAIA/AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AACAPwAAgD8AAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAIA/AACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAIA/AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AACAPwAAgD8AAIA/AAAAAAAAAAAAAAAAAAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcA"
+    }
+  ]
+}
