@@ -351,6 +351,14 @@ Video files decoded by the decoder of each platform into a texture that sprites 
 | --- | --- | --- | --- |
 | `VID-001` | Video playback | A clip that plays, pauses, seeks, loops and changes its rate and volume, drawn as sprites and as an image of the UI, with its sound on the music bus. | linux, headless |
 
+#### 3D graphics (G3D)
+
+Render worlds of meshes drawn through 3D cameras into views among the canvases of 2D. The tests are in `source/categories/graphics-3d/`.
+
+| Code | Test | What it shows | Unsupported on |
+| --- | --- | --- | --- |
+| `G3D-001` | Render worlds | A ring of turning cubes in opaque, masked and blended materials, moved from a float buffer in one call, with the instances that the camera draws, those it skips and the draw calls of the frame. |  |
+
 ### Gameplay
 
 #### Algorithms (ALG)

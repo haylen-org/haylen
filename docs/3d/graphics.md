@@ -7,7 +7,10 @@ This guide maps the 3D graphics of Haylen, the module `haylen.graphics3d` and it
 | Part | What it is | Guide |
 | --- | --- | --- |
 | Cameras | A point of view with its projection, viewport, layers and exposure, which turns points of the world into points of a destination and back. | [Cameras](cameras.md) |
+| Materials | How a surface draws: its base color, its texture and its alpha mode, shared by every instance that names it. | [Render worlds](render-worlds.md#materials) |
 | Meshes | Triangles in meters with the attributes of their vertices, submeshes and levels of detail, checked on the CPU and kept in buffers of the GPU. | [Meshes](meshes.md) |
+| Render worlds | The mesh instances that the renderer draws, placed in meters, with handles that outlive removals and the changes that reach the GPU. | [Render worlds](render-worlds.md) |
+| Renderer | Draws a render world through a camera into a view of the frame, among the canvases of 2D, in linear light with depth. | [Rendering](rendering.md) |
 
 ## Where the parts live
 

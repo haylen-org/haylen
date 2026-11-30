@@ -45,7 +45,7 @@ class Banner final : public haylen::plugins::Plugin {
 
 ## Frame composition
 
-The engine composes every frame through `graphics::FrameComposer`, which `Engine::getFrameComposer()` returns. A renderer, such as the 2D renderer of `plugins::Graphics2DPlugin` or a renderer of a plugin, is a `graphics::FrameSource` that the composer holds. Each renderer records entries, such as the canvases of 2D, and adds each one to the composer as it begins. The composer then puts the entries of every renderer in one order, so a HUD of one renderer draws over the world of another by the order of its entries.
+The engine composes every frame through `graphics::FrameComposer`, which `Engine::getFrameComposer()` returns. A renderer, such as the 2D renderer of `plugins::Graphics2DPlugin`, the 3D renderer of `plugins::Graphics3DPlugin` or a renderer of a plugin, is a `graphics::FrameSource` that the composer holds. Each renderer records entries, such as the canvases of 2D and the views of 3D, and adds each one to the composer as it begins, to the destination that `FrameComposer::getCurrentDestination` names. The composer then puts the entries of every renderer in one order, so a HUD of one renderer draws over the world of another by the order of its entries.
 
 A frame goes through these steps:
 

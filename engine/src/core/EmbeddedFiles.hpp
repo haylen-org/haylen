@@ -32,6 +32,10 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getBackdropShader();
     [[nodiscard]] static std::span<const std::uint8_t> getGlassShader();
 
+    // The shader packages of the programs of the 3D renderer: the meshes, and the output of a view onto its destination.
+    [[nodiscard]] static std::span<const std::uint8_t> getMesh3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getOutput3DShader();
+
     // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points and of the material of glass that reads what lies behind it shifted, which only `haylen-gpu-tests` embeds.
     [[nodiscard]] static std::span<const std::uint8_t> getConformanceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getScatteredSamplingShader();

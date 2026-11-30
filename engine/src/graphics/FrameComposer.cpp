@@ -152,9 +152,13 @@ Device& FrameComposer::getDevice() const noexcept {
 }
 
 std::size_t FrameComposer::addEntry(FrameSource& source, std::size_t entry, std::optional<int> order) {
-    const std::size_t destination = order && !state->openCaptures.empty() ? state->openCaptures.back() + 1 : 0;
+    const std::size_t destination = order ? getCurrentDestination() : 0;
     state->entries.push_back({.source = &source, .index = entry, .order = order, .destination = destination});
     return destination;
+}
+
+std::size_t FrameComposer::getCurrentDestination() const noexcept {
+    return state->openCaptures.empty() ? 0 : state->openCaptures.back() + 1;
 }
 
 // A capture draws into the first color of its target, where the draws of its entries blend.

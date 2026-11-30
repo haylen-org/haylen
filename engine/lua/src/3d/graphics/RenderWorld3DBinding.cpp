@@ -1,0 +1,207 @@
+#include "3d/graphics/RenderWorld3DBinding.hpp"
+
+#include <lua.hpp>
+
+#include <cstdint>
+#include <span>
+#include <utility>
+
+#include "3d/graphics/Material3DBinding.hpp"
+#include "3d/graphics/Mesh3DBinding.hpp"
+#include "core/FloatBufferBinding.hpp"
+#include "haylen/core/FloatBuffer.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+
+namespace haylen::lua::graphics3d {
+
+using haylen::graphics3d::Material3D;
+using haylen::graphics3d::MeshInstance3D;
+using haylen::graphics3d::RenderWorld3D;
+
+int RenderWorld3DBinding::create(lua_State* L) {
+    lua::Userdata::emplace<RenderWorld3D>(L, std::make_shared<RenderWorld3D>());
+    return 1;
+}
+
+RenderWorld3D& RenderWorld3DBinding::checkWorld(lua_State* L, int index) {
+    return lua::Userdata::check<RenderWorld3D>(L, index);
+}
+
+MeshInstance3D RenderWorld3DBinding::checkOwnInstance(lua_State* L, int world, int index) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, index);
+    lua::Userdata::pushField(L, index, "world");
+    const bool own = lua_rawequal(L, -1, world) != 0;
+    lua_pop(L, 1);
+    if (!own) {
+        luaL_error(L, "This mesh instance belongs to another render world.");
+    }
+
+    return instance;
+}
+
+RenderWorld3D& RenderWorld3DBinding::pushWorldOf(lua_State* L, int index) {
+    lua::Userdata::pushField(L, index, "world");
+    return checkWorld(L, -1);
+}
+
+std::vector<Material3D> RenderWorld3DBinding::readMaterials(lua_State* L, int index, const char* field) {
+    const int list = lua_absindex(L, index);
+    if (!lua_istable(L, list)) {
+        luaL_error(L, "The value of \"%s\" must be a list of materials.", field);
+    }
+
+    std::vector<Material3D> materials;
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, list));
+    materials.reserve(static_cast<std::size_t>(count));
+    for (lua_Integer item = 1; item <= count; ++item) {
+        lua_rawgeti(L, list, item);
+        const Material3D* material = lua::Userdata::test<Material3D>(L, -1);
+        if (material == nullptr) {
+            luaL_error(L, "The item %d of \"%s\" is not a material. Make materials with \"graphics3d.newMaterial\".", static_cast<int>(item), field);
+        }
+
+        materials.push_back(*material);
+        lua_pop(L, 1);
+    }
+
+    return materials;
+}
+
+// Adds an instance with `world:add(options)`, whose options are the properties of an instance, with `mesh` and `materials` required.
+int RenderWorld3DBinding::add(lua_State* L) {
+    RenderWorld3D& world = checkWorld(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    lua::Table::checkFields(L, 2, {kInstanceFields});
+
+    RenderWorld3D::InstanceOptions options;
+    lua::Table::readField(L, 2, "mesh", options.mesh);
+    lua_getfield(L, 2, "materials");
+    if (!lua_isnil(L, -1)) {
+        options.materials = readMaterials(L, -1, "materials");
+    }
+    lua_pop(L, 1);
+    lua::Table::readField(L, 2, "transform", options.transform);
+    lua::Table::readField(L, 2, "tint", options.tint);
+    lua::Table::readField(L, 2, "layers", options.layers);
+    lua::Table::readField(L, 2, "visible", options.visible);
+
+    const MeshInstance3D instance = world.add(options);
+    lua::Userdata::emplace<MeshInstance3D>(L, instance);
+    lua::Userdata::setField(L, -1, "world", 1);
+    return 1;
+}
+
+int RenderWorld3DBinding::remove(lua_State* L) {
+    RenderWorld3D& world = checkWorld(L, 1);
+    world.remove(checkOwnInstance(L, 1, 2));
+    return 0;
+}
+
+int RenderWorld3DBinding::contains(lua_State* L) {
+    const RenderWorld3D& world = checkWorld(L, 1);
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 2);
+    lua::Userdata::pushField(L, 2, "world");
+    const bool own = lua_rawequal(L, -1, 1) != 0;
+    lua_pushboolean(L, own && world.contains(instance) ? 1 : 0);
+    return 1;
+}
+
+// Places many instances with `world:setTransforms(instances, buffer[, first])`, 16 floats for each instance from the position `first`, which hold its matrix by columns.
+int RenderWorld3DBinding::setTransforms(lua_State* L) {
+    RenderWorld3D& world = checkWorld(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
+    const lua_Integer first = luaL_optinteger(L, 4, 1);
+    luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 4, "the first position is outside the buffer");
+
+    std::vector<MeshInstance3D> instances;
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, 2));
+    instances.reserve(static_cast<std::size_t>(count));
+    for (lua_Integer item = 1; item <= count; ++item) {
+        lua_rawgeti(L, 2, item);
+        instances.push_back(checkOwnInstance(L, 1, lua_gettop(L)));
+        lua_pop(L, 1);
+    }
+
+    const std::span<const float> available = values.subspan(static_cast<std::size_t>(first - 1));
+    if (available.size() < instances.size() * 16) {
+        luaL_error(L, "Placing the mesh instances needs 16 floats for each one, %d in all, and the buffer holds %d from the first position.", static_cast<int>(instances.size() * 16), static_cast<int>(available.size()));
+    }
+
+    world.setTransforms(instances, available.first(instances.size() * 16));
+    return 0;
+}
+
+int RenderWorld3DBinding::getSize(lua_State* L) {
+    lua_pushinteger(L, static_cast<lua_Integer>(checkWorld(L, 1).size()));
+    return 1;
+}
+
+template <auto Getter> int RenderWorld3DBinding::getProperty(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    const RenderWorld3D& world = pushWorldOf(L, 1);
+    lua::Stack::push(L, (world.*Getter)(instance));
+    return 1;
+}
+
+template <auto Setter, typename Value> int RenderWorld3DBinding::setProperty(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    const Value value = lua::Stack::read<Value>(L, 3);
+    RenderWorld3D& world = pushWorldOf(L, 1);
+    (world.*Setter)(instance, value);
+    return 0;
+}
+
+int RenderWorld3DBinding::getMaterials(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    const RenderWorld3D& world = pushWorldOf(L, 1);
+    const std::vector<Material3D>& materials = world.getMaterials(instance);
+    lua_createtable(L, static_cast<int>(materials.size()), 0);
+    for (std::size_t index = 0; index < materials.size(); ++index) {
+        lua::Stack::push(L, materials[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int RenderWorld3DBinding::setMaterials(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    std::vector<Material3D> materials = readMaterials(L, 3, "materials");
+    RenderWorld3D& world = pushWorldOf(L, 1);
+    world.setMaterials(instance, std::move(materials));
+    return 0;
+}
+
+int RenderWorld3DBinding::getValid(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    const RenderWorld3D& world = pushWorldOf(L, 1);
+    lua_pushboolean(L, world.contains(instance) ? 1 : 0);
+    return 1;
+}
+
+// Two userdata are the same instance when they hold one handle of one world.
+int RenderWorld3DBinding::equal(lua_State* L) {
+    const MeshInstance3D* first = lua::Userdata::test<MeshInstance3D>(L, 1);
+    const MeshInstance3D* second = lua::Userdata::test<MeshInstance3D>(L, 2);
+    if (first == nullptr || second == nullptr || *first != *second) {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+
+    lua::Userdata::pushField(L, 1, "world");
+    lua::Userdata::pushField(L, 2, "world");
+    lua_pushboolean(L, lua_rawequal(L, -1, -2));
+    return 1;
+}
+
+void RenderWorld3DBinding::install(lua_State* L) {
+    lua::ClassBuilder<RenderWorld3D>(L).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("contains", &lua::Binding::native<&contains>).function("setTransforms", &lua::Binding::native<&setTransforms>).property("size", &getSize).meta("__eq", &lua::Userdata::equal<RenderWorld3D>).install();
+    lua::ClassBuilder<MeshInstance3D>(L).property("mesh", &lua::Binding::native<&getProperty<&RenderWorld3D::getMesh>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setMesh, haylen::graphics3d::Mesh3D>>).property("materials", &lua::Binding::native<&getMaterials>, &lua::Binding::native<&setMaterials>).property("transform", &lua::Binding::native<&getProperty<&RenderWorld3D::getTransform>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setTransform, haylen::math::Mat4>>).property("tint", &lua::Binding::native<&getProperty<&RenderWorld3D::getTint>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setTint, haylen::math::Color>>).property("layers", &lua::Binding::native<&getProperty<&RenderWorld3D::getLayers>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setLayers, std::uint32_t>>).property("visible", &lua::Binding::native<&getProperty<&RenderWorld3D::isVisible>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setVisible, bool>>).property("bounds", &lua::Binding::native<&getProperty<&RenderWorld3D::getBounds>>).property("valid", &lua::Binding::native<&getValid>).meta("__eq", &equal).install();
+}
+
+} // namespace haylen::lua::graphics3d

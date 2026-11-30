@@ -17,9 +17,9 @@ else()
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/haylen-shader-compiler.json")
 endif()
 
-# Compiles a source of the Haylen shader language into a shader package with the code of the shader languages that the build draws with, and embeds the package in the target as the static method `SYMBOL` of `haylen::core::EmbeddedFiles`, listing it in the property `HAYLEN_SHADER_PACKAGES` of the target. Each variant names a program and its defines, as `name=DEFINE,DEFINE`. The shader command of a port with a device of its own then writes the code of that device into the package.
+# Compiles a source of the Haylen shader language into a shader package with the code of the shader languages that the build draws with, and embeds the package in the target as the static method `SYMBOL` of `haylen::core::EmbeddedFiles`, listing it in the property `HAYLEN_SHADER_PACKAGES` of the target. Each variant names a program and its defines, as `name=DEFINE,DEFINE`, and `DEPENDS` names the files of other folders that the source includes. The shader command of a port with a device of its own then writes the code of that device into the package.
 function(haylen_compile_shader target)
-  cmake_parse_arguments(PARSE_ARGV 1 SHADER "" "SOURCE;SYMBOL" "VARIANTS")
+  cmake_parse_arguments(PARSE_ARGV 1 SHADER "" "SOURCE;SYMBOL" "VARIANTS;DEPENDS")
   get_filename_component(name "${SHADER_SOURCE}" NAME_WE)
   set(output "${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/${name}.shader")
   set(arguments "")
@@ -41,7 +41,7 @@ function(haylen_compile_shader target)
     OUTPUT "${output}"
     COMMAND "${HAYLEN_SHADERC}" "${SHADER_SOURCE}" --output "${output}" --include "${HAYLEN_SHADER_LIBRARY_DIR}" ${arguments}
     ${port_command}
-    DEPENDS "${SHADER_SOURCE}" "${HAYLEN_SHADERC}" ${library}
+    DEPENDS "${SHADER_SOURCE}" "${HAYLEN_SHADERC}" ${library} ${SHADER_DEPENDS}
     COMMENT "Compiling the shader \"${name}\""
     VERBATIM
   )

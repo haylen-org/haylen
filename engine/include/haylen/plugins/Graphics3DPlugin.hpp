@@ -1,0 +1,26 @@
+#pragma once
+
+#include <memory>
+
+#include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/plugins/Plugin.hpp"
+
+namespace haylen::plugins {
+
+// Owns the 3D renderer of the engine and adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D. A plugin draws in 3D through `getRenderer`.
+class Graphics3DPlugin final : public Plugin {
+  public:
+    [[nodiscard]] std::string_view getName() const noexcept override {
+        return "graphics3d";
+    }
+    void start(core::Engine& engine) override;
+    void stop(core::Engine& engine) override;
+
+    // Throws `std::logic_error` before the plugin starts and after it stops.
+    [[nodiscard]] graphics3d::Renderer3D& getRenderer() const;
+
+  private:
+    std::unique_ptr<graphics3d::Renderer3D> renderer;
+};
+
+} // namespace haylen::plugins

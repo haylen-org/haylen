@@ -1,0 +1,39 @@
+#pragma once
+
+#include <array>
+#include <string_view>
+
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/lua/Userdata.hpp"
+
+struct lua_State;
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::graphics3d::Material3D> {
+    static constexpr const char* name = "haylen.Material3D";
+    using Storage = haylen::graphics3d::Material3D;
+};
+
+} // namespace haylen::lua
+
+namespace haylen::lua::graphics3d {
+
+// Installs the `Material3D` class of `haylen.graphics3d`, whose properties are its options, and every handle of one material sees what another one sets.
+class Material3DBinding final {
+  public:
+    static void install(lua_State* L);
+
+    // Creates a material with `newMaterial([options])`, whose options are the properties of a material.
+    static int create(lua_State* L);
+
+  private:
+    static constexpr std::array<std::string_view, 5> kFields{"baseColor", "baseColorTexture", "alphaMode", "alphaCutoff", "doubleSided"};
+
+    template <auto Field> static int getOption(lua_State* L);
+    template <auto Field> static int setOption(lua_State* L);
+    static int getBaseColorTexture(lua_State* L);
+    static int setBaseColorTexture(lua_State* L);
+};
+
+} // namespace haylen::lua::graphics3d

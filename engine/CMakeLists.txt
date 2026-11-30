@@ -246,8 +246,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/gltf/Reader.cpp
   src/3d/gltf/UriResolver.cpp
   src/3d/graphics/Camera3D.cpp
+  src/3d/graphics/Material3D.cpp
   src/3d/graphics/Mesh3D.cpp
   src/3d/graphics/MeshData3D.cpp
+  src/3d/graphics/Renderer3D.cpp
+  src/3d/graphics/RenderWorld3D.cpp
   src/3d/graphics/TangentSpace3D.cpp
   src/3d/navigation/AreaFilter.cpp
   src/3d/navigation/BuildSettings.cpp
@@ -652,6 +655,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/ConversationPlugin.cpp
   src/plugins/DebugPlugin.cpp
   src/plugins/Graphics2DPlugin.cpp
+  src/plugins/Graphics3DPlugin.cpp
   src/plugins/HotReloadPlugin.cpp
   src/plugins/LocalizationPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp
@@ -931,6 +935,10 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/composite.glsl" SYMBOL
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL getFilterShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/effect.glsl" SYMBOL getEffectShader VARIANTS "effect=" "effect_lit=HAYLEN_LIT")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/light.glsl" SYMBOL getLightShader VARIANTS "light=" "light_shadowed=HAYLEN_SHADOWS" "light_uniform=HAYLEN_UNIFORM_LIGHTING" "light_uniform_shadowed=HAYLEN_SHADOWS,HAYLEN_UNIFORM_LIGHTING")
+
+# The mesh program of 3D compiles for every mix of a base color texture, colors of the vertices and an alpha mask, and the output of a view reads the vertex stage of the programs that cover the viewport.
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl" SYMBOL getMesh3DShader VARIANTS "mesh3d=" "mesh3d_uv=HAYLEN_UV" "mesh3d_color=HAYLEN_COLOR" "mesh3d_uv_color=HAYLEN_UV,HAYLEN_COLOR" "mesh3d_mask=HAYLEN_MASK" "mesh3d_uv_mask=HAYLEN_UV,HAYLEN_MASK" "mesh3d_color_mask=HAYLEN_COLOR,HAYLEN_MASK" "mesh3d_uv_color_mask=HAYLEN_UV,HAYLEN_COLOR,HAYLEN_MASK")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/output3d.glsl" SYMBOL getOutput3DShader DEPENDS "${shader_dir}/screen.glsl")
 haylen_embed_file(haylen-engine "${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf" getDefaultFont)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/fonts/space-mono-regular.ttf" getMonospaceFont)
 haylen_embed_file(haylen-engine "${budoux_SOURCE_DIR}/budoux/models/th.json" getThaiPhraseModel)

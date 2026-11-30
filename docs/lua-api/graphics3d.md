@@ -1,6 +1,6 @@
 # 📖 `haylen.graphics3d`
 
-The module `haylen.graphics3d` holds the cameras and the meshes of 3D, in meters and radians. The [cameras guide](../3d/cameras.md) explains projections, views that keep their shape, physical cameras, depth and how points of the world and of the screen turn into each other, and the [meshes guide](../3d/meshes.md) explains attributes, indices, submeshes, normals, tangents and dynamic meshes.
+The module `haylen.graphics3d` holds the cameras, the meshes, the materials and the render worlds of 3D, in meters and radians, and draws worlds through cameras. The [cameras guide](../3d/cameras.md) explains projections, views that keep their shape, physical cameras, depth and how points of the world and of the screen turn into each other, and the [meshes guide](../3d/meshes.md) explains attributes, indices, submeshes, normals, tangents and dynamic meshes.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -14,6 +14,9 @@ The module has these functions. Each one is described in the section of what it 
 | --- | --- | --- |
 | [`graphics3d.newCamera(options)`](#graphics3dnewcameraoptions) | A new camera | [Camera3D](#camera3d) |
 | [`graphics3d.newMesh(options)`](#graphics3dnewmeshoptions) | A new mesh on the GPU | [Mesh3D](#mesh3d) |
+| [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
+| [`graphics3d.newRenderWorld()`](#graphics3dnewrenderworld) | An empty render world | [RenderWorld3D](#renderworld3d) |
+| [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 
 ## Camera3D
 
@@ -275,4 +278,182 @@ local graphics3d = require('haylen.graphics3d')
 
 local mesh = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true})
 mesh:setBounds(m.box({-1, -1, -1}, {2, 2, 1}))
+```
+
+## Material3D
+
+How a surface of a mesh draws. Every handle of one material is the same material, so a change through one handle shows through every instance that draws with it from the next frame, and `==` is `true` for two handles of one material. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `baseColor` | `Color` | white | The color of the surface in sRGB, multiplied by the texture and the colors of the vertices. |
+| `baseColorTexture` | `Texture` or `nil` | `nil` | The flat texture of the color, which `uv0` of the mesh reads. A texture of another kind raises `The base color texture of a material must be a flat texture, not one of the kind "<kind>".` |
+| `alphaMode` | string | `'opaque'` | `'opaque'` ignores the alpha, `'mask'` draws only where the alpha reaches `alphaCutoff`, and `'blend'` draws over what lies behind, sorted from back to front. |
+| `alphaCutoff` | number | `0.5` | The alpha from which a masked surface draws, from 0 to 1. Another value raises `The alpha cutoff of a material must lie from 0 to 1.` |
+| `doubleSided` | boolean | `false` | Whether the back faces draw too. |
+
+A base color that is not finite raises `The base color of a material must hold finite numbers.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local glass = graphics3d.newMaterial()
+glass.alphaMode = 'blend'
+glass.baseColor = {r = 0.8, g = 0.9, b = 1, a = 0.3}
+```
+
+### graphics3d.newMaterial(options)
+
+Returns a new [`Material3D`](#material3d). The table `options` is optional and takes every property of a material, with its checks. An unknown key raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local leaves = graphics3d.newMaterial({baseColor = {r = 0.4, g = 0.7, b = 0.3, a = 1}, alphaMode = 'mask', doubleSided = true})
+print(leaves.alphaCutoff) -- 0.5
+```
+
+## RenderWorld3D
+
+What the 3D renderer draws: mesh instances placed in the world in meters. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its property `size`, the count of its instances, reads.
+
+### graphics3d.newRenderWorld()
+
+Returns a new empty [`RenderWorld3D`](#renderworld3d).
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local world = graphics3d.newRenderWorld()
+print(world.size) -- 0
+```
+
+### world:add(options)
+
+Adds a [`MeshInstance3D`](#meshinstance3d) and returns it. The table `options` takes every property of an instance, and `mesh` and `materials` are required. An unknown key raises `Unknown option "<key>".`, a missing mesh raises `A mesh instance needs a mesh.`, an empty list of materials raises `A mesh instance needs at least one material.`, an item that is not a material raises `The item <item> of "materials" is not a material. Make materials with "graphics3d.newMaterial".`, and a transform that is not finite raises `The transform of a mesh instance must hold finite numbers.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local world = graphics3d.newRenderWorld()
+local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+local crate = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}, transform = m.compose({0, 0, -5})})
+print(world:contains(crate)) -- true
+```
+
+### world:remove(instance)
+
+Removes an instance of the world. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local world = graphics3d.newRenderWorld()
+local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+local spark = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
+world:remove(spark)
+print(spark.valid) -- false
+```
+
+### world:contains(instance)
+
+Returns whether the instance is in this world.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local first = graphics3d.newRenderWorld()
+local second = graphics3d.newRenderWorld()
+local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+local rock = first:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
+print(first:contains(rock), second:contains(rock)) -- true false
+```
+
+### world:setTransforms(instances, buffer, first)
+
+Places many instances in one call from a `FloatBuffer` of [`haylen.collections`](collections.md), 16 floats for each instance of the list from the position `first`, `1` by default, which hold its matrix by columns. Nothing moves when an instance or a matrix is refused. A buffer too short raises `Placing the mesh instances needs 16 floats for each one, <count> in all, and the buffer holds <count> from the first position.`
+
+```lua
+local m = require('haylen.math')
+local collections = require('haylen.collections')
+local graphics3d = require('haylen.graphics3d')
+
+local world = graphics3d.newRenderWorld()
+local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+local material = graphics3d.newMaterial()
+local trees = {}
+local buffer = collections.newFloatBuffer(16 * 100)
+for index = 1, 100 do
+    trees[index] = world:add({mesh = mesh, materials = {material}})
+    local base = (index - 1) * 16
+    buffer[base + 1], buffer[base + 6], buffer[base + 11], buffer[base + 16] = 1, 1, 1, 1
+    buffer[base + 13] = index * 2
+end
+world:setTransforms(trees, buffer)
+```
+
+## MeshInstance3D
+
+A mesh placed in a render world, which keeps its world alive. Its properties read and write the world, and `bounds` and `valid` only read:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mesh` | `Mesh3D` | required | The mesh it draws. |
+| `materials` | list of `Material3D` | required | The material of each submesh slot of the mesh, and the last one for the slots past the list. |
+| `transform` | `Mat4` | identity | Its world matrix. |
+| `tint` | `Color` | white | The color that multiplies its materials. |
+| `layers` | integer | every layer | The layers whose cameras see it, those that share a bit with the `layers` of the camera. |
+| `visible` | boolean | `true` | Whether it draws. |
+| `bounds` | `Sphere` | | The sphere around it in the world, which culling reads. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+Two handles of one instance of one world are `==`.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local world = graphics3d.newRenderWorld()
+local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+local marker = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
+marker.transform = m.compose({0, 2, 0})
+marker.tint = {r = 1, g = 0.2, b = 0.2, a = 1}
+print(marker.bounds.center.y) -- 2.5, the middle of the mesh moved 2 meters up
+```
+
+## Views
+
+A view draws a render world through a camera into the frame. The [rendering guide](../3d/rendering.md) explains how a view draws, what it costs and how views and 2D canvases share the screen.
+
+### graphics3d.render(world, camera, options)
+
+Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or of the capture that `graphics.beginCapture` opened, covering the `viewport` of the camera. Call it in the `render` hook of a scene. The view draws the world as it is when the frame ends, so a change later in the same frame shows in this frame too.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `order` | integer | `0` | Views and 2D canvases reach the screen by order, lowest first, and those with the same order in the order they began. |
+
+A call outside the drawing of a frame raises `A 3D view draws only while the frame draws, such as in the render hook of a scene.`, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence of the field, such as `The field of view of a camera must be an angle above 0 and below pi radians.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local world = graphics3d.newRenderWorld()
+local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+world:add({mesh = mesh, materials = {graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.6, b = 0.2, a = 1}})}})
+local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3), clearColor = {r = 0.1, g = 0.12, b = 0.16, a = 1}})
+
+scene.push({
+    render = function()
+        graphics3d.render(world, camera)
+        graphics2d.beginScreen({order = 1})
+        graphics2d.drawText(nil, 'Score 10', 16, 16)
+    end,
+})
 ```

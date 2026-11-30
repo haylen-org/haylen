@@ -1,0 +1,281 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <numeric>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/debug/Counters.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "support/AllocationTracker.hpp"
+#include "support/DrawingScene.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::graphics3d {
+
+// Draws render worlds through cameras on the null device: the passes of a view and of its image on its destination, culling, the order of the draws, what reaches the GPU, the convention of depth of each device and the frames that repeat.
+class Renderer3DTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        MeshData3D data;
+        data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+        data.indices = {0, 1, 2};
+        mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
+        camera.position = {0.0F, 0.0F, 10.0F};
+    }
+
+    [[nodiscard]] Renderer3D& getRenderer() {
+        return fixture.engine().getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+    }
+
+    [[nodiscard]] gpu::NullDevice& getGpu() {
+        return fixture.host().getGpu();
+    }
+
+    [[nodiscard]] static math::Mat4 placedAt(math::Vec3 position) {
+        return math::Mat4::compose(position, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    }
+
+    MeshInstance3D addAt(math::Vec3 position, const Material3D& material) {
+        return world->add({.mesh = mesh, .materials = {material}, .transform = placedAt(position)});
+    }
+
+    // Draws the scene in every frame from now on.
+    void drawEachFrame(std::function<void(core::Engine&)> draw) {
+        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
+    }
+
+    void renderWorldEachFrame() {
+        // clang-format off
+        drawEachFrame([this](core::Engine& engine) {
+            engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        });
+        // clang-format on
+    }
+
+    test::EngineFixture fixture;
+    Mesh3D mesh;
+    Camera3D camera;
+    std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+};
+
+TEST_F(Renderer3DTest, DrawsAViewIntoItsImageAndThenOntoTheScreen) {
+    const Material3D material = Material3D::create();
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, material));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, material));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, material));
+    renderWorldEachFrame();
+    fixture.frames(2);
+
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 2U);
+    EXPECT_FALSE(frame.passes[0].swapchain);
+    EXPECT_EQ(frame.passes[0].draws, 3);
+    EXPECT_TRUE(frame.passes[1].swapchain);
+    EXPECT_EQ(frame.passes[1].draws, 1);
+
+    const Renderer3D::Stats& stats = getRenderer().getStats();
+    EXPECT_EQ(stats.views, 1U);
+    EXPECT_EQ(stats.passes, 1U);
+    EXPECT_EQ(stats.drawCalls, 4U);
+    EXPECT_EQ(stats.instances, 3U);
+    EXPECT_EQ(stats.pipelineChanges, 1U);
+
+    debug::Counters counters;
+    fixture.engine().getFrameComposer().reportStats(counters);
+    EXPECT_EQ(counters.get("views3D"), 1U);
+    EXPECT_EQ(counters.get("instances3D"), 3U);
+}
+
+TEST_F(Renderer3DTest, SkipsWhatTheCameraCannotSee) {
+    const Material3D material = Material3D::create();
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, material));
+    static_cast<void>(addAt({0.0F, 0.0F, 20.0F}, material));
+    const MeshInstance3D hidden = addAt({0.5F, 0.0F, 0.0F}, material);
+    world->setVisible(hidden, false);
+    const MeshInstance3D elsewhere = addAt({-0.5F, 0.0F, 0.0F}, material);
+    world->setLayers(elsewhere, 2);
+    camera.layers = 1;
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    const Renderer3D::Stats& stats = getRenderer().getStats();
+    EXPECT_EQ(stats.instances, 1U);
+    EXPECT_EQ(stats.culled, 1U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+}
+
+// A thousand triangles of two materials added in shuffled order draw with one change of pipeline for each material, since opaque and masked surfaces sort by pipeline first.
+TEST_F(Renderer3DTest, SortsShuffledDrawsSoEachPipelineAppliesOnce) {
+    const Material3D opaque = Material3D::create();
+    const Material3D masked = Material3D::create({.alphaMode = Material3D::AlphaMode::Mask});
+    std::vector<int> order(1000);
+    std::iota(order.begin(), order.end(), 0);
+    std::ranges::shuffle(order, std::mt19937(7));
+    for (const int index : order) {
+        const float x = static_cast<float>(index % 40) * 0.1F - 2.0F;
+        const float y = static_cast<float>(index / 40) * 0.1F - 1.25F;
+        static_cast<void>(addAt({x, y, -static_cast<float>(index % 7)}, index % 2 == 0 ? opaque : masked));
+    }
+
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    const Renderer3D::Stats& stats = getRenderer().getStats();
+    EXPECT_EQ(stats.instances, 1000U);
+    EXPECT_EQ(stats.pipelineChanges, 2U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1000);
+}
+
+// The data of every instance reaches the GPU in the first frame, and later frames send only the instances that changed.
+TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
+    const Material3D material = Material3D::create();
+    std::vector<MeshInstance3D> instances;
+    for (int index = 0; index < 10; ++index) {
+        instances.push_back(addAt({static_cast<float>(index) * 0.2F - 1.0F, 0.0F, 0.0F}, material));
+    }
+
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 9 * gpu::Device::kUniformBufferAlignment + Renderer3D::kInstanceBlockSize);
+
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
+
+    world->setTransform(instances[2], placedAt({0.0F, 1.0F, 0.0F}));
+    world->setTint(instances[5], math::Color::black());
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceBlockSize);
+    EXPECT_TRUE(world->getChanged().empty());
+}
+
+TEST_F(Renderer3DTest, DrawsIntoTheCaptureThatIsOpen) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 32);
+    // clang-format off
+    drawEachFrame([this, &target](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        getRenderer().render(world, camera);
+        engine.getFrameComposer().endCapture();
+    });
+    // clang-format on
+    fixture.frames(1);
+
+    // The view draws its image, the capture takes it, and the screen draws nothing of it.
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 3U);
+    EXPECT_EQ(frame.passes[0].draws, 1);
+    EXPECT_FALSE(frame.passes[1].swapchain);
+    EXPECT_EQ(frame.passes[1].draws, 1);
+    EXPECT_TRUE(frame.passes[2].swapchain);
+    EXPECT_EQ(frame.passes[2].draws, 0);
+}
+
+TEST_F(Renderer3DTest, RefusesViewsOutsideTheFrameAndCamerasThatCannotDraw) {
+    EXPECT_THROW(getRenderer().render(world, camera), std::logic_error);
+
+    Camera3D flat = camera;
+    flat.fieldOfView = 0.0F;
+    std::vector<std::string> errors;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(nullptr, camera);
+        } catch (const std::invalid_argument& error) {
+            errors.emplace_back(error.what());
+        }
+
+        try {
+            getRenderer().render(world, flat);
+        } catch (const std::invalid_argument& error) {
+            errors.emplace_back(error.what());
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+
+    EXPECT_EQ(errors.size(), 2U);
+    EXPECT_EQ(getRenderer().getStats().views, 0U);
+    ASSERT_EQ(getGpu().getLastFrame().passes.size(), 1U);
+}
+
+// Depth is reversed in a buffer of floats where clip space runs from 0 to 1, and views draw in half floats where the device blends them. One engine runs at a time, so each device gets an engine of its own in turn.
+TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
+    {
+        test::EngineFixture standard;
+        const Renderer3D& renderer = standard.engine().getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+        EXPECT_TRUE(renderer.getDepthConvention().reversedDepth);
+        EXPECT_EQ(renderer.getColorFormat(), gpu::Device::PixelFormat::Rgba16Float);
+        EXPECT_EQ(renderer.getDepthFormat(), gpu::Device::PixelFormat::Depth32Float);
+    }
+
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.depthRange = math::Mat4::DepthRange::NegativeOneToOne;
+        capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).blend = false;
+        capabilities.getFormat(gpu::Device::PixelFormat::Depth32Float).render = false;
+        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+    };
+    // clang-format on
+    test::EngineFixture limited({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    const Renderer3D& renderer = limited.engine().getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+    EXPECT_FALSE(renderer.getDepthConvention().reversedDepth);
+    EXPECT_EQ(renderer.getDepthConvention().depthRange, math::Mat4::DepthRange::NegativeOneToOne);
+    EXPECT_EQ(renderer.getColorFormat(), gpu::Device::PixelFormat::Rgba8Srgb);
+    EXPECT_EQ(renderer.getDepthFormat(), gpu::Device::PixelFormat::Depth24Stencil8);
+}
+
+// Once its storage has grown, a frame that draws a world through two cameras allocates no more than an empty frame.
+TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
+    const Material3D opaque = Material3D::create();
+    const Material3D blended = Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend});
+    std::vector<MeshInstance3D> instances;
+    for (int index = 0; index < 50; ++index) {
+        instances.push_back(addAt({static_cast<float>(index % 10) * 0.3F - 1.5F, static_cast<float>(index / 10) * 0.3F - 0.75F, 0.0F}, index % 3 == 0 ? blended : opaque));
+    }
+
+    Camera3D side = camera;
+    side.viewport = {0.75F, 0.0F, 0.25F, 0.25F};
+    side.clear = Camera3D::Clear::Depth;
+    std::size_t frame = 0;
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine&) {
+        world->setTransform(instances[frame++ % instances.size()], placedAt({0.0F, 0.0F, -1.0F}));
+        getRenderer().render(world, camera);
+        getRenderer().render(world, side, {.order = 1});
+    });
+    // clang-format on
+    EXPECT_EQ(drawn, empty);
+}
+
+} // namespace haylen::graphics3d

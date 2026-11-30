@@ -1,6 +1,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <format>
 #include <limits>
@@ -13,6 +14,7 @@ namespace haylen::graphics3d {
 
 // The buffers and the description of a mesh, which every handle shares. A dynamic mesh of indices of 16 bits keeps their bytes, since its updates write whole words of four bytes, which may hold an index the update does not change.
 struct Mesh3D::State {
+    std::uint32_t id = 0;
     bool dynamic = false;
     Layout layout = Layout::Interleaved;
     std::uint32_t vertexCount = 0;
@@ -31,7 +33,12 @@ struct Mesh3D::State {
 
     // The bytes of the last update of the vertices, which the next update reuses.
     std::vector<std::vector<std::byte>> staged;
+
+    // The numbers taken so far, from any thread that makes meshes.
+    static std::atomic<std::uint32_t> lastId;
 };
+
+std::atomic<std::uint32_t> Mesh3D::State::lastId{0};
 
 Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Options& options) {
     data.validate();
@@ -40,6 +47,7 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     }
 
     auto state = std::make_shared<State>();
+    state->id = ++State::lastId;
     state->dynamic = options.dynamic;
     state->layout = options.layout;
     state->vertexCount = static_cast<std::uint32_t>(data.getVertexCount());
@@ -101,6 +109,10 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
 
 Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data) {
     return create(device, data, Options{});
+}
+
+std::uint32_t Mesh3D::getId() const noexcept {
+    return state->id;
 }
 
 bool Mesh3D::isDynamic() const noexcept {

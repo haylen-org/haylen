@@ -58,6 +58,9 @@ class FrameComposer final : public debug::StatsSource {
     // Adds an entry of the source to the frame, after the entries before it, and returns its destination: 0 for the screen or the capture it goes to, counted from 1. An entry without an order renders only passes of its own, such as a canvas of a render target, and reaches no destination.
     std::size_t addEntry(FrameSource& source, std::size_t entry, std::optional<int> order);
 
+    // The destination that an entry with an order reaches when it is added now: 0 for the screen, or the capture that is open, counted from 1.
+    [[nodiscard]] std::size_t getCurrentDestination() const noexcept;
+
     // Sends the entries that begin until the capture ends into the target instead of the screen, cleared to the color first. A capture can begin inside another one, which takes the entries back once it ends, and a capture left open ends with the frame.
     void beginCapture(const RenderTarget& target, math::Color clear = math::Color::transparent());
     void endCapture();

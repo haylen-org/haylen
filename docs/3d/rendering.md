@@ -1,0 +1,112 @@
+# 🎬 3D rendering
+
+This guide explains how the 3D renderer draws a [render world](render-worlds.md) through a [camera](cameras.md): views and their place among the canvases of 2D, what a view skips, the order of its draws, light and color, depth, what reaches the GPU and what a frame costs. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#views) lists the function and its options.
+
+## Views
+
+A view is one camera looking at one world in one frame. The function `graphics3d.render(world, camera)` adds a view to the frame. Call it in the `render` hook of a scene, the same place where 2D canvases begin.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+local world = graphics3d.newRenderWorld()
+local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
+local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3)})
+
+scene.push({
+    render = function()
+        graphics3d.render(world, camera)
+    end,
+})
+```
+
+A view covers the `viewport` of its camera, a part of its destination from 0 to 1 on each axis, and draws nothing outside the `scissor` of the camera. Its destination is the visible area of the screen, or the render target of the capture that `graphics.beginCapture` opened, so a capture turns a view into a texture, such as the picture of a security camera or a portrait of a character.
+
+The view draws the world as it is when the frame ends. A change to the world after `graphics3d.render` in the same frame therefore shows in that frame too.
+
+## Views and 2D canvases
+
+Views and 2D canvases share the screen. The engine orders the views of the 3D renderer and the canvases of the 2D renderer together, by their `order`, lowest first, and those with the same order in the order they began. A HUD over a 3D scene is a screen canvas with a higher order, and a 2D background is a canvas with a lower order under a view that clears only its depth.
+
+```lua
+local m = require('haylen.math')
+local graphics2d = require('haylen.graphics2d')
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+local world = graphics3d.newRenderWorld()
+local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
+local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3), clear = 'depth'})
+
+scene.push({
+    render = function()
+        graphics2d.beginScreen({order = -1})
+        graphics2d.drawRect({x = 0, y = 0, width = 4000, height = 4000}, {r = 0.3, g = 0.5, b = 0.8, a = 1})
+        graphics3d.render(world, camera)
+        graphics2d.beginScreen({order = 1})
+        graphics2d.drawText(nil, 'Lap 2 of 3', 16, 16)
+    end,
+})
+```
+
+The `clear` of the camera says how a view meets what lies under it. A view that clears to its `clearColor` covers its area, a view that clears only its depth draws its surfaces over what lies under it, and a view that clears nothing starts from what the view in the same place drew in the frame before.
+
+## What a view skips
+
+A view draws only the instances that its camera can see. It skips the instances whose `visible` is `false` and those whose `layers` share no bit with the `layers` of the camera. Then it skips every instance whose sphere lies outside the frustum of the camera, the space between its near and far planes inside its edges. The [statistics](../tools/developer-tools.md#statistics) count the instances that a frame drew and those that the cameras could not see.
+
+## The order of the draws
+
+A view draws each submesh of each instance with the material of its slot, in three queues:
+
+| Queue | Materials | Order |
+| --- | --- | --- |
+| Opaque | `alphaMode = 'opaque'` | By pipeline, material and mesh, then from front to back. |
+| Masked | `alphaMode = 'mask'` | The same as the opaque queue. |
+| Blended | `alphaMode = 'blend'` | From back to front. |
+
+Opaque and masked surfaces sort by their pipeline first, so a view changes its pipeline as seldom as it can, and then near surfaces draw first, so the depth test skips the work of what they hide. Blended surfaces draw last, from the farthest to the nearest, since each one mixes with what lies behind it. A blended surface writes no depth, so it never hides a blended surface behind it.
+
+The pipeline of a submesh follows its mesh and its material: whether the mesh has texture coordinates and colors of its vertices, how its vertices lie in its buffers, the size of its indices, and whether the material has a base color texture, a mask and two sides. A material with `doubleSided` draws the back faces too, and every other surface draws only the faces whose corners run counter-clockwise as the camera sees them.
+
+## Light and color
+
+Every color of an app is in sRGB, the colors that a person picks. A view turns them into linear light, the light the GPU mixes correctly, and draws into an image of its own in that light. The base color of a material, the tint of an instance and a base color texture of bytes go through that step, and the colors of the vertices of a mesh are linear already, as glTF gives them. Then the view multiplies its light by the exposure of its camera and its image covers its area of the destination, turned back into sRGB. A blended surface therefore mixes in linear light, which keeps the mix from turning dark.
+
+The image of a view holds half floats where the device draws, blends and filters them, so light above 1 survives until the output, and holds sRGB bytes elsewhere, where the GPU turns the light into sRGB and back as it writes and reads. The output clamps light to the range of the screen without tone mapping.
+
+## Depth
+
+Each view has a depth image of its own. A view clears its depth and draws its opaque and masked surfaces with the depth test, so near surfaces hide far ones whatever order they were added in.
+
+Depth follows the device, as the [coordinates guide](coordinates.md) explains. Where clip space runs from 0 to 1, a view draws reversed depth in a buffer of floats: the near plane at 1, the far plane at 0 and the test that keeps the greater depth. This keeps far surfaces apart. On a device whose clip space runs from -1 to 1, such as OpenGL without clip control, depth runs from the near plane to the far plane with the test that keeps the smaller depth, and a device without depth in floats draws into 24 bits of depth.
+
+## What reaches the GPU
+
+The renderer keeps the data of every instance of a world on the GPU: its world matrix and its tint, in a block of a uniform buffer of the world. The first frame that draws a world sends every instance. Later frames send only the instances that the world lists as changed, so a frame where ten instances moved sends ten blocks, and a frame where nothing moved sends nothing. A world that grows past its buffer takes a buffer twice as large, and a world that no longer exists gives its buffer back.
+
+Each draw binds the block of its instance, the buffers of its mesh and, when its material changes, the block of the material. The blocks of the view and of the material go again after each change of pipeline.
+
+## What a frame costs
+
+The views of a frame skip what their cameras cannot see and sort their draws on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their lists and their buffers, and the pipelines live with the programs once a view made them. Only the frame thread records the passes and the draws.
+
+## From C++
+
+`plugins::Graphics3DPlugin` owns `graphics3d::Renderer3D`, a `graphics::FrameSource` of the frame composer, as the [rendering guide](../graphics/rendering.md) of both dimensions explains. A renderer of a plugin reaches it through the plugin.
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
+
+void MyScene::render(haylen::core::Engine& engine) {
+    haylen::graphics3d::Renderer3D& renderer = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    renderer.render(world, camera, {.order = 0});
+}
+```
+
+The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::getStats` returns the views, passes, draw calls, instances, culled instances, pipeline changes and uploaded bytes of the last frame.

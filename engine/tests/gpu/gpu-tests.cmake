@@ -1,4 +1,4 @@
-# The GPU tests run the conformance suite of the GPU devices and the reference scenes of the 2D renderer on every device the build compiled, or on the one that `HAYLEN_TEST_GRAPHICS_API` names, with what the devices add to `HAYLEN_GPU_TEST_SOURCES`, `HAYLEN_GPU_TEST_LIBRARIES` and the offscreen contexts of `HAYLEN_GPU_OFFSCREEN_SOURCES` and `HAYLEN_GPU_OFFSCREEN_LIBRARIES`. They need a GPU, so CTest leaves them to `haylen test --gpu`.
+# The GPU tests run the conformance suite of the GPU devices and the reference scenes of the 2D and 3D renderers on every device the build compiled, or on the one that `HAYLEN_TEST_GRAPHICS_API` names, with what the devices add to `HAYLEN_GPU_TEST_SOURCES`, `HAYLEN_GPU_TEST_LIBRARIES` and the offscreen contexts of `HAYLEN_GPU_OFFSCREEN_SOURCES` and `HAYLEN_GPU_OFFSCREEN_LIBRARIES`. They need a GPU, so CTest leaves them to `haylen test --gpu`.
 set(haylen_tests_dir "${HAYLEN_ENGINE_DIR}/tests")
 set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/BlendTests.cpp"
@@ -10,6 +10,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/MemoryTrimTests.cpp"
   "${haylen_tests_dir}/gpu/PassTests.cpp"
   "${haylen_tests_dir}/gpu/Renderer2DImageTests.cpp"
+  "${haylen_tests_dir}/gpu/Renderer3DImageTests.cpp"
   "${haylen_tests_dir}/gpu/ShaderPackageTests.cpp"
   "${haylen_tests_dir}/gpu/SurfaceTests.cpp"
   "${haylen_tests_dir}/gpu/TextureTests.cpp"

@@ -1,0 +1,78 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/DepthConvention3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/FrameSource.hpp"
+
+namespace haylen::core {
+class JobSystem;
+} // namespace haylen::core
+
+namespace haylen::graphics {
+class Device;
+class FrameComposer;
+} // namespace haylen::graphics
+
+namespace haylen::graphics3d {
+
+// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh, and the blended ones from back to front, and draws them in linear light with depth into an image of its own, which then covers its area of the destination in sRGB. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
+class Renderer3D final : public graphics::FrameSource {
+  public:
+    // Views reach their destination by order, lowest first, and views and canvases with the same order in the order they began.
+    struct ViewOptions {
+        int order = 0;
+    };
+
+    // What the last frame drew: its views, the passes and draw calls of the views and of their images on their destinations, the instances drawn and those that the cameras could not see, the changes of pipeline between draws, and the bytes of instance data sent to the GPU.
+    struct Stats {
+        std::size_t views = 0;
+        std::size_t passes = 0;
+        std::size_t drawCalls = 0;
+        std::size_t instances = 0;
+        std::size_t culled = 0;
+        std::size_t pipelineChanges = 0;
+        std::size_t uploadedBytes = 0;
+    };
+
+    // The data of one instance that its programs read, at a place of the uniform buffer of its world that is a multiple of `gpu::Device::kUniformBufferAlignment`: its world matrix by columns and its tint in linear light.
+    static constexpr std::size_t kInstanceBlockSize = 80;
+
+    Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer);
+    ~Renderer3D() override;
+
+    Renderer3D(const Renderer3D&) = delete;
+    Renderer3D& operator=(const Renderer3D&) = delete;
+
+    // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world or for a camera whose fields cannot draw.
+    void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options);
+    void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera);
+
+    // The range and direction of depth that the views draw with, and the formats of their color and depth images: half floats where the device draws, blends and filters them and sRGB bytes elsewhere, and floats for depth where the device draws them.
+    [[nodiscard]] const DepthConvention3D& getDepthConvention() const noexcept;
+    [[nodiscard]] gpu::Device::PixelFormat getColorFormat() const noexcept;
+    [[nodiscard]] gpu::Device::PixelFormat getDepthFormat() const noexcept;
+
+    [[nodiscard]] const Stats& getStats() const noexcept;
+    void reportStats(debug::Counters& counters) const override;
+
+    void beginFrame(graphics::FrameComposer& composer) override;
+    void closeEntry() override;
+    void prepare(graphics::FrameComposer& composer) override;
+    void upload(graphics::FrameComposer& composer) override;
+    [[nodiscard]] bool readsScreen() const override;
+    void renderOffscreen(graphics::FrameComposer& composer, std::size_t entry) override;
+    void composite(graphics::FrameComposer& composer, std::size_t entry, const graphics::FramePass& pass) override;
+    void endFrame() noexcept override;
+
+  private:
+    struct State;
+
+    std::unique_ptr<State> state;
+};
+
+} // namespace haylen::graphics3d

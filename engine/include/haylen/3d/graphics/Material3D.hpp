@@ -1,0 +1,90 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
+
+namespace haylen::graphics3d {
+
+// Shared handle to how a surface of a mesh draws: its base color, multiplied by its base color texture and the colors of the vertices, and how its alpha draws, which also picks the queue it draws in. Every handle sees the changes of the others from the next frame.
+class Material3D final {
+  public:
+    // An opaque surface ignores its alpha, a masked one draws only where its alpha reaches the cutoff, as leaves and fences do, and a blended one draws over what lies behind it, sorted from back to front.
+    enum class AlphaMode : std::uint8_t {
+        Opaque,
+        Mask,
+        Blend,
+    };
+
+    struct Options {
+        math::Color baseColor = math::Color::white();
+        graphics::Texture baseColorTexture{};
+        AlphaMode alphaMode = AlphaMode::Opaque;
+        float alphaCutoff = 0.5F;
+
+        // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs.
+        bool doubleSided = false;
+    };
+
+    // Makes a material of the options. Throws `std::invalid_argument` for a cutoff outside 0 to 1, a color that is not finite or a texture that is not flat.
+    [[nodiscard]] static Material3D create(const Options& options);
+    [[nodiscard]] static Material3D create();
+
+    Material3D() = default;
+
+    [[nodiscard]] bool isValid() const noexcept {
+        return state != nullptr;
+    }
+
+    [[nodiscard]] const Options& getOptions() const noexcept;
+
+    // Changes the options, checked as `create` checks them.
+    void setOptions(const Options& value);
+
+    // A number that no other material of the process takes, which sorts the draws of one material together.
+    [[nodiscard]] std::uint32_t getId() const noexcept;
+
+    // Grows with every change of the options.
+    [[nodiscard]] std::uint32_t getVersion() const noexcept;
+
+    [[nodiscard]] bool operator==(const Material3D& other) const noexcept {
+        return state == other.state;
+    }
+
+  private:
+    struct State;
+
+    explicit Material3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
+
+    static void check(const Options& options);
+
+    std::shared_ptr<State> state;
+};
+
+} // namespace haylen::graphics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::AlphaMode> {
+    using Value = haylen::graphics3d::Material3D::AlphaMode;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"opaque", Value::Opaque}, {"mask", Value::Mask}, {"blend", Value::Blend}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+} // namespace haylen::core
