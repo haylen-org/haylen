@@ -26,11 +26,6 @@ EM_JS(void, haylen_js_add_test_canvas, (const char* name, int width, int height)
 EM_JS(void, haylen_js_remove_test_canvas, (const char* name), {
     document.getElementById(UTF8ToString(name)).remove();
 });
-
-EM_JS(int, haylen_js_is_headless_chrome_on_linux, (), {
-    const agent = navigator.userAgent;
-    return agent.includes("HeadlessChrome/") && agent.includes("Linux") && !agent.includes("Android") ? 1 : 0;
-});
 // clang-format on
 #endif
 
@@ -99,11 +94,7 @@ class SecondSurface::Native final {
     Window window = 0;
 #elif defined(__EMSCRIPTEN__)
     // A canvas of the page that the tests add for the surface and take away after it, which WebGPU configures with the device of the window.
-    Native(int width, int height, const gpu::Device& device) : name("haylen-second-surface-" + std::to_string(nextCanvas++)), selector("#" + name) {
-        if (haylen_js_is_headless_chrome_on_linux() == 1 && device.getAdapterName().find("swiftshader") != std::string::npos) {
-            throw std::runtime_error("Headless Chrome on Linux draws WebGPU through SwiftShader, which cannot share the swapchain of a canvas with the compositor of the browser, so the browser takes the device away from a page that presents a canvas and the page has no surface beyond the window.");
-        }
-
+    Native(int width, int height, const gpu::Device&) : name("haylen-second-surface-" + std::to_string(nextCanvas++)), selector("#" + name) {
         haylen_js_add_test_canvas(name.c_str(), width, height);
     }
 

@@ -244,12 +244,12 @@ class WebChecks:
                 for mode, steps in WebChecks.ERROR_SCREEN_STEPS.items():
                     browser = WebChecks.ERROR_SCREEN_BROWSERS[mode]
                     self.context.terminal.step(f'Running the error screen check of the web on "{each}" in a headless browser that {browser}')
-                    report = self.drive("error-screen-check.mjs", HeadlessBrowser.SOFTWARE_GPU, purpose, served.page(WebChecks.query(each)), mode)
+                    report = self.drive("error-screen-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query(each)), mode)
                     WebChecks.check_steps(report, steps, f'The page of the error screen check on "{each}" in a browser that {browser}')
             # A page that names an unknown graphics API draws its error screen through the first API that starts, so it opens with the checks of that API.
             if api in (None, WebChecks.GRAPHICS_APIS[0]):
                 self.context.terminal.step('Running the error screen check of the web with the unknown graphics API "bogus" in a headless browser')
-                report = self.drive("error-screen-check.mjs", HeadlessBrowser.SOFTWARE_GPU, purpose, served.page(WebChecks.query("bogus")), "unknownApi")
+                report = self.drive("error-screen-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query("bogus")), "unknownApi")
                 WebChecks.check_steps(report, WebChecks.UNKNOWN_API_STEPS, 'The page of the error screen check with the unknown graphics API "bogus"')
         unknown = "" if api == WebChecks.GRAPHICS_APIS[1] else " A page that named an unknown graphics API showed the reason."
         self.context.terminal.success(
@@ -277,7 +277,7 @@ class WebChecks:
             page = f'The page of the loading check {splash} on "{each}"'
             with ServedSite(site) as served:
                 self.context.terminal.step(f'Running the loading check of the web {splash} on "{each}" in a headless browser')
-                report = self.drive(WebStartReport.DRIVER, HeadlessBrowser.SOFTWARE_GPU, "the loading check of the web", served.page(WebChecks.query(each)), str(WebStartReport.START_SECONDS))
+                report = self.drive(WebStartReport.DRIVER, HeadlessBrowser.software_gpu(), "the loading check of the web", served.page(WebChecks.query(each)), str(WebStartReport.START_SECONDS))
             WebStartReport.check(report, each, page)
             WebStartReport.check_loading(report, config, page)
             WebStartReport.check_splash(report, page)
@@ -296,7 +296,7 @@ class WebChecks:
             with ServedSite(site) as served:
                 self.context.terminal.step(f'Running the loading check of the web with the default shell of the web player on "{api}" in a headless browser')
                 address = served.page(f"{WebChecks.query(api)}&package={WebProject.ARCHIVE}", WebChecks.SHELL_PAGE)
-                report = self.drive(WebStartReport.DRIVER, HeadlessBrowser.SOFTWARE_GPU, "the loading check of the web", address, str(WebStartReport.START_SECONDS))
+                report = self.drive(WebStartReport.DRIVER, HeadlessBrowser.software_gpu(), "the loading check of the web", address, str(WebStartReport.START_SECONDS))
         WebStartReport.check(report, api, page)
         WebStartReport.check_loading(report, None, page)
         WebStartReport.check_splash(report, page)
@@ -321,7 +321,7 @@ class WebChecks:
                 browser = WebChecks.CANVAS_BROWSERS[mode]
                 query = WebChecks.query(None) if mode in ("fallback", "noGraphics") else WebChecks.query(api, *([WebChecks.WORKER_HOSTING] if mode == "worker" else []))
                 self.context.terminal.step(f"Running the canvas check of the web in a headless browser that {browser}")
-                report = self.drive("canvas-check.mjs", HeadlessBrowser.SOFTWARE_GPU, "the canvas check of the web", served.page(query), mode)
+                report = self.drive("canvas-check.mjs", HeadlessBrowser.software_gpu(), "the canvas check of the web", served.page(query), mode)
                 WebChecks.check_steps(report, steps, f"The page of the canvas check in a browser that {browser}")
         self.context.terminal.success(
             "The canvas filled a page of density 2 and followed a resize and a move to a screen of density 1, also after the browser offered no WebGPU adapter and the page fell back to WebGL2, and in the Worker mode, and the splash showed the failure of a browser that offered no graphics API to the canvas of the app."
@@ -389,11 +389,11 @@ class WebChecks:
             shutil.copyfile(WebChecks.DRIVERS / WebChecks.EDITOR_PAGE, site / "index.html")
             with ServedSite(site) as served:
                 self.context.terminal.step("Running the editor check of the web in a headless browser")
-                report = self.drive("editor-check.mjs", HeadlessBrowser.SOFTWARE_GPU, purpose, served.page(WebChecks.query(api)))
+                report = self.drive("editor-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query(api)))
                 WebChecks.check_steps(report, WebChecks.EDITOR_STEPS, "The page of the editor check")
 
                 self.context.terminal.step("Running the editor check of the web in the Worker mode in a headless browser")
-                report = self.drive("editor-check.mjs", HeadlessBrowser.SOFTWARE_GPU, purpose, served.page(WebChecks.query(api, WebChecks.WORKER_HOSTING)), "worker")
+                report = self.drive("editor-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query(api, WebChecks.WORKER_HOSTING)), "worker")
                 WebChecks.check_steps(report, WebChecks.WORKER_STEPS, "The page of the editor check in the Worker mode")
         self.context.terminal.success(
             "The editor of the page built, ran, reloaded, rejected, restored, stopped, inspected and disposed of a project through the editor contract of the web player, and the execution budget stopped code that never ends while the page answered, both with the runtime on the page and in the Worker mode, where the app also played without a refused audio output, took input, read a gamepad, mirrored its interface, answered through a plugin and played a video, and the editor terminated a worker that stopped answering."

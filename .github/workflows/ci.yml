@@ -101,7 +101,7 @@ jobs:
         if: always()
       - uses: ./.github/actions/caches
 
-  # The web SDK, which the page checks and the Apple job take, and the GPU tests in the headless Chrome of the runner, where WebGPU draws through SwiftShader and WebGL2 through ANGLE on SwiftShader.
+  # The web SDK, which the page checks and the Apple job take, and the GPU tests in the headless Chrome of the runner, where WebGPU and WebGL2 draw through the Vulkan of SwiftShader.
   web-sdk:
     if: github.event_name == 'workflow_dispatch'
     name: Web SDK
@@ -533,7 +533,7 @@ jobs:
         if: always()
       - uses: ./.github/actions/caches
 
-  # The checks of the pages in two shards, and the start of the protected web release of the test project in the first, in the headless Chrome of the runner, on WebGL2, since headless Chrome on Linux cannot present a WebGPU canvas. The Apple job checks the start on WebGPU.
+  # The checks of the pages in two shards, and the start of the protected web release of the test project in the first, in the headless Chrome of the runner, on WebGPU and WebGL2.
   web:
     if: github.event_name == 'workflow_dispatch'
     name: Web
@@ -557,10 +557,10 @@ jobs:
           name: web-sdk
       - uses: ./.github/actions/browser
       - name: Check the pages
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target web --graphics-api webGl2 --shard ${{ matrix.shard }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target web --shard ${{ matrix.shard }}
       - name: Start the protected release of the test project
         if: matrix.shard == '1/2'
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target web --app samples/tests --config Release --graphics-api webGl2
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target web --app samples/tests --config Release
       - name: Keep the logs of the failed pages
         if: failure()
         uses: actions/upload-artifact@v7

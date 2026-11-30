@@ -28,6 +28,13 @@ class HeadlessBrowser:
     OUTPUT_LINES = 20
     # The flags that make WebGPU and WebGL2 draw through SwiftShader, so the pages start on a machine without a GPU for them.
     SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=swiftshader")
+    # Chrome on Linux presents a WebGPU canvas only while it composites through Vulkan, so ANGLE and the compositor run on the Vulkan of SwiftShader there. The flag "--disable-vulkan-surface" stays out, since headless Chrome then leaves a WebGPU canvas out of every frame of the page after the first.
+    LINUX_SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan")
+
+    @staticmethod
+    def software_gpu() -> tuple[str, ...]:
+        """The flags that make WebGPU and WebGL2 draw through SwiftShader on this machine."""
+        return HeadlessBrowser.LINUX_SOFTWARE_GPU if Host.system() == "linux" else HeadlessBrowser.SOFTWARE_GPU
 
     def __init__(self, context: ToolingContext, arguments: Sequence[str], purpose: str) -> None:
         self.context = context

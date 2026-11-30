@@ -1,4 +1,4 @@
-// Opens the page of the error screen check in a headless browser over its debugging protocol, stops the app with an error, copies the report of the error screen and restarts the app from it, then prints what happened as JSON. The page address names the graphics API with `?graphicsApi=`, which the app must draw through, since a restart makes a new GPU device. With "granted" the browser lets the page write the clipboard, and the check expects the app drawn on after the page draws into a canvas of its own, the report on the clipboard, and the app drawn again after the key R and after a click on the restart button. With "refused" the browser refuses every write and with "missing" it has no clipboard API, and the check expects a warning in the log of the page, an untouched clipboard and the app drawn again after the key R. With "unknownApi" the address names a graphics API that the engine does not know, and the check expects its reason in the log of the page and in the failure that the page shows, and no exception.
+// Opens the page of the error screen check in a headless browser over its debugging protocol, stops the app with an error, copies the report of the error screen and restarts the app from it, then prints what happened as JSON. The page address names the graphics API with `?graphicsApi=`, which the app must draw through, since a restart makes a new GPU device. With "granted" the browser lets the page write the clipboard, and the check expects the app drawn on, without a loss of its device, after the page draws into a canvas of its own, the report on the clipboard, and the app drawn again after the key R and after a click on the restart button. With "refused" the browser refuses every write and with "missing" it has no clipboard API, and the check expects a warning in the log of the page, an untouched clipboard and the app drawn again after the key R. With "unknownApi" the address names a graphics API that the engine does not know, and the check expects its reason in the log of the page and in the failure that the page shows, and no exception.
 // Run it with Node: `node error-screen-check.mjs <debugging port> <page address> <granted|refused|missing|unknownApi>`.
 import { inflateSync } from "node:zlib";
 import { DevtoolsSession } from "./support/devtools-session.mjs";
@@ -127,10 +127,9 @@ class ErrorScreenCheck {
         return button ? { x: (button.start + button.end) / 2, y: (top + bottom) / 2 } : null;
     }
 
-    // A page that draws into a canvas of its own, as this one that decodes a screenshot of itself does, may make the browser take the GPU away from the app, as headless Chrome on Linux with SwiftShader does. The app then starts again on the one replacement of its device and draws on.
+    // A page that draws into a canvas of its own, as this one that decodes a screenshot of itself does, shares the GPU of the browser with the app, which draws on with the device it has.
     async drawsOn(name) {
         const session = this.session;
-        const since = session.log.length;
         const { data } = await session.send("Page.captureScreenshot", { format: "png" });
         await session.evaluate(`(async () => {
             const image = await createImageBitmap(await (await fetch("data:image/png;base64,${data}")).blob());
@@ -139,10 +138,9 @@ class ErrorScreenCheck {
             context.drawImage(image, 0, 0);
             return context.getImageData(0, 0, 1, 1).data.length;
         })()`, { awaitPromise: true });
-        const lost = await session.waitForLine("stopped working", { seconds: 3, since });
-        const started = !lost || (await session.waitForLine(ErrorScreenCheck.kReady, { since }));
-        const failed = session.log.slice(since).some((line) => line.includes("cannot draw"));
-        return session.step(name, started && (await this.shows(ErrorScreenCheck.kMagenta)) && !failed);
+        // The device of the app is never lost, neither while the page starts nor once it drew into its canvas.
+        const lost = await session.waitForLine("stopped working", { seconds: 3, since: 0 });
+        return session.step(name, !lost && (await this.shows(ErrorScreenCheck.kMagenta)));
     }
 
     clipboard() {

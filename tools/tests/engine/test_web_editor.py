@@ -46,8 +46,8 @@ class WebEditorTest:
         alone = f"?{query}" if query else ""
         worker = f"?{query}&hosting=worker" if query else "?hosting=worker"
         assert opened == [
-            ("editor-check.mjs", HeadlessBrowser.SOFTWARE_GPU, f"http://127.0.0.1:8000/{alone}", ()),
-            ("editor-check.mjs", HeadlessBrowser.SOFTWARE_GPU, f"http://127.0.0.1:8000/{worker}", ("worker",)),
+            ("editor-check.mjs", HeadlessBrowser.software_gpu(), f"http://127.0.0.1:8000/{alone}", ()),
+            ("editor-check.mjs", HeadlessBrowser.software_gpu(), f"http://127.0.0.1:8000/{worker}", ("worker",)),
         ]
         assert checked == [(WebChecks.EDITOR_STEPS, "The page of the editor check"), (WebChecks.WORKER_STEPS, "The page of the editor check in the Worker mode")]
         assert "both with the runtime on the page and in the Worker mode" in recorded.output.getvalue()

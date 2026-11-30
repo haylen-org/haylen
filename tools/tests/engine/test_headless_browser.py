@@ -85,3 +85,16 @@ class HeadlessBrowserTest:
         assert time.monotonic() - started < HeadlessBrowser.START_SECONDS / 2
         assert failure.value.message == "The headless browser of the test ended with the code 1 before it listened for its driver. The last lines of its output follow."
         assert failure.value.details == "Missing X server or $DISPLAY"
+
+    def test_composites_through_the_vulkan_of_swiftshader_only_on_linux(self, monkeypatch):
+        # Chrome on Linux has no shared image for the swapchain of a WebGPU canvas while ANGLE runs on SwiftShader, so it takes the device of a page that presents WebGPU away.
+        monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
+        linux = HeadlessBrowser.software_gpu()
+        assert {"--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan"} <= set(linux)
+        # Without a Vulkan surface, headless Chrome shows a WebGPU canvas only in the first frame of the page.
+        assert "--use-angle=swiftshader" not in linux
+        assert "--disable-vulkan-surface" not in linux
+
+        for system in ("macos", "windows"):
+            monkeypatch.setattr(Host, "system", staticmethod(lambda system=system: system))
+            assert HeadlessBrowser.software_gpu() == ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=swiftshader")

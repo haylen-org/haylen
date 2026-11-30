@@ -31,7 +31,7 @@ class WebErrorScreenTest:
         opened = WebErrorScreenTest.pages(tmp_path, monkeypatch, None)
         # Every mode opens once per graphics API, and the page with an unknown graphics API opens once more.
         screens = opened[: 2 * len(WebChecks.ERROR_SCREEN_STEPS) + 1]
-        assert all(browser == HeadlessBrowser.SOFTWARE_GPU for browser, _ in screens)
+        assert all(browser == HeadlessBrowser.software_gpu() for browser, _ in screens)
         assert len(opened) == len(screens) + len(WebChecks.WAKE_LOCK_STEPS)
 
     def test_a_named_graphics_api_draws_every_page_of_the_checks_through_it(self, tmp_path, monkeypatch):

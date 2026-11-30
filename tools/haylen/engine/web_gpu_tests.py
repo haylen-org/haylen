@@ -32,7 +32,7 @@ class WebGpuTests:
         output = tree.folder / "gpu-test-output"
         report = tree.folder / "gpu-test-report.json"
         report.unlink(missing_ok=True)
-        with ServedSite(tree.folder / "bin") as site, HeadlessBrowser(self.context, HeadlessBrowser.SOFTWARE_GPU, "the GPU tests of the web") as debugging:
+        with ServedSite(tree.folder / "bin") as site, HeadlessBrowser(self.context, HeadlessBrowser.software_gpu(), "the GPU tests of the web") as debugging:
             self.context.terminal.step(f'Running the GPU tests of the web on "{api}"' if api else "Running the GPU tests of the web on every device of the build")
             page = site.page("?" + urlencode({"api": api or "", "output": WebGpuTests.PAGE_OUTPUT}), "gpu-tests.html")
             self.context.process.run([Emscripten.node(), WebGpuTests.DRIVER, str(debugging), page, str(WebGpuTests.SECONDS), output, report], stream=True)

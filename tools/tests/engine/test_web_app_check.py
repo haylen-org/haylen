@@ -78,4 +78,4 @@ class WebAppCheckTest:
 
         pages = [command[3] for command in recorded.commands]
         assert pages == ["http://127.0.0.1:8000/?graphicsApi=webGpu", "http://127.0.0.1:8000/?graphicsApi=webGl2"]
-        assert ended == [("browser", HeadlessBrowser.SOFTWARE_GPU), ("browser", HeadlessBrowser.SOFTWARE_GPU), "server"]
+        assert ended == [("browser", HeadlessBrowser.software_gpu()), ("browser", HeadlessBrowser.software_gpu()), "server"]
