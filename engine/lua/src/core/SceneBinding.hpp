@@ -19,6 +19,8 @@ class SceneBinding final {
     static void pushLoad(lua_State* L, haylen::core::SceneLoad& load);
 
   private:
+    // The effect of a transition that names none.
+    static constexpr std::string_view kDefaultEffect = "fade";
     static constexpr std::array<std::string_view, 8> kTransitionFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "onComplete"};
     static constexpr std::array<std::string_view, 15> kChangeFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "onComplete", "onError", "params", "loading", "loadingDelay", "minimumLoadingTime", "loadingFadeOut", "unloadBeforeLoad"};
 

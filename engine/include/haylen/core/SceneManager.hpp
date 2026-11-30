@@ -5,14 +5,18 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LoadingView.hpp"
 #include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/ProcessMode.hpp"
@@ -280,10 +284,38 @@ class SceneManager final {
     void render(const SceneView& view);
     void renderUi(const SceneView& view);
 
+    using EffectFactory = std::function<std::shared_ptr<TransitionEffect>(const TransitionEffect::Options& options)>;
+
+    // Names an effect that a renderer offers, such as `fade` of the 2D renderer, so a change asks for it by its name, as the transitions of Lua do. The name is taken until the connection or its owner ends. Throws `std::invalid_argument` for an empty name, a factory that is empty or a name that another effect holds.
+    Connection addEffect(std::string name, EffectFactory factory, Lifetime owner = {});
+
+    // Makes the effect of the name with the options, or returns nothing for a name that no effect holds or whose effect is blocked.
+    [[nodiscard]] std::shared_ptr<TransitionEffect> makeEffect(std::string_view name, const TransitionEffect::Options& options) const;
+
     // Draws the effect of the transition for a view that has one. While the loading view fades out, the current view renders the view over the covered frame into an image of its own, and the effect blends that image over the covered frame of the screen.
     void renderTransition(const SceneView& view);
 
   private:
+    // An effect that a renderer named and the link of its connection, which ends once the effect leaves.
+    struct EffectEntry final : Connection::Link {
+        SceneManager* manager = nullptr;
+        std::string name;
+        EffectFactory factory;
+        Lifetime owner;
+        bool blocked = false;
+
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return manager != nullptr && !owner.isEnded();
+        }
+        void setBlocked(bool value) override {
+            blocked = value;
+        }
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+    };
+
     // A transition that shortens under reduced motion plays this many times faster.
     static constexpr float kShortenedSpeed = 4.0F;
 
@@ -400,6 +432,7 @@ class SceneManager final {
     std::vector<SceneView> views;
     std::shared_ptr<Change> pending;
     std::deque<std::shared_ptr<Change>> queue;
+    std::map<std::string, std::shared_ptr<EffectEntry>, std::less<>> effects;
 };
 
 } // namespace haylen::core

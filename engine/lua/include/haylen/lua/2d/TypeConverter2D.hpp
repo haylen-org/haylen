@@ -19,7 +19,6 @@
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/2d/graphics/SpriteEffect.hpp"
@@ -44,8 +43,6 @@ class TypeConverter2D final {
 
     static const TypeConverter::NameTable<haylen::graphics2d::Renderer2D::SortMode, 3> kSortModes;
     static const TypeConverter::NameTable<haylen::graphics2d::ImageBlend::Pattern, 6> kBlendPatterns;
-    static const TypeConverter::NameTable<haylen::graphics2d::SceneTransition::Kind, 24> kTransitions;
-    static const TypeConverter::NameTable<haylen::graphics2d::SceneTransition::Direction, 8> kDirections;
 
     // Option readers accept `nil` for the defaults and reject keys outside their own fields and the extra fields the caller reads from the same table.
     [[nodiscard]] static haylen::graphics2d::DrawOrder readDrawOrder(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields = {});
@@ -153,24 +150,6 @@ template <> struct EnumNames<haylen::graphics2d::ImageBlend::Pattern> {
     }
     static std::string_view name(haylen::graphics2d::ImageBlend::Pattern value) {
         return lua::TypeConverter::toName(lua::TypeConverter2D::kBlendPatterns, value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics2d::SceneTransition::Kind> {
-    static std::optional<haylen::graphics2d::SceneTransition::Kind> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(lua::TypeConverter2D::kTransitions, name);
-    }
-    static std::string_view name(haylen::graphics2d::SceneTransition::Kind value) {
-        return lua::TypeConverter::toName(lua::TypeConverter2D::kTransitions, value);
-    }
-};
-
-template <> struct EnumNames<haylen::graphics2d::SceneTransition::Direction> {
-    static std::optional<haylen::graphics2d::SceneTransition::Direction> fromName(std::string_view name) {
-        return lua::TypeConverter::fromTable(lua::TypeConverter2D::kDirections, name);
-    }
-    static std::string_view name(haylen::graphics2d::SceneTransition::Direction value) {
-        return lua::TypeConverter::toName(lua::TypeConverter2D::kDirections, value);
     }
 };
 

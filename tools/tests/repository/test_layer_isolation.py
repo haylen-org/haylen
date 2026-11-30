@@ -4,7 +4,7 @@ from tests.support.engine_sources import EngineSources
 
 
 class LayerIsolationTest:
-    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, so each dimension builds on the GPU layers alone and never on the other."""
+    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics."""
 
     BACKEND = re.compile(r"engine/(src|tests)/3d/physics/jolt/")
     JOLT = re.compile(r"#\s*include\s*<Jolt/")
@@ -27,16 +27,44 @@ class LayerIsolationTest:
         assert knowing == []
 
     def test_2d_and_3d_never_depend_on_each_other(self):
-        folder = re.compile(r"engine/(?:include/haylen|src|tests|lua/src|lua/tests)/([23]d)/")
+        folder = re.compile(r"engine/(?:include/haylen|src|tests|lua/include/haylen/lua|lua/src|lua/tests)/([23]d)/")
         crossing = []
         for name, text in EngineSources.read().items():
             found = folder.match(name)
             if not found:
                 continue
             other = "3d" if found.group(1) == "2d" else "2d"
-            if re.search(rf'#\s*include\s*"(?:haylen/)?{other}/', text):
+            if re.search(rf'#\s*include\s*"(?:haylen/)?(?:lua/)?{other}/', text):
                 crossing.append(name)
         assert crossing == [], f"These files of one dimension include a header of the other: {sorted(crossing)}."
+
+    # The plugins and the Lua modules wire each dimension into the engine, so they are the folders without a dimension that reach one.
+    WIRING = re.compile(r"engine/(?:include/haylen|src|lua/include/haylen/lua|lua/src)/(?:[23]d|plugins|modules)/")
+    WITHOUT_DIMENSION = re.compile(r"engine/(?:include/haylen|src|lua/include/haylen/lua|lua/src)/")
+    DIMENSION_HEADER = re.compile(r'#\s*include\s*"((?:haylen/)?(?:lua/)?[23]d/[^"]+)"')
+    # The UI lays out and draws its components through the 2D renderer, which is the one dimension that a folder without one reaches, with the 2D converter of the Lua toolkit for its bindings.
+    UI = re.compile(r"engine/(?:include/haylen|src|lua/src)/ui/")
+    UI_HEADER = re.compile(r"(?:haylen/)?(?:2d/graphics/|lua/2d/TypeConverter2D\.hpp)")
+
+    @staticmethod
+    def reaches_a_dimension(name: str, text: str) -> list[str]:
+        """The headers of 2D or 3D that a file of a folder without a dimension includes, besides the 2D graphics that the UI draws through."""
+        if not LayerIsolationTest.WITHOUT_DIMENSION.match(name) or LayerIsolationTest.WIRING.match(name):
+            return []
+        ui = LayerIsolationTest.UI.match(name) is not None
+        return [header for header in LayerIsolationTest.DIMENSION_HEADER.findall(text) if not (ui and LayerIsolationTest.UI_HEADER.match(header))]
+
+    def test_the_folders_without_a_dimension_include_no_header_of_2d_or_3d(self):
+        reaching = sorted(f"{name} includes {header}" for name, text in EngineSources.read().items() for header in LayerIsolationTest.reaches_a_dimension(name, text))
+        assert reaching == [], f"These files of folders without a dimension include a header of 2D or 3D: {reaching}."
+
+    def test_the_scan_finds_a_folder_without_a_dimension_that_reaches_one(self):
+        assert LayerIsolationTest.reaches_a_dimension("engine/lua/src/core/SceneBinding.cpp", '#include "haylen/2d/graphics/SceneTransition.hpp"') == ["haylen/2d/graphics/SceneTransition.hpp"]
+        assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/Stats.cpp", '#include "haylen/lua/2d/TypeConverter2D.hpp"') == ["haylen/lua/2d/TypeConverter2D.hpp"]
+        assert LayerIsolationTest.reaches_a_dimension("engine/src/ui/Widgets.cpp", '#include "haylen/2d/graphics/Shape.hpp"') == []
+        assert LayerIsolationTest.reaches_a_dimension("engine/src/ui/Widgets.cpp", '#include "haylen/2d/physics/World.hpp"') == ["haylen/2d/physics/World.hpp"]
+        assert LayerIsolationTest.reaches_a_dimension("engine/src/plugins/Physics3DPlugin.cpp", '#include "haylen/3d/physics/World.hpp"') == []
+        assert LayerIsolationTest.reaches_a_dimension("engine/lua/src/2d/graphics/SpriteBinding.cpp", '#include "haylen/2d/graphics/Sprite.hpp"') == []
 
     def test_gpu_and_graphics_depend_on_no_dimension(self):
         folder = re.compile(r"engine/(?:include/haylen|src)/(?:gpu|graphics)/")

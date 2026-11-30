@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/2d/graphics/DrawOrder.hpp"
@@ -72,26 +74,13 @@ class SceneTransition final : public core::TransitionEffect {
         Pixelate,
     };
 
-    enum class Direction : std::uint8_t {
-        Left,
-        Right,
-        Up,
-        Down,
-        UpLeft,
-        UpRight,
-        DownLeft,
-        DownRight,
-    };
+    // The name of every kind, under which the 2D graphics plugin offers it to the scene manager.
+    static constexpr std::array<std::pair<std::string_view, Kind>, 24> kKindNames{{
+        {"fade", Kind::Fade}, {"crossFade", Kind::CrossFade}, {"moveIn", Kind::MoveIn}, {"slideIn", Kind::SlideIn}, {"push", Kind::Push}, {"shrinkGrow", Kind::ShrinkGrow}, {"flipX", Kind::FlipX}, {"flipY", Kind::FlipY}, {"zoomFlip", Kind::ZoomFlip}, {"rotoZoom", Kind::RotoZoom}, {"jumpZoom", Kind::JumpZoom}, {"splitColumns", Kind::SplitColumns}, {"splitRows", Kind::SplitRows}, {"turnOffTiles", Kind::TurnOffTiles}, {"fadeTiles", Kind::FadeTiles}, {"pageTurn", Kind::PageTurn}, {"radialClockwise", Kind::RadialClockwise}, {"radialCounterclockwise", Kind::RadialCounterclockwise}, {"wipe", Kind::Wipe}, {"inOut", Kind::InOut}, {"outIn", Kind::OutIn}, {"iris", Kind::Iris}, {"dissolve", Kind::Dissolve}, {"pixelate", Kind::Pixelate},
+    }};
 
-    struct Options {
-        Kind kind = Kind::Fade;
-        Direction direction = Direction::Left;
-
-        // The color fades and irises pass through, which also shows behind effects that uncover the screen.
-        math::Color color = math::Color::black();
-    };
-
-    explicit SceneTransition(Options value) noexcept : options(value) {}
+    // An effect of the kind that moves toward the direction of the options and passes through their color.
+    SceneTransition(Kind value, const Options& look) noexcept : kind(value), options(look) {}
 
     [[nodiscard]] float getSwitchProgress() const noexcept override;
     [[nodiscard]] float getExitProgress() const noexcept override;
@@ -143,6 +132,7 @@ class SceneTransition final : public core::TransitionEffect {
     void drawMotion(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress) const;
     void drawBlend(Renderer2D& renderer, const math::Rect& area, const Frames& frames, float progress, ImageBlend::Pattern pattern) const;
 
+    Kind kind;
     Options options;
 };
 

@@ -5,7 +5,6 @@
 #include "haylen/2d/graphics/ImageBlend.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "support/EnumNamesCheck.hpp"
 
@@ -15,8 +14,6 @@ namespace haylen::lua {
 TEST(TypeConverter2DTest, NamesEveryValueOfTheEnumsOf2D) {
     EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::graphics2d::Renderer2D::SortMode::Y));
     EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::graphics2d::ImageBlend::Pattern::Mask));
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::graphics2d::SceneTransition::Kind::Pixelate));
-    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::graphics2d::SceneTransition::Direction::DownRight));
     EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::graphics2d::Camera::Anchor::TopLeft));
     EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::graphics2d::NineSlice::Fill::Tile));
     EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::animation2d::Animation::Loop::PingPong));

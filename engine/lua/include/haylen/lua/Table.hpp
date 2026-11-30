@@ -78,6 +78,9 @@ class Table final {
         }
     }
 
+    // Raises the error at the top of the stack again as a problem with the option named `field` of the running function, such as a value that a binding checks itself.
+    static int raiseFieldError(lua_State* L, std::string_view field);
+
   private:
     template <typename T> static int readProtected(lua_State* L) {
         std::string message;
@@ -99,9 +102,6 @@ class Table final {
 
     // Returns the key under the value on top of the stack when `own` names it, nothing when `extras` names it, and raises an error for any other key.
     static std::optional<std::string_view> findKey(lua_State* L, FieldNames own, std::initializer_list<FieldNames> extras);
-
-    // Raises the error at the top of the stack again as a problem with the option named `field` of the running function.
-    static int raiseFieldError(lua_State* L, std::string_view field);
 
     // Raises the error at the top of the stack again as a problem with what `subject` names, such as `The option "size"`, in the running function.
     static int raiseError(lua_State* L, const std::string& subject);

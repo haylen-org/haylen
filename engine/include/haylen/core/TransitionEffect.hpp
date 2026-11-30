@@ -1,6 +1,12 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
+#include <string_view>
+#include <utility>
+
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/math/Color.hpp"
 
 namespace haylen::core {
 
@@ -9,6 +15,35 @@ class Engine;
 // The look of a scene transition. The scene manager eases the progress, renders the scenes before and after the change into the outgoing and incoming images and asks the effect to draw them over the frame. An effect that covers the screen at its switch progress holds there while the next scene loads, and an effect with a switch progress of 0 shows both scenes throughout and starts once the next scene loaded.
 class TransitionEffect {
   public:
+    // Where the motion of an effect goes on the screen, such as the slide of a scene, the edge of a wipe or a page that turns.
+    enum class Direction : std::uint8_t {
+        Left,
+        Right,
+        Up,
+        Down,
+        UpLeft,
+        UpRight,
+        DownLeft,
+        DownRight,
+    };
+
+    static constexpr std::array<std::pair<std::string_view, Direction>, 8> kDirectionNames{{
+        {"left", Direction::Left},
+        {"right", Direction::Right},
+        {"up", Direction::Up},
+        {"down", Direction::Down},
+        {"upLeft", Direction::UpLeft},
+        {"upRight", Direction::UpRight},
+        {"downLeft", Direction::DownLeft},
+        {"downRight", Direction::DownRight},
+    }};
+
+    // What an effect that a renderer offers by name takes from a change: where it moves and the color it passes through, which also shows behind the effects that uncover the screen.
+    struct Options {
+        Direction direction = Direction::Left;
+        math::Color color = math::Color::black();
+    };
+
     // The two images of a transition, each with the pixel size of the viewport. The incoming image is empty until the next scene enters, and the outgoing image keeps the last frame of the scenes before the change once they stop rendering into it.
     struct Frames {
         graphics::RenderTarget outgoing;

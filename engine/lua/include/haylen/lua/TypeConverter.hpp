@@ -18,6 +18,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/TransitionEffect.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Buffer.hpp"
@@ -588,6 +589,15 @@ template <> struct EnumNames<haylen::math::Easing::StepPosition> {
     }
     static std::string_view name(haylen::math::Easing::StepPosition value) {
         return haylen::math::Easing::stepPositionName(value);
+    }
+};
+
+template <> struct EnumNames<haylen::core::TransitionEffect::Direction> {
+    static std::optional<haylen::core::TransitionEffect::Direction> fromName(std::string_view name) {
+        return lua::TypeConverter::fromTable(haylen::core::TransitionEffect::kDirectionNames, name);
+    }
+    static std::string_view name(haylen::core::TransitionEffect::Direction value) {
+        return lua::TypeConverter::toName(haylen::core::TransitionEffect::kDirectionNames, value);
     }
 };
 

@@ -6,6 +6,7 @@
 #include <exception>
 #include <iterator>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
@@ -1243,6 +1244,57 @@ void SceneManager::renderUi(const SceneView& view) {
 }
 
 // The covered screen draws the effect at its switch progress, where it covers the screen, and the in phase of an effect that covers the screen never goes back below it.
+// An effect whose owner ended leaves first, so its name is free again.
+Connection SceneManager::addEffect(std::string name, EffectFactory factory, Lifetime owner) {
+    if (name.empty()) {
+        throw std::invalid_argument("A transition effect needs a name.");
+    }
+
+    if (!factory) {
+        throw std::invalid_argument("The transition effect \"" + name + "\" needs a function that makes it.");
+    }
+
+    if (const auto found = effects.find(name); found != effects.end()) {
+        if (!found->second->owner.isEnded()) {
+            throw std::invalid_argument("Another transition effect already has the name \"" + name + "\". Give the effect another name.");
+        }
+
+        // The entry stays alive while it leaves the map.
+        const std::shared_ptr<EffectEntry> ended = found->second;
+        ended->disconnect();
+    }
+
+    auto entry = std::make_shared<EffectEntry>();
+    entry->manager = this;
+    entry->name = name;
+    entry->factory = std::move(factory);
+    entry->owner = std::move(owner);
+    effects.emplace(std::move(name), entry);
+    return Connection(std::weak_ptr<Connection::Link>(entry));
+}
+
+std::shared_ptr<TransitionEffect> SceneManager::makeEffect(std::string_view name, const TransitionEffect::Options& options) const {
+    const auto found = effects.find(name);
+    if (found == effects.end() || !found->second->isConnected() || found->second->blocked) {
+        return nullptr;
+    }
+
+    return found->second->factory(options);
+}
+
+void SceneManager::EffectEntry::disconnect() {
+    if (manager == nullptr) {
+        return;
+    }
+
+    const auto found = manager->effects.find(name);
+    if (found != manager->effects.end() && found->second.get() == this) {
+        manager->effects.erase(found);
+    }
+
+    manager = nullptr;
+}
+
 void SceneManager::renderTransition(const SceneView& view) {
     if (!isEffectShown()) {
         return;

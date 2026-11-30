@@ -83,7 +83,7 @@ std::vector<math::Vec2> SceneTransition::clip(std::span<const math::Vec2> polygo
 }
 
 float SceneTransition::getSwitchProgress() const noexcept {
-    switch (options.kind) {
+    switch (kind) {
     case Kind::Fade:
     case Kind::FlipX:
     case Kind::FlipY:
@@ -121,7 +121,7 @@ float SceneTransition::getExitProgress() const noexcept {
 }
 
 core::SceneManager::Transition SceneTransition::fade(float seconds, math::Color color) {
-    return {.duration = seconds, .effect = std::make_shared<SceneTransition>(Options{.kind = Kind::Fade, .color = color})};
+    return {.duration = seconds, .effect = std::make_shared<SceneTransition>(Kind::Fade, Options{.color = color})};
 }
 
 void SceneTransition::render(core::Engine& engine, const Frames& frames, float progress) {
@@ -133,7 +133,7 @@ void SceneTransition::render(core::Engine& engine, const Frames& frames, float p
     const bool before = progress < 0.5F;
     const graphics::Texture& shown = before ? frames.outgoing.getTexture() : frames.incoming.getTexture();
 
-    switch (options.kind) {
+    switch (kind) {
     case Kind::Fade:
         drawImage(renderer, shown, area);
         renderer.drawRect(area, options.color.withAlpha(options.color.a * (before ? first : 1.0F - second)));
@@ -156,11 +156,11 @@ void SceneTransition::render(core::Engine& engine, const Frames& frames, float p
     case Kind::FlipY:
     case Kind::ZoomFlip: {
         // The outgoing scene turns until it is edge on, and the incoming one turns the rest of the way from edge on.
-        const bool vertical = options.kind == Kind::FlipY || (options.kind == Kind::ZoomFlip && isVertical(options.direction));
+        const bool vertical = kind == Kind::FlipY || (kind == Kind::ZoomFlip && isVertical(options.direction));
         const math::Vec2 steps = getSteps(options.direction);
         const float sign = (vertical ? steps.y : steps.x) < 0.0F ? -1.0F : 1.0F;
         const float angle = sign * math::Math::kHalfPi * (before ? first : second - 1.0F);
-        const float scale = options.kind == Kind::ZoomFlip ? 1.0F - 0.5F * std::sin(math::Math::kPi * progress) : 1.0F;
+        const float scale = kind == Kind::ZoomFlip ? 1.0F - 0.5F * std::sin(math::Math::kPi * progress) : 1.0F;
         renderer.drawRect(area, options.color);
         drawTurn(renderer, area, shown, angle, vertical, scale);
         return;
@@ -177,12 +177,12 @@ void SceneTransition::render(core::Engine& engine, const Frames& frames, float p
         return;
     case Kind::SplitColumns:
     case Kind::SplitRows:
-        drawSplit(renderer, area, frames, progress, options.kind == Kind::SplitColumns);
+        drawSplit(renderer, area, frames, progress, kind == Kind::SplitColumns);
         return;
     case Kind::TurnOffTiles:
     case Kind::FadeTiles:
         drawImage(renderer, frames.incoming.getTexture(), area);
-        drawGrid(renderer, area, frames.outgoing.getTexture(), progress, options.kind == Kind::FadeTiles);
+        drawGrid(renderer, area, frames.outgoing.getTexture(), progress, kind == Kind::FadeTiles);
         return;
     case Kind::Wipe: {
         // The uncovered part is the unit square behind an edge that crosses it toward the direction.
@@ -385,9 +385,9 @@ void SceneTransition::drawMotion(Renderer2D& renderer, const math::Rect& area, c
     const math::Vec2 travel = getSteps(options.direction) * area.getSize();
     const math::Rect incoming = area.translated(-travel * (1.0F - progress));
 
-    if (options.kind == Kind::MoveIn) {
+    if (kind == Kind::MoveIn) {
         drawImage(renderer, frames.outgoing.getTexture(), area);
-    } else if (options.kind == Kind::SlideIn) {
+    } else if (kind == Kind::SlideIn) {
         const float shade = 1.0F - 0.5F * progress;
         drawImage(renderer, frames.outgoing.getTexture(), area.translated(travel * progress / 3.0F), math::Color{shade, shade, shade, 1.0F});
     } else {
@@ -410,7 +410,7 @@ void SceneTransition::drawBlend(Renderer2D& renderer, const math::Rect& area, co
             .cellSize = std::max(1.0F, height / 360.0F),
             .blockSize = std::max(4.0F, height / 12.0F),
             .color = options.color,
-            .reversed = options.kind == Kind::RadialCounterclockwise,
+            .reversed = kind == Kind::RadialCounterclockwise,
             .angle = getSteps(options.direction).getAngle(),
         },
         kCapturedOrder);

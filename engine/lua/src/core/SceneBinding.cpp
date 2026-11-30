@@ -14,10 +14,8 @@
 #include "core/ClassBinding.hpp"
 #include "core/EventsBinding.hpp"
 #include "core/SignalBinding.hpp"
-#include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
-#include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -59,7 +57,7 @@ template <> struct EnumNames<Scene::State> {
 
 namespace haylen::lua::core {
 
-// A transition with a duration draws a built-in effect named by `effect`, with its direction and color, or a custom effect table, and fades through its color, black by default, without one.
+// A transition with a duration draws the effect that `effect` names, with its direction and color, or a custom effect table, and fades through its color, black by default, without one.
 haylen::core::SceneManager::Transition SceneBinding::readTransition(lua_State* L, int index) {
     haylen::core::SceneManager::Transition transition;
     if (index == 0) {
@@ -92,13 +90,21 @@ haylen::core::SceneManager::Transition SceneBinding::readTransition(lua_State* L
 
     lua_pop(L, 1);
 
-    haylen::graphics2d::SceneTransition::Options options;
-    lua::Table::readField(L, index, "effect", options.kind);
+    // The renderers offer the built-in effects to the scene manager by name, such as the effects of the 2D renderer.
+    std::string name(kDefaultEffect);
+    haylen::core::TransitionEffect::Options options;
+    lua::Table::readField(L, index, "effect", name);
     lua::Table::readField(L, index, "direction", options.direction);
     lua::Table::readField(L, index, "color", options.color);
 
+    std::shared_ptr<haylen::core::TransitionEffect> effect = lua::Runtime::getEngine(L).getScenes().makeEffect(name, options);
+    if (!effect) {
+        lua_pushfstring(L, "unknown value '%s'", name.c_str());
+        lua::Table::raiseFieldError(L, "effect");
+    }
+
     if (transition.duration > 0.0F) {
-        transition.effect = std::make_shared<haylen::graphics2d::SceneTransition>(options);
+        transition.effect = std::move(effect);
     }
 
     return transition;

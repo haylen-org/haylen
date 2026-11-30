@@ -1,8 +1,12 @@
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 
+#include <memory>
 #include <stdexcept>
+#include <string>
 
+#include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 
 namespace haylen::plugins {
@@ -13,9 +17,24 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     screenCanvas = std::make_unique<graphics2d::ScreenCanvas2D>(*renderer);
     composer.addSource(*renderer);
     composer.setScreenCanvas(screenCanvas.get());
+
+    core::SceneManager& scenes = engine.getScenes();
+    for (const auto& named : graphics2d::SceneTransition::kKindNames) {
+        // clang-format off
+        effects.push_back(scenes.addEffect(std::string(named.first), [kind = named.second](const core::TransitionEffect::Options& options) {
+            return std::make_shared<graphics2d::SceneTransition>(kind, options);
+        }));
+        // clang-format on
+    }
 }
 
 void Graphics2DPlugin::stop(core::Engine& engine) {
+    for (core::Connection& effect : effects) {
+        effect.disconnect();
+    }
+
+    effects.clear();
+
     graphics::FrameComposer& composer = engine.getFrameComposer();
     composer.setScreenCanvas(nullptr);
     if (renderer) {

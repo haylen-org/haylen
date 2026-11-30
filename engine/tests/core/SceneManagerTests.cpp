@@ -17,13 +17,16 @@
 #include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LoadingView.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/TransitionEffect.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -1520,6 +1523,40 @@ TEST_F(SceneManagerTest, EndsTheConnectionsInTheScopeOfASceneWhenItUnloads) {
     signal.emit();
     EXPECT_EQ(calls, 1);
     EXPECT_TRUE(scene->getConnections().empty());
+}
+
+// A renderer names its effects, and the scene manager makes them by name until their connection or their owner ends, which frees the name for another effect.
+TEST_F(SceneManagerTest, MakesTheEffectsThatRenderersNameUntilTheirConnectionOrOwnerEnds) {
+    test::EngineFixture fixture;
+    SceneManager& scenes = fixture.engine().getScenes();
+    std::vector<TransitionEffect::Direction> directions;
+    // clang-format off
+    const SceneManager::EffectFactory factory = [&directions](const TransitionEffect::Options& options) {
+        directions.push_back(options.direction);
+        return std::make_shared<test::RecordingEffect>(0.5F, 0.5F);
+    };
+    // clang-format on
+    LifetimeSource owner;
+    Connection band = scenes.addEffect("band", factory, owner.getLifetime());
+    EXPECT_NE(scenes.makeEffect("band", {.direction = TransitionEffect::Direction::UpRight}), nullptr);
+    EXPECT_EQ(directions, std::vector{TransitionEffect::Direction::UpRight});
+    EXPECT_THROW(static_cast<void>(scenes.addEffect("band", factory)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(scenes.addEffect("", factory)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(scenes.addEffect("empty", {})), std::invalid_argument);
+
+    band.setBlocked(true);
+    EXPECT_EQ(scenes.makeEffect("band", {}), nullptr);
+    band.setBlocked(false);
+
+    owner.end();
+    EXPECT_FALSE(band.isConnected());
+    EXPECT_EQ(scenes.makeEffect("band", {}), nullptr);
+    Connection again = scenes.addEffect("band", factory);
+    EXPECT_NE(scenes.makeEffect("band", {}), nullptr);
+
+    again.disconnect();
+    EXPECT_EQ(scenes.makeEffect("band", {}), nullptr);
+    EXPECT_EQ(directions.size(), 2U);
 }
 
 } // namespace haylen::core

@@ -270,7 +270,7 @@ An effect of this kind shows both scenes at once, such as `'crossFade'` or `'sli
 
 ### Built-in effects
 
-The option `effect` names one of these effects. The third column tells which values of the option `direction` an effect uses. The effects that cover the screen do it halfway through, at a progress of `0.5`. Every effect follows the eased progress, so `ease` shapes the motion of the effects that move.
+The option `effect` names one of these effects, which the 2D renderer offers to the scene manager by their names. The third column tells which values of the option `direction` an effect uses. The effects that cover the screen do it halfway through, at a progress of `0.5`. Every effect follows the eased progress, so `ease` shapes the motion of the effects that move.
 
 | Effect | What it shows | Direction | Kind |
 | --- | --- | --- | --- |

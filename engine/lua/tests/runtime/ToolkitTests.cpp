@@ -872,6 +872,7 @@ TEST(ConverterTest, TellsWhichValuesEachConverterReads) {
 
 // Every value of the enums that cross the Lua boundary has a name that reads back as the same value.
 TEST(ConverterTest, NamesEveryValueOfTheEnumsOfTheEngine) {
+    EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::core::TransitionEffect::Direction::DownRight));
     EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::platform::Window::Cursor::NotAllowed));
     EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::platform::Window::Passthrough::Regions));
     EXPECT_TRUE(test::EnumNamesCheck::namesEveryValue(haylen::input::InputDevice::Gamepad));

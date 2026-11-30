@@ -1,8 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <memory>
+#include <set>
+#include <string_view>
+
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SceneTransition.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
@@ -17,7 +22,7 @@ class SceneTransitionTest : public ::testing::Test {
     SceneTransitionTest() : outgoing(fixture.engine().getGraphics().createRenderTarget(64, 36)), incoming(fixture.engine().getGraphics().createRenderTarget(64, 36)) {}
 
     [[nodiscard]] std::size_t spritesAt(SceneTransition::Kind kind, float progress) {
-        SceneTransition transition({.kind = kind});
+        SceneTransition transition(kind, {});
         const core::TransitionEffect::Frames frames{.outgoing = outgoing, .incoming = incoming};
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) { transition.render(engine, frames, progress); }).sprites;
     }
@@ -33,6 +38,21 @@ TEST_F(SceneTransitionTest, DrawsNothingOfAnImageWithNoSizeLeft) {
     EXPECT_EQ(spritesAt(SceneTransition::Kind::OutIn, 0.5F), 2U);
     EXPECT_EQ(spritesAt(SceneTransition::Kind::InOut, 0.0F), 1U);
     EXPECT_EQ(spritesAt(SceneTransition::Kind::InOut, 0.5F), 2U);
+}
+
+// The 2D graphics plugin offers every kind to the scene manager under its own name, which the scene manager gives back while the plugin runs.
+TEST_F(SceneTransitionTest, OffersEveryKindToTheSceneManagerByItsName) {
+    std::set<SceneTransition::Kind> kinds;
+    for (const auto& [name, kind] : SceneTransition::kKindNames) {
+        kinds.insert(kind);
+        const std::shared_ptr<core::TransitionEffect> effect = fixture.engine().getScenes().makeEffect(name, {.direction = SceneTransition::Direction::Up});
+        ASSERT_NE(effect, nullptr) << name;
+        EXPECT_NE(dynamic_cast<SceneTransition*>(effect.get()), nullptr) << name;
+    }
+
+    EXPECT_EQ(kinds.size(), SceneTransition::kKindNames.size());
+    EXPECT_EQ(static_cast<int>(*kinds.rbegin()), static_cast<int>(SceneTransition::Kind::Pixelate));
+    EXPECT_EQ(fixture.engine().getScenes().makeEffect("swirl", {}), nullptr);
 }
 
 } // namespace haylen::graphics2d
