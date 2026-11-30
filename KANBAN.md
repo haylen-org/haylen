@@ -9585,7 +9585,7 @@ Achados cobertos: L-001, L-002 e L-006 (pastas), P-019, P-024, F-028 e a parte d
 - **Priority:** high
 - **Complexity:** 8
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
-- **Progress:** C1 a C4 estão prontos localmente, sobre o commit de tweens do [KB-364](#kb-364): o registro de tipos com o `core::Variant`, os eventos tipados num barramento só, plugins e cenas que ouvem só a entrada, o quadro-negro em variantes, e as propriedades registradas que um tween anima pelo nome e que o `debug::TypeInspector` mostra e edita. As falhas do lote 6 têm a causa corrigida no commit que as trouxe, e o lote 8 confere C1 a C3. O C5 espera o B8 do renderizador 3D.
+- **Progress:** No `main` de `c4aa0fefb` a `9ec8882cf`: o registro de tipos com o `core::Variant`, os campos opcionais e aninhados, todo evento da engine como tipo registrado no barramento, plugins e cenas que ouvem só a entrada, os sinais do `Engine` removidos, o quadro-negro em variantes e as propriedades registradas que um tween anima pelo nome e que o `debug::TypeInspector` mostra e edita. Os lotes passaram no clang, no GCC, no TSan e no ASan, e o Mac passou nos 3589 testes depois de achar o `Nil` do Objective-C e a alocação do `std::format` da libc++. Falta o C5, que espera o B8 do renderizador 3D.
 
 #### Description
 
@@ -9607,12 +9607,12 @@ Andamento: o primeiro commit, com o `core::Variant`, o `core::TypeDescriptor`, o
 
 #### Acceptance criteria
 
-- [ ] Um app C++ inspeciona e anima as propriedades dos seus objetos pelo registro, com testes.
-- [ ] Cada fato do ciclo de vida tem um só evento tipado, que o app, os plugins e o armazenamento ouvem na mesma ordem.
-- [ ] Emitir um evento tipado não aloca, conferido pelo `test::AllocationTracker`.
+- [x] Um app C++ inspeciona e anima as propriedades dos seus objetos pelo registro, com testes.
+- [x] Cada fato do ciclo de vida tem um só evento tipado, que o app, os plugins e o armazenamento ouvem na mesma ordem.
+- [x] Emitir um evento tipado não aloca, conferido pelo `test::AllocationTracker`.
 - [ ] O código antigo saiu: os sinais do `Engine`, os eventos do barramento com JSON dentro do C++ e os valores dinâmicos duplicados.
-- [ ] Os docs e o `AGENTS.md` descrevem o estado novo, no presente.
-- [ ] Um teste do repositório falha num evento do barramento emitido com JSON dentro do C++.
+- [x] Os docs e o `AGENTS.md` descrevem o estado novo, no presente.
+- [x] Um teste do repositório falha num evento do barramento emitido com JSON dentro do C++.
 
 #### Attachments
 
