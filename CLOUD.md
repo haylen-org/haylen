@@ -4,13 +4,13 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch13 (on-demand) | US$50.28 (estimate) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch14 (on-demand) | US$55.48 (estimate) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 22:30 UTC
+Last updated: 2026-11-30 22:40 UTC
 
 ## 🏃 Running Now
 
@@ -18,7 +18,7 @@ Last updated: 2026-11-30 22:30 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟡 | batch13 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 19:03 | 2026-12-01 01:03 | The twelve commits of the 3D renderer on main, each with clang and GCC, and the head with both sanitizers, Vulkan, OpenGL and the web, then the rerun of three GCC configures that failed to download the shader compiler | US$1.50 | US$3.50 (estimate) |
+| 🟢 | batch14 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 22:25 | 2026-12-01 06:25, terminated by its timer | The thirteen commits of the 3D renderer line on main, each with clang and GCC, and the head with both sanitizers, Vulkan, OpenGL, WebGPU, WebGL2 and the web checks | US$1.50 | US$0.20 (estimate) |
 
 ### 🔷 Azure
 
@@ -31,7 +31,7 @@ Last updated: 2026-11-30 22:30 UTC
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | The Mac | 🍎 macOS | During the test builds of the job system fix | 2026-11-30 | The root cause of the allocation that the warm job system test sees on loaded machines | 103 GB |
-| 🟢 | Windows laptop | 🪟 Windows | No | 2026-11-30 | The gate of KB-364 with the MSVC fix of the inline functions, after the keep-going build of the 3D renderer found only that warning | 82 GB |
+| 🟢 | Windows laptop | 🪟 Windows | No | 2026-11-30 | The thirteen commits of the 3D renderer line with MSVC, then the tests of the head with Direct3D 11 and 12 on the GPU and on WARP | 80 GB |
 
 ### 📱 AWS Device Farm
 
@@ -57,12 +57,12 @@ Monthly limit: US$220 from 2026-11-30. Month: 2026-11. Days left in the month: 1
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the monthly cloud Mac day US$30, the image US$5) | US$50.28 | Billing data of 2026-11-26 (US$23.85), plus estimates after it | US$159.72 | US$159.72 | US$56.28 |
+| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the monthly cloud Mac day US$30, the image US$5) | US$55.48 | Billing data of 2026-11-26 (US$23.85), plus estimates after it | US$154.52 | US$154.52 | US$56.28 |
 | 🟠 | 🔷 Azure | US$10 | US$9.14 (maximum estimate) | Estimate, since the usage listing of this subscription returns nothing | US$1.93 | US$0.48 | US$8.07 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
-| 🟢 | **Total** | US$220 | US$59.42 | | US$160.58 | US$160.58 | US$65.42 |
+| 🟢 | **Total** | US$220 | US$64.62 | | US$155.38 | US$155.38 | US$66.62 |
 
 ## 🗓️ Planned
 
@@ -94,6 +94,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-11-30 22:38 | batch13 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 208 min | US$5.20 (estimate) | ✅ the twelve commits of the 3D renderer line with clang and GCC after reruns of three downloads, ✅ both sanitizers, Vulkan, OpenGL and WebGPU tests, ❌ the web error screen check on WebGPU, which main fails too (KB-405), ✅ the MSVC fix on main with clang and GCC | Shared server of sccache | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-11-30 21:19 | batch7 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 680 min | US$17.00 (estimate) | ✅ the fixes of main, KB-355, KB-362, KB-359, the test port, the vehicles of KB-174 and the 3D renderer up to B6, whose findings reached their streams | Shared server of sccache | ✅ terminated by its timer and deleted, no volume, group or key left |
 | 🟢 | 2026-11-30 18:48 | batch8 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 516 min | US$12.90 (estimate) | ✅ KB-364 with its race fix, ✅ KB-363 in two bundles, ✅ the animation3d components, ✅ the thread sanitizer runs with GCC of the physics sweep, the renderer and the animation, ✅ the Linux gates of the fixes of the Windows test environment and of the object paths check | 10 % | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-11-30 18:25 | windows-laptop-graphics3d | 🏠 Own Machines | 🪟 Windows, 🎮 GPU | The Windows laptop, NVIDIA MX110 | About 6 h | US$0 | ✅ the six commits of the 3D renderer with MSVC and no failure of their own, ✅ Direct3D 11 and 12 on the GPU and on WARP, ✅ the fix of the Windows environment of the tests, 3510 of 3510, which removed the 11 failures of main | Local cache | not needed |
