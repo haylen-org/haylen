@@ -4,13 +4,13 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch13 (on-demand) | US$50.28 (estimate) | US$110 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch13 (on-demand) | US$50.28 (estimate) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 21:30 UTC
+Last updated: 2026-11-30 22:30 UTC
 
 ## 🏃 Running Now
 
@@ -53,16 +53,16 @@ Last updated: 2026-11-30 21:30 UTC
 
 ## 💰 Budget
 
-Monthly limit: US$120. Month: 2026-11. Days left in the month: 1.
+Monthly limit: US$220 from 2026-11-30. Month: 2026-11. Days left in the month: 1.
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | US$110 (Linux batches US$75, the monthly cloud Mac day US$30, the image US$5) | US$50.28 | Billing data of 2026-11-26 (US$23.85), plus estimates after it | US$59.72 | US$59.72 | US$56.28 |
+| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the monthly cloud Mac day US$30, the image US$5) | US$50.28 | Billing data of 2026-11-26 (US$23.85), plus estimates after it | US$159.72 | US$159.72 | US$56.28 |
 | 🟠 | 🔷 Azure | US$10 | US$9.14 (maximum estimate) | Estimate, since the usage listing of this subscription returns nothing | US$1.93 | US$0.48 | US$8.07 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
-| 🟢 | **Total** | US$120 | US$59.42 | | US$60.58 | US$60.58 | US$65.42 |
+| 🟢 | **Total** | US$220 | US$59.42 | | US$160.58 | US$160.58 | US$65.42 |
 
 ## 🗓️ Planned
 
