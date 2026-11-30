@@ -9,7 +9,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TweenProperty.hpp"
 #include "haylen/core/TweenTrack.hpp"
-#include "haylen/core/TweenValue.hpp"
+#include "haylen/core/Variant.hpp"
 #include "runtime/WeakReference.hpp"
 
 namespace haylen::lua::core {
@@ -26,7 +26,7 @@ class ScriptedTrack final : public haylen::core::TweenTrack {
     void add(const std::vector<std::string>& names, haylen::core::TweenProperty property);
 
     // Reads the current value of the fields from the target at index.
-    [[nodiscard]] static haylen::core::TweenValue read(lua_State* L, int object, const std::vector<Path>& paths);
+    [[nodiscard]] static haylen::core::Variant read(lua_State* L, int object, const std::vector<Path>& paths);
     [[nodiscard]] static std::vector<Path> split(const std::vector<std::string>& names);
 
     void begin() override;
@@ -48,9 +48,8 @@ class ScriptedTrack final : public haylen::core::TweenTrack {
     };
 
     static void pushPath(lua_State* L, int object, const Path& path);
-    [[nodiscard]] static haylen::core::TweenValue toValue(lua_State* L, int index, const Path& path);
-    static void pushValue(lua_State* L, const haylen::core::TweenValue& value);
-    static void write(lua_State* L, int object, const Path& path, const haylen::core::TweenValue& value);
+    [[nodiscard]] static haylen::core::Variant toValue(lua_State* L, int index, const Path& path);
+    static void write(lua_State* L, int object, const Path& path, const haylen::core::Variant& value);
     static void checkIndexable(lua_State* L, int index, const Path& path);
     [[nodiscard]] static std::string join(const Path& path);
 

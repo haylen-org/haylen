@@ -6,6 +6,8 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/TweenRig.hpp"
@@ -19,7 +21,10 @@
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TweenMotion.hpp"
 #include "haylen/core/TweenProperty.hpp"
-#include "haylen/core/TweenValue.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/core/VariantMath.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -28,57 +33,57 @@
 
 namespace haylen::core {
 
-TEST(TweenValueTest, MixesEveryKind) {
-    using Interpolation = TweenValue::Interpolation;
-    EXPECT_DOUBLE_EQ(TweenValue::mix(0.0, 10.0, 0.25F, Interpolation::Linear).getNumber(), 2.5);
-    EXPECT_DOUBLE_EQ(TweenValue::mix(0.0, 10.0, 0.26F, Interpolation::Integer).getNumber(), 3.0);
+TEST(VariantMathTest, MixesEveryKind) {
+    using Interpolation = VariantMath::Interpolation;
+    EXPECT_DOUBLE_EQ(VariantMath::mix(Variant::of(0.0), Variant::of(10.0), 0.25F, Interpolation::Linear).getNumber(), 2.5);
+    EXPECT_DOUBLE_EQ(VariantMath::mix(Variant::of(0.0), Variant::of(10.0), 0.26F, Interpolation::Integer).getNumber(), 3.0);
 
     // Angles take the shorter way, so 350 degrees to 10 degrees passes through 0.
     const double from = math::Math::radians(350.0F);
     const double to = math::Math::radians(10.0F);
-    EXPECT_NEAR(TweenValue::mix(from, to, 0.5F, Interpolation::Angle).getNumber(), math::Math::radians(360.0F), 1e-4);
-    EXPECT_NEAR(TweenValue::distance(from, to, Interpolation::Angle), math::Math::radians(20.0F), 1e-4);
+    EXPECT_NEAR(VariantMath::mix(Variant::of(from), Variant::of(to), 0.5F, Interpolation::Angle).getNumber(), math::Math::radians(360.0F), 1e-4);
+    EXPECT_NEAR(VariantMath::distance(Variant::of(from), Variant::of(to), Interpolation::Angle), math::Math::radians(20.0F), 1e-4);
 
-    const math::Vec2 middle = TweenValue::mix(math::Vec2{0.0F, 0.0F}, math::Vec2{4.0F, 8.0F}, 0.5F, Interpolation::Linear).getVector();
+    const math::Vec2 middle = VariantMath::mix(Variant::of(math::Vec2{0.0F, 0.0F}), Variant::of(math::Vec2{4.0F, 8.0F}), 0.5F, Interpolation::Linear).getVec2();
     EXPECT_FLOAT_EQ(middle.x, 2.0F);
     EXPECT_FLOAT_EQ(middle.y, 4.0F);
 
     const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
     const math::Color blue{0.0F, 0.0F, 1.0F, 1.0F};
-    const math::Color rgb = TweenValue::mix(red, blue, 0.5F, Interpolation::Linear).getColor();
-    const math::Color hsv = TweenValue::mix(red, blue, 0.5F, Interpolation::Hsv).getColor();
+    const math::Color rgb = VariantMath::mix(Variant::of(red), Variant::of(blue), 0.5F, Interpolation::Linear).getColor();
+    const math::Color hsv = VariantMath::mix(Variant::of(red), Variant::of(blue), 0.5F, Interpolation::Hsv).getColor();
     EXPECT_FLOAT_EQ(rgb.r, 0.5F);
     EXPECT_NEAR(hsv.r, 1.0F, 1e-4F);
     EXPECT_NEAR(hsv.b, 1.0F, 1e-4F);
     EXPECT_NEAR(hsv.g, 0.0F, 1e-4F);
 
     // A text types over the start text one character at a time.
-    EXPECT_EQ(TweenValue::mix(std::string(), std::string("héllo"), 0.4F, Interpolation::Linear).getText(), "hé");
-    EXPECT_EQ(TweenValue::mix(std::string("abcd"), std::string("wxyz"), 0.5F, Interpolation::Linear).getText(), "wxcd");
-    EXPECT_FLOAT_EQ(TweenValue::distance(std::string(), std::string("héllo"), Interpolation::Linear), 5.0F);
-    EXPECT_EQ(TweenValue::mix(std::string("abc"), std::string("xyz"), std::numeric_limits<float>::quiet_NaN(), Interpolation::Linear).getText(), "abc");
+    EXPECT_EQ(VariantMath::mix(Variant::of(std::string()), Variant::of(std::string("héllo")), 0.4F, Interpolation::Linear).getString(), "hé");
+    EXPECT_EQ(VariantMath::mix(Variant::of(std::string("abcd")), Variant::of(std::string("wxyz")), 0.5F, Interpolation::Linear).getString(), "wxcd");
+    EXPECT_FLOAT_EQ(VariantMath::distance(Variant::of(std::string()), Variant::of(std::string("héllo")), Interpolation::Linear), 5.0F);
+    EXPECT_EQ(VariantMath::mix(Variant::of(std::string("abc")), Variant::of(std::string("xyz")), std::numeric_limits<float>::quiet_NaN(), Interpolation::Linear).getString(), "abc");
 
-    EXPECT_DOUBLE_EQ(TweenValue::add(2.0, 3.0, 2.0F).getNumber(), 8.0);
-    EXPECT_FLOAT_EQ(TweenValue::difference(math::Vec2{5.0F, 1.0F}, math::Vec2{2.0F, 1.0F}).getVector().x, 3.0F);
-    EXPECT_EQ(TweenValue::add(math::Color{0.5F, 0.25F, 0.0F, 1.0F}, math::Color{0.25F, 0.25F, 0.5F, -0.5F}, 2.0F).getColor(), (math::Color{1.0F, 0.75F, 1.0F, 0.0F}));
-    EXPECT_EQ(TweenValue::difference(blue, red).getColor(), (math::Color{-1.0F, 0.0F, 1.0F, 0.0F}));
-    EXPECT_FLOAT_EQ(TweenValue::distance(math::Vec2{0.0F, 0.0F}, math::Vec2{3.0F, 4.0F}, Interpolation::Linear), 5.0F);
-    EXPECT_FLOAT_EQ(TweenValue::distance(red, blue, Interpolation::Linear), 1.0F);
-    EXPECT_THROW((void)TweenValue::mix(1.0, math::Vec2{}, 0.5F, Interpolation::Linear), std::invalid_argument);
-    EXPECT_THROW((void)TweenValue::add(std::string("a"), std::string("b")), std::invalid_argument);
-    EXPECT_THROW((void)TweenValue::difference(std::string("a"), std::string("b")), std::invalid_argument);
+    EXPECT_DOUBLE_EQ(VariantMath::add(Variant::of(2.0), Variant::of(3.0), 2.0F).getNumber(), 8.0);
+    EXPECT_FLOAT_EQ(VariantMath::difference(Variant::of(math::Vec2{5.0F, 1.0F}), Variant::of(math::Vec2{2.0F, 1.0F})).getVec2().x, 3.0F);
+    EXPECT_EQ(VariantMath::add(Variant::of(math::Color{0.5F, 0.25F, 0.0F, 1.0F}), Variant::of(math::Color{0.25F, 0.25F, 0.5F, -0.5F}), 2.0F).getColor(), (math::Color{1.0F, 0.75F, 1.0F, 0.0F}));
+    EXPECT_EQ(VariantMath::difference(Variant::of(blue), Variant::of(red)).getColor(), (math::Color{-1.0F, 0.0F, 1.0F, 0.0F}));
+    EXPECT_FLOAT_EQ(VariantMath::distance(Variant::of(math::Vec2{0.0F, 0.0F}), Variant::of(math::Vec2{3.0F, 4.0F}), Interpolation::Linear), 5.0F);
+    EXPECT_FLOAT_EQ(VariantMath::distance(Variant::of(red), Variant::of(blue), Interpolation::Linear), 1.0F);
+    EXPECT_THROW((void)VariantMath::mix(Variant::of(1.0), Variant::of(math::Vec2{}), 0.5F, Interpolation::Linear), std::invalid_argument);
+    EXPECT_THROW((void)VariantMath::add(Variant::of(std::string("a")), Variant::of(std::string("b"))), std::invalid_argument);
+    EXPECT_THROW((void)VariantMath::difference(Variant::of(std::string("a")), Variant::of(std::string("b"))), std::invalid_argument);
 
     // The end of a tween is its target exactly, even where subtracting and adding back the start rounds.
-    EXPECT_EQ(TweenValue::mix(12.3, -4.56, 1.0F, Interpolation::Linear).getNumber(), -4.56);
-    EXPECT_EQ(TweenValue::mix(math::Vec2{12.3F, 12.3F}, math::Vec2{-4.56F, -4.56F}, 1.0F, Interpolation::Linear).getVector(), (math::Vec2{-4.56F, -4.56F}));
-    EXPECT_EQ(TweenValue::mix(math::Color{12.3F, 0.0F, 0.0F, 1.0F}, math::Color{-4.56F, 0.0F, 0.0F, 1.0F}, 1.0F, Interpolation::Linear).getColor().r, -4.56F);
+    EXPECT_EQ(VariantMath::mix(Variant::of(12.3), Variant::of(-4.56), 1.0F, Interpolation::Linear).getNumber(), -4.56);
+    EXPECT_EQ(VariantMath::mix(Variant::of(math::Vec2{12.3F, 12.3F}), Variant::of(math::Vec2{-4.56F, -4.56F}), 1.0F, Interpolation::Linear).getVec2(), (math::Vec2{-4.56F, -4.56F}));
+    EXPECT_EQ(VariantMath::mix(Variant::of(math::Color{12.3F, 0.0F, 0.0F, 1.0F}), Variant::of(math::Color{-4.56F, 0.0F, 0.0F, 1.0F}), 1.0F, Interpolation::Linear).getColor().r, -4.56F);
 }
 
 TEST(TweenManagerTest, RejectsTimesThatAreNotNumbers) {
     TweenRig rig;
     TweenRig::Box box;
     const float nan = std::numeric_limits<float>::quiet_NaN();
-    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(10.0));
+    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     EXPECT_THROW(tween->setDelay(nan), std::invalid_argument);
     EXPECT_THROW(tween->setRepeatDelay(nan), std::invalid_argument);
     EXPECT_THROW(tween->setTimeScale(nan), std::invalid_argument);
@@ -87,144 +92,144 @@ TEST(TweenManagerTest, RejectsTimesThatAreNotNumbers) {
     EXPECT_THROW(rig.tweens.setTimeScale("world", nan), std::invalid_argument);
 
     auto timeline = std::make_shared<Timeline>();
-    EXPECT_THROW(timeline->insert(nan, rig.tweenX(box, 1.0F, TweenProperty::to(1.0), false)), std::invalid_argument);
+    EXPECT_THROW(timeline->insert(nan, rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false)), std::invalid_argument);
     EXPECT_THROW(timeline->insertCall(nan, [] {}), std::invalid_argument);
     EXPECT_THROW(timeline->addLabel("lost", nan), std::invalid_argument);
-    EXPECT_THROW(timeline->stagger({rig.tweenX(box, 1.0F, TweenProperty::to(1.0), false)}, nan), std::invalid_argument);
-    EXPECT_THROW(timeline->stagger({rig.tweenX(box, 1.0F, TweenProperty::to(1.0), false)}, std::numeric_limits<float>::infinity()), std::invalid_argument);
+    EXPECT_THROW(timeline->stagger({rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false)}, nan), std::invalid_argument);
+    EXPECT_THROW(timeline->stagger({rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false)}, std::numeric_limits<float>::infinity()), std::invalid_argument);
     EXPECT_EQ(timeline->size(), 0U);
 }
 
 TEST(TweenPropertyTest, ResolvesModesWhenItBegins) {
-    TweenProperty to = TweenProperty::to(10.0);
-    to.begin(4.0);
+    TweenProperty to = TweenProperty::to(Variant::fromNumber(10.0));
+    to.begin(Variant::of(4.0));
     EXPECT_DOUBLE_EQ(to.evaluate(0.5F, 0).getNumber(), 7.0);
 
-    TweenProperty from = TweenProperty::from(0.0);
-    from.begin(8.0);
+    TweenProperty from = TweenProperty::from(Variant::fromNumber(0.0));
+    from.begin(Variant::of(8.0));
     EXPECT_DOUBLE_EQ(from.evaluate(0.25F, 0).getNumber(), 2.0);
 
-    TweenProperty by = TweenProperty::by(5.0);
-    by.begin(1.0);
-    by.begin(100.0);
+    TweenProperty by = TweenProperty::by(Variant::fromNumber(5.0));
+    by.begin(Variant::of(1.0));
+    by.begin(Variant::of(100.0));
     EXPECT_DOUBLE_EQ(by.evaluate(1.0F, 0).getNumber(), 6.0);
 
     // Incremental loops move the whole range forward by one span per completed loop.
     EXPECT_DOUBLE_EQ(by.evaluate(0.0F, 2).getNumber(), 11.0);
     EXPECT_FLOAT_EQ(by.getDistance(), 5.0F);
 
-    TweenProperty both = TweenProperty::fromTo(2.0, 4.0);
-    both.begin(100.0);
+    TweenProperty both = TweenProperty::fromTo(Variant::fromNumber(2.0), Variant::fromNumber(4.0));
+    both.begin(Variant::of(100.0));
     EXPECT_DOUBLE_EQ(both.evaluate(0.5F, 0).getNumber(), 3.0);
     EXPECT_EQ(both.getMode(), TweenProperty::Mode::FromTo);
 
-    TweenProperty wrong = TweenProperty::to(math::Vec2{});
-    EXPECT_THROW(wrong.begin(1.0), std::invalid_argument);
+    TweenProperty wrong = TweenProperty::to(Variant::of(math::Vec2{}));
+    EXPECT_THROW(wrong.begin(Variant::of(1.0)), std::invalid_argument);
 }
 
 // A `Vec3` travels in a straight line, a rotation turns by slerp along the shorter way at an even speed, and HDR colors keep their light above 1.
-TEST(TweenValueTest, MixesVectorsRotationsAndHdrColorsOf3D) {
-    using Interpolation = TweenValue::Interpolation;
-    const math::Vec3 middle = TweenValue::mix(math::Vec3{0.0F, 2.0F, -4.0F}, math::Vec3{2.0F, 4.0F, 0.0F}, 0.5F, Interpolation::Linear).getVector3();
+TEST(VariantMathTest, MixesVectorsRotationsAndHdrColorsOf3D) {
+    using Interpolation = VariantMath::Interpolation;
+    const math::Vec3 middle = VariantMath::mix(Variant::of(math::Vec3{0.0F, 2.0F, -4.0F}), Variant::of(math::Vec3{2.0F, 4.0F, 0.0F}), 0.5F, Interpolation::Linear).getVec3();
     EXPECT_EQ(middle, (math::Vec3{1.0F, 3.0F, -2.0F}));
-    EXPECT_FLOAT_EQ(TweenValue::distance(math::Vec3{}, math::Vec3{3.0F, 4.0F, 12.0F}, Interpolation::Linear), 13.0F);
-    EXPECT_EQ(TweenValue::add(math::Vec3{1.0F, 1.0F, 1.0F}, math::Vec3{0.0F, 2.0F, 0.0F}, 2.0F).getVector3(), (math::Vec3{1.0F, 5.0F, 1.0F}));
+    EXPECT_FLOAT_EQ(VariantMath::distance(Variant::of(math::Vec3{}), Variant::of(math::Vec3{3.0F, 4.0F, 12.0F}), Interpolation::Linear), 13.0F);
+    EXPECT_EQ(VariantMath::add(Variant::of(math::Vec3{1.0F, 1.0F, 1.0F}), Variant::of(math::Vec3{0.0F, 2.0F, 0.0F}), 2.0F).getVec3(), (math::Vec3{1.0F, 5.0F, 1.0F}));
 
     const math::Quat start = math::Quat::identity();
     const math::Quat end = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kHalfPi);
-    const math::Quat quarter = TweenValue::mix(start, end, 0.5F, Interpolation::Linear).getRotation();
+    const math::Quat quarter = VariantMath::mix(Variant::of(start), Variant::of(end), 0.5F, Interpolation::Linear).getQuat();
     EXPECT_TRUE(math::Quat::approximately(quarter, math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kHalfPi * 0.5F)));
-    EXPECT_NEAR(TweenValue::distance(start, end, Interpolation::Linear), math::Math::kHalfPi, 1e-5F);
+    EXPECT_NEAR(VariantMath::distance(Variant::of(start), Variant::of(end), Interpolation::Linear), math::Math::kHalfPi, 1e-5F);
 
     // The same rotation written with the opposite sign is the same turn, so the tween takes the shorter way to it.
     const math::Quat flipped{-end.x, -end.y, -end.z, -end.w};
-    EXPECT_NEAR(math::Quat::angleBetween(TweenValue::mix(start, flipped, 0.5F, Interpolation::Linear).getRotation(), quarter), 0.0F, 1e-3F);
+    EXPECT_NEAR(math::Quat::angleBetween(VariantMath::mix(Variant::of(start), Variant::of(flipped), 0.5F, Interpolation::Linear).getQuat(), quarter), 0.0F, 1e-3F);
 
-    const math::Quat offset = TweenValue::difference(end, start).getRotation();
-    EXPECT_TRUE(math::Quat::approximately(TweenValue::add(start, offset, 2.0F).getRotation(), math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi)));
-    EXPECT_EQ(TweenValue::add(end, math::Quat::identity(), 3.0F).getRotation(), end);
+    const math::Quat offset = VariantMath::difference(Variant::of(end), Variant::of(start)).getQuat();
+    EXPECT_TRUE(math::Quat::approximately(VariantMath::add(Variant::of(start), Variant::of(offset), 2.0F).getQuat(), math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi)));
+    EXPECT_EQ(VariantMath::add(Variant::of(end), Variant::of(math::Quat::identity()), 3.0F).getQuat(), end);
 
-    const math::Color glow = TweenValue::mix(math::Color{0.0F, 0.0F, 0.0F, 1.0F}, math::Color{8.0F, 4.0F, 2.0F, 1.0F}, 0.5F, Interpolation::Linear).getColor();
+    const math::Color glow = VariantMath::mix(Variant::of(math::Color{0.0F, 0.0F, 0.0F, 1.0F}), Variant::of(math::Color{8.0F, 4.0F, 2.0F, 1.0F}), 0.5F, Interpolation::Linear).getColor();
     EXPECT_EQ(glow, (math::Color{4.0F, 2.0F, 1.0F, 1.0F}));
-    EXPECT_THROW(static_cast<void>(TweenValue::mix(math::Vec3{}, math::Vec2{}, 0.5F, Interpolation::Linear)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(VariantMath::mix(Variant::of(math::Vec3{}), Variant::of(math::Vec2{}), 0.5F, Interpolation::Linear)), std::invalid_argument);
 }
 
 // Every frame of a tween of a `Vec3` or a rotation evaluates without allocating, and an incremental loop turns once more for every loop.
 TEST(TweenPropertyTest, EvaluatesVectorsAndRotationsOf3DWithoutAllocating) {
-    TweenProperty position = TweenProperty::to(math::Vec3{10.0F, 0.0F, -10.0F});
-    position.begin(math::Vec3{});
-    TweenProperty turn = TweenProperty::by(math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kHalfPi));
-    turn.begin(math::Quat::identity());
+    TweenProperty position = TweenProperty::to(Variant::of(math::Vec3{10.0F, 0.0F, -10.0F}));
+    position.begin(Variant::of(math::Vec3{}));
+    TweenProperty turn = TweenProperty::by(Variant::of(math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kHalfPi)));
+    turn.begin(Variant::of(math::Quat::identity()));
 
     const test::AllocationTracker tracker;
     math::Vec3 last;
     for (int frame = 0; frame <= 600; ++frame) {
         const float progress = static_cast<float>(frame) / 600.0F;
-        last = position.evaluate(progress, 0).getVector3();
+        last = position.evaluate(progress, 0).getVec3();
         static_cast<void>(turn.evaluate(progress, 0));
     }
 
     EXPECT_EQ(tracker.getTotal(), 0U);
     EXPECT_EQ(last, (math::Vec3{10.0F, 0.0F, -10.0F}));
-    EXPECT_TRUE(math::Quat::approximately(turn.evaluate(0.0F, 2).getRotation(), math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi)));
+    EXPECT_TRUE(math::Quat::approximately(turn.evaluate(0.0F, 2).getQuat(), math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi)));
     EXPECT_NEAR(turn.getDistance(), math::Math::kHalfPi, 1e-5F);
 }
 
 TEST(TweenMotionTest, FollowsShapesAndComesBack) {
-    const TweenValue start = math::Vec2{0.0F, 0.0F};
+    const Variant start = Variant::fromVec2({0.0F, 0.0F});
 
     const auto jump = TweenMotion::jump(40.0F, 2);
-    EXPECT_FLOAT_EQ(jump->evaluate(start, math::Vec2{100.0F, 0.0F}, 0.25F).getVector().y, -40.0F);
-    EXPECT_NEAR(jump->evaluate(start, math::Vec2{100.0F, 0.0F}, 0.5F).getVector().y, 0.0F, 1e-4F);
-    EXPECT_FLOAT_EQ(jump->evaluate(start, math::Vec2{100.0F, 0.0F}, 1.0F).getVector().x, 100.0F);
+    EXPECT_FLOAT_EQ(jump->evaluate(start, Variant::of(math::Vec2{100.0F, 0.0F}), 0.25F).getVec2().y, -40.0F);
+    EXPECT_NEAR(jump->evaluate(start, Variant::of(math::Vec2{100.0F, 0.0F}), 0.5F).getVec2().y, 0.0F, 1e-4F);
+    EXPECT_FLOAT_EQ(jump->evaluate(start, Variant::of(math::Vec2{100.0F, 0.0F}), 1.0F).getVec2().x, 100.0F);
 
     // A straight path moves at constant speed through its corners.
     const auto path = TweenMotion::path({{10.0F, 0.0F}, {10.0F, 30.0F}}, false, false);
-    path->prepare(start, math::Vec2{10.0F, 30.0F});
-    EXPECT_FLOAT_EQ(path->getDistance(start, math::Vec2{}), 40.0F);
-    EXPECT_EQ(path->evaluate(start, math::Vec2{}, 0.0F).getVector(), (math::Vec2{0.0F, 0.0F}));
-    const math::Vec2 quarter = path->evaluate(start, math::Vec2{}, 0.25F).getVector();
+    path->prepare(start, Variant::of(math::Vec2{10.0F, 30.0F}));
+    EXPECT_FLOAT_EQ(path->getDistance(start, Variant::of(math::Vec2{})), 40.0F);
+    EXPECT_EQ(path->evaluate(start, Variant::of(math::Vec2{}), 0.0F).getVec2(), (math::Vec2{0.0F, 0.0F}));
+    const math::Vec2 quarter = path->evaluate(start, Variant::of(math::Vec2{}), 0.25F).getVec2();
     EXPECT_NEAR(quarter.x, 10.0F, 1e-3F);
     EXPECT_NEAR(quarter.y, 0.0F, 1e-3F);
     const auto heading = TweenMotion::orientation(path);
-    EXPECT_NEAR(heading->evaluate(0.0, 0.0, 0.1F).getNumber(), 0.0, 1e-3);
-    EXPECT_NEAR(heading->evaluate(0.0, 0.0, 0.8F).getNumber(), math::Math::kHalfPi, 1e-3);
+    EXPECT_NEAR(heading->evaluate(Variant::of(0.0), Variant::of(0.0), 0.1F).getNumber(), 0.0, 1e-3);
+    EXPECT_NEAR(heading->evaluate(Variant::of(0.0), Variant::of(0.0), 0.8F).getNumber(), math::Math::kHalfPi, 1e-3);
 
     const auto curve = TweenMotion::path({{10.0F, 10.0F}, {20.0F, 0.0F}}, true, true);
-    curve->prepare(start, math::Vec2{});
-    EXPECT_NEAR(curve->evaluate(start, math::Vec2{}, 1.0F).getVector().x, 0.0F, 1e-3F);
-    EXPECT_GT(curve->getDistance(start, math::Vec2{}), 40.0F);
+    curve->prepare(start, Variant::of(math::Vec2{}));
+    EXPECT_NEAR(curve->evaluate(start, Variant::of(math::Vec2{}), 1.0F).getVec2().x, 0.0F, 1e-3F);
+    EXPECT_GT(curve->getDistance(start, Variant::of(math::Vec2{})), 40.0F);
 
     const auto bezier = TweenMotion::bezier({{0.0F, 100.0F}});
-    EXPECT_FLOAT_EQ(bezier->evaluate(start, math::Vec2{100.0F, 0.0F}, 0.5F).getVector().y, 50.0F);
+    EXPECT_FLOAT_EQ(bezier->evaluate(start, Variant::of(math::Vec2{100.0F, 0.0F}), 0.5F).getVec2().y, 50.0F);
     const auto cubic = TweenMotion::bezier({{0.0F, 100.0F}, {100.0F, 100.0F}});
-    EXPECT_FLOAT_EQ(cubic->evaluate(start, math::Vec2{100.0F, 0.0F}, 0.5F).getVector().y, 75.0F);
-    EXPECT_GT(cubic->getDistance(start, math::Vec2{100.0F, 0.0F}), 100.0F);
+    EXPECT_FLOAT_EQ(cubic->evaluate(start, Variant::of(math::Vec2{100.0F, 0.0F}), 0.5F).getVec2().y, 75.0F);
+    EXPECT_GT(cubic->getDistance(start, Variant::of(math::Vec2{100.0F, 0.0F})), 100.0F);
 
     // Shakes and punches return to the start, and a seed makes a shake repeatable.
     const auto shake = TweenMotion::shake(10, 90.0F, 7U);
     const auto sameShake = TweenMotion::shake(10, 90.0F, 7U);
-    const TweenValue strength = math::Vec2{5.0F, 5.0F};
-    EXPECT_FLOAT_EQ(shake->evaluate(start, strength, 0.33F).getVector().x, sameShake->evaluate(start, strength, 0.33F).getVector().x);
-    EXPECT_GT(shake->evaluate(start, strength, 0.1F).getVector().getLength(), 0.1F);
-    EXPECT_NEAR(shake->evaluate(start, strength, 1.0F).getVector().getLength(), 0.0F, 1e-4F);
-    EXPECT_NEAR(TweenMotion::shake(4, 0.0F, 1U)->evaluate(10.0, 2.0, 1.0F).getNumber(), 10.0, 1e-4);
+    const Variant strength = Variant::fromVec2({5.0F, 5.0F});
+    EXPECT_FLOAT_EQ(shake->evaluate(start, strength, 0.33F).getVec2().x, sameShake->evaluate(start, strength, 0.33F).getVec2().x);
+    EXPECT_GT(shake->evaluate(start, strength, 0.1F).getVec2().getLength(), 0.1F);
+    EXPECT_NEAR(shake->evaluate(start, strength, 1.0F).getVec2().getLength(), 0.0F, 1e-4F);
+    EXPECT_NEAR(TweenMotion::shake(4, 0.0F, 1U)->evaluate(Variant::of(10.0), Variant::of(2.0), 1.0F).getNumber(), 10.0, 1e-4);
 
     const auto punch = TweenMotion::punch(4, 0.5F);
-    EXPECT_GT(punch->evaluate(0.0, 10.0, 0.1F).getNumber(), 0.0);
-    EXPECT_NEAR(punch->evaluate(0.0, 10.0, 1.0F).getNumber(), 0.0, 1e-4);
-    EXPECT_FLOAT_EQ(punch->getDistance(0.0, -10.0), 10.0F);
+    EXPECT_GT(punch->evaluate(Variant::of(0.0), Variant::of(10.0), 0.1F).getNumber(), 0.0);
+    EXPECT_NEAR(punch->evaluate(Variant::of(0.0), Variant::of(10.0), 1.0F).getNumber(), 0.0, 1e-4);
+    EXPECT_FLOAT_EQ(punch->getDistance(Variant::of(0.0), Variant::of(-10.0)), 10.0F);
 
     const auto blink = TweenMotion::blink(2);
-    EXPECT_DOUBLE_EQ(blink->evaluate(1.0, 0.0, 0.3F).getNumber(), 0.0);
-    EXPECT_DOUBLE_EQ(blink->evaluate(1.0, 0.0, 0.6F).getNumber(), 1.0);
-    EXPECT_DOUBLE_EQ(blink->evaluate(1.0, 0.0, 1.0F).getNumber(), 1.0);
+    EXPECT_DOUBLE_EQ(blink->evaluate(Variant::of(1.0), Variant::of(0.0), 0.3F).getNumber(), 0.0);
+    EXPECT_DOUBLE_EQ(blink->evaluate(Variant::of(1.0), Variant::of(0.0), 0.6F).getNumber(), 1.0);
+    EXPECT_DOUBLE_EQ(blink->evaluate(Variant::of(1.0), Variant::of(0.0), 1.0F).getNumber(), 1.0);
 
     // The distance a speed-based tween travels is the strength of a shake, one unit per blink, nothing for a heading and the straight line of a jump.
-    EXPECT_FLOAT_EQ(shake->getDistance(start, strength), strength.getVector().getLength());
-    EXPECT_FLOAT_EQ(blink->getDistance(1.0, 0.0), 2.0F);
-    EXPECT_FLOAT_EQ(heading->getDistance(0.0, 0.0), 0.0F);
-    EXPECT_FLOAT_EQ(jump->getDistance(start, math::Vec2{30.0F, 40.0F}), 50.0F);
+    EXPECT_FLOAT_EQ(shake->getDistance(start, strength), strength.getVec2().getLength());
+    EXPECT_FLOAT_EQ(blink->getDistance(Variant::of(1.0), Variant::of(0.0)), 2.0F);
+    EXPECT_FLOAT_EQ(heading->getDistance(Variant::of(0.0), Variant::of(0.0)), 0.0F);
+    EXPECT_FLOAT_EQ(jump->getDistance(start, Variant::of(math::Vec2{30.0F, 40.0F})), 50.0F);
 
     EXPECT_THROW((void)TweenMotion::jump(1.0F, 0), std::invalid_argument);
     EXPECT_THROW((void)TweenMotion::shake(0, 90.0F, 1U), std::invalid_argument);
@@ -233,14 +238,14 @@ TEST(TweenMotionTest, FollowsShapesAndComesBack) {
     EXPECT_THROW((void)TweenMotion::path({}, false, false), std::invalid_argument);
     EXPECT_THROW((void)TweenMotion::bezier({}), std::invalid_argument);
     EXPECT_THROW((void)TweenMotion::orientation(jump), std::invalid_argument);
-    EXPECT_THROW(jump->prepare(1.0, 2.0), std::invalid_argument);
+    EXPECT_THROW(jump->prepare(Variant::of(1.0), Variant::of(2.0)), std::invalid_argument);
 }
 
 TEST(TweenManagerTest, PlaysEasedProgressWithDelayAndCallbacks) {
     TweenRig rig;
     TweenRig::Box box;
     std::vector<std::string> log;
-    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(10.0));
+    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     tween->setDelay(0.5F);
     tween->setEase(math::EasingCurve(math::Easing::Type::QuadIn));
     tween->setCallbacks({
@@ -267,8 +272,8 @@ TEST(TweenManagerTest, PlaysEasedProgressWithDelayAndCallbacks) {
     EXPECT_THROW(rig.tweens.add(nullptr), std::invalid_argument);
     EXPECT_THROW(PropertyTween(0.0F), std::invalid_argument);
     EXPECT_THROW(tween->addTrack(nullptr), std::invalid_argument);
-    EXPECT_THROW(PropertyTrack(box.lifetime.getLifetime(), {"x"}, {}, [](const TweenValue&) { return true; }, TweenProperty::to(1.0)), std::invalid_argument);
-    EXPECT_THROW(PropertyTrack(Lifetime(), {"x"}, [] { return TweenValue(0.0); }, [](const TweenValue&) { return true; }, TweenProperty::to(1.0)), std::invalid_argument);
+    EXPECT_THROW(PropertyTrack(box.lifetime.getLifetime(), {"x"}, {}, [](const Variant&) { return true; }, TweenProperty::to(Variant::fromNumber(1.0))), std::invalid_argument);
+    EXPECT_THROW(PropertyTrack(Lifetime(), {"x"}, [] { return Variant::fromNumber(0.0); }, [](const Variant&) { return true; }, TweenProperty::to(Variant::fromNumber(1.0))), std::invalid_argument);
     EXPECT_FLOAT_EQ(tween->getEase().apply(0.5F), 0.25F);
 }
 
@@ -278,13 +283,13 @@ TEST(TweenManagerTest, ShortensOrSkipsTweensUnderReducedMotion) {
     TweenRig::Box shortened;
     TweenRig::Box skipped;
     TweenRig::Box forever;
-    rig.tweenX(kept, 1.0F, TweenProperty::to(10.0));
-    rig.tweenX(shortened, 1.0F, TweenProperty::to(10.0))->setMotionReduction(MotionReduction::Shorten);
+    rig.tweenX(kept, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
+    rig.tweenX(shortened, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)))->setMotionReduction(MotionReduction::Shorten);
     bool completed = false;
-    auto skipping = rig.tweenX(skipped, 1.0F, TweenProperty::to(10.0));
+    auto skipping = rig.tweenX(skipped, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     skipping->setMotionReduction(MotionReduction::Skip);
     skipping->setCallbacks({.complete = [&completed] { completed = true; }});
-    auto looping = rig.tweenX(forever, 1.0F, TweenProperty::to(10.0));
+    auto looping = rig.tweenX(forever, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     looping->setRepeatCount(-1);
     looping->setMotionReduction(MotionReduction::Skip);
 
@@ -316,14 +321,14 @@ TEST(TweenManagerTest, RepeatsWithEveryLoopMode) {
     TweenRig::Box yoyo;
     TweenRig::Box incremental;
     std::vector<int> loops;
-    auto first = rig.tweenX(restart, 1.0F, TweenProperty::to(10.0));
+    auto first = rig.tweenX(restart, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     first->setRepeatCount(2);
     first->setRepeatDelay(0.5F);
     first->getCallbacks().loop = [&](int loop) { loops.push_back(loop); };
-    auto second = rig.tweenX(yoyo, 1.0F, TweenProperty::to(10.0));
+    auto second = rig.tweenX(yoyo, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     second->setRepeatCount(1);
     second->setLoopMode(Tween::LoopMode::Yoyo);
-    auto third = rig.tweenX(incremental, 1.0F, TweenProperty::by(10.0));
+    auto third = rig.tweenX(incremental, 1.0F, TweenProperty::by(Variant::fromNumber(10.0)));
     third->setRepeatCount(-1);
     third->setLoopMode(Tween::LoopMode::Incremental);
     EXPECT_TRUE(std::isinf(third->getTotalDuration()));
@@ -360,7 +365,7 @@ TEST(TweenManagerTest, RepeatsWithEveryLoopMode) {
 TEST(TweenManagerTest, RepeatsForeverWithoutLosingSteps) {
     TweenRig rig;
     TweenRig::Box box;
-    auto tween = rig.tweenX(box, 0.1F, TweenProperty::to(1.0));
+    auto tween = rig.tweenX(box, 0.1F, TweenProperty::to(Variant::fromNumber(1.0)));
     tween->setRepeatCount(-1);
     int loops = 0;
     tween->getCallbacks().loop = [&loops](int) { ++loops; };
@@ -380,7 +385,7 @@ TEST(TweenManagerTest, RepeatsForeverWithoutLosingSteps) {
 TEST(TweenManagerTest, RepeatsAsOftenAsAnIntHolds) {
     TweenRig rig;
     TweenRig::Box box;
-    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(10.0));
+    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     tween->setRepeatCount(std::numeric_limits<int>::max());
     tween->setLoopMode(Tween::LoopMode::Yoyo);
     std::vector<int> loops;
@@ -397,7 +402,7 @@ TEST(TweenManagerTest, ControlsPlayback) {
     TweenRig rig;
     TweenRig::Box box;
     int completions = 0;
-    auto tween = rig.tweenX(box, 2.0F, TweenProperty::to(20.0));
+    auto tween = rig.tweenX(box, 2.0F, TweenProperty::to(Variant::fromNumber(20.0)));
     tween->setAutoKill(false);
     tween->getCallbacks().complete = [&] { ++completions; };
     std::vector<bool> finished;
@@ -456,7 +461,7 @@ TEST(TweenManagerTest, CallbacksThatKillTheTweenStopItWhereItIs) {
 
     // A loop callback that kills the tween leaves the target where the loop ended, without rewinding it for the next loop.
     TweenRig::Box looping;
-    auto tween = rig.tweenX(looping, 1.0F, TweenProperty::to(10.0));
+    auto tween = rig.tweenX(looping, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     tween->setRepeatCount(2);
     tween->getCallbacks().loop = [&tween](int) { tween->kill(); };
 
@@ -464,7 +469,7 @@ TEST(TweenManagerTest, CallbacksThatKillTheTweenStopItWhereItIs) {
     TweenRig::Box timed;
     int loops = 0;
     auto timeline = std::make_shared<Timeline>();
-    timeline->append(rig.tweenX(timed, 1.0F, TweenProperty::to(10.0), false));
+    timeline->append(rig.tweenX(timed, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false));
     timeline->appendCall([&timeline] { timeline->kill(); });
     timeline->setRepeatCount(2);
     timeline->getCallbacks().loop = [&loops](int) { ++loops; };
@@ -473,14 +478,14 @@ TEST(TweenManagerTest, CallbacksThatKillTheTweenStopItWhereItIs) {
     // A complete callback that kills the tween ends it once.
     TweenRig::Box finishing;
     int kills = 0;
-    auto completing = rig.tweenX(finishing, 1.0F, TweenProperty::to(10.0));
+    auto completing = rig.tweenX(finishing, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     completing->getCallbacks().complete = [&completing] { completing->kill(); };
     completing->getCallbacks().kill = [&kills] { ++kills; };
 
     // A loop callback that lets the target go stops the tween before it rewinds the target for the next loop.
     TweenRig::Box abandoned;
     auto releasing = std::make_shared<PropertyTween>(1.0F);
-    releasing->addTrack(TweenRig::numberTrack(abandoned, TweenProperty::to(10.0)));
+    releasing->addTrack(TweenRig::numberTrack(abandoned, TweenProperty::to(Variant::fromNumber(10.0))));
     releasing->setRepeatCount(2);
     releasing->getCallbacks().loop = [&abandoned](int) { abandoned.lifetime.end(); };
     rig.tweens.add(releasing);
@@ -503,7 +508,7 @@ TEST(TweenManagerTest, CallbacksThatKillTheTweenStopItWhereItIs) {
 TEST(TweenManagerTest, EndsEvenWhenTheKillCallbackFails) {
     TweenRig rig;
     TweenRig::Box box;
-    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(10.0));
+    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     tween->getCallbacks().kill = [] { throw std::runtime_error("the kill callback failed"); };
     std::vector<bool> finished;
     tween->finished.connect([&finished](bool completed) { finished.push_back(completed); });
@@ -543,7 +548,7 @@ TEST(TweenManagerTest, PlaysTweensThatProjectsDefine) {
     rig.step(0.5);
 
     rig.tweens.killTarget(box.lifetime.getLifetime());
-    rig.tweens.overwrite(*rig.tweenX(box, 1.0F, TweenProperty::to(1.0), false));
+    rig.tweens.overwrite(*rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false));
     rig.step(0.5);
     EXPECT_TRUE(custom->isAlive());
     EXPECT_FLOAT_EQ(custom->playhead, 1.0F);
@@ -553,7 +558,7 @@ TEST(TweenManagerTest, PlaysTweensThatProjectsDefine) {
 TEST(TweenManagerTest, KillingBeforeTheEndReportsNoCompletion) {
     TweenRig rig;
     TweenRig::Box box;
-    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(1.0));
+    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)));
     bool completed = true;
     tween->finished.connect([&](bool value) { completed = value; });
     rig.step(0.5);
@@ -574,16 +579,16 @@ TEST(TweenManagerTest, RunsByProcessModeTimeKindAndGroup) {
     TweenRig::Box unscaled;
     TweenRig::Box fixed;
     TweenRig::Box grouped;
-    rig.tweenX(pausable, 1.0F, TweenProperty::to(1.0));
-    rig.tweenX(menu, 1.0F, TweenProperty::to(1.0))->setProcessMode(ProcessMode::WhenPaused);
-    auto real = rig.tweenX(unscaled, 1.0F, TweenProperty::to(1.0), false);
+    rig.tweenX(pausable, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)));
+    rig.tweenX(menu, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)))->setProcessMode(ProcessMode::WhenPaused);
+    auto real = rig.tweenX(unscaled, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false);
     real->setUnscaled(true);
     real->setProcessMode(ProcessMode::Always);
     rig.tweens.add(real);
-    auto physics = rig.tweenX(fixed, 1.0F, TweenProperty::to(1.0), false);
+    auto physics = rig.tweenX(fixed, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false);
     physics->setFixedStep(true);
     rig.tweens.add(physics);
-    auto tagged = rig.tweenX(grouped, 1.0F, TweenProperty::to(1.0), false);
+    auto tagged = rig.tweenX(grouped, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false);
     tagged->setTag("world");
     rig.tweens.add(tagged);
     EXPECT_THROW(tagged->setTag("other"), std::logic_error);
@@ -617,7 +622,7 @@ TEST(TweenManagerTest, ForgetsTagsThatNoTweenUses) {
     rig.tweens.setTimeScale("slow", 0.5F);
     // clang-format off
     const auto playTagged = [&rig, &box](const std::string& tag) {
-        auto tween = rig.tweenX(box, 0.1F, TweenProperty::to(1.0), false);
+        auto tween = rig.tweenX(box, 0.1F, TweenProperty::to(Variant::fromNumber(1.0)), false);
         tween->setTag(tag);
         rig.tweens.add(tween);
         rig.step(0.2);
@@ -637,7 +642,7 @@ TEST(TweenManagerTest, ForgetsTagsThatNoTweenUses) {
     EXPECT_FLOAT_EQ(rig.tweens.getTimeScale("slow"), 0.5F);
 
     box.x = 0.0;
-    auto slow = rig.tweenX(box, 1.0F, TweenProperty::to(1.0), false);
+    auto slow = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false);
     slow->setTag("slow");
     rig.tweens.add(slow);
     rig.step(0.5);
@@ -648,7 +653,7 @@ TEST(TweenManagerTest, InheritingTweensFollowTheModeOfTheirParent) {
     TweenRig rig;
     TweenRig::Box box;
     ProcessMode parent = ProcessMode::Pausable;
-    const auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(1.0));
+    const auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)));
     tween->setParentMode([&parent] { return parent; });
     EXPECT_EQ(tween->resolveProcessMode(), ProcessMode::Pausable);
 
@@ -670,10 +675,10 @@ TEST(TweenManagerTest, ActsOnTagsTargetsAndOverwrites) {
     TweenRig rig;
     TweenRig::Box first;
     TweenRig::Box second;
-    auto a = rig.tweenX(first, 1.0F, TweenProperty::to(10.0), false);
+    auto a = rig.tweenX(first, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false);
     a->setTag("ui");
     rig.tweens.add(a);
-    auto b = rig.tweenX(second, 1.0F, TweenProperty::to(10.0), false);
+    auto b = rig.tweenX(second, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false);
     b->setTag("ui");
     rig.tweens.add(b);
 
@@ -686,9 +691,9 @@ TEST(TweenManagerTest, ActsOnTagsTargetsAndOverwrites) {
     EXPECT_DOUBLE_EQ(second.x, 10.0);
     EXPECT_EQ(rig.tweens.size(), 0U);
 
-    auto old = rig.tweenX(first, 1.0F, TweenProperty::to(0.0));
-    auto other = rig.tweenX(second, 1.0F, TweenProperty::to(0.0));
-    auto newer = rig.tweenX(first, 1.0F, TweenProperty::to(50.0), false);
+    auto old = rig.tweenX(first, 1.0F, TweenProperty::to(Variant::fromNumber(0.0)));
+    auto other = rig.tweenX(second, 1.0F, TweenProperty::to(Variant::fromNumber(0.0)));
+    auto newer = rig.tweenX(first, 1.0F, TweenProperty::to(Variant::fromNumber(50.0)), false);
     rig.tweens.overwrite(*newer);
     rig.tweens.add(newer);
     EXPECT_FALSE(old->isAlive());
@@ -696,7 +701,7 @@ TEST(TweenManagerTest, ActsOnTagsTargetsAndOverwrites) {
 
     rig.tweens.killTarget(second.lifetime.getLifetime());
     EXPECT_FALSE(other->isAlive());
-    auto hud = rig.tweenX(second, 1.0F, TweenProperty::to(10.0), false);
+    auto hud = rig.tweenX(second, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false);
     hud->setTag("hud");
     rig.tweens.add(hud);
     rig.tweens.killTag("missing");
@@ -712,7 +717,7 @@ TEST(TweenManagerTest, StopsWhenTheTargetDies) {
     TweenRig rig;
     TweenRig::Box box;
     auto tween = std::make_shared<PropertyTween>(1.0F);
-    tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(10.0)));
+    tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(Variant::fromNumber(10.0))));
     rig.tweens.add(tween);
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
@@ -720,7 +725,7 @@ TEST(TweenManagerTest, StopsWhenTheTargetDies) {
     rig.step(0.25);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
     EXPECT_FALSE(tween->isAlive());
-    EXPECT_THROW(tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(1.0))), std::logic_error);
+    EXPECT_THROW(tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(Variant::fromNumber(1.0)))), std::logic_error);
 }
 
 TEST(TweenManagerTest, KillsARootTweenWhoseOwnerEnded) {
@@ -728,7 +733,7 @@ TEST(TweenManagerTest, KillsARootTweenWhoseOwnerEnded) {
     TweenRig::Box box;
     LifetimeSource owner;
     int kills = 0;
-    const std::shared_ptr<PropertyTween> tween = rig.tweenX(box, 1.0F, TweenProperty::to(10.0));
+    const std::shared_ptr<PropertyTween> tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     tween->setOwner(owner.getLifetime());
     tween->getCallbacks().kill = [&kills] { ++kills; };
     rig.step(0.5);
@@ -749,7 +754,7 @@ TEST(TweenManagerTest, SpeedBasedTweensFindTheirDuration) {
     TweenRig::Box box;
     box.x = 10.0;
     auto tween = std::make_shared<PropertyTween>(20.0F, true);
-    tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(50.0)));
+    tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(Variant::fromNumber(50.0))));
     rig.tweens.add(tween);
     rig.step(1.0);
     EXPECT_FLOAT_EQ(tween->getDuration(), 2.0F);
@@ -761,14 +766,14 @@ TEST(TweenManagerTest, CallbacksMayChangeTweensWhileUpdating) {
     TweenRig::Box box;
     TweenRig::Box other;
     std::shared_ptr<PropertyTween> added;
-    auto tween = rig.tweenX(box, 0.5F, TweenProperty::to(1.0));
-    auto victim = rig.tweenX(other, 1.0F, TweenProperty::to(1.0));
+    auto tween = rig.tweenX(box, 0.5F, TweenProperty::to(Variant::fromNumber(1.0)));
+    auto victim = rig.tweenX(other, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)));
     // clang-format off
     tween->getCallbacks().update = [&](float) {
         victim->kill();
 
         if (!added) {
-            added = rig.tweenX(other, 1.0F, TweenProperty::to(-1.0));
+            added = rig.tweenX(other, 1.0F, TweenProperty::to(Variant::fromNumber(-1.0)));
         }
     };
     // clang-format on
@@ -779,7 +784,7 @@ TEST(TweenManagerTest, CallbacksMayChangeTweensWhileUpdating) {
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(other.x, -0.5);
 
-    auto self = rig.tweenX(box, 1.0F, TweenProperty::to(5.0));
+    auto self = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(5.0)));
     self->getCallbacks().start = [&] { self->kill(); };
     rig.step(0.5);
     EXPECT_FALSE(self->isAlive());
@@ -787,8 +792,8 @@ TEST(TweenManagerTest, CallbacksMayChangeTweensWhileUpdating) {
     // A tween that a callback moves into a timeline leaves the manager before the update reaches it.
     TweenRig::Box moved;
     auto taker = std::make_shared<Timeline>();
-    auto trigger = rig.tweenX(box, 1.0F, TweenProperty::to(5.0));
-    auto runner = rig.tweenX(moved, 1.0F, TweenProperty::to(5.0));
+    auto trigger = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(5.0)));
+    auto runner = rig.tweenX(moved, 1.0F, TweenProperty::to(Variant::fromNumber(5.0)));
     trigger->getCallbacks().start = [&] { taker->append(runner); };
     rig.step(0.5);
     EXPECT_EQ(taker->size(), 1U);
@@ -798,7 +803,7 @@ TEST(TweenManagerTest, CallbacksMayChangeTweensWhileUpdating) {
 
     // Clearing drops tweens without running their callbacks.
     int calls = 0;
-    rig.tweenX(box, 1.0F, TweenProperty::to(5.0))->getCallbacks().kill = [&] { ++calls; };
+    rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(5.0)))->getCallbacks().kill = [&] { ++calls; };
     rig.tweens.clear();
     EXPECT_EQ(calls, 0);
     EXPECT_EQ(rig.tweens.size(), 0U);
@@ -810,14 +815,14 @@ TEST(TimelineTest, PlacesStepsJoinsInsertsAndLabels) {
     TweenRig::Box second;
     std::vector<std::string> log;
     auto timeline = std::make_shared<Timeline>();
-    timeline->append(rig.tweenX(first, 1.0F, TweenProperty::to(10.0), false));
-    timeline->join(rig.tweenX(second, 0.5F, TweenProperty::to(5.0), false));
+    timeline->append(rig.tweenX(first, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false));
+    timeline->join(rig.tweenX(second, 0.5F, TweenProperty::to(Variant::fromNumber(5.0)), false));
     timeline->appendCall([&] { log.push_back("call " + std::to_string(static_cast<int>(first.x))); });
     timeline->addLabel("pause");
     timeline->appendInterval(0.5F);
-    timeline->append(rig.tweenX(first, 1.0F, TweenProperty::to(0.0), false));
+    timeline->append(rig.tweenX(first, 1.0F, TweenProperty::to(Variant::fromNumber(0.0)), false));
     timeline->insertCall(0.25F, [&] { log.emplace_back("early"); });
-    timeline->insert("pause", rig.tweenX(second, 0.5F, TweenProperty::to(-5.0), false));
+    timeline->insert("pause", rig.tweenX(second, 0.5F, TweenProperty::to(Variant::fromNumber(-5.0)), false));
     timeline->getCallbacks().step = [&](int step) { log.push_back("step " + std::to_string(step)); };
     EXPECT_FLOAT_EQ(timeline->getDuration(), 2.5F);
     EXPECT_FLOAT_EQ(timeline->getLabelTime("pause"), 1.0F);
@@ -844,9 +849,9 @@ TEST(TimelineTest, SeeksAndReversesEverythingInside) {
     TweenRig::Box box;
     std::vector<std::string> calls;
     auto timeline = std::make_shared<Timeline>();
-    timeline->append(rig.tweenX(box, 1.0F, TweenProperty::to(10.0), false));
+    timeline->append(rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false));
     timeline->appendCall([&] { calls.emplace_back("middle"); });
-    timeline->append(rig.tweenX(box, 1.0F, TweenProperty::to(20.0), false));
+    timeline->append(rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(20.0)), false));
     timeline->addLabel("end");
     timeline->setAutoKill(false);
     rig.tweens.add(timeline);
@@ -876,7 +881,7 @@ TEST(TimelineTest, RepeatsNestsAndStaggers) {
     int calls = 0;
     auto inner = std::make_shared<Timeline>();
     inner->appendCall([&] { ++calls; });
-    inner->append(rig.tweenX(outer, 1.0F, TweenProperty::fromTo(0.0, 10.0), false));
+    inner->append(rig.tweenX(outer, 1.0F, TweenProperty::fromTo(Variant::fromNumber(0.0), Variant::fromNumber(10.0)), false));
     auto timeline = std::make_shared<Timeline>();
     timeline->append(inner);
     timeline->setRepeatCount(2);
@@ -892,7 +897,7 @@ TEST(TimelineTest, RepeatsNestsAndStaggers) {
 
     std::vector<std::shared_ptr<Tween>> tweens;
     for (TweenRig::Box& box : boxes) {
-        tweens.push_back(rig.tweenX(box, 1.0F, TweenProperty::to(1.0), false));
+        tweens.push_back(rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false));
     }
 
     auto staggered = std::make_shared<Timeline>();
@@ -905,7 +910,7 @@ TEST(TimelineTest, RepeatsNestsAndStaggers) {
     EXPECT_FLOAT_EQ(staggered->getDuration(), 1.5F);
 
     auto ends = std::make_shared<Timeline>();
-    ends->stagger({rig.tweenX(boxes[0], 1.0F, TweenProperty::to(2.0), false), rig.tweenX(boxes[1], 1.0F, TweenProperty::to(2.0), false)}, 1.0F, Timeline::StaggerOrigin::End);
+    ends->stagger({rig.tweenX(boxes[0], 1.0F, TweenProperty::to(Variant::fromNumber(2.0)), false), rig.tweenX(boxes[1], 1.0F, TweenProperty::to(Variant::fromNumber(2.0)), false)}, 1.0F, Timeline::StaggerOrigin::End);
     EXPECT_FLOAT_EQ(ends->getDuration(), 2.0F);
     EXPECT_THROW(ends->stagger({}, 1.0F), std::invalid_argument);
 }
@@ -914,7 +919,7 @@ TEST(TimelineTest, RejectsInvalidChildrenAndKillsTheirTweens) {
     TweenRig rig;
     TweenRig::Box box;
     auto timeline = std::make_shared<Timeline>();
-    auto started = rig.tweenX(box, 1.0F, TweenProperty::to(1.0));
+    auto started = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)));
     rig.step(0.1);
     EXPECT_THROW(timeline->append(started), std::logic_error);
     EXPECT_THROW(timeline->append(timeline), std::logic_error);
@@ -925,8 +930,8 @@ TEST(TimelineTest, RejectsInvalidChildrenAndKillsTheirTweens) {
     EXPECT_THROW(timeline->append(speed), std::logic_error);
 
     // A tween playing in the manager moves into the timeline that takes it.
-    auto moved = rig.tweenX(box, 1.0F, TweenProperty::to(2.0));
-    auto killed = rig.tweenX(box, 1.0F, TweenProperty::to(3.0), false);
+    auto moved = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(2.0)));
+    auto killed = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(3.0)), false);
     timeline->append(moved).append(killed);
     EXPECT_EQ(rig.tweens.size(), 1U);
     int kills = 0;
@@ -947,7 +952,7 @@ TEST(TimelineTest, RejectsInvalidChildrenAndKillsTheirTweens) {
 TEST(TimelineTest, AStaggerThatFailsLeavesItsTweensWhereTheyWere) {
     TweenRig rig;
     TweenRig::Box box;
-    auto playing = rig.tweenX(box, 1.0F, TweenProperty::to(10.0));
+    auto playing = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
     auto staggered = std::make_shared<Timeline>();
     EXPECT_THROW(staggered->stagger({playing, playing}, 0.1F), std::logic_error);
     EXPECT_EQ(staggered->size(), 0U);
@@ -963,7 +968,7 @@ TEST(TimelineTest, AStaggerThatFailsLeavesItsTweensWhereTheyWere) {
 TEST(TimelineTest, TweensOutliveTheirTimeline) {
     TweenRig rig;
     TweenRig::Box box;
-    auto orphan = rig.tweenX(box, 1.0F, TweenProperty::to(1.0), false);
+    auto orphan = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false);
     auto first = std::make_shared<Timeline>();
     first->append(orphan);
     first.reset();
@@ -976,7 +981,7 @@ TEST(TimelineTest, TweensOutliveTheirTimeline) {
     outer->append(inner);
     outer->kill();
     outer.reset();
-    inner->append(rig.tweenX(box, 1.0F, TweenProperty::to(2.0), false));
+    inner->append(rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(2.0)), false));
     EXPECT_EQ(inner->size(), 1U);
 }
 
@@ -987,8 +992,8 @@ TEST(TimelineTest, JoinsIntoTheFirstStepAndPlaysCallsAtOnce) {
 
     // Joining into an empty timeline starts its first step, and the update callback receives the progress through the loop.
     auto parallel = std::make_shared<Timeline>();
-    parallel->join(rig.tweenX(first, 1.0F, TweenProperty::to(10.0), false));
-    parallel->join(rig.tweenX(second, 0.5F, TweenProperty::to(10.0), false));
+    parallel->join(rig.tweenX(first, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false));
+    parallel->join(rig.tweenX(second, 0.5F, TweenProperty::to(Variant::fromNumber(10.0)), false));
     float parallelProgress = 0.0F;
     parallel->getCallbacks().update = [&parallelProgress](float value) { parallelProgress = value; };
     EXPECT_FLOAT_EQ(parallel->getDuration(), 1.0F);
@@ -1023,8 +1028,8 @@ TEST(TimelineTest, CallsMayChangeTheTimelineWhileItPlays) {
     std::vector<std::string> log;
     float duringCall = 0.0F;
     auto timeline = std::make_shared<Timeline>();
-    auto later = rig.tweenX(second, 3.0F, TweenProperty::to(30.0), false);
-    timeline->append(rig.tweenX(first, 1.0F, TweenProperty::to(10.0), false));
+    auto later = rig.tweenX(second, 3.0F, TweenProperty::to(Variant::fromNumber(30.0)), false);
+    timeline->append(rig.tweenX(first, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false));
 
     // A call kills a tween that comes after it in the same render and inserts another call, and the timeline counts only what it still holds.
     // clang-format off
@@ -1056,12 +1061,12 @@ TEST(TimelineTest, TweensInsideGiveUpTheFieldsThatANewerTweenOverwrites) {
     TweenRig::Box box;
     TweenRig::Box other;
     auto timeline = std::make_shared<Timeline>();
-    auto inside = rig.tweenX(box, 1.0F, TweenProperty::to(10.0), false);
-    timeline->append(inside).join(rig.tweenX(other, 1.0F, TweenProperty::to(10.0), false));
+    auto inside = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false);
+    timeline->append(inside).join(rig.tweenX(other, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false));
     rig.tweens.add(timeline);
     rig.step(0.5);
 
-    auto newer = rig.tweenX(box, 1.0F, TweenProperty::to(-10.0), false);
+    auto newer = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(-10.0)), false);
     rig.tweens.overwrite(*newer);
     rig.tweens.add(newer);
     EXPECT_FALSE(inside->isAlive());
@@ -1079,13 +1084,102 @@ TEST(TimelineTest, TweensInsideGiveUpTheFieldsThatANewerTweenOverwrites) {
 TEST(TweenManagerTest, OwnerScopesKillTweens) {
     TweenRig rig;
     TweenRig::Box box;
-    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(1.0));
+    auto tween = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)));
     {
         ConnectionScope scope;
         scope.add(tween->getConnection());
     }
 
     EXPECT_FALSE(tween->isAlive());
+}
+
+// Tweens animate the properties that a registered type marks with `animate`, by their names, as editors and data files name them.
+class PropertyTrackTest : public ::testing::Test {
+  protected:
+    class Lamp final {
+      public:
+        static void describe(TypeBuilder<Lamp>& type) {
+            type.name("TestLamp").validity<&Lamp::isLit>();
+            type.property<&Lamp::getBrightness, &Lamp::setBrightness>("brightness", {.flags = {.animate = true}});
+            type.field<&Lamp::label>("label");
+        }
+
+        [[nodiscard]] double getBrightness() const noexcept {
+            return brightness;
+        }
+        void setBrightness(double value) noexcept {
+            brightness = value;
+        }
+        [[nodiscard]] bool isLit() const noexcept {
+            return lit;
+        }
+
+        std::string label;
+        double brightness = 0.0;
+        bool lit = true;
+        LifetimeSource lifetime;
+    };
+
+    void SetUp() override {
+        types.add<Lamp>();
+    }
+
+    [[nodiscard]] std::unique_ptr<PropertyTrack> track(Lamp& lamp, std::string_view name, TweenProperty property) {
+        return PropertyTrack::forProperty(types.get<Lamp>(), &lamp, name, lamp.lifetime.getLifetime(), std::move(property));
+    }
+
+    TypeRegistry types;
+    TweenRig rig;
+};
+
+TEST_F(PropertyTrackTest, AnimatesARegisteredPropertyByItsName) {
+    Lamp lamp;
+    auto tween = std::make_shared<PropertyTween>(1.0F);
+    tween->addTrack(track(lamp, "brightness", TweenProperty::to(Variant::fromNumber(8.0))));
+    rig.tweens.add(tween);
+
+    rig.step(0.5);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 4.0);
+    rig.step(0.5);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 8.0);
+}
+
+TEST_F(PropertyTrackTest, RefusesPropertiesThatTheTypeDoesNotAnimate) {
+    Lamp lamp;
+    try {
+        (void)track(lamp, "label", TweenProperty::to(Variant::fromString("On")));
+        FAIL() << "A property without the mark \"animate\" was animated.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The type \"TestLamp\" has no property \"label\" that tweens animate. Mark a property with \"animate\" when its type registers.");
+    }
+
+    EXPECT_THROW((void)track(lamp, "missing", TweenProperty::to(Variant::fromNumber(1.0))), std::invalid_argument);
+}
+
+// A tween never writes into an object whose lifetime ended or that its type no longer finds usable.
+TEST_F(PropertyTrackTest, StopsOnceTheObjectIsGone) {
+    Lamp ended;
+    auto first = std::make_shared<PropertyTween>(1.0F);
+    first->addTrack(track(ended, "brightness", TweenProperty::to(Variant::fromNumber(8.0))));
+    rig.tweens.add(first);
+    rig.step(0.25);
+    ended.lifetime.end();
+    rig.step(0.5);
+    EXPECT_DOUBLE_EQ(ended.brightness, 2.0);
+    EXPECT_FALSE(first->isAlive());
+
+    Lamp unlit;
+    auto second = std::make_shared<PropertyTween>(1.0F);
+    second->addTrack(track(unlit, "brightness", TweenProperty::to(Variant::fromNumber(8.0))));
+    rig.tweens.add(second);
+    rig.step(0.25);
+    unlit.lit = false;
+    rig.step(0.5);
+    EXPECT_DOUBLE_EQ(unlit.brightness, 2.0);
+
+    // The write that found the object unusable ends the tween in its next step.
+    rig.step(0.1);
+    EXPECT_FALSE(second->isAlive());
 }
 
 } // namespace haylen::core

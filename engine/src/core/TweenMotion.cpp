@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/VariantMath.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::core {
@@ -95,15 +96,15 @@ float TweenMotion::hash(std::uint32_t key, std::uint32_t index) noexcept {
     return static_cast<float>(value >> 8U) / static_cast<float>(1U << 24U);
 }
 
-math::Vec2 TweenMotion::vector(const TweenValue& value) {
-    if (value.getKind() != TweenValue::Kind::Vector) {
+math::Vec2 TweenMotion::vector(const Variant& value) {
+    if (value.getKind() != Variant::Kind::Vec2) {
         throw std::invalid_argument("This motion only moves \"Vec2\" values.");
     }
 
-    return value.getVector();
+    return value.getVec2();
 }
 
-void TweenMotion::prepare(const TweenValue& from, const TweenValue& to) {
+void TweenMotion::prepare(const Variant& from, const Variant& to) {
     if (kind == Kind::Jump || kind == Kind::Bezier) {
         (void)vector(from);
         (void)vector(to);
@@ -183,70 +184,70 @@ float TweenMotion::pathHeading(float progress) const noexcept {
 }
 
 // Each shake swings roughly opposite to the previous one, bent by the randomness, and the first and last points rest at the start value.
-TweenValue TweenMotion::shakeOffsetAt(const TweenValue& strength, int index) const {
+Variant TweenMotion::shakeOffsetAt(const Variant& strength, int index) const {
     const bool resting = index <= 0 || index >= count;
     const float decay = resting ? 0.0F : 1.0F - static_cast<float>(index) / static_cast<float>(count);
     const float random = hash(seed, static_cast<std::uint32_t>(index));
-    if (strength.getKind() == TweenValue::Kind::Number) {
+    if (strength.getKind() == Variant::Kind::Number) {
         const float sign = index % 2 == 0 ? 1.0F : -1.0F;
-        return static_cast<double>(sign * decay * (1.0F - 0.5F * random * amount / 180.0F)) * strength.getNumber();
+        return Variant::fromNumber(static_cast<double>(sign * decay * (1.0F - 0.5F * random * amount / 180.0F)) * strength.getNumber());
     }
 
-    const math::Vec2 reach = strength.getVector();
+    const math::Vec2 reach = strength.getVec2();
     const float angle = hash(seed, 0U) * math::Math::kTau + static_cast<float>(index) * math::Math::kPi + (random * 2.0F - 1.0F) * math::Math::radians(amount);
-    return math::Vec2{std::cos(angle) * reach.x, std::sin(angle) * reach.y} * decay;
+    return Variant::fromVec2(math::Vec2{std::cos(angle) * reach.x, std::sin(angle) * reach.y} * decay);
 }
 
-TweenValue TweenMotion::shakeOffset(const TweenValue& strength, float progress) const {
+Variant TweenMotion::shakeOffset(const Variant& strength, float progress) const {
     const float position = std::clamp(progress, 0.0F, 1.0F) * static_cast<float>(count);
     const int step = std::min(static_cast<int>(position), count - 1);
     const float fraction = position - static_cast<float>(step);
-    const TweenValue start = shakeOffsetAt(strength, step);
-    const TweenValue end = shakeOffsetAt(strength, step + 1);
-    return TweenValue::mix(start, end, fraction, TweenValue::Interpolation::Linear);
+    const Variant start = shakeOffsetAt(strength, step);
+    const Variant end = shakeOffsetAt(strength, step + 1);
+    return VariantMath::mix(start, end, fraction, VariantMath::Interpolation::Linear);
 }
 
-TweenValue TweenMotion::evaluate(const TweenValue& from, const TweenValue& to, float progress) const {
+Variant TweenMotion::evaluate(const Variant& from, const Variant& to, float progress) const {
     switch (kind) {
     case Kind::Jump: {
         const float hop = progress * static_cast<float>(count) - std::floor(progress * static_cast<float>(count));
         const math::Vec2 base = math::Vec2::lerp(vector(from), vector(to), progress);
-        return math::Vec2{base.x, base.y - amount * 4.0F * hop * (1.0F - hop)};
+        return Variant::fromVec2({base.x, base.y - amount * 4.0F * hop * (1.0F - hop)});
     }
     case Kind::Path:
-        return pathAt(progress);
+        return Variant::fromVec2(pathAt(progress));
     case Kind::Bezier: {
         const math::Vec2 start = vector(from);
         const math::Vec2 end = vector(to);
         const float inverse = 1.0F - progress;
         if (points.size() == 1) {
-            return start * (inverse * inverse) + points[0] * (2.0F * inverse * progress) + end * (progress * progress);
+            return Variant::fromVec2(start * (inverse * inverse) + points[0] * (2.0F * inverse * progress) + end * (progress * progress));
         }
 
-        return start * (inverse * inverse * inverse) + points[0] * (3.0F * inverse * inverse * progress) + points[1] * (3.0F * inverse * progress * progress) + end * (progress * progress * progress);
+        return Variant::fromVec2(start * (inverse * inverse * inverse) + points[0] * (3.0F * inverse * inverse * progress) + points[1] * (3.0F * inverse * progress * progress) + end * (progress * progress * progress));
     }
     case Kind::Shake:
-        return TweenValue::add(from, shakeOffset(to, progress));
+        return VariantMath::add(from, shakeOffset(to, progress));
     case Kind::Punch: {
         float wave = std::sin(progress * static_cast<float>(count) * math::Math::kPi) * (1.0F - progress);
         if (wave < 0.0F) {
             wave *= amount;
         }
 
-        return TweenValue::add(from, to, wave);
+        return VariantMath::add(from, to, wave);
     }
     case Kind::Blink: {
         const double phase = std::floor(static_cast<double>(std::clamp(progress, 0.0F, 1.0F)) * static_cast<double>(count) * 2.0);
         return std::fmod(phase, 2.0) == 0.0 ? from : to;
     }
     case Kind::Orientation:
-        return static_cast<double>(source->pathHeading(progress));
+        return Variant::fromNumber(static_cast<double>(source->pathHeading(progress)));
     }
 
     return from;
 }
 
-float TweenMotion::getDistance(const TweenValue& from, const TweenValue& to) const {
+float TweenMotion::getDistance(const Variant& from, const Variant& to) const {
     switch (kind) {
     case Kind::Path:
         return lengths.empty() ? 0.0F : lengths.back();
@@ -254,7 +255,7 @@ float TweenMotion::getDistance(const TweenValue& from, const TweenValue& to) con
         float length = 0.0F;
         math::Vec2 previous = vector(from);
         for (int sample = 1; sample <= kPathSamples; ++sample) {
-            const math::Vec2 current = evaluate(from, to, static_cast<float>(sample) / static_cast<float>(kPathSamples)).getVector();
+            const math::Vec2 current = evaluate(from, to, static_cast<float>(sample) / static_cast<float>(kPathSamples)).getVec2();
             length += math::Vec2::distance(previous, current);
             previous = current;
         }
@@ -263,7 +264,7 @@ float TweenMotion::getDistance(const TweenValue& from, const TweenValue& to) con
     }
     case Kind::Shake:
     case Kind::Punch:
-        return to.getKind() == TweenValue::Kind::Number ? static_cast<float>(std::fabs(to.getNumber())) : to.getVector().getLength();
+        return to.getKind() == Variant::Kind::Number ? static_cast<float>(std::fabs(to.getNumber())) : to.getVec2().getLength();
     case Kind::Blink:
         return static_cast<float>(count);
     case Kind::Orientation:
@@ -272,7 +273,7 @@ float TweenMotion::getDistance(const TweenValue& from, const TweenValue& to) con
         break;
     }
 
-    return TweenValue::distance(from, to, TweenValue::Interpolation::Linear);
+    return VariantMath::distance(from, to, VariantMath::Interpolation::Linear);
 }
 
 } // namespace haylen::core

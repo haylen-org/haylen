@@ -16,7 +16,7 @@
 #include <fast_float/fast_float.h>
 
 #include "debug/PickRegistry.hpp"
-#include "haylen/core/Utf8.hpp"
+#include "haylen/debug/TypeInspector.hpp"
 #include "haylen/lua/Runtime.hpp"
 
 namespace haylen::lua::debug {
@@ -216,7 +216,7 @@ void ScriptInspector::pushRoot(lua_State* L, std::string_view name) {
     } else if (name == "selected") {
         PickRegistry::pushSelected(L);
     } else {
-        throw std::invalid_argument(std::format("The inspector has no root \"{}\". Its roots are \"watched\", \"scenes\", \"autoloads\", \"globals\" and \"selected\".", name));
+        throw std::invalid_argument(std::format("The inspector has no root \"{}\". Its roots are \"watched\", \"scenes\", \"autoloads\", \"globals\", \"selected\" and \"{}\".", name, haylen::debug::TypeInspector::kRoot));
     }
 }
 
@@ -377,18 +377,7 @@ void ScriptInspector::describeKey(lua_State* L, int index, std::string& text) {
 void ScriptInspector::appendText(lua_State* L, int index, std::size_t limit, std::string& text) {
     std::size_t length = 0;
     const char* characters = lua_tolstring(L, index, &length);
-    const std::string_view bytes(characters, length);
-    const std::size_t start = text.size();
-
-    std::size_t offset = 0;
-    while (offset < bytes.size()) {
-        const std::size_t before = text.size();
-        haylen::core::Utf8::append(text, haylen::core::Utf8::decode(bytes, offset));
-        if (text.size() - start > limit) {
-            text.resize(before);
-            break;
-        }
-    }
+    haylen::debug::Inspector::appendText(text, std::string_view(characters, length), limit);
 }
 
 } // namespace haylen::lua::debug

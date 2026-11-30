@@ -5,7 +5,8 @@
 #include <utility>
 
 #include "haylen/core/TweenMotion.hpp"
-#include "haylen/core/TweenValue.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/core/VariantMath.hpp"
 
 namespace haylen::core {
 
@@ -20,15 +21,15 @@ class TweenProperty final {
         FromTo,
     };
 
-    [[nodiscard]] static TweenProperty to(TweenValue end);
-    [[nodiscard]] static TweenProperty from(TweenValue start);
-    [[nodiscard]] static TweenProperty by(TweenValue offset);
-    [[nodiscard]] static TweenProperty fromTo(TweenValue start, TweenValue end);
+    [[nodiscard]] static TweenProperty to(Variant end);
+    [[nodiscard]] static TweenProperty from(Variant start);
+    [[nodiscard]] static TweenProperty by(Variant offset);
+    [[nodiscard]] static TweenProperty fromTo(Variant start, Variant end);
 
-    void setInterpolation(TweenValue::Interpolation value) noexcept {
+    void setInterpolation(VariantMath::Interpolation value) noexcept {
         interpolation = value;
     }
-    [[nodiscard]] TweenValue::Interpolation getInterpolation() const noexcept {
+    [[nodiscard]] VariantMath::Interpolation getInterpolation() const noexcept {
         return interpolation;
     }
 
@@ -41,20 +42,20 @@ class TweenProperty final {
     }
 
     // Resolves the start and end from the current value of the target, once.
-    void begin(const TweenValue& current);
+    void begin(const Variant& current);
 
     // Computes the value at the eased progress. The parameter `loops` is the number of completed loops of an incremental tween, which shifts the range forward so every loop continues from where the previous one ended. Texts start over on every loop.
-    [[nodiscard]] TweenValue evaluate(float progress, int loops) const;
+    [[nodiscard]] Variant evaluate(float progress, int loops) const;
 
     [[nodiscard]] float getDistance() const;
 
   private:
-    TweenProperty(Mode kind, TweenValue first, TweenValue second) : mode(kind), start(std::move(first)), end(std::move(second)) {}
+    TweenProperty(Mode kind, Variant first, Variant second) : mode(kind), start(std::move(first)), end(std::move(second)) {}
 
     Mode mode;
-    TweenValue start;
-    TweenValue end;
-    TweenValue::Interpolation interpolation = TweenValue::Interpolation::Linear;
+    Variant start;
+    Variant end;
+    VariantMath::Interpolation interpolation = VariantMath::Interpolation::Linear;
     std::shared_ptr<TweenMotion> motion;
     bool begun = false;
 };

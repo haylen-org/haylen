@@ -135,6 +135,7 @@ set(HAYLEN_TEST_SOURCES
   debug/ConsoleTests.cpp
   debug/ProfilerTests.cpp
   debug/TraceRecorderTests.cpp
+  debug/TypeInspectorTests.cpp
   gpu/DeviceFactoryTests.cpp
   gpu/direct3d/CompileQueueTests.cpp
   gpu/direct3d/WindowSamplesTests.cpp

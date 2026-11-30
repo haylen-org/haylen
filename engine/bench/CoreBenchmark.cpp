@@ -230,12 +230,12 @@ class CoreBenchmark final {
             auto tween = std::make_shared<core::PropertyTween>(1000.0F);
             // clang-format off
             tween->addTrack(std::make_unique<core::PropertyTrack>(box.lifetime.getLifetime(), std::vector<std::string>{"x"},
-                [&box] { return core::TweenValue(box.x); },
-                [&box](const core::TweenValue& value) {
+                [&box] { return core::Variant::fromNumber(box.x); },
+                [&box](const core::Variant& value) {
                     box.x = value.getNumber();
                     return true;
                 },
-                core::TweenProperty::to(100.0)));
+                core::TweenProperty::to(core::Variant::fromNumber(100.0))));
             // clang-format on
             tweens.add(std::move(tween));
         }

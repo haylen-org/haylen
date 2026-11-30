@@ -57,6 +57,9 @@ class Inspector final {
     // Joins keys into a path such as `watched.player.speed`, or adds one key to the end of a path in the storage it holds.
     [[nodiscard]] static std::string joinPath(std::span<const std::string> path);
     static void appendKey(std::string& path, std::string_view key);
+
+    // Appends the text as whole characters up to the limit of bytes, with every byte that is not UTF-8 replaced, so a description reaches the window and an editor as valid text.
+    static void appendText(std::string& output, std::string_view text, std::size_t limit);
 };
 
 } // namespace haylen::debug

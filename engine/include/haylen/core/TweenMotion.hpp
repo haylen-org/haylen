@@ -4,7 +4,7 @@
 #include <memory>
 #include <vector>
 
-#include "haylen/core/TweenValue.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::core {
@@ -34,12 +34,12 @@ class TweenMotion final {
     [[nodiscard]] static std::shared_ptr<TweenMotion> orientation(std::shared_ptr<TweenMotion> followed);
 
     // Measures the geometry once the start and end values are known.
-    void prepare(const TweenValue& from, const TweenValue& to);
+    void prepare(const Variant& from, const Variant& to);
 
-    [[nodiscard]] TweenValue evaluate(const TweenValue& from, const TweenValue& to, float progress) const;
+    [[nodiscard]] Variant evaluate(const Variant& from, const Variant& to, float progress) const;
 
     // Returns the length of the travel, which speed-based tweens divide by their speed.
-    [[nodiscard]] float getDistance(const TweenValue& from, const TweenValue& to) const;
+    [[nodiscard]] float getDistance(const Variant& from, const Variant& to) const;
 
   private:
     enum class Kind : std::uint8_t {
@@ -61,9 +61,9 @@ class TweenMotion final {
     [[nodiscard]] math::Vec2 pathPoint(float t) const noexcept;
     [[nodiscard]] math::Vec2 pathAt(float progress) const noexcept;
     [[nodiscard]] float pathHeading(float progress) const noexcept;
-    [[nodiscard]] TweenValue shakeOffsetAt(const TweenValue& strength, int index) const;
-    [[nodiscard]] TweenValue shakeOffset(const TweenValue& strength, float progress) const;
-    [[nodiscard]] static math::Vec2 vector(const TweenValue& value);
+    [[nodiscard]] Variant shakeOffsetAt(const Variant& strength, int index) const;
+    [[nodiscard]] Variant shakeOffset(const Variant& strength, float progress) const;
+    [[nodiscard]] static math::Vec2 vector(const Variant& value);
 
     Kind kind;
     int count = 1;

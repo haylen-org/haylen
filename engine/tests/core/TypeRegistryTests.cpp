@@ -301,6 +301,9 @@ TEST_F(TypeRegistryTest, RefusesTypesThatCannotRegister) {
     TypeBuilder<Echo> repeated;
     repeated.name("Repeated").base<Label>().property<&Echo::getVolume, &Echo::setVolume>("text");
     EXPECT_EQ(messageOf([this, &repeated] { registry.add(repeated.take()); }), "The type \"Repeated\" or one of its bases declares the property \"text\" twice.");
+
+    TypeBuilder<Echo> moving;
+    EXPECT_EQ(messageOf([&moving] { moving.property<&Echo::getVolume>("volume", {.flags = {.animate = true}}); }), "The property \"volume\" cannot be marked to animate. Only a property with a setter that always holds a number, an integer that is not an enum, a vector, a rotation, a color or a text animates.");
 }
 
 TEST_F(TypeRegistryTest, RefusesValuesAndObjectsThatAPropertyCannotTake) {

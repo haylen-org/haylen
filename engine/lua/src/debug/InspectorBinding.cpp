@@ -33,12 +33,12 @@ int InspectorBinding::unwatch(lua_State* L) {
     return 0;
 }
 
-// Returns `{key, type, value, editable, expandable}` for every value at a path such as `'watched.player'`, or the roots without one.
+// Returns `{key, type, value, editable, expandable}` for every value at a path such as `'watched.player'`, or the roots without one, through the inspector of the debug plugin, which also lists the native objects of the root `objects`.
 int InspectorBinding::inspect(lua_State* L) {
     const std::string_view text = lua_isnoneornil(L, 1) ? std::string_view() : lua::Stack::read<std::string_view>(L, 1);
     const std::vector<std::string> path = haylen::debug::Inspector::splitPath(text);
     haylen::debug::Inspector::Listing listing;
-    ScriptInspector(L).list(path, listing);
+    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().getInspector().list(path, listing);
     const std::vector<haylen::debug::Inspector::Entry>& entries = listing.entries;
     lua_createtable(L, static_cast<int>(entries.size()), 0);
     for (std::size_t index = 0; index < entries.size(); ++index) {

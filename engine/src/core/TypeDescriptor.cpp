@@ -5,6 +5,8 @@
 #include <format>
 #include <stdexcept>
 
+#include "haylen/core/VariantMath.hpp"
+
 namespace haylen::core {
 
 TypeDescriptor::Property::Property(std::string propertyName, Access propertyAccess, PropertyOptions propertyOptions) : name(std::move(propertyName)), access(propertyAccess), options(std::move(propertyOptions)) {
@@ -14,6 +16,12 @@ TypeDescriptor::Property::Property(std::string propertyName, Access propertyAcce
 
     if (access.kind == Variant::Kind::Object && access.objectType == nullptr) {
         throw std::invalid_argument(std::format("The object property \"{}\" needs the type of its objects.", name));
+    }
+
+    // A tween writes the values between the ends of a property, which only a writable value that is never empty and whose kind has values between them holds.
+    const bool travels = access.writer != nullptr && !access.nullable && access.enumName == nullptr && VariantMath::isAnimatable(access.kind);
+    if (options.flags.animate && !travels) {
+        throw std::invalid_argument(std::format("The property \"{}\" cannot be marked to animate. Only a property with a setter that always holds a number, an integer that is not an enum, a vector, a rotation, a color or a text animates.", name));
     }
 }
 

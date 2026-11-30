@@ -296,26 +296,26 @@ bool TweenBinding::isListed(lua_State* L, int options, const char* list, std::st
     return found;
 }
 
-haylen::core::TweenValue::Interpolation TweenBinding::getInterpolation(lua_State* L, int options, std::string_view name, haylen::core::TweenValue::Kind kind) {
-    if (kind == haylen::core::TweenValue::Kind::Number && isListed(L, options, "angles", name)) {
-        return haylen::core::TweenValue::Interpolation::Angle;
+haylen::core::VariantMath::Interpolation TweenBinding::getInterpolation(lua_State* L, int options, std::string_view name, haylen::core::Variant::Kind kind) {
+    if (kind == haylen::core::Variant::Kind::Number && isListed(L, options, "angles", name)) {
+        return haylen::core::VariantMath::Interpolation::Angle;
     }
 
-    if (kind == haylen::core::TweenValue::Kind::Number && isListed(L, options, "integers", name)) {
-        return haylen::core::TweenValue::Interpolation::Integer;
+    if (kind == haylen::core::Variant::Kind::Number && isListed(L, options, "integers", name)) {
+        return haylen::core::VariantMath::Interpolation::Integer;
     }
 
-    if (kind == haylen::core::TweenValue::Kind::Color && options != 0) {
+    if (kind == haylen::core::Variant::Kind::Color && options != 0) {
         std::string space = "rgb";
         lua::Table::readField(L, options, "colorSpace", space);
         if (space != "rgb" && space != "hsv") {
             luaL_error(L, "The tween option \"colorSpace\" must be \"rgb\" or \"hsv\".");
         }
 
-        return space == "hsv" ? haylen::core::TweenValue::Interpolation::Hsv : haylen::core::TweenValue::Interpolation::Linear;
+        return space == "hsv" ? haylen::core::VariantMath::Interpolation::Hsv : haylen::core::VariantMath::Interpolation::Linear;
     }
 
-    return haylen::core::TweenValue::Interpolation::Linear;
+    return haylen::core::VariantMath::Interpolation::Linear;
 }
 
 std::optional<std::vector<TweenBinding::NativeField>> TweenBinding::findNativeFields(lua_State* L, int target, const std::vector<std::string>& names) {
@@ -371,38 +371,38 @@ std::string_view TweenBinding::componentsOf(lua::NativeProperty::Kind kind) noex
     return {};
 }
 
-haylen::core::TweenValue TweenBinding::readNativeField(const NativeField& field) {
+haylen::core::Variant TweenBinding::readNativeField(const NativeField& field) {
     lua::NativeProperty::Values values{};
     (void)field.property->read(field.storage, values);
 
     if (field.component >= 0) {
-        return static_cast<double>(values[static_cast<std::size_t>(field.component)]);
+        return haylen::core::Variant::fromNumber(values[static_cast<std::size_t>(field.component)]);
     }
 
     switch (field.property->kind) {
     case lua::NativeProperty::Kind::Vector:
-        return haylen::math::Vec2{values[0], values[1]};
+        return haylen::core::Variant::fromVec2({values[0], values[1]});
     case lua::NativeProperty::Kind::Color:
-        return haylen::math::Color{values[0], values[1], values[2], values[3]};
+        return haylen::core::Variant::fromColor({values[0], values[1], values[2], values[3]});
     case lua::NativeProperty::Kind::Vector3:
-        return haylen::math::Vec3{values[0], values[1], values[2]};
+        return haylen::core::Variant::fromVec3({values[0], values[1], values[2]});
     case lua::NativeProperty::Kind::Rotation:
-        return haylen::math::Quat{values[0], values[1], values[2], values[3]};
+        return haylen::core::Variant::fromQuat({values[0], values[1], values[2], values[3]});
     case lua::NativeProperty::Kind::Number:
         break;
     }
 
-    return static_cast<double>(values[0]);
+    return haylen::core::Variant::fromNumber(values[0]);
 }
 
-haylen::core::TweenValue TweenBinding::readNative(const std::vector<NativeField>& fields) {
+haylen::core::Variant TweenBinding::readNative(const std::vector<NativeField>& fields) {
     if (fields.size() != 2) {
         return readNativeField(fields.front());
     }
 
     const auto x = static_cast<float>(readNativeField(fields[0]).getNumber());
     const auto y = static_cast<float>(readNativeField(fields[1]).getNumber());
-    return haylen::math::Vec2{x, y};
+    return haylen::core::Variant::fromVec2({x, y});
 }
 
 bool TweenBinding::writeNativeNumber(const NativeField& field, float number) {
@@ -416,9 +416,9 @@ bool TweenBinding::writeNativeNumber(const NativeField& field, float number) {
 }
 
 // Returns whether the value reached the object, which a released object no longer takes.
-bool TweenBinding::writeNative(const std::vector<NativeField>& fields, const haylen::core::TweenValue& value) {
+bool TweenBinding::writeNative(const std::vector<NativeField>& fields, const haylen::core::Variant& value) {
     if (fields.size() == 2) {
-        const haylen::math::Vec2 vector = value.getVector();
+        const haylen::math::Vec2 vector = value.getVec2();
         const bool wroteX = writeNativeNumber(fields[0], vector.x);
         const bool wroteY = writeNativeNumber(fields[1], vector.y);
         return wroteX && wroteY;
@@ -427,21 +427,26 @@ bool TweenBinding::writeNative(const std::vector<NativeField>& fields, const hay
     const NativeField& field = fields.front();
     lua::NativeProperty::Values values{};
     switch (value.getKind()) {
-    case haylen::core::TweenValue::Kind::Number:
+    case haylen::core::Variant::Kind::Number:
         return writeNativeNumber(field, static_cast<float>(value.getNumber()));
-    case haylen::core::TweenValue::Kind::Vector:
-        lua::NativeProperty::pack(value.getVector(), values);
+    case haylen::core::Variant::Kind::Vec2:
+        lua::NativeProperty::pack(value.getVec2(), values);
         return field.property->write(field.storage, values);
-    case haylen::core::TweenValue::Kind::Color:
+    case haylen::core::Variant::Kind::Color:
         lua::NativeProperty::pack(value.getColor(), values);
         return field.property->write(field.storage, values);
-    case haylen::core::TweenValue::Kind::Vector3:
-        lua::NativeProperty::pack(value.getVector3(), values);
+    case haylen::core::Variant::Kind::Vec3:
+        lua::NativeProperty::pack(value.getVec3(), values);
         return field.property->write(field.storage, values);
-    case haylen::core::TweenValue::Kind::Rotation:
-        lua::NativeProperty::pack(value.getRotation(), values);
+    case haylen::core::Variant::Kind::Quat:
+        lua::NativeProperty::pack(value.getQuat(), values);
         return field.property->write(field.storage, values);
-    case haylen::core::TweenValue::Kind::Text:
+    case haylen::core::Variant::Kind::String:
+    case haylen::core::Variant::Kind::Null:
+    case haylen::core::Variant::Kind::Bool:
+    case haylen::core::Variant::Kind::Integer:
+    case haylen::core::Variant::Kind::Vec4:
+    case haylen::core::Variant::Kind::Object:
         break;
     }
 
@@ -449,7 +454,7 @@ bool TweenBinding::writeNative(const std::vector<NativeField>& fields, const hay
     return false;
 }
 
-haylen::core::TweenValue TweenBinding::readCurrent(Builder& builder, const std::vector<std::string>& names) {
+haylen::core::Variant TweenBinding::readCurrent(Builder& builder, const std::vector<std::string>& names) {
     if (const std::optional<std::vector<NativeField>> fields = findNativeFields(builder.state, builder.target, names)) {
         if (lua::NativeProperty::Values values{}; !fields->front().property->read(fields->front().storage, values)) {
             luaL_error(builder.state, "Cannot tween an object that was already released.");
@@ -461,29 +466,35 @@ haylen::core::TweenValue TweenBinding::readCurrent(Builder& builder, const std::
     return ScriptedTrack::read(builder.state, builder.target, ScriptedTrack::split(names));
 }
 
-haylen::core::TweenValue TweenBinding::readLike(lua_State* L, int index, const haylen::core::TweenValue& current, std::string_view name) {
+haylen::core::Variant TweenBinding::readLike(lua_State* L, int index, const haylen::core::Variant& current, std::string_view name) {
     const std::string field(name);
     switch (current.getKind()) {
-    case haylen::core::TweenValue::Kind::Number:
+    case haylen::core::Variant::Kind::Number:
         if (lua_type(L, index) != LUA_TNUMBER) {
             luaL_error(L, "The tween value of \"%s\" must be a number.", field.c_str());
         }
 
-        return lua_tonumber(L, index);
-    case haylen::core::TweenValue::Kind::Vector:
-        return lua::Stack::read<haylen::math::Vec2>(L, index);
-    case haylen::core::TweenValue::Kind::Color:
-        return lua::Stack::read<haylen::math::Color>(L, index);
-    case haylen::core::TweenValue::Kind::Vector3:
-        return lua::Stack::read<haylen::math::Vec3>(L, index);
-    case haylen::core::TweenValue::Kind::Rotation:
-        return lua::Stack::read<haylen::math::Quat>(L, index);
-    case haylen::core::TweenValue::Kind::Text:
+        return haylen::core::Variant::fromNumber(lua_tonumber(L, index));
+    case haylen::core::Variant::Kind::Vec2:
+        return haylen::core::Variant::fromVec2(lua::Stack::read<haylen::math::Vec2>(L, index));
+    case haylen::core::Variant::Kind::Color:
+        return haylen::core::Variant::fromColor(lua::Stack::read<haylen::math::Color>(L, index));
+    case haylen::core::Variant::Kind::Vec3:
+        return haylen::core::Variant::fromVec3(lua::Stack::read<haylen::math::Vec3>(L, index));
+    case haylen::core::Variant::Kind::Quat:
+        return haylen::core::Variant::fromQuat(lua::Stack::read<haylen::math::Quat>(L, index));
+    case haylen::core::Variant::Kind::String:
         if (lua_type(L, index) != LUA_TSTRING) {
             luaL_error(L, "The tween value of \"%s\" must be a text.", field.c_str());
         }
 
-        return lua::Stack::read<std::string>(L, index);
+        return haylen::core::Variant::fromString(lua::Stack::read<std::string>(L, index));
+    case haylen::core::Variant::Kind::Null:
+    case haylen::core::Variant::Kind::Bool:
+    case haylen::core::Variant::Kind::Integer:
+    case haylen::core::Variant::Kind::Vec4:
+    case haylen::core::Variant::Kind::Object:
+        break;
     }
 
     return current;
@@ -496,7 +507,7 @@ void TweenBinding::addProperty(Builder& builder, const std::vector<std::string>&
         // clang-format off
         builder.tween->addTrack(std::make_unique<haylen::core::PropertyTrack>(lua::Owners::getLifetime(L, builder.target), names,
             [fields = *fields] { return readNative(fields); },
-            [fields = *fields](const haylen::core::TweenValue& value) { return writeNative(fields, value); },
+            [fields = *fields](const haylen::core::Variant& value) { return writeNative(fields, value); },
             std::move(property)));
         // clang-format on
 
@@ -564,8 +575,8 @@ int TweenBinding::startValues(lua_State* L, haylen::core::TweenProperty::Mode mo
         luaL_argcheck(L, lua_type(L, -2) == LUA_TSTRING, values, "tween fields are named by strings");
         const std::string name = lua_tostring(L, -2);
         const std::vector<std::string> names{name};
-        const haylen::core::TweenValue current = readCurrent(builder, names);
-        const haylen::core::TweenValue given = readLike(L, -1, current, name);
+        const haylen::core::Variant current = readCurrent(builder, names);
+        const haylen::core::Variant given = readLike(L, -1, current, name);
         lua_pop(L, 1);
 
         haylen::core::TweenProperty property = haylen::core::TweenProperty::to(given);
@@ -647,7 +658,7 @@ std::vector<haylen::math::Vec2> TweenBinding::readPoints(lua_State* L, int index
 }
 
 // Shared by the ready-made tweens, which take the target, the seconds, one value of their own and the options. The `make` function turns that value into the property of the fields the tween animates.
-int TweenBinding::startReadyMade(lua_State* L, std::initializer_list<lua::Table::FieldNames> extra, std::vector<std::string> defaults, const std::function<haylen::core::TweenProperty(Builder&, const haylen::core::TweenValue&)>& make) {
+int TweenBinding::startReadyMade(lua_State* L, std::initializer_list<lua::Table::FieldNames> extra, std::vector<std::string> defaults, const std::function<haylen::core::TweenProperty(Builder&, const haylen::core::Variant&)>& make) {
     checkTarget(L);
     const auto seconds = lua::Stack::read<float>(L, 2);
     luaL_checkany(L, 3);
@@ -665,9 +676,9 @@ int TweenBinding::startReadyMade(lua_State* L, std::initializer_list<lua::Table:
 
     Builder builder{.state = L, .target = 1, .options = options, .tween = tween.get()};
     const std::vector<std::string> names = readFieldNames(L, options, std::move(defaults));
-    const haylen::core::TweenValue current = readCurrent(builder, names);
+    const haylen::core::Variant current = readCurrent(builder, names);
     haylen::core::TweenProperty property = make(builder, current);
-    if (property.getInterpolation() == haylen::core::TweenValue::Interpolation::Linear) {
+    if (property.getInterpolation() == haylen::core::VariantMath::Interpolation::Linear) {
         property.setInterpolation(getInterpolation(L, options, names.front(), current.getKind()));
     }
 
@@ -686,30 +697,30 @@ int TweenBinding::startReadyMade(lua_State* L, std::initializer_list<lua::Table:
     return 1;
 }
 
-void TweenBinding::requireVector(lua_State* L, const haylen::core::TweenValue& current, const char* kind) {
-    if (current.getKind() != haylen::core::TweenValue::Kind::Vector) {
+void TweenBinding::requireVector(lua_State* L, const haylen::core::Variant& current, const char* kind) {
+    if (current.getKind() != haylen::core::Variant::Kind::Vec2) {
         luaL_error(L, "A %s tween needs a \"Vec2\" field or a pair of number fields.", kind);
     }
 }
 
-void TweenBinding::requireNumberOrVector(lua_State* L, const haylen::core::TweenValue& current, const char* kind) {
-    if (current.getKind() != haylen::core::TweenValue::Kind::Number && current.getKind() != haylen::core::TweenValue::Kind::Vector) {
+void TweenBinding::requireNumberOrVector(lua_State* L, const haylen::core::Variant& current, const char* kind) {
+    if (current.getKind() != haylen::core::Variant::Kind::Number && current.getKind() != haylen::core::Variant::Kind::Vec2) {
         luaL_error(L, "A %s tween needs a number field, a \"Vec2\" field or a pair of number fields.", kind);
     }
 }
 
 int TweenBinding::move(lua_State* L) {
-    return startReadyMade(L, {}, {"x", "y"}, [](Builder& builder, const haylen::core::TweenValue& current) { return haylen::core::TweenProperty::to(readLike(builder.state, 3, current, "position")); });
+    return startReadyMade(L, {}, {"x", "y"}, [](Builder& builder, const haylen::core::Variant& current) { return haylen::core::TweenProperty::to(readLike(builder.state, 3, current, "position")); });
 }
 
 // A single number scales both axes of a `Vec2` or of a pair of fields.
 int TweenBinding::scale(lua_State* L) {
     // clang-format off
-    return startReadyMade(L, {}, {"scaleX", "scaleY"}, [](Builder& builder, const haylen::core::TweenValue& current) {
+    return startReadyMade(L, {}, {"scaleX", "scaleY"}, [](Builder& builder, const haylen::core::Variant& current) {
         lua_State* state = builder.state;
-        if (current.getKind() == haylen::core::TweenValue::Kind::Vector && lua_type(state, 3) == LUA_TNUMBER) {
+        if (current.getKind() == haylen::core::Variant::Kind::Vec2 && lua_type(state, 3) == LUA_TNUMBER) {
             const auto uniform = lua::Stack::read<float>(state, 3);
-            return haylen::core::TweenProperty::to(haylen::math::Vec2{uniform, uniform});
+            return haylen::core::TweenProperty::to(haylen::core::Variant::fromVec2({uniform, uniform}));
         }
 
         return haylen::core::TweenProperty::to(readLike(state, 3, current, "scale"));
@@ -719,25 +730,25 @@ int TweenBinding::scale(lua_State* L) {
 
 int TweenBinding::rotate(lua_State* L) {
     // clang-format off
-    return startReadyMade(L, {}, {"rotation"}, [](Builder& builder, const haylen::core::TweenValue& current) {
+    return startReadyMade(L, {}, {"rotation"}, [](Builder& builder, const haylen::core::Variant& current) {
         haylen::core::TweenProperty property = haylen::core::TweenProperty::to(readLike(builder.state, 3, current, "rotation"));
-        property.setInterpolation(haylen::core::TweenValue::Interpolation::Angle);
+        property.setInterpolation(haylen::core::VariantMath::Interpolation::Angle);
         return property;
     });
     // clang-format on
 }
 
 int TweenBinding::fade(lua_State* L) {
-    return startReadyMade(L, {}, {"color.a"}, [](Builder& builder, const haylen::core::TweenValue& current) { return haylen::core::TweenProperty::to(readLike(builder.state, 3, current, "alpha")); });
+    return startReadyMade(L, {}, {"color.a"}, [](Builder& builder, const haylen::core::Variant& current) { return haylen::core::TweenProperty::to(readLike(builder.state, 3, current, "alpha")); });
 }
 
 int TweenBinding::tint(lua_State* L) {
-    return startReadyMade(L, {}, {"color"}, [](Builder& builder, const haylen::core::TweenValue& current) { return haylen::core::TweenProperty::to(readLike(builder.state, 3, current, "color")); });
+    return startReadyMade(L, {}, {"color"}, [](Builder& builder, const haylen::core::Variant& current) { return haylen::core::TweenProperty::to(readLike(builder.state, 3, current, "color")); });
 }
 
 int TweenBinding::jump(lua_State* L) {
     // clang-format off
-    return startReadyMade(L, {kJumpFields}, {"x", "y"}, [](Builder& builder, const haylen::core::TweenValue& current) {
+    return startReadyMade(L, {kJumpFields}, {"x", "y"}, [](Builder& builder, const haylen::core::Variant& current) {
         float power = 100.0F;
         int jumps = 1;
         if (builder.options != 0) {
@@ -756,7 +767,7 @@ int TweenBinding::jump(lua_State* L) {
 // The path starts where the target is and ends at the last point. With `orient`, the `rotation` field turns along the path.
 int TweenBinding::path(lua_State* L) {
     // clang-format off
-    return startReadyMade(L, {kPathFields}, {"x", "y"}, [](Builder& builder, const haylen::core::TweenValue& current) {
+    return startReadyMade(L, {kPathFields}, {"x", "y"}, [](Builder& builder, const haylen::core::Variant& current) {
         lua_State* state = builder.state;
         requireVector(state, current, "path");
         bool curved = true;
@@ -777,13 +788,13 @@ int TweenBinding::path(lua_State* L) {
 
         const haylen::math::Vec2 end = closed ? haylen::math::Vec2{} : points.back();
         std::shared_ptr<haylen::core::TweenMotion> motion = haylen::core::TweenMotion::path(std::move(points), curved, closed);
-        haylen::core::TweenProperty property = haylen::core::TweenProperty::to(end);
+        haylen::core::TweenProperty property = haylen::core::TweenProperty::to(haylen::core::Variant::fromVec2(end));
         property.setMotion(motion);
 
         if (orient) {
             const std::vector<std::string> names{orientField};
-            const haylen::core::TweenValue rotation = readCurrent(builder, names);
-            if (rotation.getKind() != haylen::core::TweenValue::Kind::Number) {
+            const haylen::core::Variant rotation = readCurrent(builder, names);
+            if (rotation.getKind() != haylen::core::Variant::Kind::Number) {
                 luaL_error(state, "The field \"%s\" that \"orient\" turns must be a number.", orientField.c_str());
             }
 
@@ -799,7 +810,7 @@ int TweenBinding::path(lua_State* L) {
 
 int TweenBinding::bezier(lua_State* L) {
     // clang-format off
-    return startReadyMade(L, {}, {"x", "y"}, [](Builder& builder, const haylen::core::TweenValue& current) {
+    return startReadyMade(L, {}, {"x", "y"}, [](Builder& builder, const haylen::core::Variant& current) {
         requireVector(builder.state, current, "Bézier");
         std::vector<haylen::math::Vec2> points = readPoints(builder.state, 3);
         if (points.size() < 2 || points.size() > 3) {
@@ -808,7 +819,7 @@ int TweenBinding::bezier(lua_State* L) {
 
         const haylen::math::Vec2 end = points.back();
         points.pop_back();
-        haylen::core::TweenProperty property = haylen::core::TweenProperty::to(end);
+        haylen::core::TweenProperty property = haylen::core::TweenProperty::to(haylen::core::Variant::fromVec2(end));
         property.setMotion(haylen::core::TweenMotion::bezier(std::move(points)));
         return property;
     });
@@ -818,13 +829,13 @@ int TweenBinding::bezier(lua_State* L) {
 // Blinks `count` times between the current value and a hidden one, 0 for alpha by default, and ends on the current value.
 int TweenBinding::blink(lua_State* L) {
     // clang-format off
-    return startReadyMade(L, {kBlinkFields}, {"color.a"}, [](Builder& builder, const haylen::core::TweenValue& current) {
+    return startReadyMade(L, {kBlinkFields}, {"color.a"}, [](Builder& builder, const haylen::core::Variant& current) {
         lua_State* state = builder.state;
         const auto count = lua::Stack::read<int>(state, 3);
-        haylen::core::TweenValue hidden = current.getKind() == haylen::core::TweenValue::Kind::Color ? haylen::core::TweenValue(haylen::math::Color::transparent()) : haylen::core::TweenValue(0.0);
+        haylen::core::Variant hidden = current.getKind() == haylen::core::Variant::Kind::Color ? haylen::core::Variant::fromColor(haylen::math::Color::transparent()) : haylen::core::Variant::fromNumber(0.0);
         if (builder.options != 0 && lua_getfield(state, builder.options, "hidden") != LUA_TNIL) {
             hidden = readLike(state, -1, current, "hidden");
-        } else if (current.getKind() != haylen::core::TweenValue::Kind::Number && current.getKind() != haylen::core::TweenValue::Kind::Color) {
+        } else if (current.getKind() != haylen::core::Variant::Kind::Number && current.getKind() != haylen::core::Variant::Kind::Color) {
             luaL_error(state, "A blink of a \"Vec2\" or a text needs the \"hidden\" option.");
         }
 
@@ -842,7 +853,7 @@ int TweenBinding::blink(lua_State* L) {
 // A strength of one number shakes both axes of a `Vec2` by the same amount.
 int TweenBinding::shake(lua_State* L) {
     // clang-format off
-    return startReadyMade(L, {kShakeFields}, {"x", "y"}, [](Builder& builder, const haylen::core::TweenValue& current) {
+    return startReadyMade(L, {kShakeFields}, {"x", "y"}, [](Builder& builder, const haylen::core::Variant& current) {
         lua_State* state = builder.state;
         int vibrato = 10;
         float randomness = 90.0F;
@@ -854,8 +865,8 @@ int TweenBinding::shake(lua_State* L) {
         }
 
         requireNumberOrVector(state, current, "shake");
-        const bool uniform = current.getKind() == haylen::core::TweenValue::Kind::Vector && lua_type(state, 3) == LUA_TNUMBER;
-        haylen::core::TweenValue strength = uniform ? haylen::core::TweenValue(haylen::math::Vec2{lua::Stack::read<float>(state, 3), lua::Stack::read<float>(state, 3)}) : readLike(state, 3, current, "strength");
+        const bool uniform = current.getKind() == haylen::core::Variant::Kind::Vec2 && lua_type(state, 3) == LUA_TNUMBER;
+        haylen::core::Variant strength = uniform ? haylen::core::Variant::fromVec2({lua::Stack::read<float>(state, 3), lua::Stack::read<float>(state, 3)}) : readLike(state, 3, current, "strength");
         haylen::core::TweenProperty property = haylen::core::TweenProperty::to(std::move(strength));
         property.setMotion(haylen::core::TweenMotion::shake(vibrato, randomness, seed));
         return property;
@@ -865,7 +876,7 @@ int TweenBinding::shake(lua_State* L) {
 
 int TweenBinding::punch(lua_State* L) {
     // clang-format off
-    return startReadyMade(L, {kPunchFields}, {"x", "y"}, [](Builder& builder, const haylen::core::TweenValue& current) {
+    return startReadyMade(L, {kPunchFields}, {"x", "y"}, [](Builder& builder, const haylen::core::Variant& current) {
         lua_State* state = builder.state;
         int vibrato = 10;
         float elasticity = 1.0F;

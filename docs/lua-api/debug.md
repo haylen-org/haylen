@@ -817,6 +817,7 @@ The inspector lists the values of the running app by paths of keys from its root
 | `autoloads` | The tables of the [autoloads](haylen.md#haylenautoloads) by name. |
 | `globals` | The global table. |
 | `selected` | What the [pick on the screen](#picking-on-the-screen) selected, a sprite or a node, or `nil`. It holds it weakly. |
+| `objects` | The native objects that C++ code watches with `DebugPlugin::watch`, each with the properties that its registered type marks `inspect`, as [the guide of types](../core/types.md#inspecting-an-object) describes. |
 
 A table lists its keys, at most 200 of them, in order, integer keys first, and describes itself by how many values it holds, such as `3 values`, after its `name` when it holds a string under that key, such as `play, 6 values` for a scene. An object of a bound type, such as a camera, a sprite or a body, lists the properties that its type declares, which the engine records for every type, those of plugins too. A path joins keys with dots, such as `watched.player.items.2`, where a key that reads as an integer names the item of a sequence. Numbers, booleans and strings are editable. An edit goes through the same setter that Lua uses, with its checks, so `set watched.camera.minZoom -1` fails with the error of the camera.
 
@@ -860,12 +861,12 @@ Returns the values at a path of the inspector, such as `'watched.player'`, or it
 | Field | Meaning |
 | --- | --- |
 | `key` | The key of the value at the path. |
-| `type` | The Lua type, or the name of a bound type. |
+| `type` | The Lua type, the name of a bound type, or for a native object the name of its registered type and for its properties `boolean`, `integer`, `number`, `string`, `enum` or the kind of its value, such as `vec2`. |
 | `value` | The value as text. |
 | `editable` | Whether the inspector edits the value. |
 | `expandable` | Whether the value holds values to list. |
 
-A missing root raises `The inspector has no root "<name>". Its roots are "watched", "scenes", "autoloads", "globals" and "selected".`. A path through a value that holds nothing raises `The value at "<path>" is of the type "<type>", which holds no "<key>".`. A path that ends at a value with nothing to list raises `The value at "<path>" is of the type "<type>", which holds nothing to list.`.
+A missing root raises `The inspector has no root "<name>". Its roots are "watched", "scenes", "autoloads", "globals", "selected" and "objects".`. A missing native object raises `The inspector watches no object named "<name>".`. A path through a value that holds nothing raises `The value at "<path>" is of the type "<type>", which holds no "<key>".`. A path that ends at a value with nothing to list raises `The value at "<path>" is of the type "<type>", which holds nothing to list.`.
 
 ```lua
 local debug = require('haylen.debug')

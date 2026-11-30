@@ -4,23 +4,23 @@
 
 namespace haylen::core {
 
-TweenProperty TweenProperty::to(TweenValue end) {
+TweenProperty TweenProperty::to(Variant end) {
     return {Mode::To, {}, std::move(end)};
 }
 
-TweenProperty TweenProperty::from(TweenValue start) {
+TweenProperty TweenProperty::from(Variant start) {
     return {Mode::From, std::move(start), {}};
 }
 
-TweenProperty TweenProperty::by(TweenValue offset) {
+TweenProperty TweenProperty::by(Variant offset) {
     return {Mode::By, {}, std::move(offset)};
 }
 
-TweenProperty TweenProperty::fromTo(TweenValue start, TweenValue end) {
+TweenProperty TweenProperty::fromTo(Variant start, Variant end) {
     return {Mode::FromTo, std::move(start), std::move(end)};
 }
 
-void TweenProperty::begin(const TweenValue& current) {
+void TweenProperty::begin(const Variant& current) {
     if (begun) {
         return;
     }
@@ -33,7 +33,7 @@ void TweenProperty::begin(const TweenValue& current) {
         end = current;
         break;
     case Mode::By:
-        end = TweenValue::add(current, end);
+        end = VariantMath::add(current, end);
         start = current;
         break;
     case Mode::FromTo:
@@ -41,7 +41,7 @@ void TweenProperty::begin(const TweenValue& current) {
     }
 
     // Mixing checks the kinds, and doing it here reports a mismatch when the tween starts instead of in the middle of it.
-    (void)TweenValue::mix(start, end, 0.0F, interpolation);
+    (void)VariantMath::mix(start, end, 0.0F, interpolation);
 
     if (motion) {
         motion->prepare(start, end);
@@ -50,20 +50,20 @@ void TweenProperty::begin(const TweenValue& current) {
     begun = true;
 }
 
-TweenValue TweenProperty::evaluate(float progress, int loops) const {
-    if (loops > 0 && start.getKind() != TweenValue::Kind::Text) {
-        const TweenValue offset = TweenValue::difference(end, start);
+Variant TweenProperty::evaluate(float progress, int loops) const {
+    if (loops > 0 && start.getKind() != Variant::Kind::String) {
+        const Variant offset = VariantMath::difference(end, start);
         const auto times = static_cast<float>(loops);
-        const TweenValue shiftedStart = TweenValue::add(start, offset, times);
-        const TweenValue shiftedEnd = TweenValue::add(end, offset, times);
-        return motion ? motion->evaluate(shiftedStart, shiftedEnd, progress) : TweenValue::mix(shiftedStart, shiftedEnd, progress, interpolation);
+        const Variant shiftedStart = VariantMath::add(start, offset, times);
+        const Variant shiftedEnd = VariantMath::add(end, offset, times);
+        return motion ? motion->evaluate(shiftedStart, shiftedEnd, progress) : VariantMath::mix(shiftedStart, shiftedEnd, progress, interpolation);
     }
 
-    return motion ? motion->evaluate(start, end, progress) : TweenValue::mix(start, end, progress, interpolation);
+    return motion ? motion->evaluate(start, end, progress) : VariantMath::mix(start, end, progress, interpolation);
 }
 
 float TweenProperty::getDistance() const {
-    return motion ? motion->getDistance(start, end) : TweenValue::distance(start, end, interpolation);
+    return motion ? motion->getDistance(start, end) : VariantMath::distance(start, end, interpolation);
 }
 
 } // namespace haylen::core

@@ -6,6 +6,9 @@
 #include "debug/ScriptInspector.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -17,6 +20,15 @@ namespace haylen::lua::debug {
 
 class InspectorTest : public ::testing::Test {
   protected:
+    struct Gauge {
+        static void describe(haylen::core::TypeBuilder<Gauge>& type) {
+            type.name("TestGauge").field<&Gauge::level>("level", {.flags = {.inspect = true}});
+        }
+
+        double level = 0.5;
+        haylen::core::LifetimeSource lifetime;
+    };
+
     void SetUp() override {
         // clang-format off
         fixture.runLua(R"(
@@ -45,7 +57,7 @@ class InspectorTest : public ::testing::Test {
 
 TEST_F(InspectorTest, ListsTheRootsTablesAndThePropertiesOfBoundObjects) {
     EXPECT_TRUE(fixture.lua("return describe()").starts_with("watched:table:2 values:open scenes:table:Empty:open autoloads:table:Empty:open globals:table:")) << fixture.lua("return describe()");
-    EXPECT_TRUE(fixture.lua("return describe()").ends_with(" selected:nil:nil")) << fixture.lua("return describe()");
+    EXPECT_TRUE(fixture.lua("return describe()").ends_with(" selected:nil:nil objects:objects:Empty:open")) << fixture.lua("return describe()");
     fixture.runLua("require('haylen.scene').push({name = 'play', score = 3})");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return describe('scenes')"), "1:table:play, 2 values:open");
@@ -85,6 +97,17 @@ TEST_F(InspectorTest, EditsValuesThroughTheirSettersWithTheirChecks) {
     EXPECT_NE(fixture.lua("return run('inspect nowhere')").find("The inspector has no root \"nowhere\"."), std::string::npos);
     EXPECT_NE(fixture.lua("return run('inspect watched.player.speed.deeper')").find("is of the type \"number\", which holds no \"deeper\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("run('set watched.player.items.1x knife') return player.items[1]"), "axe") << "A key that only starts with digits is a name.";
+}
+
+// The root `objects` lists the native objects that C++ watches, so a script inspects them as the inspector window does.
+TEST_F(InspectorTest, ListsTheNativeObjectsThatCppWatches) {
+    Gauge gauge;
+    fixture.engine().getTypes().add<Gauge>();
+    fixture.engine().getPlugin<haylen::plugins::DebugPlugin>().watch("gauge", gauge, gauge.lifetime.getLifetime());
+    EXPECT_EQ(fixture.lua("return describe('objects')"), "gauge:TestGauge::open");
+    EXPECT_EQ(fixture.lua("return describe('objects.gauge')"), "level:number:0.5:edit");
+    EXPECT_EQ(fixture.lua("return run('set objects.gauge.level 0.75')"), "true Set \"objects.gauge.level\".");
+    EXPECT_DOUBLE_EQ(gauge.level, 0.75);
 }
 
 TEST_F(InspectorTest, HoldsWatchedValuesWeaklyAndStaysOffOutsideDevelopment) {

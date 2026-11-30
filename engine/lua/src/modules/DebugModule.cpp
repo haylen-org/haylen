@@ -26,7 +26,7 @@ void DebugModule::install(haylen::core::Engine& engine, lua_State* L) {
 
     haylen::plugins::DebugPlugin& plugin = engine.getPlugin<haylen::plugins::DebugPlugin>();
     inspector = std::make_unique<lua::debug::ScriptInspector>(L);
-    plugin.setInspected(inspector.get());
+    plugin.setScriptValues(inspector.get());
     // clang-format off
     plugin.setScriptMemory([L] {
         return static_cast<std::size_t>(lua_gc(L, LUA_GCCOUNT, 0)) * 1024 + static_cast<std::size_t>(lua_gc(L, LUA_GCCOUNTB, 0));
@@ -50,7 +50,7 @@ void DebugModule::install(haylen::core::Engine& engine, lua_State* L) {
 void DebugModule::stop(haylen::core::Engine& engine) {
     command.disconnect();
     haylen::plugins::DebugPlugin& plugin = engine.getPlugin<haylen::plugins::DebugPlugin>();
-    plugin.setInspected(nullptr);
+    plugin.setScriptValues(nullptr);
     plugin.setScriptMemory({});
     plugin.setScriptSignals({});
 }

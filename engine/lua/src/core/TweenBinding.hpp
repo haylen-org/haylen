@@ -14,7 +14,8 @@
 #include "haylen/core/Timeline.hpp"
 #include "haylen/core/Tween.hpp"
 #include "haylen/core/TweenProperty.hpp"
-#include "haylen/core/TweenValue.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/core/VariantMath.hpp"
 #include "haylen/lua/NativeProperty.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -87,29 +88,29 @@ class TweenBinding final {
     [[nodiscard]] static std::shared_ptr<haylen::core::PropertyTween> createTween(lua_State* L, float length, int options, int owner);
     [[nodiscard]] static haylen::math::EasingCurve readEase(lua_State* L, int options, int owner);
     [[nodiscard]] static bool isListed(lua_State* L, int options, const char* list, std::string_view name);
-    [[nodiscard]] static haylen::core::TweenValue::Interpolation getInterpolation(lua_State* L, int options, std::string_view name, haylen::core::TweenValue::Kind kind);
-    [[nodiscard]] static haylen::core::TweenValue readCurrent(Builder& builder, const std::vector<std::string>& names);
-    [[nodiscard]] static haylen::core::TweenValue readLike(lua_State* L, int index, const haylen::core::TweenValue& current, std::string_view name);
+    [[nodiscard]] static haylen::core::VariantMath::Interpolation getInterpolation(lua_State* L, int options, std::string_view name, haylen::core::Variant::Kind kind);
+    [[nodiscard]] static haylen::core::Variant readCurrent(Builder& builder, const std::vector<std::string>& names);
+    [[nodiscard]] static haylen::core::Variant readLike(lua_State* L, int index, const haylen::core::Variant& current, std::string_view name);
     static void addProperty(Builder& builder, const std::vector<std::string>& names, haylen::core::TweenProperty property);
     static void applyOverwrite(lua_State* L, int options, const haylen::core::PropertyTween& tween);
     static void finishTracks(Builder& builder);
     [[nodiscard]] static std::optional<std::vector<NativeField>> findNativeFields(lua_State* L, int target, const std::vector<std::string>& names);
     // The names of the components that a path reaches into, such as `x` of `position.x`, or none for a value without components.
     [[nodiscard]] static std::string_view componentsOf(lua::NativeProperty::Kind kind) noexcept;
-    [[nodiscard]] static haylen::core::TweenValue readNativeField(const NativeField& field);
-    [[nodiscard]] static haylen::core::TweenValue readNative(const std::vector<NativeField>& fields);
+    [[nodiscard]] static haylen::core::Variant readNativeField(const NativeField& field);
+    [[nodiscard]] static haylen::core::Variant readNative(const std::vector<NativeField>& fields);
     [[nodiscard]] static bool writeNativeNumber(const NativeField& field, float number);
-    [[nodiscard]] static bool writeNative(const std::vector<NativeField>& fields, const haylen::core::TweenValue& value);
+    [[nodiscard]] static bool writeNative(const std::vector<NativeField>& fields, const haylen::core::Variant& value);
     static void checkTarget(lua_State* L);
     static int startValues(lua_State* L, haylen::core::TweenProperty::Mode mode);
-    static void requireVector(lua_State* L, const haylen::core::TweenValue& current, const char* kind);
-    static void requireNumberOrVector(lua_State* L, const haylen::core::TweenValue& current, const char* kind);
+    static void requireVector(lua_State* L, const haylen::core::Variant& current, const char* kind);
+    static void requireNumberOrVector(lua_State* L, const haylen::core::Variant& current, const char* kind);
     static void rememberOwner(lua_State* L, int timeline, int owner);
     [[nodiscard]] static std::function<void()> makeCall(lua_State* L, int timeline, int index);
 
     [[nodiscard]] static std::vector<std::string> readFieldNames(lua_State* L, int options, std::vector<std::string> defaults);
     [[nodiscard]] static std::vector<haylen::math::Vec2> readPoints(lua_State* L, int index);
-    static int startReadyMade(lua_State* L, std::initializer_list<lua::Table::FieldNames> extra, std::vector<std::string> defaults, const std::function<haylen::core::TweenProperty(Builder&, const haylen::core::TweenValue& current)>& make);
+    static int startReadyMade(lua_State* L, std::initializer_list<lua::Table::FieldNames> extra, std::vector<std::string> defaults, const std::function<haylen::core::TweenProperty(Builder&, const haylen::core::Variant& current)>& make);
 
     static int to(lua_State* L);
     static int from(lua_State* L);

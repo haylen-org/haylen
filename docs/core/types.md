@@ -19,6 +19,7 @@ A property holds one value of a `core::Variant`. The kinds of a value are `null`
 A type registers through a static method `describe` next to its class, which names its fields, getters, setters and methods by their member pointers. There are no macros and no generated code: the `core::TypeBuilder` turns each member pointer into a plain function that reads or writes the value.
 
 ```cpp
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 
 class Spinner final {
@@ -41,6 +42,7 @@ class Spinner final {
     }
 
     haylen::math::Vec2 center{};
+    haylen::core::LifetimeSource lifetime;
 
   private:
     float speed = 1.0F;
@@ -64,10 +66,10 @@ The registry refuses a name that does not start with an uppercase letter or hold
 | Mark | Meaning |
 | --- | --- |
 | `serialize` | Saved with the object, such as in the description of a node. |
-| `animate` | Tweens and animation tracks animate it. |
-| `inspect` | The inspector shows and edits it. |
+| `animate` | Tweens animate it by its name, as [animating a property](#animating-a-property) shows. |
+| `inspect` | The inspector shows it, and edits it when it holds a boolean, an integer, a number or a string and has a setter, as [inspecting an object](#inspecting-an-object) shows. |
 
-A property without a setter is read-only. A number property may give a range with its step, which an editor offers as a slider, and a unit that people read next to the value.
+A property without a setter is read-only. A property marked `animate` has a setter, is never empty and holds a kind whose values travel, a number, an integer that is not an enum, a vector, a rotation, a color or a text, and the builder refuses any other. A number property may give a range with its step, which an editor offers as a slider, and a unit that people read next to the value.
 
 ## Reading and writing a property
 
@@ -81,6 +83,35 @@ const double current = type.read(&spinner, *speed).getNumber();
 ```
 
 The descriptor of the type of the object reads and writes the properties of its bases too, and turns the object into its base on the way. A write takes a value of the kind of the property, the name of a value of an enum, and a number for an integer property when the number has no fraction. Reading and writing a value of any kind but a string allocates nothing.
+
+## Animating a property
+
+A tween animates a property of a registered object by its name through `core::PropertyTrack::forProperty`, which finds the property once, of the type or of a base, and reads and writes it through the descriptor. The values travel as `core::VariantMath` mixes them, so numbers, integers, vectors, rotations, colors and texts animate alike. The lifetime of the object ends the tween, and so does an object that its type no longer finds usable, so a tween never writes into an object that is gone:
+
+```cpp
+#include "haylen/core/PropertyTrack.hpp"
+#include "haylen/core/PropertyTween.hpp"
+
+auto tween = std::make_shared<haylen::core::PropertyTween>(0.5F);
+const haylen::core::TypeDescriptor& type = engine.getTypes().get<Spinner>();
+tween->addTrack(haylen::core::PropertyTrack::forProperty(type, &spinner, "speed", spinner.lifetime.getLifetime(), haylen::core::TweenProperty::to(haylen::core::Variant::fromNumber(4.0))));
+engine.getTweens().add(tween);
+```
+
+A property that the type does not have, or does not mark `animate`, throws `std::invalid_argument` with `The type "<type>" has no property "<name>" that tweens animate.`. Scripts animate the properties of bound objects with [`haylen.tween`](../lua-api/tween.md).
+
+## Inspecting an object
+
+The debug plugin shows the objects that native code watches under the root `objects` of the inspector, next to the values of the scripts of the app, with the properties that their types mark `inspect`. An object stays there until its lifetime ends or `unwatch` takes it away:
+
+```cpp
+#include "haylen/plugins/DebugPlugin.hpp"
+
+haylen::plugins::DebugPlugin& debug = engine.getPlugin<haylen::plugins::DebugPlugin>();
+debug.watch("spinner", spinner, spinner.lifetime.getLifetime());
+```
+
+The path `objects.spinner` lists the properties, sorted by name, and `set objects.spinner.speed 2` in the console sets one through its setter, with its checks. The inspector window, the console commands `inspect` and `set` and [`debug.inspect`](../lua-api/debug.md#debuginspectpath) of scripts all reach the same objects. `debug::TypeInspector` holds them, and a C++ app without scripts has `objects` as its only root.
 
 ## Events
 

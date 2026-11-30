@@ -431,7 +431,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/TweenManager.cpp
   src/core/TweenMotion.cpp
   src/core/TweenProperty.cpp
-  src/core/TweenValue.cpp
+  src/core/VariantMath.cpp
   src/core/TypeDescriptor.cpp
   src/core/TypeRegistry.cpp
   src/core/Utf8.cpp
@@ -450,6 +450,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/StatsDisplay.cpp
   src/debug/TraceRecorder.cpp
   src/debug/TraceSpan.cpp
+  src/debug/TypeInspector.cpp
   src/gpu/SurfaceTurn.cpp
   src/graphics/BlendMode.cpp
   src/graphics/Buffer.cpp

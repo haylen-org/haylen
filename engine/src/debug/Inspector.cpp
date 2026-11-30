@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "haylen/core/Utf8.hpp"
+
 namespace haylen::debug {
 
 std::vector<std::string> Inspector::splitPath(std::string_view path) {
@@ -34,6 +36,19 @@ void Inspector::appendKey(std::string& path, std::string_view key) {
     }
 
     path += key;
+}
+
+void Inspector::appendText(std::string& output, std::string_view text, std::size_t limit) {
+    const std::size_t start = output.size();
+    std::size_t offset = 0;
+    while (offset < text.size()) {
+        const std::size_t before = output.size();
+        core::Utf8::append(output, core::Utf8::decode(text, offset));
+        if (output.size() - start > limit) {
+            output.resize(before);
+            break;
+        }
+    }
 }
 
 } // namespace haylen::debug

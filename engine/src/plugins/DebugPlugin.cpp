@@ -396,7 +396,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::SceneView& view) {
     }
 
     resolvePick();
-    const bool surface = picking && inspectorVisible && inspected != nullptr;
+    const bool surface = picking && inspectorVisible;
     if (!surface && picker.getSelected()) {
         picker.clear();
     }
@@ -410,7 +410,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::SceneView& view) {
     backend.makeCurrent();
 
     if (surface) {
-        selectionOverlay->draw(picker, *inspectorWindow, *inspected, backend);
+        selectionOverlay->draw(picker, *inspectorWindow, inspector, backend);
     }
 
     if (statsMode == debug::StatsDisplay::Mode::Full && !overlayWindow->draw(engine, backend, *this)) {
@@ -419,7 +419,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::SceneView& view) {
 
     // The inspector refreshes by the real time of the frames, which the time scale and the pause leave alone.
     if (inspectorVisible) {
-        inspectorVisible = inspected != nullptr && inspectorWindow->draw(*inspected, backend, uiPlugin.getContext(), engine.getClock().getUnscaledDelta(), development ? &picking : nullptr);
+        inspectorVisible = inspectorWindow->draw(inspector, backend, uiPlugin.getContext(), engine.getClock().getUnscaledDelta(), development ? &picking : nullptr);
     }
 
     if (surface) {
@@ -429,16 +429,16 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::SceneView& view) {
 
 void DebugPlugin::resolvePick() {
     std::optional<debug::Picking::Tag> hit;
-    if (inspected == nullptr || !picker.takeResult(hit)) {
+    if (!picker.takeResult(hit)) {
         return;
     }
 
-    if (hit && inspected->select(*hit)) {
+    if (hit && inspector.select(*hit)) {
         picker.select(*hit);
         return;
     }
 
-    inspected->clearSelection();
+    inspector.clearSelection();
     picker.clear();
 }
 
@@ -498,7 +498,7 @@ void DebugPlugin::runRelayedLines(core::Engine& engine) {
 }
 
 // Inspecting reads the values of the app and never changes them, so a tool may look at the app while it runs.
-void DebugPlugin::answerInspection(const std::vector<std::string>& path, const std::function<void(bool ok, const core::Json& result)>& reply) const {
+void DebugPlugin::answerInspection(const std::vector<std::string>& path, const std::function<void(bool ok, const core::Json& result)>& reply) {
     if (!consoleEnabled) {
         reply(false, {{"code", "unsupported"}, {"message", "The inspector is off outside development runs. Set \"debug.console\" to true in \"haylen.json\" to turn it on."}});
         return;
@@ -507,7 +507,7 @@ void DebugPlugin::answerInspection(const std::vector<std::string>& path, const s
     core::Json entries = core::Json::array();
     try {
         debug::Inspector::Listing listing;
-        getInspected().list(path, listing);
+        inspector.list(path, listing);
         for (const debug::Inspector::Entry& entry : listing.entries) {
             entries.push_back({{"key", entry.key}, {"type", entry.type}, {"value", entry.value}, {"expandable", entry.expandable}});
         }
@@ -668,7 +668,7 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
         const std::vector<std::string> path = debug::Inspector::splitPath(arguments.empty() ? std::string_view() : arguments[0].get_ref<const std::string&>());
         std::string text;
         debug::Inspector::Listing listing;
-        getInspected().list(path, listing);
+        inspector.list(path, listing);
         for (const debug::Inspector::Entry& entry : listing.entries) {
             text += std::format("{}{}  {}{}{}", text.empty() ? "" : "\n", entry.key, entry.type, entry.value.empty() ? "" : "  ", entry.value);
         }
@@ -677,7 +677,7 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
     }}));
     builtInCommands.push_back(console.addCommand({.name = "set", .help = "Sets a number, a boolean or a string at a path of the inspector, such as \"set watched.player.speed 300\".", .parameters = {{.kind = Kind::String}, {.kind = Kind::Text}}, .handler = [this](const core::Json& arguments) {
         const std::string& path = arguments[0].get_ref<const std::string&>();
-        getInspected().set(debug::Inspector::splitPath(path), arguments[1].get_ref<const std::string&>());
+        inspector.set(debug::Inspector::splitPath(path), arguments[1].get_ref<const std::string&>());
         return std::format("Set \"{}\".", path);
     }}));
     builtInCommands.push_back(console.addCommand({.name = "inspector", .help = "Shows or hides the inspector window, or switches it when the line leaves the state out.", .parameters = {{.kind = Kind::Boolean, .optional = true}}, .handler = [this](const core::Json& arguments) {
@@ -726,16 +726,20 @@ void DebugPlugin::readScriptSignals(std::vector<core::EventBus::Topic>& signals)
     signals.clear();
 }
 
-void DebugPlugin::setInspected(debug::Inspector::Provider* value) noexcept {
-    inspected = value;
+void DebugPlugin::setScriptValues(debug::Inspector::Provider* value) noexcept {
+    inspector.setScripts(value);
 }
 
-debug::Inspector::Provider& DebugPlugin::getInspected() const {
-    if (inspected == nullptr) {
-        throw std::logic_error("The app holds no values that the inspector lists, since none of its code runs as scripts.");
+void DebugPlugin::unwatch(std::string_view name) noexcept {
+    inspector.unwatch(name);
+}
+
+const core::TypeRegistry& DebugPlugin::getTypes() const {
+    if (owner == nullptr) {
+        throw std::logic_error("The debug plugin watches objects only once it started.");
     }
 
-    return *inspected;
+    return owner->getTypes();
 }
 
 void DebugPlugin::renderOverlay(core::Engine& engine) {

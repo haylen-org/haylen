@@ -1,6 +1,7 @@
 #include "haylen/core/PropertyTrack.hpp"
 
 #include <algorithm>
+#include <format>
 #include <stdexcept>
 #include <utility>
 
@@ -14,6 +15,24 @@ PropertyTrack::PropertyTrack(Lifetime owner, std::vector<std::string> names, Get
     if (!target.hasOwner()) {
         throw std::invalid_argument("A property track needs the lifetime of its target.");
     }
+}
+
+std::unique_ptr<PropertyTrack> PropertyTrack::forProperty(const TypeDescriptor& type, void* object, std::string_view name, Lifetime owner, TweenProperty value) {
+    const TypeDescriptor::Property* property = type.findProperty(name);
+    if (property == nullptr || !property->getFlags().animate) {
+        throw std::invalid_argument(std::format("The type \"{}\" has no property \"{}\" that tweens animate. Mark a property with \"animate\" when its type registers.", type.getName(), name));
+    }
+
+    // clang-format off
+    return std::make_unique<PropertyTrack>(std::move(owner), std::vector<std::string>{property->getName()}, [&type, object, property] { return type.read(object, *property); }, [&type, object, property](const Variant& current) {
+        if (!type.isValid(object)) {
+            return false;
+        }
+
+        type.write(object, *property, current);
+        return true;
+    }, std::move(value));
+    // clang-format on
 }
 
 void PropertyTrack::begin() {

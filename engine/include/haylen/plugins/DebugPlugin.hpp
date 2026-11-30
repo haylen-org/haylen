@@ -13,6 +13,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer.hpp"
@@ -24,6 +25,7 @@
 #include "haylen/core/RingBuffer.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Breadcrumb.hpp"
 #include "haylen/debug/Console.hpp"
 #include "haylen/debug/Inspector.hpp"
@@ -33,6 +35,7 @@
 #include "haylen/debug/Stats.hpp"
 #include "haylen/debug/StatsDisplay.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
+#include "haylen/debug/TypeInspector.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/plugins/Plugin.hpp"
@@ -49,7 +52,7 @@ class DevelopmentSession;
 
 namespace haylen::plugins {
 
-// Shows the debug statistics and the debug drawings. Compact mode draws the main numbers in a corner with the renderer, and full mode shows the statistics window with frame times, profiler scopes, the scenes, the drawings, rendering, memory, GPU pools, counters, object counts, signals and event listeners, monitors and recent log lines. A key cycles through `off`, `compact` and `full`, F3 unless the app picks another, and `haylen.json` picks the mode the app starts with. Drawings draw over every canvas the app draws, by name: `physics` shows the bodies, shapes, joints and contacts of every physics world, `bounds` outlines the sprites and text blocks and names each sprite after its texture, and drawers that apps and plugins add show anything else. Another key, F4 unless the app picks another, turns every drawing on or off, and `haylen.json` names the drawings the app starts with. The developer console runs the commands of the engine and the app, from the lines that the terminal of the development server and the web page send, in development runs and wherever `haylen.json` turns it on. The inspector window lists and edits the values of the scenes, the autoloads, the watched values, the globals and the selection, opened by F2 unless the app picks another key, by the terminal or by the console. In development it picks what the app draws under a press and shows gizmos that move, turn and scale the selection.
+// Shows the debug statistics and the debug drawings. Compact mode draws the main numbers in a corner with the renderer, and full mode shows the statistics window with frame times, profiler scopes, the scenes, the drawings, rendering, memory, GPU pools, counters, object counts, signals and event listeners, monitors and recent log lines. A key cycles through `off`, `compact` and `full`, F3 unless the app picks another, and `haylen.json` picks the mode the app starts with. Drawings draw over every canvas the app draws, by name: `physics` shows the bodies, shapes, joints and contacts of every physics world, `bounds` outlines the sprites and text blocks and names each sprite after its texture, and drawers that apps and plugins add show anything else. Another key, F4 unless the app picks another, turns every drawing on or off, and `haylen.json` names the drawings the app starts with. The developer console runs the commands of the engine and the app, from the lines that the terminal of the development server and the web page send, in development runs and wherever `haylen.json` turns it on. The inspector window lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects that `watch` names, opened by F2 unless the app picks another key, by the terminal or by the console. In development it picks what the app draws under a press and shows gizmos that move, turn and scale the selection.
 class DebugPlugin final : public Plugin {
   public:
     // A breadcrumb that the app added, valid while the event is delivered, which the plugin registers when it starts with the counts of objects.
@@ -241,8 +244,19 @@ class DebugPlugin final : public Plugin {
     // Reads the named signals of the scripts of the app into the storage of the list, which an app without scripts leaves empty.
     void readScriptSignals(std::vector<core::EventBus::Topic>& signals) const;
 
-    // Gives the inspector the provider of the values of the app, such as the values of its Lua state, or none.
-    void setInspected(debug::Inspector::Provider* value) noexcept;
+    // Gives the inspector the provider of the values of the scripts of the app, such as the values of its Lua state, or none.
+    void setScriptValues(debug::Inspector::Provider* value) noexcept;
+
+    // Lists the object under the name in the root `objects` of the inspector, with the properties that its registered type marks with `inspect`, until its lifetime ends. Throws `std::invalid_argument` for a name that another object holds and `std::logic_error` for a type that is not registered.
+    template <typename T> void watch(std::string name, T& object, core::Lifetime lifetime) {
+        inspector.watch(std::move(name), getTypes().template get<T>(), &object, std::move(lifetime));
+    }
+    void unwatch(std::string_view name) noexcept;
+
+    // Returns the inspector, which lists the objects that native code watches and the values of the scripts of the app.
+    [[nodiscard]] debug::TypeInspector& getInspector() noexcept {
+        return inspector;
+    }
 
     // Turns every drawing off while any is on, and otherwise turns on every drawing the engine and the app know, as the key of the drawings does.
     void toggleDrawings();
@@ -290,13 +304,13 @@ class DebugPlugin final : public Plugin {
     void record(core::Log::Level level, std::string_view line);
     void addBuiltInCommands(core::Engine& engine);
     void runRelayedLines(core::Engine& engine);
-    // Throws `std::logic_error` while no provider gives the inspector the values of the app.
-    [[nodiscard]] debug::Inspector::Provider& getInspected() const;
+    // Throws `std::logic_error` before the plugin started.
+    [[nodiscard]] const core::TypeRegistry& getTypes() const;
 
     // Hands the hit of the pick that looked through the draws of this frame to the inspector, which selects it, or clears the selection when nothing drew under the press.
     void resolvePick();
 
-    void answerInspection(const std::vector<std::string>& path, const std::function<void(bool ok, const core::Json& result)>& reply) const;
+    void answerInspection(const std::vector<std::string>& path, const std::function<void(bool ok, const core::Json& result)>& reply);
     [[nodiscard]] core::Json describeCommands() const;
     void detachTrace();
     void readLastCrash(core::Engine& engine);
@@ -337,7 +351,7 @@ class DebugPlugin final : public Plugin {
     std::optional<input::Key> inspectorKey = input::Key::F2;
     std::function<std::size_t()> scriptMemory;
     std::function<void(std::vector<core::EventBus::Topic>&)> scriptSignals;
-    debug::Inspector::Provider* inspected = nullptr;
+    debug::TypeInspector inspector;
     core::RingBuffer<debug::Breadcrumb> breadcrumbs{kBreadcrumbs};
     core::Json lastCrash;
     std::atomic<bool> logChanged = false;

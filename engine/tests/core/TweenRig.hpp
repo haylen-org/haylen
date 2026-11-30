@@ -12,7 +12,7 @@
 #include "haylen/core/PropertyTween.hpp"
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TweenProperty.hpp"
-#include "haylen/core/TweenValue.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::core {
@@ -46,7 +46,7 @@ class TweenRig final {
 
     static std::unique_ptr<PropertyTrack> numberTrack(Box& box, TweenProperty property) {
         // clang-format off
-        return std::make_unique<PropertyTrack>(box.lifetime.getLifetime(), std::vector<std::string>{"x"}, [&box] { return TweenValue(box.x); }, [&box](const TweenValue& value) {
+        return std::make_unique<PropertyTrack>(box.lifetime.getLifetime(), std::vector<std::string>{"x"}, [&box] { return Variant::fromNumber(box.x); }, [&box](const Variant& value) {
             box.x = value.getNumber();
             return true;
         }, std::move(property));

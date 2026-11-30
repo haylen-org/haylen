@@ -9,6 +9,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::core {
@@ -69,40 +70,40 @@ void ScriptedTrack::pushPath(lua_State* L, int object, const Path& path) {
     }
 }
 
-haylen::core::TweenValue ScriptedTrack::toValue(lua_State* L, int index, const Path& path) {
+haylen::core::Variant ScriptedTrack::toValue(lua_State* L, int index, const Path& path) {
     if (lua_type(L, index) == LUA_TNUMBER) {
-        return lua_tonumber(L, index);
+        return haylen::core::Variant::fromNumber(lua_tonumber(L, index));
     }
 
     if (const haylen::math::Vec2* vector = lua::Userdata::test<haylen::math::Vec2>(L, index)) {
-        return *vector;
+        return haylen::core::Variant::fromVec2(*vector);
     }
 
     if (const haylen::math::Color* color = lua::Userdata::test<haylen::math::Color>(L, index)) {
-        return *color;
+        return haylen::core::Variant::fromColor(*color);
     }
 
     if (const haylen::math::Vec3* vector = lua::Userdata::test<haylen::math::Vec3>(L, index)) {
-        return *vector;
+        return haylen::core::Variant::fromVec3(*vector);
     }
 
     if (const haylen::math::Quat* rotation = lua::Userdata::test<haylen::math::Quat>(L, index)) {
-        return *rotation;
+        return haylen::core::Variant::fromQuat(*rotation);
     }
 
     if (lua_type(L, index) == LUA_TSTRING) {
-        return lua::Stack::read<std::string>(L, index);
+        return haylen::core::Variant::fromString(lua::Stack::read<std::string>(L, index));
     }
 
     luaL_error(L, "Cannot tween the field \"%s\" because it is not a number, a \"Vec2\", a \"Vec3\", a \"Quat\", a \"Color\" or a text.", join(path).c_str());
     return {};
 }
 
-haylen::core::TweenValue ScriptedTrack::read(lua_State* L, int object, const std::vector<Path>& paths) {
+haylen::core::Variant ScriptedTrack::read(lua_State* L, int object, const std::vector<Path>& paths) {
     const int index = lua_absindex(L, object);
     if (paths.size() == 1) {
         pushPath(L, index, paths.front());
-        haylen::core::TweenValue value = toValue(L, -1, paths.front());
+        haylen::core::Variant value = toValue(L, -1, paths.front());
         lua_pop(L, 1);
         return value;
     }
@@ -119,36 +120,13 @@ haylen::core::TweenValue ScriptedTrack::read(lua_State* L, int object, const std
         lua_pop(L, 1);
     }
 
-    return components;
-}
-
-void ScriptedTrack::pushValue(lua_State* L, const haylen::core::TweenValue& value) {
-    switch (value.getKind()) {
-    case haylen::core::TweenValue::Kind::Number:
-        lua_pushnumber(L, value.getNumber());
-        return;
-    case haylen::core::TweenValue::Kind::Vector:
-        lua::Stack::push(L, value.getVector());
-        return;
-    case haylen::core::TweenValue::Kind::Color:
-        lua::Stack::push(L, value.getColor());
-        return;
-    case haylen::core::TweenValue::Kind::Text:
-        lua::Stack::push(L, value.getText());
-        return;
-    case haylen::core::TweenValue::Kind::Vector3:
-        lua::Stack::push(L, value.getVector3());
-        return;
-    case haylen::core::TweenValue::Kind::Rotation:
-        lua::Stack::push(L, value.getRotation());
-        return;
-    }
+    return haylen::core::Variant::fromVec2(components);
 }
 
 // A path that ends inside a `Vec2`, a `Vec3` or a `Color`, such as `position.x`, writes a changed copy back to the field that holds it, since those values are copies in Lua and changing one in place would change every field that shares it.
-void ScriptedTrack::write(lua_State* L, int object, const Path& path, const haylen::core::TweenValue& value) {
+void ScriptedTrack::write(lua_State* L, int object, const Path& path, const haylen::core::Variant& value) {
     if (path.size() == 1) {
-        pushValue(L, value);
+        lua::VariantConverter::push(L, value);
         lua_setfield(L, object, path.front().c_str());
         return;
     }
@@ -166,7 +144,7 @@ void ScriptedTrack::write(lua_State* L, int object, const Path& path, const hayl
     const std::string& component = path.back();
     lua_getfield(L, holder, container.c_str());
 
-    const auto amount = static_cast<float>(value.getKind() == haylen::core::TweenValue::Kind::Number ? value.getNumber() : 0.0);
+    const auto amount = static_cast<float>(value.getKind() == haylen::core::Variant::Kind::Number ? value.getNumber() : 0.0);
     if (const haylen::math::Vec2* vector = lua::Userdata::test<haylen::math::Vec2>(L, -1)) {
         haylen::math::Vec2 copy = *vector;
 
@@ -202,7 +180,7 @@ void ScriptedTrack::write(lua_State* L, int object, const Path& path, const hayl
         lua_setfield(L, holder, container.c_str());
     } else {
         checkIndexable(L, -1, path);
-        pushValue(L, value);
+        lua::VariantConverter::push(L, value);
         lua_setfield(L, -2, component.c_str());
         lua_pop(L, 1);
     }
@@ -240,15 +218,15 @@ void ScriptedTrack::render(float progress, int loops) {
                 continue;
             }
 
-            const haylen::core::TweenValue value = field.property.evaluate(progress, loops);
+            const haylen::core::Variant value = field.property.evaluate(progress, loops);
             if (field.paths.size() == 1) {
                 write(L, index, field.paths.front(), value);
                 continue;
             }
 
-            const haylen::math::Vec2 components = value.getVector();
-            write(L, index, field.paths[0], static_cast<double>(components.x));
-            write(L, index, field.paths[1], static_cast<double>(components.y));
+            const haylen::math::Vec2 components = value.getVec2();
+            write(L, index, field.paths[0], haylen::core::Variant::fromNumber(components.x));
+            write(L, index, field.paths[1], haylen::core::Variant::fromNumber(components.y));
         }
 
         lua_pop(L, 1);
