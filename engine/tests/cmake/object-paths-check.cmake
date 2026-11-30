@@ -1,9 +1,12 @@
-# Fails when an object that a target of the tree in `TREE` compiled names one of the `FOLDERS` of the machine, given separated by commas, in its file names, its debug information or its strings, and names each such object with the folder it holds. The objects of the probes that CMake compiles while it configures are left out.
+# Fails when an object that the build of the tree in `TREE` compiled names one of the `FOLDERS` of the machine, given separated by commas, in its file names, its debug information or its strings, and names each such object with the folder it holds.
 string(REPLACE "," ";" folders "${FOLDERS}")
 
 set(patterns "")
 foreach(folder IN LISTS folders)
-  file(REAL_PATH "${folder}" real)
+  set(real "${folder}")
+  if(EXISTS "${folder}")
+    file(REAL_PATH "${folder}" real)
+  endif()
   foreach(path IN ITEMS "${folder}" "${real}")
     string(REGEX REPLACE "([][+.*()^$?|\\\\])" "\\\\\\1" escaped "${path}")
     list(APPEND patterns "${escaped}")
@@ -12,10 +15,18 @@ endforeach()
 list(REMOVE_DUPLICATES patterns)
 list(JOIN patterns "|" pattern)
 
-# The objects of a target lie in its folder `CMakeFiles/<target>.dir`, and the probes that CMake compiles while it configures, such as those of `check_ipo_supported`, lie in folders `CMakeFiles/_CMake*` with the compile options of the probe alone.
-file(GLOB_RECURSE objects "${TREE}/*.o" "${TREE}/*.obj")
-list(FILTER objects INCLUDE REGEX "/CMakeFiles/[^/]+\\.dir/")
-list(FILTER objects EXCLUDE REGEX "/CMakeFiles/_CMake[^/]*/")
+# The objects of the build are the outputs of its compile commands, which CMake writes into `compile_commands.json` with one key on each line. The objects of an earlier source folder of a dependency, which stay in the tree once a new version or patch of the dependency moves its sources, and the probes that CMake compiles while it configures belong to no compile command, so they stay out.
+file(STRINGS "${TREE}/compile_commands.json" outputs REGEX "^ *\"output\": \"")
+set(objects "")
+foreach(line IN LISTS outputs)
+  string(REGEX REPLACE "^ *\"output\": \"(.*)\",?$" "\\1" output "${line}")
+  if(NOT IS_ABSOLUTE "${output}")
+    set(output "${TREE}/${output}")
+  endif()
+  if(EXISTS "${output}")
+    list(APPEND objects "${output}")
+  endif()
+endforeach()
 set(checked 0)
 set(named "")
 foreach(object IN LISTS objects)

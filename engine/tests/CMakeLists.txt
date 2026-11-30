@@ -386,8 +386,8 @@ if(CMAKE_GENERATOR STREQUAL "Ninja")
   add_test(NAME LinkJobsTest.LinksRunInThePoolOfLinks COMMAND "${CMAKE_COMMAND}" "-DTREE=${CMAKE_BINARY_DIR}" "-DDEPTH=${haylen_link_jobs}" -P "${CMAKE_CURRENT_LIST_DIR}/cmake/link-pool-check.cmake")
 endif()
 
-# Every object of the build names the files of the repository, of the build tree, of the CPM cache and of the prebuilt packages of Varn by `engine`, `build`, `deps` and `packages`, so it is the same in every folder. The check runs where the compiler maps every path that it writes: MSVC maps none, the programs of a coverage build name the folder of their profiles, AddressSanitizer names each instrumented object after the path of its source, and the intermediate code of link-time optimization keeps the path of its source, as `docs/tools/build.md` describes.
-if(NOT MSVC AND NOT HAYLEN_ENABLE_COVERAGE AND NOT HAYLEN_SANITIZERS STREQUAL "ADDRESS" AND NOT HAYLEN_BUILD_FUZZERS AND NOT (HAYLEN_LINK_TIME_OPTIMIZATION AND CMAKE_BUILD_TYPE STREQUAL "Release"))
+# Every object of the build names the files of the repository, of the build tree, of the CPM cache and of the prebuilt packages of Varn by `engine`, `build`, `deps` and `packages`, so it is the same in every folder. The check runs where the compiler maps every path that it writes: MSVC maps none, the programs of a coverage build name the folder of their profiles, AddressSanitizer names each instrumented object after the path of its source, and the intermediate code of link-time optimization keeps the path of its source, as `docs/tools/build.md` describes. The check reads the objects of the compile commands that Ninja and Makefile builds write into `compile_commands.json`.
+if(CMAKE_GENERATOR MATCHES "Ninja|Makefiles" AND NOT MSVC AND NOT HAYLEN_ENABLE_COVERAGE AND NOT HAYLEN_SANITIZERS STREQUAL "ADDRESS" AND NOT HAYLEN_BUILD_FUZZERS AND NOT (HAYLEN_LINK_TIME_OPTIMIZATION AND CMAKE_BUILD_TYPE STREQUAL "Release"))
   set(object_folders "${CMAKE_SOURCE_DIR},${CMAKE_BINARY_DIR}")
   if(haylen_cpm_cache)
     string(APPEND object_folders ",${haylen_cpm_cache}")
