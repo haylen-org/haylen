@@ -4,13 +4,13 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch7, batch8 and batch10 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch7, batch8, batch10 and batch11 (on-demand) | US$43.48 (estimate) | US$110 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 11:56 UTC
+Last updated: 2026-11-30 12:04 UTC
 
 ## 🏃 Running Now
 
@@ -20,7 +20,8 @@ Last updated: 2026-11-30 11:56 UTC
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | batch7 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:00 | 2026-11-30 18:08, extended for the bundles of the streams | The two fixes of main with clang, GCC, the address and thread sanitizers, format and pytest, the landing of KB-350, KB-355 and KB-356, which passed, the web of KB-362 and its checks again, KB-359, and the 3D renderer once it sits on the fixes of main, since its first bundle failed on the missing fix of the reference test | US$1.50 | US$1 (estimate) |
 | 🟢 | batch8 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:10 | 2026-11-30 18:10 | The ten commits of KB-364, each with clang and GCC, and the head with the thread and address sanitizers, the web SDK, format and pytest, the four commits of the animation3d node components and the five commits of KB-363 to the blackboard | US$1.50 | US$0.75 (estimate) |
-| 🟡 | batch10 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:54 | 2026-11-30 18:54 | The physics3d vocabulary sweep with KB-173 and KB-176 to KB-178, twelve commits with clang and GCC, and the head with both sanitizers, the web SDK and the fuzzers | US$1.50 | starting |
+| 🟢 | batch10 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 10:54 | 2026-11-30 18:54 | The physics3d vocabulary sweep with KB-173 and KB-176 to KB-178, twelve commits with clang and GCC, and the head with both sanitizers, the web SDK and the fuzzers | US$1.50 | starting |
+| 🟡 | batch11 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 12:04 | 2026-11-30 16:04 | KB-345 and KB-347 again, alone since they measure the links: the path check of the owner's option A, the runtime of the thread sanitizer in the rpath, the shared cache without the bucket and the Release paths check of Linux | US$1.50 | starting |
 
 ### 🔷 Azure
 
