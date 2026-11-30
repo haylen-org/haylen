@@ -46,7 +46,7 @@ class Simulation final : public physics3d::Simulation {
     [[nodiscard]] std::optional<BodyId> addBody(const Body::Options& options) override;
     void destroyBody(BodyId id) override;
     [[nodiscard]] bool isBodyValid(BodyId id) const noexcept override;
-    [[nodiscard]] bool isCharacterBody(BodyId id) const noexcept override;
+    [[nodiscard]] BodyOwner getBodyOwner(BodyId id) const noexcept override;
     [[nodiscard]] std::size_t getBodySlot(BodyId id) const noexcept override;
     [[nodiscard]] Body::Type getBodyType(BodyId id) const override;
     void setBodyType(BodyId id, Body::Type value) override;
@@ -85,6 +85,7 @@ class Simulation final : public physics3d::Simulation {
     void collectActiveBodies(std::vector<BodyId>& ids) const override;
     [[nodiscard]] std::unique_ptr<CharacterMotion3D> createCharacter(const Character3D::Options& options) override;
     [[nodiscard]] std::unique_ptr<RigidCharacterMotion3D> createRigidCharacter(const RigidCharacter3D::Options& options) override;
+    [[nodiscard]] std::unique_ptr<WheeledVehicleMotion3D> createWheeledVehicle(BodyId chassis, const WheeledVehicle3D::Options& options) override;
 
     [[nodiscard]] math::Box getBounds() const override;
     [[nodiscard]] std::optional<Hit> castRay(const math::Ray3D& ray, Collect collect, const QueryFilter& filter) const override;
@@ -135,6 +136,9 @@ class Simulation final : public physics3d::Simulation {
     void setCharacterBodyShape(BodyId id, std::shared_ptr<const physics3d::CollisionShape3D> shape);
     void releaseCharacterBody(BodyId id);
 
+    // A body that a vehicle drives belongs to the vehicle.
+    void setBodyOwner(BodyId id, BodyOwner owner);
+
   private:
     // What a body keeps beside its body of Jolt: the shape it took, its own copy of a mutable compound, and the mass, inertia and center of mass that were set.
     struct Record {
@@ -143,7 +147,7 @@ class Simulation final : public physics3d::Simulation {
         std::optional<float> mass;
         std::optional<math::Vec3> inertia;
         std::optional<math::Vec3> centerOfMass;
-        bool character = false;
+        BodyOwner owner = BodyOwner::World;
     };
 
     static constexpr std::size_t kMegabyte = std::size_t{1} << 20;

@@ -170,7 +170,7 @@ class Body final {
 
     [[nodiscard]] bool isValid() const noexcept;
 
-    // Destroys the body with the joints that hold it. Destroying a destroyed body does nothing. The body of a character goes with its character, so destroying it, changing its type or changing its shape throws `std::logic_error`.
+    // Destroys the body with the joints that hold it. Destroying a destroyed body does nothing. The body of a character or a vehicle goes with its owner, so destroying it, changing its type or changing its shape throws `std::logic_error`.
     void destroy();
 
     // A static body never moves, a kinematic body moves only as its velocity or `moveTo` says, and a dynamic body moves by every force and contact. Throws `std::invalid_argument` when the shape does not suit the type, as `World::addBody` says.

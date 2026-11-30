@@ -280,6 +280,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/Raycast3D.cpp
   src/3d/physics/RigidCharacter3D.cpp
   src/3d/physics/ShapeCast3D.cpp
+  src/3d/physics/VehicleGearbox3D.cpp
+  src/3d/physics/WheeledVehicle3D.cpp
   src/3d/physics/World.cpp
   src/3d/physics/WorldSettings.cpp
   src/3d/physics/WorldSlots.cpp
@@ -308,6 +310,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/jolt/StepAllocator.cpp
   src/3d/physics/jolt/StepJobs.cpp
   src/3d/physics/jolt/VirtualCharacter3D.cpp
+  src/3d/physics/jolt/WheeledConstraint3D.cpp
   src/3d/spatial/AabbTree.cpp
   src/3d/spatial/Bvh.cpp
   src/3d/spatial/BvhNodes.cpp

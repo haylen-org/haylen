@@ -77,8 +77,8 @@ class BackendRegistryTest : public ::testing::Test {
             [[nodiscard]] bool isBodyValid(BodyId) const noexcept override {
                 return false;
             }
-            [[nodiscard]] bool isCharacterBody(BodyId) const noexcept override {
-                return false;
+            [[nodiscard]] BodyOwner getBodyOwner(BodyId) const noexcept override {
+                return BodyOwner::World;
             }
             [[nodiscard]] std::size_t getBodySlot(BodyId) const noexcept override {
                 return 0;
@@ -181,6 +181,9 @@ class BackendRegistryTest : public ::testing::Test {
                 throw std::logic_error(kNoBodies);
             }
             [[nodiscard]] std::unique_ptr<RigidCharacterMotion3D> createRigidCharacter(const RigidCharacter3D::Options&) override {
+                throw std::logic_error(kNoBodies);
+            }
+            [[nodiscard]] std::unique_ptr<WheeledVehicleMotion3D> createWheeledVehicle(BodyId, const WheeledVehicle3D::Options&) override {
                 throw std::logic_error(kNoBodies);
             }
             bool applyBuoyancy(BodyId, const Body::Water&, math::Vec3, float, bool) override {

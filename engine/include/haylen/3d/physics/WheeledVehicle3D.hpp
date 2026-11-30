@@ -1,0 +1,143 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/VehicleEngine3D.hpp"
+#include "haylen/3d/physics/VehicleGearbox3D.hpp"
+#include "haylen/3d/physics/VehicleWheelState3D.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::physics3d {
+
+class World;
+class WheeledVehicleMotion3D;
+
+// A car or a motorcycle of a 3D world: a dynamic body, its chassis, held up by wheels on springs that cast down to the ground in every step, driven by an engine through a gearbox and differentials, steered by its front wheels and kept from rolling by its anti-roll bars. With `lean`, it is a motorcycle of two wheels, front wheel first, which leans into its turns and stays upright as it rides. The vehicle drives every step of its world until it is destroyed, so it must go before its world.
+class WheeledVehicle3D final {
+  public:
+    // A wheel, attached at `position` of the chassis, where its suspension starts, and travelling along `suspensionDirection` between the two lengths in meters, as a spring of the frequency in hertz and the damping ratio. The wheel turns around `steeringAxis` up to `maxSteerAngle` radians, and its brakes give at most the torques in newton meters. Directions are in the space of the chassis.
+    struct Wheel {
+        math::Vec3 position{};
+        math::Vec3 suspensionDirection{0.0F, -1.0F, 0.0F};
+        math::Vec3 steeringAxis{0.0F, 1.0F, 0.0F};
+        math::Vec3 up{0.0F, 1.0F, 0.0F};
+        math::Vec3 forward = math::Vec3::forward();
+        float suspensionMinLength = 0.3F;
+        float suspensionMaxLength = 0.5F;
+        float suspensionFrequency = 1.5F;
+        float suspensionDamping = 0.5F;
+        float radius = 0.3F;
+        float width = 0.1F;
+        float maxSteerAngle = 70.0F * math::Math::kPi / 180.0F;
+        float maxBrakeTorque = 1500.0F;
+        float maxHandBrakeTorque = 4000.0F;
+    };
+
+    // A differential between two wheels, by their indexes in the list of wheels, or of one wheel, which takes all its torque, as the rear wheel of a motorcycle does: its ratio, the share of the torque that goes to the left wheel, how much faster one wheel may spin than the other before the differential locks, and the share of the torque of the engine that it takes.
+    struct Differential {
+        std::optional<std::size_t> leftWheel = 0;
+        std::optional<std::size_t> rightWheel = 1;
+        float ratio = 3.42F;
+        float leftRightSplit = 0.5F;
+        float limitedSlipRatio = 1.4F;
+        float engineTorqueRatio = 1.0F;
+    };
+
+    // An anti-roll bar between two wheels, by their indexes, whose stiffness in newtons per meter keeps the chassis from rolling in turns.
+    struct AntiRollBar {
+        std::size_t leftWheel = 0;
+        std::size_t rightWheel = 1;
+        float stiffness = 1000.0F;
+    };
+
+    // How a motorcycle leans: the most it leans in radians and the spring and damping that keep it at the lean of its turn.
+    struct Lean {
+        float maxAngle = 45.0F * math::Math::kPi / 180.0F;
+        float springConstant = 5000.0F;
+        float springDamping = 1000.0F;
+    };
+
+    // The chassis is a dynamic body of the shape, the mass in kilograms and the center of mass, which a car keeps low so it does not roll over. The up and forward directions are those of the chassis, and the vehicle limits how far it pitches or rolls, a quarter turn and more for no limit. The category and mask belong to the chassis, and the wheels find the bodies that the mask takes.
+    struct Options {
+        std::shared_ptr<const CollisionShape3D> shape{};
+        math::Vec3 position{};
+        math::Quat rotation = math::Quat::identity();
+        float mass = 1500.0F;
+        std::optional<math::Vec3> centerOfMass{};
+        std::uint32_t category = 1;
+        std::uint32_t mask = ~std::uint32_t{0};
+        math::Vec3 up{0.0F, 1.0F, 0.0F};
+        math::Vec3 forward = math::Vec3::forward();
+        float maxPitchRollAngle = math::Math::kPi;
+        std::vector<Wheel> wheels{};
+        VehicleEngine3D engine{};
+        VehicleGearbox3D gearbox{};
+        std::vector<Differential> differentials{};
+        float differentialLimitedSlipRatio = 1.4F;
+        std::vector<AntiRollBar> antiRollBars{};
+        std::optional<Lean> lean{};
+    };
+
+    // What the driver does: the throttle from -1 to 1, which reverses an automatic gearbox below 0, the steering from -1, left, to 1, right, and the brake and the hand brake from 0 to 1.
+    struct Input {
+        float forward = 0.0F;
+        float right = 0.0F;
+        float brake = 0.0F;
+        float handBrake = 0.0F;
+    };
+
+    // Throws `std::invalid_argument` with a sentence that names the option for a missing shape or one without a volume, no wheels, a wheel, a differential or an anti-roll bar out of range, a motorcycle without two wheels and values that are not finite, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed.
+    WheeledVehicle3D(World& owner, Options settings);
+    ~WheeledVehicle3D();
+
+    WheeledVehicle3D(const WheeledVehicle3D&) = delete;
+    WheeledVehicle3D& operator=(const WheeledVehicle3D&) = delete;
+
+    // Takes the vehicle and its chassis out of the world at once. Destroying a destroyed vehicle does nothing.
+    void destroy() noexcept;
+    [[nodiscard]] bool isValid() const noexcept {
+        return motion != nullptr;
+    }
+
+    // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the vehicle is destroyed. An input that moves the vehicle wakes its chassis.
+    [[nodiscard]] Input getInput() const;
+    void setInput(const Input& value);
+
+    [[nodiscard]] float getEngineRPM() const;
+
+    // The gear of the gearbox: above 0 forward, below 0 reverse and 0 for neutral. Setting it shifts a manual gearbox, and throws `std::invalid_argument` for a gear it does not have.
+    [[nodiscard]] int getGear() const;
+    void setGear(int value);
+
+    [[nodiscard]] std::size_t getWheelCount() const;
+
+    // Throws `std::out_of_range` for an index past the last wheel.
+    [[nodiscard]] VehicleWheelState3D getWheel(std::size_t index) const;
+
+    // The chassis, a dynamic body of the world, whose events, data, friction and filters change through it, and which goes with the vehicle.
+    [[nodiscard]] Body getBody() const;
+
+    [[nodiscard]] const Options& getOptions() const noexcept {
+        return options;
+    }
+
+  private:
+    void check(const Options& value) const;
+    void requireLive() const;
+
+    World& world;
+    Options options;
+    std::unique_ptr<WheeledVehicleMotion3D> motion;
+    Body body;
+    Input input{};
+};
+
+} // namespace haylen::physics3d

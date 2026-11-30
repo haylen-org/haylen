@@ -246,6 +246,7 @@ class World final {
     friend class Body;
     friend class Character3D;
     friend class RigidCharacter3D;
+    friend class WheeledVehicle3D;
     friend class Joint;
 
     // The limits that break a joint, which the world checks after every step.

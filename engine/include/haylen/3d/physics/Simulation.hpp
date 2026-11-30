@@ -19,6 +19,7 @@
 #include "haylen/3d/physics/ContactPoint3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
+#include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/math/Box.hpp"
@@ -60,6 +61,13 @@ class Simulation {
         float fraction = 0.0F;
         float depth = 0.0F;
         std::optional<std::uint32_t> child{};
+    };
+
+    // Who a body belongs to.
+    enum class BodyOwner : std::uint8_t {
+        World,
+        Character,
+        Vehicle,
     };
 
     // Which hit of a cast to return: the closest one, or any one, which stops at the first hit it finds.
@@ -132,8 +140,8 @@ class Simulation {
     virtual void destroyBody(BodyId id) = 0;
     [[nodiscard]] virtual bool isBodyValid(BodyId id) const noexcept = 0;
 
-    // A body that a character made and moves, which goes with the character.
-    [[nodiscard]] virtual bool isCharacterBody(BodyId id) const noexcept = 0;
+    // The owner of a body: the world, or a character or a vehicle that made it and moves it, which the body goes with.
+    [[nodiscard]] virtual BodyOwner getBodyOwner(BodyId id) const noexcept = 0;
 
     // The slot of a body below `maxBodies`, which the world keeps per-body data at.
     [[nodiscard]] virtual std::size_t getBodySlot(BodyId id) const noexcept = 0;
@@ -223,6 +231,9 @@ class Simulation {
 
     // Makes the motion of a rigid character of options that the character checked, a dynamic body of the simulation with its rotation locked.
     [[nodiscard]] virtual std::unique_ptr<RigidCharacterMotion3D> createRigidCharacter(const RigidCharacter3D::Options& options) = 0;
+
+    // Makes the motion of a wheeled vehicle of options that the vehicle checked on the chassis, a dynamic body of the simulation, which then belongs to the vehicle. The world destroys the chassis once the motion is gone.
+    [[nodiscard]] virtual std::unique_ptr<WheeledVehicleMotion3D> createWheeledVehicle(BodyId chassis, const WheeledVehicle3D::Options& options) = 0;
 
     // Fills `ids` with the bodies that are awake, in the storage it holds, so a world that keeps the vector allocates nothing once it grew.
     virtual void collectActiveBodies(std::vector<BodyId>& ids) const = 0;

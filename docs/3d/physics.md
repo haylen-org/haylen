@@ -301,6 +301,34 @@ The velocity of a character is its own, such as the run of the player, and the c
 
 The character stands still on slopes up to `maxSlopeAngle` and walks up them at full speed, so the sideways part of its velocity is how fast it walks along the ground, uphill and downhill alike. A slope steeper than `maxSlopeAngle` holds the character as a wall does, and it slides down such a slope while nothing else holds it. The method `character:ground()` tells that it stands on steep ground, with the normal of that ground. A stair up to `stepHeight` is a step it walks onto. The round bottom of a capsule reaches a little higher, since an edge just above the step meets the round bottom at a slope the character can climb, so a capsule mounts edges up to `stepHeight + radius * (1 - cos(maxSlopeAngle))`, about 0.51 meters for the default step and slope and a radius of 0.3, and a taller edge blocks it. A shape whose capsule a compound lifts by half its height puts the feet of the character at its position, so the position is where it stands. Crouching is a switch to a shorter shape, and standing up again switches back only where the taller shape fits, so a low ceiling keeps the character crouched.
 
+## Vehicles
+
+A vehicle is a body held up by wheels that act on their own: each wheel casts down to the ground in every step, a spring of its suspension pushes the body up, and the friction of its tire drives, brakes and steers. A [`WheeledVehicle3D`](../lua-api/physics3d.md#wheeledvehicle3d), which `world:addWheeledVehicle` makes, is a car or, with the option `lean`, a motorcycle. Its engine turns the wheels through a gearbox, automatic by default, and through differentials, which split the torque between two wheels, so a car with one differential on its front wheels is front-wheel drive and one with differentials on both axles drives all four. Anti-roll bars between the wheels of an axle keep the body from rolling in turns, and a center of mass below the middle of the body keeps a car from tipping over.
+
+The vehicle owns its body, the chassis, which `vehicle.body` returns, so it collides, sleeps and reports contacts as any body does. The app drives it by its input: `forward` is the throttle, which reverses an automatic gearbox below 0, `right` steers, and `brake` and `handBrake` slow it down. The wheels report where their models go after every step, so a scene draws them where the vehicle put them.
+
+```lua
+local car = world:addWheeledVehicle({
+    shape = physics3d.newBox({1.8, 0.6, 4}),
+    position = {0, 1, 0},
+    centerOfMass = {0, -0.3, 0},
+    wheels = {
+        {position = {-0.9, -0.3, -1.4}, maxSteerAngle = 0.5},
+        {position = {0.9, -0.3, -1.4}, maxSteerAngle = 0.5},
+        {position = {-0.9, -0.3, 1.4}, maxSteerAngle = 0},
+        {position = {0.9, -0.3, 1.4}, maxSteerAngle = 0},
+    },
+    differentials = {{leftWheel = 1, rightWheel = 2}},
+    antiRollBars = {{leftWheel = 1, rightWheel = 2}, {leftWheel = 3, rightWheel = 4}},
+})
+
+function scene:fixedUpdate(seconds)
+    car.forward = input.value('throttle')
+    car.right = input.value('steer')
+    self.world:step(seconds)
+end
+```
+
 ## Contacts and events
 
 A world tells the app what happened in a step through the events that `world:on` connects to, such as `contactBegin` when two bodies start touching or `sensorBegin` when a body enters a trigger zone. A listener ends with its owner, so the listeners of a scene end when it unloads. The [reference](../lua-api/physics3d.md#contacts-and-events) lists every event and the tables its listeners receive.

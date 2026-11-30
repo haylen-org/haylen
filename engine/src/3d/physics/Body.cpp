@@ -197,8 +197,13 @@ void Body::destroy() {
 }
 
 void Body::requireOwnBody() const {
-    if (world->getSimulation().isCharacterBody(id)) {
+    switch (world->getSimulation().getBodyOwner(id)) {
+    case Simulation::BodyOwner::World:
+        return;
+    case Simulation::BodyOwner::Character:
         throw std::logic_error("The body of a 3D character belongs to the character. Change it through the character.");
+    case Simulation::BodyOwner::Vehicle:
+        throw std::logic_error("The body of a 3D vehicle belongs to the vehicle. Change it through the vehicle.");
     }
 }
 

@@ -852,6 +852,87 @@ Takes the body of the character out of the world at once. Destroying a destroyed
 | `up`, `maxSlopeAngle` | | read and write | The options of the same names. |
 | `valid` | boolean | read | Whether the character and its world live. |
 
+## WheeledVehicle3D
+
+A `WheeledVehicle3D`, named `haylen.WheeledVehicle3D` in messages, is a car or a motorcycle: a dynamic body, its chassis, held up by wheels that cast down to the ground in every step, driven by an engine through a gearbox and differentials and kept from rolling by anti-roll bars. Its world drives it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how its parts work together. Every member but `valid` and `destroy` raises `The 3D vehicle was destroyed.` once it is gone, and `The 3D physics world of the vehicle was destroyed.` once its world is gone.
+
+### world:addWheeledVehicle(options)
+
+Makes a vehicle of the world with its chassis. The table `options` needs `shape` and `wheels`, and an unknown key in it or in its tables raises `Unknown option "<key>".`. Directions and positions are in the space of the chassis, which faces negative `z` and has `y` up unless `forward` and `up` say otherwise.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | CollisionShape3D | required | The shape of the chassis, which needs a volume. |
+| `position`, `rotation` | Vec3, Quat | the origin, no turn | Where the vehicle starts. |
+| `mass` | number | `1500` | The mass of the chassis in kilograms. |
+| `centerOfMass` | Vec3 | the center of the shape | The center of mass of the chassis, which a car keeps low. |
+| `category`, `mask` | string, integer or list | the first category, every category | The categories of the chassis and of the bodies that it and its wheels collide with. |
+| `up`, `forward` | Vec3 | `{0, 1, 0}`, `{0, 0, -1}` | The up and forward directions of the chassis, unit vectors. |
+| `maxPitchRollAngle` | number | pi | How far the chassis may pitch or roll, in radians, pi for no limit. |
+| `wheels` | list | required | The wheels, as the next table lists. |
+| `engine` | table | | `maxTorque` in newton meters, `500`, `minRPM` and `maxRPM`, `1000` and `6000`, `inertia`, `0.5`, and `angularDamping`, `0.2`. |
+| `gearbox` | table | | `mode`, `'automatic'` or `'manual'`, `gearRatios`, `{2.66, 1.78, 1.3, 1, 0.74}`, `reverseGearRatios`, `{-2.9}`, `switchTime`, `0.5`, `clutchReleaseTime`, `0.3`, `switchLatency`, `0.5`, `shiftUpRPM` and `shiftDownRPM`, `4000` and `2000`, and `clutchStrength`, `10`. |
+| `differentials` | list | none | Tables of `leftWheel` and `rightWheel`, the places of two wheels in `wheels`, or `false` on one side for a differential of one wheel, which takes all the torque, `ratio`, `3.42`, `leftRightSplit`, the share of torque that goes left, `0.5`, `limitedSlipRatio`, `1.4`, and `engineTorqueRatio`, the share of the engine it takes, `1`. |
+| `differentialLimitedSlipRatio` | number | `1.4` | How much faster one differential may spin than the others before they lock. |
+| `antiRollBars` | list | none | Tables of `leftWheel`, `rightWheel` and `stiffness` in newtons per meter, `1000`. |
+| `lean` | table | none | Makes a motorcycle of two wheels, the front wheel first, with `maxAngle`, 45 degrees in radians, `springConstant`, `5000`, and `springDamping`, `1000`. |
+
+Each wheel takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `position` | Vec3 | the origin | Where its suspension starts on the chassis. |
+| `suspensionDirection`, `steeringAxis`, `up`, `forward` | Vec3 | `{0, -1, 0}`, `{0, 1, 0}`, `{0, 1, 0}`, `{0, 0, -1}` | How the suspension travels, the axis it steers around, and its up and forward. |
+| `suspensionMinLength`, `suspensionMaxLength` | number | `0.3`, `0.5` | How far the suspension travels, in meters. |
+| `suspensionFrequency`, `suspensionDamping` | number | `1.5`, `0.5` | The spring of the suspension in hertz and its damping ratio. |
+| `radius`, `width` | number | `0.3`, `0.1` | The size of the wheel in meters. |
+| `maxSteerAngle` | number | 70 degrees in radians | How far the wheel steers, 0 for a wheel that does not steer. |
+| `maxBrakeTorque`, `maxHandBrakeTorque` | number | `1500`, `4000` | The most the brake and the hand brake hold the wheel, in newton meters. |
+
+- No wheels raise `A 3D vehicle needs at least one wheel.`, and a missing list raises `A 3D vehicle needs the option "wheels", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.`.
+- A differential or an anti-roll bar of a wheel that is not in the list, or of the same wheel twice, raises `The differentials and anti-roll bars of a 3D vehicle name two different wheels, or a differential one wheel, by their places in the list of wheels.`.
+- A motorcycle of another number of wheels raises `A 3D motorcycle needs two wheels, the front wheel first.`.
+- A world that holds `maxBodies` bodies already raises `The 3D physics world holds "maxBodies" bodies already.` with what to do.
+
+```lua
+local bike = world:addWheeledVehicle({
+    shape = physics3d.newBox({0.4, 0.6, 1.6}),
+    mass = 240,
+    centerOfMass = {0, -0.3, 0},
+    wheels = {{position = {0, -0.3, -0.75}, maxSteerAngle = 0.5}, {position = {0, -0.3, 0.75}, maxSteerAngle = 0}},
+    differentials = {{leftWheel = false, rightWheel = 2}},
+    engine = {maxTorque = 150},
+    lean = {},
+})
+```
+
+### vehicle:wheel(index)
+
+Returns the state of the wheel at the place `index` after the last step: `position` and `rotation`, where its model goes, with its axle along `x`, `contact`, whether it touches the ground, `ground`, the body it touches or `nil`, `contactPoint` and `contactNormal`, `suspensionLength` in meters, `angularVelocity` in radians per second, `steerAngle` in radians and `longitudinalSlip` and `lateralSlip`, how much it slips along and across its direction. An index outside the vehicle raises a bad argument error with `the wheel index is outside the vehicle`.
+
+```lua
+for index = 1, car.wheelCount do
+    local wheel = car:wheel(index)
+    wheelModels[index]:setTransform(wheel.position, wheel.rotation)
+end
+```
+
+### vehicle:destroy()
+
+Takes the vehicle and its chassis out of the world at once. Destroying a destroyed vehicle does nothing.
+
+### WheeledVehicle3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `forward`, `right` | number | read and write | The throttle and the steering, from -1 to 1. A throttle below 0 reverses an automatic gearbox, and an input that moves the vehicle wakes it. |
+| `brake`, `handBrake` | number | read and write | The brake and the hand brake, from 0 to 1. A value out of range raises `The "forward" and "right" inputs of a 3D vehicle go from -1 to 1, and its "brake" and "handBrake" from 0 to 1.`. |
+| `rpm` | number | read | The revolutions per minute of the engine. |
+| `gear` | integer | read and write | The gear, above 0 forward, below 0 reverse and 0 for neutral. Writing shifts, and a gear that the gearbox lacks raises `The gearbox of the 3D vehicle has no such gear.`. |
+| `wheelCount` | integer | read | The number of wheels. |
+| `body` | Body3D | read | The chassis, whose events, data, friction and filters change through it, while destroying it or changing its type or shape raises `The body of a 3D vehicle belongs to the vehicle. Change it through the vehicle.`. |
+| `valid` | boolean | read | Whether the vehicle and its world live. |
+
 ## Body3D
 
 A `Body3D`, named `haylen.Body3D` in messages, is an object of a world that collides with its shape. The method [`world:addBody`](#worldaddbodyoptions) makes one. Every member but `valid` and `destroy` raises `The 3D physics body was destroyed.` once the body is gone, and `The 3D physics world of the body was destroyed.` once its world is gone. Two values of the same body compare equal with `==`. The [guide](../3d/physics.md#bodies) explains the types of bodies and how they move.

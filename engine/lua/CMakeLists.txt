@@ -82,6 +82,8 @@ set(HAYLEN_LUA_SOURCES
   src/3d/physics/JointBinding.cpp
   src/3d/physics/Physics3DBinding.cpp
   src/3d/physics/RigidCharacter3DBinding.cpp
+  src/3d/physics/VehicleParts3DBinding.cpp
+  src/3d/physics/WheeledVehicle3DBinding.cpp
   src/3d/physics/World3DQueryBinding.cpp
   src/3d/physics/WorldBinding.cpp
   src/3d/spatial/MeshBvhBinding.cpp

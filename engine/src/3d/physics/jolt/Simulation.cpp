@@ -17,6 +17,7 @@
 #include "3d/physics/jolt/Materials.hpp"
 #include "3d/physics/jolt/StateHasher.hpp"
 #include "3d/physics/jolt/VirtualCharacter3D.hpp"
+#include "3d/physics/jolt/WheeledConstraint3D.hpp"
 
 namespace haylen::physics3d::jolt {
 
@@ -160,9 +161,9 @@ bool Simulation::isBodyValid(BodyId id) const noexcept {
     return system.GetBodyLockInterfaceNoLock().TryGetBody(JPH::BodyID(id)) != nullptr;
 }
 
-bool Simulation::isCharacterBody(BodyId id) const noexcept {
+Simulation::BodyOwner Simulation::getBodyOwner(BodyId id) const noexcept {
     const std::size_t slot = getBodySlot(id);
-    return slot < records.size() && records[slot].character;
+    return slot < records.size() ? records[slot].owner : BodyOwner::World;
 }
 
 void Simulation::adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<const physics3d::CollisionShape3D> shape, std::optional<float> mass) {
@@ -181,7 +182,7 @@ void Simulation::adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<const
     Record record;
     record.shape = std::move(shape);
     record.mass = mass;
-    record.character = true;
+    record.owner = BodyOwner::Character;
     records[slot] = std::move(record);
 }
 
@@ -758,6 +759,16 @@ std::unique_ptr<CharacterMotion3D> Simulation::createCharacter(const Character3D
 
 std::unique_ptr<RigidCharacterMotion3D> Simulation::createRigidCharacter(const RigidCharacter3D::Options& options) {
     return std::make_unique<DynamicCharacter3D>(*this, options);
+}
+
+std::unique_ptr<WheeledVehicleMotion3D> Simulation::createWheeledVehicle(BodyId chassis, const WheeledVehicle3D::Options& options) {
+    auto motion = std::make_unique<WheeledConstraint3D>(system, getBody(chassis), options);
+    setBodyOwner(chassis, BodyOwner::Vehicle);
+    return motion;
+}
+
+void Simulation::setBodyOwner(BodyId id, BodyOwner owner) {
+    getRecord(id).owner = owner;
 }
 
 math::Box Simulation::getBounds() const {
