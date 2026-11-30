@@ -67,10 +67,17 @@ template <typename Result, typename... Args> class InplaceFunction<Result(Args..
     }
 
   private:
+    // The operations of one kind of callable. Its constructor sets every operation, so the constant of each kind is built by it and never by a default constructor that fills it with zeros.
     struct Operations {
-        Result (*invoke)(void* callable, Args&&... args);
-        void (*relocate)(void* from, void* to) noexcept;
-        void (*destroy)(void* callable) noexcept;
+        using Invoke = Result (*)(void* callable, Args&&... args);
+        using Relocate = void (*)(void* from, void* to) noexcept;
+        using Destroy = void (*)(void* callable) noexcept;
+
+        constexpr Operations(Invoke invoker, Relocate relocator, Destroy destroyer) noexcept : invoke(invoker), relocate(relocator), destroy(destroyer) {}
+
+        Invoke invoke;
+        Relocate relocate;
+        Destroy destroy;
     };
 
     template <typename Callable> static Result invokeCallable(void* callable, Args&&... args) {
