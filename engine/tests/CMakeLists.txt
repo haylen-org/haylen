@@ -1,5 +1,6 @@
 set(HAYLEN_TEST_SOURCES
   support/AllocationTrackerTests.cpp
+  support/MaterialShadersTests.cpp
   support/TemporaryDirectoryTests.cpp
   support/TestPathsTests.cpp
   2d/animation/AnimatedBatchTests.cpp
@@ -337,6 +338,11 @@ endif()
 find_program(HAYLEN_UV uv REQUIRED)
 # The checkout is the folder that holds the engine, without a separator at its end, so the paths that start from it join with one separator.
 cmake_path(GET HAYLEN_ENGINE_DIR PARENT_PATH haylen_checkout_dir)
+# The material tests run that tooling without syncing its environment, so the tests that ctest runs at once never write into it together, and the configure step syncs it once for them.
+execute_process(COMMAND "${HAYLEN_UV}" sync --frozen --project "${haylen_checkout_dir}" RESULT_VARIABLE haylen_uv_sync OUTPUT_VARIABLE haylen_uv_sync_output ERROR_VARIABLE haylen_uv_sync_output)
+if(NOT haylen_uv_sync EQUAL 0)
+  message(FATAL_ERROR "The command \"uv sync\" could not prepare the environment of the tooling that the material tests run, and printed:\n${haylen_uv_sync_output}")
+endif()
 set(haylen_test_paths uv "${HAYLEN_UV}" toolingRoot "${haylen_checkout_dir}" shaderCompiler "${HAYLEN_SHADERC}" data "${CMAKE_CURRENT_LIST_DIR}/data" docs "${haylen_checkout_dir}/docs")
 # On Windows the tests also run the decoder of Media Foundation, the font fallback of DirectWrite and the reader of the accessibility settings, which need no window, on the clip made for the tests in `data/video`.
 if(WIN32)
