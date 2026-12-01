@@ -52,12 +52,19 @@ World::~World() {
     destroy();
 }
 
+// The helpers that hold parts of the simulation let go of them first, while the simulation still lives.
 void World::destroy() noexcept {
     if (simulation == nullptr) {
         return;
     }
 
     finishReads();
+    while (!destroyHooks.empty()) {
+        const std::function<void()> hook = std::move(destroyHooks.front().second);
+        destroyHooks.erase(destroyHooks.begin());
+        hook();
+    }
+
     WorldSlots::release(key);
     key = 0;
     hooks.clear();
@@ -267,6 +274,17 @@ void World::removeStepHook(std::uint64_t id) {
 
     (*found)->removed = true;
     hooks.erase(found);
+}
+
+std::uint64_t World::addDestroyHook(std::function<void()> hook) {
+    checkLive();
+    const std::uint64_t id = nextHook++;
+    destroyHooks.emplace_back(id, std::move(hook));
+    return id;
+}
+
+void World::removeDestroyHook(std::uint64_t id) {
+    std::erase_if(destroyHooks, [id](const std::pair<std::uint64_t, std::function<void()>>& each) { return each.first == id; });
 }
 
 // A hook may add, remove or run hooks and destroy the world, so the phase runs a snapshot of them, holding each one while it runs, and stops once the world is gone.

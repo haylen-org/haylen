@@ -128,6 +128,10 @@ class World final {
     std::uint64_t addStepHook(StepPhase phase, StepHook hook);
     void removeStepHook(std::uint64_t id);
 
+    // Adds a function that runs once when the world ends, before its simulation goes, which is how a helper that holds a part of the simulation, such as the motion of a vehicle or a character, lets go of it, so the helper turns invalid with its world instead of reaching into a simulation that is gone. A function may remove functions, which then never run. Removing a function that the world does not hold does nothing.
+    std::uint64_t addDestroyHook(std::function<void()> hook);
+    void removeDestroyHook(std::uint64_t id);
+
     // Copies the transform of every body into the values, seven floats for each body in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, or moves every body to them, which syncs thousands of models with their bodies in one call. With a blend from 0 to 1, a world that interpolates gives each body between its transforms of the last two steps. Every body must be a live body of the world, and the values must hold seven floats for each one. Throws `std::invalid_argument` otherwise, and `std::logic_error` for a blend in a world that does not interpolate.
     void readTransforms(std::span<const Body> bodies, std::span<float> values, std::optional<float> blend = std::nullopt) const;
     void writeTransforms(std::span<const Body> bodies, std::span<const float> values);
@@ -380,6 +384,7 @@ class World final {
 
     std::vector<std::shared_ptr<Hook>> hooks;
     std::vector<std::shared_ptr<Hook>> runningHooks;
+    std::vector<std::pair<std::uint64_t, std::function<void()>>> destroyHooks;
     std::uint64_t nextHook = 1;
 
     std::vector<Motion> motions;

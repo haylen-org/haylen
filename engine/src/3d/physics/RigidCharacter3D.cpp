@@ -27,6 +27,7 @@ RigidCharacter3D::RigidCharacter3D(World& owner, Options settings) : world(owner
     body = world.adoptBody(motion->getBodyId());
     motion->findGround();
     hook = world.addStepHook(World::StepPhase::After, [this](float) { motion->findGround(); });
+    ending = world.addDestroyHook([this] { destroy(); });
 }
 
 RigidCharacter3D::~RigidCharacter3D() {
@@ -40,7 +41,9 @@ void RigidCharacter3D::destroy() noexcept {
     }
 
     world.removeStepHook(hook);
+    world.removeDestroyHook(ending);
     hook = 0;
+    ending = 0;
     world.forgetBody(body.getId());
     motion.reset();
 }

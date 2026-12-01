@@ -16,7 +16,7 @@ namespace haylen::physics3d {
 class World;
 class CharacterMotion3D;
 
-// A character of a 3D world that moves by its velocity before every step, in C++, through the collision of its shape instead of the solver, so it stands still on slopes it can climb, slides down steeper ones, steps up stairs, sticks to the floor going down, rides moving platforms with their velocity and pushes the bodies it walks into with its strength. Characters of a world block each other. A character has a body of the world that moves with it, so bodies, rigid characters and queries meet it as they meet any body, unless its options turn the body off, and then bodies meet it only as it pushes them and queries never find it. The character moves every step of its world until it is destroyed, so it must go before its world.
+// A character of a 3D world that moves by its velocity before every step, in C++, through the collision of its shape instead of the solver, so it stands still on slopes it can climb, slides down steeper ones, steps up stairs, sticks to the floor going down, rides moving platforms with their velocity and pushes the bodies it walks into with its strength. Characters of a world block each other. A character has a body of the world that moves with it, so bodies, rigid characters and queries meet it as they meet any body, unless its options turn the body off, and then bodies meet it only as it pushes them and queries never find it. The character moves every step of its world until it or its world is destroyed, and the object of the world must outlive it.
 class Character3D final {
   public:
     // The shape needs a volume, and the up direction is a unit vector. The body of the character is a kinematic body of the world that moves with it, which takes the shape of the character, or `innerShape` when it names one, and the category and the mask of the options, and `innerBody = false` makes the character without one. The slope is the steepest angle in radians it walks up, the step height how high a stair it steps onto in meters, and the floor distance how far down it sticks to the floor as it walks down slopes and stairs, where 0 turns either off. The mass in kilograms and the strength in newtons decide how hard it pushes bodies. The padding keeps it that far from the geometry, the recovery speed is the share of an overlap that it resolves in each step, and the predictive distance is how far outside its shape it looks for contacts. With gravity, the world pulls the character while nothing holds it, and the category and mask say what it collides with, as for a body.
@@ -91,6 +91,7 @@ class Character3D final {
     World& world;
     Options options;
     std::uint64_t hook = 0;
+    std::uint64_t ending = 0;
     std::unique_ptr<CharacterMotion3D> motion;
     std::optional<Body> body;
     math::Vec3 velocity{};

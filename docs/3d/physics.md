@@ -18,7 +18,7 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
-A world belongs to its owner, such as the scene that made it, and ends with it, so a world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone.
+A world belongs to its owner, such as the scene that made it, and ends with it, so a world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone. Its bodies, joints, characters and vehicles end with it, so their `valid` turns `false`, and destroying one of them afterward does nothing.
 
 An app makes as many worlds as it needs, such as one for the level and one for a preview of an object that turns in a menu. Worlds never touch each other.
 

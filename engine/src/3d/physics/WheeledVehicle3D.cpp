@@ -23,6 +23,7 @@ WheeledVehicle3D::WheeledVehicle3D(World& owner, Options settings) : world(owner
     options.rotation = chassis.rotation;
     body = world.addBody(chassis);
     motion = world.changeSimulation().createWheeledVehicle(body.getId(), options);
+    ending = world.addDestroyHook([this] { destroy(); });
 }
 
 WheeledVehicle3D::~WheeledVehicle3D() {
@@ -35,6 +36,8 @@ void WheeledVehicle3D::destroy() noexcept {
         return;
     }
 
+    world.removeDestroyHook(ending);
+    ending = 0;
     motion.reset();
     world.changeSimulation().destroyBody(body.getId());
     world.forgetBody(body.getId());

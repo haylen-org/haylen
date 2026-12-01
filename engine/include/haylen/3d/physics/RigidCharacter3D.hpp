@@ -15,7 +15,7 @@ namespace haylen::physics3d {
 class World;
 class RigidCharacterMotion3D;
 
-// A character of a 3D world that is a dynamic body whose rotation stays locked, so the solver moves it: gravity pulls it, bodies push it and it pushes them by its mass, and it meets virtual characters through their bodies. After every step it finds the ground it stands on, as a virtual character does, and its velocity is the velocity of its body. It neither walks stairs nor sticks to the floor, which a `Character3D` does. The character lives until it is destroyed, so it must go before its world.
+// A character of a 3D world that is a dynamic body whose rotation stays locked, so the solver moves it: gravity pulls it, bodies push it and it pushes them by its mass, and it meets virtual characters through their bodies. After every step it finds the ground it stands on, as a virtual character does, and its velocity is the velocity of its body. It neither walks stairs nor sticks to the floor, which a `Character3D` does. The character lives until it or its world is destroyed, and the object of the world must outlive it.
 class RigidCharacter3D final {
   public:
     // The shape needs a volume, and the up direction is a unit vector. The slope is the steepest angle in radians it stands on. The mass in kilograms, the friction, the gravity scale and the category and mask are those of its body, which change through the body once it is made.
@@ -77,6 +77,7 @@ class RigidCharacter3D final {
     World& world;
     Options options;
     std::uint64_t hook = 0;
+    std::uint64_t ending = 0;
     std::unique_ptr<RigidCharacterMotion3D> motion;
     Body body;
 };

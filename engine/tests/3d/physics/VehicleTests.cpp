@@ -8,6 +8,8 @@
 #include <string>
 
 #include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/World.hpp"
@@ -269,6 +271,29 @@ TEST_F(PhysicsVehicle3DTest, RefusesTracksWithSentencesThatNameThem) {
     EXPECT_EQ(world.getStats().bodies, 1);
     vehicle.destroy();
     EXPECT_EQ(world.getStats().bodies, 0);
+}
+
+// The vehicles and characters of a world let go of their part of the simulation when the world ends, so a helper that outlives the end of its world turns invalid instead of reaching into a simulation that is gone.
+TEST_F(PhysicsVehicle3DTest, LetsGoOfItsVehiclesAndCharactersWhenTheWorldEnds) {
+    World world({}, backend);
+    addFloor(world);
+    WheeledVehicle3D vehicle(world, car());
+    TrackedVehicle3D tracked(world, tank());
+    Character3D character(world, {.shape = make(CollisionShape3D::Capsule{.height = 1.8F, .radius = 0.3F}), .position = {10.0F, 1.0F, 0.0F}});
+    RigidCharacter3D rigid(world, {.shape = make(CollisionShape3D::Capsule{.height = 1.8F, .radius = 0.3F}), .position = {-10.0F, 1.0F, 0.0F}});
+    world.step(kStep);
+    EXPECT_EQ(world.getStats().bodies, 5);
+
+    world.destroy();
+    EXPECT_FALSE(vehicle.isValid());
+    EXPECT_FALSE(tracked.isValid());
+    EXPECT_FALSE(rigid.isValid());
+    EXPECT_FALSE(character.isValid());
+    EXPECT_THROW(static_cast<void>(vehicle.getEngineRPM()), std::logic_error);
+    vehicle.destroy();
+    tracked.destroy();
+    character.destroy();
+    rigid.destroy();
 }
 
 } // namespace haylen::physics3d

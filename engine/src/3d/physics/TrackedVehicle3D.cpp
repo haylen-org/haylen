@@ -23,6 +23,7 @@ TrackedVehicle3D::TrackedVehicle3D(World& owner, Options settings) : world(owner
     options.rotation = chassis.rotation;
     body = world.addBody(chassis);
     motion = world.changeSimulation().createTrackedVehicle(body.getId(), options);
+    ending = world.addDestroyHook([this] { destroy(); });
 }
 
 TrackedVehicle3D::~TrackedVehicle3D() {
@@ -35,6 +36,8 @@ void TrackedVehicle3D::destroy() noexcept {
         return;
     }
 
+    world.removeDestroyHook(ending);
+    ending = 0;
     motion.reset();
     world.changeSimulation().destroyBody(body.getId());
     world.forgetBody(body.getId());

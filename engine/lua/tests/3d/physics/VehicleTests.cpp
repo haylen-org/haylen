@@ -116,4 +116,24 @@ TEST(PhysicsVehicle3DLuaTest, SailsABoatOnWater) {
     EXPECT_EQ(fixture.lua("boat:destroy() local ok, message = pcall(function() return boat.forward end) return string.format('%s %s', tostring(boat.valid), message:match('The 3D boat.*'))"), "false The 3D boat was destroyed.");
 }
 
+// A vehicle and a character that outlive the end of their world turn invalid, and the collector frees them without reaching into the simulation that ended.
+TEST(PhysicsVehicle3DLuaTest, OutlivesTheEndOfItsWorld) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        world = physics3d.newWorld()
+        car = world:addWheeledVehicle({shape = physics3d.newBox({1.8, 0.6, 4}), position = {0, 1, 0}, wheels = {{position = {-0.9, -0.3, -1.4}}, {position = {0.9, -0.3, -1.4}}, {position = {-0.9, -0.3, 1.4}}, {position = {0.9, -0.3, 1.4}}}, differentials = {{leftWheel = 1, rightWheel = 2}}})
+        hero = world:addCharacter({shape = physics3d.newCapsule(1.8, 0.3), position = {10, 1, 0}})
+        world:step(1 / 60)
+        world:destroy()
+    )");
+    // clang-format on
+
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return string.format('%s %s', tostring(car.valid), tostring(hero.valid))"), "false false");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return car.rpm end) return message:match('The 3D physics.*')"), "The 3D physics world of the vehicle was destroyed.");
+    EXPECT_EQ(fixture.lua("car:destroy() car = nil hero = nil collectgarbage() collectgarbage() return 'freed'"), "freed");
+}
+
 } // namespace haylen::lua::physics3d

@@ -20,7 +20,7 @@ namespace haylen::physics3d {
 class World;
 class WheeledVehicleMotion3D;
 
-// A car or a motorcycle of a 3D world: a dynamic body, its chassis, held up by wheels on springs that cast down to the ground in every step, driven by an engine through a gearbox and differentials, steered by its front wheels and kept from rolling by its anti-roll bars. With `lean`, it is a motorcycle of two wheels, front wheel first, which leans into its turns and stays upright as it rides. The vehicle drives every step of its world until it is destroyed, so it must go before its world.
+// A car or a motorcycle of a 3D world: a dynamic body, its chassis, held up by wheels on springs that cast down to the ground in every step, driven by an engine through a gearbox and differentials, steered by its front wheels and kept from rolling by its anti-roll bars. With `lean`, it is a motorcycle of two wheels, front wheel first, which leans into its turns and stays upright as it rides. The vehicle drives every step of its world until it or its world is destroyed, and the object of the world must outlive it.
 class WheeledVehicle3D final {
   public:
     // A wheel, attached at `position` of the chassis, where its suspension starts, and travelling along `suspensionDirection` between the two lengths in meters, as a spring of the frequency in hertz and the damping ratio. The wheel turns around `steeringAxis` up to `maxSteerAngle` radians, and its brakes give at most the torques in newton meters. Directions are in the space of the chassis.
@@ -135,6 +135,7 @@ class WheeledVehicle3D final {
 
     World& world;
     Options options;
+    std::uint64_t ending = 0;
     std::unique_ptr<WheeledVehicleMotion3D> motion;
     Body body;
     Input input{};
