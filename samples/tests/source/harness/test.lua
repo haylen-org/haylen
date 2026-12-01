@@ -135,8 +135,11 @@ function Test:footer(hint, switches)
     }
 end
 
--- Leaves the frame with the action map of the project. Tests that override `exit` call it.
+-- Leaves the frame with the action map of the project, and writes the last lines of the checks of the test, which every test keeps in `results`, to the log. Tests that override `exit` call it.
 function Test:exit()
+    if self.results then
+        self.results:flush()
+    end
     if navigation.current == self.entry then
         navigation.current = nil
     end

@@ -46,8 +46,7 @@ function Results:set(key, state, name, detail)
     local before = {state = row.state, name = row.name, detail = row.detail}
     row.state, row.name, row.detail = state, name, tostring(detail or '')
     if settled then
-        local write = state == 'fail' and log.warning or log.info
-        write(string.format('[%s] %s', self.code, Results.describe(row)))
+        self:write(row)
     end
     if settled and state == 'fail' then
         events.emit('testCheckFailed', {code = self.code, message = name .. ': ' .. row.detail})
@@ -66,6 +65,33 @@ function Results:set(key, state, name, detail)
     if settled then
         self.gui:command('checks-scroll', 'scrollTo', {node = row.id})
     end
+end
+
+-- Writes the line of the row to the log, as a warning for a failure, and keeps it as the line the log last showed for the row.
+function Results:write(row)
+    local line = Results.describe(row)
+    local write = row.state == 'fail' and log.warning or log.info
+    write(string.format('[%s] %s', self.code, line))
+    row.logged = line
+end
+
+-- Writes the line of every settled row whose line changed since the log last showed it, such as a check that holds over a whole test and settles again with each new extreme, so the log ends with what the cards show. A test calls it as it ends.
+function Results:flush()
+    for _, row in ipairs(self.rows) do
+        if row.state ~= 'waiting' and row.logged ~= Results.describe(row) then
+            self:write(row)
+        end
+    end
+end
+
+-- Whether the log last showed the line that every settled row has now.
+function Results:isLogged()
+    for _, row in ipairs(self.rows) do
+        if row.state ~= 'waiting' and row.logged ~= Results.describe(row) then
+            return false
+        end
+    end
+    return true
 end
 
 -- The line of a row that the log and the label of its card share.

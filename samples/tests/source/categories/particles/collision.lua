@@ -20,7 +20,7 @@ local drops = particles2d.newEmitter({texture = droplet, gravity = {0, 1000}})
 drops:configure({collision = {type = 'world', bounce = 0.35, friction = 0.1}})
 drops:setCollisionWorld(world)  -- The shapes of a physics world.]]
 
-Collision.results = {{id = 'bounce', text = 'Bounce'}, {id = 'stick', text = 'Stick'}, {id = 'die', text = 'Die'}}
+Collision.outcomes = {{id = 'bounce', text = 'Bounce'}, {id = 'stick', text = 'Stick'}, {id = 'die', text = 'Die'}}
 Collision.floor = 360
 Collision.spout = -200
 -- The emitter of the balls stays at the origin, so the area of its walls, relative to it, is also where they are drawn.
@@ -89,7 +89,7 @@ function Collision:enter()
         hint = 'The sparks hit a floor, the balls stay inside the walls of the box and the drops hit the circle, the plank, the turning paddle and the ground of a physics world.',
         code = Collision.code,
         controls = {
-            ui.formField{label = 'What a spark does on the floor', ui.radioGroup{id = 'result', items = Collision.results, selected = self.result, onChange = function(event)
+            ui.formField{label = 'What a spark does on the floor', ui.radioGroup{id = 'result', items = Collision.outcomes, selected = self.result, onChange = function(event)
                 self.result = event.value
                 self.sparks:configure({collision = self:floorCollision()})
             end}},

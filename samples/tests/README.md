@@ -543,7 +543,7 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 
 #### Physics 3D (P3D)
 
-Bodies and shapes, queries, joints, characters, vehicles and the physics of glTF files, then the common problems of 3D physics next to their solutions. Each test draws its worlds from the side in 2D, the x of a body to the right and its y up, through the base `side-view.lua`, and the tests that drive a character or a vehicle take the keyboard, gamepads, remotes and touch controls, or move by themselves without input. The tests are in `source/categories/physics3d/`, with the glTF file of `P3D-006` in `content/physics3d/`.
+Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF files, the common problems of 3D physics next to their solutions, soft bodies, ragdolls and water. Each test draws its worlds from the side in 2D, the x of a body to the right and its y up, through the base `side-view.lua`, and the tests that drive a character or a vehicle take the keyboard, gamepads, remotes and touch controls, or move by themselves without input. The tests are in `source/categories/physics3d/`, with the glTF file of `P3D-006` in `content/physics3d/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -561,6 +561,9 @@ Bodies and shapes, queries, joints, characters, vehicles and the physics of glTF
 | `P3D-012` | Moving platforms | A platform that jumps to its place and drops its crates next to a platform moved by velocity that carries them. |  |
 | `P3D-013` | Fast rotation | A rotor that the default max angular speed holds back next to one whose limit was raised and that follows its motor. |  |
 | `P3D-014` | Scale and units | A crate built in centimeters that falls ten times slower than a real one next to the same crate in meters. |  |
+| `P3D-015` | Soft bodies | A curtain that stretches under its weight next to one held by tethers, a jelly box, a balloon of 20 kilograms that its pressure holds round and that comes to rest and a rope tied to a swinging crane. |  |
+| `P3D-016` | Ragdolls | A limp ragdoll held at the hips that folds when a ball hits it next to one whose motors follow a standing pose by a strength from 0 to 1. |  |
+| `P3D-017` | Water | A boat on Gerstner waves whose hold fills with water and floats its cargo next to one whose exclusion keeps the hold dry, with a crate that bobs and one that sinks. |  |
 
 #### Procedural generation (GEN)
 

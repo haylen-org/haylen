@@ -63,16 +63,16 @@ end
 
 function Arguments:enter()
     Arguments.super.enter(self)
-    self:results()
+    self:showArguments()
 end
 
 function Arguments:change(name, value)
     self.values[name] = value
-    self:results()
+    self:showArguments()
 end
 
 -- Every result is a translation with the current arguments, so it follows the language on its own and only needs setting when an argument changes.
-function Arguments:results()
+function Arguments:showArguments()
     for _, key in ipairs(Arguments.keys) do
         self:set(key, {text = {key = key, args = self.values}})
     end

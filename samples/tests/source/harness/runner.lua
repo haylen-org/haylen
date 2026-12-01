@@ -154,6 +154,7 @@ function runner.next()
     -- The run counts real frames whatever a test does to the time scale or the game pause.
     runner.timer = timer.after(runner.seconds, function()
         runner.timer = nil
+        runner.flush(test)
         local failure = runner.failures[#runner.failures]
         if not failure or failure.test ~= test then
             log.info(string.format('[%s] Passed.', test.code))
@@ -161,6 +162,21 @@ function runner.next()
         scene.popTo(1)
         runner.next()
     end, {processMode = 'always', unscaled = true})
+end
+
+-- Writes the last lines of the checks of the test that ends, and fails it when the log still lags behind its cards, so the log of a run ends with the numbers that the screen shows.
+function runner.flush(test)
+    local results = runner.current and runner.current.results
+    if not results then
+        return
+    end
+    results:flush()
+    if results:isLogged() then
+        return
+    end
+    local message = 'The log does not show the last lines of the checks.'
+    runner.failures[#runner.failures + 1] = {test = test, message = message}
+    log.error(string.format('[%s] Failed: %s', test.code, message))
 end
 
 -- A run that quits ends the app once every test ran, with the status 1 when any test failed, which the headless player and the desktop player exit with.

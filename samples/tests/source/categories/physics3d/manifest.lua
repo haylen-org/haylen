@@ -2,7 +2,7 @@
 return {
     prefix = 'P3D',
     title = 'Physics 3D',
-    description = 'Bodies and shapes, queries, joints, characters, vehicles and the physics of glTF files, then the common problems of 3D physics next to their solutions, each world drawn from the side.',
+    description = 'Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF files, the common problems of 3D physics next to their solutions, soft bodies, ragdolls and water, each world drawn from the side.',
     tests = {
         {code = 'P3D-001', title = 'Bodies and shapes', description = 'Bodies of every kind of shape that fall onto a ramp, a kinematic paddle that knocks them about, and bodies that fall asleep once they rest.', module = 'bodies-shapes'},
         {code = 'P3D-002', title = 'Queries', description = 'A ray that finds the first body it meets, a ball cast that stops where it first touches and a sphere that lists every body and sensor it overlaps.', module = 'queries'},
@@ -18,5 +18,8 @@ return {
         {code = 'P3D-012', title = 'Moving platforms', description = 'A platform that jumps to its place and drops its crates next to a platform moved by velocity that carries them.', module = 'moving-platforms'},
         {code = 'P3D-013', title = 'Fast rotation', description = 'A rotor that the default max angular speed holds back next to one whose limit was raised and that follows its motor.', module = 'fast-rotation'},
         {code = 'P3D-014', title = 'Scale and units', description = 'A crate built in centimeters that falls ten times slower than a real one next to the same crate in meters.', module = 'units'},
+        {code = 'P3D-015', title = 'Soft bodies', description = 'A curtain that stretches under its weight next to one held by tethers, a jelly box, a balloon of 20 kilograms that its pressure holds round and that comes to rest and a rope tied to a swinging crane.', module = 'soft-bodies'},
+        {code = 'P3D-016', title = 'Ragdolls', description = 'A limp ragdoll held at the hips that folds when a ball hits it next to one whose motors follow a standing pose by a strength from 0 to 1.', module = 'ragdolls'},
+        {code = 'P3D-017', title = 'Water', description = 'A boat on Gerstner waves whose hold fills with water and floats its cargo next to one whose exclusion keeps the hold dry, with a crate that bobs and one that sinks.', module = 'water'},
     },
 }

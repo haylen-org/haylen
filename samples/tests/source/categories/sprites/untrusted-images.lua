@@ -32,7 +32,7 @@ end
 function UntrustedImages:enter()
     self.layout = UntrustedImages.layouts.landscape
     self.maxSize = 256
-    self.results = {}
+    self.pictures = {}
     self.message = 'Decoding the three files.'
     self.picture = assets.bytes('sprites/images/hero.png')
     self.lying = UntrustedImages.withSize(self.picture, graphics.maxImageSize() + 1, 16000)
@@ -71,18 +71,18 @@ function UntrustedImages:decodeAll()
             if maxSize ~= self.maxSize then
                 return
             end
-            self.results[index] = image and {texture = graphics.newTexture(image, {filter = 'linear'}), width = image.width, height = image.height} or {failure = tostring(failure)}
+            self.pictures[index] = image and {texture = graphics.newTexture(image, {filter = 'linear'}), width = image.width, height = image.height} or {failure = tostring(failure)}
             self:report()
         end)
     end
 end
 
 function UntrustedImages:report()
-    local picture = self.results[1]
-    if not picture or not self.results[2] or not self.results[3] then
+    local picture = self.pictures[1]
+    if not picture or not self.pictures[2] or not self.pictures[3] then
         return
     end
-    local refused = (self.results[2].failure and 1 or 0) + (self.results[3].failure and 1 or 0)
+    local refused = (self.pictures[2].failure and 1 or 0) + (self.pictures[3].failure and 1 or 0)
     local first = picture.texture and string.format('Decoded the picture of %d by %d pixels within %d pixels on a side.', picture.width, picture.height, self.maxSize) or string.format('Refused the picture, which is larger than %d pixels on a side.', self.maxSize)
     self.message = string.format('%s Refused %d damaged %s before %s took memory.', first, refused, refused == 1 and 'file' or 'files', refused == 1 and 'it' or 'they')
 end
@@ -111,7 +111,7 @@ end
 
 function UntrustedImages:draw(area)
     for index, rect in ipairs(self.layout.cards) do
-        self:drawCard(rect, UntrustedImages.titles[index], self.results[index])
+        self:drawCard(rect, UntrustedImages.titles[index], self.pictures[index])
     end
 end
 

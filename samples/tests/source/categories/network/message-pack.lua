@@ -17,7 +17,7 @@ local ok, message = pcall(net.decodeMessagePack, '\193')  -- Broken bytes raise.
 MessagePack.kept = 24
 
 function MessagePack:enter()
-    self.results = {}
+    self.messages = {}
     self:frame{
         code = MessagePack.code,
         hint = 'Encode a match state, decode a large message off the frame thread, or feed broken bytes.',
@@ -41,12 +41,12 @@ end
 
 -- Adds a result at the end, the newest at the bottom, with a badge of what happened.
 function MessagePack:note(badge, tone, line)
-    self.results[#self.results + 1] = {badge = badge, tone = tone, line = line}
-    if #self.results > MessagePack.kept then
-        table.remove(self.results, 1)
+    self.messages[#self.messages + 1] = {badge = badge, tone = tone, line = line}
+    if #self.messages > MessagePack.kept then
+        table.remove(self.messages, 1)
     end
     local nodes = {}
-    for index, result in ipairs(self.results) do
+    for index, result in ipairs(self.messages) do
         nodes[index] = ui.card{id = 'result-' .. index, align = 'stretch', padding = {12, 18},
             ui.row{gap = 16, ui.badge{text = result.badge, tone = result.tone, width = 150}, ui.label{text = result.line, grow = 1}},
         }

@@ -25,6 +25,7 @@ SideView.colors = {
     bad = '#FFFF8A84',
     soft = '#FFC9A0FF',
     water = '#AA3C7FD8',
+    air = '#FF262B3D',
     edge = '#FF15172A',
 }
 
@@ -83,10 +84,9 @@ function SideView:drawBody(body, color, offset)
     end
     local scale = self.scale or SideView.scale
     local shape = body.shape
-    local position = body.position
     local bounds = shape.bounds
     if shape.kind == 'sphere' then
-        local x, y = self:project(position, offset)
+        local x, y = self:project(body.position, offset)
         local radius = bounds.max.x * scale
         graphics2d.drawCircle(x, y, radius, color, {layer = 2})
         graphics2d.drawRing(x, y, radius, 2, SideView.colors.edge, {layer = 3})
@@ -94,17 +94,22 @@ function SideView:drawBody(body, color, offset)
         graphics2d.drawLine(x, y, x + mark.x * scale, y - mark.y * scale, 2, SideView.colors.edge, {layer = 3})
         return
     end
-    local rotation = body.rotation
+    self:drawBox(body, bounds.min, bounds.max, color, offset, 2)
+end
+
+-- Draws the box from `min` to `max` in the space of the body, such as its bounds or one part of a compound, as the outline of its turned corners on the layer, with a dark edge on the layer above.
+function SideView:drawBox(body, min, max, color, offset, layer)
+    local position, rotation = body.position, body.rotation
     local points = {}
     for index, corner in ipairs(SideView.corners) do
-        local point = m.vec3(corner[1] and bounds.max.x or bounds.min.x, corner[2] and bounds.max.y or bounds.min.y, corner[3] and bounds.max.z or bounds.min.z)
+        local point = m.vec3(corner[1] and max.x or min.x, corner[2] and max.y or min.y, corner[3] and max.z or min.z)
         local placed = position + rotation:rotate(point)
         local x, y = self:project(placed, offset)
         points[index] = {x, y}
     end
     local outline = SideView.hull(points)
-    graphics2d.drawPolygon(outline, color, {layer = 2})
-    graphics2d.drawPolyline(outline, 2, SideView.colors.edge, true, {layer = 3})
+    graphics2d.drawPolygon(outline, color, {layer = layer})
+    graphics2d.drawPolyline(outline, 2, SideView.colors.edge, true, {layer = layer + 1})
 end
 
 -- Draws every body of the list in the color that `paint` gives it, or in the color of moving bodies.
@@ -112,6 +117,30 @@ function SideView:drawBodies(bodies, offset, paint)
     for _, body in ipairs(bodies) do
         local color = paint and paint(body) or (body.type == 'static' and SideView.colors.static or SideView.colors.body)
         self:drawBody(body, color, offset)
+    end
+end
+
+-- Draws the edges of the faces of a soft body as lines, or a line through its vertices in turn for a rope, which has no faces, from the positions that the buffer holds.
+function SideView:drawSoft(softBody, positions, offset, color)
+    softBody:readPositions(positions)
+    local faces = softBody.shape:faces()
+    local scale = self.scale or SideView.scale
+    local lift = self.lift or SideView.lift
+    if #faces == 0 then
+        for vertex = 1, softBody.vertexCount - 1 do
+            local x1, y1 = positions[vertex * 3 - 2] * scale + offset, -positions[vertex * 3 - 1] * scale + lift
+            local x2, y2 = positions[vertex * 3 + 1] * scale + offset, -positions[vertex * 3 + 2] * scale + lift
+            graphics2d.drawLine(x1, y1, x2, y2, 4, color, {layer = 2})
+        end
+        return
+    end
+    for base = 1, #faces, 3 do
+        for corner = 0, 2 do
+            local first, second = faces[base + corner], faces[base + (corner + 1) % 3]
+            local x1, y1 = positions[first * 3 - 2] * scale + offset, -positions[first * 3 - 1] * scale + lift
+            local x2, y2 = positions[second * 3 - 2] * scale + offset, -positions[second * 3 - 1] * scale + lift
+            graphics2d.drawLine(x1, y1, x2, y2, 1.5, color, {layer = 2})
+        end
     end
 end
 

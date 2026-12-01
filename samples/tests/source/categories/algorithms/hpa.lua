@@ -109,9 +109,9 @@ function Hpa:search()
     profiler.beginScope('jumpPoint')
     results[3] = {self.grid:findPath(sx, sy, gx, gy, {jumpPoint = true})}
     profiler.endScope()
-    self.results = {}
+    self.searches = {}
     for index, result in ipairs(results) do
-        self.results[index] = {path = result[1], cost = result[2]}
+        self.searches[index] = {path = result[1], cost = result[2]}
     end
 end
 
@@ -158,7 +158,7 @@ function Hpa:update(dt)
         end
     end
     for index, search in ipairs(kSearches) do
-        self.results[index].milliseconds = self:timing(search.scope)
+        self.searches[index].milliseconds = self:timing(search.scope)
     end
     self:status(string.format('The clusters have %d entrances, built in %s, and the last stroke rebuilt them in %s.', self.router.nodeCount, AlgorithmTest.milliseconds(self:timing('hpaBuild')), AlgorithmTest.milliseconds(self:timing('hpaUpdate'))))
 end
@@ -175,7 +175,7 @@ function Hpa:draw(area)
         end
     end
     for index, search in ipairs(kSearches) do
-        board:drawPath(self.results[index].path, search.width, search.color, {layer = 2 + index})
+        board:drawPath(self.searches[index].path, search.width, search.color, {layer = 2 + index})
     end
     local sx, sy = board:center(self.start[1], self.start[2])
     local gx, gy = board:center(self.goal[1], self.goal[2])
@@ -192,7 +192,7 @@ function Hpa:drawLegend()
     graphics2d.drawText(nil, 'Three searches, one map', left, card.y + 34, {size = 34})
     graphics2d.drawText(nil, 'Each line draws thinner over the one before, so where the paths agree all three colors nest, and where they part each shows alone.', left, card.y + 84, {size = 23, color = '#FFAAB4CC', maxWidth = card.width - 72, layer = 1})
     for index, search in ipairs(kSearches) do
-        local result = self.results[index]
+        local result = self.searches[index]
         local y = card.y + 250 + (index - 1) * 150
         graphics2d.drawLine(left, y + 22, left + 64, y + 22, search.width, search.color, {layer = 1})
         graphics2d.drawText(nil, search.name, left + 92, y, {size = 30, layer = 1})
