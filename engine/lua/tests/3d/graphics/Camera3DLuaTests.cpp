@@ -49,6 +49,16 @@ TEST_F(Camera3DLuaTest, TakesItsOptionsAsProperties) {
     EXPECT_EQ(lua("return f(camera:verticalFieldOfView(1.5))"), "0.66");
 }
 
+// A camera takes the light of its view to the screen through AgX unless it names another curve of tone mapping or none, and refuses a curve that does not exist.
+TEST_F(Camera3DLuaTest, TakesTheToneMappingOfItsView) {
+    fixture.runLua("camera = graphics3d.newCamera({toneMapping = 'aces'})");
+    EXPECT_EQ(lua("return graphics3d.newCamera().toneMapping .. ' ' .. camera.toneMapping"), "agx aces");
+
+    fixture.runLua("camera.toneMapping = 'none'");
+    EXPECT_EQ(lua("return camera.toneMapping"), "none");
+    EXPECT_NE(lua("camera.toneMapping = 'filmic'").find("unknown value 'filmic'"), std::string::npos);
+}
+
 TEST_F(Camera3DLuaTest, ProjectsUnprojectsAndCastsRaysThroughADestination) {
     fixture.runLua("camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)}) area = {x = 0, y = 0, width = 100, height = 100}");
 

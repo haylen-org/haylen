@@ -158,6 +158,9 @@ struct Renderer3D::State {
 
     static constexpr std::array<std::pair<std::uint32_t, std::string_view>, 36> kMeshPrograms{{{0, "mesh3d"}, {1, "mesh3d_uv"}, {2, "mesh3d_color"}, {3, "mesh3d_uv_color"}, {4, "mesh3d_mask"}, {5, "mesh3d_uv_mask"}, {6, "mesh3d_color_mask"}, {7, "mesh3d_uv_color_mask"}, {8, "mesh3d_lit"}, {9, "mesh3d_lit_uv"}, {10, "mesh3d_lit_color"}, {11, "mesh3d_lit_uv_color"}, {12, "mesh3d_lit_mask"}, {13, "mesh3d_lit_uv_mask"}, {14, "mesh3d_lit_color_mask"}, {15, "mesh3d_lit_uv_color_mask"}, {24, "mesh3d_lit_normal"}, {25, "mesh3d_lit_normal_uv"}, {26, "mesh3d_lit_normal_color"}, {27, "mesh3d_lit_normal_uv_color"}, {28, "mesh3d_lit_normal_mask"}, {29, "mesh3d_lit_normal_uv_mask"}, {30, "mesh3d_lit_normal_color_mask"}, {31, "mesh3d_lit_normal_uv_color_mask"}, {41, "mesh3d_lit_maps"}, {43, "mesh3d_lit_maps_color"}, {45, "mesh3d_lit_maps_mask"}, {47, "mesh3d_lit_maps_color_mask"}, {57, "mesh3d_lit_normal_maps"}, {59, "mesh3d_lit_normal_maps_color"}, {61, "mesh3d_lit_normal_maps_mask"}, {63, "mesh3d_lit_normal_maps_color_mask"}, {121, "mesh3d_lit_normal_tangent_maps"}, {123, "mesh3d_lit_normal_tangent_maps_color"}, {125, "mesh3d_lit_normal_tangent_maps_mask"}, {127, "mesh3d_lit_normal_tangent_maps_color_mask"}}};
 
+    // The variants of the output program, by the tone mapping of the camera.
+    static constexpr std::array<std::string_view, 4> kOutputPrograms{"output3d_agx", "output3d_aces", "output3d_neutral", "output3d"};
+
     // The vertex inputs of the mesh program, by the attributes of meshes they read.
     static constexpr std::array<std::pair<MeshData3D::Semantic, std::string_view>, 5> kInputs{{{MeshData3D::Semantic::Position, "position"}, {MeshData3D::Semantic::Normal, "normal"}, {MeshData3D::Semantic::Tangent, "tangent"}, {MeshData3D::Semantic::Uv0, "uv0"}, {MeshData3D::Semantic::Color, "color"}}};
 
@@ -207,7 +210,7 @@ struct Renderer3D::State {
     void resolveView(const View& view);
     [[nodiscard]] gpu::Device::Pipeline getResolvePipeline();
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(std::uint32_t bits, const Mesh3D& mesh);
-    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over);
+    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping);
 
     graphics::Device& device;
     core::JobSystem& jobs;
@@ -1065,10 +1068,10 @@ gpu::Device::Pipeline Renderer3D::State::getResolvePipeline() {
     return resolveShader->keepPipeline(0, std::move(made));
 }
 
-// The pipelines of the output live with the output program, one for each kind of destination, format, sample count and blend. The swapchain of an opaque window keeps an alpha of 1.
-gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over) {
+// The pipelines of the output live with the output program, one for each tone mapping, kind of destination, format, sample count and blend. The swapchain of an opaque window keeps an alpha of 1.
+gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping) {
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U);
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(toneMapping) << 24U);
     if (const gpu::Device::Pipeline found = outputShader->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -1079,7 +1082,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::Frame
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
 
-    const graphics::Shader::Program& program = outputShader->getProgram(device, "output3d");
+    const graphics::Shader::Program& program = outputShader->getProgram(device, kOutputPrograms[static_cast<std::size_t>(toneMapping)]);
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-output3d"}));
     return outputShader->keepPipeline(key, std::move(made));
 }
@@ -1247,7 +1250,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     gpu::Device& gpu = current.device.getGpu();
     gpu.applyViewport(view.area);
     gpu.applyScissor(clip);
-    gpu.applyPipeline(current.getOutputPipeline(pass, view.camera.clear != Camera3D::Clear::Color));
+    gpu.applyPipeline(current.getOutputPipeline(pass, view.camera.clear != Camera3D::Clear::Color, view.camera.toneMapping));
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.target.getTexture().getResource()->getImage();

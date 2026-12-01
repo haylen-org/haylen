@@ -35,6 +35,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `farPlane` | number | `1000` | The distance in meters of the farthest things the camera draws, which a perspective takes as `math.huge`. |
 | `physical` | table or `nil` | `nil` | A physical camera with `focalLength`, `sensor`, `aperture`, `shutterTime` and `iso`, whose defaults and meaning the [guide](../3d/cameras.md#physical-cameras) lists, and which gives the field of view and the exposure. `nil` takes `fieldOfView` and `exposure` back. |
 | `exposure` | number | `1` | The factor that light takes on its way to the screen without a physical camera, above 0. |
+| `toneMapping` | string | `'agx'` | The curve that takes the light of the view to the colors of the screen, `'agx'`, `'aces'`, `'neutral'` or `'none'`, which clips the light at 1 and keeps exact colors, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. Another name raises `unknown value '<name>'`. |
 | `obliquePlane` | `Plane` or `nil` | `nil` | A plane of the world that replaces the near plane, which faces away from the camera. |
 | `viewport` | `Rect` | `{x = 0, y = 0, width = 1, height = 1}` | The part of the destination the view covers, from 0 to 1 on each axis. |
 | `scissor` | `Rect` or `nil` | `nil` | The part of the destination outside which the view draws nothing, the viewport when `nil`. |

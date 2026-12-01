@@ -107,9 +107,31 @@ The normals of a mesh tell each point which way it faces, and the renderer turns
 
 ## Light and color
 
-Every color of an app is in sRGB, the colors that a person picks. A view turns them into linear light, the light the GPU mixes correctly, and draws into an image of its own in that light. The base color of a material, the tint of an instance, the colors of a light and a base color texture of bytes go through that step, and the colors of the vertices of a mesh are linear already, as glTF gives them. Then the view multiplies its light by the exposure of its camera and its image covers its area of the destination, turned back into sRGB. A blended surface therefore mixes in linear light, which keeps the mix from turning dark.
+Every color of an app is in sRGB, the colors that a person picks. A view turns them into linear light, the light the GPU mixes correctly, and draws into an image of its own in that light. The base color of a material, the tint of an instance, the colors of a light and a base color texture of bytes go through that step, and the colors of the vertices of a mesh are linear already, as glTF gives them. Then the view multiplies its light by the exposure of its camera, and its image covers its area of the destination through the tone mapping of the camera, turned back into sRGB. A blended surface therefore mixes in linear light, which keeps the mix from turning dark.
 
-The image of a view holds half floats where the device draws, blends and filters them, so light above 1 survives until the output, and holds sRGB bytes elsewhere, where the GPU turns the light into sRGB and back as it writes and reads. The output clamps light to the range of the screen without tone mapping.
+The image of a view holds half floats where the device draws, blends and filters them, so light above 1 survives until the output, and holds sRGB bytes elsewhere, where the GPU turns the light into sRGB and back as it writes and reads, and the light stops at 1 before the output.
+
+## Tone mapping
+
+Light has no top, while a screen shows colors from black to white. The tone mapping of a camera is the curve that takes the light of its view, after the exposure, to the colors of the screen, as the last step of the view before its image covers the destination. Without a curve, every light above 1 clips to the same flat color, so a surface lit far above white loses its shading and ends in a hard edge where its light falls below 1 near its terminator. A curve rolls bright light off toward white, so the shading of such a surface fades across it.
+
+The `toneMapping` of a camera picks the curve:
+
+- `'agx'`, the default, keeps the hues of dim and middle light and rolls bright light smoothly toward white, so a bright colored light turns paler rather than more saturated, as film and the eye see it.
+- `'aces'` gives more contrast and warmer, more saturated highlights, the look of many films and games.
+- `'neutral'` keeps every base color under a light of 1 as it is and compresses only the light above, for products and catalogs whose colors must match their samples.
+- `'none'` clips the light at 1 and keeps exact colors, for an unlit view whose colors and background must match the colors of the app around it.
+
+The clear color of a view lies behind its surfaces in the same light, so the curve takes it too, and a camera whose background must match the color of the app around it takes `'none'`. The canvases of 2D and the UI never go through a curve, so they keep their exact colors over and under the views.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), exposure = 0.8})
+camera.toneMapping = 'aces'
+local swatches = graphics3d.newCamera({toneMapping = 'none'})
+```
 
 ## Smooth edges
 
@@ -127,8 +149,6 @@ local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6)})
 camera.samples = 8
 local minimap = graphics3d.newCamera({position = m.vec3(0, 40, 0), samples = 1})
 ```
-
-Edges between surfaces brighter than the screen shows, such as a lit lamp against a dark wall, resolve to the brightness of the screen at their average, since the average comes before the output clamps the light.
 
 ## Depth
 

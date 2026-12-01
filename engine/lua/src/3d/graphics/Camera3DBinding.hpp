@@ -29,7 +29,7 @@ class Camera3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 22> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "physical", "exposure", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "jitter", "samples", "screen", "stereo", "target"};
+    static constexpr std::array<std::string_view, 23> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "physical", "exposure", "toneMapping", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "jitter", "samples", "screen", "stereo", "target"};
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};

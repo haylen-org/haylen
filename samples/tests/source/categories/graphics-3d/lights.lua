@@ -1,4 +1,4 @@
--- Lights: rows of spheres of plastic and of gold, from smooth to rough, on a floor lit by a sun, a sky over the ground, a lamp that circles them and a spot that sweeps over them, each one shown alone or all together, with the lights that the view takes and those it cuts.
+-- Lights: rows of spheres of plastic and of gold, from smooth to rough, on a floor lit by a sun, a sky over the ground, a lamp that circles them and a spot that sweeps over them, each one shown alone or all together, through each curve of tone mapping, with the lights that the view takes and those it cuts.
 local debugging = require('haylen.debug')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -13,12 +13,14 @@ local shapes = require('categories.graphics-3d.shapes')
 local Lights = haylen.class('Lights', Test)
 
 local kShows = {{id = 'all', text = 'All lights'}, {id = 'sun', text = 'Sun'}, {id = 'sky', text = 'Sky'}, {id = 'lamp', text = 'Lamp'}, {id = 'spot', text = 'Spot'}}
+local kCurves = {{id = 'agx', text = 'AgX'}, {id = 'aces', text = 'ACES'}, {id = 'neutral', text = 'Neutral'}, {id = 'none', text = 'None'}}
 
 local kCode = [[
 world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -2, -1)})
 local lamp = world:addLight({type = 'point', intensity = 20, range = 6})
 lamp.position = m.vec3(math.cos(time) * 3, 1.2, math.sin(time) * 3)
-local gold = graphics3d.newMaterial({baseColor = {r = 1, g = 0.78, b = 0.34, a = 1}, metallic = 1, roughness = 0.3})]]
+local gold = graphics3d.newMaterial({baseColor = {r = 1, g = 0.78, b = 0.34, a = 1}, metallic = 1, roughness = 0.3})
+camera.toneMapping = 'aces']]
 
 function Lights:enter()
     self.time = 0
@@ -46,10 +48,11 @@ function Lights:enter()
     self:show('all')
     self:place()
     self:frame({
-        hint = 'The smooth spheres on the left show small sharp highlights and the rough ones on the right wide soft ones. The gold spheres tint their highlights, and the smooth ones look dark, since a metal scatters no light and only mirrors the lights.',
+        hint = 'The smooth spheres on the left show small sharp highlights and the rough ones on the right wide soft ones. The gold spheres tint their highlights, and the smooth ones look dark, since a metal scatters no light and only mirrors the lights. Without tone mapping the brightest light clips to flat color.',
         code = kCode,
         controls = {
             ui.formField{label = 'Show', ui.stepper{id = 'show', items = kShows, selected = 'all', wrap = true, onChange = function(event) self:show(event.value) end}},
+            ui.formField{label = 'Tone mapping', ui.stepper{id = 'curve', items = kCurves, selected = 'agx', wrap = true, onChange = function(event) self.eye.toneMapping = event.value end}},
         },
         focus = 'show',
     })

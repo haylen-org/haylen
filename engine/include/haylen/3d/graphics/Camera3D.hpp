@@ -50,6 +50,14 @@ class Camera3D final {
         None,
     };
 
+    // How the light of the view, which knows no top, reaches the colors of the screen: the curve of AgX, which rolls bright light off toward white and keeps the hues of dim light, the filmic curve of ACES, which gives more contrast and warmer highlights, a neutral curve that keeps the colors of base colors under a light of 1 and compresses only what lies above, or none, which clips the light at 1 and keeps exact colors, as an unlit view that must match the colors of an app does.
+    enum class ToneMapping : std::uint8_t {
+        Agx,
+        Aces,
+        Neutral,
+        None,
+    };
+
     // The edges of a frustum projection as angles from the direction the camera looks along, negative to the left and below.
     struct Edges {
         float left = -math::Math::kPi / 4.0F;
@@ -114,8 +122,9 @@ class Camera3D final {
     // The physical camera whose lens gives the field of view of a perspective and whose settings give the exposure, in place of `fieldOfView` and `exposure`.
     std::optional<Physical> physical{};
 
-    // The factor that light takes on its way to the screen when no physical camera gives one.
+    // The factor that light takes on its way to the screen when no physical camera gives one, and the curve that then takes it to the colors of the screen.
     float exposure = 1.0F;
+    ToneMapping toneMapping = ToneMapping::Agx;
 
     // A plane of the world that replaces the near plane, so nothing in front of the camera and behind the plane draws, such as the world behind a mirror or a portal. The plane faces away from the camera, which lies behind it.
     std::optional<math::Plane> obliquePlane{};
@@ -238,6 +247,20 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::Eye> {
     using Value = haylen::graphics3d::Camera3D::Eye;
 
     static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"left", Value::Left}, {"right", Value::Right}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::graphics3d::Camera3D::ToneMapping> {
+    using Value = haylen::graphics3d::Camera3D::ToneMapping;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"agx", Value::Agx}, {"aces", Value::Aces}, {"neutral", Value::Neutral}, {"none", Value::None}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);

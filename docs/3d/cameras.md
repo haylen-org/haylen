@@ -56,7 +56,7 @@ A physical camera describes a camera of the real world. Set `physical` to a tabl
 | `shutterTime` | `0.01` | The seconds the shutter stays open. |
 | `iso` | `100` | The sensitivity of the sensor. |
 
-The field of view of a perspective is `2 * atan(side / (2 * focalLength))`, where the side of the sensor follows `fovAxis`. The defaults give the exposure value of about 14.6 of a scene under the sun, so a scene lit by lights in physical units looks right with them. Without a physical camera, the camera uses `exposure`, a plain factor that is `1` by default. The method `appliedExposure` gives the exposure that applies.
+The field of view of a perspective is `2 * atan(side / (2 * focalLength))`, where the side of the sensor follows `fovAxis`. The defaults give the exposure value of about 14.6 of a scene under the sun, so a scene lit by lights in physical units looks right with them. Without a physical camera, the camera uses `exposure`, a plain factor that is `1` by default. The method `appliedExposure` gives the exposure that applies. After the exposure, the `toneMapping` of the camera, AgX by default, takes the light to the colors of the screen, as the [rendering guide](rendering.md#tone-mapping) explains.
 
 ```lua
 local m = require('haylen.math')

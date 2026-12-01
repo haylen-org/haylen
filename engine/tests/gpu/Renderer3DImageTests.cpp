@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -77,6 +78,9 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         target = fixture->engine().getGraphics().createRenderTarget(kSize, kSize);
         camera.position = {0.0F, 0.0F, 4.0F};
         camera.clearColor = math::Color::black();
+
+        // The tests read the light of the view as it is, clipped at 1, unless they check a curve of tone mapping.
+        camera.toneMapping = graphics3d::Camera3D::ToneMapping::None;
     }
 
     // The world, the meshes and the engine with its device go before the surface they draw into.
@@ -583,6 +587,36 @@ TEST_P(GpuRenderer3DTest, KeepsSurfacesNearALampFreeOfTheBordersOfItsCube) {
         }
 
         EXPECT_GT(lit, kSize * kSize / 20);
+    }
+}
+
+// A red sphere that the sun lights to 8 times white, side on to the camera, clips most of its lit half to one flat red without tone mapping, a plateau of one brightness that ends in a hard edge just before its terminator, while each curve of the camera keeps the brightness changing across the lit half, from a paler middle to the red near the terminator, so the plateau shrinks to a few pixels at most.
+TEST_P(GpuRenderer3DTest, FadesTheSaturatedLightOfASurfaceAcrossItsTerminator) {
+    constexpr int kSide = 256;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.baseColor = {0.75F, 0.18F, 0.16F, 1.0F}, .roughness = 0.4F});
+    static_cast<void>(world->add({.mesh = makeSphere(1.0F), .materials = {red}}));
+    static_cast<void>(world->addLight({.intensity = 48.0F, .direction = {-1.0F, 0.0F, 0.0F}}));
+
+    // The pixels of the middle row whose brightness lies within 2 percent of the brightest one.
+    // clang-format off
+    const auto countPlateau = [](const graphics::Image& image) {
+        std::array<float, kSide> brightness{};
+        for (int x = 0; x < kSide; ++x) {
+            brightness[static_cast<std::size_t>(x)] = image.getPixel(x, kSide / 2).getLinear().getLuminance();
+        }
+
+        const float top = *std::ranges::max_element(brightness);
+        return std::ranges::count_if(brightness, [top](float value) { return value >= top * 0.98F; });
+    };
+    // clang-format on
+    const auto plateau = countPlateau(readScene());
+    EXPECT_GT(plateau, kSide / 16);
+
+    for (const graphics3d::Camera3D::ToneMapping curve : {graphics3d::Camera3D::ToneMapping::Agx, graphics3d::Camera3D::ToneMapping::Aces, graphics3d::Camera3D::ToneMapping::Neutral}) {
+        camera.toneMapping = curve;
+        const auto mapped = countPlateau(readScene());
+        EXPECT_LT(mapped, plateau / 4) << core::EnumNames<graphics3d::Camera3D::ToneMapping>::name(curve) << " keeps a plateau of " << mapped << " pixels, and the clipped light one of " << plateau;
     }
 }
 

@@ -67,7 +67,8 @@ function RenderWorlds:enter()
     self.masked = graphics3d.newMaterial({model = 'unlit', alphaMode = 'mask', alphaCutoff = 0.5, doubleSided = true})
     self.glass = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 0.75, g = 0.9, b = 1, a = 0.45}, alphaMode = 'blend'})
     -- The camera stands in the middle of the ring, so the cubes behind it are outside its view.
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 2.5, 0), clearColor = Test.stageColor, layers = kSolidLayer | kGlassLayer})
+    -- The cubes keep the exact colors of their faces and the stage its own, so the view clips its light without a curve of tone mapping.
+    self.eye = graphics3d.newCamera({position = m.vec3(0, 2.5, 0), clearColor = Test.stageColor, layers = kSolidLayer | kGlassLayer, toneMapping = 'none'})
     self.eye:lookAt(m.vec3(0, 0, -7))
     self:build()
     self:frame({
