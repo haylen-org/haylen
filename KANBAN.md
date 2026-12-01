@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (289 tasks) | DOING (13 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (21 tasks) | DONE (89 tasks, 30 days) |
+| TODO (290 tasks) | DOING (13 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (21 tasks) | DONE (89 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-364 · Um `core::Lifetime` para tudo que registra, e tarefas com dependências no job system](#kb-364)**<br>🟠 high · `refactor` · 7/10 |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-362 · O JavaScript da web em classes, sem nome escrito pelos dois lados, e um splash só](#kb-362)**<br>🟠 high · `refactor` · 7/10 |
@@ -285,6 +285,7 @@
 | **[KB-406 · O dispositivo Vulkan diz que falta a área de trabalho do Windows, como o Direct3D](#kb-406)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-408 · O site do editor web segue a versão 2 do contrato do editor](#kb-408)**<br>🟡 medium · `task` · 2/10 | — | — | — | — | — |
 | **[KB-416 · O `haylen app run` reabre o app no simulador da Apple sem perder a frente para a tela inicial](#kb-416)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
+| **[KB-418 · Os tipos da física 3D se registram no registro de tipos](#kb-418)**<br>🟡 medium · `improvement` · 4/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -11378,6 +11379,30 @@ O benchmark de renderização no Mac da nuvem (Apple M4, Metal, em 2026-12-01) m
 
 - None
 
+### KB-418
+
+- **Title:** Os tipos da física 3D se registram no registro de tipos
+- **Status:** todo
+- **Type:** improvement
+- **Priority:** medium
+- **Complexity:** 4
+- **Dependencies:** [KB-363](#kb-363)
+
+#### Description
+
+Nenhum tipo da física 3D (`physics3d::Body3D`, `SoftBody3D`, `CollisionShape3D`, as juntas, o personagem, o veículo e o mundo) está no `core::TypeRegistry` do engine, embora o AGENTS.md peça que todo tipo que as ferramentas usam pelas propriedades se registre por um `describe` ao lado da sua classe. Sem isso, o inspetor de depuração não mostra os corpos 3D e os tweens não animam as propriedades deles pelo nome. O stream da física achou a falta ao acrescentar o amortecimento interno dos corpos macios (`SoftBody3D::Options::damping`).
+
+#### Acceptance criteria
+
+- [ ] Cada tipo público da física 3D tem o seu `describe` com campos, getters, setters e métodos, e as marcas `serialize`, `animate` e `inspect` onde valem, com unidades em metros, quilos e segundos.
+- [ ] O `Physics3DPlugin` registra os tipos no `start`, antes de qualquer uso.
+- [ ] Testes em C++ e em Lua leem e escrevem propriedades pelo registro, um tween anima uma propriedade de corpo pelo nome e o `debug::TypeInspector` lista um corpo vigiado.
+- [ ] A doc de tipos e o guia da física 3D citam o registro.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -11402,7 +11427,7 @@ O benchmark de renderização no Mac da nuvem (Apple M4, Metal, em 2026-12-01) m
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-418. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-419. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
