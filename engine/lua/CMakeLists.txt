@@ -68,6 +68,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp
   src/3d/navigation/NavMeshBinding.cpp
+  src/3d/navigation/NavVolumeBinding.cpp
   src/3d/navigation/Navigation3DBinding.cpp
   src/3d/navigation/NavigationOptions.cpp
   src/3d/navigation/QueryFilterBinding.cpp

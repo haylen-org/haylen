@@ -25,6 +25,8 @@
 #include "haylen/2d/spatial/RayHit.hpp"
 #include "haylen/3d/navigation/Crowd.hpp"
 #include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/3d/navigation/NavVolume3D.hpp"
+#include "haylen/3d/navigation/VolumeSearch3D.hpp"
 #include "haylen/3d/spatial/AabbTree.hpp"
 #include "haylen/3d/spatial/Bvh.hpp"
 #include "haylen/3d/spatial/HashGrid.hpp"
@@ -289,6 +291,35 @@ class AlgorithmBenchmark final {
             x = x > 40.0F ? -40.0F : x + 0.5F;
             carved.setObstacle(crate, navigation3d::Obstacle::box({x, 1.0F, 0.0F}, {1.0F, 1.0F, 1.0F}));
             carved.update(nullptr);
+        });
+        // clang-format on
+
+        measureNavigationVolume(jobs, random);
+    }
+
+    // The yard with towers of 30 meters among its crates, as the open space of 40 meters over it that drones fly through.
+    static void measureNavigationVolume(core::JobSystem& jobs, math::Random& random) {
+        navigation3d::SourceGeometry towers = crateYard(random);
+        for (int tower = 0; tower < 40; ++tower) {
+            const math::Vec3 center{random.range(-90.0F, 90.0F), 15.0F, random.range(-90.0F, 90.0F)};
+            towers.addBox({.center = center, .rotation = math::Quat::identity(), .halfExtents = {random.range(2.0F, 6.0F), 15.0F, random.range(2.0F, 6.0F)}});
+        }
+        const navigation3d::NavVolume3D::Settings settings{.cellSize = 0.5F, .agentRadius = 0.5F, .bounds = math::Box{{-100.0F, 0.0F, -100.0F}, {100.0F, 40.0F, 100.0F}}};
+        measureCold("3D volume bake 200x40x200 m, one thread", 3, [&] { (void)navigation3d::NavVolume3D::build(towers, settings); });
+        measureCold("3D volume bake 200x40x200 m, job system", 3, [&] { (void)navigation3d::NavVolume3D::build(towers, settings, &jobs); });
+
+        const navigation3d::NavVolume3D volume = navigation3d::NavVolume3D::build(towers, settings, &jobs);
+        std::vector<std::pair<math::Vec3, math::Vec3>> flights;
+        for (int flight = 0; flight < 100; ++flight) {
+            flights.emplace_back(math::Vec3{random.range(-95.0F, 95.0F), random.range(3.0F, 35.0F), -95.0F}, math::Vec3{random.range(-95.0F, 95.0F), random.range(3.0F, 35.0F), 95.0F});
+        }
+
+        navigation3d::VolumeSearch3D search;
+        navigation3d::NavVolume3D::Path path;
+        // clang-format off
+        measure("3D volume path across the towers", 200, [&, flight = std::size_t{0}]() mutable {
+            (void)search.findPath(volume, flights[flight].first, flights[flight].second, path);
+            flight = (flight + 1) % flights.size();
         });
         // clang-format on
     }

@@ -246,6 +246,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/navigation/NavMesh.cpp
   src/3d/navigation/NavMeshFile.cpp
   src/3d/navigation/NavMeshState.cpp
+  src/3d/navigation/NavVolume3D.cpp
+  src/3d/navigation/NavVolumeState3D.cpp
   src/3d/navigation/PolygonValidator.cpp
   src/3d/navigation/QueryFilter.cpp
   src/3d/navigation/RandomPoints.cpp
@@ -254,6 +256,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/navigation/TileBaker.cpp
   src/3d/navigation/TileGrid.cpp
   src/3d/navigation/TileIndex.cpp
+  src/3d/navigation/VolumeBaker3D.cpp
+  src/3d/navigation/VolumeSearch3D.cpp
   src/3d/nodes/Component3D.cpp
   src/3d/nodes/ComponentRegistry3D.cpp
   src/3d/nodes/ComponentStore3D.cpp

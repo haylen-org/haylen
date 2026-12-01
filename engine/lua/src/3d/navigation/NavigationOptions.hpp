@@ -8,6 +8,7 @@
 #include "haylen/3d/navigation/Crowd.hpp"
 #include "haylen/3d/navigation/Link.hpp"
 #include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/3d/navigation/NavVolume3D.hpp"
 #include "haylen/3d/navigation/Obstacle.hpp"
 #include "haylen/math/Random.hpp"
 
@@ -25,6 +26,8 @@ class NavigationOptions final {
     static constexpr std::array<std::string_view, 4> kLinkFields{"radius", "bidirectional", "kind", "area"};
     static constexpr std::array<std::string_view, 6> kObstacleFields{"shape", "position", "radius", "height", "halfExtents", "yaw"};
     static constexpr std::array<std::string_view, 3> kCrowdFields{"maxAgents", "maxAgentRadius", "pathBudget"};
+    static constexpr std::array<std::string_view, 3> kVolumeSettingFields{"cellSize", "agentRadius", "bounds"};
+    static constexpr std::array<std::string_view, 4> kVolumeQueryFields{"filter", "searchExtents", "maxNodes", "smooth"};
     static constexpr std::array<std::string_view, 17> kAgentFields{"position", "radius", "height", "maxSpeed", "maxAcceleration", "collisionRange", "pathOptimizationRange", "separationWeight", "avoidance", "anticipateTurns", "optimizeVisibility", "optimizeTopology", "separation", "filter", "linkTraversal", "jumpHeight", "climbSpeed"};
 
     [[nodiscard]] static haylen::navigation3d::BuildSettings readSettings(lua_State* L, int index);
@@ -35,12 +38,15 @@ class NavigationOptions final {
     [[nodiscard]] static haylen::navigation3d::Link readLink(lua_State* L, int start, int end, int options);
     [[nodiscard]] static haylen::navigation3d::Obstacle readObstacle(lua_State* L, int index);
     [[nodiscard]] static haylen::navigation3d::Crowd::Options readCrowd(lua_State* L, int index);
+    [[nodiscard]] static haylen::navigation3d::NavVolume3D::Settings readVolumeSettings(lua_State* L, int index);
+    [[nodiscard]] static haylen::navigation3d::NavVolume3D::QueryOptions readVolumeQuery(lua_State* L, int index);
 
     static void pushLocation(lua_State* L, const haylen::navigation3d::NavMesh& mesh, const std::optional<haylen::navigation3d::NavMesh::Location>& location);
     static void pushLink(lua_State* L, const haylen::navigation3d::Link& link);
     static void pushObstacle(lua_State* L, const haylen::navigation3d::Obstacle& obstacle);
     static void pushSettings(lua_State* L, const haylen::navigation3d::BuildSettings& settings);
     static void pushAreaName(lua_State* L, const haylen::navigation3d::NavMesh& mesh, std::uint8_t area);
+    static void pushVolumeSettings(lua_State* L, const haylen::navigation3d::NavVolume3D::Settings& settings);
 };
 
 } // namespace haylen::lua::navigation3d

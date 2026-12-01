@@ -18,14 +18,22 @@ std::uint8_t QueryFilterBinding::checkArea(lua_State* L, const ScriptedFilter& s
     const auto name = lua::Stack::read<std::string_view>(L, index);
     const auto found = std::ranges::find(self.areas, name);
     if (found == self.areas.end()) {
-        throw std::invalid_argument("The navigation mesh of the filter has no area \"" + std::string(name) + "\".");
+        throw std::invalid_argument("The filter has no area \"" + std::string(name) + "\", since the navigation mesh or volume it was made for has none.");
     }
 
     return static_cast<std::uint8_t>(found - self.areas.begin() + 1);
 }
 
 void QueryFilterBinding::create(lua_State* L, const haylen::navigation3d::NavMesh& mesh, int options) {
-    ScriptedFilter made{.filter = {}, .areas = mesh.getAreas()};
+    create(L, mesh.getAreas(), [&mesh](std::string_view name) { return mesh.getArea(name); }, options);
+}
+
+void QueryFilterBinding::create(lua_State* L, const haylen::navigation3d::NavVolume3D& volume, int options) {
+    create(L, volume.getAreas(), [&volume](std::string_view name) { return volume.getArea(name); }, options);
+}
+
+void QueryFilterBinding::create(lua_State* L, const std::vector<std::string>& areas, haylen::core::FunctionRef<std::uint8_t(std::string_view)> areaOf, int options) {
+    ScriptedFilter made{.filter = {}, .areas = areas};
     if (!lua_isnoneornil(L, options)) {
         luaL_checktype(L, options, LUA_TTABLE);
         lua::Table::checkFields(L, options, {kFields});
@@ -35,7 +43,7 @@ void QueryFilterBinding::create(lua_State* L, const haylen::navigation3d::NavMes
             luaL_checktype(L, -1, LUA_TTABLE);
             lua_pushnil(L);
             while (lua_next(L, -2) != 0) {
-                const std::uint8_t area = mesh.getArea(lua::Stack::read<std::string_view>(L, -2));
+                const std::uint8_t area = areaOf(lua::Stack::read<std::string_view>(L, -2));
                 made.filter.setCost(area, lua::Stack::read<float>(L, -1));
                 lua_pop(L, 1);
             }
@@ -44,7 +52,7 @@ void QueryFilterBinding::create(lua_State* L, const haylen::navigation3d::NavMes
 
         if (lua_getfield(L, options, "excluded") != LUA_TNIL) {
             for (const std::string& name : lua::Stack::read<std::vector<std::string>>(L, -1)) {
-                made.filter.setExcluded(mesh.getArea(name), true);
+                made.filter.setExcluded(areaOf(name), true);
             }
         }
         lua_pop(L, 1);

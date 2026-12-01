@@ -146,6 +146,65 @@ haylen::navigation3d::Crowd::Options NavigationOptions::readCrowd(lua_State* L, 
     return options;
 }
 
+haylen::navigation3d::NavVolume3D::Settings NavigationOptions::readVolumeSettings(lua_State* L, int index) {
+    haylen::navigation3d::NavVolume3D::Settings settings;
+    if (lua_isnoneornil(L, index)) {
+        return settings;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kVolumeSettingFields});
+    lua::Table::readField(L, index, "cellSize", settings.cellSize);
+    lua::Table::readField(L, index, "agentRadius", settings.agentRadius);
+    lua_getfield(L, index, "bounds");
+    if (!lua_isnil(L, -1)) {
+        haylen::math::Box bounds;
+        lua::Table::readValue(L, "bounds", bounds);
+        settings.bounds = bounds;
+    }
+    lua_pop(L, 1);
+
+    settings.validate();
+    return settings;
+}
+
+haylen::navigation3d::NavVolume3D::QueryOptions NavigationOptions::readVolumeQuery(lua_State* L, int index) {
+    haylen::navigation3d::NavVolume3D::QueryOptions options;
+    if (lua_isnoneornil(L, index)) {
+        return options;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    // clang-format off
+    lua::Table::readFields(L, index, kVolumeQueryFields, {}, [L, &options](std::string_view key) {
+        if (key == "filter") {
+            options.filter = &lua::Userdata::check<ScriptedFilter>(L, -1).filter;
+        } else if (key == "searchExtents") {
+            lua::Table::readValue(L, key, options.searchExtents);
+        } else if (key == "maxNodes") {
+            lua::Table::readValue(L, key, options.maxNodes);
+        } else {
+            lua::Table::readValue(L, key, options.smooth);
+        }
+    });
+    // clang-format on
+
+    options.validate();
+    return options;
+}
+
+void NavigationOptions::pushVolumeSettings(lua_State* L, const haylen::navigation3d::NavVolume3D::Settings& settings) {
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, settings.cellSize);
+    lua_setfield(L, -2, "cellSize");
+    lua::Stack::push(L, settings.agentRadius);
+    lua_setfield(L, -2, "agentRadius");
+    if (settings.bounds) {
+        lua::Stack::push(L, *settings.bounds);
+        lua_setfield(L, -2, "bounds");
+    }
+}
+
 void NavigationOptions::pushAreaName(lua_State* L, const haylen::navigation3d::NavMesh& mesh, std::uint8_t area) {
     if (area == 0 || area > mesh.getAreas().size()) {
         lua::Stack::push(L, std::string_view("none"));

@@ -7,7 +7,7 @@
 
 namespace haylen::lua::navigation3d {
 
-// Bakes and walks navigation meshes from Lua on the headless engine: paths and filters by area names, obstacles and links that rebuild tiles, bytes, assets and crowds read and steered in float buffers.
+// Bakes and walks navigation meshes and volumes from Lua on the headless engine: paths and filters by area names, obstacles and links that rebuild tiles, bytes, assets, crowds read and steered in float buffers, and paths that fly and swim through volumes.
 class Navigation3DLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -162,6 +162,46 @@ TEST_F(Navigation3DLuaTest, StepsACrowdAndReadsEveryAgentInOneCall) {
     EXPECT_EQ(lua("local id = crowd.agents[1] return crowd:state(id) .. ' ' .. tostring(crowd:partial(id)) .. ' ' .. crowd:target(id).x .. ' ' .. crowd:target(id).z"), "walking false 10.0 -9.0");
     EXPECT_NE(lua("crowd:addAgent({position = {0, 0, 0}, speed = 3})").find("Unknown option \"speed\"."), std::string::npos);
     EXPECT_NE(lua("crowd:readPositions(collections.newFloatBuffer(3))").find("The positions of 6 agents need 18 numbers, but there is room for 3."), std::string::npos);
+}
+
+TEST_F(Navigation3DLuaTest, FliesOverWallsAndSwimsInWaterThroughAVolume) {
+    // clang-format off
+    fixture.runLua(R"(
+        tank = navigation3d.newGeometry()
+        wall(tank, m.vec3(0, -0.5, 0), m.vec3(20, 0.5, 20))
+        wall(tank, m.vec3(0, 6, 0), m.vec3(0.5, 6, 20))
+        tank:addVolume({m.vec3(-20, 0, -20), m.vec3(-20, 0, 20), m.vec3(20, 0, 20), m.vec3(20, 0, -20)}, 0, 4, {area = 'water'})
+        volume = navigation3d.buildVolume(tank, {cellSize = 0.5, agentRadius = 0.5, bounds = m.box({-20, 0, -20}, {20, 16, 20})})
+        fish = volume:newFilter({excluded = {'open'}})
+        bird = volume:newFilter({excluded = {'water'}})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("return table.concat(volume.areas, ' ') .. ' ' .. volume.settings.cellSize .. ' ' .. tostring(volume.cellCount > 0) .. ' ' .. tostring(volume.bounds.max.y)"), "open water 0.5 true 16.0");
+    EXPECT_EQ(lua("local path = volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird}) local top = 0 for _, point in ipairs(path.points) do top = math.max(top, point.y) end return tostring(path.partial) .. ' ' .. tostring(top >= 12.5)"), "false true");
+    EXPECT_EQ(lua("local path = volume:findPath({-10, 2, -10}, {-10, 2, 10}, {filter = fish}) local top = 0 for _, point in ipairs(path.points) do top = math.max(top, point.y) end return tostring(path.partial) .. ' ' .. #path.points .. ' ' .. tostring(top <= 4)"), "false 2 true");
+    EXPECT_EQ(lua("return tostring(volume:findPath({-10, 2, 0}, {10, 2, 0}, {filter = fish}).partial)"), "true");
+    EXPECT_EQ(lua("local near = volume:findNearest({-10, 3, 0}, {filter = bird}) return near.area .. ' ' .. tostring(near.position.y >= 4)"), "open true");
+    EXPECT_EQ(lua("local hit = volume:raycast({-10, 8, 0}, {10, 8, 0}) return tostring(hit.hit) .. ' ' .. tostring(hit.normal.x) .. ' ' .. tostring(volume:raycast({0, 8, 0}, {1, 8, 0}))"), "true -1.0 nil");
+    EXPECT_EQ(lua("return tostring(volume:findPath({-10, 40, 0}, {10, 8, 0})) .. ' ' .. #volume:cells() % 7 .. ' ' .. volume:area('water')"), "nil 0 2");
+    EXPECT_EQ(lua("local path = volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird, smooth = false}) return tostring(#path.points > 3)"), "true");
+
+    await("volume:findPathAsync({-10, 8, 0}, {10, 8, 0}, {filter = bird})");
+    EXPECT_EQ(lua("return tostring(done[1].partial) .. ' ' .. tostring(#done[1].points == #volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird}).points)"), "false true");
+    await("navigation3d.buildVolumeAsync(tank, {cellSize = 0.5, bounds = m.box({-20, 0, -20}, {20, 16, 20})})");
+    EXPECT_EQ(lua("return tostring(done[1].cellCount == volume.cellCount)"), "true");
+}
+
+TEST_F(Navigation3DLuaTest, AnswersWithClearSentencesForWrongVolumes) {
+    fixture.runLua("volume = navigation3d.buildVolume(room, {bounds = m.box({-15, 0, -15}, {15, 6, 15})})");
+
+    EXPECT_NE(lua("navigation3d.buildVolume(room, {cellSize = 0.5, agentHeight = 2})").find("Unknown option \"agentHeight\"."), std::string::npos);
+    EXPECT_NE(lua("navigation3d.buildVolume(room, {cellSize = 1000})").find("The setting \"cellSize\" of a navigation volume must be a number from 0.01 to 100 meters."), std::string::npos);
+    EXPECT_NE(lua("navigation3d.buildVolume(navigation3d.newGeometry())").find("A navigation volume fills the bounds of its geometry, which holds no triangles, so give it the setting \"bounds\"."), std::string::npos);
+    EXPECT_NE(lua("volume:newFilter({costs = {lava = 3}})").find("The navigation volume has no area \"lava\". Name it in a volume of the geometry that it bakes from."), std::string::npos);
+    EXPECT_NE(lua("volume:findPath({0, 1, 0}, {1, 1, 0}, {maxNodes = 0})").find("The option \"maxNodes\" of a query of a navigation volume must be at least 1."), std::string::npos);
+    EXPECT_NE(lua("volume:findPath({0, 1, 0}, {1, 1, 0}, {smoothing = true})").find("Unknown option \"smoothing\"."), std::string::npos);
+    EXPECT_NE(lua("volume:newFilter():cost('lava')").find("The filter has no area \"lava\", since the navigation mesh or volume it was made for has none."), std::string::npos);
 }
 
 } // namespace haylen::lua::navigation3d

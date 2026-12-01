@@ -1,6 +1,6 @@
 # 📖 `haylen.navigation3d`
 
-The module `haylen.navigation3d` bakes navigation meshes of 3D worlds and walks them. It collects the geometry of a world, bakes it into a mesh of polygons in tiles, answers paths, nearest points, rays, walls and random points, carves the mesh around obstacles, crosses gaps through links and moves crowds of agents that keep clear of each other. Every distance is in meters, every speed in meters per second and every angle in radians. The [navigation guide](../3d/navigation.md) explains how the parts fit together and what each one costs.
+The module `haylen.navigation3d` bakes navigation meshes of 3D worlds and walks them. It collects the geometry of a world, bakes it into a mesh of polygons in tiles, answers paths, nearest points, rays, walls and random points, carves the mesh around obstacles, crosses gaps through links and moves crowds of agents that keep clear of each other. It also bakes the open space of a world into a navigation volume, whose paths guide agents that fly or swim. Every distance is in meters, every speed in meters per second and every angle in radians. The [navigation guide](../3d/navigation.md) explains how the parts fit together and what each one costs.
 
 ```lua
 local navigation3d = require('haylen.navigation3d')
@@ -17,6 +17,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation3d.buildAsync(geometry, settings)`](#navigation3dbuildasyncgeometry-settings) | A promise of a baked navigation mesh | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.decode(bytes, name)`](#navigation3ddecodebytes-name) | The navigation mesh of the bytes of a `.navmesh` file | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.newCrowd(mesh, options)`](#navigation3dnewcrowdmesh-options) | A crowd of agents on a mesh | [Crowd3D](#crowd3d) |
+| [`navigation3d.buildVolume(geometry, settings)`](#navigation3dbuildvolumegeometry-settings) | A baked navigation volume | [NavVolume3D](#navvolume3d) |
+| [`navigation3d.buildVolumeAsync(geometry, settings)`](#navigation3dbuildvolumeasyncgeometry-settings) | A promise of a baked navigation volume | [NavVolume3D](#navvolume3d) |
 
 ## Settings
 
@@ -396,11 +398,11 @@ Whether no tile waits for its rebuild, and how many columns of tiles wait.
 
 ## QueryFilter
 
-A `QueryFilter` holds the cost of each area of one mesh and the areas its queries never cross, which [`mesh:newFilter`](#meshnewfilteroptions) makes. A path through an area costs its length times the cost of the area.
+A `QueryFilter` holds the cost of each area of one mesh or volume and the areas its queries never cross, which [`mesh:newFilter`](#meshnewfilteroptions) and [`volume:newFilter`](#volumenewfilteroptions) make. A path through an area costs its length times the cost of the area.
 
 ### filter:cost(area) and filter:excluded(area)
 
-Return the cost of an area by its name and whether the filter skips it. A name that the mesh does not hold raises `The navigation mesh of the filter has no area "<name>".`.
+Return the cost of an area by its name and whether the filter skips it. A name that the mesh or the volume of the filter does not hold raises `The filter has no area "<name>", since the navigation mesh or volume it was made for has none.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -544,6 +546,166 @@ end
 
 The ids of the agents in the order that the bulk reads and writes use, which changes only when an agent is added or removed, and how many agents the crowd holds.
 
+## NavVolume3D
+
+A `NavVolume3D` is the open space of a world for agents that fly or swim, baked from a [`SourceGeometry`](#sourcegeometry) into a sparse octree of voxels. Open space far from the geometry stays in large cells, and the space near it splits down to voxels of `cellSize`. Every open cell lies at least `agentRadius` from the geometry. The volumes of the geometry name the areas of the space inside them, the area `none` closes the space inside, and the rest of the space is the area `'open'`. The [navigation guide](../3d/navigation.md#flying-and-swimming) explains how the parts fit together.
+
+The table `settings` of [`navigation3d.buildVolume`](#navigation3dbuildvolumegeometry-settings) and [`navigation3d.buildVolumeAsync`](#navigation3dbuildvolumeasyncgeometry-settings) takes these keys, and an unknown key raises `Unknown option "<key>".`:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `cellSize` | `0.5` | The side of the smallest voxel, from 0.01 to 100. Smaller voxels follow the geometry closer and bake slower. |
+| `agentRadius` | `0.5` | The radius of the agent. Every open cell keeps at least that far from the geometry, and at most one voxel farther. |
+| `bounds` | the geometry | A `Box` of [`haylen.math`](math.md#box), the space the volume fills, which holds at most 16384 voxels on a side. Open sky holds no triangles, so a volume of flying agents names it. |
+
+Every query takes an optional table of these options, whose unknown keys raise `Unknown option "<key>".`:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `filter` | every area at cost 1 | A [`QueryFilter`](#queryfilter) made by this volume. |
+| `searchExtents` | `{2, 2, 2}` | Half the size of the box around a point in which the point snaps to the closest open point. |
+| `maxNodes` | `65536` | How many cells a search visits at most, at least 1. A search that runs out answers with the partial path it found. |
+| `smooth` | `true` | Drops every corner of a path that a straight line skips through open space and areas that cost no more. |
+
+### navigation3d.buildVolume(geometry, settings)
+
+Bakes the [`SourceGeometry`](#sourcegeometry) `geometry` into a [`NavVolume3D`](#navvolume3d) on the calling thread. A geometry without triangles and settings without `bounds` raise `A navigation volume fills the bounds of its geometry, which holds no triangles, so give it the setting "bounds".`, and bounds of more than 16384 voxels on a side raise `The bounds of a navigation volume hold more than 16384 voxels of its "cellSize" on a side. Give it larger cells or smaller bounds.`.
+
+```lua
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+
+local hangar = navigation3d.newGeometry()
+hangar:addBox(m.obb({0, -0.5, 0}, nil, {30, 0.5, 30}))
+hangar:addBox(m.obb({0, 4, 0}, nil, {6, 4, 6}))
+local volume = navigation3d.buildVolume(hangar, {cellSize = 0.5, agentRadius = 0.6, bounds = m.box({-30, 0, -30}, {30, 15, 30})})
+print(volume.cellCount > 0) -- true
+```
+
+### navigation3d.buildVolumeAsync(geometry, settings)
+
+Bakes a copy of the geometry on the task pool, with the parts of the space side by side, and returns a promise that resolves with the [`NavVolume3D`](#navvolume3d) or rejects with the error of the bake. The geometry may change while the bake runs. Settings out of their range raise at once.
+
+```lua
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+local scene = require('haylen.scene')
+
+local reef = {}
+
+function reef:enter()
+    local geometry = navigation3d.newGeometry()
+    geometry:addBox(m.obb({0, -0.5, 0}, nil, {80, 0.5, 80}))
+    geometry:addVolume({m.vec3(-80, 0, -80), m.vec3(-80, 0, 80), m.vec3(80, 0, 80), m.vec3(80, 0, -80)}, 0, 20, {area = 'water'})
+    scene.spawn(self, function()
+        self.water = navigation3d.buildVolumeAsync(geometry, {bounds = m.box({-80, 0, -80}, {80, 20, 80})}):await()
+        print(self.water.cellCount)
+    end)
+end
+
+scene.push(reef)
+```
+
+### volume:findPath(start, goal, options)
+
+Returns the path from the start to the goal through open space as `{points, partial, length}`, or `nil` when the start or the goal is not within the search extents of open space that the filter passes. The list `points` holds `Vec3` values from the start, where the path turns at corners, to the end. A path with `partial` set ends at the open point closest to the goal that the start reaches, because the goal is cut off, such as inside a sealed room, or the search ran out of nodes.
+
+```lua
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+
+local ridge = navigation3d.newGeometry()
+ridge:addBox(m.obb({0, -0.5, 0}, nil, {50, 0.5, 50}))
+ridge:addBox(m.obb({0, 10, 0}, nil, {1, 10, 50}))
+local sky = navigation3d.buildVolume(ridge, {cellSize = 1, agentRadius = 1, bounds = m.box({-50, 0, -50}, {50, 40, 50})})
+local path = sky:findPath({-30, 5, 0}, {30, 5, 0})
+print(path.partial, #path.points) -- false, with corners over the ridge
+```
+
+### volume:findPathAsync(start, goal, options)
+
+Searches on the task pool with a copy of the filter and returns a promise that resolves with what [`volume:findPath`](#volumefindpathstart-goal-options) returns, so a long search never holds a frame. Options out of their range raise at once.
+
+```lua
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+local scene = require('haylen.scene')
+
+local hills = navigation3d.newGeometry()
+hills:addBox(m.obb({0, -0.5, 0}, nil, {200, 0.5, 200}))
+local sky = navigation3d.buildVolume(hills, {cellSize = 1, bounds = m.box({-200, 0, -200}, {200, 60, 200})})
+
+local flight = {}
+
+function flight:enter()
+    scene.spawn(self, function()
+        local path = sky:findPathAsync({-150, 20, -150}, {150, 30, 150}):await()
+        print(path and path.length)
+    end)
+end
+
+scene.push(flight)
+```
+
+### volume:findNearest(point, options)
+
+Returns `point` itself in open space that the filter passes, or the closest such point within the search extents, as `{position, area}` with the name of its area, or `nil`. Use it to move a spawn point or a click into open space.
+
+```lua
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+
+local room = navigation3d.newGeometry()
+room:addBox(m.obb({0, -0.5, 0}, nil, {10, 0.5, 10}))
+local volume = navigation3d.buildVolume(room, {bounds = m.box({-10, 0, -10}, {10, 6, 10})})
+local spot = volume:findNearest({0, 0.2, 0})
+print(spot.area, spot.position.y >= 1) -- open true
+```
+
+### volume:raycast(start, end, options)
+
+Casts a straight line from the start, which must lie in open space that the filter passes, toward the end, and returns `{hit, fraction, position, normal}`, or `nil` when the start does not. A line that reaches its end has `hit` set to `false` and `fraction` 1. A line that meets closed space or an area the filter excludes gives the fraction of the way it went, the point and the `normal` of the face it met. Use it to tell whether an agent flies straight to a point.
+
+```lua
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+
+local yard = navigation3d.newGeometry()
+yard:addBox(m.obb({0, -0.5, 0}, nil, {20, 0.5, 20}))
+yard:addBox(m.obb({0, 3, 0}, nil, {1, 3, 20}))
+local volume = navigation3d.buildVolume(yard, {bounds = m.box({-20, 0, -20}, {20, 12, 20})})
+print(volume:raycast({-10, 2, 0}, {10, 2, 0}).hit, volume:raycast({-10, 9, 0}, {10, 9, 0}).hit) -- true false
+```
+
+### volume:newFilter(options)
+
+Returns a [`QueryFilter`](#queryfilter) for the areas of this volume. The table `options` takes `costs`, which maps the names of areas to costs of at least 1, and `excluded`, a list of the names of areas that queries never cross. A name that the volume does not hold raises `The navigation volume has no area "<name>". Name it in a volume of the geometry that it bakes from.`.
+
+```lua
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+
+local pond = navigation3d.newGeometry()
+pond:addBox(m.obb({0, -0.5, 0}, nil, {20, 0.5, 20}))
+pond:addVolume({m.vec3(-20, 0, -20), m.vec3(-20, 0, 20), m.vec3(20, 0, 20), m.vec3(20, 0, -20)}, 0, 3, {area = 'water'})
+local volume = navigation3d.buildVolume(pond, {bounds = m.box({-20, 0, -20}, {20, 10, 20})})
+local fish = volume:newFilter({excluded = {'open'}})
+local duck = volume:newFilter({costs = {water = 3}})
+print(volume:findPath({-10, 1.5, 0}, {10, 1.5, 0}, {filter = fish}).length, duck:cost('water'))
+```
+
+### volume:area(name)
+
+Returns the number of an area, from 1 for `'open'` on.
+
+### volume:cells()
+
+Returns a float buffer with seven numbers for each open cell: its smallest corner, its largest corner and the number of its area, such as to draw the volume.
+
+### volume.cellCount, volume.areas, volume.bounds and volume.settings
+
+The count of the open cells, the names of the areas from area 1 on, where `'open'` comes first, the `Box` the voxels fill, which holds the bounds of the settings, and the table of its settings.
+
 ## Errors
 
 | Message | Cause |
@@ -566,7 +728,15 @@ The ids of the agents in the order that the bulk reads and writes use, which cha
 | `The area of a rebuild must touch the bounds that the navigation mesh was baked for.` | The box of `mesh:rebuildAsync` lies outside the mesh. |
 | `The tile <x>, <z> of a navigation mesh has more floors than the mesh keeps room for. Bake the mesh again with the geometry that adds them.` | A rebuild stacked more floors in a tile than the bake left room for. |
 | `A query of a navigation mesh visits from 1 to 65534 polygons, not <count>.` | The `maxNodes` of a query is out of range. |
-| `The cost of an area of a query filter must be a finite number of at least 1.` | A cost of `mesh:newFilter` is below 1 or not finite. |
+| `The cost of an area of a query filter must be a finite number of at least 1.` | A cost of `mesh:newFilter` or `volume:newFilter` is below 1 or not finite. |
+| `The filter has no area "<name>", since the navigation mesh or volume it was made for has none.` | `filter:cost` or `filter:excluded` named an area that the mesh or the volume of the filter does not hold. |
+| `The setting "<setting>" of a navigation volume must be <range>.` | A setting of a volume is out of its range. |
+| `A navigation volume fills the bounds of its geometry, which holds no triangles, so give it the setting "bounds".` | A volume without `bounds` got an empty geometry. |
+| `The bounds of a navigation volume hold more than 16384 voxels of its "cellSize" on a side. Give it larger cells or smaller bounds.` | The bounds of a volume hold too many voxels. |
+| `A navigation volume holds at most 63 areas besides "none", so the area "<name>" does not fit.` | The volumes of a geometry name a 64th area of a navigation volume. |
+| `The navigation volume has no area "<name>". Name it in a volume of the geometry that it bakes from.` | A filter of a volume names an area that the volume does not hold. |
+| `The option "searchExtents" of a query of a navigation volume must be a vector of finite numbers of at least zero.` | The `searchExtents` of a query of a volume is negative or not finite. |
+| `The option "maxNodes" of a query of a navigation volume must be at least 1.` | The `maxNodes` of a query of a volume is 0. |
 | `The crowd is full with its <count> agents, the "maxAgents" it was made with.` | `crowd:addAgent` found no free slot. |
 | `The crowd has no agent <id>.` | A method of a crowd got an id that it does not hold. |
 | `The positions of <count> agents need <numbers> numbers, but there is room for <size>.` | The buffer of `crowd:readPositions` is too short, and the same sentence names the velocities of `crowd:readVelocities`. |
