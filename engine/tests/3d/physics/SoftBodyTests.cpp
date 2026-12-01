@@ -19,6 +19,7 @@
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -287,6 +288,25 @@ TEST_F(SoftBody3DTest, InvalidatesItsHandleWithItselfAndItsWorld) {
 
     world.destroy();
     EXPECT_FALSE(other.isValid());
+}
+
+// Soft bodies with many awake vertices step on the workers of the world, and two runs of the same steps reach the same state.
+TEST_F(SoftBody3DTest, StepsLargeClothOnTheWorkersAlikeInEveryRun) {
+    core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
+    const std::shared_ptr<const SoftBodyShape3D> shape = make(SoftBodyShape3D::Settings::cloth({.width = 4.0F, .height = 4.0F, .columns = 41, .rows = 41, .pin = SoftBodyShape3D::Cloth::Pin::Corners}));
+    std::vector<std::uint64_t> hashes;
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        World world({.threads = 4}, backend, &jobs);
+        addFloor(world);
+        world.addSoftBody({.shape = shape, .position = {0.0F, 2.0F, 0.0F}, .rotation = flat});
+        world.addSoftBody({.shape = shape, .position = {6.0F, 2.0F, 0.0F}, .rotation = flat});
+        world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.3F}, .density = 50.0F}), .position = {0.0F, 3.0F, 0.0F}});
+        run(world, 60);
+        EXPECT_EQ(world.getStats().stepThreads, 4);
+        hashes.push_back(world.computeStateHash());
+    }
+
+    EXPECT_EQ(hashes[0], hashes[1]);
 }
 
 TEST_F(SoftBody3DTest, StepsAndReadsWithoutAllocating) {
