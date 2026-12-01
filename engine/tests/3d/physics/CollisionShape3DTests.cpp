@@ -132,6 +132,20 @@ TEST_F(CollisionShape3DTest, GivesEachPrimitiveTheVolumeMassAndBoundsOfItsSize) 
     EXPECT_TRUE(taperedCapsule->isSolid());
 }
 
+// A compound whose child stands off its origin, such as the capsule of a character lifted by half its height, keeps its bounds in its own space, so the feet of the character are at its origin.
+TEST_F(CollisionShape3DTest, KeepsTheBoundsOfAShapeOffItsCenterOfMassInItsOwnSpace) {
+    const std::shared_ptr<const CollisionShape3D> capsule = make(CollisionShape3D::Capsule{.height = 1.8F, .radius = 0.3F});
+    const std::shared_ptr<const CollisionShape3D> standing = make(CollisionShape3D::StaticCompound{.children = {{.shape = capsule, .position = {0.0F, 0.9F, 0.0F}}}});
+    EXPECT_NEAR(standing->getCenterOfMass().y, 0.9F, 1.0e-4F);
+    EXPECT_NEAR(standing->getBounds().min.y, 0.0F, 1.0e-4F);
+    EXPECT_NEAR(standing->getBounds().max.y, 1.8F, 1.0e-4F);
+
+    const std::shared_ptr<const CollisionShape3D> box = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}});
+    const std::shared_ptr<const CollisionShape3D> lopsided = make(CollisionShape3D::StaticCompound{.children = {{.shape = box}, {.shape = box, .position = {3.0F, 0.0F, 0.0F}}}});
+    EXPECT_NEAR(lopsided->getBounds().min.x, -0.5F, 1.0e-4F);
+    EXPECT_NEAR(lopsided->getBounds().max.x, 3.5F, 1.0e-4F);
+}
+
 TEST_F(CollisionShape3DTest, BuildsTheConvexHullOfItsPoints) {
     std::vector<math::Vec3> points = cubeCorners();
     points.push_back({0.0F, 0.0F, 0.0F});

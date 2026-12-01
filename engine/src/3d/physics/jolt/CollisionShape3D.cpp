@@ -31,8 +31,11 @@ bool CollisionShape3D::isSolid(const JPH::Shape& shape) noexcept {
     }
 }
 
+// Jolt measures the bounds of a shape around its center of mass, so they move back by the center of mass into the space of the shape.
 math::Box CollisionShape3D::getBounds() const {
-    return Converter::fromJolt(shape->GetLocalBounds());
+    const JPH::AABox centered = shape->GetLocalBounds();
+    const JPH::Vec3 center = shape->GetCenterOfMass();
+    return Converter::fromJolt(JPH::AABox(centered.mMin + center, centered.mMax + center));
 }
 
 math::Vec3 CollisionShape3D::getCenterOfMass() const {
