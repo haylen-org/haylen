@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -478,6 +479,38 @@ TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheSamplesOfTheView) {
             const float covered = smooth.getPixel(x, y).getLinear().g * static_cast<float>(samples);
             EXPECT_NEAR(covered, std::round(covered), 0.03F * static_cast<float>(samples)) << "at " << x << ", " << y;
         }
+    }
+}
+
+// A sphere and a wall that the sun reaches at 80 degrees from its normal, the angles where a surface most easily shadows itself, take the same light with and without the shadows of the sun, through one cascade and four, so no lit pixel shows acne.
+TEST_P(GpuRenderer3DTest, KeepsLitSurfacesFreeOfAcneAtGrazingAngles) {
+    const float grazing = math::Math::kPi * 80.0F / 180.0F;
+    const math::Vec3 direction{-std::sin(grazing), 0.0F, -std::cos(grazing)};
+    const std::array<graphics3d::Mesh3D, 2> subjects{makeWall(true), makeSphere(1.2F)};
+    for (std::size_t subject = 0; subject < subjects.size() * 2; ++subject) {
+        const int cascades = subject % 2 == 0 ? 1 : 4;
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addLit(subjects[subject / 2], math::Mat4::identity());
+        const graphics3d::LightInstance3D sun = world->addLight({.intensity = math::Math::kPi, .direction = direction, .shadowCascades = cascades});
+        const graphics::Image plain = readScene();
+        graphics3d::RenderWorld3D::LightOptions casting = world->getLight(sun);
+        casting.castsShadows = true;
+        world->setLight(sun, casting);
+        const graphics::Image shadowed = readScene();
+        world->removeLight(sun);
+
+        int lit = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float expected = readLight(plain, x, y);
+                if (expected > 0.03F) {
+                    ++lit;
+                    EXPECT_NEAR(readLight(shadowed, x, y), expected, 0.02F) << "at " << x << ", " << y << " with " << cascades << " cascades";
+                }
+            }
+        }
+
+        EXPECT_GT(lit, kSize * kSize / 10);
     }
 }
 

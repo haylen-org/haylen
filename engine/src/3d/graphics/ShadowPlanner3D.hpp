@@ -90,8 +90,8 @@ class ShadowPlanner3D final {
     static constexpr float kCascadeBlend = 0.1F;
     static constexpr float kDistanceFade = 0.1F;
 
-    // The margin of texels of the lookups inside a tile, which keeps the nine lookups of a point from reading a neighbor.
-    static constexpr float kRectMargin = 1.5F;
+    // The margin of texels of the lookups inside a tile, which keeps the tent filter of a point, which reaches 2.5 texels and a bilinear texel past them, from reading a neighbor.
+    static constexpr float kRectMargin = 3.5F;
 
     // The near plane of a spot light, as a share of its range.
     static constexpr float kSpotNear = 0.001F;

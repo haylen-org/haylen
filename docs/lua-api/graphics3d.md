@@ -534,7 +534,7 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `shadowCascades` | integer | `4` | The cascades of the shadows of a directional light, from 1 to 4. Another count raises `The shadows of a light take from 1 to 4 cascades.` |
 | `shadowDistance` | number | `50` | The distance from the camera in meters where the shadows of a directional light end, above 0. Another value raises `The shadow distance of a light must be a finite number of meters above 0.` |
 | `shadowBias` | number | `1` | How far a point moves toward the light before it looks up its shadow, in texels, 0 or more. |
-| `shadowNormalBias` | number | `1` | How far a point moves along the normal of its surface before it looks up its shadow, in texels, 0 or more. A bias below 0 raises `The shadow biases of a light must be finite numbers of texels of 0 or more.` |
+| `shadowNormalBias` | number | `1` | How far a point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light, 0 or more. A bias below 0 raises `The shadow biases of a light must be finite numbers of texels of 0 or more.` |
 | `outerConeAngle` | number | `math.pi / 4` | The angle from the direction of a spot light, in radians, where its light ends. Angles that do not run from 0 or more to a larger outer angle of at most `math.pi / 2` raise `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` |
 | `visible` | boolean | `true` | Whether it lights its world. |
 | `valid` | boolean | | Whether it is still in its world. |

@@ -117,7 +117,7 @@ A light that casts shadows takes these options:
 | `shadowCascades` | `4` | The cascades of a directional light, from 1 to 4. Each cascade covers a part of the view, the nearest ones in more detail, so more cascades keep near shadows sharp up to a long distance. |
 | `shadowDistance` | `50` | The distance from the camera in meters where the shadows of a directional light fade out. A shorter distance gives sharper shadows. |
 | `shadowBias` | `1` | How far each point moves toward the light before it looks up its shadow, in texels of the shadow map. |
-| `shadowNormalBias` | `1` | How far each point moves along the normal of its surface before it looks up its shadow, in texels of the shadow map. |
+| `shadowNormalBias` | `1` | How far each point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light. |
 
 The biases keep a surface from shadowing itself, which shows as stripes or dots, called shadow acne. Raise them when acne shows, and lower them when shadows start a little away from the objects that cast them. A spot light that casts shadows keeps its `outerConeAngle` below a right angle, since one shadow map covers its cone. The [rendering guide](rendering.md#shadows) explains how views draw shadows.
 

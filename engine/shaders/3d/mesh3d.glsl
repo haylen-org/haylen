@@ -181,23 +181,41 @@ float fade_with_distance(float distance, float range) {
 }
 
 #ifdef HAYLEN_SHADOWS
-// The share of the light of one tile that reaches the point, from 0 in shadow to 1 in light, which nine lookups of the hardware comparison of depths smooth along the edges of the shadow. The point moves toward the light and along the normal of its surface by the biases of the light, in texels of the tile, so a surface never shadows itself.
+// The reach of the tent filter of the shadows around a point, in texels.
+const float kShadowReach = 2.5;
+
+// Nine lookups of the hardware comparison of depths, each the bilinear blend of four texels, weighted into a tent five texels wide around the point, so the edge of a shadow fades over its texels as a penumbra instead of showing them.
+float filter_shadow(vec2 point, float depth) {
+    vec2 size = 1.0 / shadow_atlas_texel.xy;
+    vec2 texels = point * size;
+    vec2 base = floor(texels + 0.5);
+    vec2 share = texels + 0.5 - base;
+    base = (base - 0.5) * shadow_atlas_texel.xy;
+    vec3 weights_x = vec3(4.0 - 3.0 * share.x, 7.0, 1.0 + 3.0 * share.x);
+    vec3 offsets_x = vec3((3.0 - 2.0 * share.x) / weights_x.x - 2.0, (3.0 + share.x) / 7.0, share.x / weights_x.z + 2.0);
+    vec3 weights_y = vec3(4.0 - 3.0 * share.y, 7.0, 1.0 + 3.0 * share.y);
+    vec3 offsets_y = vec3((3.0 - 2.0 * share.y) / weights_y.x - 2.0, (3.0 + share.y) / 7.0, share.y / weights_y.z + 2.0);
+    float lit = 0.0;
+    for (int y = 0; y < 3; ++y) {
+        for (int x = 0; x < 3; ++x) {
+            vec2 place = base + vec2(offsets_x[x], offsets_y[y]) * shadow_atlas_texel.xy;
+            lit += weights_x[x] * weights_y[y] * texture(sampler2DShadow(shadow_atlas, shadow_sampler), vec3(place, depth));
+        }
+    }
+    return lit / 144.0;
+}
+
+// The share of the light of one tile that reaches the point, from 0 in shadow to 1 in light. The point moves toward the light by the depth bias of the light and along the normal of its surface by its normal bias times the reach of the filter, both in texels of the tile, and the move along the normal grows with the sine of the angle between the surface and the light, as the depths under the filter spread with it, so a surface at any angle never shadows itself.
 float sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float distance) {
     vec4 info = shadow_tiles[tile];
     float texel = info.y > 0.5 ? info.x * distance : info.x;
-    vec3 moved = p + l * (info.z * texel) + surface_normal * (info.w * texel);
+    float facing = clamp(dot(surface_normal, l), 0.0, 1.0);
+    float slope = sqrt(1.0 - facing * facing);
+    vec3 moved = p + l * (info.z * texel) + surface_normal * (info.w * texel * kShadowReach * slope);
     vec4 clip = shadow_matrices[tile] * vec4(moved, 1.0);
     vec3 coordinate = clip.xyz / clip.w;
     vec4 rect = shadow_rects[tile];
-    vec2 center = clamp(coordinate.xy, rect.xy, rect.zw);
-    float lit = 0.0;
-    for (int y = -1; y <= 1; ++y) {
-        for (int x = -1; x <= 1; ++x) {
-            vec2 place = center + vec2(float(x), float(y)) * shadow_atlas_texel.xy;
-            lit += texture(sampler2DShadow(shadow_atlas, shadow_sampler), vec3(place, coordinate.z));
-        }
-    }
-    return lit / 9.0;
+    return filter_shadow(clamp(coordinate.xy, rect.xy, rect.zw), coordinate.z);
 }
 
 // The share of the light of the sun that reaches the point, from the cascade that holds its distance along the camera, blended into the next cascade near its far end and faded to full light near the end of the shadows.

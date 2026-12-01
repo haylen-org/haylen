@@ -248,12 +248,14 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
         }
     }
 
-    // The shadow atlas takes the first depth format that the device both draws into and samples.
-    for (const gpu::Device::PixelFormat format : {gpu::Device::PixelFormat::Depth32Float, gpu::Device::PixelFormat::Depth24Stencil8, gpu::Device::PixelFormat::Depth16}) {
-        const gpu::Device::FormatSupport& support = capabilities.getFormat(format);
-        if (support.render && support.sample) {
-            shadowFormat = format;
-            break;
+    // The shadow atlas takes the first depth format that the device draws into, samples and blends the comparisons of, for soft edges, or else the first that it draws into and samples.
+    constexpr std::array<gpu::Device::PixelFormat, 3> kShadowFormats{gpu::Device::PixelFormat::Depth32Float, gpu::Device::PixelFormat::Depth24Stencil8, gpu::Device::PixelFormat::Depth16};
+    for (const bool blended : {true, false}) {
+        for (const gpu::Device::PixelFormat format : kShadowFormats) {
+            const gpu::Device::FormatSupport& support = capabilities.getFormat(format);
+            if (!shadowFormat && support.render && support.sample && (support.compareFilter || !blended)) {
+                shadowFormat = format;
+            }
         }
     }
 }
@@ -629,7 +631,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
     }
 }
 
-// The atlas and its sampler, which compares depths by the direction of depth and filters the comparisons where the device filters the format, are made the first time a view casts shadows. A device that samples no depth format draws its views without shadows, which the log says once.
+// The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows. A device that samples no depth format draws its views without shadows, which the log says once.
 void Renderer3D::State::prepareShadows() {
     bool wanted = false;
     bool planned = false;
@@ -648,7 +650,7 @@ void Renderer3D::State::prepareShadows() {
     }
 
     gpu::Device& gpu = device.getGpu();
-    const bool filters = gpu.getCapabilities().getFormat(*shadowFormat).filter;
+    const bool filters = gpu.getCapabilities().getFormat(*shadowFormat).compareFilter;
     const gpu::Device::Filter filter = filters ? gpu::Device::Filter::Linear : gpu::Device::Filter::Nearest;
     const gpu::Device::CompareFunction compare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual;
     shadowAtlas = device.own(gpu.makeImage({.width = planner.getAtlasWidth(), .height = planner.getAtlasHeight(), .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d"}));
