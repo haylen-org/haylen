@@ -57,7 +57,7 @@ void main() {
 @end
 
 @fs mesh3d_fs
-// The base color in linear light, which the renderer decodes from the sRGB of the material, the settings: the alpha cutoff, 1 when the base color texture holds sRGB values that the sampler does not decode, and 1 when the surface blends, while every other surface draws with an alpha of 1, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode.
+// The base color in linear light, which the renderer decodes from the sRGB of the material, the settings: the alpha cutoff, 1 when the base color texture holds sRGB values that the sampler does not decode, 1 when the surface blends, while every other surface draws with an alpha of 1, and 1 when a masked surface turns its alpha into the samples it covers, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode.
 layout(binding=2) uniform mesh3d_material {
     vec4 base_color;
     vec4 material_settings;
@@ -430,7 +430,10 @@ void main() {
     result *= vertex_color;
 #endif
 #ifdef HAYLEN_MASK
-    if (result.a < material_settings.x) {
+    // With several samples in each pixel, the alpha becomes the share of the samples the surface covers, sharpened to a step one pixel wide at the cutoff, so the cut edge smooths without blurring the inside. With one sample, the surface draws only where its alpha reaches the cutoff.
+    if (material_settings.w > 0.5) {
+        result.a = clamp((result.a - material_settings.x) / max(fwidth(result.a), 1e-4) + 0.5, 0.0, 1.0);
+    } else if (result.a < material_settings.x) {
         discard;
     }
 #endif
@@ -469,10 +472,10 @@ void main() {
     roughness = filter_roughness(roughness, n);
     result.rgb = light_surface(n, v, world_position, surface_normal, result.rgb, metallic, roughness, occlusion) + emitted;
 #endif
-    if (material_settings.z < 0.5) {
+    if (material_settings.z < 0.5 && material_settings.w < 0.5) {
         result.a = 1.0;
     }
-    // Blended surfaces draw premultiplied by their alpha, and opaque ones keep an alpha of 1.
+    // Blended surfaces and the cut edges of masked ones draw premultiplied by their alpha, and opaque ones keep an alpha of 1.
     frag_color = vec4(result.rgb * eye.w * result.a, result.a);
 }
 @end

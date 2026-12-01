@@ -233,7 +233,7 @@ struct Renderer3D::State {
     [[nodiscard]] static math::Mat4 getNormalModel(const math::Mat4& model) noexcept;
     [[nodiscard]] static InstanceBlock makeInstanceBlock(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D::LightOptions& light) noexcept;
-    [[nodiscard]] static MaterialBlock makeMaterialBlock(const Material3D::Options& options, Queue queue) noexcept;
+    [[nodiscard]] static MaterialBlock makeMaterialBlock(const Material3D::Options& options, Queue queue, int samples) noexcept;
     [[nodiscard]] static bool isEncoded(const graphics::Texture& texture) noexcept;
     void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
 
@@ -480,7 +480,8 @@ Renderer3D::State::InstanceBlock Renderer3D::State::makeInstanceBlock(const Rend
 }
 
 // A texture of sRGB bytes that the sampler does not decode reaches the program as it is, and the program decodes it. A material without a normal texture takes a normal scale of 0, so the white texture in its place leaves the normal of the surface as it is.
-Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Material3D::Options& options, Queue queue) noexcept {
+// A masked surface of a view with several samples in each pixel turns its alpha into the share of the samples it covers, so its cut edges smooth as the edges of its triangles do.
+Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Material3D::Options& options, Queue queue, int samples) noexcept {
     const math::Color base = options.baseColor.getLinear();
     const math::Color emissive = options.emissiveColor.getLinear();
     const float baseEncoded = isEncoded(options.baseColorTexture) ? 1.0F : 0.0F;
@@ -489,7 +490,7 @@ Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Mate
     const float strength = options.emissiveStrength;
     return {
         .baseColor = {base.r, base.g, base.b, base.a},
-        .settings = {options.alphaCutoff, baseEncoded, queue == Queue::Blend ? 1.0F : 0.0F, 0.0F},
+        .settings = {options.alphaCutoff, baseEncoded, queue == Queue::Blend ? 1.0F : 0.0F, queue == Queue::Mask && samples > 1 ? 1.0F : 0.0F},
         .surface = {options.metallic, options.roughness, normalScale, options.occlusionStrength},
         .emission = {emissive.r * strength, emissive.g * strength, emissive.b * strength, emissiveEncoded},
     };
@@ -1036,7 +1037,7 @@ void Renderer3D::State::drawView(const View& view) {
         }
 
         if (written != &material || writtenVersion != material.getVersion()) {
-            const MaterialBlock block = makeMaterialBlock(options, queue);
+            const MaterialBlock block = makeMaterialBlock(options, queue, view.samples);
             gpu.applyUniforms(kMaterialBlock, std::as_bytes(std::span(&block, 1)));
             written = &material;
             writtenVersion = material.getVersion();
@@ -1088,9 +1089,11 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint3
     const std::size_t count = fillVertexInputs(*meshShader, name, mesh, layouts, attributes);
     const std::span<const int> strides = mesh.getStrides();
 
+    // A masked surface with several samples covers the samples that its alpha gives and blends over what they hold by the alpha that is left, which only the pixels on its cut edge keep.
     using Factor = gpu::Device::BlendFactor;
+    const bool coverage = queue == Queue::Mask && samples > 1;
     gpu::Device::ColorTarget color{.format = colorFormat};
-    if (queue == Queue::Blend) {
+    if (queue == Queue::Blend || coverage) {
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
 
@@ -1106,6 +1109,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint3
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
         .sampleCount = samples,
+        .alphaToCoverage = coverage,
         .label = "haylen-mesh3d",
     }));
     return meshShader->keepPipeline(key, std::move(made));

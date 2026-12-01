@@ -141,6 +141,8 @@ A view draws several samples in each pixel, 4 by default, and every triangle cov
 
 WebGL2 and OpenGL ES 3.0 read no samples one by one, as `multisampledTextures` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, so there the GPU resolves the samples by their plain average as the pass of the view ends, keeping them in the memory of its tiles where the camera clears, and the log says once that the edges of very bright surfaces may show steps. A camera that clears nothing keeps its samples for the next frame on every device.
 
+The cut edges of masked surfaces, such as the outline of a leaf or of a fence in its texture, smooth the same way. With several samples, a masked surface turns its alpha into the share of the samples of each pixel that it covers, sharpened to a step one pixel wide at its `alphaCutoff`, so the inside of the surface stays solid and only the pixels on its cut take a share of what lies behind. With one sample, a masked surface draws only where its alpha reaches the cutoff, with hard edges.
+
 The `samples` of a camera choose 1, 2, 4 or 8 samples, and a camera that names none takes the count the renderer picks for the device, 4 wherever the device draws 4 samples of the formats of the views, as every graphics API of the engine does. A camera that asks for a count the device does not draw raises an error that says which count it does.
 
 ```lua

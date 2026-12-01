@@ -765,6 +765,38 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
+// A white masked wall, turned so its cut runs across the pixels, whose alpha falls from 1 to 0 across its middle: with one sample each pixel is in or out, and with several the pixels on the cut take the share of the samples the surface covers over the black clear color, while the pixels away from the cut stay white or black.
+TEST_P(GpuRenderer3DTest, SmoothsTheCutEdgesOfMaskedSurfacesWithTheSamplesOfTheView) {
+    graphics::Image ramp(2, 1, math::Color::white());
+    ramp.setPixel(1, 0, {1.0F, 1.0F, 1.0F, 0.0F});
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(ramp, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    const graphics3d::Material3D cut = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = texture, .alphaMode = graphics3d::Material3D::AlphaMode::Mask, .alphaCutoff = 0.5F});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {cut}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.4F), {1.0F, 1.0F, 1.0F})}));
+
+    // clang-format off
+    const auto countEdgePixels = [](const graphics::Image& image) {
+        int edge = 0;
+        for (int y = kSize / 4; y < kSize * 3 / 4; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float value = image.getPixel(x, y).g;
+                edge += value > 0.1F && value < 0.9F ? 1 : 0;
+            }
+        }
+
+        return edge;
+    };
+    // clang-format on
+    camera.samples = 1;
+    const graphics::Image single = readScene();
+    EXPECT_EQ(countEdgePixels(single), 0);
+
+    camera.samples.reset();
+    const graphics::Image several = readScene();
+    EXPECT_GE(countEdgePixels(several), kSize / 4);
+    expectColor(several, 8, kSize / 2, {1.0F, 1.0F, 1.0F, 1.0F});
+    expectColor(several, kSize - 8, kSize / 2, {0.0F, 0.0F, 0.0F, 1.0F});
+}
+
 // Eyes two meters apart that meet far away see a white cube 4 meters ahead at their sides: the left eye 14 pixels right of the middle of a full view, around column 46, and the right eye 14 pixels left of it, around column 18, so each layout shows which eye covers which part of the display.
 TEST_P(GpuRenderer3DTest, LaysTheEyesOfAStereoViewOutOnTheDisplay) {
     using Layout = graphics3d::Camera3D::StereoLayout;

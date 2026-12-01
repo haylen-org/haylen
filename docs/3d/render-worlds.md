@@ -24,7 +24,7 @@ A material says how a surface draws. Its base color, in sRGB like every color of
 | Mode | Use | How it draws |
 | --- | --- | --- |
 | `'opaque'` | Most surfaces. | The alpha is ignored and the surface hides what lies behind it. |
-| `'mask'` | Leaves, fences and grass. | The surface draws only where its alpha reaches `alphaCutoff`, with hard edges, and hides what lies behind it there. |
+| `'mask'` | Leaves, fences and grass. | The surface draws only where its alpha reaches `alphaCutoff` and hides what lies behind it there, with the edges of its cut smoothed by the samples of the view, as the [rendering guide](rendering.md#smooth-edges) explains. |
 | `'blend'` | Glass, smoke and fading objects. | The surface draws over what lies behind it, and the renderer sorts these surfaces from back to front. |
 
 A material is lit by default: it reflects the lights of its world by the metallic and roughness model of glTF, the model that physically based renderers and 3D tools share, so a model looks the same here as in the tool that made it. Two numbers from 0 to 1 say how its surface reflects light:
