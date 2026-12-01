@@ -458,6 +458,15 @@ The keyboard, the mouse, touches, gestures, gamepads with their motion sensors, 
 | `INP-014` | Gamepad motion | A ball that rolls with the tilt of a gamepad through the action map, the raw readings of the accelerometer, the gyroscope and the attitude of a gamepad, and the fingers on its touchpads. |  |
 | `INP-015` | Stick focus | A compass of buttons whose focus the left stick moves in four directions, a push up with a sideways lean moving up, and the virtual controller of iPhones and iPads. |  |
 
+#### Navigation and senses (NAV)
+
+Agents that fly and swim through the open space of a world, and guards that see and hear what physics lets them. The tests are in `source/categories/navigation/`.
+
+| Code | Test | What it shows | Unsupported on |
+| --- | --- | --- | --- |
+| `NAV-001` | Flying and swimming | A bird and a fish find their way through a navigation volume, the bird over a ridge and under a floating rock, the fish only through the water, seen from the side. |  |
+| `NAV-002` | Sight and hearing | Guards that see the thief in their cones past the walls, hear the noise of a run, search where they lost it and forget it in time. |  |
+
 #### Physics (PHY)
 
 Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, vehicles, movers, grabbers, force fields, terrain, fracture and fluids of the physics world, the common problems of physics next to their solutions, and the physics of common game cases. The tests are in `source/categories/physics/`.
