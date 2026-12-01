@@ -400,6 +400,14 @@ include("${CMAKE_CURRENT_LIST_DIR}/cmake/test-paths.cmake")
 haylen_write_test_paths(haylen-tests ${haylen_test_paths})
 haylen_write_test_paths(haylen-lua-tests ${haylen_test_paths})
 
+# The starter C++ app that the project names builds as a program of the headless player in the scope of the engine, with its compile settings and its pool of links, so a change of the public API that breaks the app fails the build of the tests.
+if(HAYLEN_CPP_TEMPLATE)
+  add_executable(haylen-cpp-template "${HAYLEN_CPP_TEMPLATE}")
+  target_link_libraries(haylen-cpp-template PRIVATE haylen::headless-player)
+  set_target_properties(haylen-cpp-template PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  haylen_enable_warnings(haylen-cpp-template)
+endif()
+
 # The links of a Ninja build run in the pool of links, which the memory of the machine sizes, so a build that links many large programs at once never runs the machine out of memory.
 if(CMAKE_GENERATOR STREQUAL "Ninja")
   add_test(NAME LinkJobsTest.LinksRunInThePoolOfLinks COMMAND "${CMAKE_COMMAND}" "-DTREE=${CMAKE_BINARY_DIR}" "-DDEPTH=${haylen_link_jobs}" -P "${CMAKE_CURRENT_LIST_DIR}/cmake/link-pool-check.cmake")

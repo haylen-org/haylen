@@ -1,10 +1,14 @@
 # Settings that every target of the engine and its dependencies compiles with, so release binaries hold nothing of the machine that built them and their linkers drop the code nothing calls.
 
-# Binaries and their debug information name the files of the engine, of its build tree, of its dependencies and of the prebuilt packages of Varn by `engine`, `build`, `deps` and `packages`, never by the folders of the machine that built them, so the objects of a source are the same in every folder, compiler caches share them between trees and machines, and crash reports, assertions and sanitizer reports name the files of the repository. The debug information names the build tree, the folder that each compile runs in, as `.`, so a debugger that starts at the root of the repository finds the sources of the engine as they are named, as `docs/tools/build.md` describes. A later map wins over an earlier one that matches the same path, so the files of the build tree and of the dependencies take their own names. MSVC has no such option, so a Windows build keeps the full paths of its sources.
+# Binaries and their debug information name the files of the engine, of its build tree, of its dependencies and of the prebuilt packages of Varn by `engine`, `build`, `deps` and `packages`, and the other files of the project that adds the engine by their paths inside it, never by the folders of the machine that built them, so the objects of a source are the same in every folder, compiler caches share them between trees and machines, and crash reports, assertions and sanitizer reports name the files of the repository. The debug information names the build tree, the folder that each compile runs in, as `.`, so a debugger that starts at the root of the repository finds the sources of the engine as they are named, as `docs/tools/build.md` describes. A later map wins over an earlier one that matches the same path, so the files of the build tree and of the dependencies take their own names. MSVC has no such option, so a Windows build keeps the full paths of its sources.
 if(NOT MSVC)
   set(haylen_cpm_cache "${CPM_SOURCE_CACHE}")
   if(NOT haylen_cpm_cache)
     set(haylen_cpm_cache "$ENV{CPM_SOURCE_CACHE}")
+  endif()
+  # A project that adds the engine may compile files of its own in the scope of the engine, which take their paths inside the project.
+  if(NOT CMAKE_SOURCE_DIR STREQUAL HAYLEN_ENGINE_DIR)
+    add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=")
   endif()
   add_compile_options("-fdebug-prefix-map=${CMAKE_BINARY_DIR}=." "-ffile-prefix-map=${HAYLEN_ENGINE_DIR}/=engine/" "-ffile-prefix-map=${CMAKE_BINARY_DIR}/=build/")
   if(haylen_cpm_cache)
