@@ -445,12 +445,16 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
     }
 }
 
-// A white triangle on black with a sloped edge: one sample leaves every pixel white or black, and the samples of the view cover the pixels along the edge in steps of linear light, each a whole count of samples, so the edge resolves in linear light before the output turns it into sRGB.
+// A white triangle on black with a sloped edge: one sample leaves every pixel white or black, and the samples of the view cover the pixels along the edge in steps of linear light, each a whole count of samples, so the edge resolves in linear light before the output turns it into sRGB. Where the device reads the samples one by one, each white sample weighs 1 / (1 + 1) against 1 for black, so k white samples of n give k / (2n - k), and elsewhere the plain average gives k / n.
 TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheSamplesOfTheView) {
-    const int samples = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getDefaultSamples();
+    const graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    const int samples = renderer.getDefaultSamples();
     if (samples == 1) {
         GTEST_SKIP() << "The device draws no several samples in the formats of the 3D views.";
     }
+
+    const Device::Capabilities& capabilities = fixture->engine().getGraphics().getGpu().getCapabilities();
+    const bool weighted = capabilities.multisampledTextures && (capabilities.getFormat(renderer.getColorFormat()).sampledCounts & static_cast<unsigned>(samples)) != 0;
 
     graphics3d::MeshData3D data;
     data.positions = {{-1.7F, -2.0F, 0.0F}, {2.0F, -1.3F, 0.0F}, {-0.6F, 2.0F, 0.0F}};
@@ -477,12 +481,46 @@ TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheSamplesOfTheView) {
 
     EXPECT_EQ(countPartial(single), 0);
     EXPECT_GT(countPartial(smooth), kSize);
+    const auto count = static_cast<float>(samples);
     for (int y = 0; y < kSize; ++y) {
         for (int x = 0; x < kSize; ++x) {
-            const float covered = smooth.getPixel(x, y).getLinear().g * static_cast<float>(samples);
-            EXPECT_NEAR(covered, std::round(covered), 0.03F * static_cast<float>(samples)) << "at " << x << ", " << y;
+            const float light = smooth.getPixel(x, y).getLinear().g;
+            const float covered = weighted ? 2.0F * count * light / (1.0F + light) : light * count;
+            EXPECT_NEAR(covered, std::round(covered), 0.03F * count) << "at " << x << ", " << y;
         }
     }
+}
+
+// A surface far brighter than white on black keeps a smooth edge where the device weighs the samples of the view, since a bright sample weighs little against the dark ones of its pixel, while their plain average would turn every pixel it touches white.
+TEST_P(GpuRenderer3DTest, KeepsTheEdgesOfVeryBrightSurfacesSmooth) {
+    const graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    const int samples = renderer.getDefaultSamples();
+    const Device::Capabilities& capabilities = fixture->engine().getGraphics().getGpu().getCapabilities();
+    if (samples == 1 || !capabilities.multisampledTextures || (capabilities.getFormat(renderer.getColorFormat()).sampledCounts & static_cast<unsigned>(samples)) == 0) {
+        GTEST_SKIP() << "The device reads no samples of the 3D views one by one, so it resolves them by their plain average.";
+    }
+
+    graphics3d::MeshData3D data;
+    data.positions = {{-1.7F, -2.0F, 0.0F}, {2.0F, -1.3F, 0.0F}, {-0.6F, 2.0F, 0.0F}};
+    data.normals.assign(3, {0.0F, 0.0F, 1.0F});
+    data.indices = {0, 1, 2};
+    triangle = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    addLit(triangle, math::Mat4::identity());
+    static_cast<void>(world->addLight({.intensity = 100.0F * math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}}));
+    const graphics::Image image = readScene();
+
+    int partial = 0;
+    int white = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const float light = image.getPixel(x, y).getLinear().g;
+            partial += light > 0.02F && light < 0.9F ? 1 : 0;
+            white += light >= 0.9F ? 1 : 0;
+        }
+    }
+
+    EXPECT_GT(white, kSize * kSize / 8);
+    EXPECT_GT(partial, kSize / 2) << "The edge of the bright triangle shows steps.";
 }
 
 // A sphere and a wall that the sun reaches at 80 degrees from its normal, the angles where a surface most easily shadows itself, take the same light with and without the shadows of the sun, through one cascade and four, so no lit pixel shows acne.

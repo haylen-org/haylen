@@ -90,17 +90,20 @@ TEST_F(Renderer3DTest, DrawsAViewIntoItsImageAndThenOntoTheScreen) {
     renderWorldEachFrame();
     fixture.frames(2);
 
+    // The view draws its samples, a pass resolves them into its image, and the screen draws the image.
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
-    ASSERT_EQ(frame.passes.size(), 2U);
+    ASSERT_EQ(frame.passes.size(), 3U);
     EXPECT_FALSE(frame.passes[0].swapchain);
     EXPECT_EQ(frame.passes[0].draws, 3);
-    EXPECT_TRUE(frame.passes[1].swapchain);
+    EXPECT_FALSE(frame.passes[1].swapchain);
     EXPECT_EQ(frame.passes[1].draws, 1);
+    EXPECT_TRUE(frame.passes[2].swapchain);
+    EXPECT_EQ(frame.passes[2].draws, 1);
 
     const Renderer3D::Stats& stats = getRenderer().getStats();
     EXPECT_EQ(stats.views, 1U);
-    EXPECT_EQ(stats.passes, 1U);
-    EXPECT_EQ(stats.drawCalls, 4U);
+    EXPECT_EQ(stats.passes, 2U);
+    EXPECT_EQ(stats.drawCalls, 5U);
     EXPECT_EQ(stats.instances, 3U);
     EXPECT_EQ(stats.pipelineChanges, 1U);
 
@@ -252,7 +255,7 @@ TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     fixture.frames(1);
 
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
-    ASSERT_EQ(frame.passes.size(), 3U);
+    ASSERT_EQ(frame.passes.size(), 4U);
     EXPECT_FALSE(frame.passes[0].swapchain);
     EXPECT_EQ(frame.passes[1].draws, 3);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 5U);
@@ -325,7 +328,7 @@ TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepth) {
     core::Log::removeListener(listener);
 
     const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
-    EXPECT_EQ(device.getLastFrame().passes.size(), 2U);
+    EXPECT_EQ(device.getLastFrame().passes.size(), 3U);
     EXPECT_EQ(std::ranges::count_if(warnings, [](const std::string& line) { return line.find("cast no shadows") != std::string::npos; }), 1);
 }
 
@@ -341,14 +344,15 @@ TEST_F(Renderer3DTest, DrawsIntoTheCaptureThatIsOpen) {
     // clang-format on
     fixture.frames(1);
 
-    // The view draws its image, the capture takes it, and the screen draws nothing of it.
+    // The view draws its samples and resolves them into its image, the capture takes it, and the screen draws nothing of it.
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
-    ASSERT_EQ(frame.passes.size(), 3U);
+    ASSERT_EQ(frame.passes.size(), 4U);
     EXPECT_EQ(frame.passes[0].draws, 1);
-    EXPECT_FALSE(frame.passes[1].swapchain);
     EXPECT_EQ(frame.passes[1].draws, 1);
-    EXPECT_TRUE(frame.passes[2].swapchain);
-    EXPECT_EQ(frame.passes[2].draws, 0);
+    EXPECT_FALSE(frame.passes[2].swapchain);
+    EXPECT_EQ(frame.passes[2].draws, 1);
+    EXPECT_TRUE(frame.passes[3].swapchain);
+    EXPECT_EQ(frame.passes[3].draws, 0);
 }
 
 TEST_F(Renderer3DTest, RefusesViewsOutsideTheFrameAndCamerasThatCannotDraw) {
@@ -434,6 +438,57 @@ TEST_F(Renderer3DTest, DrawsWithTheSamplesOfTheCameraWhereTheDeviceDrawsThem) {
     fixture.frames(1);
     ASSERT_EQ(errors.size(), 1U);
     EXPECT_EQ(errors[0], "The samples of a camera must be 1, 2, 4 or 8.");
+}
+
+// The samples of a view resolve through a pass of their own that weighs them where the device reads them one by one, and through the end of the pass of the view elsewhere, which the log says once.
+TEST(Renderer3DDeviceTest, WeighsTheSamplesOfViewsWhereTheDeviceReadsThem) {
+    for (const bool reads : {true, false}) {
+        // clang-format off
+        const auto makeDevice = [reads] {
+            gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+            capabilities.multisampledTextures = reads;
+            return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        };
+        // clang-format on
+        test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+        std::vector<std::string> notes;
+        // clang-format off
+        const std::uint64_t listener = core::Log::addListener([&notes](core::Log::Level, std::string_view line) {
+            notes.emplace_back(line);
+        });
+        // clang-format on
+
+        MeshData3D data;
+        data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+        const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
+        const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create()}}));
+        Camera3D camera;
+        camera.position = {0.0F, 0.0F, 10.0F};
+        // clang-format off
+        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
+            engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        }));
+        // clang-format on
+        fixture.frames(3);
+        core::Log::removeListener(listener);
+
+        const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
+        const gpu::NullDevice::FrameRecord& frame = device.getLastFrame();
+        ASSERT_EQ(frame.passes.size(), reads ? 3U : 2U);
+        EXPECT_EQ(frame.passes[0].draws, 1);
+        if (reads) {
+            EXPECT_EQ(frame.passes[1].draws, 1);
+            EXPECT_EQ(frame.passes[1].load, gpu::Device::Load::DontCare);
+        }
+
+        const auto averages = std::ranges::count_if(notes, [](const std::string& line) { return line.find("plain average") != std::string::npos; });
+        EXPECT_EQ(averages, reads ? 0 : 1);
+
+        camera.samples = 1;
+        fixture.frames(1);
+        EXPECT_EQ(device.getLastFrame().passes.size(), 2U);
+    }
 }
 
 // Once its storage has grown, a frame that draws a lit world with shadows through two cameras, with more lights than a view takes, allocates no more than an empty frame.

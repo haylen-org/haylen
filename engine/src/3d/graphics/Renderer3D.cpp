@@ -87,6 +87,9 @@ struct Renderer3D::State {
         math::Mat4 inverseViewProjection;
         float exposure = 1.0F;
         graphics::RenderTarget target;
+        graphics::GpuObject<gpu::Device::Image> sampleDepth;
+        bool weighted = false;
+        bool transientDepth = false;
         std::vector<Draw> draws;
         std::vector<LightCandidate> lightCandidates;
         LightsBlock lights;
@@ -121,7 +124,7 @@ struct Renderer3D::State {
         std::array<float, 4> settings{};
     };
 
-    // The blocks of the output program: the settings of its fragment stage and the turn of the pass in clip space of its vertex stage.
+    // The blocks of the output program: the settings of its fragment stage and the turn of the pass in clip space of its vertex stage. The resolve program takes the turn block too, and the settings of its fragment stage hold the count of samples in their first number.
     struct OutputBlock {
         std::array<float, 4> settings{};
     };
@@ -200,6 +203,9 @@ struct Renderer3D::State {
     [[nodiscard]] std::size_t fillVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh, std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers>& layouts, std::array<gpu::Device::VertexAttribute, kInputs.size()>& attributes) const;
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh, int samples);
     [[nodiscard]] bool drawsSamples(int samples) const noexcept;
+    [[nodiscard]] bool weighsSamples(int samples) const noexcept;
+    void resolveView(const View& view);
+    [[nodiscard]] gpu::Device::Pipeline getResolvePipeline();
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(std::uint32_t bits, const Mesh3D& mesh);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over);
 
@@ -220,6 +226,8 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> meshShader;
     std::optional<graphics::Shader> outputShader;
     std::optional<graphics::Shader> casterShader;
+    std::optional<graphics::Shader> resolveShader;
+    bool averageWarned = false;
     std::vector<View> views;
     std::size_t viewCount = 0;
     std::vector<WorldBuffer> buffers;
@@ -474,6 +482,10 @@ void Renderer3D::State::loadShaders() {
     meshShader->prepare(device, jobs);
     outputShader->prepare(device, jobs);
     casterShader->prepare(device, jobs);
+    if (device.getGpu().getCapabilities().multisampledTextures) {
+        resolveShader = graphics::Shader::parse(core::EmbeddedFiles::getResolve3DShader());
+        resolveShader->prepare(device, jobs);
+    }
 }
 
 // The screen covers the visible area of the frame, and a capture its whole image.
@@ -507,14 +519,38 @@ bool Renderer3D::State::drawsSamples(int samples) const noexcept {
     return (capabilities.getFormat(colorFormat).sampleCounts & bit) != 0 && (capabilities.getFormat(depthFormat).sampleCounts & bit) != 0;
 }
 
-// The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. The samples of a view that clears live only inside its pass, which a tile GPU keeps in the memory of its tiles, while a view that keeps what it drew before keeps its samples too.
+// The samples of a view resolve by their weights where the device reads them one by one in the color format of the views, and by the plain average of the hardware elsewhere, as on WebGL2 and OpenGL ES 3.0.
+bool Renderer3D::State::weighsSamples(int samples) const noexcept {
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    return capabilities.multisampledTextures && (capabilities.getFormat(colorFormat).sampledCounts & static_cast<unsigned>(samples)) != 0;
+}
+
+// The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too.
 void Renderer3D::State::prepareTarget(View& view) {
-    const bool memoryless = view.samples > 1 && view.camera.clear != Camera3D::Clear::None;
-    if (view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.target.getOptions().memoryless == memoryless) {
+    const bool cleared = view.camera.clear != Camera3D::Clear::None;
+    const bool weighted = view.samples > 1 && weighsSamples(view.samples);
+    const bool memoryless = view.samples > 1 && !weighted && cleared;
+    const bool transientDepth = weighted && cleared;
+    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.target.getOptions().memoryless == memoryless && view.weighted == weighted && view.transientDepth == transientDepth;
+    if (kept) {
         return;
     }
 
-    view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {colorFormat}, .depthFormat = depthFormat, .samples = view.samples, .memoryless = memoryless});
+    if (view.samples > 1 && !weighted && !averageWarned) {
+        averageWarned = true;
+        core::Log::info("This device resolves the samples of 3D views by their plain average, since it reads no samples one by one in the format of the views, so the edges of very bright surfaces may show steps.");
+    }
+
+    view.weighted = weighted;
+    view.transientDepth = transientDepth;
+    if (!weighted) {
+        view.sampleDepth = {};
+        view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {colorFormat}, .depthFormat = depthFormat, .samples = view.samples, .memoryless = memoryless});
+        return;
+    }
+
+    view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {colorFormat}, .samples = view.samples});
+    view.sampleDepth = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"}));
 }
 
 // Skips the hidden instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and sorts them.
@@ -797,13 +833,13 @@ void Renderer3D::State::drawView(const View& view) {
     const Camera3D::Clear clear = view.camera.clear;
     const math::Color background = clear == Camera3D::Clear::Color ? view.camera.clearColor.getLinear().getPremultiplied() : math::Color::transparent();
     gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(0), .load = clear == Camera3D::Clear::None ? gpu::Device::Load::Keep : gpu::Device::Load::Clear, .clear = background};
-    if (view.samples > 1) {
+    if (view.samples > 1 && !view.weighted) {
         color.store = view.target.getOptions().memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
         color.resolve = view.target.getTexture().getResource()->getImage();
     }
 
     const gpu::Device::DepthStencilAttachment depthAttachment{
-        .image = view.target.getDepthAttachment(),
+        .image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment(),
         .depthLoad = clear == Camera3D::Clear::None ? gpu::Device::Load::Keep : gpu::Device::Load::Clear,
         .depthStore = clear == Camera3D::Clear::None ? gpu::Device::Store::Store : gpu::Device::Store::Discard,
         .clearDepth = depth.reversedDepth ? 0.0F : 1.0F,
@@ -901,6 +937,9 @@ void Renderer3D::State::drawView(const View& view) {
     }
 
     composer.endPass();
+    if (view.weighted) {
+        resolveView(view);
+    }
 }
 
 // The vertex buffers of a mesh and the attributes of a program that read them, which the pipeline of a draw of the mesh takes.
@@ -987,6 +1026,43 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(std::uint32_t bits, c
         .label = "haylen-shadow3d",
     }));
     return casterShader->keepPipeline(bits, std::move(made));
+}
+
+// The samples of the view resolve into its image of one sample through a pass that weighs each sample by 1 / (1 + luma), which equals the average of the samples tone mapped by x / (1 + luma) and mapped back by x / (1 - luma), so a very bright sample on an edge does not wash the dark samples of its pixel out, while a pixel of one light keeps it.
+void Renderer3D::State::resolveView(const View& view) {
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::ColorAttachment color{.image = view.target.getTexture().getResource()->getImage(), .load = gpu::Device::Load::DontCare};
+    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-resolve3d-pass"});
+    ++stats.passes;
+
+    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    gpu.applyViewport(pixels);
+    gpu.applyScissor(pixels);
+    gpu.applyPipeline(getResolvePipeline());
+
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = view.target.getColorAttachment(0);
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    gpu.applyBindings(bindings);
+
+    const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
+    const OutputBlock settings{.settings = {static_cast<float>(view.samples), 0.0F, 0.0F, 0.0F}};
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&settings, 1)));
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+    composer.endPass();
+}
+
+gpu::Device::Pipeline Renderer3D::State::getResolvePipeline() {
+    if (const gpu::Device::Pipeline found = resolveShader->findPipeline(0); found.isValid()) {
+        return found;
+    }
+
+    const gpu::Device::ColorTarget color{.format = colorFormat};
+    const graphics::Shader::Program& program = resolveShader->getProgram(device, "resolve3d");
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-resolve3d"}));
+    return resolveShader->keepPipeline(0, std::move(made));
 }
 
 // The pipelines of the output live with the output program, one for each kind of destination, format, sample count and blend. The swapchain of an opaque window keeps an alpha of 1.
