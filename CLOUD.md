@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch14 (on-demand) | US$55.48 (estimate) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch14, batch15, batch16 and batch17 (on-demand) | US$55.48 (estimate) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟢 | 🟣 Scaleway | haylen-mac-1, a Mac mini M4-M, since 2026-11-30 23:36, with its deletion scheduled at the end of its 24-hour minimum | About €7 (estimate) | Inside the cloud Mac share | 🟢 |
 | 🟡 | ⚙️ CI | The push run of `b1bc0d93c` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-11-30 22:40 UTC
+Last updated: 2026-12-01 01:00 UTC
 
 ## 🏃 Running Now
 
@@ -20,6 +20,9 @@ Last updated: 2026-11-30 22:40 UTC
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | batch14 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-11-30 22:25 | 2026-12-01 06:25, terminated by its timer | The thirteen commits of the 3D renderer line on main, each with clang and GCC, and the head with both sanitizers, Vulkan, OpenGL, WebGPU, WebGL2 and the web checks | US$1.50 | US$0.20 (estimate) |
+| 🟢 | batch15 | 🐧 Linux | c8i.4xlarge (16 vCPU, 32 GB) | on-demand | us-east-1 | 2026-11-30 23:20 | 2026-12-01 04:20, terminated by its timer | The proof under load of the job system fix (KB-409), on a machine of its own because its CPU hogs would disturb other jobs | US$0.75 | running |
+| 🟢 | batch16 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 00:10 | 2026-12-01 05:10, terminated by its timer | The 3D renderer core (KB-076, KB-080) with clang, GCC, both sanitizers, the GPU devices and the web | US$1.50 | running |
+| 🟢 | batch17 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 01:00 | 2026-12-01 07:00, terminated by its timer | Navigation for flying and swimming agents and the AI senses (KB-186, KB-188), each commit with clang and GCC, the sanitizers and the benchmarks | US$1.50 | starting |
 
 ### 🟣 Scaleway
 
