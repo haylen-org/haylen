@@ -4,7 +4,7 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch19, batch22 and batch24 (on-demand) | US$78.83 (estimate) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch24 and batch25 (on-demand) | US$78.83 (estimate) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
@@ -22,6 +22,7 @@ Last updated: 2026-12-01 03:10 UTC
 | 🟢 | batch19 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 02:25 | 2026-12-01 08:25, terminated by its timer | The 3D lights, materials and shadows, each commit with clang and GCC, sanitizers, GPU and web | US$1.50 | US$1.00 (estimate) |
 | 🟢 | batch22 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 03:05 | 2026-12-01 09:25, terminated by its timer | The job system fix: clang passed and runs its loop under load, GCC and TSan run again after an apt lock race | US$1.50 | US$3.60 |
 | 🟢 | batch24 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 05:17 | 2026-12-01 11:17, terminated by its timer | The weighted resolve of the 3D renderer, each commit with clang and GCC, with its own build of the shader compiler | US$1.50 | US$0.30 |
+| 🟢 | batch25 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 08:05 | 2026-12-01 14:05, terminated by its timer | The rebased 3D renderer line, its 30 commits each with clang and GCC, both sanitizers, the GPU tests, the web checks and the render benchmark | US$1.50 | starting |
 
 ### 🟣 Scaleway
 
