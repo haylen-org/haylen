@@ -80,8 +80,8 @@ gpu::Device::Pipeline OffscreenSwapchain::makePipeline(const PipelineDesc& desc)
     return device->makePipeline(offscreen);
 }
 
-void OffscreenSwapchain::prepareProgram(const ProgramDesc& desc, core::JobSystem& jobs) {
-    device->prepareProgram(desc, jobs);
+void OffscreenSwapchain::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
+    device->prepareProgram(desc, preparations);
 }
 
 void OffscreenSwapchain::destroy(Buffer buffer) noexcept {

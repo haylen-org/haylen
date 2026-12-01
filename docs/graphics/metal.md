@@ -39,7 +39,7 @@ Debug builds of iOS, iPadOS, Mac Catalyst, tvOS and visionOS check at every fram
 
 ## Shaders
 
-Shader packages carry three Metal languages: `msl-macos` for macOS, `msl-ios` for devices of iOS, iPadOS and tvOS and for Mac Catalyst, and `msl-ios-simulator` for the simulators. The device compiles the source of each stage into a Metal library when a program is made. That takes time, so `prepareProgram` starts compiling on the I/O pool as soon as the engine knows a program. Programs that run the same source share its library, and a program whose source still compiles waits only for what is left.
+Shader packages carry three Metal languages: `msl-macos` for macOS, `msl-ios` for devices of iOS, iPadOS and tvOS and for Mac Catalyst, and `msl-ios-simulator` for the simulators. The device compiles the source of each stage into a Metal library when a program is made. That takes time, so `prepareProgram` starts compiling on the queue of preparations, one library at a time on the task pool, as soon as the engine knows a program. Programs that run the same source share its library, and a program whose source still compiles waits only for what is left.
 
 Uniform blocks take the buffer indices from 0 of each stage, and vertex buffers take the indices after them. Textures and samplers take the indices that the shader compiler gives them, which count from 0 in each stage.
 

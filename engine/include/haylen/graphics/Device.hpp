@@ -21,7 +21,8 @@
 
 namespace haylen::core {
 class JobSystem;
-}
+class SerialQueue;
+} // namespace haylen::core
 
 namespace haylen::gpu {
 class Device;
@@ -69,7 +70,8 @@ class Device final {
         int layers = 1;
     };
 
-    explicit Device(std::unique_ptr<gpu::Device> device);
+    // The device prepares the programs of its shaders one at a time on the task pool of the job system.
+    Device(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs);
     ~Device();
 
     Device(const Device&) = delete;
@@ -197,6 +199,9 @@ class Device final {
     void cancelCapture() noexcept;
 
     [[nodiscard]] gpu::Device& getGpu() noexcept;
+
+    // The queue on which the GPU device prepares programs ahead, one at a time on the workers of the task pool, which live as long as the engine, so the threads that call the driver to prepare stay as few as those workers however many programs the shaders hold.
+    [[nodiscard]] core::SerialQueue& getPreparations() noexcept;
 
     // Returns the sampler that every texture with the options shares, checked against the device as the options of a texture are, making it on first use. The renderers bind it with the images they sample.
     [[nodiscard]] gpu::Device::Sampler getSampler(Texture::Options options);

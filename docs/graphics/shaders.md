@@ -382,7 +382,7 @@ A `.shader` file is a Haylen shader package: compact JSON that `haylen-shaderc` 
 | `sources` | The source of every stage of every program for every target, each text once. |
 | `programs` | Each of the ten programs under its name, with its `attributes`, its uniform `blocks` with their `members`, its `textures`, its `samplers`, the texture sampler `pairs` that its stages sample with, the number of color `outputs`, which is 0 for a program that draws depth alone, and its `targets`. The members have names, types, element counts and byte offsets that follow the std140 rules. For each of `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `glsl430`, `glsl300es`, `wgsl` and `spirv`, the targets give the source and entry point of each stage and the binding of each uniform block, texture and sampler in that language. The `spirv` target holds each module as the Base64 text of its words and gives each binding with its descriptor set: the uniform blocks in set 0 at the binding of their slot, the textures in set 1 at the binding of their slot and the samplers in set 1 at 64 plus their slot. |
 
-The engine reads the file on a worker thread. The first time a draw uses a program, the engine creates it on the frame thread for the shader language of the GPU device. It creates the pipelines for each blend mode and kind of target the same way. As it reads the file, the engine hands the sources of that language of every program to the GPU device. On Metal the device starts compiling them on the I/O pool, as [load time](#load-time) explains.
+The engine reads the file on a worker thread. The first time a draw uses a program, the engine creates it on the frame thread for the shader language of the GPU device. It creates the pipelines for each blend mode and kind of target the same way. As it reads the file, the engine hands the sources of that language of every program to the GPU device. On Metal the device starts compiling them on its queue of preparations, as [load time](#load-time) explains.
 
 The shaders of the engine are packages of the same format. The engine compiles them when it builds, and embeds only the shader languages of the graphics APIs of the build. The shaders of apps carry all eight targets, so one package runs on every platform.
 
@@ -427,7 +427,7 @@ Reading a file of the shader samples took about 2 ms in a Release build, 7 ms fo
 | WebGPU (Chrome) | Under 0.1 ms on the frame thread, since the browser compiles in its GPU process | Under 0.1 ms | Under 0.6 ms |
 | WebGL2 (Chrome on Metal) | 15 to 60 ms, compiled and linked on the frame thread when the program is made | The same | None, since WebGL2 links the program with its state |
 
-Metal compiles the source of a program when the program is made, and seven programs made one after another wait 2.3 seconds in all. So the engine starts compiling every source of the language of the GPU device on the I/O pool as soon as a `.shader` file is read, on whatever thread reads it. The renderer prepares its own programs the same way when it starts, and makes each one the first time a draw needs it. The system compiles the requests side by side and keeps each result, so a program made while its sources still compile waits only for what is left. Making the seven programs right after their files were read takes 315 ms. The compile overlaps whatever the app does until its first draw, such as the rest of its loading.
+Metal compiles the source of a program when the program is made, and seven programs made one after another wait 2.3 seconds in all. So the engine starts compiling every source of the language of the GPU device as soon as a `.shader` file is read, on whatever thread reads it, through the queue of preparations of the graphics device, which compiles one source at a time on the task pool and keeps each result. The renderer prepares its own programs the same way when it starts, and makes each one the first time a draw needs it. A program made while its source still compiles waits only for what is left, and one whose source has not started yet compiles on the frame thread at once instead of waiting for its turn. The compile overlaps whatever the app does until its first draw, such as the rest of its loading.
 
 The programs of the renderer itself never compile on Apple platforms. The Apple build of the engine precompiles their Metal code with the Metal toolchain of Xcode into Metal libraries, for the kind of device and the minimum system version of the build, and the Metal device loads each library in place. A library matches its source by the SHA-256 of the source, so a source that changed never loads an older library. These are the costs of the 34 Metal sources of the renderer on an Apple M5 Pro while the compiler cache of Metal is empty, as it is when an app first opens after it is installed. The launches of Tiny Island give the median of five:
 
@@ -443,7 +443,7 @@ The programs of the renderer itself never compile on Apple platforms. The Apple 
 
 Metal still turns each library into the code of the GPU when the renderer makes a pipeline, and caches that code too, so on the Mac a first launch keeps about 300 ms more than later ones. The cores of the Mac compile side by side and hide most of the cost of the sources. A device with fewer and slower cores, such as the A10X of the first Apple TV 4K or an older iPhone, compiles each source several times slower, which the libraries take out of its first launch. The libraries add about 290 KB to each Apple slice of the engine.
 
-The `.shader` files of an app still compile on the device. They are content of its package, which a protected release ships only encrypted and content updates replace, so the Metal device compiles them from their source on the I/O pool, as the paragraphs above explain.
+The `.shader` files of an app still compile on the device. They are content of its package, which a protected release ships only encrypted and content updates replace, so the Metal device compiles them from their source on its queue of preparations, as the paragraphs above explain.
 
 A scene that loads its shaders in its `load` hook, with `assets.load`, `assets.loadAsync` or a [preload group](../lua-api/assets.md#preload-groups), lets them compile while it loads and its transition plays. On WebGL2 a program compiles when the first draw needs it, 15 to 60 ms each in Chrome and 224 ms for the 13 shaders of the test project. So a scene with many materials draws them once while it loads, such as behind its transition, to compile them before it shows.
 
@@ -454,7 +454,7 @@ local graphics2d = require('haylen.graphics2d')
 local level = {}
 
 function level:load(context)
-    -- The shaders compile on the I/O pool while the scene loads and its transition plays.
+    -- The shaders compile on the task pool while the scene loads and its transition plays.
     self.ripple = graphics2d.newMaterial(assets.loadAsync('shaders/ripple.shader'):await())
     self.sway = graphics2d.newMaterial(assets.loadAsync('shaders/sway.shader'):await())
 end

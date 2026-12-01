@@ -939,7 +939,7 @@ void RendererState::loadPrograms() {
     packages.clear();
     for (const auto bytes : kPackages) {
         graphics::Shader package = graphics::Shader::parse(bytes());
-        package.prepare(device, jobs);
+        package.prepare(device);
         packages.push_back(std::move(package));
     }
 }

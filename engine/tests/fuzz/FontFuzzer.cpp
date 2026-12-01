@@ -5,12 +5,14 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include <imgui.h>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "text/FontFile.hpp"
@@ -45,7 +47,13 @@ class FontFuzzer final {
     static graphics::Device* makeDevice() {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
         capabilities.maxImageSize = kLargestTexture;
-        return new graphics::Device(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities));
+        static core::JobSystem* const jobs = new core::JobSystem(&FontFuzzer::failJob);
+        return new graphics::Device(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities), *jobs);
+    }
+
+    // A failure of a job of the run stops the fuzzer with its message.
+    static void failJob(const std::string& message) {
+        throw std::runtime_error(message);
     }
 
     static void layOut(std::span<const std::uint8_t> bytes, unsigned int face) {

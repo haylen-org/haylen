@@ -141,7 +141,7 @@ void Device::readBuffer(const Buffer& buffer, std::size_t offset, std::size_t si
     state->readbacks.readBuffer(buffer, offset, size, std::move(done));
 }
 
-Device::Device(std::unique_ptr<gpu::Device> device) : state(std::make_unique<DeviceState>(std::move(device))) {
+Device::Device(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : state(std::make_unique<DeviceState>(std::move(device), jobs)) {
     state->white = createTexture(Image(1, 1, math::Color::white()));
 }
 
@@ -156,6 +156,10 @@ Device::~Device() {
 
 gpu::Device& Device::getGpu() noexcept {
     return *state->gpu;
+}
+
+core::SerialQueue& Device::getPreparations() noexcept {
+    return state->preparations;
 }
 
 Texture Device::createTexture(const Image& image, Texture::Options options) {

@@ -18,6 +18,7 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -215,7 +216,8 @@ TEST(ImageTest, BleedsColorsIntoTransparentPixelsAndHalvesByAlpha) {
 
 // An owner hands what a renderer made to the graveyard of the device, once, when it goes, and a moved owner hands it over only from its new place, while the device destroys it at the end of the frame.
 TEST(DeviceTest, OwnsTheObjectsThatRenderersMake) {
-    graphics::Device device(std::make_unique<gpu::NullDevice>());
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device device(std::make_unique<gpu::NullDevice>(), jobs);
     gpu::Device& gpu = device.getGpu();
     std::vector<gpu::Device::Pool> pools;
     // clang-format off
@@ -241,7 +243,8 @@ TEST(DeviceTest, OwnsTheObjectsThatRenderersMake) {
 
 // A texture that a renderer keeps for the frame outlives its last handle until the frame ends, and goes then.
 TEST(DeviceTest, KeepsTexturesForTheFrameThatDrawsThem) {
-    graphics::Device device(std::make_unique<gpu::NullDevice>());
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device device(std::make_unique<gpu::NullDevice>(), jobs);
     graphics::Texture texture = device.createTexture(2, 2, math::Color::white());
     const std::weak_ptr<graphics::TextureResource> watched = texture.getResource();
     device.retain(texture);
@@ -287,7 +290,8 @@ TEST(DeviceTest, KeepsMipmapsOfLinearTexturesByDefault) {
 
 // A render target holds a texture for each of its colors, the samples that resolve into them, and a depth that it keeps as a texture or as an attachment alone, and the samples and the depth of a memoryless target take no memory on a device whose tiles hold them.
 TEST(DeviceTest, MakesRenderTargetsOfSeveralColorsADepthAndSamples) {
-    graphics::Device device(std::make_unique<gpu::NullDevice>());
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device device(std::make_unique<gpu::NullDevice>(), jobs);
     const graphics::RenderTarget plain = device.createRenderTarget(8, 4);
     EXPECT_EQ(plain.getColorCount(), 1U);
     EXPECT_EQ(plain.getOptions().samples, 1);
@@ -315,7 +319,8 @@ TEST(DeviceTest, MakesRenderTargetsOfSeveralColorsADepthAndSamples) {
 TEST(DeviceTest, RefusesRenderTargetsThatTheDeviceCannotDraw) {
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
     capabilities.depthResolves = 1U << static_cast<unsigned>(gpu::Device::DepthResolve::Min);
-    graphics::Device device(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities, gpu::Device::Api::Direct3D12));
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device device(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities, gpu::Device::Api::Direct3D12), jobs);
     // clang-format off
     const auto refusal = [&device](const graphics::RenderTarget::Options& attachments) {
         try {
@@ -394,7 +399,8 @@ TEST(DeviceTest, ReadsRenderTargetsAndCapturesTheScreenInLaterFrames) {
 TEST(DeviceTest, RefusesATextureInAFormatThatTheDeviceDoesNotSample) {
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
     capabilities.getFormat(gpu::Device::PixelFormat::Astc4x4).sample = false;
-    graphics::Device device(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities, gpu::Device::Api::Vulkan));
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device device(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities, gpu::Device::Api::Vulkan), jobs);
     const std::vector<std::byte> block(16);
     const std::array<std::span<const std::byte>, 1> levels{block};
 
@@ -413,7 +419,8 @@ TEST(DeviceTest, RefusesATextureInAFormatThatTheDeviceDoesNotSample) {
 TEST(DeviceTest, CapturesTheFramesItIsAskedForAndEndsACaptureThatStops) {
     auto made = std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, gpu::NullDevice::getDefaultCapabilities(), gpu::Device::Api::None, gpu::Device::CaptureTool::RenderDoc);
     gpu::NullDevice& gpu = *made;
-    graphics::Device device(std::move(made));
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device device(std::move(made), jobs);
     EXPECT_EQ(device.getCaptureSupport().tool, gpu::Device::CaptureTool::RenderDoc);
 
     std::optional<std::filesystem::path> written;
@@ -439,7 +446,8 @@ TEST(DeviceTest, CapturesTheFramesItIsAskedForAndEndsACaptureThatStops) {
 }
 
 TEST(DeviceTest, RefusesACaptureWithoutACaptureTool) {
-    graphics::Device device(std::make_unique<gpu::NullDevice>());
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device device(std::make_unique<gpu::NullDevice>(), jobs);
     EXPECT_EQ(device.getCaptureSupport().tool, gpu::Device::CaptureTool::None);
 
     try {

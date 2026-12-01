@@ -126,8 +126,8 @@ std::optional<int> Shader::findAttribute(std::string_view program, std::string_v
     return attribute != nullptr ? std::optional(attribute->location) : std::nullopt;
 }
 
-void Shader::prepare(Device& device, core::JobSystem& jobs) const {
-    getChecked().prepare(device.getGpu(), jobs);
+void Shader::prepare(Device& device) const {
+    getChecked().prepare(device.getGpu(), device.getPreparations());
 }
 
 gpu::Device::Pipeline Shader::findPipeline(std::uint64_t key) const {

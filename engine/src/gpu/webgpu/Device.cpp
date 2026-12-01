@@ -468,7 +468,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 }
 
 // The browser compiles a module in the process of its GPU once it is made, so making the modules early lets that run while the app loads.
-void Device::prepareProgram(const ProgramDesc& desc, core::JobSystem&) {
+void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
     const std::string* key = nullptr;
     static_cast<void>(acquireModule(desc.vertex.source, desc.label, key));
     static_cast<void>(acquireModule(desc.fragment.source, desc.label, key));

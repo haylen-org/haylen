@@ -278,13 +278,13 @@ Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphi
         },
         .decode = [this](Request& request) -> std::shared_ptr<void> {
             const graphics::Shader shader = graphics::Shader::parse(request.bytes, request.path);
-            shader.prepare(device, jobs);
+            shader.prepare(device);
             return shader.getResource();
         },
         .finalize = [](std::shared_ptr<void> decoded, const Request&) { return decoded; },
         .reload = [this](const std::shared_ptr<void>& asset, Request& request) {
             const graphics::Shader fresh = graphics::Shader::parse(request.bytes, request.path);
-            fresh.prepare(device, jobs);
+            fresh.prepare(device);
             graphics::Shader(std::static_pointer_cast<graphics::ShaderResource>(asset)).replace(fresh);
         },
     });

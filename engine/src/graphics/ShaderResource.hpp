@@ -19,7 +19,7 @@
 #include "haylen/graphics/Shader.hpp"
 
 namespace haylen::core {
-class JobSystem;
+class SerialQueue;
 }
 
 namespace haylen::graphics {
@@ -135,8 +135,8 @@ struct ShaderResource {
     [[nodiscard]] const Shader::Program& getProgram(gpu::Device& device, std::string_view program);
     [[nodiscard]] const ProgramInfo& getInfo(std::string_view program) const;
 
-    // Starts compiling the stages of every program for the language of the device on the I/O pool, where the device compiles stages when a program is made, so the first draws wait less.
-    void prepare(gpu::Device& device, core::JobSystem& jobs) const;
+    // Starts compiling the stages of every program for the language of the device on the queue of preparations, where the device compiles stages when a program is made, so the first draws wait less.
+    void prepare(gpu::Device& device, core::SerialQueue& preparations) const;
 
     // Hands the GPU programs and pipelines to the graveyard, so the next draws create them again.
     void release() noexcept;

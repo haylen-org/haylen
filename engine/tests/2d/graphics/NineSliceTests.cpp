@@ -4,11 +4,13 @@
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "2d/graphics/GpuInstance.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -167,8 +169,9 @@ TEST_F(NineSliceTest, TurnsPiecesIntoTextureCoordinatesAtEverySize) {
     const auto decode = [](std::uint16_t value, int size) { return static_cast<float>(value) / 65535.0F * static_cast<float>(size); };
     gpu::Device::Capabilities bottomFirst = gpu::NullDevice::getDefaultCapabilities();
     bottomFirst.originTopLeft = false;
-    graphics::Device topFirstDevice(std::make_unique<gpu::NullDevice>());
-    graphics::Device bottomFirstDevice(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, bottomFirst));
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device topFirstDevice(std::make_unique<gpu::NullDevice>(), jobs);
+    graphics::Device bottomFirstDevice(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, bottomFirst), jobs);
     for (const int size : {16, 1024, 4096, 16384}) {
         const graphics::RenderTarget upright = topFirstDevice.createRenderTarget(size, size / 2);
         const math::Rect piece{static_cast<float>(size) * 0.25F + 1.0F, 3.0F, 7.0F, static_cast<float>(size / 4)};

@@ -26,7 +26,7 @@ int AmbientOcclusion3DBinding::create(lua_State* L) {
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    lua::Userdata::emplace<AmbientOcclusion3D>(L, std::make_shared<AmbientOcclusion3D>(engine.getGraphics(), engine.getJobs(), options));
+    lua::Userdata::emplace<AmbientOcclusion3D>(L, std::make_shared<AmbientOcclusion3D>(engine.getGraphics(), options));
     return 1;
 }
 

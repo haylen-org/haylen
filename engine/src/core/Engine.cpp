@@ -63,7 +63,7 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
         reportError(message);
     });
     // clang-format on
-    current.graphics = std::make_unique<graphics::Device>(host.createGpuDevice());
+    current.graphics = std::make_unique<graphics::Device>(host.createGpuDevice(), *current.jobs);
     audio::Mixer::Setup audioSetup = host.getAudioSetup();
     audioSetup.session = current.config.audioSession;
     audioSetup.latency = current.config.audioOutput.latency;

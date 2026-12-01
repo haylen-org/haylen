@@ -4,11 +4,13 @@
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics3d {
@@ -27,7 +29,8 @@ class Mesh3DTest : public ::testing::Test {
         return mesh;
     }
 
-    graphics::Device device{std::make_unique<gpu::NullDevice>()};
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    graphics::Device device{std::make_unique<gpu::NullDevice>(), jobs};
 };
 
 TEST_F(Mesh3DTest, InterleavesTheAttributesOrKeepsThePositionsApart) {

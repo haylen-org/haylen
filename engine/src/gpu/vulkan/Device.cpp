@@ -25,8 +25,8 @@
 #include "gpu/vulkan/ImageLayouts.hpp"
 #include "gpu/vulkan/Instance.hpp"
 #include "gpu/vulkan/PreparedModules.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/SerialQueue.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "platform/FrameCallbackGate.hpp"
@@ -1338,18 +1338,18 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     }
 }
 
-// Vulkan compiles the stages when a pipeline is made, so the I/O pool makes only their modules ahead.
-void Device::prepareProgram(const ProgramDesc& desc, core::JobSystem& jobs) {
+// Vulkan compiles the stages when a pipeline is made, so the queue of preparations makes only their modules ahead.
+void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
     // clang-format off
     const auto copyWords = [](std::span<const std::byte> bytecode) {
         std::vector<std::uint32_t> words(bytecode.size() / 4);
         std::memcpy(words.data(), bytecode.data(), words.size() * 4);
         return words;
     };
-    jobs.schedule([modules = prepared, vertex = copyWords(desc.vertex.bytecode), fragment = copyWords(desc.fragment.bytecode)] {
+    preparations.post([modules = prepared, vertex = copyWords(desc.vertex.bytecode), fragment = copyWords(desc.fragment.bytecode)] {
         modules->prepare(vertex);
         modules->prepare(fragment);
-    }, {.pool = core::JobSystem::Pool::Io});
+    });
     // clang-format on
 }
 

@@ -12,6 +12,8 @@
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/SamplerCache.hpp"
 #include "graphics/TextureUploads.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/SerialQueue.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -22,11 +24,14 @@ namespace haylen::graphics {
 
 class TextureResource;
 
-// The private state of a graphics device: the GPU device, the graveyard of its objects, its samplers, the uploads of dynamic textures, the reads, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
+// The private state of a graphics device: the GPU device, the queue of the preparations of its programs, the graveyard of its objects, its samplers, the uploads of dynamic textures, the reads, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
 struct DeviceState {
-    explicit DeviceState(std::unique_ptr<gpu::Device> device) : gpu(std::move(device)), samplers(*gpu) {}
+    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : gpu(std::move(device)), preparations(jobs, core::JobSystem::Pool::Task), samplers(*gpu) {}
 
     std::unique_ptr<gpu::Device> gpu;
+
+    // The drivers of some GPU devices keep memory for every thread that calls them, which the end of the thread never gives back, so programs prepare one at a time on the workers of the task pool, which live as long as the engine, and never on the I/O pool, whose idle workers end and whose bursts start a worker for each waiting job.
+    core::SerialQueue preparations;
     std::shared_ptr<ResourceGraveyard> graveyard = std::make_shared<ResourceGraveyard>();
     SamplerCache samplers;
     TextureUploads uploads;

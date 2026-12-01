@@ -50,7 +50,7 @@ struct AmbientOcclusion3D::State {
     static constexpr std::size_t kNormalsSlot = 1;
     static constexpr std::size_t kHalfSlot = 2;
 
-    State(graphics::Device& graphics, core::JobSystem& workers, const Options& settings);
+    State(graphics::Device& graphics, const Options& settings);
 
     void loadShader();
     [[nodiscard]] const Half& prepareHalf(std::size_t view, int width, int height, gpu::Device::PixelFormat format);
@@ -58,22 +58,21 @@ struct AmbientOcclusion3D::State {
     void drawPass(graphics::FrameComposer& composer, gpu::Device::Image destination, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, const Block& block, std::string_view label);
 
     graphics::Device& device;
-    core::JobSystem& jobs;
     std::optional<graphics::Shader> shader;
     Options options;
     std::vector<Half> halves;
 };
 
-AmbientOcclusion3D::State::State(graphics::Device& graphics, core::JobSystem& workers, const Options& settings) : device(graphics), jobs(workers), options(settings) {}
+AmbientOcclusion3D::State::State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
 
-// The programs are made the first time a view runs the effect, and their stages start compiling on the I/O pool where the device compiles a program when it is made.
+// The programs are made the first time a view runs the effect, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
 void AmbientOcclusion3D::State::loadShader() {
     if (shader) {
         return;
     }
 
     shader = graphics::Shader::parse(core::EmbeddedFiles::getOcclusion3DShader());
-    shader->prepare(device, jobs);
+    shader->prepare(device);
 }
 
 void AmbientOcclusion3D::Options::check() const {
@@ -141,11 +140,11 @@ void AmbientOcclusion3D::State::drawPass(graphics::FrameComposer& composer, gpu:
     composer.endPass();
 }
 
-AmbientOcclusion3D::AmbientOcclusion3D(graphics::Device& device, core::JobSystem& jobs) : AmbientOcclusion3D(device, jobs, Options{}) {}
+AmbientOcclusion3D::AmbientOcclusion3D(graphics::Device& device) : AmbientOcclusion3D(device, Options{}) {}
 
-AmbientOcclusion3D::AmbientOcclusion3D(graphics::Device& device, core::JobSystem& jobs, const Options& options) {
+AmbientOcclusion3D::AmbientOcclusion3D(graphics::Device& device, const Options& options) {
     options.check();
-    state = std::make_unique<State>(device, jobs, options);
+    state = std::make_unique<State>(device, options);
 }
 
 AmbientOcclusion3D::~AmbientOcclusion3D() = default;

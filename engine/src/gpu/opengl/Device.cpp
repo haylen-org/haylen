@@ -611,7 +611,7 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) {
 }
 
 // OpenGL compiles and links a program only in its context, which belongs to the frame thread, so programs link when they are made and nothing starts earlier.
-void Device::prepareProgram(const ProgramDesc&, core::JobSystem&) {}
+void Device::prepareProgram(const ProgramDesc&, core::SerialQueue&) {}
 
 StateCache::Raster Device::toRaster(const PipelineDesc& desc) const {
     // A pipeline that draws depth alone, such as into a shadow map, writes no color.

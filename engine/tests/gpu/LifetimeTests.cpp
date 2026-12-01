@@ -10,9 +10,12 @@
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/SerialQueue.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EventLoop.hpp"
+#include "varn/runtime/Scheduler.h"
+#include "varn/runtime/TaskPool.h"
 
 namespace haylen::gpu {
 
@@ -187,11 +190,14 @@ TEST_P(GpuLifetimeTest, MeasuresTheFramesOfTheGpuWhereItCan) {
     device().destroy(buffer);
 }
 
-// Programs prepared ahead on the I/O pool are made from the same descriptions and draw like the others.
+// Programs prepared ahead on the queue of preparations are made from the same descriptions and draw like the others, and no preparation starts a worker of the I/O pool, whose workers end once idle and whose bursts start one for each waiting job, while a driver may keep memory for every thread that calls it.
 TEST_P(GpuLifetimeTest, MakesProgramsThatItPreparedAhead) {
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    core::SerialQueue preparations(jobs, core::JobSystem::Pool::Task);
     const graphics::Shader prepared = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());
-    prepared.getResource()->prepare(device(), jobs);
+    prepared.getResource()->prepare(device(), preparations);
+    EXPECT_EQ(preparations.drain(), nullptr);
+    EXPECT_EQ(jobs.getScheduler().ioPool().threadCount(), 0U);
 
     const std::array<Device::ColorTarget, 1> formats{};
     const Device::Pipeline pipeline = device().makePipeline({.program = prepared.getResource()->getProgram(device(), "plane").program.get(), .colors = formats, .label = "haylen-test-prepared"});

@@ -473,7 +473,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     return {programs.add(std::move(record))};
 }
 
-void Device::prepareProgram(const ProgramDesc& desc, core::JobSystem&) {
+void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
     compiler->prepare(desc);
 }
 

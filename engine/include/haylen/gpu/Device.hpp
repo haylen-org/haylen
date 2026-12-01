@@ -20,7 +20,7 @@
 #include "haylen/math/Rect.hpp"
 
 namespace haylen::core {
-class JobSystem;
+class SerialQueue;
 }
 
 namespace haylen::gpu {
@@ -857,8 +857,8 @@ class Device {
     // Makes a view of a range of the mip levels and layers of an image, which bindings take in the place of an image. Destroying the image destroys its views with it, and destroying a view leaves its image as it was.
     [[nodiscard]] virtual Image makeView(const ViewDesc& desc) = 0;
 
-    // Starts compiling the stages of a program on the I/O pool where the API compiles them when the program is made, so making it later waits less. It may run on any thread, and copies what it needs from the description.
-    virtual void prepareProgram(const ProgramDesc& desc, core::JobSystem& jobs) = 0;
+    // Starts compiling the stages of a program where the API compiles them when the program is made, so making it later waits less. A device that compiles on a worker does it on the queue of preparations, which runs one preparation at a time on the workers of the task pool, so however many programs a shader holds, a few threads that live as long as the engine call the driver to prepare them. It may run on any thread, and copies what it needs from the description.
+    virtual void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) = 0;
 
     // Destroys an object once the frames in flight that use it finished on the GPU.
     virtual void destroy(Buffer buffer) noexcept = 0;

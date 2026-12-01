@@ -895,7 +895,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     return {native->samplers.add(std::move(sampler))};
 }
 
-// The stages come from the library cache, where a program that `prepareProgram` announced finds its libraries made or in the making on the I/O pool.
+// The stages come from the library cache, where a program that `prepareProgram` announced finds its libraries made or in the making on the queue of preparations.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     ProgramSlots::check(desc, native->capabilities);
 
@@ -968,13 +968,13 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     return {native->programs.add(std::move(entry))};
 }
 
-void Device::prepareProgram(const ProgramDesc& desc, core::JobSystem& jobs) {
+void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
     if (!desc.vertex.source.empty()) {
-        native->libraries.prepare(desc.vertex.source, jobs);
+        native->libraries.prepare(desc.vertex.source, preparations);
     }
 
     if (!desc.fragment.source.empty()) {
-        native->libraries.prepare(desc.fragment.source, jobs);
+        native->libraries.prepare(desc.fragment.source, preparations);
     }
 }
 

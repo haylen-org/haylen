@@ -4,9 +4,11 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <string>
 
 #include "2d/graphics/GpuInstance.hpp"
 #include "gpu/NullDevice.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Math.hpp"
@@ -15,7 +17,8 @@ namespace haylen::graphics2d {
 
 // The sprite shaders shorten a tilted quad by the fourth parameter byte, so the byte holds how much the cosine of the tilt takes from its height, the same for a tilt toward or away from the viewer.
 TEST(GpuInstanceTest, PacksHowMuchATiltShortensASprite) {
-    graphics::Device device(std::make_unique<gpu::NullDevice>());
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device device(std::make_unique<gpu::NullDevice>(), jobs);
     const graphics::Texture texture = device.createTexture(16, 16, math::Color::white());
     const graphics::TextureResource& resource = *texture.getResource();
     EXPECT_EQ(GpuInstance::make(resource, {}).parameters[3], 0);
@@ -26,7 +29,8 @@ TEST(GpuInstanceTest, PacksHowMuchATiltShortensASprite) {
 
 // A source inside the texture keeps all 16 bits for each coordinate, and a source past the texture spreads them over the smallest range of whole textures that holds it, from 0, or centered on 0 when it starts before the texture, which the sprite shaders read back from the bits of the first parameter byte above the flips.
 TEST(GpuInstanceTest, PacksSourcesThatReachPastTheTexture) {
-    graphics::Device device(std::make_unique<gpu::NullDevice>());
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device device(std::make_unique<gpu::NullDevice>(), jobs);
     const graphics::Texture texture = device.createTexture(64, 64, math::Color::white());
     const graphics::TextureResource& resource = *texture.getResource();
     // clang-format off

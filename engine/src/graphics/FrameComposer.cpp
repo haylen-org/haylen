@@ -456,7 +456,7 @@ gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool
     State& current = *state;
     if (!current.filter) {
         current.filter = Shader::parse(core::EmbeddedFiles::getFilterShader());
-        current.filter->prepare(current.device, current.jobs);
+        current.filter->prepare(current.device);
     }
 
     const std::uint64_t key = (pass.transparent ? 2U : 0U) | (over ? 1U : 0U);

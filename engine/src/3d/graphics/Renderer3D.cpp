@@ -683,7 +683,7 @@ std::array<float, 4> Renderer3D::State::getLightExtra(const RenderWorld3D::Light
     return {};
 }
 
-// The programs are made the first time a view needs them, and their stages start compiling on the I/O pool where the device compiles a program when it is made.
+// The programs are made the first time a view needs them, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
 void Renderer3D::State::loadShaders() {
     if (meshShader) {
         return;
@@ -692,12 +692,12 @@ void Renderer3D::State::loadShaders() {
     meshShader = graphics::Shader::parse(core::EmbeddedFiles::getMesh3DShader());
     outputShader = graphics::Shader::parse(core::EmbeddedFiles::getOutput3DShader());
     casterShader = graphics::Shader::parse(core::EmbeddedFiles::getShadow3DShader());
-    meshShader->prepare(device, jobs);
-    outputShader->prepare(device, jobs);
-    casterShader->prepare(device, jobs);
+    meshShader->prepare(device);
+    outputShader->prepare(device);
+    casterShader->prepare(device);
     if (device.getGpu().getCapabilities().multisampledTextures) {
         resolveShader = graphics::Shader::parse(core::EmbeddedFiles::getResolve3DShader());
-        resolveShader->prepare(device, jobs);
+        resolveShader->prepare(device);
     }
 
     loadLtcTable();
@@ -1638,7 +1638,7 @@ void Renderer3D::State::EffectEntry::disconnect() {
 }
 
 Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer) : state(std::make_unique<State>(device, jobs, composer)) {
-    static_cast<void>(addEffect("ambientOcclusion", std::make_shared<AmbientOcclusion3D>(device, jobs)));
+    static_cast<void>(addEffect("ambientOcclusion", std::make_shared<AmbientOcclusion3D>(device)));
 }
 
 Renderer3D::~Renderer3D() = default;

@@ -12,9 +12,9 @@
 #include "graphics/ShaderResource.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/SerialQueue.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -241,11 +241,11 @@ TEST_F(ShaderTest, NamesTheLanguageAProgramLacks) {
     }
 
     test::EngineFixture fixture;
-    core::JobSystem& jobs = fixture.engine().getJobs();
-    shader.getResource()->prepare(gles, jobs);
+    core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
+    shader.getResource()->prepare(gles, preparations);
     EXPECT_EQ(gles.getPreparedPrograms(), 0);
     gpu::NullDevice metal(gpu::Device::Language::MetalMacos);
-    shader.getResource()->prepare(metal, jobs);
+    shader.getResource()->prepare(metal, preparations);
     EXPECT_EQ(metal.getPreparedPrograms(), 1);
     EXPECT_NE(shader.getResource()->getProgram(metal, "sprite").program.get().id, 0U);
 }

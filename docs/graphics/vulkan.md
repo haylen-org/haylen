@@ -56,7 +56,7 @@ The swapchain takes eight bits a channel without the conversion of sRGB formats,
 
 ## Shaders
 
-Shader packages carry SPIR-V modules, the `spirv` language, with the descriptor set and the binding of each slot. Uniform blocks take dynamic uniform buffers, and textures and samplers take separate descriptors. Making a shader module takes time on some drivers, so `prepareProgram` makes the modules on the I/O pool as soon as the engine knows a program, and `makeProgram` takes them. Programs that bind the same things share their descriptor set layouts and pipeline layout.
+Shader packages carry SPIR-V modules, the `spirv` language, with the descriptor set and the binding of each slot. Uniform blocks take dynamic uniform buffers, and textures and samplers take separate descriptors. Making a shader module takes time on some drivers, so `prepareProgram` makes the modules on the queue of preparations, one program at a time on the task pool, as soon as the engine knows a program, and `makeProgram` takes them. Programs that bind the same things share their descriptor set layouts and pipeline layout.
 
 ## Capabilities
 

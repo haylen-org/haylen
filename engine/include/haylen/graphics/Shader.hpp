@@ -13,10 +13,6 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 
-namespace haylen::core {
-class JobSystem;
-}
-
 namespace haylen::graphics {
 
 class Device;
@@ -105,8 +101,8 @@ class Shader final {
     // Returns the location of the vertex input of the name in the program, or nothing when the program reads no such input.
     [[nodiscard]] std::optional<int> findAttribute(std::string_view program, std::string_view input) const;
 
-    // Starts compiling the stages of every program for the language of the device on the I/O pool, where the device compiles stages when a program is made, so the first draws wait less.
-    void prepare(Device& device, core::JobSystem& jobs) const;
+    // Starts compiling the stages of every program for the language of the device on its queue of preparations, where the device compiles stages when a program is made, so the first draws wait less.
+    void prepare(Device& device) const;
 
     // The pipelines that renderers made from the programs of the shader, by a key of their own, which go with the programs when the contents of the shader change. A key holds the program it was made from, so no two renderers share a key.
     [[nodiscard]] gpu::Device::Pipeline findPipeline(std::uint64_t key) const;

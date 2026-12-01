@@ -5,6 +5,7 @@
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
@@ -12,6 +13,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -47,7 +49,8 @@ class RenderWorld3DTest : public ::testing::Test {
         return places;
     }
 
-    graphics::Device device{std::make_unique<gpu::NullDevice>()};
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    graphics::Device device{std::make_unique<gpu::NullDevice>(), jobs};
     Mesh3D mesh;
     Material3D material;
     RenderWorld3D world;

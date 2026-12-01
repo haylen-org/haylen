@@ -259,7 +259,7 @@ Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
     return {id};
 }
 
-void NullDevice::prepareProgram(const ProgramDesc&, core::JobSystem&) {
+void NullDevice::prepareProgram(const ProgramDesc&, core::SerialQueue&) {
     ++preparedPrograms;
 }
 

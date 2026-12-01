@@ -3,10 +3,12 @@
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/text/BitmapFont.hpp"
 
@@ -44,10 +46,16 @@ class BitmapFontFuzzer final {
     // A file names up to 65535 pages, and a few already reach every way a page is used.
     static constexpr std::size_t kMaxPages = 8;
 
-    // The device lives for the whole run, which the process ends without destroying it.
+    // The device and its job system live for the whole run, which the process ends without destroying them.
     static graphics::Device& getDevice() {
-        static graphics::Device* const device = new graphics::Device(std::make_unique<gpu::NullDevice>());
+        static core::JobSystem* const jobs = new core::JobSystem(&BitmapFontFuzzer::failJob);
+        static graphics::Device* const device = new graphics::Device(std::make_unique<gpu::NullDevice>(), *jobs);
         return *device;
+    }
+
+    // A failure of a job of the run stops the fuzzer with its message.
+    static void failJob(const std::string& message) {
+        throw std::runtime_error(message);
     }
 };
 

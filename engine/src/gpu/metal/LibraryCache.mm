@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "gpu/metal/PrecompiledLibraries.hpp"
-#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/SerialQueue.hpp"
 
 namespace haylen::gpu::metal {
 
@@ -19,7 +19,7 @@ std::shared_ptr<LibraryCache::Entry> LibraryCache::find(std::string_view source,
     return found->second;
 }
 
-void LibraryCache::prepare(std::string_view source, core::JobSystem& jobs) {
+void LibraryCache::prepare(std::string_view source, core::SerialQueue& preparations) {
     bool added = false;
     std::shared_ptr<Entry> entry = find(source, added);
 
@@ -28,9 +28,9 @@ void LibraryCache::prepare(std::string_view source, core::JobSystem& jobs) {
     }
 
     // clang-format off
-    jobs.schedule([metal = device, text = std::string(source), entry = std::move(entry)] {
+    preparations.post([metal = device, text = std::string(source), entry = std::move(entry)] {
         compile(metal, text, *entry);
-    }, {.pool = core::JobSystem::Pool::Io});
+    });
     // clang-format on
 }
 

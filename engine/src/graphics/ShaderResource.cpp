@@ -509,13 +509,13 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, std::stri
     return compiled.emplace(key, std::move(made)).first->second;
 }
 
-void ShaderResource::prepare(gpu::Device& device, core::JobSystem& jobs) const {
+void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparations) const {
     const gpu::Device::Language language = device.getLanguage();
     for (const auto& [program, info] : programs) {
         if (info.targets[static_cast<std::size_t>(language)]) {
             Described described;
             describe(info, language, program, described);
-            device.prepareProgram(described.desc, jobs);
+            device.prepareProgram(described.desc, preparations);
         }
     }
 }
