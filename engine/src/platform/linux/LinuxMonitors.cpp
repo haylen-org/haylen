@@ -1,6 +1,7 @@
 #include "platform/linux/LinuxMonitors.hpp"
 
 #include "haylen/platform/Event.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/MemoryWarning.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/Player.hpp"
@@ -77,20 +78,20 @@ void LinuxMonitors::observeTimeZone(void* library) {
 }
 
 void LinuxMonitors::networkChanged(void*, int available, void*) {
-    Player::postEvent({.type = Event::Type::NetworkChanged, .online = available != 0});
+    BoundaryGuard::run(__func__, [&] { Player::postEvent({.type = Event::Type::NetworkChanged, .online = available != 0}); });
 }
 
 // GIO warns at a low, a medium and a critical level, and only the last one says that the system is about to end processes.
 void LinuxMonitors::memoryWarned(void*, std::uint32_t level, void*) {
-    MemoryWarning::raise(level >= kCriticalMemory ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning);
+    BoundaryGuard::run(__func__, [&] { MemoryWarning::raise(level >= kCriticalMemory ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning); });
 }
 
 void LinuxMonitors::powerSaverChanged(void* monitor, void*, void*) {
-    NativeHost::getSystemState().setPowerSaving(isPowerSaverEnabled(monitor) != 0);
+    BoundaryGuard::run(__func__, [&] { NativeHost::getSystemState().setPowerSaving(isPowerSaverEnabled(monitor) != 0); });
 }
 
 void LinuxMonitors::localTimeChanged(void*, void*, void*, int, void*) {
-    LinuxSystem::reportTimeZone();
+    BoundaryGuard::run(__func__, [&] { LinuxSystem::reportTimeZone(); });
 }
 
 } // namespace haylen::platform

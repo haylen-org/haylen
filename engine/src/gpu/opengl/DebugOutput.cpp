@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::opengl {
 
@@ -30,13 +31,17 @@ DebugOutput::~DebugOutput() {
 
 // Errors, undefined behavior and deprecated behavior are failures of the device, and the performance and portability notes of drivers are details for the debug log whatever severity they carry, since drivers such as the Adreno one mark notes about how they copy pixels as high.
 void DebugOutput::receive(Gl::Enum, Gl::Enum type, Gl::Uint, Gl::Enum, Gl::Sizei length, const char* message, const void*) {
-    const std::string_view text(message, length < 0 ? std::char_traits<char>::length(message) : static_cast<std::size_t>(length));
-    const bool failure = type == Gl::kDebugTypeError || type == Gl::kDebugTypeUndefinedBehavior || type == Gl::kDebugTypeDeprecatedBehavior;
-    if (failure) {
-        core::Log::error("OpenGL reported an error: {}", text);
-    } else {
-        core::Log::debug("OpenGL reported: {}", text);
-    }
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        const std::string_view text(message, length < 0 ? std::char_traits<char>::length(message) : static_cast<std::size_t>(length));
+        const bool failure = type == Gl::kDebugTypeError || type == Gl::kDebugTypeUndefinedBehavior || type == Gl::kDebugTypeDeprecatedBehavior;
+        if (failure) {
+            core::Log::error("OpenGL reported an error: {}", text);
+        } else {
+            core::Log::debug("OpenGL reported: {}", text);
+        }
+    });
+    // clang-format on
 }
 
 void DebugOutput::label(Gl::Enum type, Gl::Uint name, std::string_view text) const {

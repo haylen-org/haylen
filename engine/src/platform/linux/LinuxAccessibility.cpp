@@ -7,6 +7,7 @@
 
 #include "haylen/core/Version.hpp"
 #include "platform/AccessibilityRelay.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/TextHelper.hpp"
 #include "platform/linux/LinuxDesktop.hpp"
@@ -86,33 +87,45 @@ bool LinuxAccessibility::isWanted() noexcept {
 }
 
 void LinuxAccessibility::sessionReady(void*, void* result, void*) {
-    void* session = busGetFinish(result, nullptr);
-    if (session == nullptr) {
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        void* session = busGetFinish(result, nullptr);
+        if (session == nullptr) {
+            return;
+        }
 
-    subscribe(session, "org.a11y.Bus", "org.freedesktop.DBus.Properties", "PropertiesChanged", "/org/a11y/bus", "org.a11y.Status", 0, statusChanged, nullptr, nullptr);
-    call(session, "org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", "GetAll", newVariant("(s)", "org.a11y.Status"), "(a{sv})", 0, kTimeoutMilliseconds, nullptr, statusRead, nullptr);
-    call(session, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", nullptr, "(s)", 0, kTimeoutMilliseconds, nullptr, addressRead, nullptr);
+        subscribe(session, "org.a11y.Bus", "org.freedesktop.DBus.Properties", "PropertiesChanged", "/org/a11y/bus", "org.a11y.Status", 0, statusChanged, nullptr, nullptr);
+        call(session, "org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", "GetAll", newVariant("(s)", "org.a11y.Status"), "(a{sv})", 0, kTimeoutMilliseconds, nullptr, statusRead, nullptr);
+        call(session, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", nullptr, "(s)", 0, kTimeoutMilliseconds, nullptr, addressRead, nullptr);
+    });
+    // clang-format on
 }
 
 void LinuxAccessibility::statusRead(void* source, void* result, void*) {
-    void* reply = callFinish(source, result, nullptr);
-    if (reply == nullptr) {
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        void* reply = callFinish(source, result, nullptr);
+        if (reply == nullptr) {
+            return;
+        }
 
-    void* entries = getChild(reply, 0);
-    applyStatus(entries);
-    unref(entries);
-    unref(reply);
+        void* entries = getChild(reply, 0);
+        applyStatus(entries);
+        unref(entries);
+        unref(reply);
+    });
+    // clang-format on
 }
 
 // The bus signals the properties of its status that changed, with their names and values in its second argument.
 void LinuxAccessibility::statusChanged(void*, const char*, const char*, const char*, const char*, void* parameters, void*) {
-    void* entries = getChild(parameters, 1);
-    applyStatus(entries);
-    unref(entries);
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        void* entries = getChild(parameters, 1);
+        applyStatus(entries);
+        unref(entries);
+    });
+    // clang-format on
 }
 
 // An assistive technology that runs turns `IsEnabled` on, and a screen reader also `ScreenReaderEnabled`, which the accessibility settings report.
@@ -138,46 +151,58 @@ void LinuxAccessibility::applyStatus(void* entries) {
 }
 
 void LinuxAccessibility::addressRead(void* source, void* result, void*) {
-    void* reply = callFinish(source, result, nullptr);
-    if (reply == nullptr) {
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        void* reply = callFinish(source, result, nullptr);
+        if (reply == nullptr) {
+            return;
+        }
 
-    void* address = getChild(reply, 0);
-    connect(getString(address, nullptr), kConnectionFlags, nullptr, nullptr, busReady, nullptr);
-    unref(address);
-    unref(reply);
+        void* address = getChild(reply, 0);
+        connect(getString(address, nullptr), kConnectionFlags, nullptr, nullptr, busReady, nullptr);
+        unref(address);
+        unref(reply);
+    });
+    // clang-format on
 }
 
 // The objects of the app answer under one path, and the registry of the bus lists the app once it embeds its root.
 void LinuxAccessibility::busReady(void*, void* result, void*) {
-    bus = connectFinish(result, nullptr);
-    if (bus == nullptr) {
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        bus = connectFinish(result, nullptr);
+        if (bus == nullptr) {
+            return;
+        }
 
-    uniqueName = getUniqueName(bus);
-    registerSubtree(bus, kPrefix, &kSubtreeTable, kDispatchToUnenumerated, nullptr, nullptr, nullptr);
-    registerObject(bus, kCachePath, lookupInterface(node, kCache), &kCacheTable, nullptr, nullptr, nullptr);
-    call(bus, "org.a11y.atspi.Registry", kRootPath, "org.a11y.atspi.Socket", "Embed", newVariant("((so))", uniqueName.c_str(), kRootPath), "((so))", 0, kTimeoutMilliseconds, nullptr, embedded, nullptr);
+        uniqueName = getUniqueName(bus);
+        registerSubtree(bus, kPrefix, &kSubtreeTable, kDispatchToUnenumerated, nullptr, nullptr, nullptr);
+        registerObject(bus, kCachePath, lookupInterface(node, kCache), &kCacheTable, nullptr, nullptr, nullptr);
+        call(bus, "org.a11y.atspi.Registry", kRootPath, "org.a11y.atspi.Socket", "Embed", newVariant("((so))", uniqueName.c_str(), kRootPath), "((so))", 0, kTimeoutMilliseconds, nullptr, embedded, nullptr);
+    });
+    // clang-format on
 }
 
 // The registry answers with the desktop, the parent of the root of the app.
 void LinuxAccessibility::embedded(void* source, void* result, void*) {
-    void* reply = callFinish(source, result, nullptr);
-    if (reply == nullptr) {
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        void* reply = callFinish(source, result, nullptr);
+        if (reply == nullptr) {
+            return;
+        }
 
-    void* reference = getChild(reply, 0);
-    void* name = getChild(reference, 0);
-    void* path = getChild(reference, 1);
-    parentName = getString(name, nullptr);
-    parentPath = getString(path, nullptr);
-    unref(path);
-    unref(name);
-    unref(reference);
-    unref(reply);
+        void* reference = getChild(reply, 0);
+        void* name = getChild(reference, 0);
+        void* path = getChild(reference, 1);
+        parentName = getString(name, nullptr);
+        parentPath = getString(path, nullptr);
+        unref(path);
+        unref(name);
+        unref(reference);
+        unref(reply);
+    });
+    // clang-format on
 }
 
 void LinuxAccessibility::update(std::span<const AccessibilityElement> tree, std::uint64_t focused) {
@@ -223,22 +248,26 @@ void LinuxAccessibility::setActive(bool value) {
 
 // The subtree has no fixed children to list, since its elements come and go with the frames.
 char** LinuxAccessibility::enumerate(void*, const char*, const char*, void*) {
-    return static_cast<char**>(allocateZeroed(sizeof(char*)));
+    return BoundaryGuard::run(__func__, nullptr, [&]() -> char** { return static_cast<char**>(allocateZeroed(sizeof(char*))); });
 }
 
 void** LinuxAccessibility::introspect(void*, const char*, const char*, const char* name, void*) {
-    const Object object = name == nullptr ? Object{} : findObject((std::string(kPrefix) + "/" + name).c_str());
-    if (object.kind == Object::Kind::None) {
-        return nullptr;
-    }
+    // clang-format off
+    return BoundaryGuard::run(__func__, nullptr, [&]() -> void** {
+        const Object object = name == nullptr ? Object{} : findObject((std::string(kPrefix) + "/" + name).c_str());
+        if (object.kind == Object::Kind::None) {
+            return nullptr;
+        }
 
-    const std::vector<const char*> interfaces = getInterfaces(object);
-    auto** infos = static_cast<void**>(allocateZeroed((interfaces.size() + 1) * sizeof(void*)));
-    for (std::size_t index = 0; index < interfaces.size(); ++index) {
-        infos[index] = refInterface(lookupInterface(node, interfaces[index]));
-    }
+        const std::vector<const char*> interfaces = getInterfaces(object);
+        auto** infos = static_cast<void**>(allocateZeroed((interfaces.size() + 1) * sizeof(void*)));
+        for (std::size_t index = 0; index < interfaces.size(); ++index) {
+            infos[index] = refInterface(lookupInterface(node, interfaces[index]));
+        }
 
-    return infos;
+        return infos;
+    });
+    // clang-format on
 }
 
 const void* LinuxAccessibility::dispatch(void*, const char*, const char*, const char* interface, const char* name, void** out, void*) {
@@ -254,30 +283,38 @@ const void* LinuxAccessibility::dispatch(void*, const char*, const char*, const 
 
 // Screen readers ask the cache for every object of an app at once, and an empty cache makes them ask each object, whose elements change with the frames.
 void LinuxAccessibility::answerCache(void*, const char*, const char*, const char*, const char*, void*, void* invocation, void*) {
-    void* builder = newBuilder("a((so)(so)(so)iiassusau)");
-    void* items = endBuilder(builder);
-    unrefBuilder(builder);
-    returnValue(invocation, newVariant("(@a((so)(so)(so)iiassusau))", items));
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        void* builder = newBuilder("a((so)(so)(so)iiassusau)");
+        void* items = endBuilder(builder);
+        unrefBuilder(builder);
+        returnValue(invocation, newVariant("(@a((so)(so)(so)iiassusau))", items));
+    });
+    // clang-format on
 }
 
 void LinuxAccessibility::answer(void*, const char*, const char* path, const char* interface, const char* method, void* parameters, void* invocation, void*) {
-    const Object object = findObject(path);
-    if (object.kind == Object::Kind::None) {
-        returnError(invocation, "org.freedesktop.DBus.Error.UnknownObject", "The element is gone.");
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        const Object object = findObject(path);
+        if (object.kind == Object::Kind::None) {
+            returnError(invocation, "org.freedesktop.DBus.Error.UnknownObject", "The element is gone.");
+            return;
+        }
 
-    if (std::strcmp(interface, kAccessible) == 0) {
-        answerAccessible(object, method, parameters, invocation);
-    } else if (std::strcmp(interface, kComponent) == 0) {
-        answerComponent(object, method, parameters, invocation);
-    } else if (std::strcmp(interface, kAction) == 0) {
-        answerAction(object, method, parameters, invocation);
-    } else if (std::strcmp(interface, kApplication) == 0) {
-        returnValue(invocation, newVariant("(s)", ""));
-    } else {
-        returnError(invocation, "org.freedesktop.DBus.Error.UnknownMethod", "The element has no such method.");
-    }
+        if (std::strcmp(interface, kAccessible) == 0) {
+            answerAccessible(object, method, parameters, invocation);
+        } else if (std::strcmp(interface, kComponent) == 0) {
+            answerComponent(object, method, parameters, invocation);
+        } else if (std::strcmp(interface, kAction) == 0) {
+            answerAction(object, method, parameters, invocation);
+        } else if (std::strcmp(interface, kApplication) == 0) {
+            returnValue(invocation, newVariant("(s)", ""));
+        } else {
+            returnError(invocation, "org.freedesktop.DBus.Error.UnknownMethod", "The element has no such method.");
+        }
+    });
+    // clang-format on
 }
 
 // A screen reader that asks for the children of the app reads it, so the UI builds the tree from then on.
@@ -445,100 +482,108 @@ void LinuxAccessibility::answerAction(const Object& object, const char* method, 
 }
 
 void* LinuxAccessibility::readProperty(void*, const char*, const char* path, const char* interface, const char* property, void**, void*) {
-    const Object object = findObject(path);
-    const std::string_view name = property;
-    if (std::strcmp(interface, kAccessible) == 0) {
-        if (name == "Name") {
-            return newVariant("s", getName(object).c_str());
-        }
-
-        if (name == "Description") {
-            return newVariant("s", getDescription(object).c_str());
-        }
-
-        if (name == "Parent") {
-            if (object.kind == Object::Kind::Root) {
-                return newVariant("(so)", parentName.c_str(), parentPath.c_str());
+    // clang-format off
+    return BoundaryGuard::run(__func__, nullptr, [&]() -> void* {
+        const Object object = findObject(path);
+        const std::string_view name = property;
+        if (std::strcmp(interface, kAccessible) == 0) {
+            if (name == "Name") {
+                return newVariant("s", getName(object).c_str());
             }
 
-            return newReference(getParent(object));
+            if (name == "Description") {
+                return newVariant("s", getDescription(object).c_str());
+            }
+
+            if (name == "Parent") {
+                if (object.kind == Object::Kind::Root) {
+                    return newVariant("(so)", parentName.c_str(), parentPath.c_str());
+                }
+
+                return newReference(getParent(object));
+            }
+
+            if (name == "ChildCount") {
+                return newVariant("i", object.kind == Object::Kind::Root ? 1 : static_cast<int>(getChildren(object).size()));
+            }
+
+            if (name == "AccessibleId") {
+                return newVariant("s", object.kind == Object::Kind::Element ? std::to_string(object.id).c_str() : "");
+            }
+
+            if (name == "HelpText") {
+                const AccessibilityElement* element = findElement(object.id);
+                return newVariant("s", object.kind == Object::Kind::Element && element != nullptr ? TextHelper::toValidUtf8(element->hint).c_str() : "");
+            }
+
+            return newVariant("s", "");
         }
 
-        if (name == "ChildCount") {
-            return newVariant("i", object.kind == Object::Kind::Root ? 1 : static_cast<int>(getChildren(object).size()));
-        }
-
-        if (name == "AccessibleId") {
-            return newVariant("s", object.kind == Object::Kind::Element ? std::to_string(object.id).c_str() : "");
-        }
-
-        if (name == "HelpText") {
+        if (std::strcmp(interface, kAction) == 0) {
             const AccessibilityElement* element = findElement(object.id);
-            return newVariant("s", object.kind == Object::Kind::Element && element != nullptr ? TextHelper::toValidUtf8(element->hint).c_str() : "");
+            return newVariant("i", element != nullptr ? static_cast<int>(getActions(*element).size()) : 0);
         }
 
-        return newVariant("s", "");
-    }
+        if (std::strcmp(interface, kValue) == 0) {
+            // The engine knows the number of a value and not its range, so the range is the value itself and the text says the rest.
+            const AccessibilityElement* element = findElement(object.id);
+            const std::string text = element != nullptr ? TextHelper::toValidUtf8(element->value) : std::string();
+            if (name == "Text") {
+                return newVariant("s", text.c_str());
+            }
 
-    if (std::strcmp(interface, kAction) == 0) {
-        const AccessibilityElement* element = findElement(object.id);
-        return newVariant("i", element != nullptr ? static_cast<int>(getActions(*element).size()) : 0);
-    }
-
-    if (std::strcmp(interface, kValue) == 0) {
-        // The engine knows the number of a value and not its range, so the range is the value itself and the text says the rest.
-        const AccessibilityElement* element = findElement(object.id);
-        const std::string text = element != nullptr ? TextHelper::toValidUtf8(element->value) : std::string();
-        if (name == "Text") {
-            return newVariant("s", text.c_str());
+            return newVariant("d", name == "MinimumIncrement" ? 0.0 : readNumber(text));
         }
 
-        return newVariant("d", name == "MinimumIncrement" ? 0.0 : readNumber(text));
-    }
+        if (std::strcmp(interface, kApplication) == 0) {
+            if (name == "Id") {
+                return newVariant("i", applicationId);
+            }
 
-    if (std::strcmp(interface, kApplication) == 0) {
-        if (name == "Id") {
-            return newVariant("i", applicationId);
+            if (name == "ToolkitName") {
+                return newVariant("s", "Haylen");
+            }
+
+            if (name == "Version") {
+                return newVariant("s", std::string(core::Version::kString).c_str());
+            }
+
+            return newVariant("s", "2.1");
         }
 
-        if (name == "ToolkitName") {
-            return newVariant("s", "Haylen");
-        }
-
-        if (name == "Version") {
-            return newVariant("s", std::string(core::Version::kString).c_str());
-        }
-
-        return newVariant("s", "2.1");
-    }
-
-    return nullptr;
+        return nullptr;
+    });
+    // clang-format on
 }
 
 // The registry numbers the app, and a screen reader that sets the value of a slider moves it a step toward the new value.
 int LinuxAccessibility::writeProperty(void*, const char*, const char* path, const char* interface, const char* property, void* value, void**, void*) {
-    const Object object = findObject(path);
+    // clang-format off
+    return BoundaryGuard::run(__func__, 0, [&]() -> int {
+        const Object object = findObject(path);
 
-    if (std::strcmp(interface, kApplication) == 0 && std::strcmp(property, "Id") == 0) {
-        unpack(value, "i", &applicationId);
-        return 1;
-    }
-
-    const AccessibilityElement* element = findElement(object.id);
-    if (std::strcmp(interface, kValue) == 0 && std::strcmp(property, "CurrentValue") == 0 && element != nullptr) {
-        double target = 0.0;
-        unpack(value, "d", &target);
-        const double current = readNumber(element->value);
-        if (target > current && element->can(AccessibilityElement::Increment)) {
-            perform(object, AccessibilityElement::Increment);
-        } else if (target < current && element->can(AccessibilityElement::Decrement)) {
-            perform(object, AccessibilityElement::Decrement);
+        if (std::strcmp(interface, kApplication) == 0 && std::strcmp(property, "Id") == 0) {
+            unpack(value, "i", &applicationId);
+            return 1;
         }
 
-        return 1;
-    }
+        const AccessibilityElement* element = findElement(object.id);
+        if (std::strcmp(interface, kValue) == 0 && std::strcmp(property, "CurrentValue") == 0 && element != nullptr) {
+            double target = 0.0;
+            unpack(value, "d", &target);
+            const double current = readNumber(element->value);
+            if (target > current && element->can(AccessibilityElement::Increment)) {
+                perform(object, AccessibilityElement::Increment);
+            } else if (target < current && element->can(AccessibilityElement::Decrement)) {
+                perform(object, AccessibilityElement::Decrement);
+            }
 
-    return 0;
+            return 1;
+        }
+
+        return 0;
+    });
+    // clang-format on
 }
 
 void LinuxAccessibility::perform(const Object& object, AccessibilityElement::Action action) {

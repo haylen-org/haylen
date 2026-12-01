@@ -7,6 +7,7 @@
 
 #include "audio/VorbisDecoder.hpp"
 #include "haylen/io/PackageReader.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 
@@ -32,35 +33,43 @@ ReaderDecoder::~ReaderDecoder() {
 
 // The callbacks never let an exception into the decoder, which is C code, and a reader that failed once is not read again.
 ma_result ReaderDecoder::onRead(ma_decoder* source, void* buffer, std::size_t bytesToRead, std::size_t* bytesRead) {
-    auto& self = *static_cast<ReaderDecoder*>(source->pUserData);
-    *bytesRead = 0;
-    if (self.failure) {
-        return MA_IO_ERROR;
-    }
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        auto& self = *static_cast<ReaderDecoder*>(source->pUserData);
+        *bytesRead = 0;
+        if (self.failure) {
+            return MA_IO_ERROR;
+        }
 
-    try {
-        *bytesRead = self.fetch({static_cast<std::uint8_t*>(buffer), bytesToRead});
-    } catch (...) {
-        self.failure = std::current_exception();
-        return MA_IO_ERROR;
-    }
+        try {
+            *bytesRead = self.fetch({static_cast<std::uint8_t*>(buffer), bytesToRead});
+        } catch (...) {
+            self.failure = std::current_exception();
+            return MA_IO_ERROR;
+        }
 
-    return *bytesRead == 0 && bytesToRead > 0 ? MA_AT_END : MA_SUCCESS;
+        return *bytesRead == 0 && bytesToRead > 0 ? MA_AT_END : MA_SUCCESS;
+    });
+    // clang-format on
 }
 
 // Positions outside the file move to its nearest end, as they do for a file in memory.
 ma_result ReaderDecoder::onSeek(ma_decoder* source, ma_int64 offset, ma_seek_origin origin) {
-    auto& self = *static_cast<ReaderDecoder*>(source->pUserData);
-    const auto size = static_cast<ma_int64>(std::min<std::uint64_t>(self.reader->getSize(), std::numeric_limits<ma_int64>::max()));
-    ma_int64 base = 0;
-    if (origin == ma_seek_origin_current) {
-        base = static_cast<ma_int64>(self.position);
-    } else if (origin == ma_seek_origin_end) {
-        base = size;
-    }
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        auto& self = *static_cast<ReaderDecoder*>(source->pUserData);
+        const auto size = static_cast<ma_int64>(std::min<std::uint64_t>(self.reader->getSize(), std::numeric_limits<ma_int64>::max()));
+        ma_int64 base = 0;
+        if (origin == ma_seek_origin_current) {
+            base = static_cast<ma_int64>(self.position);
+        } else if (origin == ma_seek_origin_end) {
+            base = size;
+        }
 
-    self.position = static_cast<std::uint64_t>(std::clamp(base + offset, ma_int64{0}, size));
-    return MA_SUCCESS;
+        self.position = static_cast<std::uint64_t>(std::clamp(base + offset, ma_int64{0}, size));
+        return MA_SUCCESS;
+    });
+    // clang-format on
 }
 
 std::size_t ReaderDecoder::fetch(std::span<std::uint8_t> target) {

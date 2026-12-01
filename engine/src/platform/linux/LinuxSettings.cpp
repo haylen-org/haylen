@@ -4,6 +4,7 @@
 #include <string>
 
 #include "haylen/platform/Theme.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/SystemState.hpp"
 #include "platform/linux/LinuxGlib.hpp"
@@ -93,13 +94,17 @@ void LinuxSettings::apply(std::string_view space, std::string_view key, void* va
 
 // The portal signals every setting with its namespace, its key and its new value.
 void LinuxSettings::settingChanged(void*, const char*, const char*, const char*, const char*, void* parameters, void*) {
-    void* space = getChild(parameters, 0);
-    void* key = getChild(parameters, 1);
-    void* value = getChild(parameters, 2);
-    apply(getString(space, nullptr), getString(key, nullptr), value);
-    unref(value);
-    unref(key);
-    unref(space);
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        void* space = getChild(parameters, 0);
+        void* key = getChild(parameters, 1);
+        void* value = getChild(parameters, 2);
+        apply(getString(space, nullptr), getString(key, nullptr), value);
+        unref(value);
+        unref(key);
+        unref(space);
+    });
+    // clang-format on
 }
 
 } // namespace haylen::platform

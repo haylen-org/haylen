@@ -523,7 +523,7 @@ The engine leaves the error screen in three ways:
 
 ### Entries from other languages
 
-Code of other languages calls into the engine through entries: the JNI functions that the Java side of Android calls, the Objective-C methods and blocks that UIKit, AppKit, Metal and the native parts of plugins call on the Apple platforms, the functions that the page calls on the web and the C interface `HaylenNativeApi` of native libraries. A C++ exception that left one of them would cross a language that cannot carry it and end the process without a report. So every entry runs its C++ through `platform::BoundaryGuard` of `engine/src/platform/BoundaryGuard.hpp`, the one guard of the entries. The guard runs the body, and a failure becomes an engine error in the log, which names the entry and gives the reason, while the caller goes on. An entry that answers a value names the value that its caller reads as a failure, such as `JNI_ERR` for `JNI_OnLoad`, `nil` for the method of a plugin that opens a stream or `-1` for a request of the editor of the page.
+Code of other languages calls into the engine through entries: the JNI functions that the Java side of Android calls, the Objective-C methods and blocks that UIKit, AppKit, Metal and the native parts of plugins call on the Apple platforms, the functions that the page calls on the web, the C interface `HaylenNativeApi` of native libraries and the callbacks that C libraries and systems call, such as the main callbacks of SDL, the data callback of miniaudio, the callbacks of Box2D, HarfBuzz, WebGPU and Vulkan, the window procedure of Windows and the signals of D-Bus. A C++ exception that left one of them would cross a language that cannot carry it and end the process without a report. So every entry runs its C++ through `platform::BoundaryGuard` of `engine/src/platform/BoundaryGuard.hpp`, the one guard of the entries. The guard runs the body, and a failure becomes an engine error in the log, which names the entry and gives the reason, while the caller goes on. An entry that answers a value names the value that its caller reads as a failure, such as `JNI_ERR` for `JNI_OnLoad`, `nil` for the method of a plugin that opens a stream or `-1` for a request of the editor of the page.
 
 The body of a function with C linkage is one call of its class through the guard, with the name of the function, so the work of an entry lives in its class and the log names the function that failed:
 
@@ -537,6 +537,17 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_theme(int dark) {
 JNIEXPORT jboolean JNICALL Java_dev_haylen_HaylenActivity_nativeBackHeld(JNIEnv*, jclass, jboolean pressed) {
     return haylen::platform::BoundaryGuard::run(__func__, JNI_FALSE, [&] { return static_cast<jboolean>(haylen::platform::AndroidKeys::receiveBackHeld(pressed == JNI_TRUE)); });
 }
+}
+```
+
+A callback is a static member function of its class, never a lambda, and its whole body runs through the guard, so every way out of it is guarded. The callbacks of a realtime thread, such as those of the audio device and of the sounds and effects it mixes, run through `BoundaryGuard::runRealtime`, which neither allocates nor locks: it keeps the first failure in a fixed record and counts the ones that follow, and the engine logs them at the start of the next frame with `BoundaryGuard::reportRealtime`. A handler of a fatal signal is the one callback without the guard, since it runs only what a signal handler may run, and so are the hooks that libraries of C++ call, such as Dear ImGui and Jolt Physics, which carry exceptions themselves.
+
+```cpp
+ma_result StreamSource::getCursor(ma_data_source* source, ma_uint64* cursor) {
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        *cursor = static_cast<StreamSource*>(source)->framesRead.load(std::memory_order_relaxed);
+        return MA_SUCCESS;
+    });
 }
 ```
 

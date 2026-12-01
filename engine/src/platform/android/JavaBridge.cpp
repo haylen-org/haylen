@@ -7,6 +7,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "platform/android/AndroidOutputs.hpp"
@@ -491,7 +492,7 @@ JNIEnv& JavaBridge::getEnv() {
 }
 
 void JavaBridge::detachThread(void*) {
-    javaVm->DetachCurrentThread();
+    BoundaryGuard::run(__func__, [&] { javaVm->DetachCurrentThread(); });
 }
 
 } // namespace haylen::platform

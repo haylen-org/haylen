@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "platform/BoundaryGuard.hpp"
 #include "text/GlyphTables.hpp"
 
 namespace haylen::text {
@@ -47,7 +48,7 @@ unsigned int FontFile::countFaces(std::span<const std::uint8_t> bytes) {
 }
 
 void FontFile::release(void* owned) {
-    delete static_cast<std::vector<std::uint8_t>*>(owned);
+    platform::BoundaryGuard::run(__func__, [&] { delete static_cast<std::vector<std::uint8_t>*>(owned); });
 }
 
 // HarfBuzz hands out an empty blob when it cannot allocate one, which would read as a file without a font, and the empty face for an index past the faces of the blob.

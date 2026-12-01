@@ -4,6 +4,7 @@
 #include <string>
 
 #include "gpu/webgpu/Conversion.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::webgpu {
 
@@ -38,7 +39,7 @@ void ReadbackBuffer::submit(WGPUQueue queue, WGPUCommandEncoder encoder) {
 }
 
 void ReadbackBuffer::receiveMapping(WGPUMapAsyncStatus status, WGPUStringView, void* first, void*) {
-    *static_cast<State*>(first) = status == WGPUMapAsyncStatus_Success ? State::Mapped : State::Failed;
+    platform::BoundaryGuard::run(__func__, [&] { *static_cast<State*>(first) = status == WGPUMapAsyncStatus_Success ? State::Mapped : State::Failed; });
 }
 
 std::optional<std::span<const std::byte>> ReadbackBuffer::getMapped(std::string_view failure) const {

@@ -1,6 +1,7 @@
 #include "platform/windows/WindowsMemory.hpp"
 
 #include "haylen/platform/Event.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/MemoryWarning.hpp"
 
 namespace haylen::platform {
@@ -21,12 +22,16 @@ void WindowsMemory::observe() {
 }
 
 void CALLBACK WindowsMemory::lowReached(void*, BOOLEAN) {
-    MemoryWarning::raise(Event::MemoryLevel::Warning);
-    waitFor(high, &recovered);
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        MemoryWarning::raise(Event::MemoryLevel::Warning);
+        waitFor(high, &recovered);
+    });
+    // clang-format on
 }
 
 void CALLBACK WindowsMemory::recovered(void*, BOOLEAN) {
-    waitFor(low, &lowReached);
+    BoundaryGuard::run(__func__, [&] { waitFor(low, &lowReached); });
 }
 
 // A wait that runs once still needs its handle released, which its own callback may do while it runs. The lock keeps a callback from releasing the wait before the registration that started it has stored its handle.

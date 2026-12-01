@@ -11,6 +11,7 @@
 
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/platform/Event.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/windows/WindowsAccessibility.hpp"
@@ -156,22 +157,26 @@ std::vector<Display::Mode> WindowsDesktop::getModes(const wchar_t* device, float
 
 // A rate of 0 or 1 is the default rate of the hardware, which Windows does not tell.
 BOOL CALLBACK WindowsDesktop::addDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM list) {
-    DisplayList& found = *reinterpret_cast<DisplayList*>(list);
-    MONITORINFOEXW info{};
-    info.cbSize = sizeof(info);
-    if (GetMonitorInfoW(monitor, &info) == FALSE) {
-        return TRUE;
-    }
+    // clang-format off
+    return BoundaryGuard::run(__func__, FALSE, [&]() -> BOOL {
+        DisplayList& found = *reinterpret_cast<DisplayList*>(list);
+        MONITORINFOEXW info{};
+        info.cbSize = sizeof(info);
+        if (GetMonitorInfoW(monitor, &info) == FALSE) {
+            return TRUE;
+        }
 
-    DEVMODEW current{};
-    current.dmSize = sizeof(current);
-    const float rate = EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &current) != FALSE && current.dmDisplayFrequency > 1 ? static_cast<float>(current.dmDisplayFrequency) : 0.0F;
-    const float scale = found.desktopScale;
-    const auto toPoints = [scale](const RECT& area) { return math::Rect{static_cast<float>(area.left) / scale, static_cast<float>(area.top) / scale, static_cast<float>(area.right - area.left) / scale, static_cast<float>(area.bottom - area.top) / scale}; };
-    Identity identity = identify(info.szDevice);
-    const float monitorScale = getScale(monitor);
-    found.displays.push_back({.id = std::move(identity.id), .name = std::move(identity.name), .bounds = toPoints(info.rcMonitor), .workArea = toPoints(info.rcWork), .scale = monitorScale, .refreshRate = rate, .primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0, .modes = getModes(info.szDevice, monitorScale)});
-    return TRUE;
+        DEVMODEW current{};
+        current.dmSize = sizeof(current);
+        const float rate = EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &current) != FALSE && current.dmDisplayFrequency > 1 ? static_cast<float>(current.dmDisplayFrequency) : 0.0F;
+        const float scale = found.desktopScale;
+        const auto toPoints = [scale](const RECT& area) { return math::Rect{static_cast<float>(area.left) / scale, static_cast<float>(area.top) / scale, static_cast<float>(area.right - area.left) / scale, static_cast<float>(area.bottom - area.top) / scale}; };
+        Identity identity = identify(info.szDevice);
+        const float monitorScale = getScale(monitor);
+        found.displays.push_back({.id = std::move(identity.id), .name = std::move(identity.name), .bounds = toPoints(info.rcMonitor), .workArea = toPoints(info.rcWork), .scale = monitorScale, .refreshRate = rate, .primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0, .modes = getModes(info.szDevice, monitorScale)});
+        return TRUE;
+    });
+    // clang-format on
 }
 
 // The work area of a monitor leaves out the taskbar and the bars that dock to its edges.
@@ -272,67 +277,71 @@ void WindowsDesktop::followPointer(math::Vec2 pixel, bool inside) {
 }
 
 LRESULT CALLBACK WindowsDesktop::windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    switch (message) {
-    case kStartDragMessage: {
-        if (GetAsyncKeyState(VK_LBUTTON) >= 0) {
+    // clang-format off
+    return BoundaryGuard::run(__func__, 0, [&]() -> LRESULT {
+        switch (message) {
+        case kStartDragMessage: {
+            if (GetAsyncKeyState(VK_LBUTTON) >= 0) {
+                return 0;
+            }
+
+            ReleaseCapture();
+            SendMessageW(window, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
+
+            // The move loop keeps the release of the button, which the backend and the app still need to hear.
+            POINT cursor{};
+            GetCursorPos(&cursor);
+            ScreenToClient(window, &cursor);
+            PostMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(static_cast<WORD>(cursor.x), static_cast<WORD>(cursor.y)));
             return 0;
         }
-
-        ReleaseCapture();
-        SendMessageW(window, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
-
-        // The move loop keeps the release of the button, which the backend and the app still need to hear.
-        POINT cursor{};
-        GetCursorPos(&cursor);
-        ScreenToClient(window, &cursor);
-        PostMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(static_cast<WORD>(cursor.x), static_cast<WORD>(cursor.y)));
-        return 0;
-    }
-    case WM_MOVE:
-        Player::postEvent({.type = Event::Type::WindowMoved});
-        break;
-    case WM_DISPLAYCHANGE:
-    case WM_DPICHANGED:
-        Player::postEvent({.type = Event::Type::DisplaysChanged});
-        break;
-    case WM_SETTINGCHANGE:
-        if (wParam == SPI_SETWORKAREA) {
+        case WM_MOVE:
+            Player::postEvent({.type = Event::Type::WindowMoved});
+            break;
+        case WM_DISPLAYCHANGE:
+        case WM_DPICHANGED:
             Player::postEvent({.type = Event::Type::DisplaysChanged});
+            break;
+        case WM_SETTINGCHANGE:
+            if (wParam == SPI_SETWORKAREA) {
+                Player::postEvent({.type = Event::Type::DisplaysChanged});
+            }
+
+            // Windows names the colors of the personalization settings, the app theme among them, as the immersive color set.
+            if (lParam != 0 && std::wstring_view(reinterpret_cast<const wchar_t*>(lParam)) == L"ImmersiveColorSet") {
+                WindowsSystem::reportTheme();
+            }
+
+            // Windows names the regional and language settings as the international settings.
+            if (lParam != 0 && std::wstring_view(reinterpret_cast<const wchar_t*>(lParam)) == L"intl") {
+                WindowsSystem::reportLanguages();
+            }
+
+            // The accessibility settings change with several of the settings that Windows announces, so every announcement reads them again.
+            WindowsSystem::reportAccessibility();
+            break;
+        case WM_GETOBJECT:
+            if (const std::optional<LRESULT> answered = WindowsAccessibility::answer(window, wParam, lParam)) {
+                return *answered;
+            }
+
+            break;
+        case WM_POWERBROADCAST:
+            if (wParam == PBT_APMPOWERSTATUSCHANGE || wParam == PBT_POWERSETTINGCHANGE) {
+                WindowsSystem::reportPowerStatus();
+            }
+
+            break;
+        case WM_TIMECHANGE:
+            WindowsSystem::reportTimeZone();
+            break;
+        default:
+            break;
         }
 
-        // Windows names the colors of the personalization settings, the app theme among them, as the immersive color set.
-        if (lParam != 0 && std::wstring_view(reinterpret_cast<const wchar_t*>(lParam)) == L"ImmersiveColorSet") {
-            WindowsSystem::reportTheme();
-        }
-
-        // Windows names the regional and language settings as the international settings.
-        if (lParam != 0 && std::wstring_view(reinterpret_cast<const wchar_t*>(lParam)) == L"intl") {
-            WindowsSystem::reportLanguages();
-        }
-
-        // The accessibility settings change with several of the settings that Windows announces, so every announcement reads them again.
-        WindowsSystem::reportAccessibility();
-        break;
-    case WM_GETOBJECT:
-        if (const std::optional<LRESULT> answered = WindowsAccessibility::answer(window, wParam, lParam)) {
-            return *answered;
-        }
-
-        break;
-    case WM_POWERBROADCAST:
-        if (wParam == PBT_APMPOWERSTATUSCHANGE || wParam == PBT_POWERSETTINGCHANGE) {
-            WindowsSystem::reportPowerStatus();
-        }
-
-        break;
-    case WM_TIMECHANGE:
-        WindowsSystem::reportTimeZone();
-        break;
-    default:
-        break;
-    }
-
-    return CallWindowProcW(sdlProcedure, window, message, wParam, lParam);
+        return CallWindowProcW(sdlProcedure, window, message, wParam, lParam);
+    });
+    // clang-format on
 }
 
 } // namespace haylen::platform

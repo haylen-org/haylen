@@ -583,6 +583,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/AudioStream.cpp
   src/platform/Battery.cpp
   src/platform/Bridge.cpp
+  src/platform/BoundaryGuard.cpp
   src/platform/BridgeRelay.cpp
   src/platform/ConsoleRelay.cpp
   src/platform/DevelopmentConnection.cpp

@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "graphics/PixelMemory.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "webp/decode.h"
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -189,18 +190,23 @@ std::vector<std::uint8_t> Image::encodePng() const {
         throw std::invalid_argument("An empty image has no PNG file.");
     }
 
-    std::vector<std::uint8_t> encoded;
-    // clang-format off
-    const int written = stbi_write_png_to_func([](void* context, void* data, int size) {
-        auto* target = static_cast<std::vector<std::uint8_t>*>(context);
-        target->insert(target->end(), static_cast<const std::uint8_t*>(data), static_cast<const std::uint8_t*>(data) + size);
-    }, &encoded, width, height, 4, pixels.data(), width * 4);
-    // clang-format on
-    if (written == 0) {
+    PngOutput output;
+    const int written = stbi_write_png_to_func(&appendPng, &output, width, height, 4, pixels.data(), width * 4);
+    if (written == 0 || output.bytes.size() != output.requested) {
         throw std::bad_alloc();
     }
 
-    return encoded;
+    return std::move(output.bytes);
+}
+
+void Image::appendPng(void* context, void* data, int size) {
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        auto& output = *static_cast<PngOutput*>(context);
+        output.requested += static_cast<std::size_t>(size);
+        output.bytes.insert(output.bytes.end(), static_cast<const std::uint8_t*>(data), static_cast<const std::uint8_t*>(data) + size);
+    });
+    // clang-format on
 }
 
 // Rows are swapped when the GPU device stores the bottom row first, and colors are divided by their alpha, once the image checked that the data fills it.

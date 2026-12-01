@@ -8,6 +8,7 @@
 
 #include "audio/ReaderDecoder.hpp"
 #include "audio/SoundData.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 
@@ -175,71 +176,95 @@ std::function<void()> ReaderSource::takeFill() {
 
 // A read takes the frames that arrived and plays silence for the rest, so the voice goes on while a fill runs late, and only a stream whose fill reached the end or failed ends the voice.
 ma_result ReaderSource::read(ma_data_source* source, void* frames, ma_uint64 frameCount, ma_uint64* framesRead) {
-    auto& self = *static_cast<ReaderSource*>(source);
-    Feed& state = *self.feed;
-    auto* output = static_cast<float*>(frames);
-    const auto count = static_cast<std::size_t>(frameCount);
-    *framesRead = 0;
-    if (state.failed.load(std::memory_order_acquire)) {
-        return MA_AT_END;
-    }
-
-    std::size_t delivered = 0;
-    if (state.ready.load(std::memory_order_acquire) == state.generation.load(std::memory_order_relaxed)) {
-        delivered = state.take(output, count);
-        ma_uint64 moved = self.cursor.load(std::memory_order_relaxed) + delivered;
-        const ma_uint64 begin = state.loopBegin.load(std::memory_order_relaxed);
-        const ma_uint64 end = state.loopEnd.load(std::memory_order_relaxed);
-        if (state.looping.load(std::memory_order_relaxed) && end > begin && moved >= end) {
-            moved = begin + (moved - begin) % (end - begin);
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        auto& self = *static_cast<ReaderSource*>(source);
+        Feed& state = *self.feed;
+        auto* output = static_cast<float*>(frames);
+        const auto count = static_cast<std::size_t>(frameCount);
+        *framesRead = 0;
+        if (state.failed.load(std::memory_order_acquire)) {
+            return MA_AT_END;
         }
 
-        self.cursor.store(moved, std::memory_order_relaxed);
+        std::size_t delivered = 0;
+        if (state.ready.load(std::memory_order_acquire) == state.generation.load(std::memory_order_relaxed)) {
+            delivered = state.take(output, count);
+            ma_uint64 moved = self.cursor.load(std::memory_order_relaxed) + delivered;
+            const ma_uint64 begin = state.loopBegin.load(std::memory_order_relaxed);
+            const ma_uint64 end = state.loopEnd.load(std::memory_order_relaxed);
+            if (state.looping.load(std::memory_order_relaxed) && end > begin && moved >= end) {
+                moved = begin + (moved - begin) % (end - begin);
+            }
 
-        if (delivered < count && state.finished.load(std::memory_order_acquire) && state.written.load(std::memory_order_acquire) == state.taken.load(std::memory_order_relaxed)) {
-            *framesRead = delivered;
-            return delivered == 0 ? MA_AT_END : MA_SUCCESS;
+            self.cursor.store(moved, std::memory_order_relaxed);
+
+            if (delivered < count && state.finished.load(std::memory_order_acquire) && state.written.load(std::memory_order_acquire) == state.taken.load(std::memory_order_relaxed)) {
+                *framesRead = delivered;
+                return delivered == 0 ? MA_AT_END : MA_SUCCESS;
+            }
         }
-    }
 
-    std::fill(output + delivered * state.channels, output + count * state.channels, 0.0F);
-    *framesRead = frameCount;
-    return MA_SUCCESS;
+        std::fill(output + delivered * state.channels, output + count * state.channels, 0.0F);
+        *framesRead = frameCount;
+        return MA_SUCCESS;
+    });
+    // clang-format on
 }
 
 ma_result ReaderSource::seek(ma_data_source* source, ma_uint64 frame) {
-    auto& self = *static_cast<ReaderSource*>(source);
-    self.cursor.store(frame, std::memory_order_relaxed);
-    self.feed->target.store(frame, std::memory_order_relaxed);
-    self.feed->generation.fetch_add(1, std::memory_order_release);
-    return MA_SUCCESS;
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        auto& self = *static_cast<ReaderSource*>(source);
+        self.cursor.store(frame, std::memory_order_relaxed);
+        self.feed->target.store(frame, std::memory_order_relaxed);
+        self.feed->generation.fetch_add(1, std::memory_order_release);
+        return MA_SUCCESS;
+    });
+    // clang-format on
 }
 
 ma_result ReaderSource::getFormat(ma_data_source* source, ma_format* format, ma_uint32* channels, ma_uint32* sampleRate, ma_channel* channelMap, std::size_t channelMapCapacity) {
-    const Feed& state = *static_cast<ReaderSource*>(source)->feed;
-    *format = ma_format_f32;
-    *channels = state.channels;
-    *sampleRate = state.sampleRate;
-    if (channelMap != nullptr) {
-        ma_channel_map_init_standard(ma_standard_channel_map_default, channelMap, channelMapCapacity, state.channels);
-    }
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        const Feed& state = *static_cast<ReaderSource*>(source)->feed;
+        *format = ma_format_f32;
+        *channels = state.channels;
+        *sampleRate = state.sampleRate;
+        if (channelMap != nullptr) {
+            ma_channel_map_init_standard(ma_standard_channel_map_default, channelMap, channelMapCapacity, state.channels);
+        }
 
-    return MA_SUCCESS;
+        return MA_SUCCESS;
+    });
+    // clang-format on
 }
 
 ma_result ReaderSource::getCursor(ma_data_source* source, ma_uint64* cursor) {
-    *cursor = static_cast<ReaderSource*>(source)->cursor.load(std::memory_order_relaxed);
-    return MA_SUCCESS;
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        *cursor = static_cast<ReaderSource*>(source)->cursor.load(std::memory_order_relaxed);
+        return MA_SUCCESS;
+    });
+    // clang-format on
 }
 
 ma_result ReaderSource::getLength(ma_data_source* source, ma_uint64* length) {
-    *length = static_cast<ReaderSource*>(source)->feed->length;
-    return *length > 0 ? MA_SUCCESS : MA_NOT_IMPLEMENTED;
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        *length = static_cast<ReaderSource*>(source)->feed->length;
+        return *length > 0 ? MA_SUCCESS : MA_NOT_IMPLEMENTED;
+    });
+    // clang-format on
 }
 
 ma_result ReaderSource::setLooping(ma_data_source* source, ma_bool32 looping) {
-    static_cast<ReaderSource*>(source)->feed->looping.store(looping == MA_TRUE, std::memory_order_relaxed);
-    return MA_SUCCESS;
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        static_cast<ReaderSource*>(source)->feed->looping.store(looping == MA_TRUE, std::memory_order_relaxed);
+        return MA_SUCCESS;
+    });
+    // clang-format on
 }
 
 } // namespace haylen::audio

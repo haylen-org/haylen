@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/platform/AudioStream.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 
@@ -28,49 +29,65 @@ void StreamSource::claim() noexcept {
 
 // Every read fills the whole block, so the voice plays until it is stopped.
 ma_result StreamSource::read(ma_data_source* source, void* frames, ma_uint64 frameCount, ma_uint64* framesRead) {
-    auto& self = *static_cast<StreamSource*>(source);
-    const std::span output(static_cast<float*>(frames), static_cast<std::size_t>(frameCount) * self.stream->getChannels());
-    const std::uint64_t owner = self.token.load(std::memory_order_acquire);
-    if (owner == 0) {
-        std::ranges::fill(output, 0.0F);
-    } else {
-        self.stream->read(owner, output);
-    }
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        auto& self = *static_cast<StreamSource*>(source);
+        const std::span output(static_cast<float*>(frames), static_cast<std::size_t>(frameCount) * self.stream->getChannels());
+        const std::uint64_t owner = self.token.load(std::memory_order_acquire);
+        if (owner == 0) {
+            std::ranges::fill(output, 0.0F);
+        } else {
+            self.stream->read(owner, output);
+        }
 
-    self.framesRead.fetch_add(frameCount, std::memory_order_relaxed);
+        self.framesRead.fetch_add(frameCount, std::memory_order_relaxed);
 
-    if (framesRead != nullptr) {
-        *framesRead = frameCount;
-    }
+        if (framesRead != nullptr) {
+            *framesRead = frameCount;
+        }
 
-    return MA_SUCCESS;
+        return MA_SUCCESS;
+    });
+    // clang-format on
 }
 
 ma_result StreamSource::seek(ma_data_source*, ma_uint64) {
-    return MA_NOT_IMPLEMENTED;
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result { return MA_NOT_IMPLEMENTED; });
 }
 
 ma_result StreamSource::getFormat(ma_data_source* source, ma_format* format, ma_uint32* channels, ma_uint32* sampleRate, ma_channel* channelMap, std::size_t channelMapCapacity) {
-    const platform::AudioStream& stream = *static_cast<StreamSource*>(source)->stream;
-    *format = ma_format_f32;
-    *channels = stream.getChannels();
-    *sampleRate = stream.getSampleRate();
-    if (channelMap != nullptr) {
-        ma_channel_map_init_standard(ma_standard_channel_map_default, channelMap, channelMapCapacity, stream.getChannels());
-    }
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        const platform::AudioStream& stream = *static_cast<StreamSource*>(source)->stream;
+        *format = ma_format_f32;
+        *channels = stream.getChannels();
+        *sampleRate = stream.getSampleRate();
+        if (channelMap != nullptr) {
+            ma_channel_map_init_standard(ma_standard_channel_map_default, channelMap, channelMapCapacity, stream.getChannels());
+        }
 
-    return MA_SUCCESS;
+        return MA_SUCCESS;
+    });
+    // clang-format on
 }
 
 ma_result StreamSource::getCursor(ma_data_source* source, ma_uint64* cursor) {
-    *cursor = static_cast<StreamSource*>(source)->framesRead.load(std::memory_order_relaxed);
-    return MA_SUCCESS;
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        *cursor = static_cast<StreamSource*>(source)->framesRead.load(std::memory_order_relaxed);
+        return MA_SUCCESS;
+    });
+    // clang-format on
 }
 
 // A stream has no end, so it has no length either.
 ma_result StreamSource::getLength(ma_data_source*, ma_uint64* length) {
-    *length = 0;
-    return MA_NOT_IMPLEMENTED;
+    // clang-format off
+    return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
+        *length = 0;
+        return MA_NOT_IMPLEMENTED;
+    });
+    // clang-format on
 }
 
 } // namespace haylen::audio

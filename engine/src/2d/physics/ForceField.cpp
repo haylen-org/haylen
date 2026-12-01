@@ -11,8 +11,27 @@
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {
+
+// The dynamic shapes that the overlap query of the area finds, which Box2D hands to the field through the callback of the query.
+class ForceField::Overlap final {
+  public:
+    static bool add(b2ShapeId shape, void* context) {
+        // clang-format off
+        return platform::BoundaryGuard::run(__func__, false, [&] {
+            auto& field = *static_cast<ForceField*>(context);
+            const b2BodyId body = b2Shape_GetBody(shape);
+            if (!b2Shape_IsSensor(shape) && b2Body_GetType(body) == b2_dynamicBody && Box2DConverter::collides(field.options.filter, b2Shape_GetFilter(shape))) {
+                field.targets.push_back({b2StoreBodyId(body), b2StoreShapeId(shape)});
+            }
+
+            return true;
+        });
+        // clang-format on
+    }
+};
 
 const std::array<std::pair<std::string_view, ForceField::Kind>, 5> ForceField::kKindNames{{{"radial", Kind::Radial}, {"directional", Kind::Directional}, {"vortex", Kind::Vortex}, {"buoyancy", Kind::Buoyancy}, {"wind", Kind::Wind}}};
 const std::array<std::pair<std::string_view, ForceField::Falloff>, 3> ForceField::kFalloffNames{{{"none", Falloff::None}, {"linear", Falloff::Linear}, {"inverseSquare", Falloff::InverseSquare}}};
@@ -181,17 +200,7 @@ void ForceField::gather() {
     const float scale = world.getPixelsPerMeter();
     const math::Rect bounds = getBounds();
     const b2AABB box{Box2DConverter::toMeters(bounds.getMin(), scale), Box2DConverter::toMeters(bounds.getMax(), scale)};
-    // clang-format off
-    b2World_OverlapAABB(b2LoadWorldId(world.getHandle()), b2Pos_zero, box, b2DefaultQueryFilter(), [](b2ShapeId shape, void* context) {
-        auto& field = *static_cast<ForceField*>(context);
-        const b2BodyId body = b2Shape_GetBody(shape);
-        if (!b2Shape_IsSensor(shape) && b2Body_GetType(body) == b2_dynamicBody && Box2DConverter::collides(field.options.filter, b2Shape_GetFilter(shape))) {
-            field.targets.push_back({b2StoreBodyId(body), b2StoreShapeId(shape)});
-        }
-
-        return true;
-    }, this);
-    // clang-format on
+    b2World_OverlapAABB(b2LoadWorldId(world.getHandle()), b2Pos_zero, box, b2DefaultQueryFilter(), &Overlap::add, this);
     std::ranges::sort(targets, [](const Target& lhs, const Target& rhs) { return lhs.body < rhs.body || (lhs.body == rhs.body && lhs.shape < rhs.shape); });
 }
 

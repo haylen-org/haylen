@@ -155,6 +155,15 @@ class Image final {
 
     [[nodiscard]] static Image decodeWebp(std::span<const std::uint8_t> encoded, int maxSide, std::string_view file);
 
+    // The bytes of a PNG file that the encoder writes in pieces, with the count of the bytes it asked to write, which the bytes fall short of when a piece could not be kept.
+    struct PngOutput {
+        std::vector<std::uint8_t> bytes;
+        std::size_t requested = 0;
+    };
+
+    // Keeps a piece of the PNG file that the encoder writes, as the callback that it calls.
+    static void appendPng(void* context, void* data, int size);
+
     // Tells whether bytes hold a text at an offset, such as the signature of a format.
     [[nodiscard]] static bool holds(std::span<const std::uint8_t> bytes, std::size_t offset, std::string_view text) noexcept;
 

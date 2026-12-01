@@ -8,6 +8,7 @@
 
 #include "gpu/vulkan/Conversions.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -139,14 +140,18 @@ VkDebugUtilsMessengerCreateInfoEXT Instance::describeMessenger() noexcept {
 
 // Errors and the warnings of the validation of calls break the rules of Vulkan, so they are errors of the engine, which fail the tests, while the other warnings only advise.
 VKAPI_ATTR VkBool32 VKAPI_CALL Instance::report(VkDebugUtilsMessageSeverityFlagBitsEXT severity, VkDebugUtilsMessageTypeFlagsEXT types, const VkDebugUtilsMessengerCallbackDataEXT* data, void*) {
-    const bool error = (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0 || (types & VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT) != 0;
-    if (error) {
-        core::Log::error("The Vulkan validation layers report: {}", data->pMessage);
-    } else {
-        core::Log::warning("The Vulkan validation layers advise: {}", data->pMessage);
-    }
+    // clang-format off
+    return platform::BoundaryGuard::run(__func__, VK_FALSE, [&]() -> VkBool32 {
+        const bool error = (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0 || (types & VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT) != 0;
+        if (error) {
+            core::Log::error("The Vulkan validation layers report: {}", data->pMessage);
+        } else {
+            core::Log::warning("The Vulkan validation layers advise: {}", data->pMessage);
+        }
 
-    return VK_FALSE;
+        return VK_FALSE;
+    });
+    // clang-format on
 }
 
 VkSurfaceKHR Instance::createSurface(const Surface& surface) const {

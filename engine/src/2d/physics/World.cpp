@@ -17,6 +17,7 @@
 #include "haylen/2d/physics/Raycaster.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/port/Contract.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {
 
@@ -26,23 +27,48 @@ debug::ObjectCounter& World::bodyCounter = *new debug::ObjectCounter("PhysicsBod
 debug::ObjectCounter& World::contactCounter = *new debug::ObjectCounter("PhysicsContact2D", debug::ObjectCounter::Kind::Native);
 
 // Decides in the pre-solve callback of Box2D whether a contact with a one-way platform holds, and in its pre-continuous callback whether a fast body stops on one. They may run on several threads at once, so they only read the platforms, the dropping bodies and the standing contacts, which change between steps, and the bodies, which stay still while Box2D collides.
+// The shapes that an overlap query of Box2D finds, which it lists through the callback of the query.
+class World::OverlapQuery final {
+  public:
+    World* world = nullptr;
+    std::vector<Shape> shapes;
+
+    static bool add(b2ShapeId shape, void* context) {
+        // clang-format off
+        return platform::BoundaryGuard::run(__func__, false, [&] {
+            auto& query = *static_cast<OverlapQuery*>(context);
+            query.shapes.emplace_back(query.world, b2StoreShapeId(shape));
+            return true;
+        });
+        // clang-format on
+    }
+};
+
 class World::OneWayFilter final {
   public:
     // The manifold normal points from the first shape to the second, and a contact that does not hold loses its points.
     static void preSolve(b2ShapeId shapeA, b2ShapeId shapeB, b2Manifold* manifold, void* context) {
-        const auto& world = *static_cast<const World*>(context);
-        const math::Vec2 normal{manifold->normal.x, manifold->normal.y};
-        const Touch touch = deepest(shapeA, *manifold);
-        if (!holds(world, shapeA, shapeB, normal, touch) || !holds(world, shapeB, shapeA, -normal, touch)) {
-            manifold->pointCount = 0;
-        }
+        // clang-format off
+        platform::BoundaryGuard::run(__func__, [&] {
+            const auto& world = *static_cast<const World*>(context);
+            const math::Vec2 normal{manifold->normal.x, manifold->normal.y};
+            const Touch touch = deepest(shapeA, *manifold);
+            if (!holds(world, shapeA, shapeB, normal, touch) || !holds(world, shapeB, shapeA, -normal, touch)) {
+                manifold->pointCount = 0;
+            }
+        });
+        // clang-format on
     }
 
     // A fast body reaches the surface it hits, so it stands on a platform it falls on from the open side.
     static bool preContinuous(b2ShapeId shapeA, b2ShapeId shapeB, b2Pos point, b2Vec2 normal, void* context) {
-        const auto& world = *static_cast<const World*>(context);
-        const Touch touch{.point = point, .separation = 0.0F};
-        return holds(world, shapeA, shapeB, {normal.x, normal.y}, touch) && holds(world, shapeB, shapeA, {-normal.x, -normal.y}, touch);
+        // clang-format off
+        return platform::BoundaryGuard::run(__func__, true, [&]() -> bool {
+            const auto& world = *static_cast<const World*>(context);
+            const Touch touch{.point = point, .separation = 0.0F};
+            return holds(world, shapeA, shapeB, {normal.x, normal.y}, touch) && holds(world, shapeB, shapeA, {-normal.x, -normal.y}, touch);
+        });
+        // clang-format on
     }
 
     // Lists the shapes that touch a one-way platform after a step, which only those the platform held do, sorted for the lookups of the next step.
@@ -858,19 +884,10 @@ std::optional<RaycastHit> World::raycast(math::Vec2 from, math::Vec2 to, const C
 }
 
 std::vector<Shape> World::overlapBounds(const math::Rect& area, const CollisionFilter& filter) const {
-    struct Query {
-        World* world;
-        std::vector<Shape> shapes;
-    } query{const_cast<World*>(this), {}};
+    OverlapQuery query{.world = const_cast<World*>(this), .shapes = {}};
 
     const b2AABB box{Box2DConverter::toMeters(area.getMin(), pixelsPerMeter), Box2DConverter::toMeters(area.getMax(), pixelsPerMeter)};
-    // clang-format off
-    b2World_OverlapAABB(b2LoadWorldId(getHandle()), b2Pos_zero, box, Box2DConverter::toQueryFilter(filter), [](b2ShapeId shape, void* context) {
-        auto* found = static_cast<Query*>(context);
-        found->shapes.emplace_back(found->world, b2StoreShapeId(shape));
-        return true;
-    }, &query);
-    // clang-format on
+    b2World_OverlapAABB(b2LoadWorldId(getHandle()), b2Pos_zero, box, Box2DConverter::toQueryFilter(filter), &OverlapQuery::add, &query);
     return std::move(query.shapes);
 }
 
@@ -887,18 +904,9 @@ std::vector<Shape> World::queryCircle(math::Vec2 center, float radius, const Col
     const float reach = radius / pixelsPerMeter;
     const b2ShapeProxy proxy = b2MakeProxy(&middle, 1, reach);
 
-    struct Query {
-        World* world;
-        std::vector<Shape> shapes;
-    } query{const_cast<World*>(this), {}};
+    OverlapQuery query{.world = const_cast<World*>(this), .shapes = {}};
 
-    // clang-format off
-    b2World_OverlapShape(b2LoadWorldId(getHandle()), b2Pos_zero, &proxy, Box2DConverter::toQueryFilter(filter), [](b2ShapeId shape, void* context) {
-        auto* found = static_cast<Query*>(context);
-        found->shapes.emplace_back(found->world, b2StoreShapeId(shape));
-        return true;
-    }, &query);
-    // clang-format on
+    b2World_OverlapShape(b2LoadWorldId(getHandle()), b2Pos_zero, &proxy, Box2DConverter::toQueryFilter(filter), &OverlapQuery::add, &query);
     return std::move(query.shapes);
 }
 

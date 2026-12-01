@@ -228,6 +228,7 @@ class World final {
     friend class Joint;
     friend class Rope;
     class OneWayFilter;
+    class OverlapQuery;
 
     struct Hook {
         std::uint64_t id = 0;

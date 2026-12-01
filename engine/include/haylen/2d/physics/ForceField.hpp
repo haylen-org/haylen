@@ -96,6 +96,8 @@ class ForceField final {
     }
 
   private:
+    class Overlap;
+
     struct Target {
         std::uint64_t body = 0;
         std::uint64_t shape = 0;

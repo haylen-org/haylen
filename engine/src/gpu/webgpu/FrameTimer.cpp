@@ -6,6 +6,7 @@
 #include <span>
 
 #include "gpu/webgpu/Conversion.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::webgpu {
 
@@ -46,8 +47,12 @@ FrameTimer::~FrameTimer() {
 }
 
 void FrameTimer::receiveMapping(WGPUMapAsyncStatus status, WGPUStringView, void* first, void* second) {
-    auto& timer = *static_cast<FrameTimer*>(first);
-    timer.states[reinterpret_cast<std::uintptr_t>(second)] = status == WGPUMapAsyncStatus_Success ? State::Mapped : State::Free;
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        auto& timer = *static_cast<FrameTimer*>(first);
+        timer.states[reinterpret_cast<std::uintptr_t>(second)] = status == WGPUMapAsyncStatus_Success ? State::Mapped : State::Free;
+    });
+    // clang-format on
 }
 
 // The frame takes its slot only while the slot is free, so the queries of a slot that still waits for its mapping are never written again.

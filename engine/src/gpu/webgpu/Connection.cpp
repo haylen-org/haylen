@@ -7,6 +7,7 @@
 
 #include "gpu/webgpu/Conversion.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::webgpu {
 
@@ -84,17 +85,21 @@ void Connection::fail(std::string reason) {
 }
 
 void Connection::receiveAdapter(WGPURequestAdapterStatus result, WGPUAdapter found, WGPUStringView message, void*, void*) {
-    if (status != Status::Pending) {
-        return;
-    }
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        if (status != Status::Pending) {
+            return;
+        }
 
-    if (result != WGPURequestAdapterStatus_Success || found == nullptr) {
-        fail(std::format("The browser offers no WebGPU adapter: {}", Conversion::fromText(message)));
-        return;
-    }
+        if (result != WGPURequestAdapterStatus_Success || found == nullptr) {
+            fail(std::format("The browser offers no WebGPU adapter: {}", Conversion::fromText(message)));
+            return;
+        }
 
-    pending->adapter = found;
-    pending->requestDevice();
+        pending->adapter = found;
+        pending->requestDevice();
+    });
+    // clang-format on
 }
 
 // The device asks for every limit the adapter reaches, since the shaders of the engine bind more textures than the defaults allow.
@@ -126,40 +131,52 @@ void Connection::requestDevice() {
 }
 
 void Connection::receiveDevice(WGPURequestDeviceStatus result, WGPUDevice created, WGPUStringView message, void*, void*) {
-    if (status != Status::Pending) {
-        return;
-    }
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        if (status != Status::Pending) {
+            return;
+        }
 
-    if (result != WGPURequestDeviceStatus_Success || created == nullptr) {
-        fail(std::format("The WebGPU adapter refused to create a device: {}", Conversion::fromText(message)));
-        return;
-    }
+        if (result != WGPURequestDeviceStatus_Success || created == nullptr) {
+            fail(std::format("The WebGPU adapter refused to create a device: {}", Conversion::fromText(message)));
+            return;
+        }
 
-    pending->device = created;
-    pending->queue = wgpuDeviceGetQueue(created);
-    status = Status::Ready;
+        pending->device = created;
+        pending->queue = wgpuDeviceGetQueue(created);
+        status = Status::Ready;
+    });
+    // clang-format on
 }
 
 // A device that the engine released reports its loss too, which then only releases what the callbacks share. Any other loss is a failure whose message the browser gives, also a device that the browser destroyed on its own when it took the GPU away from the page.
 void Connection::reportLoss(WGPUDevice const*, WGPUDeviceLostReason reason, WGPUStringView message, void* first, void*) {
-    const std::unique_ptr<std::shared_ptr<Events>> events(static_cast<std::shared_ptr<Events>*>(first));
-    (*events)->lost = true;
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        const std::unique_ptr<std::shared_ptr<Events>> events(static_cast<std::shared_ptr<Events>*>(first));
+        (*events)->lost = true;
 
-    if ((*events)->released) {
-        return;
-    }
+        if ((*events)->released) {
+            return;
+        }
 
-    if (reason == WGPUDeviceLostReason_FailedCreation) {
-        core::Log::error("The WebGPU device could not be created: {}", Conversion::fromText(message));
-        return;
-    }
+        if (reason == WGPUDeviceLostReason_FailedCreation) {
+            core::Log::error("The WebGPU device could not be created: {}", Conversion::fromText(message));
+            return;
+        }
 
-    core::Log::error("The WebGPU device was lost: {}", Conversion::fromText(message));
+        core::Log::error("The WebGPU device was lost: {}", Conversion::fromText(message));
+    });
+    // clang-format on
 }
 
 void Connection::reportError(WGPUDevice const*, WGPUErrorType, WGPUStringView message, void* first, void*) {
-    ++static_cast<Events*>(first)->errors;
-    core::Log::error("WebGPU reported an error: {}", Conversion::fromText(message));
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        ++static_cast<Events*>(first)->errors;
+        core::Log::error("WebGPU reported an error: {}", Conversion::fromText(message));
+    });
+    // clang-format on
 }
 
 // Browsers keep the name of the GPU to themselves unless the page asks for it, so the name falls back on the vendor and the architecture they report.

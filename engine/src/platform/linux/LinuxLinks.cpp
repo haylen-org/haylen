@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 
@@ -105,18 +106,22 @@ std::string LinuxLinks::getPath(std::string_view identifier) {
 
 // Every link of `Open` reaches the app, while `Activate` and `ActivateAction` bring nothing the app hears.
 void LinuxLinks::methodCalled(void*, const char*, const char*, const char*, const char* method, void* parameters, void* invocation, void*) {
-    if (std::string_view(method) == "Open") {
-        void* links = getChild(parameters, 0);
-        for (std::size_t index = 0, count = countChildren(links); index < count; ++index) {
-            void* link = getChild(links, index);
-            LinkRelay::receive(getString(link, nullptr));
-            unref(link);
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (std::string_view(method) == "Open") {
+            void* links = getChild(parameters, 0);
+            for (std::size_t index = 0, count = countChildren(links); index < count; ++index) {
+                void* link = getChild(links, index);
+                LinkRelay::receive(getString(link, nullptr));
+                unref(link);
+            }
+
+            unref(links);
         }
 
-        unref(links);
-    }
-
-    returnValue(invocation, nullptr);
+        returnValue(invocation, nullptr);
+    });
+    // clang-format on
 }
 
 } // namespace haylen::platform

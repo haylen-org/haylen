@@ -62,88 +62,112 @@ void AndroidRuntime::create(GameActivity& gameActivity) {
 }
 
 void AndroidRuntime::onResume(GameActivity* gameActivity) {
-    from(gameActivity).messages.push(AndroidMessageQueue::Signal::Resumed);
+    BoundaryGuard::run(__func__, [&] { from(gameActivity).messages.push(AndroidMessageQueue::Signal::Resumed); });
 }
 
 void AndroidRuntime::onPause(GameActivity* gameActivity) {
-    from(gameActivity).messages.push(AndroidMessageQueue::Signal::Paused);
+    BoundaryGuard::run(__func__, [&] { from(gameActivity).messages.push(AndroidMessageQueue::Signal::Paused); });
 }
 
 // GameActivity frees itself once this returns, so the frame thread ends the app and itself first.
 void AndroidRuntime::onDestroy(GameActivity* gameActivity) {
-    const std::unique_ptr<AndroidRuntime> runtime(&from(gameActivity));
-    gameActivity->instance = nullptr;
-    runtime->messages.push(AndroidMessageQueue::Signal::Destroyed);
-    runtime->thread.join();
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        const std::unique_ptr<AndroidRuntime> runtime(&from(gameActivity));
+        gameActivity->instance = nullptr;
+        runtime->messages.push(AndroidMessageQueue::Signal::Destroyed);
+        runtime->thread.join();
+    });
+    // clang-format on
 }
 
 // The focus of the window changes while a dialog or the notification shade covers the app, in order with the input, so the axes of controllers that it releases never come back from an event before it.
 void AndroidRuntime::onWindowFocusChanged(GameActivity* gameActivity, bool focused) {
-    from(gameActivity).messages.push(focused ? AndroidMessageQueue::Signal::FocusGained : AndroidMessageQueue::Signal::FocusLost);
+    BoundaryGuard::run(__func__, [&] { from(gameActivity).messages.push(focused ? AndroidMessageQueue::Signal::FocusGained : AndroidMessageQueue::Signal::FocusLost); });
 }
 
 // A new window has the size of its view until the runtime sizes its buffers.
 void AndroidRuntime::onNativeWindowCreated(GameActivity* gameActivity, ANativeWindow* nativeWindow) {
-    from(gameActivity).messages.push(AndroidMessageQueue::Window{.window = nativeWindow, .width = ANativeWindow_getWidth(nativeWindow), .height = ANativeWindow_getHeight(nativeWindow)});
+    BoundaryGuard::run(__func__, [&] { from(gameActivity).messages.push(AndroidMessageQueue::Window{.window = nativeWindow, .width = ANativeWindow_getWidth(nativeWindow), .height = ANativeWindow_getHeight(nativeWindow)}); });
 }
 
 void AndroidRuntime::onNativeWindowResized(GameActivity* gameActivity, ANativeWindow* nativeWindow, std::int32_t width, std::int32_t height) {
-    from(gameActivity).messages.push(AndroidMessageQueue::Window{.window = nativeWindow, .width = width, .height = height});
+    BoundaryGuard::run(__func__, [&] { from(gameActivity).messages.push(AndroidMessageQueue::Window{.window = nativeWindow, .width = width, .height = height}); });
 }
 
 // Android destroys the window once this returns, so the frame thread lets go of it first.
 void AndroidRuntime::onNativeWindowDestroyed(GameActivity* gameActivity, ANativeWindow*) {
-    AndroidRuntime& runtime = from(gameActivity);
-    runtime.messages.waitHandled(runtime.messages.push(AndroidMessageQueue::Signal::WindowDestroyed));
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        AndroidRuntime& runtime = from(gameActivity);
+        runtime.messages.waitHandled(runtime.messages.push(AndroidMessageQueue::Signal::WindowDestroyed));
+    });
+    // clang-format on
 }
 
 // The history of a motion event lives in buffers that GameActivity reuses for the next event, so the copy keeps only its current axes.
 bool AndroidRuntime::onTouchEvent(GameActivity* gameActivity, const GameActivityMotionEvent* event) {
-    GameActivityMotionEvent copy = *event;
-    copy.historySize = 0;
-    copy.historicalEventTimesMillis = nullptr;
-    copy.historicalEventTimesNanos = nullptr;
-    copy.historicalAxisValues = nullptr;
-    from(gameActivity).messages.push(copy);
-    return true;
+    // clang-format off
+    return BoundaryGuard::run(__func__, false, [&]() -> bool {
+        GameActivityMotionEvent copy = *event;
+        copy.historySize = 0;
+        copy.historicalEventTimesMillis = nullptr;
+        copy.historicalEventTimesNanos = nullptr;
+        copy.historicalAxisValues = nullptr;
+        from(gameActivity).messages.push(copy);
+        return true;
+    });
+    // clang-format on
 }
 
 // The UI thread answers at once whether the app takes a key, and a key that the app leaves goes on to the views and the system, such as back, which reaches the app through the back callback of the activity.
 bool AndroidRuntime::onKey(GameActivity* gameActivity, const GameActivityKeyEvent* event) {
-    AndroidKeyClaims::Action action = AndroidKeyClaims::Action::Release;
-    if (event->action == AKEY_EVENT_ACTION_DOWN) {
-        action = event->repeatCount == 0 ? AndroidKeyClaims::Action::Press : AndroidKeyClaims::Action::Repeat;
-    } else if (event->action != AKEY_EVENT_ACTION_UP) {
-        return false;
-    }
+    // clang-format off
+    return BoundaryGuard::run(__func__, false, [&]() -> bool {
+        AndroidKeyClaims::Action action = AndroidKeyClaims::Action::Release;
+        if (event->action == AKEY_EVENT_ACTION_DOWN) {
+            action = event->repeatCount == 0 ? AndroidKeyClaims::Action::Press : AndroidKeyClaims::Action::Repeat;
+        } else if (event->action != AKEY_EVENT_ACTION_UP) {
+            return false;
+        }
 
-    AndroidRuntime& runtime = from(gameActivity);
-    if (!runtime.keys.take(event->keyCode, action, AndroidInputEvents::wantsKey(*event))) {
-        return false;
-    }
+        AndroidRuntime& runtime = from(gameActivity);
+        if (!runtime.keys.take(event->keyCode, action, AndroidInputEvents::wantsKey(*event))) {
+            return false;
+        }
 
-    runtime.messages.push(*event);
-    return true;
+        runtime.messages.push(*event);
+        return true;
+    });
+    // clang-format on
 }
 
 int AndroidRuntime::onMessages(int, int, void* data) {
-    static_cast<AndroidRuntime*>(data)->handleMessages();
-    return 1;
+    // clang-format off
+    return BoundaryGuard::run(__func__, 1, [&]() -> int {
+        static_cast<AndroidRuntime*>(data)->handleMessages();
+        return 1;
+    });
+    // clang-format on
 }
 
 // The Choreographer stamps the frame with the monotonic clock, which the ticks of a paused app read too.
 void AndroidRuntime::onFrameCallback(std::int64_t frameNanoseconds, void* data) {
-    AndroidRuntime& runtime = *static_cast<AndroidRuntime*>(data);
-    runtime.frameRequested = false;
-    if (runtime.stopping || !runtime.pacer.isDrawing()) {
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        AndroidRuntime& runtime = *static_cast<AndroidRuntime*>(data);
+        runtime.frameRequested = false;
+        if (runtime.stopping || !runtime.pacer.isDrawing()) {
+            return;
+        }
 
-    runtime.requestFrame();
-    const double now = static_cast<double>(frameNanoseconds) / 1.0e9;
-    if (runtime.frameRate.takeFrame(now)) {
-        runtime.drawFrame(now);
-    }
+        runtime.requestFrame();
+        const double now = static_cast<double>(frameNanoseconds) / 1.0e9;
+        if (runtime.frameRate.takeFrame(now)) {
+            runtime.drawFrame(now);
+        }
+    });
+    // clang-format on
 }
 
 // The player reads the bundled package through the activity, so the window is installed first. Devices before Android 10 lack `AChoreographer_postFrameCallback64` and draw a frame per turn of the loop instead, which the swap of each frame paces.

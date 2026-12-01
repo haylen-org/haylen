@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "platform/BoundaryGuard.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 #include "platform/sdl/WaylandDisplays.hpp"
 
@@ -120,21 +121,29 @@ void WaylandFramePacer::skipFrame() {
 }
 
 void WaylandFramePacer::receiveCallback(void* data, wl_callback* callback, std::uint32_t) {
-    auto& pacer = *static_cast<WaylandFramePacer*>(data);
-    pacer.library.destroy(reinterpret_cast<wl_proxy*>(callback));
-    pacer.pending = nullptr;
-    pacer.gate.receiveCallback();
-    pacer.frameDue = true;
-    pacer.push(0);
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        auto& pacer = *static_cast<WaylandFramePacer*>(data);
+        pacer.library.destroy(reinterpret_cast<wl_proxy*>(callback));
+        pacer.pending = nullptr;
+        pacer.gate.receiveCallback();
+        pacer.frameDue = true;
+        pacer.push(0);
+    });
+    // clang-format on
 }
 
 std::uint64_t WaylandFramePacer::tickTimer(void* data, SDL_TimerID, std::uint64_t interval) {
-    auto& pacer = *static_cast<WaylandFramePacer*>(data);
-    if (!pacer.tickPending.exchange(true, std::memory_order_relaxed)) {
-        pacer.push(kTickCode);
-    }
+    // clang-format off
+    return BoundaryGuard::run(__func__, interval, [&]() -> std::uint64_t {
+        auto& pacer = *static_cast<WaylandFramePacer*>(data);
+        if (!pacer.tickPending.exchange(true, std::memory_order_relaxed)) {
+            pacer.push(kTickCode);
+        }
 
-    return interval;
+        return interval;
+    });
+    // clang-format on
 }
 
 // An event that SDL cannot queue leaves the wake to the next callback or tick.

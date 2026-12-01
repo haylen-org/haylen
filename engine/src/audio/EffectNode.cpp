@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "haylen/audio/Effect.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 
@@ -23,7 +24,7 @@ EffectNode::~EffectNode() {
 }
 
 void EffectNode::processFrames(ma_node* node, const float** framesIn, ma_uint32*, float** framesOut, ma_uint32* frameCountOut) {
-    static_cast<EffectNode*>(node)->effect->process(framesIn[0], framesOut[0], *frameCountOut);
+    platform::BoundaryGuard::runRealtime(__func__, [&] { static_cast<EffectNode*>(node)->effect->process(framesIn[0], framesOut[0], *frameCountOut); });
 }
 
 } // namespace haylen::audio

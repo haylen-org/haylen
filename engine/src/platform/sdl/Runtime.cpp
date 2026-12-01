@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <exception>
 #include <format>
 #include <optional>
@@ -35,8 +36,6 @@
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 
-#include <cstdlib>
-
 #include "haylen/platform/apple/HaylenMain.h"
 #include "platform/apple/AppleServices.hpp"
 #include "platform/sdl/apple/AppleApplication.hpp"
@@ -45,8 +44,6 @@
 #include <emscripten/emscripten.h>
 #elif defined(_WIN32)
 #include <windows.h>
-
-#include <cstdlib>
 
 #include "platform/windows/WindowsServices.hpp"
 #else
@@ -124,56 +121,72 @@ bool Runtime::pumpHaltedEvents() {
 }
 
 int Runtime::enter(int argc, char* argv[]) {
-    return SDL_EnterAppMainCallbacks(argc, argv, &Runtime::onInitialize, &Runtime::onIterate, &Runtime::onEvent, &Runtime::onQuit);
+    return BoundaryGuard::run(__func__, EXIT_FAILURE, [&]() -> int { return SDL_EnterAppMainCallbacks(argc, argv, &Runtime::onInitialize, &Runtime::onIterate, &Runtime::onEvent, &Runtime::onQuit); });
 }
 
 // SDL hands the state to the quit callback also when the initialization fails, so the runtime exists before it initializes.
 SDL_AppResult Runtime::onInitialize(void** state, int argc, char* argv[]) {
-    auto* runtime = new Runtime();
-    *state = runtime;
-    return runtime->initialize(argc, argv);
+    // clang-format off
+    return BoundaryGuard::run(__func__, SDL_APP_FAILURE, [&]() -> SDL_AppResult {
+        auto* runtime = new Runtime();
+        *state = runtime;
+        return runtime->initialize(argc, argv);
+    });
+    // clang-format on
 }
 
 SDL_AppResult Runtime::onIterate(void* state) {
-    if (Player::isHalted()) {
-        return SDL_APP_CONTINUE;
-    }
+    // clang-format off
+    return BoundaryGuard::run(__func__, SDL_APP_FAILURE, [&]() -> SDL_AppResult {
+        if (Player::isHalted()) {
+            return SDL_APP_CONTINUE;
+        }
 
-    return static_cast<Runtime*>(state)->iterate();
+        return static_cast<Runtime*>(state)->iterate();
+    });
+    // clang-format on
 }
 
 // The filter runs as UIKit hands over the press, so a press of the back button that the system takes goes on to UIKit, which leaves the app.
 bool Runtime::onFilter(void* state, SDL_Event* event) {
-    auto* runtime = static_cast<Runtime*>(state);
+    // clang-format off
+    return BoundaryGuard::run(__func__, true, [&]() -> bool {
+        auto* runtime = static_cast<Runtime*>(state);
 
-    if (!Events::isPlatformBack(*event)) {
-        return true;
-    }
+        if (!Events::isPlatformBack(*event)) {
+            return true;
+        }
 
-    switch (Player::routeBack(event->type == SDL_EVENT_KEY_DOWN)) {
-    case Player::Back::System:
-        return false;
-    case Player::Back::Player:
-        ++runtime->takenBacks;
-        return true;
-    default:
-        return true;
-    }
+        switch (Player::routeBack(event->type == SDL_EVENT_KEY_DOWN)) {
+        case Player::Back::System:
+            return false;
+        case Player::Back::Player:
+            ++runtime->takenBacks;
+            return true;
+        default:
+            return true;
+        }
+    });
+    // clang-format on
 }
 
 SDL_AppResult Runtime::onEvent(void* state, SDL_Event* event) {
-    return static_cast<Runtime*>(state)->handle(*event);
+    return BoundaryGuard::run(__func__, SDL_APP_FAILURE, [&]() -> SDL_AppResult { return static_cast<Runtime*>(state)->handle(*event); });
 }
 
 // The process ends right after, so an app that the debugger halts ends with it without going on.
 void Runtime::onQuit(void* state, SDL_AppResult) {
-    if (Player::isHalted()) {
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (Player::isHalted()) {
+            return;
+        }
 
-    auto* runtime = static_cast<Runtime*>(state);
-    runtime->quit();
-    delete runtime;
+        auto* runtime = static_cast<Runtime*>(state);
+        runtime->quit();
+        delete runtime;
+    });
+    // clang-format on
 }
 
 // Debug builds validate every call of the graphics API, and the app picks the GPU of a machine that has two.

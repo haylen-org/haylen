@@ -18,6 +18,7 @@
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {
 
@@ -516,19 +517,24 @@ class Fluid::Collider final {
         solids.push_back(solid);
     }
 
-    void gather(math::Vec2 extent) {
-        const b2AABB box{Box2DConverter::toMeters(origin, scale), Box2DConverter::toMeters(origin + extent, scale)};
-        std::pair<const CollisionFilter*, std::vector<b2ShapeId>> found{&fluid.options.filter, {}};
+    // Keeps a shape that the overlap query of the area finds and that the filter of the fluid collides with.
+    static bool addSolid(b2ShapeId shape, void* context) {
         // clang-format off
-        b2World_OverlapAABB(b2LoadWorldId(fluid.world.getHandle()), b2Pos_zero, box, b2DefaultQueryFilter(), [](b2ShapeId shape, void* context) {
+        return platform::BoundaryGuard::run(__func__, false, [&] {
             auto& [filter, shapes] = *static_cast<std::pair<const CollisionFilter*, std::vector<b2ShapeId>>*>(context);
             if (!b2Shape_IsSensor(shape) && Box2DConverter::collides(*filter, b2Shape_GetFilter(shape))) {
                 shapes.push_back(shape);
             }
 
             return true;
-        }, &found);
+        });
         // clang-format on
+    }
+
+    void gather(math::Vec2 extent) {
+        const b2AABB box{Box2DConverter::toMeters(origin, scale), Box2DConverter::toMeters(origin + extent, scale)};
+        std::pair<const CollisionFilter*, std::vector<b2ShapeId>> found{&fluid.options.filter, {}};
+        b2World_OverlapAABB(b2LoadWorldId(fluid.world.getHandle()), b2Pos_zero, box, b2DefaultQueryFilter(), &addSolid, &found);
         for (const b2ShapeId shape : found.second) {
             add(shape);
         }

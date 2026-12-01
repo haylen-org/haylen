@@ -12,6 +12,7 @@
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Raycast.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {
 
@@ -34,27 +35,31 @@ struct Raycaster::Gather {
     }
 
     static float report(b2ShapeId shapeId, b2Vec2 point, b2Vec2 normal, float fraction, void* context) {
-        auto& gather = *static_cast<Gather*>(context);
-        if (gather.skipOverlap && fraction == 0.0F) {
-            return -1.0F;
-        }
-
-        if (gather.filter.group != 0) {
-            const b2Filter shape = b2Shape_GetFilter(shapeId);
-            const bool seen = shape.groupIndex == gather.filter.group ? gather.filter.group > 0 : (shape.categoryBits & gather.filter.mask) != 0 && (shape.maskBits & gather.filter.category) != 0;
-            if (!seen) {
+        // clang-format off
+        return platform::BoundaryGuard::run(__func__, 0.0F, [&]() -> float {
+            auto& gather = *static_cast<Gather*>(context);
+            if (gather.skipOverlap && fraction == 0.0F) {
                 return -1.0F;
             }
-        }
 
-        const RaycastHit hit{.shape = {gather.world, b2StoreShapeId(shapeId)}, .point = Box2DConverter::toPixels(point, gather.scale), .normal = {normal.x, normal.y}, .fraction = fraction, .distance = fraction * gather.length};
-        if (gather.closest) {
-            gather.best = hit;
-            return fraction;
-        }
+            if (gather.filter.group != 0) {
+                const b2Filter shape = b2Shape_GetFilter(shapeId);
+                const bool seen = shape.groupIndex == gather.filter.group ? gather.filter.group > 0 : (shape.categoryBits & gather.filter.mask) != 0 && (shape.maskBits & gather.filter.category) != 0;
+                if (!seen) {
+                    return -1.0F;
+                }
+            }
 
-        gather.hits.push_back(hit);
-        return 1.0F;
+            const RaycastHit hit{.shape = {gather.world, b2StoreShapeId(shapeId)}, .point = Box2DConverter::toPixels(point, gather.scale), .normal = {normal.x, normal.y}, .fraction = fraction, .distance = fraction * gather.length};
+            if (gather.closest) {
+                gather.best = hit;
+                return fraction;
+            }
+
+            gather.hits.push_back(hit);
+            return 1.0F;
+        });
+        // clang-format on
     }
 };
 

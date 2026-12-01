@@ -24,6 +24,7 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "plugins/BuiltInPlugins.hpp"
@@ -336,6 +337,9 @@ void Engine::frame(double frameSeconds) {
     if (!current.running) {
         return;
     }
+
+    // The failures of realtime entries, such as the callbacks of the audio device, reach the log from the frame, since their threads cannot allocate.
+    platform::BoundaryGuard::reportRealtime();
 
     // Native UI that covered or uncovered the app since the last frame changes its state before the frame decides whether it is halted, and the screen that the app asked for reaches the platform once the cover holds.
     try {

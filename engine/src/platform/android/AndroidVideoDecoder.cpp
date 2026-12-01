@@ -12,6 +12,8 @@
 #include <thread>
 #include <utility>
 
+#include "platform/BoundaryGuard.hpp"
+
 namespace haylen::platform {
 
 // The media data source and the extractor that reads from it came with Android 9, after the oldest version the engine runs on, so the engine links them weakly and opens videos only where the system has them.
@@ -84,17 +86,17 @@ AndroidVideoDecoder::~AndroidVideoDecoder() {
 }
 
 ssize_t AndroidVideoDecoder::readAt(void* data, off64_t offset, void* buffer, size_t size) {
-    auto* decoder = static_cast<AndroidVideoDecoder*>(data);
-    try {
+    // clang-format off
+    return BoundaryGuard::run(__func__, -1, [&]() -> ssize_t {
+        auto* decoder = static_cast<AndroidVideoDecoder*>(data);
         const std::size_t read = decoder->file->read(static_cast<std::uint64_t>(offset), std::span<std::uint8_t>(static_cast<std::uint8_t*>(buffer), size));
         return read == 0 ? -1 : static_cast<ssize_t>(read);
-    } catch (const std::exception&) {
-        return -1;
-    }
+    });
+    // clang-format on
 }
 
 ssize_t AndroidVideoDecoder::getSize(void* data) {
-    return static_cast<ssize_t>(static_cast<AndroidVideoDecoder*>(data)->file->getSize());
+    return BoundaryGuard::run(__func__, -1, [&]() -> ssize_t { return static_cast<ssize_t>(static_cast<AndroidVideoDecoder*>(data)->file->getSize()); });
 }
 
 void AndroidVideoDecoder::close(void*) {}

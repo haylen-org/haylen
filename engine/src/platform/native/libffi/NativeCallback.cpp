@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "platform/BoundaryGuard.hpp"
+
 namespace haylen::platform {
 
 // The libffi closure behind the function pointer, whose entry point forwards every call to its callback.
@@ -15,7 +17,7 @@ struct NativeCallback::Closure {
     ffi_closure* closure = nullptr;
 
     static void run(ffi_cif*, void*, void** arguments, void* data) {
-        invoke(data, arguments);
+        BoundaryGuard::run(__func__, [&] { invoke(data, arguments); });
     }
 
     [[nodiscard]] static ffi_type* getType(const NativeSignature::Parameter& parameter) {

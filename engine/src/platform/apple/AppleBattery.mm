@@ -30,7 +30,7 @@ void AppleBattery::observe() {
 }
 
 void AppleBattery::powerSourcesChanged(void*) {
-    NativeHost::getSystemState().setBattery(readPowerSources());
+    BoundaryGuard::run(__func__, [&] { NativeHost::getSystemState().setBattery(readPowerSources()); });
 }
 
 // A Mac on mains power that holds its battery below full, as optimized charging does, neither charges nor discharges, which counts as full. IOKit gives no information on a Mac whose power sources it cannot read, which counts as no battery.

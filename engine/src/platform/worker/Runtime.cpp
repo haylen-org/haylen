@@ -161,14 +161,18 @@ void Runtime::setPageVisible(bool visible) {
 }
 
 void Runtime::onFrame(void* state) {
-    auto* runtime = static_cast<Runtime*>(state);
-    if (!runtime->closing) {
-        runtime->frame();
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        auto* runtime = static_cast<Runtime*>(state);
+        if (!runtime->closing) {
+            runtime->frame();
+            return;
+        }
 
-    runtime->quit();
-    delete runtime;
+        runtime->quit();
+        delete runtime;
+    });
+    // clang-format on
 }
 
 bool Runtime::hasAnimationFrames() noexcept {

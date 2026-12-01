@@ -12,6 +12,7 @@
 #include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {
 
@@ -47,13 +48,17 @@ class Mover::Query final {
     }
 
     static bool addPlane(b2ShapeId shape, const b2PlaneResult* result, void* context) {
-        auto& mover = *static_cast<Mover*>(context);
-        const math::Vec2 normal{result->plane.normal.x, result->plane.normal.y};
-        if (mover.planeCount < kPlaneCapacity && !ignores(mover, shape) && !passesOneWay(mover, shape, normal, result->plane.offset <= World::kOneWayDepth)) {
-            mover.planes[mover.planeCount++] = {.normal = normal, .offset = result->plane.offset, .shape = b2StoreShapeId(shape)};
-        }
+        // clang-format off
+        return platform::BoundaryGuard::run(__func__, false, [&]() -> bool {
+            auto& mover = *static_cast<Mover*>(context);
+            const math::Vec2 normal{result->plane.normal.x, result->plane.normal.y};
+            if (mover.planeCount < kPlaneCapacity && !ignores(mover, shape) && !passesOneWay(mover, shape, normal, result->plane.offset <= World::kOneWayDepth)) {
+                mover.planes[mover.planeCount++] = {.normal = normal, .offset = result->plane.offset, .shape = b2StoreShapeId(shape)};
+            }
 
-        return true;
+            return true;
+        });
+        // clang-format on
     }
 
     struct Search {
@@ -64,13 +69,17 @@ class Mover::Query final {
 
     // Shapes the capsule already touches are what the planes handle, so the sweep looks past them.
     static float addHit(b2ShapeId shape, b2Vec2 point, b2Vec2 normal, float fraction, void* context) {
-        auto& search = *static_cast<Search*>(context);
-        if (fraction <= 0.0F || ignores(*search.mover, shape) || passesOneWay(*search.mover, shape, {normal.x, normal.y}, movesInto(search.motion, {normal.x, normal.y}))) {
-            return -1.0F;
-        }
+        // clang-format off
+        return platform::BoundaryGuard::run(__func__, 0.0F, [&]() -> float {
+            auto& search = *static_cast<Search*>(context);
+            if (fraction <= 0.0F || ignores(*search.mover, shape) || passesOneWay(*search.mover, shape, {normal.x, normal.y}, movesInto(search.motion, {normal.x, normal.y}))) {
+                return -1.0F;
+            }
 
-        search.probe = {.hit = true, .fraction = fraction, .normal = {normal.x, normal.y}, .point = {point.x, point.y}, .shape = b2StoreShapeId(shape)};
-        return fraction;
+            search.probe = {.hit = true, .fraction = fraction, .normal = {normal.x, normal.y}, .point = {point.x, point.y}, .shape = b2StoreShapeId(shape)};
+            return fraction;
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static b2Vec2 meters(math::Vec2 value) noexcept {

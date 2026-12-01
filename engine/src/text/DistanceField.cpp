@@ -11,6 +11,7 @@
 #include <msdfgen.h>
 
 #include "math/HalfFloat.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "text/FontFile.hpp"
 
 namespace haylen::text {
@@ -33,44 +34,60 @@ hb_draw_funcs_t* DistanceField::makeOutlineFuncs() {
 
 // A move starts a contour, unless the contour before it has no edge yet, and HarfBuzz closes every contour with a line back to its start.
 void DistanceField::moveTo(hb_draw_funcs_t*, void* outline, hb_draw_state_t*, float toX, float toY, void*) {
-    auto& reading = *static_cast<Outline*>(outline);
-    if (reading.contour == nullptr || !reading.contour->edges.empty()) {
-        reading.contour = &reading.shape.addContour();
-    }
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        auto& reading = *static_cast<Outline*>(outline);
+        if (reading.contour == nullptr || !reading.contour->edges.empty()) {
+            reading.contour = &reading.shape.addContour();
+        }
 
-    reading.penX = toX * reading.scale;
-    reading.penY = -toY * reading.scale;
+        reading.penX = toX * reading.scale;
+        reading.penY = -toY * reading.scale;
+    });
+    // clang-format on
 }
 
 void DistanceField::lineTo(hb_draw_funcs_t*, void* outline, hb_draw_state_t*, float toX, float toY, void*) {
-    auto& reading = *static_cast<Outline*>(outline);
-    const msdfgen::Point2 pen(reading.penX, reading.penY);
-    const msdfgen::Point2 end(toX * reading.scale, -toY * reading.scale);
-    if (end != pen) {
-        reading.contour->addEdge(msdfgen::EdgeHolder(pen, end));
-    }
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        auto& reading = *static_cast<Outline*>(outline);
+        const msdfgen::Point2 pen(reading.penX, reading.penY);
+        const msdfgen::Point2 end(toX * reading.scale, -toY * reading.scale);
+        if (end != pen) {
+            reading.contour->addEdge(msdfgen::EdgeHolder(pen, end));
+        }
 
-    reading.penX = end.x;
-    reading.penY = end.y;
+        reading.penX = end.x;
+        reading.penY = end.y;
+    });
+    // clang-format on
 }
 
 void DistanceField::quadraticTo(hb_draw_funcs_t*, void* outline, hb_draw_state_t*, float controlX, float controlY, float toX, float toY, void*) {
-    auto& reading = *static_cast<Outline*>(outline);
-    const msdfgen::Point2 control(controlX * reading.scale, -controlY * reading.scale);
-    const msdfgen::Point2 end(toX * reading.scale, -toY * reading.scale);
-    reading.contour->addEdge(msdfgen::EdgeHolder(msdfgen::Point2(reading.penX, reading.penY), control, end));
-    reading.penX = end.x;
-    reading.penY = end.y;
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        auto& reading = *static_cast<Outline*>(outline);
+        const msdfgen::Point2 control(controlX * reading.scale, -controlY * reading.scale);
+        const msdfgen::Point2 end(toX * reading.scale, -toY * reading.scale);
+        reading.contour->addEdge(msdfgen::EdgeHolder(msdfgen::Point2(reading.penX, reading.penY), control, end));
+        reading.penX = end.x;
+        reading.penY = end.y;
+    });
+    // clang-format on
 }
 
 void DistanceField::cubicTo(hb_draw_funcs_t*, void* outline, hb_draw_state_t*, float firstX, float firstY, float secondX, float secondY, float toX, float toY, void*) {
-    auto& reading = *static_cast<Outline*>(outline);
-    const msdfgen::Point2 first(firstX * reading.scale, -firstY * reading.scale);
-    const msdfgen::Point2 second(secondX * reading.scale, -secondY * reading.scale);
-    const msdfgen::Point2 end(toX * reading.scale, -toY * reading.scale);
-    reading.contour->addEdge(msdfgen::EdgeHolder(msdfgen::Point2(reading.penX, reading.penY), first, second, end));
-    reading.penX = end.x;
-    reading.penY = end.y;
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        auto& reading = *static_cast<Outline*>(outline);
+        const msdfgen::Point2 first(firstX * reading.scale, -firstY * reading.scale);
+        const msdfgen::Point2 second(secondX * reading.scale, -secondY * reading.scale);
+        const msdfgen::Point2 end(toX * reading.scale, -toY * reading.scale);
+        reading.contour->addEdge(msdfgen::EdgeHolder(msdfgen::Point2(reading.penX, reading.penY), first, second, end));
+        reading.penX = end.x;
+        reading.penY = end.y;
+    });
+    // clang-format on
 }
 
 // The outline in pixels, with y pointing down like the rows of the field. Lines, quadratic curves and cubic curves keep their exact shape.

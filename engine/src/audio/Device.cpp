@@ -5,6 +5,7 @@
 
 #include "haylen/core/Log.hpp"
 #include "haylen/port/Contract.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 
@@ -131,32 +132,40 @@ std::vector<Mixer::DeviceEvent> Device::takeEvents() {
 }
 
 void Device::onData(ma_device* playback, void* output, const void*, ma_uint32 frames) {
-    const Shared& target = *static_cast<Connection*>(playback->pUserData)->shared;
-    ma_engine* source = target.engine.load(std::memory_order_acquire);
-    if (source != nullptr) {
-        ma_engine_read_pcm_frames(source, output, frames, nullptr);
-        target.taps->deliver(static_cast<const float*>(output), frames);
-    }
+    // clang-format off
+    platform::BoundaryGuard::runRealtime(__func__, [&] {
+        const Shared& target = *static_cast<Connection*>(playback->pUserData)->shared;
+        ma_engine* source = target.engine.load(std::memory_order_acquire);
+        if (source != nullptr) {
+            ma_engine_read_pcm_frames(source, output, frames, nullptr);
+            target.taps->deliver(static_cast<const float*>(output), frames);
+        }
+    });
+    // clang-format on
 }
 
 void Device::onNotification(const ma_device_notification* notification) noexcept {
-    Shared& target = *static_cast<Connection*>(notification->pDevice->pUserData)->shared;
-    std::optional<Mixer::DeviceEvent> event;
-    switch (notification->type) {
-    case ma_device_notification_type_interruption_began:
-        event = Mixer::DeviceEvent::InterruptionBegan;
-        break;
-    case ma_device_notification_type_interruption_ended:
-        event = Mixer::DeviceEvent::InterruptionEnded;
-        break;
-    case ma_device_notification_type_rerouted:
-        event = Mixer::DeviceEvent::RouteChanged;
-        break;
-    default:
-        return;
-    }
-    const std::scoped_lock lock(target.mutex);
-    target.events.push_back(*event);
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        Shared& target = *static_cast<Connection*>(notification->pDevice->pUserData)->shared;
+        std::optional<Mixer::DeviceEvent> event;
+        switch (notification->type) {
+        case ma_device_notification_type_interruption_began:
+            event = Mixer::DeviceEvent::InterruptionBegan;
+            break;
+        case ma_device_notification_type_interruption_ended:
+            event = Mixer::DeviceEvent::InterruptionEnded;
+            break;
+        case ma_device_notification_type_rerouted:
+            event = Mixer::DeviceEvent::RouteChanged;
+            break;
+        default:
+            return;
+        }
+        const std::scoped_lock lock(target.mutex);
+        target.events.push_back(*event);
+    });
+    // clang-format on
 }
 
 ma_ios_session_category Device::toSessionCategory(Session::Category category) noexcept {
