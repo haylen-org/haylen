@@ -9,6 +9,7 @@
 #include "3d/physics/VehicleHelper3D.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
 
@@ -46,8 +47,8 @@ void WheeledVehicle3D::destroy() noexcept {
 void WheeledVehicle3D::check(const Options& value) const {
     for (const Wheel& wheel : value.wheels) {
         const std::array<float, 3> limits{wheel.maxSteerAngle, wheel.maxBrakeTorque, wheel.maxHandBrakeTorque};
-        if (!VehicleHelper3D::isNonNegative(limits)) {
-            throw std::invalid_argument("The \"maxSteerAngle\", \"maxBrakeTorque\" and \"maxHandBrakeTorque\" of the wheels of a 3D vehicle must be finite numbers of zero or more.");
+        if (!VehicleHelper3D::isNonNegative(limits) || wheel.maxSteerAngle > 0.5F * math::Math::kPi) {
+            throw std::invalid_argument("The \"maxBrakeTorque\" and \"maxHandBrakeTorque\" of the wheels of a 3D vehicle must be finite numbers of zero or more, and their \"maxSteerAngle\" an angle from 0 to a quarter turn, in radians.");
         }
 
         if (!wheel.steeringAxis.isFinite() || wheel.steeringAxis.isZero()) {
@@ -63,9 +64,36 @@ void WheeledVehicle3D::check(const Options& value) const {
         throw std::invalid_argument("The differentials and anti-roll bars of a 3D vehicle name two different wheels, or a differential one wheel, by their places in the list of wheels.");
     }
 
+    checkDifferentials(value);
+    if (!std::ranges::all_of(value.antiRollBars, [](const AntiRollBar& each) { return std::isfinite(each.stiffness) && each.stiffness >= 0.0F; })) {
+        throw std::invalid_argument("The anti-roll bars of a 3D vehicle need a \"stiffness\" of zero or more.");
+    }
+
     VehicleHelper3D::checkDrive(value.engine, value.gearbox);
     if (value.lean && value.wheels.size() != 2) {
         throw std::invalid_argument("A 3D motorcycle needs two wheels, the front wheel first.");
+    }
+}
+
+// The differentials share the whole torque of the engine, so a vehicle drives at least one, and their shares add up to the engine.
+void WheeledVehicle3D::checkDifferentials(const Options& value) {
+    bool shaped = true;
+    float shares = 0.0F;
+    for (const Differential& each : value.differentials) {
+        const bool ratio = std::isfinite(each.ratio) && each.ratio > 0.0F;
+        const bool split = each.leftRightSplit >= 0.0F && each.leftRightSplit <= 1.0F;
+        const bool slip = each.limitedSlipRatio > 1.0F;
+        const bool share = std::isfinite(each.engineTorqueRatio) && each.engineTorqueRatio >= 0.0F;
+        shaped = shaped && ratio && split && slip && share;
+        shares += each.engineTorqueRatio;
+    }
+
+    if (value.differentials.empty() || !shaped || std::abs(shares - 1.0F) > kShareTolerance) {
+        throw std::invalid_argument("A 3D vehicle needs at least one differential, each with a \"ratio\" above zero, a \"leftRightSplit\" from 0 to 1, a \"limitedSlipRatio\" above 1 and an \"engineTorqueRatio\" of zero or more, and the \"engineTorqueRatio\" values of its differentials, their shares of the engine, must add up to 1.");
+    }
+
+    if (!(value.differentialLimitedSlipRatio > 1.0F)) {
+        throw std::invalid_argument("The \"differentialLimitedSlipRatio\" of a 3D vehicle must be a number above 1.");
     }
 }
 

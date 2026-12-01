@@ -39,6 +39,7 @@ TEST(PhysicsVehicle3DLuaTest, DrivesACarAndReportsItsWheels) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() car.brake = 2 end) return message:match('The \"forward\".*')"), "The \"forward\" and \"right\" inputs of a 3D vehicle go from -1 to 1, and its \"brake\" and \"handBrake\" from 0 to 1.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{spokes = 3}}}) return message:match('Unknown.*')"), "Unknown option \"spokes\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1})}) return message:match('A 3D vehicle.*')"), "A 3D vehicle needs the option \"wheels\", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{}, {position = {1, 0, 0}}}}) return message:match('A 3D vehicle.*')"), "A 3D vehicle needs at least one differential, each with a \"ratio\" above zero, a \"leftRightSplit\" from 0 to 1, a \"limitedSlipRatio\" above 1 and an \"engineTorqueRatio\" of zero or more, and the \"engineTorqueRatio\" values of its differentials, their shares of the engine, must add up to 1.");
     EXPECT_EQ(fixture.lua("car:destroy() return tostring(car.valid)"), "false");
 }
 

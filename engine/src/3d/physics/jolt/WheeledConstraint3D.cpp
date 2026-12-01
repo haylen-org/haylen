@@ -40,6 +40,13 @@ WheeledConstraint3D::WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body&
 
     VehicleConstraintBuilder3D::setEngine(controller->mEngine, options.engine);
     VehicleConstraintBuilder3D::setGearbox(controller->mTransmission, options.gearbox);
+
+    // The shares of the engine add up to 1 within a rounding, which Jolt needs to the last bit, so each share takes its part of their sum.
+    float shares = 0.0F;
+    for (const WheeledVehicle3D::Differential& differential : options.differentials) {
+        shares += differential.engineTorqueRatio;
+    }
+
     for (const WheeledVehicle3D::Differential& differential : options.differentials) {
         JPH::VehicleDifferentialSettings joltDifferential;
         joltDifferential.mLeftWheel = differential.leftWheel ? static_cast<int>(*differential.leftWheel) : -1;
@@ -47,7 +54,7 @@ WheeledConstraint3D::WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body&
         joltDifferential.mDifferentialRatio = differential.ratio;
         joltDifferential.mLeftRightSplit = differential.leftRightSplit;
         joltDifferential.mLimitedSlipRatio = differential.limitedSlipRatio;
-        joltDifferential.mEngineTorqueRatio = differential.engineTorqueRatio;
+        joltDifferential.mEngineTorqueRatio = differential.engineTorqueRatio / shares;
         controller->mDifferentials.push_back(joltDifferential);
     }
 

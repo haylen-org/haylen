@@ -22,8 +22,8 @@ class VehicleConstraintBuilder3D final {
     // Returns the settings of the constraint of the options of a vehicle, without its wheels and its controller.
     template <typename Options> [[nodiscard]] static JPH::VehicleConstraintSettings describe(const Options& options) {
         JPH::VehicleConstraintSettings settings;
-        settings.mUp = Converter::toJolt(options.up);
-        settings.mForward = Converter::toJolt(options.forward);
+        settings.mUp = Converter::toJolt(options.up).Normalized();
+        settings.mForward = Converter::toJolt(options.forward).Normalized();
         settings.mMaxPitchRollAngle = options.maxPitchRollAngle;
         return settings;
     }

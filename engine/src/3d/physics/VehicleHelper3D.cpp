@@ -22,9 +22,10 @@ void VehicleHelper3D::checkWheel(std::span<const math::Vec3, 4> directions, std:
     const bool directed = std::ranges::all_of(directions.subspan<1>(), [](math::Vec3 each) { return each.isFinite() && !each.isZero(); });
     const float suspensionMinLength = sizes[0];
     const float suspensionMaxLength = sizes[1];
+    const float suspensionFrequency = sizes[2];
     const float radius = sizes[4];
-    if (!position.isFinite() || !directed || !isNonNegative(sizes) || radius <= 0.0F || suspensionMaxLength < suspensionMinLength) {
-        throw std::invalid_argument("The wheels of a 3D vehicle need finite positions, directions that are not zero, a radius above zero, a \"suspensionMaxLength\" of at least the \"suspensionMinLength\" and sizes and springs of zero or more.");
+    if (!position.isFinite() || !directed || !isNonNegative(sizes) || radius <= 0.0F || suspensionFrequency <= 0.0F || suspensionMaxLength < suspensionMinLength) {
+        throw std::invalid_argument("The wheels of a 3D vehicle need finite positions, directions that are not zero, a radius and a \"suspensionFrequency\" above zero, a \"suspensionMaxLength\" of at least the \"suspensionMinLength\" and sizes and a \"suspensionDamping\" of zero or more.");
     }
 }
 
@@ -44,8 +45,8 @@ void VehicleHelper3D::checkDrive(const VehicleEngine3D& engine, const VehicleGea
     const std::array<float, 4> times{gearbox.switchTime, gearbox.clutchReleaseTime, gearbox.switchLatency, gearbox.clutchStrength};
     const bool automatic = gearbox.mode == VehicleGearbox3D::Mode::Automatic;
     const bool shifts = gearbox.shiftDownRPM > 0.0F && gearbox.shiftDownRPM < gearbox.shiftUpRPM && std::isfinite(gearbox.shiftUpRPM) && (!automatic || gearbox.shiftUpRPM < engine.maxRPM);
-    if (!isNonNegative(times) || !shifts) {
-        throw std::invalid_argument("The gearbox of a 3D vehicle needs times and a \"clutchStrength\" of zero or more and a \"shiftDownRPM\" above zero and below its \"shiftUpRPM\", which an automatic gearbox keeps below the \"maxRPM\" of the engine.");
+    if (!isNonNegative(times) || gearbox.clutchStrength <= 0.0F || !shifts) {
+        throw std::invalid_argument("The gearbox of a 3D vehicle needs times of zero or more, a \"clutchStrength\" above zero and a \"shiftDownRPM\" above zero and below its \"shiftUpRPM\", which an automatic gearbox keeps below the \"maxRPM\" of the engine.");
     }
 }
 

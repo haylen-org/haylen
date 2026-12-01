@@ -860,7 +860,7 @@ A `WheeledVehicle3D`, named `haylen.WheeledVehicle3D` in messages, is a car or a
 
 ### world:addWheeledVehicle(options)
 
-Makes a vehicle of the world with its chassis. The table `options` needs `shape` and `wheels`, and an unknown key in it or in its tables raises `Unknown option "<key>".`. Directions and positions are in the space of the chassis, which faces negative `z` and has `y` up unless `forward` and `up` say otherwise.
+Makes a vehicle of the world with its chassis. The table `options` needs `shape`, `wheels` and `differentials`, and an unknown key in it or in its tables raises `Unknown option "<key>".`. Directions and positions are in the space of the chassis, which faces negative `z` and has `y` up unless `forward` and `up` say otherwise.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -874,9 +874,9 @@ Makes a vehicle of the world with its chassis. The table `options` needs `shape`
 | `wheels` | list | required | The wheels, as the next table lists. |
 | `engine` | table | | `maxTorque` in newton meters, `500`, `minRPM` and `maxRPM`, `1000` and `6000`, `inertia`, `0.5`, and `angularDamping`, `0.2`. |
 | `gearbox` | table | | `mode`, `'automatic'` or `'manual'`, `gearRatios`, `{2.66, 1.78, 1.3, 1, 0.74}`, `reverseGearRatios`, `{-2.9}`, `switchTime`, `0.5`, `clutchReleaseTime`, `0.3`, `switchLatency`, `0.5`, `shiftUpRPM` and `shiftDownRPM`, `4000` and `2000`, and `clutchStrength`, `10`. |
-| `differentials` | list | none | Tables of `leftWheel` and `rightWheel`, the places of two wheels in `wheels`, or `false` on one side for a differential of one wheel, which takes all the torque, `ratio`, `3.42`, `leftRightSplit`, the share of torque that goes left, `0.5`, `limitedSlipRatio`, `1.4`, and `engineTorqueRatio`, the share of the engine it takes, `1`. |
-| `differentialLimitedSlipRatio` | number | `1.4` | How much faster one differential may spin than the others before they lock. |
-| `antiRollBars` | list | none | Tables of `leftWheel`, `rightWheel` and `stiffness` in newtons per meter, `1000`. |
+| `differentials` | list | required | At least one table of `leftWheel` and `rightWheel`, the places of two wheels in `wheels`, or `false` on one side for a differential of one wheel, which takes all the torque, `ratio`, above zero, `3.42`, `leftRightSplit`, the share of torque that goes left, from 0 to 1, `0.5`, `limitedSlipRatio`, above 1, `1.4`, and `engineTorqueRatio`, the share of the engine it takes, `1`. The shares of all the differentials add up to 1, such as `0.5` on each axle of a car that drives all four wheels. |
+| `differentialLimitedSlipRatio` | number | `1.4` | How much faster one differential may spin than the others before they lock, above 1. |
+| `antiRollBars` | list | none | Tables of `leftWheel`, `rightWheel` and `stiffness` in newtons per meter, of zero or more, `1000`. |
 | `lean` | table | none | Makes a motorcycle of two wheels, the front wheel first, with `maxAngle`, 45 degrees in radians, `springConstant`, `5000`, and `springDamping`, `1000`. |
 
 Each wheel takes these keys:
@@ -886,15 +886,17 @@ Each wheel takes these keys:
 | `position` | Vec3 | the origin | Where its suspension starts on the chassis. |
 | `suspensionDirection`, `steeringAxis`, `up`, `forward` | Vec3 | `{0, -1, 0}`, `{0, 1, 0}`, `{0, 1, 0}`, `{0, 0, -1}` | How the suspension travels, the axis it steers around, and its up and forward. |
 | `suspensionMinLength`, `suspensionMaxLength` | number | `0.3`, `0.5` | How far the suspension travels, in meters. |
-| `suspensionFrequency`, `suspensionDamping` | number | `1.5`, `0.5` | The spring of the suspension in hertz and its damping ratio. |
+| `suspensionFrequency`, `suspensionDamping` | number | `1.5`, `0.5` | The spring of the suspension in hertz, above zero, and its damping ratio. |
 | `radius`, `width` | number | `0.3`, `0.1` | The size of the wheel in meters. |
-| `maxSteerAngle` | number | 70 degrees in radians | How far the wheel steers, 0 for a wheel that does not steer. |
+| `maxSteerAngle` | number | 70 degrees in radians | How far the wheel steers, from 0 for a wheel that does not steer to a quarter turn. |
 | `maxBrakeTorque`, `maxHandBrakeTorque` | number | `1500`, `4000` | The most the brake and the hand brake hold the wheel, in newton meters. |
 
 - No wheels raise `A 3D vehicle needs at least one wheel.`, and a missing list raises `A 3D vehicle needs the option "wheels", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.`.
-- A wheel whose position is not finite, whose directions are zero, whose radius is not above zero, whose `suspensionMaxLength` is below its `suspensionMinLength` or whose sizes or springs are negative raises `The wheels of a 3D vehicle need finite positions, directions that are not zero, a radius above zero, a "suspensionMaxLength" of at least the "suspensionMinLength" and sizes and springs of zero or more.`, and negative steering or brakes raise `The "maxSteerAngle", "maxBrakeTorque" and "maxHandBrakeTorque" of the wheels of a 3D vehicle must be finite numbers of zero or more.`.
-- An engine or a gearbox out of range raises `The engine of a 3D vehicle needs a "maxTorque", an "inertia" and an "angularDamping" of zero or more and a "minRPM" above zero and below its "maxRPM".`, `The gearbox of a 3D vehicle needs at least one gear with a ratio above zero, and reverse gears with ratios below zero.` or `The gearbox of a 3D vehicle needs times and a "clutchStrength" of zero or more and a "shiftDownRPM" above zero and below its "shiftUpRPM", which an automatic gearbox keeps below the "maxRPM" of the engine.`.
+- A wheel whose position is not finite, whose directions are zero, whose radius or `suspensionFrequency` is not above zero, whose `suspensionMaxLength` is below its `suspensionMinLength` or whose sizes or `suspensionDamping` are negative raises `The wheels of a 3D vehicle need finite positions, directions that are not zero, a radius and a "suspensionFrequency" above zero, a "suspensionMaxLength" of at least the "suspensionMinLength" and sizes and a "suspensionDamping" of zero or more.`, and negative brakes or a steering past a quarter turn raise `The "maxBrakeTorque" and "maxHandBrakeTorque" of the wheels of a 3D vehicle must be finite numbers of zero or more, and their "maxSteerAngle" an angle from 0 to a quarter turn, in radians.`.
+- An engine or a gearbox out of range raises `The engine of a 3D vehicle needs a "maxTorque", an "inertia" and an "angularDamping" of zero or more and a "minRPM" above zero and below its "maxRPM".`, `The gearbox of a 3D vehicle needs at least one gear with a ratio above zero, and reverse gears with ratios below zero.` or `The gearbox of a 3D vehicle needs times of zero or more, a "clutchStrength" above zero and a "shiftDownRPM" above zero and below its "shiftUpRPM", which an automatic gearbox keeps below the "maxRPM" of the engine.`.
 - A differential or an anti-roll bar of a wheel that is not in the list, or of the same wheel twice, raises `The differentials and anti-roll bars of a 3D vehicle name two different wheels, or a differential one wheel, by their places in the list of wheels.`.
+- No differential, a differential out of range or shares of the engine that do not add up to 1 raise `A 3D vehicle needs at least one differential, each with a "ratio" above zero, a "leftRightSplit" from 0 to 1, a "limitedSlipRatio" above 1 and an "engineTorqueRatio" of zero or more, and the "engineTorqueRatio" values of its differentials, their shares of the engine, must add up to 1.`, and a `differentialLimitedSlipRatio` of 1 or less raises `The "differentialLimitedSlipRatio" of a 3D vehicle must be a number above 1.`.
+- An anti-roll bar with a negative stiffness raises `The anti-roll bars of a 3D vehicle need a "stiffness" of zero or more.`.
 - A motorcycle of another number of wheels raises `A 3D motorcycle needs two wheels, the front wheel first.`.
 - A world that holds `maxBodies` bodies already raises `The 3D physics world holds "maxBodies" bodies already.` with what to do.
 
@@ -966,7 +968,7 @@ Each wheel takes these keys:
 | `position` | Vec3 | the origin | Where its suspension starts on the chassis. |
 | `suspensionDirection`, `up`, `forward` | Vec3 | `{0, -1, 0}`, `{0, 1, 0}`, `{0, 0, -1}` | How the suspension travels, and the up and forward of the wheel. |
 | `suspensionMinLength`, `suspensionMaxLength` | number | `0.3`, `0.5` | How far the suspension travels, in meters. |
-| `suspensionFrequency`, `suspensionDamping` | number | `1`, `0.5` | The spring of the suspension in hertz and its damping ratio. |
+| `suspensionFrequency`, `suspensionDamping` | number | `1`, `0.5` | The spring of the suspension in hertz, above zero, and its damping ratio. |
 | `radius`, `width` | number | `0.3`, `0.1` | The size of the wheel in meters. |
 | `longitudinalFriction`, `lateralFriction` | number | `4`, `2` | How well the track grips the ground under the wheel along and across the direction of the vehicle. |
 

@@ -41,7 +41,7 @@ class WheeledVehicle3D final {
         float maxHandBrakeTorque = 4000.0F;
     };
 
-    // A differential between two wheels, by their indexes in the list of wheels, or of one wheel, which takes all its torque, as the rear wheel of a motorcycle does: its ratio, the share of the torque that goes to the left wheel, how much faster one wheel may spin than the other before the differential locks, and the share of the torque of the engine that it takes.
+    // A differential between two wheels, by their indexes in the list of wheels, or of one wheel, which takes all its torque, as the rear wheel of a motorcycle does: its ratio, the share of the torque that goes to the left wheel, how much faster one wheel may spin than the other before the differential locks, and the share of the torque of the engine that it takes. A vehicle has at least one differential, and the shares of the engine of its differentials add up to 1.
     struct Differential {
         std::optional<std::size_t> leftWheel = 0;
         std::optional<std::size_t> rightWheel = 1;
@@ -130,7 +130,11 @@ class WheeledVehicle3D final {
     }
 
   private:
+    // How far the shares of the engine of the differentials may add up from 1, which leaves room for the rounding of shares such as thirds.
+    static constexpr float kShareTolerance = 1.0e-4F;
+
     void check(const Options& value) const;
+    static void checkDifferentials(const Options& value);
     void requireLive() const;
 
     World& world;

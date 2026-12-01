@@ -183,6 +183,20 @@ TEST_F(PhysicsVehicle3DTest, RidesAMotorcycleUprightAndLeansIntoItsTurns) {
     EXPECT_GT(uprightness(bike), 0.7F);
 }
 
+// Two differentials whose shares of the engine add up to 1 only within a rounding drive all four wheels.
+TEST_F(PhysicsVehicle3DTest, DrivesAllFourWheelsThroughDifferentialsThatShareTheEngine) {
+    World world({}, backend);
+    addFloor(world);
+    WheeledVehicle3D::Options options = car();
+    options.differentials = {{.leftWheel = 0, .rightWheel = 1, .engineTorqueRatio = 1.0F / 3.0F}, {.leftWheel = 2, .rightWheel = 3, .engineTorqueRatio = 2.0F / 3.0F}};
+    WheeledVehicle3D vehicle(world, options);
+    drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+    drive(world, vehicle, WheeledVehicle3D::Input{.forward = 1.0F}, 120);
+
+    EXPECT_GT(-vehicle.getBody().getLinearVelocity().z, 3.0F);
+    EXPECT_GT(std::abs(vehicle.getWheel(2).angularVelocity), 1.0F);
+}
+
 TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsChassis) {
     World world({}, backend);
     WheeledVehicle3D::Options bare = car();
@@ -191,6 +205,29 @@ TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsCh
     WheeledVehicle3D::Options stray = car();
     stray.differentials.push_back({.leftWheel = 4, .rightWheel = 5});
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, stray)); }), "The differentials and anti-roll bars of a 3D vehicle name two different wheels, or a differential one wheel, by their places in the list of wheels.");
+    // The checks keep every rule that the backend holds a vehicle to, so a vehicle that passes them never breaks one in a step.
+    const std::string differentials = "A 3D vehicle needs at least one differential, each with a \"ratio\" above zero, a \"leftRightSplit\" from 0 to 1, a \"limitedSlipRatio\" above 1 and an \"engineTorqueRatio\" of zero or more, and the \"engineTorqueRatio\" values of its differentials, their shares of the engine, must add up to 1.";
+    WheeledVehicle3D::Options coasting = car();
+    coasting.differentials.clear();
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, coasting)); }), differentials);
+    WheeledVehicle3D::Options doubled = car();
+    doubled.differentials.push_back({.leftWheel = 2, .rightWheel = 3});
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, doubled)); }), differentials);
+    WheeledVehicle3D::Options locked = car();
+    locked.differentials.front().limitedSlipRatio = 1.0F;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, locked)); }), differentials);
+    WheeledVehicle3D::Options overturned = car();
+    overturned.wheels.front().maxSteerAngle = 2.0F;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, overturned)); }), "The \"maxBrakeTorque\" and \"maxHandBrakeTorque\" of the wheels of a 3D vehicle must be finite numbers of zero or more, and their \"maxSteerAngle\" an angle from 0 to a quarter turn, in radians.");
+    WheeledVehicle3D::Options rigid = car();
+    rigid.wheels.front().suspensionFrequency = 0.0F;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, rigid)); }), "The wheels of a 3D vehicle need finite positions, directions that are not zero, a radius and a \"suspensionFrequency\" above zero, a \"suspensionMaxLength\" of at least the \"suspensionMinLength\" and sizes and a \"suspensionDamping\" of zero or more.");
+    WheeledVehicle3D::Options slipping = car();
+    slipping.gearbox.clutchStrength = 0.0F;
+    EXPECT_FALSE(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, slipping)); }).empty());
+    WheeledVehicle3D::Options limp = car();
+    limp.antiRollBars.front().stiffness = -1.0F;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, limp)); }), "The anti-roll bars of a 3D vehicle need a \"stiffness\" of zero or more.");
     WheeledVehicle3D::Options quad = car();
     quad.lean = WheeledVehicle3D::Lean{};
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, quad)); }), "A 3D motorcycle needs two wheels, the front wheel first.");
@@ -264,7 +301,7 @@ TEST_F(PhysicsVehicle3DTest, RefusesTracksWithSentencesThatNameThem) {
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(TrackedVehicle3D(world, heavy)); }), "The tracks of a 3D tracked vehicle need an \"inertia\" and a \"differentialRatio\" above zero and an \"angularDamping\" and a \"maxBrakeTorque\" of zero or more.");
     TrackedVehicle3D::Options stalling = tank();
     stalling.gearbox.shiftUpRPM = 5000.0F;
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(TrackedVehicle3D(world, stalling)); }), "The gearbox of a 3D vehicle needs times and a \"clutchStrength\" of zero or more and a \"shiftDownRPM\" above zero and below its \"shiftUpRPM\", which an automatic gearbox keeps below the \"maxRPM\" of the engine.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(TrackedVehicle3D(world, stalling)); }), "The gearbox of a 3D vehicle needs times of zero or more, a \"clutchStrength\" above zero and a \"shiftDownRPM\" above zero and below its \"shiftUpRPM\", which an automatic gearbox keeps below the \"maxRPM\" of the engine.");
 
     TrackedVehicle3D vehicle(world, tank());
     EXPECT_EQ(refusal<std::invalid_argument>([&] { vehicle.setInput({.forward = 1.0F, .leftRatio = 0.0F}); }), "The \"forward\" input of a 3D tracked vehicle goes from -1 to 1, its \"leftRatio\" and \"rightRatio\" from -1 to 1 without 0, and its \"brake\" from 0 to 1.");
