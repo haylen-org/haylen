@@ -221,6 +221,22 @@ TEST_F(Camera3DTest, RefusesWhatItCannotUseWithClearSentences) {
     EXPECT_EQ(refusal([&] { (void)camera.getProjectionMatrix({0.0F, 10.0F}, math::Mat4::DepthRange::ZeroToOne, true); }), "The view of a camera must be a finite number of pixels above 0 on both axes.");
 }
 
+// Logarithmic depth needs a far plane past a near plane above 0, where its view ends, and leaves an oblique plane out, while a camera without it takes any planes.
+TEST_F(Camera3DTest, RefusesLogarithmicDepthWithoutAFarPlanePastTheNearOneOrWithAnObliquePlane) {
+    Camera3D camera = facingOrigin();
+    camera.farPlane = camera.nearPlane;
+    EXPECT_NO_THROW(camera.checkLogarithmicDepth());
+
+    camera.logarithmicDepth = true;
+    EXPECT_EQ(refusal([&] { camera.checkLogarithmicDepth(); }), "A camera with logarithmic depth needs a near plane above 0 meters and a finite far plane past it, where its view ends.");
+
+    camera.farPlane = 1000.0F;
+    EXPECT_NO_THROW(camera.checkLogarithmicDepth());
+
+    camera.obliquePlane = math::Plane{{0.0F, 0.0F, -1.0F}, 2.0F};
+    EXPECT_EQ(refusal([&] { camera.checkLogarithmicDepth(); }), "A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.");
+}
+
 // The corners of the screen land on the corners of the view wherever the eye stands in front of it, so the view follows the head, and the camera faces the screen whatever its rotation.
 TEST_F(Camera3DTest, LooksThroughAScreenFromWhereTheEyeStands) {
     Camera3D camera;

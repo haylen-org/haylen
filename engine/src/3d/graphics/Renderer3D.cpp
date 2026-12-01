@@ -64,11 +64,12 @@ struct Renderer3D::State {
         bool drawn = false;
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of the clusters of the lights, and four values of each light.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the settings of the clusters of the lights, and four values of each light.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
         std::array<float, 4> depthRow{};
+        std::array<float, 4> logDepth{};
         std::array<float, 4> clusterTiles{};
         std::array<float, 4> clusterSlices{};
         std::array<std::array<float, 4>, kMaxViewLights> positions{};
@@ -99,6 +100,13 @@ struct Renderer3D::State {
         int parity = 0;
     };
 
+    // The view block of the mesh program, laid out under the std140 rules: the matrix from the world to clip space, the row that gives the depth of a point along the camera and the two numbers that turn that depth into the depth of clip space for logarithmic depth.
+    struct ViewBlock {
+        std::array<float, 16> viewProjection{};
+        std::array<float, 4> depthRow{};
+        std::array<float, 4> clipDepth{};
+    };
+
     // A view of the frame, whose slot keeps its image, its list of draws and its list of lights for the views of later frames.
     struct View {
         std::shared_ptr<RenderWorld3D> world;
@@ -116,6 +124,9 @@ struct Renderer3D::State {
         math::Mat4 projection;
         math::Mat4 viewProjection;
         math::Mat4 inverseViewProjection;
+        ViewBlock block;
+        std::array<float, 4> logDepth{};
+        bool logarithmicDepth = false;
         float exposure = 1.0F;
         graphics::RenderTarget target;
         graphics::GpuObject<gpu::Device::Image> sampleDepth;
@@ -138,11 +149,7 @@ struct Renderer3D::State {
         bool wantsShadows = false;
     };
 
-    // The view block of the mesh program, the material block of its fragment stage and the block of an instance, laid out under the std140 rules.
-    struct ViewBlock {
-        std::array<float, 16> viewProjection{};
-    };
-
+    // The material block of the fragment stage of the mesh program and the block of an instance, laid out under the std140 rules.
     struct MaterialBlock {
         std::array<float, 4> baseColor{};
         std::array<float, 4> settings{};
@@ -156,7 +163,11 @@ struct Renderer3D::State {
         std::array<float, 4> tint{};
     };
 
-    // The material block of the shadow program: the base color in linear light, whose alpha a masked caster reads, and its settings, whose first number is the alpha cutoff.
+    // The blocks of the shadow program: the matrix of its tile from the world to clip space, and the material block with the base color in linear light, whose alpha a masked caster reads, and its settings, whose first number is the alpha cutoff.
+    struct CasterViewBlock {
+        std::array<float, 16> viewProjection{};
+    };
+
     struct CasterMaterialBlock {
         std::array<float, 4> baseColor{};
         std::array<float, 4> settings{};
@@ -202,7 +213,8 @@ struct Renderer3D::State {
     static constexpr std::uint32_t kShadowBit = 128;
     static constexpr std::uint32_t kVariantBits = 255;
 
-    static constexpr std::array<std::pair<std::uint32_t, std::string_view>, 36> kMeshPrograms{{{0, "mesh3d"}, {1, "mesh3d_uv"}, {2, "mesh3d_color"}, {3, "mesh3d_uv_color"}, {4, "mesh3d_mask"}, {5, "mesh3d_uv_mask"}, {6, "mesh3d_color_mask"}, {7, "mesh3d_uv_color_mask"}, {8, "mesh3d_lit"}, {9, "mesh3d_lit_uv"}, {10, "mesh3d_lit_color"}, {11, "mesh3d_lit_uv_color"}, {12, "mesh3d_lit_mask"}, {13, "mesh3d_lit_uv_mask"}, {14, "mesh3d_lit_color_mask"}, {15, "mesh3d_lit_uv_color_mask"}, {24, "mesh3d_lit_normal"}, {25, "mesh3d_lit_normal_uv"}, {26, "mesh3d_lit_normal_color"}, {27, "mesh3d_lit_normal_uv_color"}, {28, "mesh3d_lit_normal_mask"}, {29, "mesh3d_lit_normal_uv_mask"}, {30, "mesh3d_lit_normal_color_mask"}, {31, "mesh3d_lit_normal_uv_color_mask"}, {41, "mesh3d_lit_maps"}, {43, "mesh3d_lit_maps_color"}, {45, "mesh3d_lit_maps_mask"}, {47, "mesh3d_lit_maps_color_mask"}, {57, "mesh3d_lit_normal_maps"}, {59, "mesh3d_lit_normal_maps_color"}, {61, "mesh3d_lit_normal_maps_mask"}, {63, "mesh3d_lit_normal_maps_color_mask"}, {121, "mesh3d_lit_normal_tangent_maps"}, {123, "mesh3d_lit_normal_tangent_maps_color"}, {125, "mesh3d_lit_normal_tangent_maps_mask"}, {127, "mesh3d_lit_normal_tangent_maps_color_mask"}}};
+    // The logarithmic depth of a view picks programs of its own too, at a bit past those of the mesh and the material, since every draw of the view shares it and the sort keys of its draws leave it out.
+    static constexpr std::uint32_t kLogDepthBit = 1U << 17U;
 
     // The variants of the output program, by the tone mapping of the camera.
     static constexpr std::array<std::string_view, 4> kOutputPrograms{"output3d_agx", "output3d_aces", "output3d_neutral", "output3d"};
@@ -246,6 +258,7 @@ struct Renderer3D::State {
     void cull(View& view) const;
     void chooseLights(View& view) const;
     void planShadows(View& view, std::size_t taken) const;
+    void placeDepth(View& view) const;
     void buildClusters(View& view, std::size_t globals, std::size_t taken) const;
     void prepareClusters(View& view);
     void prepareShadows();
@@ -384,7 +397,7 @@ std::uint32_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
     return variant | (sided << 8U) | (layout << 9U) | (attributes << 10U) | (wide << 16U);
 }
 
-// The names of the variants follow the order of their parts in `engine/CMakeLists.txt`, such as `mesh3d_lit_normal_uv_mask_shadows`.
+// The names of the variants follow the order of their parts in `engine/CMakeLists.txt`, such as `mesh3d_lit_normal_uv_mask_shadows_logdepth`.
 std::string Renderer3D::State::getProgramName(std::uint32_t variant) {
     std::string name = "mesh3d";
     if ((variant & kLitBit) != 0) {
@@ -415,6 +428,10 @@ std::string Renderer3D::State::getProgramName(std::uint32_t variant) {
 
     if ((variant & kShadowBit) != 0) {
         name += "_shadows";
+    }
+
+    if ((variant & kLogDepthBit) != 0) {
+        name += "_logdepth";
     }
 
     return name;
@@ -703,7 +720,30 @@ void Renderer3D::State::chooseLights(View& view) const {
     planShadows(view, taken);
 }
 
-// The depth of a point along the camera is minus its z in the space of the view, the third row of the view matrix negated.
+// The depth of a point along the camera is minus its z in the space of the view, the third row of the view matrix negated. Logarithmic depth replaces the depth of clip space with one that is linear in that depth and meets the near and far values of the graphics API at the near and far planes, through the w of clip space that the projection gives each depth, so the view clips there for every projection.
+void Renderer3D::State::placeDepth(View& view) const {
+    const std::array<float, 16>& matrix = view.viewMatrix.values;
+    view.block.viewProjection = view.viewProjection.values;
+    view.block.depthRow = {-matrix[2], -matrix[6], -matrix[10], -matrix[14]};
+    view.block.clipDepth = {};
+    view.logDepth = {};
+    if (!view.logarithmicDepth) {
+        return;
+    }
+
+    const float nearPlane = view.camera.nearPlane;
+    const float farPlane = view.camera.farPlane;
+    const std::array<float, 16>& projection = view.projection.values;
+    const float nearW = projection[15] - projection[11] * nearPlane;
+    const float farW = projection[15] - projection[11] * farPlane;
+    const bool negativeOne = depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
+    const float nearValue = depth.reversedDepth ? 1.0F : (negativeOne ? -1.0F : 0.0F);
+    const float farValue = depth.reversedDepth ? 0.0F : 1.0F;
+    const float scale = (farValue * farW - nearValue * nearW) / (farPlane - nearPlane);
+    view.block.clipDepth = {scale, nearValue * nearW - scale * nearPlane, 0.0F, 0.0F};
+    view.logDepth = {1.0F / nearPlane, 1.0F / std::log2(farPlane / nearPlane), depth.reversedDepth ? 1.0F : 0.0F, 0.0F};
+}
+
 void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size_t taken) const {
     const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
     view.clusterLights.clear();
@@ -715,9 +755,9 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     const bool rowsFromBottom = !device.getGpu().getCapabilities().originTopLeft;
     view.clusters.build({.view = view.viewMatrix, .projection = view.projection, .nearPlane = view.camera.nearPlane, .width = view.width, .height = view.height, .rowsFromBottom = rowsFromBottom}, view.clusterLights);
 
-    const std::array<float, 16>& matrix = view.viewMatrix.values;
     LightsBlock& block = view.lights;
-    block.depthRow = {-matrix[2], -matrix[6], -matrix[10], -matrix[14]};
+    block.depthRow = view.block.depthRow;
+    block.logDepth = view.logDepth;
     block.clusterTiles = view.clusters.getTiles();
     block.clusterSlices = view.clusters.getSlices();
 }
@@ -868,7 +908,7 @@ void Renderer3D::State::drawShadows(View& view) {
         const ShadowPlanner3D::Tile& tile = plan.tiles[index];
         gpu.applyViewport(tile.pixels);
         gpu.applyScissor(tile.pixels);
-        const ViewBlock viewBlock{.viewProjection = tile.viewProjection.values};
+        const CasterViewBlock viewBlock{.viewProjection = tile.viewProjection.values};
         gpu::Device::Pipeline applied{};
         gpu::Device::Bindings bound{};
         ++stats.shadowTiles;
@@ -953,7 +993,6 @@ void Renderer3D::State::drawView(const View& view) {
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
 
-    const ViewBlock viewBlock{.viewProjection = view.viewProjection.values};
     const bool shadowed = view.shadows.tileCount > 0;
     const gpu::Device::Buffer instanceBuffer = buffers[view.buffer].buffer.getGpuBuffer();
     const gpu::Device::Buffer lightsBuffer = view.lightsBuffer.getGpuBuffer();
@@ -969,7 +1008,7 @@ void Renderer3D::State::drawView(const View& view) {
         const MeshData3D::Submesh& submesh = mesh.getSubmeshes()[draw.submesh];
         const Material3D& material = getMaterial(instances.materials[draw.place], submesh.material);
         const Queue queue = getQueue(material);
-        const std::uint32_t bits = getPipelineBits(mesh, material, shadowed);
+        const std::uint32_t bits = getPipelineBits(mesh, material, shadowed) | (view.logarithmicDepth ? kLogDepthBit : 0U);
 
         std::uint32_t first = submesh.firstIndex;
         std::uint32_t end = submesh.firstIndex + submesh.indexCount;
@@ -986,7 +1025,7 @@ void Renderer3D::State::drawView(const View& view) {
         const gpu::Device::Pipeline pipeline = getMeshPipeline(queue, bits, mesh, view.samples);
         if (pipeline != applied) {
             gpu.applyPipeline(pipeline);
-            gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&viewBlock, 1)));
+            gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
             if ((bits & kShadowBit) != 0) {
                 gpu.applyUniforms(kShadowsBlock, std::as_bytes(std::span(&view.shadows.block, 1)));
             }
@@ -1077,12 +1116,12 @@ std::size_t Renderer3D::State::fillVertexInputs(const graphics::Shader& shader, 
 
 // The pipelines of the meshes live with the mesh program, one for each queue, each set of pipeline bits and each count of samples, since the bits name the layout of the vertices that the attributes of a mesh give.
 gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh, int samples) {
-    const std::uint64_t key = bits | (static_cast<std::uint64_t>(queue) << 17U) | (static_cast<std::uint64_t>(samples) << 19U);
+    const std::uint64_t key = bits | (static_cast<std::uint64_t>(queue) << 18U) | (static_cast<std::uint64_t>(samples) << 20U);
     if (const gpu::Device::Pipeline found = meshShader->findPipeline(key); found.isValid()) {
         return found;
     }
 
-    const std::string name = getProgramName(bits & kVariantBits);
+    const std::string name = getProgramName(bits & (kVariantBits | kLogDepthBit));
     const graphics::Shader::Program& program = meshShader->getProgram(device, name);
     std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> layouts{};
     std::array<gpu::Device::VertexAttribute, kInputs.size()> attributes{};
@@ -1165,6 +1204,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.projection = sight.projection;
     view.viewProjection = sight.projection * sight.viewMatrix;
     view.inverseViewProjection = view.viewProjection.getInverse();
+    view.logarithmicDepth = sight.camera.logarithmicDepth;
+    placeDepth(view);
     view.exposure = sight.camera.getAppliedExposure();
     ++stats.views;
     return viewCount++;
@@ -1255,6 +1296,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         Camera3D::checkPart(*camera.scissor);
     }
 
+    camera.checkLogarithmicDepth();
     const int samples = camera.samples.value_or(current.defaultSamples);
     Camera3D::checkSamples(samples);
     if (!current.drawsSamples(samples)) {

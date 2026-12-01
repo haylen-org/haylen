@@ -158,7 +158,7 @@ local minimap = graphics3d.newCamera({position = m.vec3(0, 40, 0), samples = 1})
 
 Each view has a depth image of its own, with the samples of its color. A view clears its depth and draws its opaque and masked surfaces with the depth test, so near surfaces hide far ones whatever order they were added in.
 
-Depth follows the device, as the [coordinates guide](coordinates.md) explains. Where clip space runs from 0 to 1, a view draws reversed depth in a buffer of floats: the near plane at 1, the far plane at 0 and the test that keeps the greater depth. This keeps far surfaces apart. On a device whose clip space runs from -1 to 1, such as OpenGL without clip control, depth runs from the near plane to the far plane with the test that keeps the smaller depth, and a device without depth in floats draws into 24 bits of depth.
+Depth follows the device, as the [coordinates guide](coordinates.md) explains. Where clip space runs from 0 to 1, a view draws reversed depth in a buffer of floats: the near plane at 1, the far plane at 0 and the test that keeps the greater depth. This keeps far surfaces apart. On a device whose clip space runs from -1 to 1, such as OpenGL without clip control, depth runs from the near plane to the far plane with the test that keeps the smaller depth, and a device without depth in floats draws into 24 bits of depth. A camera with logarithmic depth draws its surfaces through programs that write a depth that grows with the logarithm of the distance, as the [cameras guide](cameras.md#depth) explains.
 
 ## What reaches the GPU
 

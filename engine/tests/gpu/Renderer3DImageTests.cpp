@@ -858,6 +858,45 @@ TEST_P(GpuRenderer3DTest, LaysTheEyesOfAStereoViewOutOnTheDisplay) {
     expectColor(columns, 18, 32, kBlack);
 }
 
+// Two walls half a meter apart five kilometers from a camera whose near plane lies a centimeter in front of it keep their order with logarithmic depth, so the nearer green one covers the red one behind it in every pixel.
+TEST_P(GpuRenderer3DTest, KeepsSurfacesHalfAMeterApartFiveKilometersAwayWithLogarithmicDepth) {
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    const graphics3d::Material3D green = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 1.0F, 0.0F, 1.0F}});
+    const math::Vec3 wide{1000.0F, 1000.0F, 1.0F};
+    static_cast<void>(world->add({.mesh = wall, .materials = {red}, .transform = math::Mat4::compose({0.0F, 0.0F, -5000.0F}, math::Quat::identity(), wide)}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {green}, .transform = math::Mat4::compose({0.0F, 0.0F, -4999.5F}, math::Quat::identity(), wide)}));
+    camera.nearPlane = 0.01F;
+    camera.farPlane = 100000.0F;
+    camera.logarithmicDepth = true;
+
+    const graphics::Image image = readScene();
+    for (const int y : {1, kSize / 2, kSize - 2}) {
+        for (const int x : {1, kSize / 2, kSize - 2}) {
+            expectColor(image, x, y, {0.0F, 1.0F, 0.0F, 1.0F});
+        }
+    }
+}
+
+// A view with logarithmic depth ends at the far plane of its camera, so a wall past it does not draw while a wall before it does, and the wall past it draws once the far plane moves beyond it.
+TEST_P(GpuRenderer3DTest, EndsAViewWithLogarithmicDepthAtTheFarPlaneOfItsCamera) {
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    const graphics3d::Material3D green = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 1.0F, 0.0F, 1.0F}});
+    const math::Vec3 wide{100.0F, 100.0F, 1.0F};
+    static_cast<void>(world->add({.mesh = wall, .materials = {red}, .transform = math::Mat4::compose({-1000.0F, 0.0F, -146.0F}, math::Quat::identity(), wide)}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {green}, .transform = math::Mat4::compose({1000.0F, 0.0F, -46.0F}, math::Quat::identity(), wide)}));
+    camera.farPlane = 100.0F;
+    camera.logarithmicDepth = true;
+
+    const graphics::Image image = readScene();
+    expectColor(image, 2, kSize / 2, math::Color::black());
+    expectColor(image, kSize - 3, kSize / 2, {0.0F, 1.0F, 0.0F, 1.0F});
+
+    camera.farPlane = 200.0F;
+    expectColor(readScene(), 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer3DTest);
 

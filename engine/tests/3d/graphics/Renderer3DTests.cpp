@@ -220,6 +220,21 @@ TEST_F(Renderer3DTest, DrawsLitAndUnlitSurfacesWithProgramsOfTheirOwn) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 4);
 }
 
+// A camera with logarithmic depth draws every kind of surface through the programs that write their own depth, whose blocks match what the view sends them.
+TEST_F(Renderer3DTest, DrawsAViewWithLogarithmicDepthThroughProgramsOfItsOwn) {
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.model = Material3D::Model::Unlit})));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Mask})));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional}));
+    camera.logarithmicDepth = true;
+    camera.farPlane = 1.0e7F;
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    EXPECT_EQ(getRenderer().getStats().instances, 3U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 3);
+}
+
 // Lit materials with different textures past their base color share one program and its pipeline, which reads a white texture for each texture a material lacks, and a mesh with tangents takes a program of its own.
 TEST_F(Renderer3DTest, SharesOneProgramBetweenMaterialsWithDifferentTextures) {
     MeshData3D data;

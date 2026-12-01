@@ -126,9 +126,12 @@ class Camera3D final {
     float orthographicSize = 10.0F;
     Edges edges{};
 
-    // The distances in meters from the camera of the nearest and farthest things it draws. A perspective takes a far plane at infinity.
+    // The distances in meters from the camera of the nearest and farthest things it draws. A perspective may take a far plane at infinity, unless it uses logarithmic depth.
     float nearPlane = 0.1F;
     float farPlane = 1000.0F;
+
+    // Whether the depth of the view grows with the logarithm of the distance from the near plane to the far plane, which keeps surfaces apart by the same share of their distance at every distance up to a finite far plane, for a view that spans a huge range, such as a planet seen from orbit, on a graphics API whose clip space runs from -1 to 1. Surfaces then write their own depth, which turns off the early depth test of the GPU, while the reversed depth of floats that clip space from 0 to 1 takes already keeps far surfaces apart.
+    bool logarithmicDepth = false;
 
     // The physical camera whose lens gives the field of view of a perspective and whose settings give the exposure, in place of `fieldOfView` and `exposure`.
     std::optional<Physical> physical{};
@@ -208,6 +211,9 @@ class Camera3D final {
 
     // Throws `std::invalid_argument` for samples other than 1, 2, 4 or 8.
     static void checkSamples(int value);
+
+    // Throws `std::invalid_argument` for a camera with logarithmic depth whose near plane is not a finite number above 0, whose far plane does not lie past it, or that has an oblique plane, which takes the depth that logarithmic depth replaces.
+    void checkLogarithmicDepth() const;
     static void checkPart(const math::Rect& value);
 
   private:

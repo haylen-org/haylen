@@ -59,6 +59,15 @@ TEST_F(Camera3DLuaTest, TakesTheToneMappingOfItsView) {
     EXPECT_NE(lua("camera.toneMapping = 'filmic'").find("unknown value 'filmic'"), std::string::npos);
 }
 
+// A camera spreads its depth by the logarithm of the distance only when it asks for it.
+TEST_F(Camera3DLuaTest, TakesLogarithmicDepthWhenItAsksForIt) {
+    fixture.runLua("camera = graphics3d.newCamera({logarithmicDepth = true, farPlane = 1e7})");
+    EXPECT_EQ(lua("return tostring(graphics3d.newCamera().logarithmicDepth) .. ' ' .. tostring(camera.logarithmicDepth)"), "false true");
+
+    fixture.runLua("camera.logarithmicDepth = false");
+    EXPECT_EQ(lua("return tostring(camera.logarithmicDepth)"), "false");
+}
+
 TEST_F(Camera3DLuaTest, ProjectsUnprojectsAndCastsRaysThroughADestination) {
     fixture.runLua("camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)}) area = {x = 0, y = 0, width = 100, height = 100}");
 

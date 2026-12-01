@@ -1,7 +1,10 @@
-// The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen, and `HAYLEN_SHADOWS` for a lit surface of a view whose lights cast shadows.
+// The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen, `HAYLEN_SHADOWS` for a lit surface of a view whose lights cast shadows, and `HAYLEN_LOG_DEPTH` for a view whose camera spreads its depth by the logarithm of the distance.
 @vs mesh3d_vs
+// The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, and for logarithmic depth the two numbers that turn that depth into the depth of clip space, so the view ends at the near and far planes of its camera.
 layout(binding=0) uniform mesh3d_view {
     mat4 view_projection;
+    vec4 view_depth_row;
+    vec4 clip_depth;
 };
 
 // The block of the instance, which the renderer keeps for every instance of a world in a uniform buffer and binds at the place of the instance: its world matrix, the matrix that turns its normals, and its tint in linear light.
@@ -31,11 +34,19 @@ out vec2 uv;
 in vec4 color;
 out vec4 vertex_color;
 #endif
+#ifdef HAYLEN_LOG_DEPTH
+out float view_depth;
+#endif
 flat out vec4 instance_tint;
 
 void main() {
     vec4 world = model * vec4(position, 1.0);
     gl_Position = view_projection * world;
+#ifdef HAYLEN_LOG_DEPTH
+    // The depth along the camera is affine in the world, so it reaches each fragment exact, and the depth of clip space only clips, since the fragment stage writes the depth that the test reads.
+    view_depth = dot(view_depth_row, world);
+    gl_Position.z = view_depth * clip_depth.x + clip_depth.y;
+#endif
 #ifdef HAYLEN_LIT
     world_position = world.xyz;
 #endif
@@ -65,11 +76,12 @@ layout(binding=2) uniform mesh3d_material {
     vec4 emission;
 };
 
-// The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, the row of the view matrix that gives the depth of a point along the camera, the clusters of the lights with a position, the size of a tile in pixels, the height of the image and 1 when its rows run from the bottom, and their near distance, the scale of their slices and their far distance, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, or the linear ground color of a hemisphere times its intensity.
+// The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the clusters of the lights with a position, the size of a tile in pixels, the height of the image and 1 when its rows run from the bottom, and their near distance, the scale of their slices and their far distance, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, or the linear ground color of a hemisphere times its intensity.
 layout(binding=3) uniform mesh3d_lights {
     vec4 eye;
     vec4 light_counts;
     vec4 depth_row;
+    vec4 log_depth;
     vec4 cluster_tiles;
     vec4 cluster_slices;
     vec4 light_positions[128];
@@ -129,6 +141,9 @@ in vec4 world_tangent;
 #endif
 #ifdef HAYLEN_LIT
 in vec3 world_position;
+#endif
+#ifdef HAYLEN_LOG_DEPTH
+in float view_depth;
 #endif
 flat in vec4 instance_tint;
 
@@ -418,6 +433,11 @@ vec3 map_normal(vec3 n, vec3 p, vec3 texel) {
 #endif
 
 void main() {
+#ifdef HAYLEN_LOG_DEPTH
+    // The depth grows with the logarithm of the distance from 0 at the near plane to 1 at the far plane, so its steps keep one share of the distance at every distance, and the rounding of the distance at the far plane may pass 1 by a little.
+    float spread = log2(max(view_depth * log_depth.x, 1.0)) * log_depth.y;
+    gl_FragDepth = log_depth.z > 0.5 ? 1.0 - min(spread, 1.0) : min(spread, 1.0);
+#endif
     vec4 result = base_color * instance_tint;
 #ifdef HAYLEN_UV
     vec4 texel = texture(sampler2D(base_color_texture, base_color_sampler), uv);

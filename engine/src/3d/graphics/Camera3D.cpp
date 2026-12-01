@@ -153,6 +153,20 @@ void Camera3D::checkSamples(int value) {
     }
 }
 
+void Camera3D::checkLogarithmicDepth() const {
+    if (!logarithmicDepth) {
+        return;
+    }
+
+    if (!(std::isfinite(nearPlane) && nearPlane > 0.0F && std::isfinite(farPlane) && farPlane > nearPlane)) {
+        throw std::invalid_argument("A camera with logarithmic depth needs a near plane above 0 meters and a finite far plane past it, where its view ends.");
+    }
+
+    if (obliquePlane) {
+        throw std::invalid_argument("A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.");
+    }
+}
+
 float Camera3D::getAppliedExposure() const {
     if (physical) {
         return math::Photometry::exposure(physical->getEv100());
