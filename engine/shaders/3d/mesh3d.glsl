@@ -135,6 +135,20 @@ const float kPi = 3.14159265;
 // A perfect mirror would reflect a light of no size as a point of endless brightness, so the highlight keeps the width of a roughness of about 0.045.
 const float kMinAlpha = 0.002;
 
+// The share of the change of the normal across a pixel that widens the highlight, and the most it widens it, as squared roughness.
+const float kNormalVariance = 0.15;
+const float kMaxWidening = 0.2;
+
+// Widens the roughness by how much the normal turns across the pixel, from the creases of a normal texture or the curve of a mesh, so a highlight narrower than a pixel spreads over it instead of sparkling as the surface moves.
+float filter_roughness(float roughness, vec3 n) {
+    vec3 across = dFdx(n);
+    vec3 down = dFdy(n);
+    float variance = kNormalVariance * (dot(across, across) + dot(down, down));
+    float alpha = roughness * roughness;
+    float widened = clamp(alpha * alpha + min(2.0 * variance, kMaxWidening), 0.0, 1.0);
+    return sqrt(sqrt(widened));
+}
+
 float distribution_ggx(float n_dot_h, float alpha) {
     float alpha2 = alpha * alpha;
     float spread = n_dot_h * n_dot_h * (alpha2 - 1.0) + 1.0;
@@ -376,6 +390,7 @@ void main() {
     }
     emitted *= glow;
 #endif
+    roughness = filter_roughness(roughness, n);
     result.rgb = light_surface(n, v, world_position, surface_normal, result.rgb, metallic, roughness, occlusion) + emitted;
 #endif
     if (material_settings.z < 0.5) {

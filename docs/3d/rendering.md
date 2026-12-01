@@ -101,6 +101,8 @@ An ambient or hemisphere light adds only a diffuse part, since it comes from eve
 
 The textures of a lit material change the surface from point to point before the lights reach it: the metallic and roughness texture scales those two shares, the normal texture tilts the normal, and the occlusion texture darkens the light of the ambient and hemisphere lights, which come from every side, while the direct light of the other lights keeps its strength. The emission of the material adds to the light the surface sends to the eye.
 
+A highlight narrower than a pixel would sparkle as a surface moves, along the creases of a normal texture or on the curve of a small shiny object. So each pixel widens the roughness of its surface by how much the normal turns across it, and a sharp highlight spreads over the pixel instead of flickering in and out of it.
+
 The normals of a mesh tell each point which way it faces, and the renderer turns them by the matrix of the instance, so a mesh scaled more on one axis keeps the right normals. A lit mesh without normals takes the normal of each face, so its faces look flat, as the sides of a crystal do. The back face of a surface drawn from both sides faces the other way.
 
 ## Light and color
