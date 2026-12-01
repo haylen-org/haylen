@@ -36,13 +36,13 @@ class App final : public haylen::core::Application {
         void enter(haylen::core::Engine& engine, const std::any&) override {
             logo = engine.getAssets().texture("logo.png");
 
-            // The listener ends with the greeting, and the call holds it weakly, so neither runs once the scene is gone.
+            // The listener ends with the scene, and the call holds the greeting weakly, so neither runs once the scene is gone.
             Bridge& bridge = engine.getPlatform();
             // clang-format off
             bridge.on("app.greeted", [state = greeting.get()](const Bridge::Payload& event) {
                 state->greetings = event.json.value("count", 0);
                 state->show();
-            }, greeting);
+            }, getLifetime());
             bridge.call("app.greet", {.json = {{"name", "C++"}}}, [target = std::weak_ptr(greeting)](Bridge::Result result) {
                 if (const std::shared_ptr<Greeting> state = target.lock()) {
                     state->answer = result.ok ? result.value.json.value("message", std::string()) : std::format("The native code did not answer: {}", result.error.message);
