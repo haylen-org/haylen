@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <string_view>
 
 #include <optional>
@@ -64,6 +65,7 @@ class GraphicsBinding final {
     static int trim(lua_State* L);
     static void setField(lua_State* L, const char* name, int value);
     static void setField(lua_State* L, const char* name, bool value);
+    static void setCounts(lua_State* L, const char* name, std::uint8_t counts);
     static int capabilities(lua_State* L);
     static int formatSupport(lua_State* L);
     static int depthRange(lua_State* L);

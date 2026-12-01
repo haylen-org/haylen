@@ -70,6 +70,7 @@ Returns a table of what the GPU device of this app can do, as the [RHI guide](..
 | `maxCubeSize` | integer | The largest side in pixels of the square faces of a cube texture, such as the faces of an environment map. |
 | `cubeArrays` | boolean | Whether textures of the kind `'cubeArray'` exist and shaders sample them. OpenGL ES before 3.2 and WebGL2 have none. |
 | `imageViews` | boolean | Whether [`texture:view`](#textureviewoptions) makes views of textures. OpenGL ES without a texture view extension and WebGL2 have none. |
+| `multisampledTextures` | boolean | Whether shaders read the samples of a render target of several samples one by one, as a resolve that weighs each sample by its brightness does. OpenGL ES before 3.1 and WebGL2 have none. |
 | `depthLayers` | boolean | Whether a pass draws depth into a layer after the first of a depth texture of layers, such as the later cascades of shadow maps. It is `true` on every device but one driver of the [driver issues](../graphics/rhi.md#driver-issues). |
 | `originTopLeft` | boolean | Whether the first row of a render target is its top row. It is `false` on OpenGL, OpenGL ES and WebGL2. |
 | `depthRange` | string | The range of depth of clip space, as [`graphics.depthRange()`](#graphicsdepthrange) returns it. |
@@ -108,6 +109,7 @@ Returns a table of what the GPU device does with a pixel format, so an app picks
 | `storage` | boolean | Whether shaders write the format as a storage image. |
 | `mipmaps` | boolean | Whether the GPU generates the mipmaps of a texture of the format from its first level, as the option `mipmaps` of a texture made from pixels or from one level asks. Depth and block compressed formats never do. |
 | `sampleCounts` | list of integers | The sample counts that render targets and depth attachments of the format take, from one sample up, such as `{1, 4}`, or an empty list for a format that the device does not draw into. A color format that takes more samples than one also resolves into a texture of one sample. |
+| `sampledCounts` | list of integers | The sample counts above one of the render targets of the color format whose samples shaders read one by one, such as `{2, 4, 8}`, or an empty list where `multisampledTextures` is `false` and for the depth formats. |
 
 ```lua
 local graphics = require('haylen.graphics')

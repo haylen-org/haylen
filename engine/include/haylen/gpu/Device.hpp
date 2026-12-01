@@ -447,7 +447,7 @@ class Device {
     // The offsets of the uniform buffers that blocks read are multiples of this many bytes, the strictest alignment of the graphics APIs.
     static constexpr std::size_t kUniformBufferAlignment = 256;
 
-    // What a device does with one pixel format. A texture of the format is made and sampled with `sample`, filtered linearly through texture slots of the type `SampleType::Float` with `filter`, while the others are sampled only through slots of `SampleType::UnfilterableFloat` with samplers of `SamplerType::NonFiltering`, drawn into as a render target or a depth stencil image with `render`, blended into with `blend`, written by shaders as a storage image with `storage`, and its dynamic images and render targets fill their smaller mip levels on the GPU through `generateMipmaps` with `mipmaps`. A depth format with `compareFilter` takes samplers with a compare function and linear filters, which blend the comparisons of the four nearest texels, as the soft edges of shadow maps need, while a depth format without it compares through nearest filters alone. The sample counts that its attachments take are bits whose values are the counts, so 5 holds one sample and four, and a multisampled color format also resolves into an image of one sample, while a format that the device does not draw into takes none.
+    // What a device does with one pixel format. A texture of the format is made and sampled with `sample`, filtered linearly through texture slots of the type `SampleType::Float` with `filter`, while the others are sampled only through slots of `SampleType::UnfilterableFloat` with samplers of `SamplerType::NonFiltering`, drawn into as a render target or a depth stencil image with `render`, blended into with `blend`, written by shaders as a storage image with `storage`, and its dynamic images and render targets fill their smaller mip levels on the GPU through `generateMipmaps` with `mipmaps`. A depth format with `compareFilter` takes samplers with a compare function and linear filters, which blend the comparisons of the four nearest texels, as the soft edges of shadow maps need, while a depth format without it compares through nearest filters alone. The sample counts that its attachments take are bits whose values are the counts, so 5 holds one sample and four, and a multisampled color format also resolves into an image of one sample, while a format that the device does not draw into takes none. The sampled counts are the counts above one of the multisampled images of the format that programs read sample by sample through multisampled texture slots, on a device with `Capabilities::multisampledTextures`, and none elsewhere.
     struct FormatSupport {
         bool sample = false;
         bool filter = false;
@@ -457,6 +457,7 @@ class Device {
         bool mipmaps = false;
         bool compareFilter = false;
         std::uint8_t sampleCounts = 0;
+        std::uint8_t sampledCounts = 0;
     };
 
     // What the device and its graphics API can do, which the renderers read instead of the API. A capability that a device lacks is never used by the engine.
@@ -472,6 +473,9 @@ class Device {
 
         // Whether `makeView` makes views of ranges of the mip levels and layers of images, which OpenGL ES without a texture view extension and WebGL2 lack.
         bool imageViews = false;
+
+        // Whether programs read the samples of multisampled images one by one through multisampled texture slots, as a resolve of its own does, which OpenGL ES before 3.1 and WebGL2 lack.
+        bool multisampledTextures = false;
 
         // Whether a pass draws depth into a layer after the first of a depth stencil image of an array, a cube or a cube array, which a driver of the table of driver issues lacks.
         bool depthLayers = false;
@@ -594,6 +598,7 @@ class Device {
         std::string_view glslName{};
     };
 
+    // A texture slot of a program. A multisampled slot reads a flat multisampled image sample by sample, never through a filter, so its sample type is `UnfilterableFloat` or an integer one, and it needs `Capabilities::multisampledTextures`.
     struct TextureBinding {
         int slot = 0;
         Stage stage = Stage::Fragment;

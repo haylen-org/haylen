@@ -23,6 +23,7 @@
 #include "gpu/direct3d/HResult.hpp"
 #include "gpu/direct3d/MipLevels.hpp"
 #include "gpu/direct3d/ShaderCompiler.hpp"
+#include "gpu/direct3d/ShaderRegisters.hpp"
 #include "gpu/direct3d/WideText.hpp"
 #include "gpu/direct3d/WindowSamples.hpp"
 #include "haylen/core/Log.hpp"
@@ -211,6 +212,10 @@ void Device::readCapabilities() {
             if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &levels, sizeof(levels))) && levels.NumQualityLevels > 0) {
                 capabilities.formats[index].sampleCounts |= static_cast<std::uint8_t>(count);
             }
+        }
+
+        if (!depth && (view.Support1 & D3D12_FORMAT_SUPPORT1_MULTISAMPLE_LOAD) != 0) {
+            capabilities.formats[index].sampledCounts = static_cast<std::uint8_t>(capabilities.formats[index].sampleCounts & ~1U);
         }
     }
 }
@@ -666,6 +671,8 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 }
 
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
+    direct3d::ShaderRegisters::check(desc, capabilities);
+
     for (const BlockBinding& block : desc.blocks) {
         if (block.size > capabilities.maxUniformBlockSize) {
             throw ContractError(ContractError::Rule::Program);

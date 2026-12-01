@@ -5,8 +5,8 @@
 
 namespace haylen::gpu::direct3d {
 
-void ShaderRegisters::check(const Device::ProgramDesc& desc) {
-    ProgramSlots::check(desc);
+void ShaderRegisters::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities) {
+    ProgramSlots::check(desc, capabilities);
 
     if (shareRegisters(desc.blocks) || shareRegisters(desc.textures) || shareRegisters(desc.samplers)) {
         throw ContractError(ContractError::Rule::Program);

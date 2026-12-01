@@ -4,7 +4,7 @@
 
 namespace haylen::gpu {
 
-void ProgramSlots::check(const Device::ProgramDesc& desc) {
+void ProgramSlots::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities) {
     for (const Device::BlockBinding& block : desc.blocks) {
         if (block.slot < 0 || block.slot >= static_cast<int>(Device::kMaxBlocks) || block.size == 0 || block.binding < 0) {
             throw ContractError(ContractError::Rule::Program);
@@ -13,6 +13,11 @@ void ProgramSlots::check(const Device::ProgramDesc& desc) {
 
     for (const Device::TextureBinding& texture : desc.textures) {
         if (texture.slot < 0 || texture.slot >= static_cast<int>(Device::kMaxTextures) || texture.binding < 0) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+
+        const bool filtered = texture.sampleType == Device::SampleType::Float || texture.sampleType == Device::SampleType::Depth;
+        if (texture.multisampled && (!capabilities.multisampledTextures || texture.type != Device::TextureType::Flat || filtered)) {
             throw ContractError(ContractError::Rule::Program);
         }
     }

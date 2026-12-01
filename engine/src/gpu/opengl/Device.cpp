@@ -170,6 +170,7 @@ void Device::readCapabilities() {
     capabilities.cubeArrays = features.cubeArrays;
     capabilities.depthLayers = depthLayers;
     capabilities.imageViews = features.textureView;
+    capabilities.multisampledTextures = features.multisampledTextures;
     capabilities.originTopLeft = false;
     capabilities.depthRange = features.clipControl ? math::Mat4::DepthRange::ZeroToOne : math::Mat4::DepthRange::NegativeOneToOne;
     capabilities.independentBlend = features.drawBuffersIndexed;
@@ -194,6 +195,7 @@ void Device::readCapabilities() {
         support.mipmaps = support.render && support.filter;
         support.compareFilter = pixel.depth && support.sample;
         support.sampleCounts = renderable ? getSampleCounts(pixel) : std::uint8_t{0};
+        support.sampledCounts = renderable && !pixel.depth && features.multisampledTextures ? static_cast<std::uint8_t>(getSampledCounts(pixel) & support.sampleCounts) : std::uint8_t{0};
     }
 
     // Only OpenGL biases the level of detail in its samplers, and OpenGL ES 3.2 and the extensions of OpenGL ES read border colors, which WebGL2 lacks.
@@ -224,12 +226,27 @@ bool Device::hasComputeVersion() const noexcept {
     return gl.isDesktop() || (!gl.isWeb() && features.majorVersion * 10 + features.minorVersion >= 31);
 }
 
-// The context lists the sample counts of the multisampled renderbuffers of each format, which the multisampled attachments of the device are, into a list that it fills from the start, and one sample stands for every format it draws into. WebGL2 answers only the list itself, so the device asks for no count of its entries.
+// The context lists the sample counts of the multisampled renderbuffers of each format, which the multisampled attachments that no program reads are, into a list that it fills from the start, and one sample stands for every format it draws into. WebGL2 answers only the list itself, so the device asks for no count of its entries.
 std::uint8_t Device::getSampleCounts(const Conversions::Pixel& pixel) const {
     std::array<Gl::Int, 16> listed{};
     gl.getInternalformativ(Gl::kRenderbuffer, pixel.internalFormat, Gl::kSamples, static_cast<Gl::Sizei>(listed.size()), listed.data());
 
     std::uint8_t counts = 1;
+    for (const Gl::Int samples : listed) {
+        if (samples == 2 || samples == 4 || samples == 8) {
+            counts |= static_cast<std::uint8_t>(samples);
+        }
+    }
+
+    return counts;
+}
+
+// The multisampled textures that programs read list their sample counts apart from the renderbuffers, since a context may hold fewer samples for them.
+std::uint8_t Device::getSampledCounts(const Conversions::Pixel& pixel) const {
+    std::array<Gl::Int, 16> listed{};
+    gl.getInternalformativ(Gl::kTexture2dMultisample, pixel.internalFormat, Gl::kSamples, static_cast<Gl::Sizei>(listed.size()), listed.data());
+
+    std::uint8_t counts = 0;
     for (const Gl::Int samples : listed) {
         if (samples == 2 || samples == 4 || samples == 8) {
             counts |= static_cast<std::uint8_t>(samples);
@@ -374,6 +391,15 @@ Gl::Uint Device::makeRenderbuffer(const ImageDesc& desc, const Conversions::Pixe
     return name;
 }
 
+// The samples sit at the same places in every pixel, which a framebuffer that also holds a renderbuffer, such as the depth of the pass, needs.
+Gl::Uint Device::makeMultisampledTexture(const ImageDesc& desc, const Conversions::Pixel& pixel) {
+    Gl::Uint name = 0;
+    gl.genTextures(1, &name);
+    state.bindTexture(0, Gl::kTexture2dMultisample, name);
+    gl.texStorage2DMultisample(Gl::kTexture2dMultisample, desc.sampleCount, pixel.internalFormat, desc.width, desc.height, 1);
+    return name;
+}
+
 Gl::Uint Device::makeTexture(const ImageDesc& desc, const Conversions::Pixel& pixel, Gl::Enum target) {
     Gl::Uint name = 0;
     gl.genTextures(1, &name);
@@ -476,13 +502,22 @@ void Device::uploadTexture(const ImageDesc& desc, const ImageRecord& record) {
     }
 }
 
-// Every image of one sample is a texture of immutable storage, which views of it need, and a texture of 32-bit float depth on a driver that needs it takes a stencil plane, which no pass attaches or clears, since its depth still attaches alone.
+// Every image of one sample is a texture of immutable storage, which views of it need, and a texture of 32-bit float depth on a driver that needs it takes a stencil plane, which no pass attaches or clears, since its depth still attaches alone. A multisampled image that programs may read is a multisampled texture, and the other multisampled images are renderbuffers.
 Device::Image Device::makeImage(const ImageDesc& desc) {
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
     const Conversions::Pixel pixel = Conversions::getPixel(desc.format, gl.isDesktop());
+    const bool multisampled = desc.sampleCount > 1;
+    const bool sampled = !desc.transient && (capabilities.getFormat(desc.format).sampledCounts & static_cast<unsigned>(desc.sampleCount)) != 0;
 
-    ImageRecord record{.target = desc.sampleCount > 1 ? Gl::kRenderbuffer : Conversions::toTextureTarget(desc.type), .pixel = pixel, .description = description};
-    if (record.target == Gl::kRenderbuffer) {
+    ImageRecord record{.target = multisampled ? Gl::kRenderbuffer : Conversions::toTextureTarget(desc.type), .pixel = pixel, .description = description};
+    if (multisampled && sampled) {
+        record.target = Gl::kTexture2dMultisample;
+        record.name = makeMultisampledTexture(desc, pixel);
+        debug.label(Gl::kTexture, record.name, desc.label);
+        return {images.add(std::move(record))};
+    }
+
+    if (multisampled) {
         record.name = makeRenderbuffer(desc, pixel);
         debug.label(Gl::kRenderbuffer, record.name, desc.label);
         return {images.add(std::move(record))};
@@ -558,7 +593,7 @@ Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 }
 
 Device::Program Device::makeProgram(const ProgramDesc& desc) {
-    ProgramSlots::check(desc);
+    ProgramSlots::check(desc, capabilities);
     if (std::ranges::any_of(desc.blocks, [this](const BlockBinding& block) { return block.size > capabilities.maxUniformBlockSize; })) {
         throw ContractError(ContractError::Rule::Program);
     }

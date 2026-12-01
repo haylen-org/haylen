@@ -309,6 +309,43 @@ TEST_F(NullDeviceTest, SamplesNoImageThatThePassResolvesInto) {
     device.commit();
 }
 
+// A multisampled texture slot is flat and reads unfilterable floats or integers on a device with multisampled textures, and it takes a multisampled color image whose format and count the device reads, while a slot of one sample takes none.
+TEST_F(NullDeviceTest, ReadsTheSamplesOfMultisampledImagesThroughMultisampledSlots) {
+    NullDevice device;
+    const std::array<Device::TextureBinding, 1> filtered{{{.slot = 0, .multisampled = true}}};
+    const std::array<Device::TextureBinding, 1> layered{{{.slot = 0, .type = Device::TextureType::Array, .sampleType = Device::SampleType::UnfilterableFloat, .multisampled = true}}};
+    const std::array<Device::TextureBinding, 1> textures{{{.slot = 0, .sampleType = Device::SampleType::UnfilterableFloat, .multisampled = true}}};
+    const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0, .type = Device::SamplerType::NonFiltering}}};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.textures = filtered, .samplers = samplers, .label = "filtered"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.textures = layered, .samplers = samplers, .label = "layered"}); }), gpu::ContractError::Rule::Program);
+
+    const std::array<Device::ColorTarget, 1> targets{};
+    const Device::Pipeline pipeline = device.makePipeline({.program = device.makeProgram({.textures = textures, .samplers = samplers, .label = "samples"}), .colors = targets, .label = "samples"});
+    const Device::Image samples = device.makeImage({.width = 2, .height = 2, .sampleCount = 4, .kind = Device::ImageKind::RenderTarget, .label = "samples"});
+    const Device::Image depth = device.makeImage({.width = 2, .height = 2, .sampleCount = 4, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "depth"});
+    const Device::Image flat = device.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "flat"});
+    const Device::Image target = device.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "target"});
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
+
+    device.beginPass({.colors = colors});
+    device.applyPipeline(pipeline);
+    Device::Bindings bindings;
+    bindings.samplers[0] = device.makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest});
+    bindings.textures[0] = samples;
+    EXPECT_NO_THROW(device.applyBindings(bindings));
+    bindings.textures[0] = depth;
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    bindings.textures[0] = flat;
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    device.endPass();
+    device.commit();
+
+    Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
+    capabilities.multisampledTextures = false;
+    NullDevice limited(Device::Language::None, capabilities);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeProgram({.textures = textures, .samplers = samplers, .label = "samples"}); }), gpu::ContractError::Rule::Program);
+}
+
 // A sampler takes anisotropy only within the device and with linear filters, levels of detail in order, a bias only within the device and a border color only on a device that reads one.
 TEST_F(NullDeviceTest, ChecksSamplersAgainstTheCapabilities) {
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();

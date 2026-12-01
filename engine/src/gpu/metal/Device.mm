@@ -287,6 +287,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     made.cubeArrays = [metal supportsFamily:MTLGPUFamilyApple4] || !apple;
     made.depthLayers = true;
     made.imageViews = true;
+    made.multisampledTextures = true;
     made.memorylessAttachments = hasTileMemory(metal);
     if ([metal supportsFamily:MTLGPUFamilyApple3] || !apple) {
         for (const auto& [name, mode] : kDepthResolveNames) {
@@ -338,6 +339,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
         support.mipmaps = support.filter;
         support.compareFilter = depth;
         support.sampleCounts = !wide || floatFiltering || !apple ? counts : std::uint8_t{1};
+        support.sampledCounts = depth ? std::uint8_t{0} : static_cast<std::uint8_t>(support.sampleCounts & ~1U);
     }
 
     return made;
@@ -895,7 +897,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 
 // The stages come from the library cache, where a program that `prepareProgram` announced finds its libraries made or in the making on the I/O pool.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
-    ProgramSlots::check(desc);
+    ProgramSlots::check(desc, native->capabilities);
 
     if (desc.vertex.source.empty() || desc.fragment.source.empty()) {
         throw ContractError(ContractError::Rule::Program);

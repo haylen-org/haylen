@@ -221,6 +221,20 @@ void main() {
 }
 @end
 
+// Reads the sample that x of the parameters names at each pixel of a multisampled texture of the size of the target.
+@fs samples_fs
+@include_block sample_params
+@sampler_type samples_sampler nonfiltering
+layout(binding=0) uniform texture2DMS samples_texture;
+layout(binding=0) uniform sampler samples_sampler;
+
+out vec4 frag_color;
+
+void main() {
+    frag_color = texelFetch(sampler2DMS(samples_texture, samples_sampler), ivec2(gl_FragCoord.xy), int(lookup.x));
+}
+@end
+
 // Writes white where the depth of the texture passes the comparison of the sampler against the depth of the parameters, and black elsewhere.
 @fs shadow_fs
 @include_block sample_params
@@ -280,6 +294,7 @@ void main() {
 @program cube fullscreen_vs cube_fs
 @program cube_array fullscreen_vs cube_array_fs
 @program unfilterable fullscreen_vs unfilterable_fs
+@program samples fullscreen_vs samples_fs
 @program shadow fullscreen_vs shadow_fs
 @program shadow_layers fullscreen_vs shadow_layers_fs
 @program targets fullscreen_vs targets_fs

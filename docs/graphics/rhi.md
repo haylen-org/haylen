@@ -148,6 +148,7 @@ Every device remembers what it sent last, so a binding, a pipeline or a value th
 - A multisampled depth resolves into a depth stencil image of one sample when its `DepthStencilAttachment` names a `resolve` with its `resolveMipLevel`, `resolveLayer` and `resolveMode`. The modes of `DepthResolve` are `SampleZero`, the depth of the first sample, `Min`, the nearest of the samples, and `Max`, the farthest of them, and `Capabilities::depthResolves` holds the modes that the device takes. A post effect that reads the depth of a multisampled scene, such as ambient occlusion or depth of field, reads its resolve.
 - A depth resolve takes a depth format without stencil, since Vulkan resolves the stencil of a format that has it by the mode of the depth unless the GPU resolves them apart.
 - A transient image, an `ImageDesc` with `transient` set, is a flat render target or depth stencil image of one mip level whose contents never leave the pass that draws into it. Each pass clears it or leaves it undefined and discards it, and nothing samples it, views it, resolves into it or reads it back. On a device with `Capabilities::memorylessAttachments` it takes no memory, since a tile GPU keeps it in the memory of its tiles for the pass alone. The multisampled color that resolves into a texture and the depth that only tests the draws of one pass are the attachments that gain most.
+- A multisampled color image that is not transient may be read sample by sample instead of resolved, as a renderer that resolves by a rule of its own does, such as one that weighs each sample by its brightness. A program declares a `texture2DMS` of the [shader language](shaders.md), whose texture slot has `multisampled` set, is flat and reads `UnfilterableFloat` or integers, and reads one sample with `texelFetch(sampler2DMS(texture, sampler), pixel, sample)`. The device takes such a program only with `Capabilities::multisampledTextures`, and the image only at a count of `FormatSupport::sampledCounts` of its format.
 
 Every device checks the transient rules whether its memory holds the image or not, so a renderer that breaks them fails on every API. Each graphics API decides what a device offers:
 
@@ -317,6 +318,7 @@ A device is lost when the GPU resets or is removed, when its driver fails or upd
 | `maxCubeSize` | The largest side of the square faces of a cube and of a cube array. |
 | `cubeArrays` | Whether images take the type `CubeArray` and programs sample cube arrays. |
 | `imageViews` | Whether `makeView` makes views of ranges of the mip levels and layers of images. |
+| `multisampledTextures` | Whether programs read the samples of a multisampled image one by one through a multisampled texture slot, as a resolve of a renderer's own does. OpenGL ES before 3.1 and WebGL2 lack it. |
 | `depthLayers` | Whether a pass draws depth into a layer after the first of a depth stencil image of an array, a cube or a cube array, such as the later cascades of an array of shadow maps. Only a driver of the [driver issues](#driver-issues) lacks it. |
 | `originTopLeft` | Whether the first row of a render target is its top row. |
 | `depthRange` | The range of depth in clip space, `ZeroToOne` or `NegativeOneToOne` of `math::Mat4::DepthRange`, which the vertex stages write and the projections of the renderers take. |
@@ -332,7 +334,7 @@ A device is lost when the GPU resets or is removed, when its driver fails or upd
 | `maxUniformBlockSize` | The most bytes of one uniform block of a program, whether a uniform buffer feeds it or `applyUniforms` takes it. |
 | `formats` | What the device does with each pixel format, a `FormatSupport` for each value of `PixelFormat`, which `getFormat(format)` returns. |
 
-A `FormatSupport` holds eight values:
+A `FormatSupport` holds nine values:
 
 | Field | Meaning |
 | --- | --- |
@@ -344,6 +346,7 @@ A `FormatSupport` holds eight values:
 | `mipmaps` | The dynamic images and render targets of the format generate their smaller mip levels on the GPU with `generateMipmaps`. |
 | `compareFilter` | A sampler with a compare function and linear filters blends the comparisons of the four nearest texels of the depth format, as the soft edges of shadow maps need. Metal, WebGPU, OpenGL, OpenGL ES and WebGL2 blend every depth format they sample, Direct3D the formats that report the comparison of samples, and Vulkan the formats whose optimal tiling filters linearly. A depth format without it compares through nearest filters alone. |
 | `sampleCounts` | The sample counts that render targets and depth stencil images of the format take, as bits whose values are the counts, so `5` holds one sample and four. A color format that takes more samples than one also resolves into an image of one sample. |
+| `sampledCounts` | The counts above one of the multisampled render targets of the color format that programs read sample by sample, as bits like `sampleCounts`, on a device with `multisampledTextures`, and none elsewhere. |
 
 For example, the light map of lit canvases is `Rgba16Float` only when that format renders, blends and filters, as the [lighting section](../2d/graphics.md#lighting) explains.
 
@@ -433,7 +436,7 @@ A frame capture records every command of the device during some frames into a fi
 - Passes open and close in turn, with attachments of one size and sample count, and a pipeline draws only in a pass whose attachments match it.
 - A draw comes inside a pass, after a pipeline, its bindings and every uniform block of its program, and reads only indices its buffer holds.
 - A buffer follows the [rules of buffers](#buffers): usages that the device has and that serve together, data for an immutable buffer, no copy of a stream buffer, writes, copies and readbacks of whole words inside the buffer, vertex, index and uniform buffers with those usages, and uniform buffers at aligned offsets with room for their block, which no `applyUniforms` of the same slot meets.
-- A texture slot takes an image or a view of its type, one that filters never takes a format the device cannot filter, and a pass never samples a mip level and a layer that it draws or resolves into, while it samples a view of the others.
+- A texture slot takes an image or a view of its type, one that filters never takes a format the device cannot filter, a multisampled slot takes a multisampled color image at a count that its format reads and a slot of one sample takes none, and a pass never samples a mip level and a layer that it draws or resolves into, while it samples a view of the others.
 - Depth stencil attachments and resolves name a mip level and a layer that their image holds, of the size of the pass, a depth attachment takes a layer after the first only with `depthLayers`, a resolve image is no volume, and a depth resolve takes a mode the device has and a format without stencil, as the shared [rules of attachments](#attachments) say.
 - A transient image is a flat attachment of one mip level that each pass clears or leaves undefined and discards, and which nothing samples, views, resolves into or reads back.
 - Writes reach a mip level and a layer of a dynamic image once a call, and mip levels generate only for dynamic images and render targets of a format with `mipmaps`, outside a pass and after the writes of the frame.
@@ -478,6 +481,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Depth into later layers | Yes | Yes | Yes | Yes | Yes, but not on the translator of the Android emulator on SwiftShader 4.0.0.1 | Yes | Yes |
 | Mip generation | A blit | A draw on Direct3D 12, `GenerateMips` on Direct3D 11 | Blits | `glGenerateMipmap` | `glGenerateMipmap` | `glGenerateMipmap` | A draw |
 | Sample counts of each format | 2, 4 and 8 where the GPU takes them, and the 32-bit floats only where the GPU filters them | The counts of each format that the GPU draws into and resolves | The counts of each format in its image format properties | The counts of each format in `GL_SAMPLES` | The counts of each format in `GL_SAMPLES` | The counts of each format in `GL_SAMPLES` | 1 and 4, and 1 alone for the 32-bit floats |
+| Multisampled textures | Yes, each color format at its sample counts | Yes, the color formats with the support `MULTISAMPLE_LOAD` | Yes, the counts of the color formats that the GPU samples, in the image format properties with sampling and in `sampledImageColorSampleCounts` | Yes, as textures of `GL_TEXTURE_2D_MULTISAMPLE` at the counts of each format in `GL_SAMPLES` | From OpenGL ES 3.1, as on OpenGL | No | Yes, the color formats at 4 samples |
 | Sample and draw into formats | Every format, `Depth24Stencil8` as `Depth32FloatStencil8` | From the GPU | From the GPU | Every format | Float targets with extensions | Float targets with extensions | Every format, `Depth32FloatStencil8` with its feature |
 | Blend into 32-bit floats | From the A14 and M1 on, and on Intel Macs | From the GPU | From the GPU | Yes | With `GL_EXT_float_blend` | With `GL_EXT_float_blend` | With the feature `float32-blendable` |
 | Filter 32-bit floats | Where the GPU supports it | From the GPU | From the GPU | Yes | With `GL_OES_texture_float_linear` | With `GL_OES_texture_float_linear` | With the feature `float32-filterable` |
@@ -578,9 +582,9 @@ The same translator of the Android emulator on SwiftShader 4.0.0.1 compiles a co
 
 The Vulkan driver of the Android 16 (API 36) emulator images crashes inside `vkSetDebugUtilsObjectNameEXT` when the device names an image, which it does only with validation on, in Debug builds and tests. The driver of the Android 17 (API 37) images names every object correctly, so the GPU tests of CI run on an API 37 image, and an app that draws through Vulkan with validation on an older emulator image needs a newer image.
 
-### Cube arrays on OpenGL ES
+### Cube arrays and multisampled textures on OpenGL ES
 
-GLSL ES 3.00 has no cube arrays, and GLSL ES 3.10 has them only behind an extension. So the shader compiler writes the `glsl300es` code of a program that samples a cube array as GLSL ES 3.20, `#version 320 es`, and every other program as GLSL ES 3.00. An OpenGL ES context compiles that code only from OpenGL ES 3.2 on, so the OpenGL ES device reports `cubeArrays` only there and refuses such a program elsewhere. WebGL2 runs GLSL ES 3.00 alone and has no cube map array target, so it never has cube arrays. The graphics layer refuses an image of the type `CubeArray` and a shader that samples one on a device without them, with a sentence that names the graphics API.
+GLSL ES 3.00 has no multisampled textures, which GLSL ES 3.10 brings, so the shader compiler writes the `glsl300es` code of a program that reads one as GLSL ES 3.10, `#version 310 es`. The OpenGL ES device reports `multisampledTextures` from OpenGL ES 3.1 on, where its multisampled images that programs may read are textures of `GL_TEXTURE_2D_MULTISAMPLE` made by `glTexStorage2DMultisample`, and WebGL2 has none. GLSL ES 3.00 has no cube arrays, and GLSL ES 3.10 has them only behind an extension. So the shader compiler writes the `glsl300es` code of a program that samples a cube array as GLSL ES 3.20, `#version 320 es`, and every other program as GLSL ES 3.00. An OpenGL ES context compiles that code only from OpenGL ES 3.2 on, so the OpenGL ES device reports `cubeArrays` only there and refuses such a program elsewhere. WebGL2 runs GLSL ES 3.00 alone and has no cube map array target, so it never has cube arrays. The graphics layer refuses an image of the type `CubeArray` and a shader that samples one on a device without them, with a sentence that names the graphics API.
 
 ## Status of the devices
 

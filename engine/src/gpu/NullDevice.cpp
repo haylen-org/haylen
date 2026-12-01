@@ -26,6 +26,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     Capabilities capabilities{.maxImageSize = kMaxImageSize, .maxArrayLayers = kMaxArrayLayers, .maxVolumeSize = kMaxVolumeSize, .maxCubeSize = kMaxImageSize, .originTopLeft = true, .independentBlend = false, .gpuTiming = false, .maxAnisotropy = kMaxAnisotropy, .maxLodBias = kMaxLodBias, .borderColors = true, .storageBuffers = true, .indirectBuffers = true, .maxUniformBlockSize = kMaxUniformBlockSize};
     capabilities.cubeArrays = true;
     capabilities.imageViews = true;
+    capabilities.multisampledTextures = true;
     capabilities.depthLayers = true;
     capabilities.memorylessAttachments = true;
     for (const auto& [name, mode] : kDepthResolveNames) {
@@ -47,6 +48,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
         support.mipmaps = color && support.filter;
         support.compareFilter = depth;
         support.sampleCounts = compressed ? std::uint8_t{0} : kSampleCounts;
+        support.sampledCounts = color ? static_cast<std::uint8_t>(kSampleCounts & ~1U) : std::uint8_t{0};
     }
 
     return capabilities;
@@ -127,7 +129,7 @@ Device::Sampler NullDevice::makeSampler(const SamplerDesc& desc) {
 }
 
 Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
-    ProgramSlots::check(desc);
+    ProgramSlots::check(desc, features);
     if (std::ranges::any_of(desc.blocks, [this](const BlockBinding& block) { return block.size > features.maxUniformBlockSize; })) {
         throw ContractError(ContractError::Rule::Program);
     }
@@ -587,6 +589,10 @@ void NullDevice::checkTexture(const TextureBinding& binding, Image image) const 
     const ImageRules::Description& desc = getImage(image);
     ImageRules::checkSampled(desc);
     if (desc.type != binding.type || (desc.sampleCount > 1) != binding.multisampled) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
+
+    if (binding.multisampled && (features.getFormat(desc.format).sampledCounts & static_cast<unsigned>(desc.sampleCount)) == 0) {
         throw ContractError(ContractError::Rule::Bindings);
     }
 

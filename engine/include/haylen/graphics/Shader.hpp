@@ -53,12 +53,13 @@ class Shader final {
         std::uint32_t size = 0;
     };
 
-    // A texture that the materials of the shader set by its name, of the type that its declaration in the shader gives it.
+    // A texture that the materials of the shader set by its name, of the type that its declaration in the shader gives it. A multisampled texture reads the samples of a multisampled image that a renderer binds, which no material does.
     struct TextureSlot {
         std::string name;
         int slot = 0;
         gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
         gpu::Device::SampleType sampleType = gpu::Device::SampleType::Float;
+        bool multisampled = false;
     };
 
     // A program of the shader made on the GPU device, with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws fill and leave the others empty: its fragment uniform blocks, its textures, and every sampler it declares with the texture whose sampler it takes.

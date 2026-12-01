@@ -23,6 +23,12 @@ Material::Material(graphics::Shader shader) {
         }
     }
 
+    for (const graphics::Shader::TextureSlot& texture : shader.getTextures()) {
+        if (texture.multisampled) {
+            throw std::invalid_argument(std::format("The shader \"{}\" declares the multisampled texture \"{}\", which no material binds. Declare it as a \"texture2D\" to sample a texture of the material.", shader.getName(), texture.name));
+        }
+    }
+
     resource = std::make_shared<MaterialResource>();
     resource->shader = std::move(shader);
 }

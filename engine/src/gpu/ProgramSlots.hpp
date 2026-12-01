@@ -7,13 +7,13 @@
 
 namespace haylen::gpu {
 
-// The check of the slots that a program binds its uniform blocks, textures and samplers at, which every device runs the same way before it reads them. Each binding names a slot of the contract and a binding number at zero or above, a block holds bytes, and no two bindings of one kind and one stage share a slot.
+// The check of the slots that a program binds its uniform blocks, textures and samplers at, which every device runs the same way before it reads them. Each binding names a slot of the contract and a binding number at zero or above, a block holds bytes, a multisampled texture slot is flat and reads no filtered floats on a device with multisampled textures, and no two bindings of one kind and one stage share a slot.
 class ProgramSlots final {
   public:
     ProgramSlots() = delete;
 
-    // Throws `ContractError` of the rule `Program` for a binding outside the slots of the contract, a binding number below zero, a block without bytes or two bindings of one kind and one stage at one slot.
-    static void check(const Device::ProgramDesc& desc);
+    // Throws `ContractError` of the rule `Program` for a binding outside the slots of the contract, a binding number below zero, a block without bytes, a multisampled texture slot that the device or the contract does not take, or two bindings of one kind and one stage at one slot.
+    static void check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities);
 
   private:
     template <typename Binding> [[nodiscard]] static bool shareSlots(std::span<const Binding> bindings) noexcept {

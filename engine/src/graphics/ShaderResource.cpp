@@ -70,7 +70,7 @@ std::uint32_t ShaderResource::readBlockSize(const core::Json& value) {
 
 gpu::Device::TextureType ShaderResource::readTextureType(const core::Json& value) {
     const std::string& type = value.get_ref<const std::string&>();
-    if (type == "2d") {
+    if (type == "2d" || type == "2d_multisample") {
         return gpu::Device::TextureType::Flat;
     }
 
@@ -205,7 +205,8 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const core::Json& value)
 
     std::vector<int> textureSlots;
     for (const core::Json& texture : value.at("textures")) {
-        TextureInfo read{.name = texture.at("name").get<std::string>(), .stage = readStage(texture.at("stage")), .slot = readSlot(texture.at("slot"), gpu::Device::kMaxTextures), .type = readTextureType(texture.at("type")), .sampleType = readSampleType(texture.at("sampleType"))};
+        const core::Json& type = texture.at("type");
+        TextureInfo read{.name = texture.at("name").get<std::string>(), .stage = readStage(texture.at("stage")), .slot = readSlot(texture.at("slot"), gpu::Device::kMaxTextures), .type = readTextureType(type), .sampleType = readSampleType(texture.at("sampleType")), .multisampled = type == "2d_multisample"};
         if (std::ranges::find(textureSlots, read.slot) != textureSlots.end()) {
             throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
         }
@@ -323,7 +324,7 @@ void ShaderResource::readMaterialBindings(const ProgramInfo& program) {
 
     for (const TextureInfo& texture : program.textures) {
         if (std::ranges::find(kEngineTextures, texture.name) == kEngineTextures.end() && std::ranges::find(textures, texture.name, &Shader::TextureSlot::name) == textures.end()) {
-            textures.push_back({.name = texture.name, .slot = texture.slot, .type = texture.type, .sampleType = texture.sampleType});
+            textures.push_back({.name = texture.name, .slot = texture.slot, .type = texture.type, .sampleType = texture.sampleType, .multisampled = texture.multisampled});
         }
     }
 }
@@ -431,7 +432,7 @@ void ShaderResource::describe(const ProgramInfo& program, gpu::Device::Language 
 
     for (const TextureInfo& texture : program.textures) {
         const Binding found = target ? findBinding(target->textureBindings, texture.slot) : Binding{};
-        described.textures.push_back({.slot = texture.slot, .stage = texture.stage, .type = texture.type, .sampleType = texture.sampleType, .binding = found.binding, .set = found.set});
+        described.textures.push_back({.slot = texture.slot, .stage = texture.stage, .type = texture.type, .sampleType = texture.sampleType, .multisampled = texture.multisampled, .binding = found.binding, .set = found.set});
     }
 
     for (const SamplerInfo& sampler : program.samplers) {
@@ -462,10 +463,16 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, std::stri
     }
 
     const ProgramInfo& info = getInfo(program);
+    const gpu::Device::Capabilities& capabilities = device.getCapabilities();
+    const std::string_view api = std::ranges::find(gpu::Device::kApiNames, device.getApi(), &std::pair<std::string_view, gpu::Device::Api>::second)->first;
     const bool samplesCubeArrays = std::ranges::find(info.textures, gpu::Device::TextureType::CubeArray, &TextureInfo::type) != info.textures.end();
-    if (samplesCubeArrays && !device.getCapabilities().cubeArrays) {
-        const std::string_view api = std::ranges::find(gpu::Device::kApiNames, device.getApi(), &std::pair<std::string_view, gpu::Device::Api>::second)->first;
+    if (samplesCubeArrays && !capabilities.cubeArrays) {
         throw std::runtime_error(std::format("The shader \"{}\" samples a texture of the kind \"cubeArray\", which the graphics API \"{}\" of this device lacks. Check \"cubeArrays\" of \"graphics.capabilities()\" before drawing with it.", name, api));
+    }
+
+    const bool readsSamples = std::ranges::find(info.textures, true, &TextureInfo::multisampled) != info.textures.end();
+    if (readsSamples && !capabilities.multisampledTextures) {
+        throw std::runtime_error(std::format("The shader \"{}\" reads the samples of a multisampled texture, which the graphics API \"{}\" of this device lacks. Check \"multisampledTextures\" of \"graphics.capabilities()\" before drawing with it.", name, api));
     }
 
     const std::string label = std::format("{}/{}", name, program);

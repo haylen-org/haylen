@@ -89,6 +89,7 @@ void Gl::readFeatures() {
         features.borderClamp = true;
         features.cubeArrays = true;
         features.textureView = true;
+        features.multisampledTextures = true;
         return;
     }
 
@@ -122,8 +123,9 @@ void Gl::readFeatures() {
     features.astcHdr = hasExtension("GL_KHR_texture_compression_astc_hdr");
     features.borderClamp = version >= 32 || hasExtension("GL_EXT_texture_border_clamp") || hasExtension("GL_OES_texture_border_clamp");
 
-    // Cube arrays belong to OpenGL ES 3.2 alone, since the GLSL ES of a program that samples one is version 3.20, and views of textures come only with an extension of OpenGL ES 3.1.
+    // Cube arrays belong to OpenGL ES 3.2 alone, since the GLSL ES of a program that samples one is version 3.20, multisampled textures to OpenGL ES 3.1, whose GLSL ES 3.10 reads their samples, and views of textures come only with an extension of OpenGL ES 3.1.
     features.cubeArrays = version >= 32;
+    features.multisampledTextures = version >= 31;
     features.textureView = hasExtension("GL_EXT_texture_view") || hasExtension("GL_OES_texture_view");
     suffixes.textureView = hasExtension("GL_EXT_texture_view") ? "EXT" : "OES";
 
@@ -339,6 +341,11 @@ void Gl::loadOptional(GlContext& context) {
     if (features.textureView) {
         bindSuffixed(context, textureView, "glTextureView", suffixes.textureView);
         features.textureView = textureView != nullptr;
+    }
+
+    if (features.multisampledTextures) {
+        bindSuffixed(context, texStorage2DMultisample, "glTexStorage2DMultisample", "");
+        features.multisampledTextures = texStorage2DMultisample != nullptr;
     }
 }
 

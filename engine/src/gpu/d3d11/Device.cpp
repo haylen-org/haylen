@@ -141,10 +141,11 @@ void Device::readCapabilities() {
     capabilities.maxLodBias = 15.99F;
     capabilities.borderColors = true;
 
-    // Feature level 10_1 brings cube arrays, and a view of a range of the mip levels and layers of an image is a shader resource view.
+    // Feature level 10_1 brings cube arrays and the loads of the samples of multisampled images, and a view of a range of the mip levels and layers of an image is a shader resource view.
     capabilities.cubeArrays = true;
     capabilities.depthLayers = true;
     capabilities.imageViews = true;
+    capabilities.multisampledTextures = true;
 
     // Feature level 11_0 brings storage buffers and the arguments of indirect draws, and a constant buffer binds at most 4096 constants of 16 bytes to one block.
     capabilities.storageBuffers = true;
@@ -183,6 +184,10 @@ void Device::readCapabilities() {
             if (SUCCEEDED(device->CheckMultisampleQualityLevels(depth ? Formats::getDepthFormat(format) : Formats::getViewFormat(format), count, &levels)) && levels > 0) {
                 capabilities.formats[index].sampleCounts |= static_cast<std::uint8_t>(count);
             }
+        }
+
+        if (!depth && (view & static_cast<UINT>(D3D11_FORMAT_SUPPORT_MULTISAMPLE_LOAD)) != 0) {
+            capabilities.formats[index].sampledCounts = static_cast<std::uint8_t>(capabilities.formats[index].sampleCounts & ~1U);
         }
     }
 }
@@ -445,7 +450,7 @@ std::vector<Device::Register> Device::readRegisters(std::span<const SamplerBindi
 }
 
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
-    direct3d::ShaderRegisters::check(desc);
+    direct3d::ShaderRegisters::check(desc, capabilities);
 
     ProgramRecord record;
     for (const BlockBinding& block : desc.blocks) {

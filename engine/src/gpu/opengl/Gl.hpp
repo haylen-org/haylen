@@ -141,6 +141,7 @@ class Gl final {
     static constexpr Enum kTexture2d = 0x0DE1;
     static constexpr Enum kTexture3d = 0x806F;
     static constexpr Enum kTexture2dArray = 0x8C1A;
+    static constexpr Enum kTexture2dMultisample = 0x9100;
     static constexpr Enum kTextureCubeMap = 0x8513;
     static constexpr Enum kTextureCubeMapArray = 0x9009;
     static constexpr Enum kTextureCubeMapPositiveX = 0x8515;
@@ -299,6 +300,7 @@ class Gl final {
         bool borderClamp = false;
         bool cubeArrays = false;
         bool textureView = false;
+        bool multisampledTextures = false;
     };
 
     // Loads every entry point of the flavour from the context, which must be current, and throws `std::runtime_error` when the context is older than the flavour needs or lacks one of them.
@@ -375,6 +377,7 @@ class Gl final {
     void (*compressedTexSubImage3D)(Enum target, Int level, Int x, Int y, Int z, Sizei width, Sizei height, Sizei depth, Enum format, Sizei size, const void* data) = nullptr;
     void (*generateMipmap)(Enum target) = nullptr;
     void (*textureView)(Uint texture, Enum target, Uint original, Enum format, Uint firstLevel, Uint levels, Uint firstLayer, Uint layers) = nullptr;
+    void (*texStorage2DMultisample)(Enum target, Sizei samples, Enum format, Sizei width, Sizei height, Boolean fixedLocations) = nullptr;
 
     void (*genSamplers)(Sizei count, Uint* samplers) = nullptr;
     void (*deleteSamplers)(Sizei count, const Uint* samplers) = nullptr;

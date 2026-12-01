@@ -71,6 +71,7 @@ struct ShaderResource {
         int slot = 0;
         gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
         gpu::Device::SampleType sampleType = gpu::Device::SampleType::Float;
+        bool multisampled = false;
     };
 
     struct SamplerInfo {

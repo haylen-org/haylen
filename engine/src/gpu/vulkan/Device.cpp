@@ -133,10 +133,11 @@ void Device::fillCapabilities() {
     capabilities.maxLodBias = limits.maxSamplerLodBias;
     capabilities.borderColors = true;
 
-    // Every Vulkan device makes views of ranges of the mip levels and layers of images, and samples cube arrays on a GPU with the feature that the device turns on for them.
+    // Every Vulkan device makes views of ranges of the mip levels and layers of images and fetches the samples of multisampled images, and samples cube arrays on a GPU with the feature that the device turns on for them.
     capabilities.cubeArrays = context->getEnabledFeatures().imageCubeArray == VK_TRUE;
     capabilities.depthLayers = true;
     capabilities.imageViews = true;
+    capabilities.multisampledTextures = true;
 
     // The resolves of depth take every depth format by the modes that the GPU reports for them, and transient images take no memory on a GPU with memory that it allocates only as the tiles of a pass need it.
     for (const auto& [name, mode] : kDepthResolveNames) {
@@ -172,6 +173,7 @@ void Device::fillCapabilities() {
         support.mipmaps = support.filter && !compressed && context->hasFormatFeatures(vulkanFormat, VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT);
         support.sampleCounts = support.render ? getSampleCounts(vulkanFormat, depth) : std::uint8_t{0};
         support.render = support.sampleCounts != 0;
+        support.sampledCounts = support.render && !depth ? getSampledCounts(vulkanFormat, support.sampleCounts) : std::uint8_t{0};
     }
 }
 
@@ -203,6 +205,18 @@ std::uint8_t Device::getSampleCounts(VkFormat format, bool depth) const {
     }
 
     return static_cast<std::uint8_t>(supported.sampleCounts & kContractSampleCounts);
+}
+
+// The multisampled render targets that programs read take the use of sampling too, at the counts that the GPU samples color images with.
+std::uint8_t Device::getSampledCounts(VkFormat format, std::uint8_t sampleCounts) const {
+    const VkImageUsageFlags usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    VkImageFormatProperties supported{};
+    if (vkGetPhysicalDeviceImageFormatProperties(context->getPhysicalDevice(), format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage, 0, &supported) != VK_SUCCESS) {
+        return 0;
+    }
+
+    const VkSampleCountFlags sampled = supported.sampleCounts & context->getProperties().limits.sampledImageColorSampleCounts;
+    return static_cast<std::uint8_t>(sampled & sampleCounts & ~1U);
 }
 
 // The device waits for the GPU and destroys what it made in the order its objects need: the ones that frames used, the frames, and the swapchains before the logical device.
@@ -954,9 +968,8 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     const VkFormat format = resolveFormat(desc.format);
     const bool depth = ImageInfo::isDepth(desc.format);
     const VkSampleCountFlagBits samples = Conversions::toSampleCount(desc.sampleCount);
-    const VkPhysicalDeviceLimits& limits = context->getProperties().limits;
     const bool attachment = desc.kind == ImageKind::RenderTarget || desc.kind == ImageKind::DepthStencil;
-    const bool sampled = !desc.transient && (samples == VK_SAMPLE_COUNT_1_BIT || (((depth ? limits.sampledImageDepthSampleCounts : limits.sampledImageColorSampleCounts) & static_cast<VkSampleCountFlags>(samples)) != 0));
+    const bool sampled = !desc.transient && (samples == VK_SAMPLE_COUNT_1_BIT || (capabilities.getFormat(desc.format).sampledCounts & static_cast<unsigned>(desc.sampleCount)) != 0);
 
     // A transient image is an attachment alone, which Vulkan allows to live in memory that the GPU allocates only as its tiles need it, so it takes no use of copies or sampling. Every other image is copied into as it starts.
     VkImageUsageFlags usage = desc.transient ? VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT : VK_IMAGE_USAGE_TRANSFER_DST_BIT;
@@ -1204,7 +1217,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         throw std::runtime_error("The Vulkan device stopped working, so it makes no program.");
     }
 
-    ProgramSlots::check(desc);
+    ProgramSlots::check(desc, capabilities);
 
     // The SPIR-V of a program that samples a cube array needs the feature of cube arrays, which a device without them lacks.
     const bool samplesCubeArrays = std::ranges::any_of(desc.textures, [](const TextureBinding& texture) { return texture.type == TextureType::CubeArray; });

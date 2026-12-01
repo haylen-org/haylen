@@ -263,6 +263,22 @@ TEST_F(MaterialTest, SamplesTexturesOfTheKindThatItsShaderDeclares) {
     EXPECT_NE(std::string(fixture.engine().getError()->what()).find("A texture of the kind \"cube\" is no image that a draw shows. Give it to a material whose shader samples a texture of that kind."), std::string::npos);
 }
 
+// A shader that reads the samples of a multisampled texture serves renderers that bind the samples themselves, so a material refuses it.
+TEST_F(MaterialTest, RefusesShadersThatReadTheSamplesOfMultisampledTextures) {
+    const std::vector<std::uint8_t> bytes = test::MaterialShaders::compile("samples", test::MaterialShaders::kSamplesSource);
+    test::EngineFixture fixture({{"content/shaders/samples.shader", std::string(bytes.begin(), bytes.end())}});
+    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/samples.shader");
+    ASSERT_NE(shader.findTexture("view_samples"), nullptr);
+    EXPECT_TRUE(shader.findTexture("view_samples")->multisampled);
+
+    try {
+        const graphics2d::Material material(shader);
+        FAIL() << "A material took a shader that reads the samples of a multisampled texture.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_NE(std::string(error.what()).find("declares the multisampled texture \"view_samples\", which no material binds. Declare it as a \"texture2D\" to sample a texture of the material."), std::string::npos) << error.what();
+    }
+}
+
 TEST_F(MaterialTest, ReloadsItsShaderInPlace) {
     const std::string compiled(test::MaterialShaders::tint().begin(), test::MaterialShaders::tint().end());
     test::EngineFixture fixture({{"content/shaders/tint.shader", compiled}});

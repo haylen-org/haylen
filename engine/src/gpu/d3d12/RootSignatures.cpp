@@ -4,7 +4,6 @@
 #include <stdexcept>
 
 #include "gpu/direct3d/HResult.hpp"
-#include "gpu/direct3d/ShaderRegisters.hpp"
 
 namespace haylen::gpu::d3d12 {
 
@@ -17,8 +16,6 @@ D3D12_SHADER_VISIBILITY RootSignatures::toVisibility(std::size_t stage) noexcept
 }
 
 RootSignatures::Layout RootSignatures::make(const Device::ProgramDesc& desc) {
-    direct3d::ShaderRegisters::check(desc);
-
     Layout layout;
     layout.blockParameters.fill(-1);
     std::vector<D3D12_ROOT_PARAMETER1> parameters;

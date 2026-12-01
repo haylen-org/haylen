@@ -157,6 +157,81 @@ TEST_P(GpuPassTest, ResolvesMultisampledTargets) {
     device().destroy(pipeline);
 }
 
+// A program reads each sample of a multisampled target apart, so the samples of a pixel on the edge of a triangle are each the triangle or the clear, and their mean is what the resolve of the target gives that pixel.
+TEST_P(GpuPassTest, ReadsTheSamplesOfMultisampledTargetsOneByOne) {
+    if (!capabilities().multisampledTextures || (capabilities().getFormat(Device::PixelFormat::Rgba8).sampledCounts & 4U) == 0) {
+        GTEST_SKIP() << "The device reads no samples of a render target of four samples.";
+    }
+
+    const Device::Image samples = makeTarget(kSize, kSize, Device::PixelFormat::Rgba8, 4);
+    const Device::Image resolved = makeTarget(kSize, kSize);
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Pipeline drawing = device().makePipeline({.program = program("color"), .buffers = std::array<Device::VertexBufferLayout, 1>{{{.stride = 28}}}, .attributes = std::array<Device::VertexAttribute, 2>{{{.location = attribute("color", "position"), .format = Device::VertexFormat::Float3}, {.location = attribute("color", "color0"), .offset = 12, .format = Device::VertexFormat::Float4}}}, .colors = formats, .sampleCount = 4, .label = "haylen-test-multisampled"});
+    const std::array<float, 21> vertices{-1.0F, -1.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, -1.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, -1.0F, 1.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F};
+    const Device::Buffer buffer = device().makeBuffer({.data = std::as_bytes(std::span(vertices)), .usage = {.vertex = true}, .label = "haylen-test-triangle"});
+    const std::array<float, 8> uniforms{0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F};
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = samples, .clear = math::Color::black(), .resolve = resolved}}};
+
+    device().beginPass({.colors = colors});
+    device().applyPipeline(drawing);
+    Device::Bindings vertexBindings;
+    vertexBindings.vertexBuffers[0] = buffer;
+    device().applyBindings(vertexBindings);
+    device().applyUniforms(0, std::as_bytes(std::span(uniforms)));
+    device().draw(0, 3, 1);
+    device().endPass();
+
+    // Each sample lands in a target of its own, through a pass that reads it at every pixel.
+    const Device::Pipeline reading = device().makePipeline({.program = program("samples"), .colors = formats, .label = "haylen-test-samples"});
+    const Device::Sampler sampler = device().makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest});
+    std::array<Device::Image, 4> perSample{};
+    for (std::size_t index = 0; index < perSample.size(); ++index) {
+        perSample[index] = makeTarget(kSize, kSize);
+        const std::array<Device::ColorAttachment, 1> target{{{.image = perSample[index]}}};
+        const std::array<float, 4> lookup{static_cast<float>(index), 0.0F, 0.0F, 0.0F};
+        device().beginPass({.colors = target});
+        device().applyPipeline(reading);
+        Device::Bindings bindings;
+        bindings.textures[0] = samples;
+        bindings.samplers[0] = sampler;
+        device().applyBindings(bindings);
+        device().applyUniforms(0, std::as_bytes(std::span(lookup)));
+        device().draw(0, 3, 1);
+        device().endPass();
+    }
+
+    device().commit();
+
+    const Pixels average = read(resolved, kSize, kSize);
+    std::array<Pixels, 4> fetched{};
+    for (std::size_t index = 0; index < fetched.size(); ++index) {
+        fetched[index] = read(perSample[index], kSize, kSize);
+    }
+
+    int mixed = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            float sum = 0.0F;
+            int covered = 0;
+            for (const Pixels& sample : fetched) {
+                const float gray = sample.at(x, y).r;
+                EXPECT_TRUE(gray < 0.01F || gray > 0.99F) << "The sample at " << x << ", " << y << " is " << gray << ", not the triangle or the clear.";
+                sum += gray;
+                covered += gray > 0.5F ? 1 : 0;
+            }
+
+            EXPECT_NEAR(average.at(x, y).r, sum / 4.0F, 2.0F / 255.0F) << "The pixel at " << x << ", " << y;
+            mixed += covered > 0 && covered < 4 ? 1 : 0;
+        }
+    }
+
+    EXPECT_GT(mixed, 0) << "No pixel on the edge of the triangle mixes its samples.";
+    device().destroy(sampler);
+    device().destroy(reading);
+    device().destroy(buffer);
+    device().destroy(drawing);
+}
+
 // Multisampled color and depth that live only inside their pass test depth there and resolve their color, whether the device keeps them in the memory of its tiles or in images of their own.
 TEST_P(GpuPassTest, DrawsIntoTransientAttachmentsWithinTheirPass) {
     const Device::PixelFormat depthFormat = capabilities().getFormat(Device::PixelFormat::Depth24Stencil8).render ? Device::PixelFormat::Depth24Stencil8 : Device::PixelFormat::Depth32FloatStencil8;

@@ -13,7 +13,7 @@ class ShaderRegisters final {
     ShaderRegisters() = delete;
 
     // Throws `ContractError` of the rule `Program` for the slots that `ProgramSlots` refuses and for two bindings of one kind and one stage at one register.
-    static void check(const Device::ProgramDesc& desc);
+    static void check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities);
 
   private:
     template <typename Binding> [[nodiscard]] static bool shareRegisters(std::span<const Binding> bindings) noexcept {

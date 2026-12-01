@@ -88,6 +88,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.cubeArrays = true;
     result.depthLayers = true;
     result.imageViews = true;
+    result.multisampledTextures = true;
     result.originTopLeft = true;
     result.independentBlend = true;
     result.depthResolves = 0;
@@ -123,6 +124,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
         support.storage = storage;
         support.mipmaps = support.render && support.filter;
         support.sampleCounts = !renders ? std::uint8_t{0} : (wideFloat ? std::uint8_t{1} : std::uint8_t{1 | 4});
+        support.sampledCounts = ImageInfo::isDepth(format) ? std::uint8_t{0} : static_cast<std::uint8_t>(support.sampleCounts & ~1U);
     }
 
     return result;
@@ -432,7 +434,7 @@ WGPUPipelineLayout Device::getPipelineLayout(WGPUBindGroupLayout blocks, WGPUBin
 
 // WebGPU programs of Haylen keep their uniform blocks in bind group 0 and their textures and samplers in bind group 1, as the shader compiler writes them.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
-    ProgramSlots::check(desc);
+    ProgramSlots::check(desc, capabilities);
     if (std::ranges::any_of(desc.blocks, [this](const BlockBinding& block) { return block.size > capabilities.maxUniformBlockSize; })) {
         throw ContractError(ContractError::Rule::Program);
     }

@@ -416,13 +416,14 @@ void GraphicsBinding::setField(lua_State* L, const char* name, bool value) {
 
 int GraphicsBinding::capabilities(lua_State* L) {
     const haylen::gpu::Device::Capabilities& device = lua::Runtime::getEngine(L).getGraphics().getGpu().getCapabilities();
-    lua_createtable(L, 0, 20);
+    lua_createtable(L, 0, 22);
     setField(L, "maxTextureSize", device.maxImageSize);
     setField(L, "maxArrayLayers", device.maxArrayLayers);
     setField(L, "maxVolumeSize", device.maxVolumeSize);
     setField(L, "maxCubeSize", device.maxCubeSize);
     setField(L, "cubeArrays", device.cubeArrays);
     setField(L, "imageViews", device.imageViews);
+    setField(L, "multisampledTextures", device.multisampledTextures);
     setField(L, "depthLayers", device.depthLayers);
     setField(L, "originTopLeft", device.originTopLeft);
     lua::Stack::push(L, device.depthRange);
@@ -453,11 +454,11 @@ int GraphicsBinding::capabilities(lua_State* L) {
     return 1;
 }
 
-// What the device does with the format, with the sample counts that its attachments take from one sample up, and none for a format that the device draws not into.
+// What the device does with the format, with the sample counts that its attachments take from one sample up, none for a format that the device draws not into, and the counts of its multisampled images that programs read.
 int GraphicsBinding::formatSupport(lua_State* L) {
     const auto format = lua::Stack::read<haylen::gpu::Device::PixelFormat>(L, 1);
     const haylen::gpu::Device::FormatSupport& support = lua::Runtime::getEngine(L).getGraphics().getGpu().getCapabilities().getFormat(format);
-    lua_createtable(L, 0, 7);
+    lua_createtable(L, 0, 9);
     setField(L, "sample", support.sample);
     setField(L, "filter", support.filter);
     setField(L, "compareFilter", support.compareFilter);
@@ -465,17 +466,22 @@ int GraphicsBinding::formatSupport(lua_State* L) {
     setField(L, "blend", support.blend);
     setField(L, "storage", support.storage);
     setField(L, "mipmaps", support.mipmaps);
+    setCounts(L, "sampleCounts", support.sampleCounts);
+    setCounts(L, "sampledCounts", support.sampledCounts);
+    return 1;
+}
+
+void GraphicsBinding::setCounts(lua_State* L, const char* name, std::uint8_t counts) {
     lua_createtable(L, 4, 0);
     int index = 0;
     for (unsigned count = 1; count <= 128; count *= 2) {
-        if ((support.sampleCounts & count) != 0) {
+        if ((counts & count) != 0) {
             lua::Stack::push(L, static_cast<int>(count));
             lua_rawseti(L, -2, ++index);
         }
     }
 
-    lua_setfield(L, -2, "sampleCounts");
-    return 1;
+    lua_setfield(L, -2, name);
 }
 
 int GraphicsBinding::depthRange(lua_State* L) {

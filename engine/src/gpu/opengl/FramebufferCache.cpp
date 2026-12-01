@@ -29,6 +29,9 @@ void FramebufferCache::attach(Gl::Enum point, const Attachment& attachment) {
     case Gl::kRenderbuffer:
         gl.framebufferRenderbuffer(Gl::kDrawFramebuffer, point, Gl::kRenderbuffer, attachment.name);
         return;
+    case Gl::kTexture2dMultisample:
+        gl.framebufferTexture2D(Gl::kDrawFramebuffer, point, Gl::kTexture2dMultisample, attachment.name, 0);
+        return;
     case Gl::kTextureCubeMap:
         gl.framebufferTexture2D(Gl::kDrawFramebuffer, point, Gl::kTextureCubeMapPositiveX + static_cast<Gl::Enum>(attachment.layer), attachment.name, attachment.mipLevel);
         return;

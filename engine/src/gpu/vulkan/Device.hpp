@@ -347,6 +347,7 @@ class Device final : public gpu::Device {
     void fillCapabilities();
     [[nodiscard]] bool isFeatureEnabled(PixelFormat format) const noexcept;
     [[nodiscard]] std::uint8_t getSampleCounts(VkFormat format, bool depth) const;
+    [[nodiscard]] std::uint8_t getSampledCounts(VkFormat format, std::uint8_t sampleCounts) const;
     void readDriverIssues();
     void shutdown() noexcept;
 

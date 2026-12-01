@@ -123,12 +123,8 @@ void ShaderProgram::readUnits(const Device::ProgramDesc& desc) {
             throw ContractError(ContractError::Rule::Program);
         }
 
-        if (texture->multisampled) {
-            throw ContractError(ContractError::Rule::Program);
-        }
-
         gl.uniform1i(gl.getUniformLocation(name, std::string(pair.glslName).c_str()), static_cast<Gl::Int>(units.size()));
-        units.push_back({.texture = static_cast<std::size_t>(pair.texture), .sampler = static_cast<std::size_t>(pair.sampler), .target = Conversions::toTextureTarget(texture->type)});
+        units.push_back({.texture = static_cast<std::size_t>(pair.texture), .sampler = static_cast<std::size_t>(pair.sampler), .target = texture->multisampled ? Gl::kTexture2dMultisample : Conversions::toTextureTarget(texture->type)});
     }
 }
 
