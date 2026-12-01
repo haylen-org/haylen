@@ -46,6 +46,11 @@ TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirOptionsAsProperties) {
     EXPECT_EQ(lua("return material.model .. ' ' .. f(material.metallic, material.roughness)"), "lit 0.00 0.50");
     fixture.runLua("material.model = 'unlit' material.metallic = 1 material.roughness = 0.2");
     EXPECT_EQ(lua("return other.model .. ' ' .. f(other.metallic, other.roughness)"), "unlit 1.00 0.20");
+
+    fixture.runLua("graphics = require('haylen.graphics') surface = graphics.newTexture(2, 2) material.normalTexture = surface material.occlusionTexture = surface material.normalScale = 0.5 material.occlusionStrength = 0.25 material.emissiveColor = {r = 1, g = 0.5, b = 0, a = 1} material.emissiveStrength = 3");
+    EXPECT_EQ(lua("return tostring(other.normalTexture == surface) .. ' ' .. tostring(other.metallicRoughnessTexture) .. ' ' .. f(other.normalScale, other.occlusionStrength, other.emissiveColor.g, other.emissiveStrength)"), "true nil 0.50 0.25 0.50 3.00");
+    fixture.runLua("material.normalTexture = nil");
+    EXPECT_EQ(lua("return tostring(other.normalTexture) .. ' ' .. tostring(other.occlusionTexture == surface)"), "nil true");
 }
 
 TEST_F(RenderWorld3DLuaTest, LightsReadAndWriteTheirWorld) {
@@ -86,6 +91,8 @@ TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("other:remove(instance)").find("This mesh instance belongs to another render world."), std::string::npos);
     EXPECT_NE(lua("world:setTransforms({instance}, collections.newFloatBuffer(8))").find("Placing the mesh instances needs 16 floats for each one, 16 in all, and the buffer holds 8 from the first position."), std::string::npos);
     EXPECT_NE(lua("material.roughness = 2").find("The roughness of a material must lie from 0 to 1."), std::string::npos);
+    EXPECT_NE(lua("material.emissiveStrength = -1").find("The emissive strength of a material must be a finite number of 0 or more."), std::string::npos);
+    EXPECT_NE(lua("material.occlusionStrength = 2").find("The occlusion strength of a material must lie from 0 to 1."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMaterial({model = 'toon'})").find("unknown value 'toon'"), std::string::npos);
     EXPECT_NE(lua("world:addLight({kind = 'point'})").find("Unknown option \"kind\"."), std::string::npos);
     EXPECT_NE(lua("world:addLight({intensity = -1})").find("The intensity of a light must be a finite number of 0 or more."), std::string::npos);

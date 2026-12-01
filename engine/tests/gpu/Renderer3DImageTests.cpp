@@ -37,7 +37,7 @@
 
 namespace haylen::gpu {
 
-// Draws render worlds with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and reads its pixels back: depth, indices of 16 and 32 bits, blending, the light of the clear color through the output of a view, 2D drawn over 3D, and surfaces lit by directional, point and spot lights.
+// Draws render worlds with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and reads its pixels back: depth, indices of 16 and 32 bits, blending, the light of the clear color through the output of a view, 2D drawn over 3D, surfaces lit by directional, point and spot lights, and the textures of lit materials.
 class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
   protected:
     static constexpr int kSize = 64;
@@ -99,16 +99,32 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data, {.indexType = indexType});
     }
 
-    // A square of 20 meters that faces the camera at the origin, so it covers the whole view, with the normals the options ask for.
-    [[nodiscard]] graphics3d::Mesh3D makeWall(bool withNormals) {
+    // A square of 20 meters that faces the camera at the origin, so it covers the whole view, with the normals the options ask for, and texture coordinates that grow to the right and up, with their tangents when the options ask for them.
+    [[nodiscard]] graphics3d::Mesh3D makeWall(bool withNormals, bool withTangents = false) {
         graphics3d::MeshData3D data;
         data.positions = {{-10.0F, -10.0F, 0.0F}, {10.0F, -10.0F, 0.0F}, {10.0F, 10.0F, 0.0F}, {-10.0F, 10.0F, 0.0F}};
+        data.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
         if (withNormals) {
             data.normals.assign(4, {0.0F, 0.0F, 1.0F});
         }
 
         data.indices = {0, 1, 2, 0, 2, 3};
+        if (withTangents) {
+            data.generateTangents();
+        }
+
         return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    }
+
+    // A texture of one color, whose values reach the program as they are.
+    [[nodiscard]] graphics::Texture makeFlat(math::Color color) {
+        return fixture->engine().getGraphics().createTexture(1, 1, color);
+    }
+
+    void addWall(const graphics3d::Mesh3D& mesh, graphics3d::Material3D::Options options) {
+        options.baseColor = kGray;
+        options.roughness = 1.0F;
+        static_cast<void>(world->add({.mesh = mesh, .materials = {graphics3d::Material3D::create(options)}}));
     }
 
     // A sphere of the radius with its normals, made of rings from the top to the bottom, whose triangles run counter-clockwise seen from outside.
@@ -347,6 +363,52 @@ TEST_P(GpuRenderer3DTest, LightsACubeAndASphereUnderA2DHud) {
     EXPECT_GT(readLight(image, cube + 5, kSize / 2), 0.1F);
     EXPECT_LT(readLight(image, cube - 9, kSize / 2), 0.01F);
     expectColor(image, 2, 2, math::Color::white());
+}
+
+// A normal texture that tilts the normal 30 degrees toward the right of the texture turns the wall toward a sun from the right and away from a sun from the left, and one that tilts it toward the top turns it toward a sun from above, along the tangents of the mesh and along the directions of its texture coordinates on the screen alike, on every graphics API whatever side its rows run from.
+TEST_P(GpuRenderer3DTest, TiltsTheSurfaceByItsNormalTexture) {
+    const graphics::Texture tilted = makeFlat({.r = 0.75F, .g = 0.5F, .b = 0.933F, .a = 1.0F});
+    const math::Vec3 fromRight{-std::sin(math::Math::kPi / 3.0F), 0.0F, -0.5F};
+    const math::Vec3 fromLeft{std::sin(math::Math::kPi / 3.0F), 0.0F, -0.5F};
+    for (const bool tangents : {false, true}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addWall(makeWall(true, tangents), {.normalTexture = tilted});
+        const graphics3d::LightInstance3D sun = world->addLight({.intensity = math::Math::kPi, .direction = fromRight});
+        const float right = readLight(readScene(), kSize / 2, kSize / 2);
+        world->setLight(sun, {.intensity = math::Math::kPi, .direction = fromLeft});
+        const float left = readLight(readScene(), kSize / 2, kSize / 2);
+
+        // The tilted normal meets the sun from the right at 30 degrees instead of 60, and the sun from the left at a right angle.
+        EXPECT_NEAR(right, 0.216F * 0.866F, 0.02F) << (tangents ? "with tangents" : "without tangents");
+        EXPECT_LT(left, 0.01F) << (tangents ? "with tangents" : "without tangents");
+    }
+
+    // The green channel tilts the normal up the image, which the second texture coordinate runs down.
+    const graphics::Texture raised = makeFlat({.r = 0.5F, .g = 0.75F, .b = 0.933F, .a = 1.0F});
+    const math::Vec3 fromAbove{0.0F, -std::sin(math::Math::kPi / 3.0F), -0.5F};
+    for (const bool tangents : {false, true}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addWall(makeWall(true, tangents), {.normalTexture = raised});
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = fromAbove}));
+        EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F * 0.866F, 0.02F) << (tangents ? "with tangents" : "without tangents");
+    }
+}
+
+// The blue channel of the metallic and roughness texture scales the metallic share, the occlusion texture darkens the light that comes from every side, and the emissive color shines without any light.
+TEST_P(GpuRenderer3DTest, ReadsTheMetallicOcclusionAndEmissiveTexturesOfAMaterial) {
+    const graphics3d::Mesh3D wall = makeWall(true);
+    addWall(wall, {.metallic = 1.0F, .metallicRoughnessTexture = makeFlat({.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F})});
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}}));
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F, kLightTolerance);
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    addWall(wall, {.occlusionTexture = makeFlat({.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F})});
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.214F * 0.5F, kLightTolerance);
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    addWall(wall, {.emissiveColor = kGray, .emissiveTexture = makeFlat(math::Color::white()), .emissiveStrength = 2.0F});
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.428F, kLightTolerance);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

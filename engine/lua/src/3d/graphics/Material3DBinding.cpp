@@ -24,6 +24,14 @@ int Material3DBinding::create(lua_State* L) {
         lua::Table::readField(L, 1, "baseColorTexture", options.baseColorTexture);
         lua::Table::readField(L, 1, "metallic", options.metallic);
         lua::Table::readField(L, 1, "roughness", options.roughness);
+        lua::Table::readField(L, 1, "metallicRoughnessTexture", options.metallicRoughnessTexture);
+        lua::Table::readField(L, 1, "normalTexture", options.normalTexture);
+        lua::Table::readField(L, 1, "normalScale", options.normalScale);
+        lua::Table::readField(L, 1, "occlusionTexture", options.occlusionTexture);
+        lua::Table::readField(L, 1, "occlusionStrength", options.occlusionStrength);
+        lua::Table::readField(L, 1, "emissiveColor", options.emissiveColor);
+        lua::Table::readField(L, 1, "emissiveTexture", options.emissiveTexture);
+        lua::Table::readField(L, 1, "emissiveStrength", options.emissiveStrength);
         lua::Table::readField(L, 1, "alphaMode", options.alphaMode);
         lua::Table::readField(L, 1, "alphaCutoff", options.alphaCutoff);
         lua::Table::readField(L, 1, "doubleSided", options.doubleSided);
@@ -49,8 +57,8 @@ template <auto Field> int Material3DBinding::setOption(lua_State* L) {
     return 0;
 }
 
-int Material3DBinding::getBaseColorTexture(lua_State* L) {
-    const graphics::Texture& texture = lua::Userdata::check<Material3D>(L, 1).getOptions().baseColorTexture;
+template <auto Field> int Material3DBinding::getTexture(lua_State* L) {
+    const graphics::Texture& texture = lua::Userdata::check<Material3D>(L, 1).getOptions().*Field;
     if (!texture.isValid()) {
         lua_pushnil(L);
         return 1;
@@ -60,17 +68,17 @@ int Material3DBinding::getBaseColorTexture(lua_State* L) {
     return 1;
 }
 
-// Setting `nil` takes the texture away, so only the base color and the vertex colors give the surface its color.
-int Material3DBinding::setBaseColorTexture(lua_State* L) {
+// Setting `nil` takes the texture away, so the factor of the texture alone gives the surface its value, such as the base color and the vertex colors its color.
+template <auto Field> int Material3DBinding::setTexture(lua_State* L) {
     Material3D& material = lua::Userdata::check<Material3D>(L, 1);
     Material3D::Options options = material.getOptions();
-    options.baseColorTexture = lua_isnil(L, 3) ? graphics::Texture() : lua::Stack::read<graphics::Texture>(L, 3);
+    options.*Field = lua_isnil(L, 3) ? graphics::Texture() : lua::Stack::read<graphics::Texture>(L, 3);
     material.setOptions(options);
     return 0;
 }
 
 void Material3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Material3D>(L).property("model", &lua::Binding::native<&getOption<&Material3D::Options::model>>, &lua::Binding::native<&setOption<&Material3D::Options::model>>).property("metallic", &lua::Binding::native<&getOption<&Material3D::Options::metallic>>, &lua::Binding::native<&setOption<&Material3D::Options::metallic>>).property("roughness", &lua::Binding::native<&getOption<&Material3D::Options::roughness>>, &lua::Binding::native<&setOption<&Material3D::Options::roughness>>).property("baseColor", &lua::Binding::native<&getOption<&Material3D::Options::baseColor>>, &lua::Binding::native<&setOption<&Material3D::Options::baseColor>>).property("baseColorTexture", &lua::Binding::native<&getBaseColorTexture>, &lua::Binding::native<&setBaseColorTexture>).property("alphaMode", &lua::Binding::native<&getOption<&Material3D::Options::alphaMode>>, &lua::Binding::native<&setOption<&Material3D::Options::alphaMode>>).property("alphaCutoff", &lua::Binding::native<&getOption<&Material3D::Options::alphaCutoff>>, &lua::Binding::native<&setOption<&Material3D::Options::alphaCutoff>>).property("doubleSided", &lua::Binding::native<&getOption<&Material3D::Options::doubleSided>>, &lua::Binding::native<&setOption<&Material3D::Options::doubleSided>>).meta("__eq", &lua::Userdata::equal<Material3D>).install();
+    lua::ClassBuilder<Material3D>(L).property("model", &lua::Binding::native<&getOption<&Material3D::Options::model>>, &lua::Binding::native<&setOption<&Material3D::Options::model>>).property("metallic", &lua::Binding::native<&getOption<&Material3D::Options::metallic>>, &lua::Binding::native<&setOption<&Material3D::Options::metallic>>).property("roughness", &lua::Binding::native<&getOption<&Material3D::Options::roughness>>, &lua::Binding::native<&setOption<&Material3D::Options::roughness>>).property("baseColor", &lua::Binding::native<&getOption<&Material3D::Options::baseColor>>, &lua::Binding::native<&setOption<&Material3D::Options::baseColor>>).property("baseColorTexture", &lua::Binding::native<&getTexture<&Material3D::Options::baseColorTexture>>, &lua::Binding::native<&setTexture<&Material3D::Options::baseColorTexture>>).property("metallicRoughnessTexture", &lua::Binding::native<&getTexture<&Material3D::Options::metallicRoughnessTexture>>, &lua::Binding::native<&setTexture<&Material3D::Options::metallicRoughnessTexture>>).property("normalTexture", &lua::Binding::native<&getTexture<&Material3D::Options::normalTexture>>, &lua::Binding::native<&setTexture<&Material3D::Options::normalTexture>>).property("normalScale", &lua::Binding::native<&getOption<&Material3D::Options::normalScale>>, &lua::Binding::native<&setOption<&Material3D::Options::normalScale>>).property("occlusionTexture", &lua::Binding::native<&getTexture<&Material3D::Options::occlusionTexture>>, &lua::Binding::native<&setTexture<&Material3D::Options::occlusionTexture>>).property("occlusionStrength", &lua::Binding::native<&getOption<&Material3D::Options::occlusionStrength>>, &lua::Binding::native<&setOption<&Material3D::Options::occlusionStrength>>).property("emissiveColor", &lua::Binding::native<&getOption<&Material3D::Options::emissiveColor>>, &lua::Binding::native<&setOption<&Material3D::Options::emissiveColor>>).property("emissiveTexture", &lua::Binding::native<&getTexture<&Material3D::Options::emissiveTexture>>, &lua::Binding::native<&setTexture<&Material3D::Options::emissiveTexture>>).property("emissiveStrength", &lua::Binding::native<&getOption<&Material3D::Options::emissiveStrength>>, &lua::Binding::native<&setOption<&Material3D::Options::emissiveStrength>>).property("alphaMode", &lua::Binding::native<&getOption<&Material3D::Options::alphaMode>>, &lua::Binding::native<&setOption<&Material3D::Options::alphaMode>>).property("alphaCutoff", &lua::Binding::native<&getOption<&Material3D::Options::alphaCutoff>>, &lua::Binding::native<&setOption<&Material3D::Options::alphaCutoff>>).property("doubleSided", &lua::Binding::native<&getOption<&Material3D::Options::doubleSided>>, &lua::Binding::native<&setOption<&Material3D::Options::doubleSided>>).meta("__eq", &lua::Userdata::equal<Material3D>).install();
 }
 
 } // namespace haylen::lua::graphics3d

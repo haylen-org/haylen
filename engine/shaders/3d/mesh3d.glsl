@@ -1,10 +1,10 @@
-// The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, and `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face.
+// The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, and `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen.
 @vs mesh3d_vs
 layout(binding=0) uniform mesh3d_view {
     mat4 view_projection;
 };
 
-// The block of the instance, which the renderer keeps for every instance of a world in a uniform buffer and binds at the place of the instance: its world matrix, the inverse transpose of that matrix, which turns normals, and its tint in linear light.
+// The block of the instance, which the renderer keeps for every instance of a world in a uniform buffer and binds at the place of the instance: its world matrix, the matrix that turns its normals, and its tint in linear light.
 layout(binding=1) uniform mesh3d_instance {
     mat4 model;
     mat4 normal_model;
@@ -15,6 +15,10 @@ in vec3 position;
 #ifdef HAYLEN_NORMAL
 in vec3 normal;
 out vec3 world_normal;
+#endif
+#ifdef HAYLEN_TANGENT
+in vec4 tangent;
+out vec4 world_tangent;
 #endif
 #ifdef HAYLEN_LIT
 out vec3 world_position;
@@ -38,6 +42,10 @@ void main() {
 #ifdef HAYLEN_NORMAL
     world_normal = (normal_model * vec4(normal, 0.0)).xyz;
 #endif
+#ifdef HAYLEN_TANGENT
+    // A tangent lies in the surface, so it turns with the surface by the world matrix, and its handedness stays.
+    world_tangent = vec4((model * vec4(tangent.xyz, 0.0)).xyz, tangent.w);
+#endif
 #ifdef HAYLEN_UV
     uv = uv0;
 #endif
@@ -49,11 +57,12 @@ void main() {
 @end
 
 @fs mesh3d_fs
-// The base color in linear light, which the renderer decodes from the sRGB of the material, the settings: the alpha cutoff, 1 when the base color texture holds sRGB values that the sampler does not decode, and 1 when the surface blends, while every other surface draws with an alpha of 1, and the metallic share and the roughness of the surface.
+// The base color in linear light, which the renderer decodes from the sRGB of the material, the settings: the alpha cutoff, 1 when the base color texture holds sRGB values that the sampler does not decode, and 1 when the surface blends, while every other surface draws with an alpha of 1, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode.
 layout(binding=2) uniform mesh3d_material {
     vec4 base_color;
     vec4 material_settings;
     vec4 surface;
+    vec4 emission;
 };
 
 // The lights of the view, at most 16, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, or the linear ground color of a hemisphere times its intensity.
@@ -71,11 +80,25 @@ layout(binding=0) uniform texture2D base_color_texture;
 layout(binding=0) uniform sampler base_color_sampler;
 in vec2 uv;
 #endif
+#ifdef HAYLEN_MAPS
+// The metallic share in the blue channel and the roughness in the green one, the normal in the space of the tangents, the occlusion in the red channel and the emission, each of which the renderer replaces with a white texture that changes nothing when the material has none.
+layout(binding=1) uniform texture2D metallic_roughness_texture;
+layout(binding=1) uniform sampler metallic_roughness_sampler;
+layout(binding=2) uniform texture2D normal_texture;
+layout(binding=2) uniform sampler normal_sampler;
+layout(binding=3) uniform texture2D occlusion_texture;
+layout(binding=3) uniform sampler occlusion_sampler;
+layout(binding=4) uniform texture2D emissive_texture;
+layout(binding=4) uniform sampler emissive_sampler;
+#endif
 #ifdef HAYLEN_COLOR
 in vec4 vertex_color;
 #endif
 #ifdef HAYLEN_NORMAL
 in vec3 world_normal;
+#endif
+#ifdef HAYLEN_TANGENT
+in vec4 world_tangent;
 #endif
 #ifdef HAYLEN_LIT
 in vec3 world_position;
@@ -141,11 +164,13 @@ float fade_with_distance(float distance, float range) {
     return window * window / max(distance * distance, 0.0001);
 }
 
-vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roughness) {
+// The light of the surface: the direct light of each light of the view, and the diffuse light of the ambient and hemisphere lights, which the occlusion darkens, since it comes from every side.
+vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roughness, float occlusion) {
     vec3 diffuse_color = base * (1.0 - metallic);
     vec3 f0 = mix(vec3(0.04), base, metallic);
     float alpha = max(roughness * roughness, kMinAlpha);
-    vec3 result = vec3(0.0);
+    vec3 direct = vec3(0.0);
+    vec3 ambient = vec3(0.0);
     int count = int(light_counts.x + 0.5);
 
     for (int index = 0; index < 16; ++index) {
@@ -157,12 +182,12 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roug
         vec3 color = light_colors[index].rgb;
         int type = int(direction.w + 0.5);
         if (type == 0) {
-            result += reflect_light(n, v, -direction.xyz, diffuse_color, f0, alpha) * color;
+            direct += reflect_light(n, v, -direction.xyz, diffuse_color, f0, alpha) * color;
         } else if (type == 3) {
-            result += diffuse_color / kPi * color;
+            ambient += color;
         } else if (type == 4) {
             float sky = 0.5 - 0.5 * dot(n, direction.xyz);
-            result += diffuse_color / kPi * mix(light_extras[index].rgb, color, sky);
+            ambient += mix(light_extras[index].rgb, color, sky);
         } else {
             vec4 place = light_positions[index];
             vec3 to_light = place.xyz - p;
@@ -174,11 +199,36 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roug
                 float along = clamp((dot(-l, direction.xyz) - cone.x) * cone.y, 0.0, 1.0);
                 fade *= along * along;
             }
-            result += reflect_light(n, v, l, diffuse_color, f0, alpha) * (color * fade);
+            direct += reflect_light(n, v, l, diffuse_color, f0, alpha) * (color * fade);
         }
     }
 
-    return result;
+    return direct + diffuse_color / kPi * ambient * occlusion;
+}
+#endif
+
+#ifdef HAYLEN_MAPS
+// Takes the normal of the normal texture from the space of the tangents of the surface into the world, where its x runs along the first texture coordinate and its y against the second, up the image as glTF lays it out: along the tangents of the mesh, or along the directions of the texture coordinates on the screen, whose frame takes the sign of the side of the screen that each graphics API counts its rows from.
+vec3 map_normal(vec3 n, vec3 p, vec3 texel) {
+    vec3 tangent_normal = vec3((texel.xy * 2.0 - 1.0) * surface.z, texel.z * 2.0 - 1.0);
+#ifdef HAYLEN_TANGENT
+    vec3 t = normalize(world_tangent.xyz - n * dot(n, world_tangent.xyz));
+    vec3 b = cross(n, t) * world_tangent.w;
+#else
+    vec3 dp1 = dFdx(p);
+    vec3 dp2 = dFdy(p);
+    vec2 duv1 = dFdx(uv);
+    vec2 duv2 = dFdy(uv);
+    vec3 dp2_across = cross(dp2, n);
+    vec3 dp1_across = cross(n, dp1);
+    float side = dot(n, cross(dp1, dp2)) < 0.0 ? -1.0 : 1.0;
+    vec3 t = (dp2_across * duv1.x + dp1_across * duv2.x) * side;
+    vec3 b = -(dp2_across * duv1.y + dp1_across * duv2.y) * side;
+    float length_inverse = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
+    t *= length_inverse;
+    b *= length_inverse;
+#endif
+    return normalize(t * tangent_normal.x + b * tangent_normal.y + n * tangent_normal.z);
 }
 #endif
 
@@ -214,7 +264,23 @@ void main() {
         n = -n;
     }
 #endif
-    result.rgb = light_surface(n, v, world_position, result.rgb, surface.x, surface.y);
+    float metallic = surface.x;
+    float roughness = surface.y;
+    float occlusion = 1.0;
+    vec3 emitted = emission.rgb;
+#ifdef HAYLEN_MAPS
+    vec4 metallic_roughness = texture(sampler2D(metallic_roughness_texture, metallic_roughness_sampler), uv);
+    metallic *= metallic_roughness.b;
+    roughness *= metallic_roughness.g;
+    n = map_normal(n, world_position, texture(sampler2D(normal_texture, normal_sampler), uv).rgb);
+    occlusion = 1.0 + surface.w * (texture(sampler2D(occlusion_texture, occlusion_sampler), uv).r - 1.0);
+    vec3 glow = texture(sampler2D(emissive_texture, emissive_sampler), uv).rgb;
+    if (emission.w > 0.5) {
+        glow = decode_srgb(glow);
+    }
+    emitted *= glow;
+#endif
+    result.rgb = light_surface(n, v, world_position, result.rgb, metallic, roughness, occlusion) + emitted;
 #endif
     if (material_settings.z < 0.5) {
         result.a = 1.0;

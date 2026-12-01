@@ -34,6 +34,34 @@ A material is lit by default: it reflects the lights of its world by the metalli
 | `metallic` | A dielectric, such as plastic, wood, stone or skin, whose base color is the color it scatters, with a faint white reflection on top. This is the default. | A metal, such as gold or steel, which scatters nothing and whose base color tints its reflections. |
 | `roughness` | A mirror, whose highlights are small and sharp. | A matte surface, whose highlights spread wide and soft. The default is 0.5. |
 
+A lit material reads more textures at the first texture coordinates of its mesh, as glTF lays them out, and each one changes one part of the surface from point to point:
+
+| Texture | Channels | What it does |
+| --- | --- | --- |
+| `metallicRoughnessTexture` | Roughness in green, metallic share in blue. | Multiplies `roughness` and `metallic`, so one material holds rusty and polished patches. |
+| `normalTexture` | A normal in the space of the tangents of the surface. | Tilts the surface by `normalScale` to show bumps, grooves and scratches that the mesh does not hold. |
+| `occlusionTexture` | Occlusion in red. | Darkens the light that comes from every side, the ambient and hemisphere lights, in creases and corners, by `occlusionStrength`. |
+| `emissiveTexture` | An sRGB color. | Multiplies `emissiveColor`. |
+
+The metallic and roughness, normal and occlusion textures hold linear values, as the images that tools bake for them do, and a material reads them as they are. Many tools pack occlusion, roughness and metallic share into the red, green and blue channels of one texture, and a material takes that texture as both `metallicRoughnessTexture` and `occlusionTexture`. A normal texture follows the tangents of the mesh when the mesh has them, and otherwise the directions in which its texture coordinates grow, so a mesh made with `generateTangents` matches the tool that baked the texture exactly.
+
+A lit material gives off light too: its `emissiveColor`, in sRGB, times its `emissiveStrength`, in candela per square meter, whatever lights reach it, as a screen, a lamp shade or lava does. The default emissive color is black, so a material gives off nothing until it asks.
+
+```lua
+local assets = require('haylen.assets')
+
+local surface = assets.texture('textures/panel-surface.png', {filter = 'linear'})
+local panel = graphics3d.newMaterial({
+    baseColorTexture = assets.texture('textures/panel-color.png', {filter = 'linear'}),
+    metallicRoughnessTexture = surface,
+    occlusionTexture = surface,
+    normalTexture = assets.texture('textures/panel-normal.png', {filter = 'linear'}),
+    emissiveTexture = assets.texture('textures/panel-lights.png', {filter = 'linear'}),
+    emissiveColor = {r = 1, g = 1, b = 1, a = 1},
+    emissiveStrength = 4,
+})
+```
+
 A material whose `model` is `'unlit'` ignores the lights and shows its color as it is, which suits a user interface in 3D, a sky, a hologram or a scene drawn with the colors of its vertices.
 
 ```lua

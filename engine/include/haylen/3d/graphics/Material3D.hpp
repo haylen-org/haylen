@@ -14,7 +14,7 @@
 
 namespace haylen::graphics3d {
 
-// Shared handle to how a surface of a mesh draws: its base color, multiplied by its base color texture and the colors of the vertices, how light reflects from it, and how its alpha draws, which also picks the queue it draws in. Every handle sees the changes of the others from the next frame.
+// Shared handle to how a surface of a mesh draws: its base color, multiplied by its base color texture and the colors of the vertices, how light reflects from it, the light it gives off, and how its alpha draws, which also picks the queue it draws in. Every handle sees the changes of the others from the next frame.
 class Material3D final {
   public:
     // A lit surface reflects the lights of its world by the metallic and roughness model of glTF, and an unlit one shows its color as it is, whatever lights its world holds.
@@ -30,13 +30,21 @@ class Material3D final {
         Blend,
     };
 
-    // The metallic share runs from 0 for a dielectric, such as plastic, wood or skin, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. The roughness runs from 0 for a mirror to 1 for a matte surface.
+    // The metallic share runs from 0 for a dielectric, such as plastic, wood or skin, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. The roughness runs from 0 for a mirror to 1 for a matte surface. The textures follow glTF and the first texture coordinates of the mesh: the metallic and roughness texture scales the metallic share by its blue channel and the roughness by its green one, the normal texture tilts the normal of the surface in the space of its tangents, by its scale, the occlusion texture darkens the light that comes from every side by its red channel, as much as its strength says, and the emissive texture multiplies the emissive color. The emissive color is sRGB, and the surface gives off that color times its strength in candela per square meter, whatever lights it.
     struct Options {
         Model model = Model::Lit;
         math::Color baseColor = math::Color::white();
         graphics::Texture baseColorTexture{};
         float metallic = 0.0F;
         float roughness = 0.5F;
+        graphics::Texture metallicRoughnessTexture{};
+        graphics::Texture normalTexture{};
+        float normalScale = 1.0F;
+        graphics::Texture occlusionTexture{};
+        float occlusionStrength = 1.0F;
+        math::Color emissiveColor = math::Color::black();
+        graphics::Texture emissiveTexture{};
+        float emissiveStrength = 1.0F;
         AlphaMode alphaMode = AlphaMode::Opaque;
         float alphaCutoff = 0.5F;
 
@@ -44,7 +52,7 @@ class Material3D final {
         bool doubleSided = false;
     };
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a cutoff, a metallic share or a roughness outside 0 to 1, a color that is not finite or a texture that is not flat.
+    // Makes a material of the options. Throws `std::invalid_argument` for a cutoff, a metallic share, a roughness or an occlusion strength outside 0 to 1, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0 or a texture that is not flat.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -65,6 +73,9 @@ class Material3D final {
     // Grows with every change of the options.
     [[nodiscard]] std::uint32_t getVersion() const noexcept;
 
+    // Whether the material has a texture besides its base color texture, which a lit surface reads.
+    [[nodiscard]] bool hasSurfaceTextures() const noexcept;
+
     [[nodiscard]] bool operator==(const Material3D& other) const noexcept {
         return state == other.state;
     }
@@ -75,6 +86,8 @@ class Material3D final {
     explicit Material3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
     static void check(const Options& options);
+    static void checkTexture(const graphics::Texture& texture, std::string_view role);
+    [[nodiscard]] static bool isFinite(math::Color color) noexcept;
 
     std::shared_ptr<State> state;
 };

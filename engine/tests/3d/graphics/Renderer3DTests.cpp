@@ -213,6 +213,29 @@ TEST_F(Renderer3DTest, DrawsLitAndUnlitSurfacesWithProgramsOfTheirOwn) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 4);
 }
 
+// Lit materials with different textures past their base color share one program and its pipeline, which reads a white texture for each texture a material lacks, and a mesh with tangents takes a program of its own.
+TEST_F(Renderer3DTest, SharesOneProgramBetweenMaterialsWithDifferentTextures) {
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.normals.assign(3, {0.0F, 0.0F, 1.0F});
+    data.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {0.5F, 0.0F}};
+    data.indices = {0, 1, 2};
+    const Mesh3D flat = Mesh3D::create(fixture.engine().getGraphics(), data);
+    data.generateTangents();
+    const Mesh3D tangent = Mesh3D::create(fixture.engine().getGraphics(), data);
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(1, 1, math::Color::white());
+    const Material3D bumpy = Material3D::create({.normalTexture = texture});
+    const Material3D glowing = Material3D::create({.emissiveTexture = texture});
+    static_cast<void>(world->add({.mesh = flat, .materials = {bumpy}, .transform = placedAt({-1.0F, 0.0F, 0.0F})}));
+    static_cast<void>(world->add({.mesh = flat, .materials = {glowing}, .transform = placedAt({0.0F, 0.0F, 0.0F})}));
+    static_cast<void>(world->add({.mesh = tangent, .materials = {bumpy}, .transform = placedAt({1.0F, 0.0F, 0.0F})}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    EXPECT_EQ(getRenderer().getStats().pipelineChanges, 2U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 3);
+}
+
 TEST_F(Renderer3DTest, DrawsIntoTheCaptureThatIsOpen) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 32);

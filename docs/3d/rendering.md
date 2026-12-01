@@ -77,7 +77,7 @@ A view draws each submesh of each instance with the material of its slot, in thr
 
 Opaque and masked surfaces sort by their pipeline first, so a view changes its pipeline as seldom as it can, and then near surfaces draw first, so the depth test skips the work of what they hide. Blended surfaces draw last, from the farthest to the nearest, since each one mixes with what lies behind it. A blended surface writes no depth, so it never hides a blended surface behind it.
 
-The pipeline of a submesh follows its mesh and its material: whether the mesh has normals, texture coordinates and colors of its vertices, how its vertices lie in its buffers, the size of its indices, and whether the material is lit and has a base color texture, a mask and two sides. A material with `doubleSided` draws the back faces too, and every other surface draws only the faces whose corners run counter-clockwise as the camera sees them.
+The pipeline of a submesh follows its mesh and its material: whether the mesh has normals, tangents, texture coordinates and colors of its vertices, how its vertices lie in its buffers, the size of its indices, and whether the material is lit and has a base color texture, other textures, a mask and two sides. A lit material with any texture past its base color draws with a program that reads all four of them, and takes a white texture, which changes nothing, for each one it lacks, so a set of models with different textures still shares one pipeline. A material with `doubleSided` draws the back faces too, and every other surface draws only the faces whose corners run counter-clockwise as the camera sees them.
 
 ## How surfaces reflect light
 
@@ -87,6 +87,8 @@ A lit surface reflects each light of its view by the metallic and roughness mode
 - The specular part reflects the light like a blurred mirror. Its strength follows the angle at which the eye sees the surface, which makes every surface shine more at grazing angles, and its spread follows the roughness, from a sharp small highlight to a wide soft one. A dielectric reflects about 4 percent of white, and a metal reflects its base color.
 
 An ambient or hemisphere light adds only a diffuse part, since it comes from every side. A surface takes no other light, so a side that no light reaches stays dark unless an ambient or hemisphere light fills it.
+
+The textures of a lit material change the surface from point to point before the lights reach it: the metallic and roughness texture scales those two shares, the normal texture tilts the normal, and the occlusion texture darkens the light of the ambient and hemisphere lights, which come from every side, while the direct light of the other lights keeps its strength. The emission of the material adds to the light the surface sends to the eye.
 
 The normals of a mesh tell each point which way it faces, and the renderer turns them by the matrix of the instance, so a mesh scaled more on one axis keeps the right normals. A lit mesh without normals takes the normal of each face, so its faces look flat, as the sides of a crystal do. The back face of a surface drawn from both sides faces the other way.
 

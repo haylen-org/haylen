@@ -31,6 +31,11 @@ Material3D Material3D::create() {
     return create(Options{});
 }
 
+bool Material3D::hasSurfaceTextures() const noexcept {
+    const Options& options = state->options;
+    return options.metallicRoughnessTexture.isValid() || options.normalTexture.isValid() || options.occlusionTexture.isValid() || options.emissiveTexture.isValid();
+}
+
 const Material3D::Options& Material3D::getOptions() const noexcept {
     return state->options;
 }
@@ -50,9 +55,12 @@ std::uint32_t Material3D::getVersion() const noexcept {
 }
 
 void Material3D::check(const Options& options) {
-    const math::Color& color = options.baseColor;
-    if (!(std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a))) {
+    if (!isFinite(options.baseColor)) {
         throw std::invalid_argument("The base color of a material must hold finite numbers.");
+    }
+
+    if (!isFinite(options.emissiveColor)) {
+        throw std::invalid_argument("The emissive color of a material must hold finite numbers.");
     }
 
     if (!(options.alphaCutoff >= 0.0F && options.alphaCutoff <= 1.0F)) {
@@ -67,9 +75,33 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("The roughness of a material must lie from 0 to 1.");
     }
 
-    if (options.baseColorTexture.isValid() && options.baseColorTexture.getType() != gpu::Device::TextureType::Flat) {
-        throw std::invalid_argument(std::format("The base color texture of a material must be a flat texture, not one of the kind \"{}\".", graphics::Texture::typeName(options.baseColorTexture.getType())));
+    if (!(options.occlusionStrength >= 0.0F && options.occlusionStrength <= 1.0F)) {
+        throw std::invalid_argument("The occlusion strength of a material must lie from 0 to 1.");
     }
+
+    if (!std::isfinite(options.normalScale)) {
+        throw std::invalid_argument("The normal scale of a material must be a finite number.");
+    }
+
+    if (!(std::isfinite(options.emissiveStrength) && options.emissiveStrength >= 0.0F)) {
+        throw std::invalid_argument("The emissive strength of a material must be a finite number of 0 or more.");
+    }
+
+    checkTexture(options.baseColorTexture, "base color");
+    checkTexture(options.metallicRoughnessTexture, "metallic and roughness");
+    checkTexture(options.normalTexture, "normal");
+    checkTexture(options.occlusionTexture, "occlusion");
+    checkTexture(options.emissiveTexture, "emissive");
+}
+
+void Material3D::checkTexture(const graphics::Texture& texture, std::string_view role) {
+    if (texture.isValid() && texture.getType() != gpu::Device::TextureType::Flat) {
+        throw std::invalid_argument(std::format("The {} texture of a material must be a flat texture, not one of the kind \"{}\".", role, graphics::Texture::typeName(texture.getType())));
+    }
+}
+
+bool Material3D::isFinite(math::Color color) noexcept {
+    return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a);
 }
 
 } // namespace haylen::graphics3d

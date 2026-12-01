@@ -326,9 +326,17 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | --- | --- | --- | --- |
 | `model` | string | `'lit'` | `'lit'` reflects the lights of the world by the metallic and roughness model of glTF, and `'unlit'` shows the color as it is. |
 | `baseColor` | `Color` | white | The color of the surface in sRGB, multiplied by the texture and the colors of the vertices. |
-| `baseColorTexture` | `Texture` or `nil` | `nil` | The flat texture of the color, which `uv0` of the mesh reads. A texture of another kind raises `The base color texture of a material must be a flat texture, not one of the kind "<kind>".` |
+| `baseColorTexture` | `Texture` or `nil` | `nil` | The flat texture of the color, which `uv0` of the mesh reads, as every texture of a material does. A texture of another kind raises `The base color texture of a material must be a flat texture, not one of the kind "<kind>".`, and so does every other texture with its own name. |
 | `metallic` | number | `0` | From 0 for a dielectric, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. Another value raises `The metallic share of a material must lie from 0 to 1.` |
 | `roughness` | number | `0.5` | From 0 for a mirror to 1 for a matte surface. Another value raises `The roughness of a material must lie from 0 to 1.` |
+| `metallicRoughnessTexture` | `Texture` or `nil` | `nil` | The linear texture whose blue channel scales `metallic` and whose green channel scales `roughness`. |
+| `normalTexture` | `Texture` or `nil` | `nil` | The linear texture of normals in the space of the tangents of the surface. |
+| `normalScale` | number | `1` | How far the normal texture tilts the surface, any finite number. Another value raises `The normal scale of a material must be a finite number.` |
+| `occlusionTexture` | `Texture` or `nil` | `nil` | The linear texture whose red channel darkens the light of the ambient and hemisphere lights. |
+| `occlusionStrength` | number | `1` | How much the occlusion texture darkens, from 0 to 1. Another value raises `The occlusion strength of a material must lie from 0 to 1.` |
+| `emissiveColor` | `Color` | black | The color the surface gives off in sRGB, whatever lights it. A color that is not finite raises `The emissive color of a material must hold finite numbers.` |
+| `emissiveTexture` | `Texture` or `nil` | `nil` | The sRGB texture that multiplies `emissiveColor`. |
+| `emissiveStrength` | number | `1` | The light the surface gives off for a white emissive color, in candela per square meter, 0 or more. Another value raises `The emissive strength of a material must be a finite number of 0 or more.` |
 | `alphaMode` | string | `'opaque'` | `'opaque'` ignores the alpha, `'mask'` draws only where the alpha reaches `alphaCutoff`, and `'blend'` draws over what lies behind, sorted from back to front. |
 | `alphaCutoff` | number | `0.5` | The alpha from which a masked surface draws, from 0 to 1. Another value raises `The alpha cutoff of a material must lie from 0 to 1.` |
 | `doubleSided` | boolean | `false` | Whether the back faces draw too. |

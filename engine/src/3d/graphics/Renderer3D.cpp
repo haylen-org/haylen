@@ -98,6 +98,7 @@ struct Renderer3D::State {
         std::array<float, 4> baseColor{};
         std::array<float, 4> settings{};
         std::array<float, 4> surface{};
+        std::array<float, 4> emission{};
     };
 
     struct InstanceBlock {
@@ -125,17 +126,24 @@ struct Renderer3D::State {
     static constexpr int kOutputBlock = 0;
     static constexpr int kTurnBlock = 1;
 
-    // The programs of the mesh program, by the bits of its variants: a base color texture, colors of the vertices, an alpha mask, the lights of the view and normals of the mesh, which only a lit surface reads, so the names of normals without lights stay empty.
+    // The bits of the variants of the mesh program: texture coordinates that read a base color texture, colors of the vertices, an alpha mask, the lights of the view, normals of the mesh, the other textures of a lit material, which need texture coordinates, and tangents of the mesh, which only those textures read.
     static constexpr std::uint32_t kTextureBit = 1;
     static constexpr std::uint32_t kColorBit = 2;
     static constexpr std::uint32_t kMaskBit = 4;
     static constexpr std::uint32_t kLitBit = 8;
     static constexpr std::uint32_t kNormalBit = 16;
-    static constexpr std::uint32_t kVariantBits = 31;
-    static constexpr std::array<std::string_view, 32> kMeshPrograms{"mesh3d", "mesh3d_uv", "mesh3d_color", "mesh3d_uv_color", "mesh3d_mask", "mesh3d_uv_mask", "mesh3d_color_mask", "mesh3d_uv_color_mask", "mesh3d_lit", "mesh3d_lit_uv", "mesh3d_lit_color", "mesh3d_lit_uv_color", "mesh3d_lit_mask", "mesh3d_lit_uv_mask", "mesh3d_lit_color_mask", "mesh3d_lit_uv_color_mask", "", "", "", "", "", "", "", "", "mesh3d_lit_normal", "mesh3d_lit_normal_uv", "mesh3d_lit_normal_color", "mesh3d_lit_normal_uv_color", "mesh3d_lit_normal_mask", "mesh3d_lit_normal_uv_mask", "mesh3d_lit_normal_color_mask", "mesh3d_lit_normal_uv_color_mask"};
+    static constexpr std::uint32_t kMapsBit = 32;
+    static constexpr std::uint32_t kTangentBit = 64;
+    static constexpr std::uint32_t kVariantBits = 127;
+
+    // The programs of the mesh program by the bits of their variants, which `engine/CMakeLists.txt` compiles.
+    static constexpr std::array<std::pair<std::uint32_t, std::string_view>, 36> kMeshPrograms{{{0, "mesh3d"}, {1, "mesh3d_uv"}, {2, "mesh3d_color"}, {3, "mesh3d_uv_color"}, {4, "mesh3d_mask"}, {5, "mesh3d_uv_mask"}, {6, "mesh3d_color_mask"}, {7, "mesh3d_uv_color_mask"}, {8, "mesh3d_lit"}, {9, "mesh3d_lit_uv"}, {10, "mesh3d_lit_color"}, {11, "mesh3d_lit_uv_color"}, {12, "mesh3d_lit_mask"}, {13, "mesh3d_lit_uv_mask"}, {14, "mesh3d_lit_color_mask"}, {15, "mesh3d_lit_uv_color_mask"}, {24, "mesh3d_lit_normal"}, {25, "mesh3d_lit_normal_uv"}, {26, "mesh3d_lit_normal_color"}, {27, "mesh3d_lit_normal_uv_color"}, {28, "mesh3d_lit_normal_mask"}, {29, "mesh3d_lit_normal_uv_mask"}, {30, "mesh3d_lit_normal_color_mask"}, {31, "mesh3d_lit_normal_uv_color_mask"}, {41, "mesh3d_lit_maps"}, {43, "mesh3d_lit_maps_color"}, {45, "mesh3d_lit_maps_mask"}, {47, "mesh3d_lit_maps_color_mask"}, {57, "mesh3d_lit_normal_maps"}, {59, "mesh3d_lit_normal_maps_color"}, {61, "mesh3d_lit_normal_maps_mask"}, {63, "mesh3d_lit_normal_maps_color_mask"}, {121, "mesh3d_lit_normal_tangent_maps"}, {123, "mesh3d_lit_normal_tangent_maps_color"}, {125, "mesh3d_lit_normal_tangent_maps_mask"}, {127, "mesh3d_lit_normal_tangent_maps_color_mask"}}};
 
     // The vertex inputs of the mesh program, by the attributes of meshes they read.
-    static constexpr std::array<std::pair<MeshData3D::Semantic, std::string_view>, 4> kInputs{{{MeshData3D::Semantic::Position, "position"}, {MeshData3D::Semantic::Normal, "normal"}, {MeshData3D::Semantic::Uv0, "uv0"}, {MeshData3D::Semantic::Color, "color"}}};
+    static constexpr std::array<std::pair<MeshData3D::Semantic, std::string_view>, 5> kInputs{{{MeshData3D::Semantic::Position, "position"}, {MeshData3D::Semantic::Normal, "normal"}, {MeshData3D::Semantic::Tangent, "tangent"}, {MeshData3D::Semantic::Uv0, "uv0"}, {MeshData3D::Semantic::Color, "color"}}};
+
+    // The texture slots of the textures of a lit material after its base color texture: metallic and roughness, normal, occlusion and emissive.
+    static constexpr int kSurfaceTextures = 4;
 
     // The world buffers start with room for this many instances and double when a world outgrows them.
     static constexpr std::size_t kInitialCapacity = 64;
@@ -155,6 +163,9 @@ struct Renderer3D::State {
     [[nodiscard]] static math::Mat4 getNormalModel(const math::Mat4& model) noexcept;
     [[nodiscard]] static InstanceBlock makeInstanceBlock(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D::LightOptions& light) noexcept;
+    [[nodiscard]] static MaterialBlock makeMaterialBlock(const Material3D::Options& options, Queue queue) noexcept;
+    [[nodiscard]] static bool isEncoded(const graphics::Texture& texture) noexcept;
+    void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
 
     void loadShaders();
     [[nodiscard]] math::Rect getDestination(std::size_t destination) const;
@@ -212,18 +223,28 @@ Renderer3D::State::Queue Renderer3D::State::getQueue(const Material3D& material)
     return Queue::Blend;
 }
 
-// A base color texture reaches the program only from a mesh with texture coordinates, and normals only a lit surface.
+// Textures reach the program only from a mesh with texture coordinates, normals and the textures past the base color only a lit surface, and tangents only those textures. The textures past the base color read the base color texture too, a white one for a material without it.
 std::uint32_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
+    const bool coordinates = mesh.has(MeshData3D::Semantic::Uv0);
+    const bool lit = options.model == Material3D::Model::Lit;
+    const bool maps = lit && coordinates && material.hasSurfaceTextures();
     std::uint32_t variant = 0;
-    if (options.baseColorTexture.isValid() && mesh.has(MeshData3D::Semantic::Uv0)) {
+    if (coordinates && (options.baseColorTexture.isValid() || maps)) {
         variant |= kTextureBit;
     }
 
-    if (options.model == Material3D::Model::Lit) {
+    if (lit) {
         variant |= kLitBit;
         if (mesh.has(MeshData3D::Semantic::Normal)) {
             variant |= kNormalBit;
+        }
+    }
+
+    if (maps) {
+        variant |= kMapsBit;
+        if ((variant & kNormalBit) != 0 && mesh.has(MeshData3D::Semantic::Tangent)) {
+            variant |= kTangentBit;
         }
     }
 
@@ -245,7 +266,7 @@ std::uint32_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
     const std::uint32_t sided = options.doubleSided ? 1U : 0U;
     const std::uint32_t layout = mesh.getLayout() == Mesh3D::Layout::SeparatePositions ? 1U : 0U;
     const std::uint32_t wide = mesh.getIndexType() == gpu::Device::IndexType::UInt32 ? 1U : 0U;
-    return variant | (sided << 5U) | (layout << 6U) | (attributes << 7U) | (wide << 13U);
+    return variant | (sided << 7U) | (layout << 8U) | (attributes << 9U) | (wide << 15U);
 }
 
 // Opaque and masked surfaces sort by pipeline, material and mesh, so the draws change state as seldom as they can, and then from front to back in coarse steps of distance, so near surfaces hide the work of far ones. Blended surfaces sort from back to front first, since each draws over what lies behind it.
@@ -253,10 +274,10 @@ std::uint64_t Renderer3D::State::makeKey(Queue queue, std::uint32_t pipeline, co
     const auto queueBits = static_cast<std::uint64_t>(queue) << 62U;
     const std::uint64_t distanceBits = getOrderedBits(distance);
     if (queue == Queue::Blend) {
-        return queueBits | ((0xFFFFFFFFULL - distanceBits) << 30U) | (static_cast<std::uint64_t>(pipeline & 0x3FFFU) << 16U) | (material.getId() & 0xFFFFU);
+        return queueBits | ((0xFFFFFFFFULL - distanceBits) << 30U) | (static_cast<std::uint64_t>(pipeline & 0xFFFFU) << 14U) | (material.getId() & 0x3FFFU);
     }
 
-    return queueBits | (static_cast<std::uint64_t>(pipeline & 0x3FFFU) << 48U) | (static_cast<std::uint64_t>(material.getId() & 0xFFFFFU) << 28U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFFU) << 12U) | (distanceBits >> 20U);
+    return queueBits | (static_cast<std::uint64_t>(pipeline & 0xFFFFU) << 46U) | (static_cast<std::uint64_t>(material.getId() & 0xFFFFFU) << 26U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFFU) << 10U) | (distanceBits >> 22U);
 }
 
 // The bits of a float that is not negative grow with its value, so they order distances as integers do.
@@ -288,6 +309,33 @@ Renderer3D::State::InstanceBlock Renderer3D::State::makeInstanceBlock(const Rend
     const math::Mat4& model = instances.transforms[place];
     const math::Color tint = instances.tints[place].getLinear();
     return {.model = model.values, .normalModel = getNormalModel(model).values, .tint = {tint.r, tint.g, tint.b, tint.a}};
+}
+
+// A texture of sRGB bytes that the sampler does not decode reaches the program as it is, and the program decodes it. A material without a normal texture takes a normal scale of 0, so the white texture in its place leaves the normal of the surface as it is.
+Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Material3D::Options& options, Queue queue) noexcept {
+    const math::Color base = options.baseColor.getLinear();
+    const math::Color emissive = options.emissiveColor.getLinear();
+    const float baseEncoded = isEncoded(options.baseColorTexture) ? 1.0F : 0.0F;
+    const float emissiveEncoded = isEncoded(options.emissiveTexture) ? 1.0F : 0.0F;
+    const float normalScale = options.normalTexture.isValid() ? options.normalScale : 0.0F;
+    const float strength = options.emissiveStrength;
+    return {
+        .baseColor = {base.r, base.g, base.b, base.a},
+        .settings = {options.alphaCutoff, baseEncoded, queue == Queue::Blend ? 1.0F : 0.0F, 0.0F},
+        .surface = {options.metallic, options.roughness, normalScale, options.occlusionStrength},
+        .emission = {emissive.r * strength, emissive.g * strength, emissive.b * strength, emissiveEncoded},
+    };
+}
+
+bool Renderer3D::State::isEncoded(const graphics::Texture& texture) noexcept {
+    return texture.isValid() && texture.getFormat() == gpu::Device::PixelFormat::Rgba8;
+}
+
+// A material without the texture of a slot reads the white texture of the device there.
+void Renderer3D::State::bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const {
+    const graphics::Texture& bound = texture.isValid() ? texture : device.getWhiteTexture();
+    bindings.textures[slot] = bound.getResource()->getImage();
+    bindings.samplers[slot] = device.getSampler(bound.getOptions());
 }
 
 // A spot light gives the cosine of its outer angle and the scale that takes the cosines of its cone from 0 at the outer angle to 1 at the inner one, which grows without bound as the angles meet, so the cone ends at a hard edge. A hemisphere light gives its ground color times its intensity.
@@ -551,9 +599,16 @@ void Renderer3D::State::drawView(const View& view) {
         bindings.uniformBuffers[kInstanceBlock] = {.buffer = instanceBuffer, .offset = draw.place * gpu::Device::kUniformBufferAlignment};
         const Material3D::Options& options = material.getOptions();
         const bool textured = (bits & kTextureBit) != 0;
+        const bool maps = (bits & kMapsBit) != 0;
         if (textured) {
-            bindings.textures[0] = options.baseColorTexture.getResource()->getImage();
-            bindings.samplers[0] = device.getSampler(options.baseColorTexture.getOptions());
+            bindTexture(bindings, 0, options.baseColorTexture);
+        }
+
+        if (maps) {
+            const std::array<const graphics::Texture*, kSurfaceTextures> surfaceTextures{&options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
+            for (std::size_t index = 0; index < surfaceTextures.size(); ++index) {
+                bindTexture(bindings, index + 1, *surfaceTextures[index]);
+            }
         }
 
         if (bindings != bound) {
@@ -562,9 +617,7 @@ void Renderer3D::State::drawView(const View& view) {
         }
 
         if (written != &material || writtenVersion != material.getVersion()) {
-            const math::Color base = options.baseColor.getLinear();
-            const bool encoded = textured && options.baseColorTexture.getFormat() == gpu::Device::PixelFormat::Rgba8;
-            const MaterialBlock block{.baseColor = {base.r, base.g, base.b, base.a}, .settings = {options.alphaCutoff, encoded ? 1.0F : 0.0F, queue == Queue::Blend ? 1.0F : 0.0F, 0.0F}, .surface = {options.metallic, options.roughness, 0.0F, 0.0F}};
+            const MaterialBlock block = makeMaterialBlock(options, queue);
             gpu.applyUniforms(kMaterialBlock, std::as_bytes(std::span(&block, 1)));
             written = &material;
             writtenVersion = material.getVersion();
@@ -579,12 +632,13 @@ void Renderer3D::State::drawView(const View& view) {
 
 // The pipelines of the meshes live with the mesh program, one for each queue and each set of pipeline bits, since the bits name the layout of the vertices that the attributes of a mesh give.
 gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh) {
-    const std::uint64_t key = bits | (static_cast<std::uint64_t>(queue) << 14U);
+    const std::uint64_t key = bits | (static_cast<std::uint64_t>(queue) << 16U);
     if (const gpu::Device::Pipeline found = meshShader->findPipeline(key); found.isValid()) {
         return found;
     }
 
-    const std::string_view name = kMeshPrograms[bits & kVariantBits];
+    const std::uint32_t variant = bits & kVariantBits;
+    const std::string_view name = std::ranges::find(kMeshPrograms, variant, &std::pair<std::uint32_t, std::string_view>::first)->second;
     const graphics::Shader::Program& program = meshShader->getProgram(device, name);
 
     std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> layouts{};
@@ -612,7 +666,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint3
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
 
-    const bool doubleSided = ((bits >> 5U) & 1U) != 0;
+    const bool doubleSided = ((bits >> 7U) & 1U) != 0;
     const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = queue != Queue::Blend};
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
         .program = program.program.get(),

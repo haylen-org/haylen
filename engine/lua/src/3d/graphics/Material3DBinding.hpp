@@ -28,12 +28,13 @@ class Material3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 8> kFields{"model", "baseColor", "baseColorTexture", "metallic", "roughness", "alphaMode", "alphaCutoff", "doubleSided"};
+    static constexpr std::array<std::string_view, 16> kFields{"model", "baseColor", "baseColorTexture", "metallic", "roughness", "metallicRoughnessTexture", "normalTexture", "normalScale", "occlusionTexture", "occlusionStrength", "emissiveColor", "emissiveTexture", "emissiveStrength", "alphaMode", "alphaCutoff", "doubleSided"};
 
     template <auto Field> static int getOption(lua_State* L);
     template <auto Field> static int setOption(lua_State* L);
-    static int getBaseColorTexture(lua_State* L);
-    static int setBaseColorTexture(lua_State* L);
+    // The texture properties, which read `nil` for a material without the texture and take it away when set to `nil`.
+    template <auto Field> static int getTexture(lua_State* L);
+    template <auto Field> static int setTexture(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics3d

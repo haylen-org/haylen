@@ -29,6 +29,10 @@ TEST_F(Material3DTest, RefusesSharesOutsideTheirRangeAndAColorThatIsNotFinite) {
     EXPECT_THROW(static_cast<void>(Material3D::create({.alphaCutoff = 1.5F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.metallic = 1.5F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.roughness = -0.1F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.occlusionStrength = 2.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.normalScale = std::numeric_limits<float>::infinity()})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.emissiveColor = {.r = std::numeric_limits<float>::quiet_NaN()}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.emissiveStrength = -1.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.baseColor = {.r = std::numeric_limits<float>::quiet_NaN()}})), std::invalid_argument);
 
     // A refused change keeps the options and the version that the material had.
