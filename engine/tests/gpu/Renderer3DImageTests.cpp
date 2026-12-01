@@ -517,6 +517,37 @@ TEST_P(GpuRenderer3DTest, KeepsLitSurfacesFreeOfAcneAtGrazingAngles) {
     }
 }
 
+// A sphere that a lamp lights from close by, from directions where the borders of the faces of the cube of its shadows cross the lit side, takes the same light with and without the shadows of the lamp, so no face of the cube shadows the surface that it sees.
+TEST_P(GpuRenderer3DTest, KeepsSurfacesNearALampFreeOfTheBordersOfItsCube) {
+    const graphics3d::Mesh3D sphere = makeSphere(0.45F);
+    const std::array<math::Vec3, 4> sides{math::Vec3{-0.23F, 0.45F, -0.425F}, math::Vec3{0.4F, 0.4F, 0.3F}, math::Vec3{0.5F, -0.2F, 0.5F}, math::Vec3{-0.3F, 0.55F, 0.25F}};
+    for (const math::Vec3 side : sides) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addLit(sphere, math::Mat4::identity());
+        camera.position = side.getNormalized() * 2.0F;
+        camera.lookAt({0.0F, 0.0F, 0.0F});
+        const graphics3d::LightInstance3D lamp = world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 2.0F, .position = side, .range = 6.0F});
+        const graphics::Image plain = readScene();
+        graphics3d::RenderWorld3D::LightOptions casting = world->getLight(lamp);
+        casting.castsShadows = true;
+        world->setLight(lamp, casting);
+        const graphics::Image shadowed = readScene();
+
+        int lit = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float expected = readLight(plain, x, y);
+                if (expected > 0.03F) {
+                    ++lit;
+                    EXPECT_NEAR(readLight(shadowed, x, y), expected, 0.02F) << "at " << x << ", " << y << " with the lamp at " << side.x << ", " << side.y << ", " << side.z;
+                }
+            }
+        }
+
+        EXPECT_GT(lit, kSize * kSize / 20);
+    }
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer3DTest);
 
