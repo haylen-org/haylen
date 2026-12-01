@@ -821,6 +821,45 @@ TEST(RendererTest, DrawsMetaballsFromManyPoints) {
     fixture.frames(1);
 }
 
+// A frame that draws a little more than every frame before, such as a text whose numbers grow a digit, grows the buffers of the frame once with room to spare, so the frames after it that each draw a little more allocate no more than frames that repeat.
+TEST(RendererTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
+    test::EngineFixture fixture;
+    std::vector<MeshVertex> vertices;
+    std::vector<std::uint32_t> indices;
+    for (std::uint32_t quad = 0; quad < 96; ++quad) {
+        const auto left = static_cast<float>(quad);
+        const auto base = static_cast<std::uint32_t>(vertices.size());
+        vertices.insert(vertices.end(), {{{left, 0.0F}}, {{left + 1.0F, 0.0F}}, {{left + 1.0F, 1.0F}}, {{left, 1.0F}}});
+        indices.insert(indices.end(), {base, base + 1U, base + 2U, base, base + 2U, base + 3U});
+    }
+
+    std::size_t quads = 64;
+    // clang-format off
+    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&vertices, &indices, &quads](core::Engine& engine) {
+        Renderer& renderer = engine.getRenderer2D();
+        renderer.beginScreen();
+        renderer.drawMesh({}, std::span(vertices).first(quads * 4), std::span(indices).first(quads * 6), {}, false);
+    }));
+    const auto measure = [&fixture, &quads](std::size_t growth) {
+        const test::AllocationTracker tracker;
+        for (int frame = 0; frame < 16; ++frame) {
+            quads += growth;
+            fixture.frames(1);
+        }
+
+        return tracker.getTotal();
+    };
+    // clang-format on
+    fixture.frames(5);
+    const std::size_t repeating = measure(0);
+
+    ++quads;
+    fixture.frames(1);
+    EXPECT_EQ(measure(1), repeating);
+    EXPECT_EQ(quads, 81U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // An overlay whose function holds more than a function keeps in place runs in every canvas without copying the function, so it allocates nothing once the frames repeat.
 TEST(RendererTest, RunsCanvasOverlaysWithoutAllocating) {
     test::EngineFixture fixture;

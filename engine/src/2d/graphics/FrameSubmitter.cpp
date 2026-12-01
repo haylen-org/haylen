@@ -379,6 +379,7 @@ void FrameSubmitter::append(const DrawItem& item) {
     if (item.program == Program::Mesh) {
         command.first = static_cast<std::uint32_t>(state.uploadIndices.size());
         const auto first = state.indices.begin() + static_cast<std::ptrdiff_t>(item.first);
+        RendererState::reserveFor(state.uploadIndices, state.uploadIndices.size() + item.count);
         state.uploadIndices.insert(state.uploadIndices.end(), first, first + static_cast<std::ptrdiff_t>(item.count));
     } else if (item.program == Program::ImageBlend || item.program == Program::Backdrop || item.program == Program::Metaball || item.program == Program::Glass) {
         command.first = item.first;
@@ -411,6 +412,7 @@ void FrameSubmitter::upload() {
 
     const std::vector<GpuInstance>* source = &state.instances;
     if (!identity) {
+        RendererState::reserveFor(state.upload, instanceCursor);
         state.upload.resize(instanceCursor);
         std::size_t cursor = 0;
         for (const auto& [first, count] : state.placements) {

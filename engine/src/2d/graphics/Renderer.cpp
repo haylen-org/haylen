@@ -344,6 +344,7 @@ template <typename SpriteAt, typename PartsAt, typename DataAt> void Renderer::a
         item.count = static_cast<std::uint32_t>(count * stride);
     }
 
+    RendererState::reserveFor(state->instances, state->instances.size() + count * stride);
     state->instances.resize(state->instances.size() + count * stride);
 
     // Large batches convert their instances on the worker pool while the frame thread takes its own share.

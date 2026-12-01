@@ -657,6 +657,7 @@ void RendererState::addInstances(Program program, const DrawOrder& order, const 
     DrawItem& item = addItem(program, order, texture.getResource().get(), standingY);
     item.first = static_cast<std::uint32_t>(instances.size());
     item.count = static_cast<std::uint32_t>(data.size());
+    reserveFor(instances, instances.size() + data.size());
     instances.insert(instances.end(), data.begin(), data.end());
     if (item.distortion) {
         scaleCoverage(std::span(instances).subspan(item.first), program, order.distortion);
@@ -726,6 +727,7 @@ void RendererState::addMesh(const graphics::Texture& texture, std::span<const Gp
     const auto base = static_cast<std::uint32_t>(vertices.size());
     item.first = static_cast<std::uint32_t>(indices.size());
     item.count = static_cast<std::uint32_t>(meshIndices.size());
+    reserveFor(vertices, vertices.size() + meshVertices.size());
     vertices.insert(vertices.end(), meshVertices.begin(), meshVertices.end());
     if (item.distortion) {
         scaleCoverage(std::span(vertices).subspan(base), order.distortion);
