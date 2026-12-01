@@ -92,13 +92,14 @@ class WebChecks:
         "reaches the module of its dependency",
         "kept the newest events before the app started",
     ]
-    # The editor check: a page of the web player of the web SDK in development whose editor builds a project file by file, runs it, reloads, rejects and restores a module, applies a failing batch atomically, keeps the budget of the project, stops code and a finalizer that never end through the execution budget, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, without an error of the page, and a page that names a development server without asking for development runs its app outside development.
+    # The editor check: a page of the web player of the web SDK in development whose editor builds a project file by file, runs it, turns a failed call of the page into an engine error, reloads, rejects and restores a module, applies a failing batch atomically, keeps the budget of the project, stops code and a finalizer that never end through the execution budget, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, without an error of the page, and a page that names a development server without asking for development runs its app outside development.
     EDITOR_PAGE = "editor-check.html"
     EDITOR_STEPS: ClassVar[list[str]] = [
         "ready",
         "kept the storage namespace to one tab",
         "hid and showed the canvas",
         "ran",
+        "stopped a failed page call",
         "reloaded",
         "rejected a syntax error",
         "restored",

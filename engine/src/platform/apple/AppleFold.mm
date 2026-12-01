@@ -2,6 +2,7 @@
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 #include "haylen/math/Rect.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 
 namespace haylen::platform {
@@ -21,7 +22,7 @@ void AppleFold::attach(UIView* view) {
         // clang-format off
         UIHingeInteraction* hinge = [[UIHingeInteraction alloc] initWithUpdateHandler:^(UIHingeInteraction*, UIHingeInteractionUpdate* update) {
             halfOpened = update.hinge != nil && update.hinge.status == UIHingeStatusPartiallyOpen;
-            refresh(followed);
+            BoundaryGuard::run("UIHingeInteraction", [] { refresh(followed); });
         }];
         // clang-format on
         [view addInteraction:hinge];

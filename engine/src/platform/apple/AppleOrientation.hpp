@@ -20,7 +20,7 @@ class AppleOrientation final {
     static void prepare(Orientation value);
 
     // The orientations the app allows now, which the application delegate and the view controller of the window answer UIKit with.
-    [[nodiscard]] static UIInterfaceOrientationMask getSupported();
+    [[nodiscard]] static UIInterfaceOrientationMask getSupported() noexcept;
 
   private:
     [[nodiscard]] static SupportedOrientations& getOrientations();

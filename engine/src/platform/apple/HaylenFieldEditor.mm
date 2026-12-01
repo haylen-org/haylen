@@ -4,12 +4,14 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 #import "platform/apple/AppleStrings.hpp"
 #import "platform/apple/AppleTextInput.hpp"
 
 using haylen::platform::AppleStrings;
 using haylen::platform::AppleTextInput;
+using haylen::platform::BoundaryGuard;
 using haylen::platform::TextInput;
 
 @implementation HaylenFieldEditor {
@@ -112,7 +114,7 @@ using haylen::platform::TextInput;
         return;
     }
 
-    AppleTextInput::report(field, revision, self.string, self.selectedRange, self.hasMarkedText ? self.markedRange : NSMakeRange(NSNotFound, 0));
+    BoundaryGuard::run(__func__, [&] { AppleTextInput::report(field, revision, self.string, self.selectedRange, self.hasMarkedText ? self.markedRange : NSMakeRange(NSNotFound, 0)); });
 }
 
 - (void)textDidChange:(NSNotification*)notification {
@@ -126,12 +128,12 @@ using haylen::platform::TextInput;
 // Return submits a single line and breaks a text area, tab moves on, escape cancels, and the text never takes a tab.
 - (BOOL)textView:(NSTextView*)textView doCommandBySelector:(SEL)command {
     if (command == @selector(insertNewline:) && !multiline) {
-        AppleTextInput::act(field, TextInput::Action::Submit);
+        BoundaryGuard::run(__func__, [&] { AppleTextInput::act(field, TextInput::Action::Submit); });
         return YES;
     }
 
     if (command == @selector(insertTab:)) {
-        AppleTextInput::act(field, TextInput::Action::Next);
+        BoundaryGuard::run(__func__, [&] { AppleTextInput::act(field, TextInput::Action::Next); });
         return YES;
     }
 
@@ -140,7 +142,7 @@ using haylen::platform::TextInput;
     }
 
     if (command == @selector(cancelOperation:)) {
-        AppleTextInput::act(field, TextInput::Action::Cancel);
+        BoundaryGuard::run(__func__, [&] { AppleTextInput::act(field, TextInput::Action::Cancel); });
         return YES;
     }
 

@@ -7,7 +7,7 @@ namespace haylen::platform {
 
 std::optional<Window::StatusBar> AppleStatusBar::current;
 
-Window::StatusBar AppleStatusBar::get() {
+Window::StatusBar AppleStatusBar::get() noexcept {
     if (!current) {
         current = fromInfoPlist();
     }
@@ -21,7 +21,7 @@ void AppleStatusBar::set(Window::StatusBar value) {
     [window.rootViewController setNeedsStatusBarAppearanceUpdate];
 }
 
-UIStatusBarStyle AppleStatusBar::getStyle() {
+UIStatusBarStyle AppleStatusBar::getStyle() noexcept {
     switch (get()) {
     case Window::StatusBar::Light:
         return UIStatusBarStyleLightContent;

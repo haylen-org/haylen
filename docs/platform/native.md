@@ -138,6 +138,8 @@ A library written for Haylen receives the C interface of the engine when the app
 - Feed the video and audio streams of a plugin, and open the screens of a plugin over the window of the app.
 - Cover the app, write to the engine log and hear the errors that stop the app.
 
+Every entry of the interface may fail without harm to the library: a call that the engine cannot finish, such as an event without a name, logs an engine error that names the entry, such as `emit`, and answers what the entry answers for a failure, `0` or a null pointer, instead of throwing into C.
+
 The library exports its `init` function, so `native.load` finds it. On Windows that takes `__declspec(dllexport)`, and a library built with hidden symbols marks the function visible, as the C++ library of the plugin template does with a macro on the init function that forwards to its class. The [reference](../lua-api/native.md#the-c-interface-of-the-engine) lists every entry.
 
 ```cpp

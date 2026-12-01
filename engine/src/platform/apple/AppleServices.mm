@@ -18,6 +18,7 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/io/Package.hpp"
 #include "io/CompositePackage.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/MemoryWarning.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
@@ -87,12 +88,12 @@ void AppleServices::initialize() {
 #if TARGET_OS_OSX
     // AppKit sends apps no memory warnings, so the runtime follows the memory pressure of the system with its level.
     static dispatch_source_t pressure = dispatch_source_create(DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0, DISPATCH_MEMORYPRESSURE_WARN | DISPATCH_MEMORYPRESSURE_CRITICAL, dispatch_get_main_queue());
-    dispatch_source_set_event_handler(pressure, ^{ MemoryWarning::raise((dispatch_source_get_data(pressure) & DISPATCH_MEMORYPRESSURE_CRITICAL) != 0 ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning); });
+    dispatch_source_set_event_handler(pressure, ^{ BoundaryGuard::run("DISPATCH_SOURCE_TYPE_MEMORYPRESSURE", [] { MemoryWarning::raise((dispatch_source_get_data(pressure) & DISPATCH_MEMORYPRESSURE_CRITICAL) != 0 ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning); }); });
     dispatch_resume(pressure);
 #else
     // The memory warnings of UIKit tell no level.
-    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidReceiveMemoryWarningNotification object:nil queue:nil usingBlock:^(NSNotification*) { MemoryWarning::raise(Event::MemoryLevel::Warning); }];
-    [NSNotificationCenter.defaultCenter addObserverForName:AVAudioSessionMediaServicesWereResetNotification object:nil queue:nil usingBlock:^(NSNotification*) { Player::postEvent({.type = Event::Type::AudioServicesReset}); }];
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidReceiveMemoryWarningNotification object:nil queue:nil usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { MemoryWarning::raise(Event::MemoryLevel::Warning); }); }];
+    [NSNotificationCenter.defaultCenter addObserverForName:AVAudioSessionMediaServicesWereResetNotification object:nil queue:nil usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { Player::postEvent({.type = Event::Type::AudioServicesReset}); }); }];
 #endif
 #if TARGET_OS_MACCATALYST
     CatalystWindow::observe();

@@ -11,7 +11,7 @@ namespace haylen::platform {
 class ApplePresenter final {
   public:
     // The topmost view controller that is not being dismissed, or `nil` while the app has no window.
-    [[nodiscard]] static UIViewController* getTopmost();
+    [[nodiscard]] static UIViewController* getTopmost() noexcept;
 };
 
 } // namespace haylen::platform

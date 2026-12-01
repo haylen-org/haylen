@@ -1,13 +1,14 @@
 #import "platform/apple/CatalystWindow.hpp"
 
 #if TARGET_OS_MACCATALYST
+#include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
 #import "platform/apple/HaylenScreenSceneDelegate.h"
 
 namespace haylen::platform {
 
 void CatalystWindow::observe() {
-    [NSNotificationCenter.defaultCenter addObserverForName:UISceneWillConnectNotification object:nil queue:nil usingBlock:^(NSNotification* notification) { resize((UIWindowScene*)notification.object); }];
+    [NSNotificationCenter.defaultCenter addObserverForName:UISceneWillConnectNotification object:nil queue:nil usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [&] { resize((UIWindowScene*)notification.object); }); }];
 }
 
 // The system connects scenes of its own too, such as the one of the menus, and screens connect the scenes of their windows, while only the scene of the app holds its window. The system frame and the screen bounds are in the points of the Mac, like the window size of `haylen.json`, and macOS decides where the window finally goes.

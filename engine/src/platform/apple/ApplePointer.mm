@@ -5,6 +5,7 @@
 
 #include <utility>
 
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 
 namespace haylen::platform {
@@ -61,7 +62,7 @@ void ApplePointer::awaitLock(std::function<void(SystemAnswer answer)> callback) 
                                                          queue:NSOperationQueue.mainQueue
                                                     usingBlock:^(NSNotification*) {
                                                       if (isLocked()) {
-                                                          settle({.state = SystemAnswer::State::Granted});
+                                                          BoundaryGuard::run("UIPointerLockStateDidChangeNotification", [] { settle({.state = SystemAnswer::State::Granted}); });
                                                       }
                                                     }];
     }
@@ -70,7 +71,7 @@ void ApplePointer::awaitLock(std::function<void(SystemAnswer answer)> callback) 
     const std::uint64_t waiting = ++request;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, static_cast<std::int64_t>(kLockSeconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
       if (waiting == request) {
-          settle({.state = SystemAnswer::State::Denied, .message = "The system did not lock the pointer. An iPad or a Mac locks it only while a mouse or a trackpad is connected and the window of the app fills the screen with no other app beside it."});
+          BoundaryGuard::run("the wait for the lock of the pointer", [] { settle({.state = SystemAnswer::State::Denied, .message = "The system did not lock the pointer. An iPad or a Mac locks it only while a mouse or a trackpad is connected and the window of the app fills the screen with no other app beside it."}); });
       }
     });
 }

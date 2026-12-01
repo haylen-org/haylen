@@ -7,8 +7,8 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/Event.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
-#include "platform/web/WebEntry.hpp"
 
 // clang-format off
 EM_JS(char*, haylen_js_displays, (), {
@@ -58,6 +58,6 @@ bool WebDisplays::hasUnlistedDisplays() {
 
 extern "C" {
 EMSCRIPTEN_KEEPALIVE void haylen_web_displays_changed() {
-    haylen::platform::WebEntry::guard("haylen_web_displays_changed", [] { haylen::platform::Player::postEvent({.type = haylen::platform::Event::Type::DisplaysChanged}); });
+    haylen::platform::BoundaryGuard::run(__func__, [] { haylen::platform::Player::postEvent({.type = haylen::platform::Event::Type::DisplaysChanged}); });
 }
 }

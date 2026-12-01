@@ -6,8 +6,10 @@
 #include <utility>
 
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 using haylen::platform::AudioStream;
+using haylen::platform::BoundaryGuard;
 
 @implementation HaylenAudioStream {
     std::shared_ptr<AudioStream> stream;
@@ -33,21 +35,25 @@ using haylen::platform::AudioStream;
 
 // The samples fill whole frames by their count, so only missing samples can go wrong.
 - (NSInteger)pushSamples:(const void*)samples frames:(NSInteger)frames {
-    if (frames <= 0) {
-        return 0;
-    }
+    // clang-format off
+    return BoundaryGuard::run(__func__, 0, [&]() -> NSInteger {
+        if (frames <= 0) {
+            return 0;
+        }
 
-    if (samples == nullptr) {
-        haylen::core::Log::error("Audio frames need samples, so they were dropped.");
-        return 0;
-    }
+        if (samples == nullptr) {
+            haylen::core::Log::error("Audio frames need samples, so they were dropped.");
+            return 0;
+        }
 
-    const std::size_t count = static_cast<std::size_t>(frames) * stream->getChannels();
-    if (stream->getFormat() == AudioStream::Format::Float32) {
-        return static_cast<NSInteger>(stream->push(std::span<const float>(static_cast<const float*>(samples), count)));
-    }
+        const std::size_t count = static_cast<std::size_t>(frames) * stream->getChannels();
+        if (stream->getFormat() == AudioStream::Format::Float32) {
+            return static_cast<NSInteger>(stream->push(std::span<const float>(static_cast<const float*>(samples), count)));
+        }
 
-    return static_cast<NSInteger>(stream->push(std::span<const std::int16_t>(static_cast<const std::int16_t*>(samples), count)));
+        return static_cast<NSInteger>(stream->push(std::span<const std::int16_t>(static_cast<const std::int16_t*>(samples), count)));
+    });
+    // clang-format on
 }
 
 @end

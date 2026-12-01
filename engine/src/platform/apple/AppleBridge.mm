@@ -6,6 +6,7 @@
 
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
 #import "platform/apple/AppleStrings.hpp"
 
@@ -58,7 +59,7 @@ void AppleBridge::dispatch(std::uint64_t call, std::string_view method, std::str
           }
       }
 
-      HaylenCancel cancel = handler(params, ^(BOOL ok, id _Nullable result) { answer(call, name, ok, result); });
+      HaylenCancel cancel = handler(params, ^(BOOL ok, id _Nullable result) { BoundaryGuard::run("the reply of a native handler", [&] { answer(call, name, ok, result); }); });
       if (cancel == nil) {
           return;
       }

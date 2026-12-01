@@ -1,11 +1,13 @@
 #import "platform/apple/HaylenOverlayLayer.h"
 
 #include "haylen/math/Insets.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/NativeWindow.hpp"
 #import "platform/apple/HaylenOverlayItem+Runtime.h"
 
 using haylen::math::Insets;
+using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeHost;
 
 @implementation HaylenOverlayLayer {
@@ -57,11 +59,15 @@ using haylen::platform::NativeHost;
 
 // Views reserve their edges only while they show over the app, and the next attach reserves them again.
 - (void)detach {
-    [self removeFromSuperview];
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        [self removeFromSuperview];
 
-    for (HaylenOverlayItem* item in items) {
-        NativeHost::getNativeViews().releaseInsets(item.key.UTF8String);
-    }
+        for (HaylenOverlayItem* item in items) {
+            NativeHost::getNativeViews().releaseInsets(item.key.UTF8String);
+        }
+    });
+    // clang-format on
 }
 
 - (void)addItem:(HaylenOverlayItem*)item {
@@ -89,13 +95,17 @@ using haylen::platform::NativeHost;
 }
 
 - (void)removeItem:(HaylenOverlayItem*)item {
-    if (![items containsObject:item]) {
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (![items containsObject:item]) {
+            return;
+        }
 
-    [items removeObject:item];
-    [item.view removeFromSuperview];
-    NativeHost::getNativeViews().releaseInsets(item.key.UTF8String);
+        [items removeObject:item];
+        [item.view removeFromSuperview];
+        NativeHost::getNativeViews().releaseInsets(item.key.UTF8String);
+    });
+    // clang-format on
 }
 
 #if TARGET_OS_OSX
@@ -174,30 +184,34 @@ using haylen::platform::NativeHost;
 
 // A visible view reserves the edge its anchor names, from the edge of the app to its far side, like the overlay of the web runtime. A centered view reserves nothing.
 - (void)reserveEdges {
-    const CGSize size = self.bounds.size;
-    const CGFloat scale = haylen::platform::NativeWindow::getScale();
-    for (HaylenOverlayItem* item in items) {
-        HaylenPlacement* placement = item.placement;
-        if (!item.visible || !placement.reserve || placement.anchor == HaylenPlacementAnchorCenter) {
-            NativeHost::getNativeViews().releaseInsets(item.key.UTF8String);
-            continue;
-        }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        const CGSize size = self.bounds.size;
+        const CGFloat scale = haylen::platform::NativeWindow::getScale();
+        for (HaylenOverlayItem* item in items) {
+            HaylenPlacement* placement = item.placement;
+            if (!item.visible || !placement.reserve || placement.anchor == HaylenPlacementAnchorCenter) {
+                NativeHost::getNativeViews().releaseInsets(item.key.UTF8String);
+                continue;
+            }
 
-        const CGRect frame = item.view.frame;
-        const CGPoint alignment = [HaylenOverlayLayer alignmentOf:placement.anchor];
-        Insets insets;
-        if (alignment.y < 0.5) {
-            insets.top = static_cast<float>(CGRectGetMaxY(frame) * scale);
-        } else if (alignment.y > 0.5) {
-            insets.bottom = static_cast<float>((size.height - CGRectGetMinY(frame)) * scale);
-        } else if (alignment.x < 0.5) {
-            insets.left = static_cast<float>(CGRectGetMaxX(frame) * scale);
-        } else {
-            insets.right = static_cast<float>((size.width - CGRectGetMinX(frame)) * scale);
-        }
+            const CGRect frame = item.view.frame;
+            const CGPoint alignment = [HaylenOverlayLayer alignmentOf:placement.anchor];
+            Insets insets;
+            if (alignment.y < 0.5) {
+                insets.top = static_cast<float>(CGRectGetMaxY(frame) * scale);
+            } else if (alignment.y > 0.5) {
+                insets.bottom = static_cast<float>((size.height - CGRectGetMinY(frame)) * scale);
+            } else if (alignment.x < 0.5) {
+                insets.left = static_cast<float>(CGRectGetMaxX(frame) * scale);
+            } else {
+                insets.right = static_cast<float>((size.width - CGRectGetMinX(frame)) * scale);
+            }
 
-        NativeHost::getNativeViews().reserveInsets(item.key.UTF8String, insets);
-    }
+            NativeHost::getNativeViews().reserveInsets(item.key.UTF8String, insets);
+        }
+    });
+    // clang-format on
 }
 
 // Where an anchor sits along each axis: 0 at the left or top, 0.5 in the middle and 1 at the right or bottom.

@@ -11,6 +11,7 @@
 #include "gpu/DeviceFactory.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/port/Services.hpp"
 #include "platform/DeviceRecovery.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
@@ -36,8 +37,8 @@ class Runtime final {
         Resized,
     };
 
-    // Starts the frames of the command line and returns at once, while the animation frames of the worker keep running them. Returns 1 when the worker runs no animation frames or the player could not start.
-    static int run(int argc, char* argv[]);
+    // Installs the services of the platform and starts the frames of the command line, and returns at once, while the animation frames of the worker keep running them. Returns 1 when the worker runs no animation frames or the player could not start.
+    static int run(int argc, char* argv[], port::Services services);
 
     // The runtime of the worker while its window lives.
     [[nodiscard]] static Runtime* find() noexcept {
@@ -67,14 +68,15 @@ class Runtime final {
     // Caps the framebuffer pixels in each CSS pixel of the canvas, or takes every pixel for 0, and resizes the drawable of the GPU device after it.
     void setMaxPixelDensity(float cap);
 
-    void receiveKey(std::string_view code, bool down, bool repeat, int modifiers);
-    void receiveMouse(Events::Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers);
-    void receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers);
-    void receiveScroll(math::Vec2 value, bool precise, int modifiers);
-    void receiveChange(Change change);
+    // What the page posts of the canvas and of itself, which reaches the runtime while its window lives and goes nowhere before or after.
+    static void receiveKey(std::string_view code, bool down, bool repeat, int modifiers);
+    static void receiveMouse(Events::Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers);
+    static void receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers);
+    static void receiveScroll(math::Vec2 value, bool precise, int modifiers);
+    static void receiveChange(Change change);
 
     // A hidden page stops the animation frames of its workers, so the frames run from timers while the page hides, at most at `kHiddenRate`, which keeps timers and network callbacks of the app going.
-    void setPageVisible(bool visible);
+    static void setPageVisible(bool visible);
 
   private:
     // The window of the runtime as the fallback through the graphics APIs drives it.

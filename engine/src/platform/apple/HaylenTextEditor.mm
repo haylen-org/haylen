@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "haylen/platform/Event.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #import "platform/apple/AppleStrings.hpp"
@@ -15,6 +16,7 @@
 
 using haylen::platform::AppleStrings;
 using haylen::platform::AppleTextInput;
+using haylen::platform::BoundaryGuard;
 using haylen::platform::TextInput;
 
 #if TARGET_OS_TV
@@ -257,7 +259,7 @@ using haylen::platform::TextInput;
 
 - (void)act:(TextInput::Action)action {
     if (editing) {
-        AppleTextInput::act(field, action);
+        BoundaryGuard::run(__func__, [&] { AppleTextInput::act(field, action); });
     }
 }
 
@@ -270,7 +272,7 @@ using haylen::platform::TextInput;
     UITextRange* selected = current.selectedTextRange;
     const NSRange selection = selected != nil ? [HaylenTextEditor rangeOf:selected in:current] : NSMakeRange(text.length, 0);
     UITextRange* marked = current.markedTextRange;
-    AppleTextInput::report(field, revision, text, selection, marked != nil ? [HaylenTextEditor rangeOf:marked in:current] : NSMakeRange(NSNotFound, 0));
+    BoundaryGuard::run(__func__, [&] { AppleTextInput::report(field, revision, text, selection, marked != nil ? [HaylenTextEditor rangeOf:marked in:current] : NSMakeRange(NSNotFound, 0)); });
 }
 
 // The limit holds while the user types, and marked text of an input method waits until it is committed.
@@ -329,7 +331,7 @@ using haylen::platform::TextInput;
 - (void)keyboardChanged:(NSNotification*)notification {
     const CGRect frame = [self coveredFrame:notification];
     const haylen::math::Rect area = CGRectIsNull(frame) || CGRectIsEmpty(frame) ? haylen::math::Rect{} : AppleTextInput::toPixels(frame);
-    haylen::platform::Player::postEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = area});
+    BoundaryGuard::run(__func__, [&] { haylen::platform::Player::postEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = area}); });
 }
 
 // The part of the view of the app that the keyboard covers, in points. The keyboard of visionOS floats apart from the window of the app and covers nothing of it.

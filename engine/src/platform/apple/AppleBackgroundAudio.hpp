@@ -19,7 +19,7 @@ class AppleBackgroundAudio final : public port::BackgroundAudioService {
 
     // Runs the frame from now on at `kFramesPerSecond` while the app plays in the background, until the app comes back.
     static void enterBackground(void (^frame)());
-    static void enterForeground();
+    static void enterForeground() noexcept;
 
   private:
     static constexpr double kFramesPerSecond = 10.0;

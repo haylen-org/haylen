@@ -2,12 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/PluginStreams.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/NativeWindow.hpp"
 #import "platform/apple/AppleBridge.hpp"
@@ -25,6 +25,7 @@ using haylen::core::Log;
 using haylen::platform::AppleBridge;
 using haylen::platform::AppleScreens;
 using haylen::platform::AudioStream;
+using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeHost;
 using haylen::platform::PluginStreams;
 using haylen::platform::VideoStream;
@@ -74,11 +75,12 @@ using haylen::platform::VideoStream;
 }
 
 - (void)registerScreen:(NSString*)name handler:(HaylenScreenHandler)handler {
-    AppleScreens::registerScreen([self qualify:name], handler);
+    BoundaryGuard::run(__func__, [&] { AppleScreens::registerScreen([self qualify:name], handler); });
 }
 
 - (HaylenVideoStream*)openVideoStream:(NSString*)name width:(NSInteger)width height:(NSInteger)height format:(HaylenVideoStreamFormat)format {
-    try {
+    // clang-format off
+    return BoundaryGuard::run(__func__, nil, [&]() -> HaylenVideoStream* {
         if (format != HaylenVideoStreamFormatRGBA8 && format != HaylenVideoStreamFormatBGRA8) {
             throw std::invalid_argument("A video stream takes the format \"HaylenVideoStreamFormatRGBA8\" or \"HaylenVideoStreamFormatBGRA8\".");
         }
@@ -89,14 +91,13 @@ using haylen::platform::VideoStream;
 
         const VideoStream::Format pixels = format == HaylenVideoStreamFormatRGBA8 ? VideoStream::Format::Rgba8 : VideoStream::Format::Bgra8;
         return [[HaylenVideoStream alloc] initWithStream:PluginStreams::openVideo(self.identifier.UTF8String, name.UTF8String, pixels, static_cast<int>(width), static_cast<int>(height))];
-    } catch (const std::exception& error) {
-        Log::error("The plugin \"{}\" could not open the video stream \"{}\". {}", self.identifier.UTF8String, name.UTF8String, error.what());
-        return nil;
-    }
+    });
+    // clang-format on
 }
 
 - (HaylenAudioStream*)openAudioStream:(NSString*)name sampleRate:(NSInteger)sampleRate channels:(NSInteger)channels format:(HaylenAudioStreamFormat)format capacity:(NSInteger)capacity {
-    try {
+    // clang-format off
+    return BoundaryGuard::run(__func__, nil, [&]() -> HaylenAudioStream* {
         if (format != HaylenAudioStreamFormatFloat32 && format != HaylenAudioStreamFormatInt16) {
             throw std::invalid_argument("An audio stream takes the format \"HaylenAudioStreamFormatFloat32\" or \"HaylenAudioStreamFormatInt16\".");
         }
@@ -107,55 +108,65 @@ using haylen::platform::VideoStream;
 
         const AudioStream::Format samples = format == HaylenAudioStreamFormatFloat32 ? AudioStream::Format::Float32 : AudioStream::Format::Int16;
         return [[HaylenAudioStream alloc] initWithStream:PluginStreams::openAudio(self.identifier.UTF8String, name.UTF8String, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint32_t>(channels), samples, static_cast<std::size_t>(capacity))];
-    } catch (const std::exception& error) {
-        Log::error("The plugin \"{}\" could not open the audio stream \"{}\". {}", self.identifier.UTF8String, name.UTF8String, error.what());
-        return nil;
-    }
+    });
+    // clang-format on
 }
 
 - (void)emit:(NSString*)event payload:(id)payload {
-    AppleBridge::emit([self qualify : event], payload, {});
+    BoundaryGuard::run(__func__, [&] { AppleBridge::emit([self qualify : event], payload, {}); });
 }
 
 - (void)emitRetained:(NSString*)event payload:(id)payload {
-    AppleBridge::emit([self qualify : event], payload, { .retain = true });
+    BoundaryGuard::run(__func__, [&] { AppleBridge::emit([self qualify : event], payload, { .retain = true }); });
 }
 
 - (void)emit:(NSString*)event payload:(id)payload retain:(BOOL)retain batched:(BOOL)batched {
-    AppleBridge::emit([self qualify : event], payload, { .retain = retain == YES, .batched = batched == YES });
+    BoundaryGuard::run(__func__, [&] { AppleBridge::emit([self qualify : event], payload, { .retain = retain == YES, .batched = batched == YES }); });
 }
 
 - (void)coverApp {
-    @synchronized(self) {
-        ++covers;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        @synchronized(self) {
+            ++covers;
+        }
 
-    NativeHost::getNativeViews().coverApp();
+        NativeHost::getNativeViews().coverApp();
+    });
+    // clang-format on
 }
 
 - (void)uncoverApp {
-    @synchronized(self) {
-        if (covers == 0) {
-            Log::error("The plugin \"{}\" uncovered the app without covering it first.", self.identifier.UTF8String);
-            return;
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        @synchronized(self) {
+            if (covers == 0) {
+                Log::error("The plugin \"{}\" uncovered the app without covering it first.", self.identifier.UTF8String);
+                return;
+            }
+
+            --covers;
         }
 
-        --covers;
-    }
-
-    NativeHost::getNativeViews().uncoverApp();
+        NativeHost::getNativeViews().uncoverApp();
+    });
+    // clang-format on
 }
 
 - (void)closeCovers {
-    NSInteger open = 0;
-    @synchronized(self) {
-        open = covers;
-        covers = 0;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        NSInteger open = 0;
+        @synchronized(self) {
+            open = covers;
+            covers = 0;
+        }
 
-    for (NSInteger index = 0; index < open; ++index) {
-        NativeHost::getNativeViews().uncoverApp();
-    }
+        for (NSInteger index = 0; index < open; ++index) {
+            NativeHost::getNativeViews().uncoverApp();
+        }
+    });
+    // clang-format on
 }
 
 - (NSString*)qualify:(NSString*)name {

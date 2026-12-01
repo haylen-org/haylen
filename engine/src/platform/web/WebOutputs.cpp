@@ -3,14 +3,13 @@
 #include <emscripten/em_macros.h>
 #include <emscripten/emscripten.h>
 
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <string>
 #include <utility>
 
+#include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
-#include "platform/web/WebEntry.hpp"
 
 // clang-format off
 EM_JS_DEPS(haylen_web_outputs, "$specialHTMLTargets");
@@ -76,33 +75,27 @@ void WebOutputs::receiveEnding(std::uint32_t number, Output::Ending ending, std:
     Player::postEvent({.type = Event::Type::OutputChanged, .output = number});
 }
 
-void WebOutputs::receivePointer(std::uint32_t number, Event event) {
-    if (entries.contains(number)) {
-        event.output = number;
-        Player::postEvent(event);
+void WebOutputs::receivePointer(std::uint32_t number, int kind, math::Vec2 position, int button, math::Vec2 scroll) {
+    if (!entries.contains(number)) {
+        return;
     }
+
+    const input::MouseButton pressed = button == 2 ? input::MouseButton::Right : (button == 1 ? input::MouseButton::Middle : input::MouseButton::Left);
+    Player::postEvent({.type = kPointerTypes.at(static_cast<std::size_t>(kind)), .mouseButton = pressed, .position = position, .scroll = scroll, .output = number});
 }
 
 } // namespace haylen::platform
 
 extern "C" {
 EMSCRIPTEN_KEEPALIVE void haylen_web_output_canvas(int number, int width, int height, float scale) {
-    haylen::platform::WebEntry::guard("haylen_web_output_canvas", [&] { haylen::platform::WebOutputs::receiveCanvas(static_cast<std::uint32_t>(number), width, height, scale); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebOutputs::receiveCanvas(static_cast<std::uint32_t>(number), width, height, scale); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_output_ended(int number, int ending, const char* reason) {
-    haylen::platform::WebEntry::guard("haylen_web_output_ended", [&] { haylen::platform::WebOutputs::receiveEnding(static_cast<std::uint32_t>(number), static_cast<haylen::platform::Output::Ending>(ending), reason); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebOutputs::receiveEnding(static_cast<std::uint32_t>(number), static_cast<haylen::platform::Output::Ending>(ending), reason); });
 }
 
-// The kinds of pointer events are a press, a release, a move and a scroll, with the button as the browser numbers it.
 EMSCRIPTEN_KEEPALIVE void haylen_web_output_pointer(int number, int kind, float x, float y, int button, float scrollX, float scrollY) {
-    // clang-format off
-    haylen::platform::WebEntry::guard("haylen_web_output_pointer", [&] {
-        using haylen::platform::Event;
-        constexpr std::array<Event::Type, 4> kTypes{Event::Type::MouseDown, Event::Type::MouseUp, Event::Type::MouseMove, Event::Type::MouseScroll};
-        const haylen::input::MouseButton pressed = button == 2 ? haylen::input::MouseButton::Right : (button == 1 ? haylen::input::MouseButton::Middle : haylen::input::MouseButton::Left);
-        haylen::platform::WebOutputs::receivePointer(static_cast<std::uint32_t>(number), {.type = kTypes.at(static_cast<std::size_t>(kind)), .mouseButton = pressed, .position = {x, y}, .scroll = {scrollX, scrollY}});
-    });
-    // clang-format on
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebOutputs::receivePointer(static_cast<std::uint32_t>(number), kind, {x, y}, button, {scrollX, scrollY}); });
 }
 }

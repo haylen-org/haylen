@@ -3,8 +3,10 @@
 #include <game-activity/GameActivity.h>
 
 #include <atomic>
+#include <cstdint>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "haylen/math/Insets.hpp"
@@ -19,11 +21,9 @@ class AndroidActivity final {
   public:
     [[nodiscard]] static const GameActivity& getNative();
 
-    static void setSafeAreaInsets(const math::Insets& value);
+    // Keeps the insets of the safe area and the height in window pixels of the status bar while it shows, which the activity reports together.
+    static void setSafeArea(const math::Insets& insets, float statusBar);
     [[nodiscard]] static math::Insets getSafeAreaInsets();
-
-    // The height in window pixels of the status bar while it shows, which the activity reports with the safe area.
-    static void setStatusBarHeight(float value) noexcept;
     [[nodiscard]] static float getStatusBarHeight() noexcept;
 
     // Turn the window pixels that the Java side reports into framebuffer pixels, which are fewer when the app turns high DPI off. They run on the frame thread, which owns the size of the framebuffer.
@@ -54,8 +54,8 @@ class AndroidActivity final {
     static void receiveFold(const FoldReport& report);
     [[nodiscard]] static std::optional<Fold> getFold();
 
-    // The cutouts of the screen over the window, in pixels of the window, which the activity reports with its insets.
-    static void setCutouts(std::vector<math::Rect> value);
+    // The cutouts of the screen over the window, in pixels of the window, which the activity reports with its insets as the left, top, right and bottom edges of each cutout in turn.
+    static void setCutouts(std::span<const std::int32_t> edges);
     static void getCutouts(std::vector<math::Rect>& value);
 
     // A TV has no touch screen, so the player drives the app with a remote or a gamepad.

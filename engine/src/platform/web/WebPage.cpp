@@ -34,6 +34,7 @@
 #include "haylen/platform/native/HaylenNative.h"
 #include "io/OverlayPackage.hpp"
 #include "platform/AccessibilityRelay.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/ConsoleRelay.hpp"
 #include "platform/LinkRelay.hpp"
@@ -41,7 +42,6 @@
 #include "platform/Player.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "platform/Services.hpp"
-#include "platform/web/WebEntry.hpp"
 #include "platform/web/WebTextInput.hpp"
 
 // clang-format off
@@ -687,158 +687,158 @@ core::Json WebPage::getFrameStatistics(core::Engine& engine) {
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_answer_gated_call(double id, const char* json) {
-    haylen::platform::WebEntry::guard("haylen_web_answer_gated_call", [&] { haylen::platform::WebPage::answerGatedCall(id, json); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::answerGatedCall(id, json); });
 }
 
 EMSCRIPTEN_KEEPALIVE const char* haylen_web_last_error() {
-    return haylen::platform::WebPage::getLastError();
+    return haylen::platform::BoundaryGuard::run(__func__, "", [&] { return haylen::platform::WebPage::getLastError(); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_resolve(double call, int ok, const char* json, const std::uint32_t* buffers, int count) {
-    haylen::platform::WebEntry::guard("haylen_web_resolve", [&] { haylen::platform::WebPage::resolve(call, ok != 0, json, buffers, count); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::resolve(call, ok != 0, json, buffers, count); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_open_link(const char* url) {
-    haylen::platform::WebEntry::guard("haylen_web_open_link", [&] { haylen::platform::LinkRelay::receive(url); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::LinkRelay::receive(url); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_emit(const char* event, const char* json, const std::uint32_t* buffers, int count, int flags) {
-    haylen::platform::WebEntry::guard("haylen_web_emit", [&] { haylen::platform::WebPage::emit(event, json, buffers, count, flags); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::emit(event, json, buffers, count, flags); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_finish_screen(double id, int ok, const char* json, const std::uint32_t* buffers, int count) {
-    haylen::platform::WebEntry::guard("haylen_web_finish_screen", [&] { haylen::platform::WebPage::finishScreen(id, ok != 0, json, buffers, count); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::finishScreen(id, ok != 0, json, buffers, count); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_restore_screen(const char* plugin, const char* screen, const char* state, int ok, const char* json, const std::uint32_t* buffers, int count) {
-    haylen::platform::WebEntry::guard("haylen_web_restore_screen", [&] { haylen::platform::WebPage::restoreScreen(plugin, screen, state, ok != 0, json, buffers, count); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::restoreScreen(plugin, screen, state, ok != 0, json, buffers, count); });
 }
 
 EMSCRIPTEN_KEEPALIVE void* haylen_web_open_video_stream(const char* plugin, const char* name) {
-    return haylen::platform::WebPage::openVideoStream(plugin, name);
+    return haylen::platform::BoundaryGuard::run(__func__, nullptr, [&] { return haylen::platform::WebPage::openVideoStream(plugin, name); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_push_video_frame(void* stream, const std::uint8_t* pixels, int width, int height, double timestamp) {
-    return haylen::platform::WebPage::pushVideoFrame(stream, pixels, width, height, timestamp);
+    return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::WebPage::pushVideoFrame(stream, pixels, width, height, timestamp); });
 }
 
 EMSCRIPTEN_KEEPALIVE void* haylen_web_open_audio_stream(const char* plugin, const char* name, int sampleRate, int channels, int capacityFrames) {
-    return haylen::platform::WebPage::openAudioStream(plugin, name, sampleRate, channels, capacityFrames);
+    return haylen::platform::BoundaryGuard::run(__func__, nullptr, [&] { return haylen::platform::WebPage::openAudioStream(plugin, name, sampleRate, channels, capacityFrames); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_push_audio_frames(void* stream, const float* samples, int frames) {
-    return haylen::platform::WebPage::pushAudioFrames(stream, samples, frames);
+    return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::WebPage::pushAudioFrames(stream, samples, frames); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_audio_stream_room(void* stream) {
-    return haylen::platform::WebPage::getAudioStreamRoom(stream);
+    return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::WebPage::getAudioStreamRoom(stream); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_reserve_insets(const char* key, float left, float top, float right, float bottom) {
-    haylen::platform::WebEntry::guard("haylen_web_reserve_insets", [&] { haylen::platform::NativeHost::getNativeViews().reserveInsets(key, {.left = left, .top = top, .right = right, .bottom = bottom}); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().reserveInsets(key, {.left = left, .top = top, .right = right, .bottom = bottom}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_release_insets(const char* key) {
-    haylen::platform::WebEntry::guard("haylen_web_release_insets", [&] { haylen::platform::NativeHost::getNativeViews().releaseInsets(key); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().releaseInsets(key); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_cover_app() {
-    haylen::platform::WebEntry::guard("haylen_web_cover_app", [&] { haylen::platform::NativeHost::getNativeViews().coverApp(); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().coverApp(); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_uncover_app() {
-    haylen::platform::WebEntry::guard("haylen_web_uncover_app", [&] { haylen::platform::NativeHost::getNativeViews().uncoverApp(); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getNativeViews().uncoverApp(); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_edit(const char* operations, const std::uint32_t* buffers, int count) {
-    return haylen::platform::WebPage::edit(operations, buffers, count);
+    return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::WebPage::edit(operations, buffers, count); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_clear_files() {
-    return haylen::platform::WebPage::clearFiles();
+    return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::WebPage::clearFiles(); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_apply_changes(double request) {
-    return haylen::platform::WebPage::applyChanges(request);
+    return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::WebPage::applyChanges(request); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_run_files(double request) {
-    return haylen::platform::WebPage::runFiles(request);
+    return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::WebPage::runFiles(request); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_load_zip(double request, const std::uint8_t* bytes, int size) {
-    return haylen::platform::WebPage::loadZip(request, bytes, size);
+    return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::WebPage::loadZip(request, bytes, size); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_stop() {
-    return haylen::platform::WebPage::stopApp();
+    return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::WebPage::stopApp(); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_dispose() {
-    haylen::platform::WebEntry::guard("haylen_web_dispose", [&] { haylen::platform::Player::end(); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Player::end(); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_inspect(double request, const char* path) {
-    haylen::platform::WebEntry::guard("haylen_web_inspect", [&] { haylen::platform::WebPage::inspect(request, path); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::inspect(request, path); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_console(double id, const char* line) {
-    haylen::platform::WebEntry::guard("haylen_web_console", [&] { haylen::platform::WebPage::runConsoleLine(id, line); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::runConsoleLine(id, line); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_set_paused(int paused) {
-    haylen::platform::WebEntry::guard("haylen_web_set_paused", [&] { haylen::platform::Player::setPaused(paused != 0); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Player::setPaused(paused != 0); });
 }
 
 EMSCRIPTEN_KEEPALIVE int haylen_web_paused() {
-    return haylen::platform::Player::isPaused() ? 1 : 0;
+    return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::Player::isPaused() ? 1 : 0; });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_visibility(int visible) {
-    haylen::platform::WebEntry::guard("haylen_web_visibility", [&] { haylen::platform::WebPage::setVisible(visible != 0); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setVisible(visible != 0); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_page_hidden() {
-    haylen::platform::WebEntry::guard("haylen_web_page_hidden", [&] { haylen::platform::WebPage::hide(); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::hide(); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_network(int online) {
-    haylen::platform::WebEntry::guard("haylen_web_network", [&] { haylen::platform::WebPage::setOnline(online != 0); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setOnline(online != 0); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_theme(int dark) {
-    haylen::platform::WebEntry::guard("haylen_web_theme", [&] { haylen::platform::WebPage::setTheme(dark != 0); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setTheme(dark != 0); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_languages(const char* json) {
-    haylen::platform::WebEntry::guard("haylen_web_languages", [&] { haylen::platform::WebPage::setLanguages(json); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setLanguages(json); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility_action(double element, int action) {
-    haylen::platform::WebEntry::guard("haylen_web_accessibility_action", [&] { haylen::platform::AccessibilityRelay::perform({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action)}); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AccessibilityRelay::perform({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action)}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility(double textScale, int reducedMotion, int highContrast, int reducedTransparency) {
-    haylen::platform::WebEntry::guard("haylen_web_accessibility", [&] { haylen::platform::WebPage::setAccessibility(textScale, reducedMotion != 0, highContrast != 0, reducedTransparency != 0); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setAccessibility(textScale, reducedMotion != 0, highContrast != 0, reducedTransparency != 0); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_battery(double level, int charging, int full) {
-    haylen::platform::WebEntry::guard("haylen_web_battery", [&] { haylen::platform::WebPage::setBattery(level, charging != 0, full != 0); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setBattery(level, charging != 0, full != 0); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_time_zone(const char* zone) {
-    haylen::platform::WebEntry::guard("haylen_web_time_zone", [&] { haylen::platform::WebPage::setTimeZone(zone); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setTimeZone(zone); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_text_edited(double field, double revision, const char* text, int selectionStart, int selectionEnd, int compositionStart, int compositionEnd) {
-    haylen::platform::WebEntry::guard("haylen_web_text_edited", [&] { haylen::platform::WebTextInput::receiveEdit(field, revision, text, selectionStart, selectionEnd, compositionStart, compositionEnd); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebTextInput::receiveEdit(field, revision, text, selectionStart, selectionEnd, compositionStart, compositionEnd); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_text_action(double field, int action) {
-    haylen::platform::WebEntry::guard("haylen_web_text_action", [&] { haylen::platform::WebTextInput::receiveAction(field, action); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebTextInput::receiveAction(field, action); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_keyboard(float x, float y, float width, float height) {
-    haylen::platform::WebEntry::guard("haylen_web_keyboard", [&] { haylen::platform::WebTextInput::receiveKeyboard(x, y, width, height); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebTextInput::receiveKeyboard(x, y, width, height); });
 }
 }

@@ -9,6 +9,7 @@
 #import <UIKit/UIKit.h>
 #endif
 
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/SystemState.hpp"
 
@@ -80,7 +81,7 @@ void AppleBattery::observe() {
     NativeHost::getSystemState().setBattery(readDevice());
     NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
     for (NSNotificationName name in @[ UIDeviceBatteryLevelDidChangeNotification, UIDeviceBatteryStateDidChangeNotification ]) {
-        [center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification*) { NativeHost::getSystemState().setBattery(readDevice()); }];
+        [center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { NativeHost::getSystemState().setBattery(readDevice()); }); }];
     }
 }
 

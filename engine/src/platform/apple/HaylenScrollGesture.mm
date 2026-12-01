@@ -3,6 +3,9 @@
 #if !TARGET_OS_OSX && !TARGET_OS_TV
 #include <utility>
 
+#include "platform/BoundaryGuard.hpp"
+
+using haylen::platform::BoundaryGuard;
 using haylen::platform::Event;
 
 @implementation HaylenScrollGesture {
@@ -56,7 +59,7 @@ using haylen::platform::Event;
     const UIKeyModifierFlags flags = self.modifierFlags;
     const haylen::input::KeyModifiers modifiers{.shift = (flags & UIKeyModifierShift) != 0, .control = (flags & UIKeyModifierControl) != 0, .alt = (flags & UIKeyModifierAlternate) != 0, .super = (flags & UIKeyModifierCommand) != 0};
     const haylen::math::Vec2 scroll{static_cast<float>(moved.x), static_cast<float>(moved.y)};
-    deliver({.type = Event::Type::MouseScroll, .modifiers = modifiers, .scroll = scroll, .preciseScroll = true, .scrollPhase = phase});
+    BoundaryGuard::run(__func__, [&] { deliver({.type = Event::Type::MouseScroll, .modifiers = modifiers, .scroll = scroll, .preciseScroll = true, .scrollPhase = phase}); });
 }
 
 @end

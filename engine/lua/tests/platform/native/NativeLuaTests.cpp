@@ -323,7 +323,7 @@ TEST_F(NativeLuaTest, RefusesEventsAndHandlersWithoutNames) {
     api.registerHandler(nullptr, [](void*, std::uint64_t, const char*, const char*, const HaylenNativeBuffer*, std::size_t) {}, nullptr, nullptr);
     haylen::core::Log::removeListener(listener);
     ASSERT_EQ(lines.size(), 3U);
-    EXPECT_NE(lines[0].find("The native library call \"emit\" failed: An event needs a name."), std::string::npos);
+    EXPECT_NE(lines[0].find("Haylen could not finish \"emit\". An event needs a name."), std::string::npos);
     EXPECT_NE(lines[2].find("A native library registered a handler without a method name."), std::string::npos);
 }
 

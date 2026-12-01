@@ -889,7 +889,7 @@ Two scripts make the runtime, each made of classes and one line that installs th
 | `createPluginContext(id, config)` | The context of the web module of a plugin, as the [plugin guide](../platform/plugins.md#web-modules) describes. |
 | `nativePlugins()` | Returns the ids of the plugins that have a web module. |
 
-No C++ exception crosses into the page. A function of the runtime that fails while it answers the page throws an `Error` with the reason. Otherwise it logs an engine error that names the function, and the page goes on.
+No C++ exception crosses into the page, since every function that the page calls runs through the [guard of the entries](../core/architecture.md#entries-from-other-languages). A function of the runtime that fails while it answers the page throws an `Error` with the reason. Otherwise it logs an engine error that names the function, and the page goes on.
 
 The runtime reports back through callbacks that the page assigns to `Module.haylen`:
 

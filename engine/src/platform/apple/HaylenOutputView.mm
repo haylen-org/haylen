@@ -1,9 +1,11 @@
 #import "platform/apple/HaylenOutputView.h"
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+#include "platform/BoundaryGuard.hpp"
 #import "platform/apple/AppleOutputs.hpp"
 
 using haylen::platform::AppleOutputs;
+using haylen::platform::BoundaryGuard;
 
 @implementation HaylenOutputView {
     std::uint32_t number;
@@ -22,7 +24,7 @@ using haylen::platform::AppleOutputs;
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    AppleOutputs::resize(number);
+    BoundaryGuard::run(__func__, [&] { AppleOutputs::resize(number); });
 }
 
 @end

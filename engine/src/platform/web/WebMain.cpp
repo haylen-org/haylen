@@ -2,7 +2,6 @@
 
 #include <emscripten/emscripten.h>
 
-#include "platform/Services.hpp"
 #include "platform/sdl/Runtime.hpp"
 #include "platform/web/WebServices.hpp"
 #include "platform/worker/Runtime.hpp"
@@ -16,13 +15,11 @@ EM_JS(int, haylen_js_hosted_in_worker, (), {
 namespace haylen::platform {
 
 int WebMain::run(int argc, char* argv[]) {
-    Services::install(WebServices::create());
-
     if (haylen_js_hosted_in_worker() != 0) {
-        return worker::Runtime::run(argc, argv);
+        return worker::Runtime::run(argc, argv, WebServices::create());
     }
 
-    return sdl::Runtime::run(argc, argv);
+    return sdl::Runtime::run(argc, argv, WebServices::create());
 }
 
 } // namespace haylen::platform

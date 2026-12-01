@@ -3,6 +3,7 @@
 #if TARGET_OS_OSX
 #include <cstdlib>
 
+#include "platform/BoundaryGuard.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
@@ -16,6 +17,7 @@
 using haylen::platform::AppleAccessibility;
 using haylen::platform::ApplePlugins;
 using haylen::platform::AppleTheme;
+using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeWindow;
 using haylen::platform::Player;
 using haylen::platform::sdl::Runtime;
@@ -27,7 +29,7 @@ using haylen::platform::sdl::Runtime;
     [self installMainMenu];
     [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:NSKeyValueObservingOptionInitial context:nil];
     [NSWorkspace.sharedWorkspace addObserver:self forKeyPath:@"voiceOverEnabled" options:NSKeyValueObservingOptionNew context:nil];
-    ApplePlugins::load();
+    BoundaryGuard::run(__func__, [] { ApplePlugins::load(); });
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
         [plugin applicationWillFinishLaunching:notification];
@@ -35,12 +37,16 @@ using haylen::platform::sdl::Runtime;
 }
 
 - (void)observeValueForKeyPath:(NSString*)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey, id>*)change context:(void*)context {
-    if (object == NSWorkspace.sharedWorkspace) {
-        AppleAccessibility::report();
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (object == NSWorkspace.sharedWorkspace) {
+            AppleAccessibility::report();
+            return;
+        }
 
-    AppleTheme::report(NSApp.effectiveAppearance);
+        AppleTheme::report(NSApp.effectiveAppearance);
+    });
+    // clang-format on
 }
 
 // The runtime finishes launching once the window is open, which the elements of screen readers and the overlay lie over from now on, and brings the app to the front, also when a terminal launched it.
@@ -98,7 +104,7 @@ using haylen::platform::sdl::Runtime;
 // Quit in the menu, Command+Q, the Dock and the system close the window as its close button does, so the app hears `appQuitRequested` and then shuts down like an app that quits itself, whether its frames run or not.
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender {
     if (Runtime* runtime = Runtime::find()) {
-        runtime->terminate();
+        BoundaryGuard::run(__func__, [&] { runtime->terminate(); });
     }
 
     return NSTerminateNow;
@@ -119,7 +125,7 @@ using haylen::platform::sdl::Runtime;
 // Every link reaches the app as `linkOpened` and the plugins in their delegate.
 - (void)application:(NSApplication*)application openURLs:(NSArray<NSURL*>*)urls {
     for (NSURL* url in urls) {
-        haylen::platform::LinkRelay::receive(url.absoluteString.UTF8String);
+        BoundaryGuard::run(__func__, [&] { haylen::platform::LinkRelay::receive(url.absoluteString.UTF8String); });
     }
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {

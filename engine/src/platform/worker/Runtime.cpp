@@ -12,10 +12,10 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/CrashGuard.hpp"
 #include "platform/Player.hpp"
 #include "platform/Services.hpp"
-#include "platform/web/WebEntry.hpp"
 #include "platform/worker/Host.hpp"
 
 // clang-format off
@@ -47,8 +47,9 @@ EM_JS(int, haylen_js_read_gamepads, (float* values, int capacity, int recordSize
 namespace haylen::platform::worker {
 
 // The worker needs the animation frames of the browser, which every browser that runs WebGPU or WebGL2 in workers gives them, so a browser without them gets the reason instead of frames that a timer paces on its own.
-int Runtime::run(int argc, char* argv[]) {
+int Runtime::run(int argc, char* argv[], port::Services services) {
     CrashGuard::install();
+    Services::install(std::move(services));
 
     if (!hasAnimationFrames()) {
         const std::string reason = "This browser runs no animation frames in workers, which the Worker mode of the runtime needs. Run the runtime on the page instead.";
@@ -89,52 +90,74 @@ void Runtime::setMaxPixelDensity(float cap) {
 }
 
 void Runtime::receiveKey(std::string_view code, bool down, bool repeat, int modifiers) {
+    if (running == nullptr) {
+        return;
+    }
+
     if (const std::optional<Event> key = Events::translateKey(code, down, repeat, modifiers)) {
-        deliver(*key);
+        running->deliver(*key);
     }
 }
 
 void Runtime::receiveMouse(Events::Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers) {
-    if (const std::optional<Event> mouse = Events::translateMouse(change, button, position, movement, modifiers, window.getPixelDensity())) {
-        deliver(*mouse);
+    if (running == nullptr) {
+        return;
+    }
+
+    if (const std::optional<Event> mouse = Events::translateMouse(change, button, position, movement, modifiers, running->window.getPixelDensity())) {
+        running->deliver(*mouse);
     }
 }
 
 void Runtime::receiveTouch(std::uint64_t id, Touches::Phase phase, math::Vec2 position, int modifiers) {
-    if (const std::optional<Event> touch = events.translateTouch(id, phase, position, modifiers, window.getPixelDensity())) {
-        deliver(*touch);
+    if (running == nullptr) {
+        return;
+    }
+
+    if (const std::optional<Event> touch = running->events.translateTouch(id, phase, position, modifiers, running->window.getPixelDensity())) {
+        running->deliver(*touch);
     }
 }
 
 void Runtime::receiveScroll(math::Vec2 value, bool precise, int modifiers) {
-    deliver(Events::translateScroll(value, precise, modifiers));
+    if (running != nullptr) {
+        running->deliver(Events::translateScroll(value, precise, modifiers));
+    }
 }
 
 // The canvas box changed size or density, so the swapchain follows the drawable before the app hears it.
 void Runtime::receiveChange(Change change) {
+    if (running == nullptr) {
+        return;
+    }
+
     switch (change) {
     case Change::FocusGained:
-        deliver({.type = Event::Type::FocusGained});
+        running->deliver({.type = Event::Type::FocusGained});
         return;
     case Change::FocusLost:
-        deliver({.type = Event::Type::FocusLost});
+        running->deliver({.type = Event::Type::FocusLost});
         return;
     case Change::MouseEnter:
-        deliver({.type = Event::Type::MouseEnter});
+        running->deliver({.type = Event::Type::MouseEnter});
         return;
     case Change::MouseLeave:
-        deliver({.type = Event::Type::MouseLeave});
+        running->deliver({.type = Event::Type::MouseLeave});
         return;
     case Change::Resized:
-        followDrawable();
-        deliver({.type = Event::Type::Resized});
+        running->followDrawable();
+        running->deliver({.type = Event::Type::Resized});
         return;
     }
 }
 
 void Runtime::setPageVisible(bool visible) {
-    hidden = !visible;
-    updateTiming();
+    if (running == nullptr) {
+        return;
+    }
+
+    running->hidden = !visible;
+    running->updateTiming();
 }
 
 void Runtime::onFrame(void* state) {
@@ -335,63 +358,27 @@ extern "C" {
 
 // The input that the page reads over the canvas: a key by its `code`, a change of the mouse with the button that changed, a change of a finger, as began, moved, ended and cancelled, and a scroll, with positions and movements in CSS pixels of the canvas box and the modifiers as the bits of shift, control, alt and the super key.
 EMSCRIPTEN_KEEPALIVE void haylen_worker_key(const char* code, int down, int repeat, int modifiers) {
-    // clang-format off
-    haylen::platform::WebEntry::guard("haylen_worker_key", [&] {
-        if (haylen::platform::worker::Runtime* runtime = haylen::platform::worker::Runtime::find()) {
-            runtime->receiveKey(code, down != 0, repeat != 0, modifiers);
-        }
-    });
-    // clang-format on
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::receiveKey(code, down != 0, repeat != 0, modifiers); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_worker_mouse(int change, int button, float x, float y, float movementX, float movementY, int modifiers) {
-    // clang-format off
-    haylen::platform::WebEntry::guard("haylen_worker_mouse", [&] {
-        if (haylen::platform::worker::Runtime* runtime = haylen::platform::worker::Runtime::find()) {
-            runtime->receiveMouse(static_cast<haylen::platform::worker::Events::Mouse>(change), button, {x, y}, {movementX, movementY}, modifiers);
-        }
-    });
-    // clang-format on
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::receiveMouse(static_cast<haylen::platform::worker::Events::Mouse>(change), button, {x, y}, {movementX, movementY}, modifiers); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_worker_touch(double id, int phase, float x, float y, int modifiers) {
-    // clang-format off
-    haylen::platform::WebEntry::guard("haylen_worker_touch", [&] {
-        if (haylen::platform::worker::Runtime* runtime = haylen::platform::worker::Runtime::find()) {
-            runtime->receiveTouch(static_cast<std::uint64_t>(id), static_cast<haylen::platform::Touches::Phase>(phase), {x, y}, modifiers);
-        }
-    });
-    // clang-format on
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::receiveTouch(static_cast<std::uint64_t>(id), static_cast<haylen::platform::Touches::Phase>(phase), {x, y}, modifiers); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_worker_scroll(float x, float y, int precise, int modifiers) {
-    // clang-format off
-    haylen::platform::WebEntry::guard("haylen_worker_scroll", [&] {
-        if (haylen::platform::worker::Runtime* runtime = haylen::platform::worker::Runtime::find()) {
-            runtime->receiveScroll({x, y}, precise != 0, modifiers);
-        }
-    });
-    // clang-format on
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::receiveScroll({x, y}, precise != 0, modifiers); });
 }
 
 // The changes of the window are those of `Runtime::Change`, in its order.
 EMSCRIPTEN_KEEPALIVE void haylen_worker_change(int change) {
-    // clang-format off
-    haylen::platform::WebEntry::guard("haylen_worker_change", [&] {
-        if (haylen::platform::worker::Runtime* runtime = haylen::platform::worker::Runtime::find()) {
-            runtime->receiveChange(static_cast<haylen::platform::worker::Runtime::Change>(change));
-        }
-    });
-    // clang-format on
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::receiveChange(static_cast<haylen::platform::worker::Runtime::Change>(change)); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_worker_visibility(int visible) {
-    // clang-format off
-    haylen::platform::WebEntry::guard("haylen_worker_visibility", [&] {
-        if (haylen::platform::worker::Runtime* runtime = haylen::platform::worker::Runtime::find()) {
-            runtime->setPageVisible(visible != 0);
-        }
-    });
-    // clang-format on
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::worker::Runtime::setPageVisible(visible != 0); });
 }
 }

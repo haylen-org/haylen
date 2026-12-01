@@ -115,7 +115,7 @@ void ApplePlugins::reportError(const core::Json& report) {
     });
 }
 
-void ApplePlugins::closeCovers() {
+void ApplePlugins::closeCovers() noexcept {
     for (HaylenPluginContext* context in contexts) {
         [context closeCovers];
     }

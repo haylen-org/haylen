@@ -22,6 +22,7 @@
 #include "gpu/DeviceFactory.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/CrashGuard.hpp"
 #include "platform/Player.hpp"
 #include "platform/ProcessorCheck.hpp"
@@ -34,14 +35,14 @@
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 
+#include <cstdlib>
+
 #include "haylen/platform/apple/HaylenMain.h"
 #include "platform/apple/AppleServices.hpp"
 #include "platform/sdl/apple/AppleApplication.hpp"
 #include "platform/sdl/apple/AppleFramePacer.hpp"
 #elif defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
-
-#include "platform/web/WebEntry.hpp"
 #elif defined(_WIN32)
 #include <windows.h>
 
@@ -55,8 +56,9 @@
 
 namespace haylen::platform::sdl {
 
-int Runtime::run(int argc, char* argv[]) {
+int Runtime::run(int argc, char* argv[], port::Services services) {
     CrashGuard::install();
+    Services::install(std::move(services));
 #if defined(__APPLE__)
     AppleApplication::prepare();
 #endif
@@ -668,8 +670,7 @@ int Runtime::getRefreshRate() const {
 #if defined(__APPLE__)
 // Apple apps call this from their main function after registering their native HaylenBridge handlers.
 extern "C" int haylen_main(int argc, char* argv[]) {
-    haylen::platform::Services::install(haylen::platform::AppleServices::create());
-    return haylen::platform::sdl::Runtime::run(argc, argv);
+    return haylen::platform::BoundaryGuard::run(__func__, EXIT_FAILURE, [&] { return haylen::platform::sdl::Runtime::run(argc, argv, haylen::platform::AppleServices::create()); });
 }
 #elif defined(_WIN32)
 // Windows apps run in the windows subsystem, and SDL reads their command line as UTF-8.
@@ -679,8 +680,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
         return 1;
     }
 
-    haylen::platform::Services::install(haylen::platform::WindowsServices::create());
-    return haylen::platform::sdl::Runtime::run(__argc, __argv);
+    return haylen::platform::sdl::Runtime::run(__argc, __argv, haylen::platform::WindowsServices::create());
 }
 #elif !defined(__EMSCRIPTEN__)
 int main(int argc, char* argv[]) {
@@ -688,8 +688,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    haylen::platform::Services::install(haylen::platform::LinuxServices::create());
-    return haylen::platform::sdl::Runtime::run(argc, argv);
+    return haylen::platform::sdl::Runtime::run(argc, argv, haylen::platform::LinuxServices::create());
 }
 #endif
 
@@ -698,7 +697,7 @@ extern "C" {
 
 // The page reads the scrolls of the wheels and trackpads over the canvas with their units, which SDL leaves out. The modifiers are the bits of shift, control, alt and the super key, from the lowest.
 EMSCRIPTEN_KEEPALIVE void haylen_web_scroll(float x, float y, int precise, int modifiers) {
-    haylen::platform::WebEntry::guard("haylen_web_scroll", [&] { haylen::platform::sdl::Runtime::scroll({x, y}, precise != 0, modifiers); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::sdl::Runtime::scroll({x, y}, precise != 0, modifiers); });
 }
 }
 #endif

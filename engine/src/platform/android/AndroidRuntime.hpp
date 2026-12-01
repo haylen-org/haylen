@@ -4,6 +4,7 @@
 #include <android/looper.h>
 #include <android/native_window.h>
 #include <game-activity/GameActivity.h>
+#include <jni.h>
 
 #include <cstdint>
 #include <thread>
@@ -25,6 +26,9 @@ class AndroidRuntime final {
     AndroidRuntime(const AndroidRuntime&) = delete;
     AndroidRuntime& operator=(const AndroidRuntime&) = delete;
     ~AndroidRuntime() = default;
+
+    // Sets the process up as the library loads: the crash guard, the services of Android and the Java side, which `JNI_OnLoad` reaches while the class loader of the app is in reach. Returns the JNI version, or `JNI_ERR` when the APK lacks a class.
+    [[nodiscard]] static jint load(JavaVM& vm);
 
     // Starts the runtime of a new activity, which lasts until the activity is destroyed.
     static void create(GameActivity& gameActivity);

@@ -1,10 +1,12 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
 #include "platform/Host.hpp"
@@ -22,7 +24,9 @@ class WebOutputs final {
     // What the page reports of the window of an output.
     static void receiveCanvas(std::uint32_t number, int width, int height, float scale);
     static void receiveEnding(std::uint32_t number, Output::Ending ending, std::string reason);
-    static void receivePointer(std::uint32_t number, Event event);
+
+    // The kinds of pointer events are a press, a release, a move and a scroll, in that order, with the button as the browser numbers it.
+    static void receivePointer(std::uint32_t number, int kind, math::Vec2 position, int button, math::Vec2 scroll);
 
   private:
     struct Entry {
@@ -30,6 +34,8 @@ class WebOutputs final {
         int sampleCount = 1;
         Host::OutputReport report{};
     };
+
+    static constexpr std::array<Event::Type, 4> kPointerTypes{Event::Type::MouseDown, Event::Type::MouseUp, Event::Type::MouseMove, Event::Type::MouseScroll};
 
     static std::unordered_map<std::uint32_t, Entry>& entries;
 };

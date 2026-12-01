@@ -1,5 +1,4 @@
 #include "platform/web/BrowserAudioOutput.hpp"
-#include "platform/web/WebEntry.hpp"
 
 #include <emscripten/emscripten.h>
 
@@ -7,6 +6,8 @@
 #include <span>
 #include <stdexcept>
 #include <utility>
+
+#include "platform/BoundaryGuard.hpp"
 
 // clang-format off
 EM_JS(int, haylen_js_audio_supported, (), {
@@ -83,11 +84,11 @@ void BrowserAudioOutput::PagePlayback::render(float* samples, std::uint32_t fram
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_audio_render(void* playback, float* samples, int frames) {
-    haylen::platform::WebEntry::guard("haylen_web_audio_render", [&] { haylen::audio::BrowserAudioOutput::render(playback, samples, static_cast<std::uint32_t>(frames)); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::audio::BrowserAudioOutput::render(playback, samples, static_cast<std::uint32_t>(frames)); });
 }
 
 // The page reports an output whose audio context or processor the browser refused, with the reason.
 EMSCRIPTEN_KEEPALIVE void haylen_web_audio_failed(void* playback, const char* reason) {
-    haylen::platform::WebEntry::guard("haylen_web_audio_failed", [&] { haylen::audio::BrowserAudioOutput::fail(playback, reason); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::audio::BrowserAudioOutput::fail(playback, reason); });
 }
 }

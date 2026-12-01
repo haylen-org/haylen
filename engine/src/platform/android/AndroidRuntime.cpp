@@ -19,17 +19,27 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/Display.hpp"
+#include "platform/BoundaryGuard.hpp"
+#include "platform/CrashGuard.hpp"
 #include "platform/Player.hpp"
+#include "platform/Services.hpp"
 #include "platform/android/AndroidDisplays.hpp"
 #include "platform/android/AndroidGamepads.hpp"
 #include "platform/android/AndroidHost.hpp"
 #include "platform/android/AndroidInputEvents.hpp"
 #include "platform/android/AndroidOutputs.hpp"
+#include "platform/android/AndroidServices.hpp"
 #include "platform/android/JavaBridge.hpp"
 
 namespace haylen::platform {
 
 AndroidRuntime::AndroidRuntime(GameActivity& gameActivity) : activity(gameActivity), window(gameActivity), graphics(window) {}
+
+jint AndroidRuntime::load(JavaVM& vm) {
+    CrashGuard::install();
+    Services::install(AndroidServices::create());
+    return JavaBridge::load(&vm);
+}
 
 // The callbacks that the runtime leaves out belong to the Java side of `HaylenActivity`, which reports the insets, the density, the orientation, the theme and the warnings of low memory itself, and keeps the state that outlives the process.
 void AndroidRuntime::create(GameActivity& gameActivity) {
@@ -425,6 +435,6 @@ extern "C" {
 
 // GameActivity starts the native side of each activity here, and the Java side keeps the state that outlives the process, so the native side ignores the saved state.
 JNIEXPORT void GameActivity_onCreate(GameActivity* activity, void*, size_t) {
-    haylen::platform::AndroidRuntime::create(*activity);
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidRuntime::create(*activity); });
 }
 }

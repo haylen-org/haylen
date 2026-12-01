@@ -22,7 +22,7 @@ class AppleScreens final {
     static void cancel(std::uint64_t id);
 
     // The screen that shows under the id, or `nil` once it ended.
-    [[nodiscard]] static HaylenScreen* find(std::uint64_t id);
+    [[nodiscard]] static HaylenScreen* find(std::uint64_t id) noexcept;
     static void forget(std::uint64_t id);
 
 #if !TARGET_OS_OSX && !TARGET_OS_TV

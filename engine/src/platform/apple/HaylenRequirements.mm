@@ -8,7 +8,10 @@
 #endif
 
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #import "platform/apple/HaylenRequirement+Runtime.h"
+
+using haylen::platform::BoundaryGuard;
 
 @implementation HaylenRequirements {
     NSString* owner;
@@ -125,7 +128,7 @@
         [logged addObject:key];
     }
 
-    haylen::core::Log::warning("{} needs {}, which the app lacks, so the calls that need it fail with the code \"unsupported\". {}", owner.UTF8String, requirement.summary.UTF8String, requirement.instructions.UTF8String);
+    BoundaryGuard::run(__func__, [&] { haylen::core::Log::warning("{} needs {}, which the app lacks, so the calls that need it fail with the code \"unsupported\". {}", owner.UTF8String, requirement.summary.UTF8String, requirement.instructions.UTF8String); });
 }
 
 @end

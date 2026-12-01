@@ -37,6 +37,7 @@
 #include "gpu/metal/UploadRing.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::metal {
 
@@ -1704,7 +1705,7 @@ void Device::commit() {
     const std::shared_ptr<Native::Signals> signals = native->signals;
     const std::uint64_t frame = native->frameNumber;
     @autoreleasepool {
-        [native->commands addCompletedHandler:^(id<MTLCommandBuffer> commands) { Native::complete(*signals, commands, frame); }];
+        [native->commands addCompletedHandler:^(id<MTLCommandBuffer> commands) { platform::BoundaryGuard::run("addCompletedHandler", [&] { Native::complete(*signals, commands, frame); }); }];
         [native->commands commit];
     }
 

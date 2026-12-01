@@ -34,7 +34,7 @@ class ApplePlugins final {
     static void reportError(const core::Json& report);
 
     // Ends the covers that the plugins left open, when the window of the app goes away.
-    static void closeCovers();
+    static void closeCovers() noexcept;
 
   private:
     // What `plugin.json` and `haylen.json` say about a plugin with a class.

@@ -13,8 +13,8 @@ namespace haylen::platform {
 class AppleSystemGestures final {
   public:
     static void set(Window::SystemGestures value);
-    [[nodiscard]] static bool isHomeIndicatorAutoHidden();
-    [[nodiscard]] static UIRectEdge getDeferredEdges();
+    [[nodiscard]] static bool isHomeIndicatorAutoHidden() noexcept;
+    [[nodiscard]] static UIRectEdge getDeferredEdges() noexcept;
 
   private:
     static Window::SystemGestures current;

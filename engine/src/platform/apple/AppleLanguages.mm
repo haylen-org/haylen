@@ -5,13 +5,14 @@
 #include <string>
 #include <vector>
 
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/SystemState.hpp"
 
 namespace haylen::platform {
 
 void AppleLanguages::observe() {
-    [NSNotificationCenter.defaultCenter addObserverForName:NSCurrentLocaleDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification*) { report(); }];
+    [NSNotificationCenter.defaultCenter addObserverForName:NSCurrentLocaleDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { report(); }); }];
     report();
 }
 

@@ -32,16 +32,16 @@ class AppleTextInput final : public TextInput {
     void finish() override;
 
     // Converts between the UTF-16 offsets of Foundation and the code points of the engine.
-    [[nodiscard]] static int toCodePoints(NSString* text, NSUInteger offset);
-    [[nodiscard]] static NSUInteger toUtf16(NSString* text, int codePoints);
+    [[nodiscard]] static int toCodePoints(NSString* text, NSUInteger offset) noexcept;
+    [[nodiscard]] static NSUInteger toUtf16(NSString* text, int codePoints) noexcept;
 
     // Sends what the native view holds, with the marked text of the input method, and its actions to the engine, which receives them on its next frame.
     static void report(std::uint64_t field, std::uint64_t revision, NSString* text, NSRange selection, NSRange marked);
     static void act(std::uint64_t field, Action action);
 
     // Converts a rectangle between the framebuffer pixels of the engine and the points of the view of the app.
-    [[nodiscard]] static CGRect toPoints(const math::Rect& rect);
-    [[nodiscard]] static math::Rect toPixels(CGRect rect);
+    [[nodiscard]] static CGRect toPoints(const math::Rect& rect) noexcept;
+    [[nodiscard]] static math::Rect toPixels(CGRect rect) noexcept;
 
   private:
 #if TARGET_OS_OSX

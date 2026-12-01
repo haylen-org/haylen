@@ -34,7 +34,7 @@ void AppleTextInput::finish() {
     [editor finish];
 }
 
-int AppleTextInput::toCodePoints(NSString* text, NSUInteger offset) {
+int AppleTextInput::toCodePoints(NSString* text, NSUInteger offset) noexcept {
     int count = 0;
     const NSUInteger end = std::min(offset, text.length);
     for (NSUInteger index = 0; index < end; ++count) {
@@ -44,7 +44,7 @@ int AppleTextInput::toCodePoints(NSString* text, NSUInteger offset) {
     return count;
 }
 
-NSUInteger AppleTextInput::toUtf16(NSString* text, int codePoints) {
+NSUInteger AppleTextInput::toUtf16(NSString* text, int codePoints) noexcept {
     NSUInteger index = 0;
     for (int count = 0; count < codePoints && index < text.length; ++count) {
         index += CFStringIsSurrogateHighCharacter([text characterAtIndex:index]) ? 2 : 1;
@@ -68,12 +68,12 @@ void AppleTextInput::act(std::uint64_t field, Action action) {
     Player::postEvent({.type = Event::Type::TextAction, .textEdit = {.field = field}, .textAction = action});
 }
 
-CGRect AppleTextInput::toPoints(const math::Rect& rect) {
+CGRect AppleTextInput::toPoints(const math::Rect& rect) noexcept {
     const CGFloat scale = NativeWindow::getScale();
     return CGRectMake(rect.x / scale, rect.y / scale, rect.width / scale, rect.height / scale);
 }
 
-math::Rect AppleTextInput::toPixels(CGRect rect) {
+math::Rect AppleTextInput::toPixels(CGRect rect) noexcept {
     const auto scale = static_cast<CGFloat>(NativeWindow::getScale());
     return {static_cast<float>(rect.origin.x * scale), static_cast<float>(rect.origin.y * scale), static_cast<float>(rect.size.width * scale), static_cast<float>(rect.size.height * scale)};
 }

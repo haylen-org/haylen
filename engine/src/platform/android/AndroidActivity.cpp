@@ -1,5 +1,7 @@
 #include "platform/android/AndroidActivity.hpp"
 
+#include <cstddef>
+
 #include "platform/NativeWindow.hpp"
 
 namespace haylen::platform {
@@ -19,9 +21,10 @@ const GameActivity& AndroidActivity::getNative() {
     return *static_cast<const GameActivity*>(NativeWindow::getActivity());
 }
 
-void AndroidActivity::setSafeAreaInsets(const math::Insets& value) {
+void AndroidActivity::setSafeArea(const math::Insets& insets, float statusBar) {
     const std::scoped_lock lock(mutex);
-    safeAreaInsets = value;
+    safeAreaInsets = insets;
+    statusBarHeight.store(statusBar, std::memory_order_release);
 }
 
 math::Insets AndroidActivity::toFramebuffer(const math::Insets& value) noexcept {
@@ -39,10 +42,6 @@ math::Insets AndroidActivity::getSafeAreaInsets() {
     return safeAreaInsets;
 }
 
-void AndroidActivity::setStatusBarHeight(float value) noexcept {
-    statusBarHeight.store(value, std::memory_order_release);
-}
-
 float AndroidActivity::getStatusBarHeight() noexcept {
     return statusBarHeight.load(std::memory_order_acquire);
 }
@@ -58,9 +57,14 @@ void AndroidActivity::receiveFold(const FoldReport& report) {
     fold = value;
 }
 
-void AndroidActivity::setCutouts(std::vector<math::Rect> value) {
+void AndroidActivity::setCutouts(std::span<const std::int32_t> edges) {
     const std::scoped_lock lock(mutex);
-    cutouts = std::move(value);
+    cutouts.clear();
+    for (std::size_t index = 0; index + 3 < edges.size(); index += 4) {
+        const math::Vec2 min{static_cast<float>(edges[index]), static_cast<float>(edges[index + 1])};
+        const math::Vec2 max{static_cast<float>(edges[index + 2]), static_cast<float>(edges[index + 3])};
+        cutouts.push_back(math::Rect::fromMinMax(min, max));
+    }
 }
 
 void AndroidActivity::getCutouts(std::vector<math::Rect>& value) {

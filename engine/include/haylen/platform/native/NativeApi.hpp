@@ -66,6 +66,7 @@ class NativeApi final {
         friend bool operator==(const ErrorHandler&, const ErrorHandler&) = default;
     };
 
+    // The entries of the table, which a library may call from any thread. Each one runs through the guard of the entries from other languages, so one that fails logs why instead of throwing into C.
     static void emit(const char* event, const char* payloadJson, const HaylenNativeBuffer* buffers, std::size_t bufferCount, int flags);
     static void resolve(std::uint64_t call, int ok, const char* resultJson, const HaylenNativeBuffer* buffers, std::size_t bufferCount);
     static void registerHandler(const char* method, HaylenNativeHandler handler, HaylenNativeCancel canceller, void* user);
@@ -84,9 +85,6 @@ class NativeApi final {
 
     // Copies the buffers that a library hands over, which may be null when there are none.
     [[nodiscard]] static std::vector<std::vector<std::byte>> copyBuffers(const HaylenNativeBuffer* buffers, std::size_t count);
-
-    // The entries of a library may be called from any thread, so an entry that fails logs why instead of throwing into C.
-    template <typename Body> static auto guard(const char* entry, Body&& body) noexcept -> decltype(body());
 
     [[nodiscard]] static std::optional<Handler> find(std::string_view method);
     [[nodiscard]] static std::optional<ScreenHandler> findScreen(std::string_view plugin, std::string_view name);

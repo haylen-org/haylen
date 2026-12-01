@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/ScreenRelay.hpp"
 #import "platform/apple/AppleBridge.hpp"
@@ -17,6 +18,7 @@
 using haylen::core::Log;
 using haylen::platform::AppleBridge;
 using haylen::platform::AppleScreens;
+using haylen::platform::BoundaryGuard;
 using haylen::platform::ScreenRelay;
 
 @implementation HaylenScreen {
@@ -74,13 +76,17 @@ using haylen::platform::ScreenRelay;
         return;
     }
 
-    std::optional<AppleBridge::Encoded> encoded = AppleBridge::encode(result);
-    if (!encoded) {
-        [self failWithMessage:[NSString stringWithFormat:@"The screen \"%@.%@\" ended with a result that is not JSON.", plugin, screenName] code:nil data:nil];
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        std::optional<AppleBridge::Encoded> encoded = AppleBridge::encode(result);
+        if (!encoded) {
+            [self failWithMessage:[NSString stringWithFormat:@"The screen \"%@.%@\" ended with a result that is not JSON.", plugin, screenName] code:nil data:nil];
+            return;
+        }
 
-    [self end:std::move(*encoded) succeeded:YES];
+        [self end:std::move(*encoded) succeeded:YES];
+    });
+    // clang-format on
 }
 
 // A failure whose data JSON cannot hold ends with its message and code alone.
@@ -90,16 +96,20 @@ using haylen::platform::ScreenRelay;
         return;
     }
 
-    NSMutableDictionary* failure = [NSMutableDictionary dictionaryWithObject:message forKey:@"message"];
-    failure[@"code"] = code;
-    failure[@"data"] = data;
-    std::optional<AppleBridge::Encoded> encoded = AppleBridge::encode(failure);
-    if (!encoded) {
-        [failure removeObjectForKey:@"data"];
-        encoded = AppleBridge::encode(failure);
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        NSMutableDictionary* failure = [NSMutableDictionary dictionaryWithObject:message forKey:@"message"];
+        failure[@"code"] = code;
+        failure[@"data"] = data;
+        std::optional<AppleBridge::Encoded> encoded = AppleBridge::encode(failure);
+        if (!encoded) {
+            [failure removeObjectForKey:@"data"];
+            encoded = AppleBridge::encode(failure);
+        }
 
-    [self end:std::move(*encoded) succeeded:NO];
+        [self end:std::move(*encoded) succeeded:NO];
+    });
+    // clang-format on
 }
 
 // The first end counts. The UI that shows goes away first, and the end reaches the engine once it is gone.
@@ -149,27 +159,35 @@ using haylen::platform::ScreenRelay;
 }
 
 - (void)endWithCode:(NSString*)code message:(NSString*)message {
-    [self end:*AppleBridge::encode(@{@"message" : message, @"code" : code}) succeeded:NO];
+    BoundaryGuard::run(__func__, [&] { [self end:*AppleBridge::encode(@{@"message" : message, @"code" : code}) succeeded:NO]; });
 }
 
 - (void)relay {
-    if (relayed) {
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (relayed) {
+            return;
+        }
 
-    relayed = YES;
-    ScreenRelay::finish(screenId, succeeded == YES, ending->json, std::move(ending->buffers));
-    AppleScreens::forget(screenId);
+        relayed = YES;
+        ScreenRelay::finish(screenId, succeeded == YES, ending->json, std::move(ending->buffers));
+        AppleScreens::forget(screenId);
+    });
+    // clang-format on
 }
 
 // A screen shows its UI once, and UI that arrives after the screen ended never shows.
 - (BOOL)canShow {
-    if (ending || shown != nil) {
-        Log::error("The screen \"{}.{}\" shows its UI once, before it ends.", plugin.UTF8String, screenName.UTF8String);
-        return NO;
-    }
+    // clang-format off
+    return BoundaryGuard::run(__func__, NO, [&]() -> BOOL {
+        if (ending || shown != nil) {
+            Log::error("The screen \"{}.{}\" shows its UI once, before it ends.", plugin.UTF8String, screenName.UTF8String);
+            return NO;
+        }
 
-    return YES;
+        return YES;
+    });
+    // clang-format on
 }
 
 #if TARGET_OS_OSX

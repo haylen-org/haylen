@@ -1,9 +1,11 @@
 #import "platform/sdl/apple/HaylenRootViewController.h"
 
 #if (TARGET_OS_IOS && !TARGET_OS_MACCATALYST) || TARGET_OS_VISION
+#include "platform/BoundaryGuard.hpp"
 #import "platform/apple/AppleDisplays.hpp"
 
 using haylen::platform::AppleDisplays;
+using haylen::platform::BoundaryGuard;
 
 #if !TARGET_OS_VISION
 #import "platform/apple/AppleCutouts.hpp"
@@ -25,12 +27,16 @@ using haylen::platform::Window;
 // The fold of a foldable iPhone, the cutouts of the screen and the display of the window move with every layout of the window, such as when the device turns or folds, or when the person resizes the window on visionOS.
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
 #if !TARGET_OS_VISION
-    AppleFold::attach(self.view);
-    AppleFold::refresh(self.view);
-    AppleCutouts::refresh(self.view);
+        AppleFold::attach(self.view);
+        AppleFold::refresh(self.view);
+        AppleCutouts::refresh(self.view);
 #endif
-    AppleDisplays::followWindow();
+        AppleDisplays::followWindow();
+    });
+    // clang-format on
 }
 
 #if !TARGET_OS_VISION

@@ -63,7 +63,7 @@ void AppleScreens::cancel(std::uint64_t id) {
     [find(id) cancel];
 }
 
-HaylenScreen* AppleScreens::find(std::uint64_t id) {
+HaylenScreen* AppleScreens::find(std::uint64_t id) noexcept {
     return screens[@(id)];
 }
 

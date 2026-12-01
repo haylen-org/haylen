@@ -1,11 +1,13 @@
 #import "platform/apple/HaylenAccessibilityElement.h"
 
 #include "platform/AccessibilityRelay.hpp"
+#include "platform/BoundaryGuard.hpp"
 #import "platform/apple/AppleStrings.hpp"
 
 using haylen::platform::AccessibilityElement;
 using haylen::platform::AccessibilityRelay;
 using haylen::platform::AppleStrings;
+using haylen::platform::BoundaryGuard;
 
 @implementation HaylenAccessibilityElement {
     std::uint8_t actions;
@@ -27,7 +29,7 @@ using haylen::platform::AppleStrings;
 #endif
 
 - (void)perform:(AccessibilityElement::Action)action {
-    AccessibilityRelay::perform({.element = _identifier, .action = action});
+    BoundaryGuard::run(__func__, [&] { AccessibilityRelay::perform({.element = _identifier, .action = action}); });
 }
 
 #if TARGET_OS_OSX

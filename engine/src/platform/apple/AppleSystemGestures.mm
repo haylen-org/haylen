@@ -14,12 +14,12 @@ void AppleSystemGestures::set(Window::SystemGestures value) {
     [window.rootViewController setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
 }
 
-bool AppleSystemGestures::isHomeIndicatorAutoHidden() {
+bool AppleSystemGestures::isHomeIndicatorAutoHidden() noexcept {
     return current == Window::SystemGestures::AutoHideIndicator;
 }
 
 // UIKit lets the first swipe from a deferred edge reach the app and acts only on a second swipe, which covers the home indicator at the bottom and the notification and control centers at the top.
-UIRectEdge AppleSystemGestures::getDeferredEdges() {
+UIRectEdge AppleSystemGestures::getDeferredEdges() noexcept {
     return current == Window::SystemGestures::Deferred ? UIRectEdgeAll : UIRectEdgeNone;
 }
 

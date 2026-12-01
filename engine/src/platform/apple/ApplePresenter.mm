@@ -5,7 +5,7 @@
 
 namespace haylen::platform {
 
-UIViewController* ApplePresenter::getTopmost() {
+UIViewController* ApplePresenter::getTopmost() noexcept {
     if (!NativeWindow::isOpen()) {
         return nil;
     }

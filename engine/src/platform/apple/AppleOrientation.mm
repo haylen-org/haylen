@@ -2,6 +2,7 @@
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 
 namespace haylen::platform {
@@ -23,10 +24,10 @@ void AppleOrientation::lock(Orientation value) {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     [window.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
     UIWindowSceneGeometryPreferencesIOS* preferences = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask];
-    [window.windowScene requestGeometryUpdateWithPreferences:preferences errorHandler:^(NSError* error) { core::Log::warning("The screen did not turn to the locked orientation. {}", error.localizedDescription.UTF8String); }];
+    [window.windowScene requestGeometryUpdateWithPreferences:preferences errorHandler:^(NSError* error) { BoundaryGuard::run("requestGeometryUpdateWithPreferences", [&] { core::Log::warning("The screen did not turn to the locked orientation. {}", error.localizedDescription.UTF8String); }); }];
 }
 
-UIInterfaceOrientationMask AppleOrientation::getSupported() {
+UIInterfaceOrientationMask AppleOrientation::getSupported() noexcept {
     return getOrientations().get();
 }
 

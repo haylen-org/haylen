@@ -3,6 +3,7 @@
 #if TARGET_OS_OSX
 #include <utility>
 
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 
 namespace haylen::platform {
@@ -14,11 +15,13 @@ void AppleScroll::watch(std::function<void(const Event&)> deliver) {
             return event;
         }
 
-        const Event scroll = translate(event);
-        const bool moved = scroll.scroll.x != 0.0F || scroll.scroll.y != 0.0F;
-        if (moved || scroll.scrollPhase == Event::ScrollPhase::Began || scroll.scrollPhase == Event::ScrollPhase::Ended) {
-            deliver(scroll);
-        }
+        BoundaryGuard::run("NSEventMaskScrollWheel", [&] {
+            const Event scroll = translate(event);
+            const bool moved = scroll.scroll.x != 0.0F || scroll.scroll.y != 0.0F;
+            if (moved || scroll.scrollPhase == Event::ScrollPhase::Began || scroll.scrollPhase == Event::ScrollPhase::Ended) {
+                deliver(scroll);
+            }
+        });
 
         return event;
     }];

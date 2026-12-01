@@ -1,24 +1,34 @@
 #import "platform/apple/HaylenDisplaySceneDelegate.h"
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+#include "platform/BoundaryGuard.hpp"
 #import "platform/apple/AppleDisplays.hpp"
 #import "platform/apple/AppleOutputs.hpp"
 
 using haylen::platform::AppleDisplays;
 using haylen::platform::AppleOutputs;
+using haylen::platform::BoundaryGuard;
 
 @implementation HaylenDisplaySceneDelegate
 
 - (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)connectionOptions {
-    self.window = [[UIWindow alloc] initWithWindowScene:static_cast<UIWindowScene*>(scene)];
-    AppleOutputs::clear(self.window);
-    self.window.hidden = NO;
-    AppleDisplays::changed();
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        self.window = [[UIWindow alloc] initWithWindowScene:static_cast<UIWindowScene*>(scene)];
+        AppleOutputs::clear(self.window);
+        self.window.hidden = NO;
+        AppleDisplays::changed();
+    });
+    // clang-format on
 }
 
 - (void)sceneDidDisconnect:(UIScene*)scene {
-    AppleOutputs::disconnect(scene);
-    AppleDisplays::changed();
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        AppleOutputs::disconnect(scene);
+        AppleDisplays::changed();
+    });
+    // clang-format on
 }
 
 @end

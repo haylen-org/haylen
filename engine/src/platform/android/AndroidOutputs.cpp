@@ -1,5 +1,7 @@
 #include "platform/android/AndroidOutputs.hpp"
 
+#include <android/native_window_jni.h>
+
 #include <algorithm>
 #include <exception>
 #include <utility>
@@ -93,7 +95,9 @@ void AndroidOutputs::endFrame() noexcept {
     released.notify_all();
 }
 
-void AndroidOutputs::receiveSurface(std::uint32_t number, ANativeWindow* window, int width, int height, float scale) {
+// The window holds a reference of its own, which the entry keeps or lets go of.
+void AndroidOutputs::receiveSurface(JNIEnv& env, std::uint32_t number, jobject surface, int width, int height, float scale) {
+    ANativeWindow* window = surface != nullptr ? ANativeWindow_fromSurface(&env, surface) : nullptr;
     std::unique_lock lock(mutex);
     const auto found = entries.find(number);
     if (found == entries.end()) {
@@ -147,11 +151,17 @@ void AndroidOutputs::receiveEnding(std::uint32_t number, Output::Ending ending, 
     Player::postEvent({.type = Event::Type::OutputChanged, .output = number});
 }
 
-void AndroidOutputs::receiveTouch(std::uint32_t number, Event::Type type, std::span<const int> ids, std::span<const float> points, int changed) {
-    Event event{.type = type, .output = number};
-    event.touchCount = std::min(ids.size(), Event::kMaxTouchPoints);
+void AndroidOutputs::receiveTouch(JNIEnv& env, std::uint32_t number, jint type, jintArray ids, jfloatArray points, jint changed) {
+    std::array<jint, Event::kMaxTouchPoints> touchIds{};
+    std::array<jfloat, Event::kMaxTouchPoints * 2> touchPoints{};
+    const jsize kept = std::min(env.GetArrayLength(ids), static_cast<jsize>(Event::kMaxTouchPoints));
+    env.GetIntArrayRegion(ids, 0, kept, touchIds.data());
+    env.GetFloatArrayRegion(points, 0, kept * 2, touchPoints.data());
+
+    Event event{.type = kTouchTypes.at(static_cast<std::size_t>(type)), .output = number};
+    event.touchCount = static_cast<std::size_t>(kept);
     for (std::size_t index = 0; index < event.touchCount; ++index) {
-        event.touches[index] = {.id = static_cast<std::uint64_t>(ids[index]), .position = {points[index * 2], points[index * 2 + 1]}, .changed = changed < 0 || static_cast<std::size_t>(changed) == index};
+        event.touches[index] = {.id = static_cast<std::uint64_t>(touchIds[index]), .position = {touchPoints[index * 2], touchPoints[index * 2 + 1]}, .changed = changed < 0 || static_cast<std::size_t>(changed) == index};
     }
 
     Player::postEvent(event);

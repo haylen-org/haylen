@@ -108,6 +108,9 @@ class JavaBridge final {
     // Text crosses JNI as UTF-8 bytes, because the JNI string functions use a modified UTF-8 that breaks characters outside the Basic Multilingual Plane, such as emoji.
     [[nodiscard]] static std::string toString(JNIEnv& env, jbyteArray bytes);
 
+    // Copies an array of integers that Java hands over.
+    [[nodiscard]] static std::vector<std::int32_t> toInts(JNIEnv& env, jintArray values);
+
     // Reads an array of texts that Java hands over as UTF-8 byte arrays.
     [[nodiscard]] static std::vector<std::string> toStrings(JNIEnv& env, jobjectArray texts);
 

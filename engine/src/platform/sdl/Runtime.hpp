@@ -14,6 +14,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/port/Services.hpp"
 #include "platform/DeviceRecovery.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
@@ -46,8 +47,8 @@ class Host;
 // Plays apps in the window that SDL opens, through the main callbacks of SDL, which run the same frames on the desktops, on the display link of UIKit and on the animation frames of the browser. It opens the window for the graphics API that starts first among the ones the app prefers, calls the player of the platform as the window opens, draws its frames, receives its events and closes, and hands the player the GPU device of that window.
 class Runtime final {
   public:
-    // Plays the command line until the window closes and returns the status the process exits with. Apple apps enter here through `haylen_main` after registering their native handlers, UIKit and the browser keep running the frames once it returns, and Windows and Linux processes enter through the entry point of the runtime.
-    static int run(int argc, char* argv[]);
+    // Installs the services of the platform and plays the command line until the window closes, and returns the status the process exits with. Apple apps enter here through `haylen_main` after registering their native handlers, UIKit and the browser keep running the frames once it returns, and Windows and Linux processes enter through the entry point of the runtime.
+    static int run(int argc, char* argv[], port::Services services);
 
     // The runtime of the process while its window lives, which the application delegate of macOS reaches when the system asks the app to quit.
     [[nodiscard]] static Runtime* find() noexcept {

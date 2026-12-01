@@ -1,14 +1,15 @@
 #pragma once
 
 #include <android/native_window.h>
+#include <jni.h>
 
+#include <array>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -39,12 +40,17 @@ class AndroidOutputs final {
     static void beginFrame() noexcept;
     static void endFrame() noexcept;
 
-    // Takes the window of an output, which `window` holds a reference to, or its end when `window` is null, from the UI thread.
-    static void receiveSurface(std::uint32_t number, ANativeWindow* window, int width, int height, float scale);
+    // Takes the window of the surface of an output, or its end when `surface` is null, from the UI thread.
+    static void receiveSurface(JNIEnv& env, std::uint32_t number, jobject surface, int width, int height, float scale);
     static void receiveEnding(std::uint32_t number, Output::Ending ending, std::string reason);
-    static void receiveTouch(std::uint32_t number, Event::Type type, std::span<const int> ids, std::span<const float> points, int changed);
+
+    // Takes the fingers over an output, with the kind of touch of `kTouchTypes`, the ids of the fingers and their positions in pairs, and the index of the finger that changed or a negative one when all did.
+    static void receiveTouch(JNIEnv& env, std::uint32_t number, jint type, jintArray ids, jfloatArray points, jint changed);
 
   private:
+    // The kinds of touch that `HaylenOutputs` numbers.
+    static constexpr std::array<Event::Type, 4> kTouchTypes{Event::Type::TouchBegan, Event::Type::TouchMoved, Event::Type::TouchEnded, Event::Type::TouchCancelled};
+
     struct Entry {
         ANativeWindow* window = nullptr;
         int width = 0;

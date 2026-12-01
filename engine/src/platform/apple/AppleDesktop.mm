@@ -6,6 +6,7 @@
 
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/platform/Event.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 
@@ -180,9 +181,9 @@ void AppleDesktop::watch() {
     NSWindow* window = getWindow();
     NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
     // AppKit places windows by their bottom left corner, so a window that grows or shrinks at its top also moves in desktop points.
-    [center addObserverForName:NSWindowDidMoveNotification object:window queue:nil usingBlock:^(NSNotification*) { Player::postEvent({.type = Event::Type::WindowMoved}); }];
-    [center addObserverForName:NSWindowDidResizeNotification object:window queue:nil usingBlock:^(NSNotification*) { Player::postEvent({.type = Event::Type::WindowMoved}); }];
-    [center addObserverForName:NSApplicationDidChangeScreenParametersNotification object:nil queue:nil usingBlock:^(NSNotification*) { Player::postEvent({.type = Event::Type::DisplaysChanged}); }];
+    [center addObserverForName:NSWindowDidMoveNotification object:window queue:nil usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { Player::postEvent({.type = Event::Type::WindowMoved}); }); }];
+    [center addObserverForName:NSWindowDidResizeNotification object:window queue:nil usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { Player::postEvent({.type = Event::Type::WindowMoved}); }); }];
+    [center addObserverForName:NSApplicationDidChangeScreenParametersNotification object:nil queue:nil usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { Player::postEvent({.type = Event::Type::DisplaysChanged}); }); }];
 
     // A drag of the window starts from the press that is still down, and a release that reaches the app ends it the usual way.
     // clang-format off

@@ -1,6 +1,7 @@
 #import "platform/sdl/apple/HaylenSceneDelegate.h"
 
 #if !TARGET_OS_OSX
+#include "platform/BoundaryGuard.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/NativeWindow.hpp"
 #import "platform/apple/AppleBackgroundAudio.hpp"
@@ -19,6 +20,7 @@ using haylen::platform::AppleOrientation;
 #endif
 using haylen::platform::ApplePlugins;
 using haylen::platform::AppleScreens;
+using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeWindow;
 
 @implementation HaylenSceneDelegate {
@@ -33,7 +35,7 @@ using haylen::platform::NativeWindow;
 
 // Plugins load before launching ends, so their SDKs set up in time.
 - (BOOL)application:(UIApplication*)application willFinishLaunchingWithOptions:(NSDictionary<UIApplicationLaunchOptionsKey, id>*)launchOptions {
-    ApplePlugins::load();
+    BoundaryGuard::run(__func__, [] { ApplePlugins::load(); });
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
         [plugin application:application willFinishLaunchingWithOptions:launchOptions];
@@ -144,7 +146,7 @@ using haylen::platform::NativeWindow;
     ApplePlugins::closeCovers();
 #if TARGET_OS_MACCATALYST
     if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
-        runtime->requestQuit();
+        BoundaryGuard::run(__func__, [&] { runtime->requestQuit(); });
     }
 #endif
 }
@@ -152,7 +154,7 @@ using haylen::platform::NativeWindow;
 // SDL turns the links that open the app into dropped files, which the engine does not read, so the scene delegate reports each link as `linkOpened`, and the plugins receive them in their delegate.
 - (void)scene:(UIScene*)scene openURLContexts:(NSSet<UIOpenURLContext*>*)URLContexts {
     for (UIOpenURLContext* context in URLContexts) {
-        haylen::platform::LinkRelay::receive(context.URL.absoluteString.UTF8String);
+        BoundaryGuard::run(__func__, [&] { haylen::platform::LinkRelay::receive(context.URL.absoluteString.UTF8String); });
     }
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
@@ -163,7 +165,7 @@ using haylen::platform::NativeWindow;
 // A universal link arrives as an activity that browses its web page.
 - (void)scene:(UIScene*)scene continueUserActivity:(NSUserActivity*)userActivity {
     if ([userActivity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] && userActivity.webpageURL != nil) {
-        haylen::platform::LinkRelay::receive(userActivity.webpageURL.absoluteString.UTF8String);
+        BoundaryGuard::run(__func__, [&] { haylen::platform::LinkRelay::receive(userActivity.webpageURL.absoluteString.UTF8String); });
     }
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
@@ -226,11 +228,15 @@ using haylen::platform::NativeWindow;
     }
 
     [super sceneDidEnterBackground:scene];
-    AppleBackgroundAudio::enterBackground(^{
-      if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
-          runtime->playBackgroundFrame();
-      }
+    // clang-format off
+    BoundaryGuard::run(__func__, [] {
+        AppleBackgroundAudio::enterBackground(^{
+          if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
+              BoundaryGuard::run("a frame in the background", [&] { runtime->playBackgroundFrame(); });
+          }
+        });
     });
+    // clang-format on
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
         [plugin sceneDidEnterBackground:scene];

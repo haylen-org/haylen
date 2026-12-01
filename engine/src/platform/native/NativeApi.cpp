@@ -1,13 +1,12 @@
 #include "haylen/platform/native/NativeApi.hpp"
 
 #include <algorithm>
-#include <exception>
 #include <span>
 #include <stdexcept>
-#include <type_traits>
 
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/PluginStreams.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "varn/varn.h"
@@ -144,18 +143,6 @@ void NativeApi::reportError(const core::Json& report) {
     }
 }
 
-template <typename Body> auto NativeApi::guard(const char* entry, Body&& body) noexcept -> decltype(body()) {
-    try {
-        return body();
-    } catch (const std::exception& error) {
-        core::Log::error("The native library call \"{}\" failed: {}", entry, error.what());
-    }
-
-    if constexpr (!std::is_void_v<decltype(body())>) {
-        return {};
-    }
-}
-
 std::vector<std::vector<std::byte>> NativeApi::copyBuffers(const HaylenNativeBuffer* buffers, std::size_t count) {
     std::vector<std::vector<std::byte>> copies;
     copies.reserve(count);
@@ -169,7 +156,7 @@ std::vector<std::vector<std::byte>> NativeApi::copyBuffers(const HaylenNativeBuf
 
 void NativeApi::emit(const char* event, const char* payloadJson, const HaylenNativeBuffer* buffers, std::size_t bufferCount, int flags) {
     // clang-format off
-    guard("emit", [&] {
+    BoundaryGuard::run(__func__, [&] {
         if (event == nullptr || *event == '\0') {
             throw std::invalid_argument("An event needs a name.");
         }
@@ -181,13 +168,13 @@ void NativeApi::emit(const char* event, const char* payloadJson, const HaylenNat
 }
 
 void NativeApi::resolve(std::uint64_t call, int ok, const char* resultJson, const HaylenNativeBuffer* buffers, std::size_t bufferCount) {
-    guard("resolve", [&] { BridgeRelay::resolve(call, ok != 0, resultJson != nullptr ? resultJson : "null", copyBuffers(buffers, bufferCount)); });
+    BoundaryGuard::run(__func__, [&] { BridgeRelay::resolve(call, ok != 0, resultJson != nullptr ? resultJson : "null", copyBuffers(buffers, bufferCount)); });
 }
 
 // A stream is owned by the registry for the life of the process, so its address is the handle that the library keeps.
 HaylenNativeVideoStream* NativeApi::openVideoStream(const char* plugin, const char* name, int format, int width, int height) {
     // clang-format off
-    return guard("openVideoStream", [&] {
+    return BoundaryGuard::run(__func__, nullptr, [&] {
         if (format != HAYLEN_NATIVE_PIXELS_RGBA8 && format != HAYLEN_NATIVE_PIXELS_BGRA8) {
             throw std::invalid_argument("A video stream takes the pixel format \"HAYLEN_NATIVE_PIXELS_RGBA8\" or \"HAYLEN_NATIVE_PIXELS_BGRA8\".");
         }
@@ -200,7 +187,7 @@ HaylenNativeVideoStream* NativeApi::openVideoStream(const char* plugin, const ch
 
 void NativeApi::pushVideoFrame(HaylenNativeVideoStream* stream, const void* pixels, int width, int height, int stride, double timestamp) {
     // clang-format off
-    guard("pushVideoFrame", [&] {
+    BoundaryGuard::run(__func__, [&] {
         if (stream == nullptr || pixels == nullptr || stride < 0) {
             throw std::invalid_argument("A video frame needs a stream, pixels and a stride of 0 or more.");
         }
@@ -212,7 +199,7 @@ void NativeApi::pushVideoFrame(HaylenNativeVideoStream* stream, const void* pixe
 
 HaylenNativeAudioStream* NativeApi::openAudioStream(const char* plugin, const char* name, int sampleRate, int channels, int format, int capacityFrames) {
     // clang-format off
-    return guard("openAudioStream", [&] {
+    return BoundaryGuard::run(__func__, nullptr, [&] {
         if (format != HAYLEN_NATIVE_SAMPLES_FLOAT32 && format != HAYLEN_NATIVE_SAMPLES_INT16) {
             throw std::invalid_argument("An audio stream takes the sample format \"HAYLEN_NATIVE_SAMPLES_FLOAT32\" or \"HAYLEN_NATIVE_SAMPLES_INT16\".");
         }
@@ -229,7 +216,7 @@ HaylenNativeAudioStream* NativeApi::openAudioStream(const char* plugin, const ch
 
 std::size_t NativeApi::pushAudioFrames(HaylenNativeAudioStream* stream, const void* samples, std::size_t frames) {
     // clang-format off
-    return guard("pushAudioFrames", [&] {
+    return BoundaryGuard::run(__func__, 0, [&] {
         if (stream == nullptr || (samples == nullptr && frames > 0)) {
             throw std::invalid_argument("Audio frames need a stream and samples.");
         }
@@ -246,91 +233,119 @@ std::size_t NativeApi::pushAudioFrames(HaylenNativeAudioStream* stream, const vo
 }
 
 void NativeApi::registerHandler(const char* method, HaylenNativeHandler handler, HaylenNativeCancel canceller, void* user) {
-    if (method == nullptr || *method == '\0') {
-        core::Log::error("A native library registered a handler without a method name.");
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (method == nullptr || *method == '\0') {
+            core::Log::error("A native library registered a handler without a method name.");
+            return;
+        }
 
-    const std::scoped_lock lock(mutex);
-    if (handler == nullptr) {
-        handlers.erase(method);
-        return;
-    }
+        const std::scoped_lock lock(mutex);
+        if (handler == nullptr) {
+            handlers.erase(method);
+            return;
+        }
 
-    handlers.insert_or_assign(method, Handler{.handler = handler, .cancel = canceller, .user = user});
+        handlers.insert_or_assign(method, Handler{.handler = handler, .cancel = canceller, .user = user});
+    });
+    // clang-format on
 }
 
 void NativeApi::registerScreen(const char* plugin, const char* name, HaylenNativeScreenOpener open, HaylenNativeScreenCancel canceller, void* user) {
-    if (plugin == nullptr || *plugin == '\0' || name == nullptr || *name == '\0') {
-        core::Log::error("A native library registered a screen without its plugin or its name.");
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (plugin == nullptr || *plugin == '\0' || name == nullptr || *name == '\0') {
+            core::Log::error("A native library registered a screen without its plugin or its name.");
+            return;
+        }
 
-    const std::scoped_lock lock(mutex);
-    if (open == nullptr) {
-        screens.erase(getScreenKey(plugin, name));
-        return;
-    }
+        const std::scoped_lock lock(mutex);
+        if (open == nullptr) {
+            screens.erase(getScreenKey(plugin, name));
+            return;
+        }
 
-    screens.insert_or_assign(getScreenKey(plugin, name), ScreenHandler{.open = open, .cancel = canceller, .user = user});
+        screens.insert_or_assign(getScreenKey(plugin, name), ScreenHandler{.open = open, .cancel = canceller, .user = user});
+    });
+    // clang-format on
 }
 
 void NativeApi::finishScreen(std::uint64_t screen, int ok, const char* resultJson, const HaylenNativeBuffer* buffers, std::size_t bufferCount) {
-    guard("finishScreen", [&] { ScreenRelay::finish(screen, ok != 0, resultJson != nullptr ? resultJson : "null", copyBuffers(buffers, bufferCount)); });
+    BoundaryGuard::run(__func__, [&] { ScreenRelay::finish(screen, ok != 0, resultJson != nullptr ? resultJson : "null", copyBuffers(buffers, bufferCount)); });
 }
 
 int NativeApi::getWindow(HaylenNativeWindow* target) {
-    const std::scoped_lock lock(mutex);
-    if (target == nullptr || !window) {
-        return 0;
-    }
+    // clang-format off
+    return BoundaryGuard::run(__func__, 0, [&] {
+        const std::scoped_lock lock(mutex);
+        if (target == nullptr || !window) {
+            return 0;
+        }
 
-    *target = *window;
-    return 1;
+        *target = *window;
+        return 1;
+    });
+    // clang-format on
 }
 
 void NativeApi::coverApp() {
-    const std::scoped_lock lock(mutex);
-    ++covers;
+    // clang-format off
+    BoundaryGuard::run(__func__, [] {
+        const std::scoped_lock lock(mutex);
+        ++covers;
+    });
+    // clang-format on
 }
 
 void NativeApi::uncoverApp() {
-    {
-        const std::scoped_lock lock(mutex);
-        if (covers > 0) {
-            --covers;
-            return;
+    // clang-format off
+    BoundaryGuard::run(__func__, [] {
+        {
+            const std::scoped_lock lock(mutex);
+            if (covers > 0) {
+                --covers;
+                return;
+            }
         }
-    }
 
-    core::Log::error("A native library uncovered the app without covering it first.");
+        core::Log::error("A native library uncovered the app without covering it first.");
+    });
+    // clang-format on
 }
 
 void NativeApi::registerPlugin(const char* id) {
-    if (id == nullptr || *id == '\0') {
-        core::Log::error("A native library declared the native part of a plugin without its id.");
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (id == nullptr || *id == '\0') {
+            core::Log::error("A native library declared the native part of a plugin without its id.");
+            return;
+        }
 
-    const std::scoped_lock lock(mutex);
-    plugins.emplace(id);
+        const std::scoped_lock lock(mutex);
+        plugins.emplace(id);
+    });
+    // clang-format on
 }
 
 void NativeApi::registerErrorHandler(HaylenNativeErrorHandler handler, void* user) {
-    if (handler == nullptr) {
-        core::Log::error("A native library registered an error handler without a function.");
-        return;
-    }
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (handler == nullptr) {
+            core::Log::error("A native library registered an error handler without a function.");
+            return;
+        }
 
-    const ErrorHandler entry{.handler = handler, .user = user};
-    const std::scoped_lock lock(mutex);
-    if (std::ranges::find(errorHandlers, entry) == errorHandlers.end()) {
-        errorHandlers.push_back(entry);
-    }
+        const ErrorHandler entry{.handler = handler, .user = user};
+        const std::scoped_lock lock(mutex);
+        if (std::ranges::find(errorHandlers, entry) == errorHandlers.end()) {
+            errorHandlers.push_back(entry);
+        }
+    });
+    // clang-format on
 }
 
 void NativeApi::log(int level, const char* text) {
-    core::Log::write(static_cast<core::Log::Level>(std::clamp<int>(level, HAYLEN_NATIVE_LOG_DEBUG, HAYLEN_NATIVE_LOG_ERROR)), text != nullptr ? text : "");
+    BoundaryGuard::run(__func__, [&] { core::Log::write(static_cast<core::Log::Level>(std::clamp<int>(level, HAYLEN_NATIVE_LOG_DEBUG, HAYLEN_NATIVE_LOG_ERROR)), text != nullptr ? text : ""); });
 }
 
 } // namespace haylen::platform

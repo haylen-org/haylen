@@ -4,6 +4,7 @@
 #import <UIKit/UIKit.h>
 
 #include "haylen/core/Log.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 
 namespace haylen::platform {
@@ -17,7 +18,7 @@ void AppleWindowSize::requestSize(math::Vec2 points) {
     }
 
     UIWindowSceneGeometryPreferencesVision* preferences = [[UIWindowSceneGeometryPreferencesVision alloc] initWithSize:CGSizeMake(points.x, points.y)];
-    [scene requestGeometryUpdateWithPreferences:preferences errorHandler:^(NSError* error) { core::Log::warning("The window did not take the size that the app asked for. {}", error.localizedDescription.UTF8String); }];
+    [scene requestGeometryUpdateWithPreferences:preferences errorHandler:^(NSError* error) { BoundaryGuard::run("requestGeometryUpdateWithPreferences", [&] { core::Log::warning("The window did not take the size that the app asked for. {}", error.localizedDescription.UTF8String); }); }];
 }
 
 } // namespace haylen::platform

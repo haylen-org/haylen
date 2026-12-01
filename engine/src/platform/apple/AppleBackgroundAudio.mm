@@ -49,7 +49,7 @@ void AppleBackgroundAudio::enterBackground(void (^frame)()) {
     timer = [NSTimer scheduledTimerWithTimeInterval:1.0 / kFramesPerSecond repeats:YES block:^(NSTimer*) { frame(); }];
 }
 
-void AppleBackgroundAudio::enterForeground() {
+void AppleBackgroundAudio::enterForeground() noexcept {
     [timer invalidate];
     timer = nil;
 }

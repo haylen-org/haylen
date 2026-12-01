@@ -1,34 +1,39 @@
 #import "haylen/platform/apple/HaylenBridge.h"
 
+#include "platform/BoundaryGuard.hpp"
 #include "platform/apple/AppleBridge.hpp"
+
+using haylen::platform::BoundaryGuard;
 
 @implementation HaylenBridge
 
+// The block takes the handler outside the guard, since a block made inside a lambda would keep the reference of the lambda to the parameter, which is gone once the method returns.
 + (void)registerHandler:(NSString*)method handler:(HaylenHandler)handler {
-    haylen::platform::AppleBridge::setHandler(method, ^HaylenCancel(id params, HaylenReply reply) {
+    HaylenCancellableHandler cancellable = ^HaylenCancel(id params, HaylenReply reply) {
       handler(params, reply);
       return nil;
-    });
+    };
+    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::setHandler(method, cancellable); });
 }
 
 + (void)registerCancellableHandler:(NSString*)method handler:(HaylenCancellableHandler)handler {
-    haylen::platform::AppleBridge::setHandler(method, handler);
+    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::setHandler(method, handler); });
 }
 
 + (void)removeHandler:(NSString*)method {
-    haylen::platform::AppleBridge::removeHandler(method);
+    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::removeHandler(method); });
 }
 
 + (void)emit:(NSString*)event payload:(nullable id)payload {
-    haylen::platform::AppleBridge::emit(event, payload, {});
+    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::emit(event, payload, {}); });
 }
 
 + (void)emit:(NSString*)event payload:(nullable id)payload retain:(BOOL)retain {
-    haylen::platform::AppleBridge::emit(event, payload, {.retain = retain == YES});
+    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::emit(event, payload, {.retain = retain == YES}); });
 }
 
 + (void)emit:(NSString*)event payload:(nullable id)payload retain:(BOOL)retain batched:(BOOL)batched {
-    haylen::platform::AppleBridge::emit(event, payload, {.retain = retain == YES, .batched = batched == YES});
+    BoundaryGuard::run(__func__, [&] { haylen::platform::AppleBridge::emit(event, payload, {.retain = retain == YES, .batched = batched == YES}); });
 }
 
 @end

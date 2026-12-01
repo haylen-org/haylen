@@ -3,6 +3,7 @@
 #import <Foundation/Foundation.h>
 
 #include "haylen/platform/ThermalState.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/SystemState.hpp"
 
@@ -10,7 +11,7 @@ namespace haylen::platform {
 
 void AppleThermalState::observe() {
     report();
-    [NSNotificationCenter.defaultCenter addObserverForName:NSProcessInfoThermalStateDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification*) { report(); }];
+    [NSNotificationCenter.defaultCenter addObserverForName:NSProcessInfoThermalStateDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { BoundaryGuard::run(notification.name.UTF8String, [] { report(); }); }];
 }
 
 void AppleThermalState::report() {
