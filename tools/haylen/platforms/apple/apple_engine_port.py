@@ -192,6 +192,7 @@ class AppleEnginePort(EnginePort):
     def build_architecture(self, target: AppleTarget, architecture: str, configuration: str) -> Path:
         """Builds one architecture of a slice in its engine tree and installs its framework component into the folder `framework` of the tree, which it returns."""
         tree = EngineSdkTree(self.context, f"apple-{target.slice}-{architecture}-{configuration.lower()}")
+        tree.tree.clear_for(None)
         if not tree.is_current():
             options = [*CMakeTree.generator(), "-DHAYLEN_BUILD_FRAMEWORK=ON", "-DHAYLEN_BUILD_PLAYER=OFF", "-DHAYLEN_BUILD_TOOLS=OFF", *AppleSdk.cmake_options(target.slice, architecture)]
             self.context.terminal.step(f'Configuring the engine of the slice "{target.slice}" on "{architecture}" in `{Repository.shown(tree.folder)}`')

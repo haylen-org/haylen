@@ -192,6 +192,7 @@ class WebBackend(PlatformBackend):
         """Links the runtime of the page with Emscripten and returns the folder of its files."""
         configuration = prepared.product.configuration.value
         tree = CMakeTree(self.context, WebBackend.cmake_folder(prepared.folders))
+        tree.clear_for(None)
         if not tree.configured or Emscripten.is_stale(tree.folder):
             command = ["cmake", "-S", prepared.project / WebProject.RUNTIME, "-B", tree.folder, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={configuration}", CMakeTree.WITHOUT_MODULE_SCAN]
             Emscripten.configure(self.context, tree, command)

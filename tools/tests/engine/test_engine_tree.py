@@ -9,6 +9,7 @@ from haylen.engine.engine_tree import EngineTree
 from haylen.native.cmake_tree import CMakeTree
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 from haylen.toolchains.shader_compiler import ShaderCompiler
+from haylen.toolchains.toolchain_identity import ToolchainIdentity
 from tests.support.recorded_commands import RecordedCommands
 
 
@@ -28,6 +29,7 @@ class EngineTreeTest:
         tree.folder.mkdir(parents=True, exist_ok=True)
         (tree.folder / CMakeTree.CONFIGURED).write_text("", encoding="utf-8")
         (tree.folder / "CMakeCache.txt").write_text(text, encoding="utf-8")
+        ToolchainIdentity({}).save(tree.folder / CMakeTree.TOOLCHAIN)
 
     def test_another_shader_compiler_or_uv_configures_the_tree_again(self, tmp_path, monkeypatch):
         compiler, uv = tmp_path / "haylen-shaderc-new" / "haylen-shaderc", tmp_path / "bin" / "uv"

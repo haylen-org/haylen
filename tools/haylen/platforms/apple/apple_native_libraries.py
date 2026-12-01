@@ -103,6 +103,7 @@ class AppleNativeLibraries:
         ]
         command += [f"-DCMAKE_{kind}_OUTPUT_DIRECTORY{suffix}={output}" for kind in ("LIBRARY", "ARCHIVE", "RUNTIME") for suffix in ("", "_RELEASE")]
         self.context.terminal.step(f'Building the native library "{library.name}" for "{self.target.name}" on "{architecture}"')
+        tree.clear_for(None)
         tree.configure(command)
         tree.build([library.name], "Release")
         return output

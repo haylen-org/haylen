@@ -12,7 +12,7 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class EngineTree:
-    """A build tree of the root project under `build/engine/`, which builds the engine with its tests, benchmarks, fuzzers or the test port, for developing the engine itself. Apps never build against it, since they take the engine from an SDK. A tree that the shader compiler of another pin or another uv configured configures again, so its shaders and its tests never use an old tool, and a tree of other compilers starts again from nothing, since CMake cannot switch them."""
+    """A build tree of the root project under `build/engine/`, which builds the engine with its tests, benchmarks, fuzzers or the test port, for developing the engine itself. Apps never build against it, since they take the engine from an SDK. A tree that the shader compiler of another pin or another uv configured configures again, so its shaders and its tests never use an old tool, and a tree of other compilers or of a toolchain that changed since it was configured starts again from nothing, since CMake cannot switch them."""
 
     CONFIGURATIONS = ("Debug", "Release", "RelWithDebInfo")
     SANITIZERS = ("address", "thread")
@@ -88,7 +88,7 @@ class EngineTree:
         self.tree.configure(command, env)
 
     def ensure(self, command: Sequence[object], env: Mapping[str, str] | None = None) -> None:
-        """Configures the tree when it was never configured, its configure failed or another tool configured it, and starts it again from nothing when other compilers configured it."""
+        """Configures the tree when it was never configured, its configure failed or another tool configured it, and starts it again from nothing when other compilers or another toolchain configured it."""
         self.tree.clear_for(EngineTree.compilers_of(command))
         if not self.is_current():
             self.configure(command, env)

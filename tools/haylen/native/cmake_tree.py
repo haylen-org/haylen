@@ -6,12 +6,15 @@ from pathlib import Path
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.toolchains.toolchain_identity import ToolchainIdentity
 
 
 class CMakeTree:
-    """A CMake build tree that a command configures, builds and installs. It records that CMake configured and generated it only once a configure succeeded, so a tree whose configure failed configures again instead of building."""
+    """A CMake build tree that a command configures, builds and installs. It records that CMake configured and generated it only once a configure succeeded, so a tree whose configure failed configures again instead of building, and it records the toolchain that configured it, so a tree whose toolchain changed starts again from nothing."""
 
     CONFIGURED = "haylen-configured.txt"
+    TOOLCHAIN = "haylen-toolchain.json"
+    COMPILERS = ("CMAKE_C_COMPILER", "CMAKE_CXX_COMPILER")
     # Apps and plugins use no C++ modules, like the engine, so their trees compile without the scan for modules, which CMake would pair with a module `std` read from the standard library that it finds, the one of the host even for a cross compiler such as the one of the Android NDK.
     WITHOUT_MODULE_SCAN = "-DCMAKE_CXX_SCAN_FOR_MODULES=OFF"
 
@@ -37,6 +40,8 @@ class CMakeTree:
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / CMakeTree.CONFIGURED).unlink(missing_ok=True)
         self.context.process.run(command, env=env)
+        compilers = [compiler for compiler in map(self.cache_value, CMakeTree.COMPILERS) if compiler]
+        ToolchainIdentity.of(self.context, compilers).save(self.folder / CMakeTree.TOOLCHAIN)
         (self.folder / CMakeTree.CONFIGURED).write_text("", encoding="utf-8")
 
     def build(self, targets: Sequence[str], configuration: str) -> None:
@@ -53,9 +58,27 @@ class CMakeTree:
         return self.cache_value("CMAKE_C_COMPILER") == c.as_posix() and self.cache_value("CMAKE_CXX_COMPILER") == cxx.as_posix()
 
     def clear_for(self, compilers: tuple[Path, Path] | None) -> None:
-        """Removes a configured tree of other compilers, so the next configure starts the tree again from nothing with these."""
-        if self.configured and not self.holds_compiler(compilers):
-            Folders.remove(self.folder)
+        """Removes a tree that the next configure starts again from nothing, with the sentence that says why: a tree of other compilers than these, since CMake cannot switch the compilers of a tree, a tree whose toolchain changed since it was configured, such as another Xcode behind the same compilers, and a tree that keeps no record of its toolchain."""
+        reason = self.stale_reason(compilers)
+        if reason is None:
+            return
+        self.context.terminal.note(f"{reason}, so it configures again from nothing.")
+        Folders.remove(self.folder)
+
+    def stale_reason(self, compilers: tuple[Path, Path] | None) -> str | None:
+        if not (self.folder / "CMakeCache.txt").is_file():
+            return None
+        shown = Repository.shown(self.folder)
+        if not self.holds_compiler(compilers):
+            return f"The build tree `{shown}` was configured with other compilers than `{compilers[1]}`"
+
+        recorded = ToolchainIdentity.load(self.folder / CMakeTree.TOOLCHAIN)
+        if recorded is None:
+            return f"The build tree `{shown}` keeps no record of the toolchain that configured it"
+        changes = recorded.changes(ToolchainIdentity.of(self.context, list(recorded.compilers)))
+        if not changes:
+            return None
+        return f"The toolchain of the build tree `{shown}` changed since it was configured: {', and '.join(changes)}"
 
     def cache_value(self, name: str) -> str | None:
         """Returns a value of the cache of the tree, or nothing when the tree has no cache or the cache lacks it."""

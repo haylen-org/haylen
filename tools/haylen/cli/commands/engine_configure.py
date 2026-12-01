@@ -27,6 +27,7 @@ class EngineConfigureCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         tree, command = EngineConfigureCommand.tree(arguments, session)
+        tree.tree.clear_for(EngineTree.compilers_of(command))
         tree.configure(command)
         session.terminal.success(f"Configured the engine in `{Repository.shown(tree.folder)}`.")
         return {"tree": str(tree.folder)}

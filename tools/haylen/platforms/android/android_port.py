@@ -123,6 +123,7 @@ class AndroidPort(EnginePort):
         configuration = request.configuration.value
         tree = CMakeTree(self.context, Repository.ENGINE_BUILDS / f"android-{abi}-{configuration.lower()}")
         compiler = ShaderCompiler.path(self.context)
+        tree.clear_for(None)
         if not tree.configured or tree.cache_value("HAYLEN_SHADERC") != compiler.as_posix():
             self.context.terminal.step(f'Configuring the engine for "{abi}" in `{Repository.shown(tree.folder)}`')
             command: list[object] = ["cmake", "-S", Repository.ENGINE, "-B", tree.folder, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={configuration}", f"-DHAYLEN_SHADERC={compiler.as_posix()}"]

@@ -24,6 +24,7 @@ class WebGpuTests:
 
     def run(self, configuration: str, api: str | None) -> dict[str, object]:
         tree = EngineTree(self.context, f"web-gpu-tests-{configuration.lower()}")
+        tree.tree.clear_for(None)
         if not tree.is_current() or Emscripten.is_stale(tree.folder):
             self.context.terminal.step(f"Configuring the GPU tests of the web in `{Repository.shown(tree.folder)}`")
             Emscripten.configure(self.context, tree.tree, tree.command(configuration, "-G", "Ninja", *EngineTree.ONLY_TESTS))

@@ -99,6 +99,7 @@ class WebPort(EnginePort):
 
     def configure(self, tree: EngineSdkTree, configuration: str) -> None:
         """Configures the web tree with the pinned Emscripten when it was never configured, its configure failed, or another Emscripten or the shader compiler of another pin configured it."""
+        tree.tree.clear_for(None)
         if tree.is_current() and not Emscripten.is_stale(tree.folder):
             return
         command = tree.command(configuration, "-G", "Ninja", "-DHAYLEN_BUILD_TOOLS=OFF")

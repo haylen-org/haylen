@@ -34,9 +34,9 @@ class Fuzzers:
     def run(self, seconds: int, llvm: str | None) -> dict[str, object]:
         clang, clangxx = Llvm.fuzzing_compilers(llvm, self.context.environment)
         tree = EngineTree(self.context, "fuzz")
-        # The compilers come from the command, so the tree configures on every run, which keeps it on the Clang that this run names.
+        # The compilers come from the command, so a tree that another Clang configured starts again from nothing with the Clang that this run names.
         compilers = [f"-DCMAKE_C_COMPILER={clang}", f"-DCMAKE_CXX_COMPILER={clangxx}"]
-        tree.configure(tree.command("Debug", "-G", "Ninja", *compilers, "-DHAYLEN_BUILD_FUZZERS=ON"))
+        tree.ensure(tree.command("Debug", "-G", "Ninja", *compilers, "-DHAYLEN_BUILD_FUZZERS=ON"))
         tree.build(Fuzzers.TARGETS, "Debug")
 
         for fuzzer in Fuzzers.TARGETS:
