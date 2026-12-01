@@ -70,6 +70,18 @@ TEST_F(RenderWorld3DLuaTest, LightsReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("return world.lightCount .. ' ' .. tostring(lamp.valid) .. ' ' .. tostring(world:containsLight(lamp))"), "1 false false");
 }
 
+// A rectangle light takes its size and its width axis, which turns across its direction, and refuses shadows.
+TEST_F(RenderWorld3DLuaTest, RectangleLightsTakeTheirSizeAndWidthAxis) {
+    fixture.runLua("panel = world:addLight({type = 'rectangle', intensity = 40, position = m.vec3(0, 3, 0), direction = m.vec3(0, -1, 0), size = m.vec2(2, 0.5), widthAxis = m.vec3(1, 1, 0)})");
+    EXPECT_EQ(lua("return panel.type .. ' ' .. f(panel.size.x, panel.size.y, panel.widthAxis.x, panel.widthAxis.y)"), "rectangle 2.00 0.50 1.00 0.00");
+
+    fixture.runLua("panel.size = m.vec2(1, 1) panel.widthAxis = m.vec3(0, 0, 3)");
+    EXPECT_EQ(lua("return f(panel.size.y, panel.widthAxis.z)"), "1.00 1.00");
+    EXPECT_NE(lua("panel.castsShadows = true").find("A rectangle light casts no shadows, so it cannot ask to cast them."), std::string::npos);
+    EXPECT_NE(lua("panel.widthAxis = m.vec3(0, 2, 0)").find("The width axis of a rectangle light must be a finite vector that does not lie along its direction."), std::string::npos);
+    EXPECT_NE(lua("panel.size = m.vec2(0, 1)").find("The size of a light must be a finite width and height in meters above 0."), std::string::npos);
+}
+
 TEST_F(RenderWorld3DLuaTest, InstancesReadAndWriteTheirWorld) {
     fixture.runLua("instance = world:add({mesh = mesh, materials = {material}, transform = m.compose({2, 0, 0})})");
     EXPECT_EQ(lua("return world.size .. ' ' .. tostring(instance.valid) .. ' ' .. tostring(world:contains(instance)) .. ' ' .. f(instance.transform:translation().x, instance.bounds.center.x)"), "1 true true 2.00 2.00");

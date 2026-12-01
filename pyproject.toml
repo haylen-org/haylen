@@ -23,7 +23,7 @@ desktop = "haylen.platforms.desktop.desktop_port:DesktopPort"
 web = "haylen.platforms.web.web_port:WebPort"
 
 [dependency-groups]
-dev = ["pytest==9.2.0", "ruff==0.17.5"]
+dev = ["numpy==2.5.5", "pytest==9.2.0", "ruff==0.17.5"]
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14"]

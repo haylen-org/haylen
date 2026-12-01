@@ -237,6 +237,11 @@ struct Renderer3D::State {
     static constexpr std::size_t kClusterTableSlot = 6;
     static constexpr std::size_t kClusterListSlot = 7;
     static constexpr std::size_t kOcclusionSlot = 8;
+    static constexpr std::size_t kLtcMatricesSlot = 9;
+    static constexpr std::size_t kLtcAmplitudesSlot = 10;
+
+    // The table of the linearly transformed cosines of rectangle lights: cells across the roughness and down the angle of the view, each of eight half floats that split into a texel of each of its two images.
+    static constexpr int kLtcSide = 64;
     static constexpr int kOutputBlock = 0;
     static constexpr int kTurnBlock = 1;
 
@@ -299,6 +304,7 @@ struct Renderer3D::State {
     void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
 
     void loadShaders();
+    void loadLtcTable();
     [[nodiscard]] math::Rect getDestination(std::size_t destination) const;
     [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples);
     [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth);
@@ -350,6 +356,9 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> outputShader;
     std::optional<graphics::Shader> casterShader;
     std::optional<graphics::Shader> resolveShader;
+    graphics::GpuObject<gpu::Device::Image> ltcMatrices;
+    graphics::GpuObject<gpu::Device::Image> ltcAmplitudes;
+    gpu::Device::Sampler ltcSampler{};
     bool averageWarned = false;
     std::vector<View> views;
     std::size_t viewCount = 0;
@@ -666,6 +675,11 @@ std::array<float, 4> Renderer3D::State::getLightExtra(const RenderWorld3D::Light
         return {ground.r * light.intensity, ground.g * light.intensity, ground.b * light.intensity, 0.0F};
     }
 
+    if (light.type == RenderWorld3D::LightType::Rectangle) {
+        const math::Vec3 across = light.widthAxis * (light.size.x * 0.5F);
+        return {across.x, across.y, across.z, light.size.y * 0.5F};
+    }
+
     return {};
 }
 
@@ -685,6 +699,29 @@ void Renderer3D::State::loadShaders() {
         resolveShader = graphics::Shader::parse(core::EmbeddedFiles::getResolve3DShader());
         resolveShader->prepare(device, jobs);
     }
+
+    loadLtcTable();
+}
+
+// The table splits into an image of the inverse matrices and one of the amplitudes, which lit surfaces read between its cells with the linear filter.
+void Renderer3D::State::loadLtcTable() {
+    const std::span<const std::uint8_t> table = core::EmbeddedFiles::getLtcTable();
+    constexpr std::size_t kCells = static_cast<std::size_t>(kLtcSide) * kLtcSide;
+    constexpr std::size_t kHalfBytes = 2;
+    constexpr std::size_t kTexelBytes = 4 * kHalfBytes;
+    std::vector<std::byte> matrices(kCells * kTexelBytes);
+    std::vector<std::byte> amplitudes(kCells * kTexelBytes);
+    for (std::size_t cell = 0; cell < kCells; ++cell) {
+        std::memcpy(matrices.data() + cell * kTexelBytes, table.data() + cell * 2 * kTexelBytes, kTexelBytes);
+        std::memcpy(amplitudes.data() + cell * kTexelBytes, table.data() + cell * 2 * kTexelBytes + kTexelBytes, kTexelBytes);
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    const std::array<std::span<const std::byte>, 1> matrixLevels{std::span<const std::byte>(matrices)};
+    const std::array<std::span<const std::byte>, 1> amplitudeLevels{std::span<const std::byte>(amplitudes)};
+    ltcMatrices = device.own(gpu.makeImage({.width = kLtcSide, .height = kLtcSide, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = matrixLevels, .label = "haylen-ltc3d-matrices"}));
+    ltcAmplitudes = device.own(gpu.makeImage({.width = kLtcSide, .height = kLtcSide, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = amplitudeLevels, .label = "haylen-ltc3d-amplitudes"}));
+    ltcSampler = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
 }
 
 // The screen covers the visible area of the frame, and a capture its whole image.
@@ -846,13 +883,15 @@ void Renderer3D::State::chooseLights(View& view) const {
             continue;
         }
 
-        const bool positional = light.type == RenderWorld3D::LightType::Point || light.type == RenderWorld3D::LightType::Spot;
+        const bool positional = light.type == RenderWorld3D::LightType::Point || light.type == RenderWorld3D::LightType::Spot || light.type == RenderWorld3D::LightType::Rectangle;
         if (positional && frustum.classify(math::Sphere{.center = light.position, .radius = light.range}) == math::Frustum::Containment::Outside) {
             continue;
         }
 
         const float distanceSquared = positional ? std::max(math::Vec3::distanceSquared(light.position, eye), 1.0F) : 1.0F;
-        const float strength = light.intensity * light.color.getLuminance() / distanceSquared;
+        // A rectangle light shines about as strongly as a point light of its luminance times its area.
+        const float area = light.type == RenderWorld3D::LightType::Rectangle ? light.size.x * light.size.y : 1.0F;
+        const float strength = light.intensity * area * light.color.getLuminance() / distanceSquared;
         view.lightCandidates.push_back({.positional = positional, .strength = strength, .place = place});
     }
 
@@ -985,6 +1024,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
             break;
         case RenderWorld3D::LightType::Ambient:
         case RenderWorld3D::LightType::Hemisphere:
+        case RenderWorld3D::LightType::Rectangle:
             break;
         }
     }
@@ -1318,6 +1358,10 @@ void Renderer3D::State::drawView(const View& view) {
             bindings.textures[kClusterListSlot] = view.clusterList.get();
             bindings.samplers[kClusterTableSlot] = clusterSampler;
             bindings.samplers[kClusterListSlot] = clusterSampler;
+            bindings.textures[kLtcMatricesSlot] = ltcMatrices.get();
+            bindings.textures[kLtcAmplitudesSlot] = ltcAmplitudes.get();
+            bindings.samplers[kLtcMatricesSlot] = ltcSampler;
+            bindings.samplers[kLtcAmplitudesSlot] = ltcSampler;
         }
 
         const Material3D::Options& options = material.getOptions();

@@ -181,6 +181,22 @@ TEST_F(RenderWorld3DTest, RefusesLightsThatCannotShine) {
     EXPECT_FLOAT_EQ(world.getLight(light).intensity, 3.0F);
 }
 
+// A rectangle light keeps its width axis across its direction at a length of 1, and refuses a size that is not above 0, a width axis along its direction and shadows, which it does not cast.
+TEST_F(RenderWorld3DTest, TurnsTheWidthOfARectangleLightAcrossItsDirection) {
+    using Type = RenderWorld3D::LightType;
+    const LightInstance3D panel = world.addLight({.type = Type::Rectangle, .direction = {0.0F, -2.0F, 0.0F}, .size = {2.0F, 0.5F}, .widthAxis = {3.0F, 4.0F, 0.0F}});
+    const RenderWorld3D::LightOptions light = world.getLight(panel);
+    EXPECT_NEAR(light.widthAxis.x, 1.0F, 1e-6F);
+    EXPECT_NEAR(light.widthAxis.y, 0.0F, 1e-6F);
+    EXPECT_NEAR(light.widthAxis.z, 0.0F, 1e-6F);
+    EXPECT_FLOAT_EQ(light.size.x, 2.0F);
+
+    EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Rectangle, .size = {0.0F, 1.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Rectangle, .direction = {0.0F, -1.0F, 0.0F}, .widthAxis = {0.0F, 2.0F, 0.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Rectangle, .castsShadows = true})), std::invalid_argument);
+    EXPECT_EQ(world.getLightCount(), 1U);
+}
+
 // The shadows of a light take from 1 to 4 cascades, a distance and biases that can serve, and a spot light that casts shadows stays below a right angle, which one shadow map covers.
 TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
     using Type = RenderWorld3D::LightType;

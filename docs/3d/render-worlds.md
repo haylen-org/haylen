@@ -85,6 +85,7 @@ A light lights every lit surface of its world. The function `world:addLight` add
 | `'spot'` | Light from its `position` into a cone around its `direction`, as a flashlight gives. The cone is full up to its `innerConeAngle` and fades to nothing at its `outerConeAngle`, both in radians from its direction. | Candela, as a point light. |
 | `'ambient'` | The same light on every surface from every side. | Lux. |
 | `'hemisphere'` | The light of the sky on the surfaces that face against its `direction` and the light of the ground, `groundColor`, on those that face along it, blended between them. | Lux. |
+| `'rectangle'` | Light from every point of one side of a rectangle of its `size` in meters around its `position`, facing its `direction`, with its width along its `widthAxis`, as a window, a light panel or a screen gives. Highlights take the shape of the rectangle, and its light reaches 0 at its `range` from its position. It casts no shadows. | Nits, the luminance of its lit side. |
 
 The `direction` of a light is where its light travels, so a sun high in the sky points down, and the default direction is straight down. A world keeps the direction at a length of 1. The colors of a light are sRGB, like every color of an app.
 
@@ -97,6 +98,12 @@ world:removeLight(sky)
 ```
 
 At an exposure of 1, the default of a camera, a directional light of pi lux, about 3.14, lights a white surface that faces it to about white. A camera with a physical lens and settings exposes the light of the real world instead: the sun gives about 100,000 lux, a room about 300 lux and a bulb of 100 watts about 130 candela.
+
+A rectangle light lights a surface as the reflection of the surface gathers the light of the whole rectangle, its soft diffuse light and highlights that stretch with the shape of the rectangle, through a table of linearly transformed cosines: a cosine turned and stretched by a matrix to match the reflection of each roughness at each angle of the view, whose integral over the rectangle has a closed form, so a surface pays one lookup of the table and the corners of the rectangle, not one sample for each point of it. The module `haylen_art.ltc_tables` of the tooling fits the table for the reflection of the mesh program and writes `engine/data/ltc-ggx.bin`, which the engine embeds. The `widthAxis` turns to cross the `direction` at a length of 1. A rectangle light that asks to cast shadows raises `A rectangle light casts no shadows, so it cannot ask to cast them.`
+
+```lua
+local panel = world:addLight({type = 'rectangle', color = {r = 1, g = 0.95, b = 0.85, a = 1}, intensity = 40, position = m.vec3(0, 2.8, 0), direction = m.vec3(0, -1, 0), size = m.vec2(1.2, 0.6), widthAxis = m.vec3(1, 0, 0), range = 12})
+```
 
 The ambient and hemisphere lights reach every surface, so they fill the sides that the other lights miss, as the light that bounces around a real place does. The [rendering guide](rendering.md#lights) explains which lights each view takes.
 

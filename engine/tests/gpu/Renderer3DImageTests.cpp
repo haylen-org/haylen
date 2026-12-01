@@ -10,6 +10,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #include "gpu/DeviceFactory.hpp"
@@ -952,6 +953,70 @@ TEST_P(GpuRenderer3DTest, LeavesAFloorUnoccludedToTheEdgesOfTheView) {
             ASSERT_GT(readLight(plain, x, y), 0.1F) << "The floor does not fill the view at " << x << ", " << y << ".";
             EXPECT_NEAR(readLight(occluded, x, y), readLight(plain, x, y), kLightTolerance) << "at " << x << ", " << y;
         }
+    }
+}
+
+// A floor lit by a square rectangle light takes the light that the reflection of the mesh program gathers over the square, the diffuse light of Lambert and the reflection of GGX with Fresnel, which the test sums over a grid of points of the square, within the error of the fit of the linearly transformed cosines: a rough plastic seen from above under a light of 10 nits a meter above it, and a smoother metal under one of 4 nits, whose light is its reflection alone, seen at a slant with the light where it mirrors the view, so the table is read along the right axes.
+TEST_P(GpuRenderer3DTest, LightsAFloorUnderARectangleLightAsItsReflectionGathersIt) {
+    const math::Vec3 point{0.3F, 0.0F, 0.2F};
+    const math::Vec2 size{1.0F, 1.0F};
+    const math::Vec3 widthAxis{1.0F, 0.0F, 0.0F};
+    const float base = kGray.getLinear().g;
+    // clang-format off
+    const auto gather = [&](math::Vec3 eye, float roughness, float metallic, math::Vec3 center, math::Vec3 facing, float luminance) {
+        const float alpha = std::max(roughness * roughness, 0.002F);
+        const float alpha2 = alpha * alpha;
+        const math::Vec3 v = (eye - point).getNormalized();
+        const math::Vec3 across = widthAxis * size.x;
+        const math::Vec3 up = math::Vec3::cross(facing, widthAxis) * size.y;
+        constexpr int kSteps = 256;
+        double sum = 0.0;
+        for (int row = 0; row < kSteps; ++row) {
+            for (int column = 0; column < kSteps; ++column) {
+                const float u = (static_cast<float>(column) + 0.5F) / kSteps - 0.5F;
+                const float w = (static_cast<float>(row) + 0.5F) / kSteps - 0.5F;
+                const math::Vec3 toLight = center + across * u + up * w - point;
+                const float distance2 = toLight.getLengthSquared();
+                const math::Vec3 l = toLight / std::sqrt(distance2);
+                const float nl = l.y;
+                const float nv = v.y;
+                const math::Vec3 h = (l + v).getNormalized();
+                const float spread = h.y * h.y * (alpha2 - 1.0F) + 1.0F;
+                const float distribution = alpha2 / (math::Math::kPi * spread * spread);
+                const float visibility = 0.5F / (nl * std::sqrt(nv * nv * (1.0F - alpha2) + alpha2) + nv * std::sqrt(nl * nl * (1.0F - alpha2) + alpha2));
+                const float f0 = 0.04F + (base - 0.04F) * metallic;
+                const float fresnel = f0 + (1.0F - f0) * std::pow(1.0F - math::Vec3::dot(v, h), 5.0F);
+                const float reflected = base * (1.0F - metallic) / math::Math::kPi + distribution * visibility * fresnel;
+                const float solidAngle = -math::Vec3::dot(l, facing) / distance2 * (size.x * size.y) / (kSteps * kSteps);
+                sum += static_cast<double>(reflected * nl * solidAngle);
+            }
+        }
+        return static_cast<float>(sum) * luminance;
+    };
+    // clang-format on
+
+    const math::Vec3 slant{0.3F, 2.0F, 3.66F};
+    const math::Vec3 mirrored = (point - slant).getNormalized() * math::Vec3{1.0F, -1.0F, 1.0F};
+    const graphics3d::Mesh3D floor = makeWall(true);
+    for (const auto& [eye, roughness, metallic, center, facing, luminance] : {std::tuple{math::Vec3{0.3F, 4.0F, 0.25F}, 1.0F, 0.0F, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, -1.0F, 0.0F}, 10.0F}, std::tuple{slant, 0.4F, 1.0F, point + mirrored * 1.5F, -mirrored, 4.0F}}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = kGray, .metallic = metallic, .roughness = roughness});
+        static_cast<void>(world->add({.mesh = floor, .materials = {material}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Rectangle, .intensity = luminance, .position = center, .direction = facing, .range = 100.0F, .size = size, .widthAxis = widthAxis}));
+        camera.position = eye;
+        camera.fieldOfView = 0.05F;
+        camera.lookAt(point);
+        const graphics::Image image = readScene();
+
+        float seen = 0.0F;
+        for (const int y : {kSize / 2 - 1, kSize / 2}) {
+            for (const int x : {kSize / 2 - 1, kSize / 2}) {
+                seen += readLight(image, x, y) * 0.25F;
+            }
+        }
+
+        const float expected = gather(eye, roughness, metallic, center, facing, luminance);
+        EXPECT_NEAR(seen, expected, expected * 0.08F) << "with a roughness of " << roughness;
     }
 }
 

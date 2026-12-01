@@ -39,6 +39,9 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getResolve3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getOcclusion3DShader();
 
+    // The table of the linearly transformed cosines of the reflection of GGX that rectangle lights read, which `haylen_art.ltc_tables` fits.
+    [[nodiscard]] static std::span<const std::uint8_t> getLtcTable();
+
     // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points and of the material of glass that reads what lies behind it shifted, which only `haylen-gpu-tests` embeds.
     [[nodiscard]] static std::span<const std::uint8_t> getConformanceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getScatteredSamplingShader();

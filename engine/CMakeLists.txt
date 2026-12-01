@@ -947,6 +947,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl" SYM
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/occlusion3d.glsl" SYMBOL getOcclusion3DShader DEPENDS "${shader_dir}/screen.glsl" VARIANTS "occlusion3d=" "occlusion3d_blur=HAYLEN_BLUR")
 haylen_embed_file(haylen-engine "${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf" getDefaultFont)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/fonts/space-mono-regular.ttf" getMonospaceFont)
+haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/ltc-ggx.bin" getLtcTable)
 haylen_embed_file(haylen-engine "${budoux_SOURCE_DIR}/budoux/models/th.json" getThaiPhraseModel)
 
 haylen_enable_warnings(haylen-engine)

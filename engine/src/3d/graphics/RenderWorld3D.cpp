@@ -307,7 +307,7 @@ void RenderWorld3D::checkMaterials(const std::vector<Material3D>& value) {
     }
 }
 
-// The direction keeps its way at a length of 1, and the angles of a cone matter only to a spot light, though every light keeps them.
+// The direction keeps its way at a length of 1, and the width axis of a rectangle light turns to cross it at a length of 1. The angles of a cone matter only to a spot light and the size and the width axis only to a rectangle light, though every light keeps them.
 RenderWorld3D::LightOptions RenderWorld3D::checkLight(const LightOptions& value) {
     const auto finite = [](math::Color color) { return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a); };
     if (!finite(value.color) || !finite(value.groundColor)) {
@@ -352,8 +352,27 @@ RenderWorld3D::LightOptions RenderWorld3D::checkLight(const LightOptions& value)
         throw std::invalid_argument("The shadow biases of a light must be finite numbers of texels of 0 or more.");
     }
 
+    if (!(std::isfinite(value.size.x) && std::isfinite(value.size.y) && value.size.x > 0.0F && value.size.y > 0.0F)) {
+        throw std::invalid_argument("The size of a light must be a finite width and height in meters above 0.");
+    }
+
     LightOptions checked = value;
     checked.direction = value.direction / length;
+    if (value.type != LightType::Rectangle) {
+        return checked;
+    }
+
+    if (value.castsShadows) {
+        throw std::invalid_argument("A rectangle light casts no shadows, so it cannot ask to cast them.");
+    }
+
+    const math::Vec3 across = value.widthAxis - checked.direction * math::Vec3::dot(value.widthAxis, checked.direction);
+    const float acrossLength = across.getLength();
+    if (!(std::isfinite(acrossLength) && acrossLength > 1e-4F * std::max(value.widthAxis.getLength(), 1e-30F))) {
+        throw std::invalid_argument("The width axis of a rectangle light must be a finite vector that does not lie along its direction.");
+    }
+
+    checked.widthAxis = across / acrossLength;
     return checked;
 }
 

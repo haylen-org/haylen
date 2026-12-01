@@ -97,6 +97,12 @@ layout(binding=6) uniform texture2D cluster_table;
 layout(binding=6) uniform sampler cluster_table_sampler;
 layout(binding=7) uniform texture2D cluster_lights;
 layout(binding=7) uniform sampler cluster_lights_sampler;
+
+// The linearly transformed cosines of the reflection of GGX that rectangle lights read, across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix.
+layout(binding=9) uniform texture2D ltc_matrices;
+layout(binding=9) uniform sampler ltc_sampler;
+layout(binding=10) uniform texture2D ltc_amplitudes;
+layout(binding=10) uniform sampler ltc_amplitudes_sampler;
 #endif
 
 #ifdef HAYLEN_UV
@@ -320,8 +326,96 @@ float sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
 }
 #endif
 
-// The direct light of a light with a position, which fades with its distance and, for a spot, toward the edge of its cone, and which the shadows of a light that casts them hold back.
+// The integral of the clamped cosine over pi across the edge from one corner to the next of a polygon on the sphere of directions, as a vector whose z is the share of the edge, with a fitted form of the angle over its sine, divided by 2 pi, that holds its precision at every angle.
+vec3 integrate_edge(vec3 from, vec3 to) {
+    float x = dot(from, to);
+    float y = abs(x);
+    float a = 0.8543985 + (0.4965155 + 0.0145206 * y) * y;
+    float b = 3.4175940 + (4.1616724 + y) * y;
+    float v = a / b;
+    float angle_over_sine = x > 0.0 ? v : 0.5 * inversesqrt(max(1.0 - x * x, 1e-7)) - v;
+    return cross(from, to) * angle_over_sine;
+}
+
+// The share of a rectangle of four corners, around a point in the frame of a normal and a view, that the clamped cosine turned by the inverse matrix gathers, past the part of the rectangle below the horizon of the surface, which its corners cut away. The corners run clockwise seen from the point, so the lit side gathers a negative sum.
+float integrate_rectangle(mat3 to_local, vec3 p, vec3 corners[4]) {
+    vec3 local[4];
+    for (int index = 0; index < 4; ++index) {
+        local[index] = to_local * (corners[index] - p);
+    }
+
+    // Each edge keeps the part above the horizon: a corner above it, and the point where an edge crosses it.
+    vec3 clipped[5];
+    int count = 0;
+    for (int index = 0; index < 4; ++index) {
+        vec3 from = local[index];
+        vec3 to = local[(index + 1) % 4];
+        if (from.z > 0.0) {
+            clipped[count] = from;
+            count += 1;
+        }
+        if ((from.z > 0.0) != (to.z > 0.0)) {
+            clipped[count] = mix(from, to, from.z / (from.z - to.z));
+            count += 1;
+        }
+    }
+
+    if (count < 3) {
+        return 0.0;
+    }
+
+    vec3 sum = vec3(0.0);
+    vec3 first = normalize(clipped[0]);
+    vec3 previous = first;
+    for (int index = 1; index < 5; ++index) {
+        if (index >= count) {
+            break;
+        }
+        vec3 next = normalize(clipped[index]);
+        sum += integrate_edge(previous, next);
+        previous = next;
+    }
+    sum += integrate_edge(previous, first);
+    return max(-sum.z, 0.0);
+}
+
+// The light of a rectangle light, whose luminance reaches the point from every point of its lit side: the reflection of GGX through the linearly transformed cosine of the roughness and the angle of the view, scaled by the share it keeps with the Fresnel reflection, and the diffuse light of a plain cosine.
+vec3 light_rectangle(int index, vec3 n, vec3 v, vec3 p, vec3 diffuse_color, vec3 f0, float alpha) {
+    vec4 place = light_positions[index];
+    vec3 facing = light_directions[index].xyz;
+    vec4 extra = light_extras[index];
+    vec3 across = extra.xyz;
+    vec3 up = normalize(cross(facing, across)) * extra.w;
+    vec3 center = place.xyz;
+    vec3 corners[4] = vec3[4](center - across - up, center + across - up, center + across + up, center - across + up);
+
+    vec3 tangent = v - n * dot(v, n);
+    tangent = dot(tangent, tangent) > 1e-8 ? normalize(tangent) : normalize(cross(n, abs(n.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+    mat3 frame = transpose(mat3(tangent, cross(n, tangent), n));
+
+    // The table runs from 0 to 1 across the roughness and down the square root of 1 minus the cosine of the view, through the middles of its 64 cells.
+    vec2 cell = vec2(sqrt(alpha), sqrt(1.0 - clamp(dot(n, v), 0.0, 1.0))) * (63.0 / 64.0) + 0.5 / 64.0;
+    vec4 matrix = texture(sampler2D(ltc_matrices, ltc_sampler), cell);
+    vec4 amplitude = texture(sampler2D(ltc_amplitudes, ltc_amplitudes_sampler), cell);
+    // The table keeps the inverse by its rows: its first row and first column, first row and last column, last row and first column and last row and last column, and its middle entry with the amplitudes.
+    mat3 inverse = mat3(vec3(matrix.x, 0.0, matrix.z), vec3(0.0, amplitude.z, 0.0), vec3(matrix.y, 0.0, matrix.w));
+    float specular = integrate_rectangle(inverse * frame, p, corners);
+    float diffuse = integrate_rectangle(frame, p, corners);
+    vec3 reflected = f0 * amplitude.x + (1.0 - f0) * amplitude.y;
+
+    float distance = length(center - p);
+    float ratio = distance / place.w;
+    float ratio2 = ratio * ratio;
+    float window = clamp(1.0 - ratio2 * ratio2, 0.0, 1.0);
+    return (reflected * specular + diffuse_color * diffuse) * (light_colors[index].rgb * window * window);
+}
+
+// The direct light of a light with a position, which fades with its distance and, for a spot, toward the edge of its cone, and which the shadows of a light that casts them hold back, or the light of a rectangle light.
 vec3 light_point(int index, vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 diffuse_color, vec3 f0, float alpha) {
+    if (int(light_directions[index].w + 0.5) == 5) {
+        return light_rectangle(index, n, v, p, diffuse_color, f0, alpha);
+    }
+
     vec4 place = light_positions[index];
     vec3 to_light = place.xyz - p;
     float distance = length(to_light);

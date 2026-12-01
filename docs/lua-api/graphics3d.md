@@ -527,20 +527,22 @@ A light of a render world, which keeps its world alive and lights every lit surf
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `type` | string | `'directional'` | `'directional'`, `'point'`, `'spot'`, `'ambient'` or `'hemisphere'`. |
+| `type` | string | `'directional'` | `'directional'`, `'point'`, `'spot'`, `'ambient'`, `'hemisphere'` or `'rectangle'`, as the [render worlds guide](../3d/render-worlds.md#lights) explains. |
 | `color` | `Color` | white | The color of the light in sRGB, the color of the sky for a hemisphere light. |
 | `groundColor` | `Color` | black | The color of the ground of a hemisphere light in sRGB, which lights the surfaces that face along its direction. |
-| `intensity` | number | `1` | Lux for a directional, ambient or hemisphere light and candela for a point or spot light, 0 or more. Another value raises `The intensity of a light must be a finite number of 0 or more.` |
-| `position` | `Vec3` | `(0, 0, 0)` | Where a point or spot light shines from, in meters. A value that is not finite raises `The position of a light must hold finite numbers.` |
+| `intensity` | number | `1` | Lux for a directional, ambient or hemisphere light, candela for a point or spot light and nits for a rectangle light, 0 or more. Another value raises `The intensity of a light must be a finite number of 0 or more.` |
+| `position` | `Vec3` | `(0, 0, 0)` | Where a point or spot light shines from and the center of a rectangle light, in meters. A value that is not finite raises `The position of a light must hold finite numbers.` |
 | `direction` | `Vec3` | `(0, -1, 0)` | Where the light travels, kept at a length of 1. A vector of length 0 raises `The direction of a light must be a finite vector longer than 0.` |
-| `range` | number | `10` | The distance in meters at which a point or spot light fades to nothing, above 0. Another value raises `The range of a light must be a finite number of meters above 0.` |
+| `range` | number | `10` | The distance in meters at which a point, spot or rectangle light fades to nothing, above 0. Another value raises `The range of a light must be a finite number of meters above 0.` |
 | `innerConeAngle` | number | `0` | The angle from the direction of a spot light, in radians, where its light starts to fade. |
-| `castsShadows` | boolean | `false` | Whether a directional, spot or point light casts the shadows of the instances that cast them, as the [render worlds guide](../3d/render-worlds.md#shadows) explains. A spot light whose `outerConeAngle` reaches `math.pi / 2` raises `The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.` |
+| `castsShadows` | boolean | `false` | Whether a directional, spot or point light casts the shadows of the instances that cast them, as the [render worlds guide](../3d/render-worlds.md#shadows) explains. A rectangle light casts none and raises `A rectangle light casts no shadows, so it cannot ask to cast them.` A spot light whose `outerConeAngle` reaches `math.pi / 2` raises `The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.` |
 | `shadowCascades` | integer | `4` | The cascades of the shadows of a directional light, from 1 to 4. Another count raises `The shadows of a light take from 1 to 4 cascades.` |
 | `shadowDistance` | number | `50` | The distance from the camera in meters where the shadows of a directional light end, above 0. Another value raises `The shadow distance of a light must be a finite number of meters above 0.` |
 | `shadowBias` | number | `1` | How far a point moves toward the light before it looks up its shadow, in texels, 0 or more. |
 | `shadowNormalBias` | number | `1` | How far a point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light, 0 or more. A bias below 0 raises `The shadow biases of a light must be finite numbers of texels of 0 or more.` |
 | `outerConeAngle` | number | `math.pi / 4` | The angle from the direction of a spot light, in radians, where its light ends. Angles that do not run from 0 or more to a larger outer angle of at most `math.pi / 2` raise `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` |
+| `size` | `Vec2` | `(1, 1)` | The width and the height of a rectangle light in meters, above 0. Another value raises `The size of a light must be a finite width and height in meters above 0.` |
+| `widthAxis` | `Vec3` | `(1, 0, 0)` | The direction that the width of a rectangle light runs along, turned to cross its `direction` at a length of 1. A vector along the direction raises `The width axis of a rectangle light must be a finite vector that does not lie along its direction.` |
 | `visible` | boolean | `true` | Whether it lights its world. |
 | `valid` | boolean | | Whether it is still in its world. |
 

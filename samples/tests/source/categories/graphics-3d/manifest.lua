@@ -12,5 +12,6 @@ return {
         {code = 'G3D-006', title = 'Stereo view', description = 'A row of pillars and a turning box seen with two eyes that meet at the box, laid out side by side, top and bottom, in red and cyan, in alternate columns or in alternate rows, with either eye first.', module = 'stereo'},
         {code = 'G3D-007', title = 'Logarithmic depth', description = 'Pairs of panels half a meter apart from 50 meters to 50 kilometers away, seen from a camera whose near plane lies a centimeter in front of it, whose depth spreads by the logarithm of the distance or runs as standard depth.', module = 'logarithmic-depth'},
         {code = 'G3D-008', title = 'Ambient occlusion', description = 'A corner of a room with boxes, a stack and spheres on its floor under the sky, whose ambient light darkens in the creases, under the spheres and between the boxes with the ambient occlusion of the camera, at three radii, or stays flat without it.', module = 'ambient-occlusion'},
+        {code = 'G3D-009', title = 'Rectangle lights', description = 'A glowing panel that swings above a floor of three strips, rough, polished and in between, and a copper sphere, whose highlights keep the shape of the panel on the polished strip and soften into a broad glow on the rough one, with the panel wide, square or a narrow tube.', module = 'rectangle-lights'},
     },
 }
