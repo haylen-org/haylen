@@ -1,10 +1,10 @@
 # 🌍 3D render worlds
 
-This guide explains what the 3D renderer draws: render worlds, the mesh instances that place meshes in them, the materials that say how each surface draws, how instances keep their handles, how a world tells the renderer what changed and how to move many instances in one call. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#graphics3dnewrenderworld) lists every function and property.
+This guide explains what the 3D renderer draws: render worlds, the mesh instances that place meshes in them, the materials that say how each surface draws and reflects light, the lights that light a world, how instances and lights keep their handles, how a world tells the renderer what changed and how to move many instances in one call. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#graphics3dnewrenderworld) lists every function and property.
 
 ## What a render world is
 
-A render world holds mesh instances. An instance places one [mesh](meshes.md) in the world with a world matrix in meters and draws each submesh of the mesh with a material. A world knows nothing of nodes, physics or lights, so an app fills it directly, and a tree of nodes keeps it through its components. Views draw a world through their [cameras](cameras.md), as the [rendering guide](rendering.md) explains.
+A render world holds mesh instances and lights. An instance places one [mesh](meshes.md) in the world with a world matrix in meters and draws each submesh of the mesh with a material, and a light lights the instances of its world. A world knows nothing of nodes or physics, so an app fills it directly, and a tree of nodes keeps it through its components. Views draw a world through their [cameras](cameras.md), as the [rendering guide](rendering.md) explains.
 
 ```lua
 local m = require('haylen.math')
@@ -14,6 +14,7 @@ local world = graphics3d.newRenderWorld()
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 local red = graphics3d.newMaterial({baseColor = {r = 1, g = 0.2, b = 0.2, a = 1}})
 local marker = world:add({mesh = mesh, materials = {red}, transform = m.compose({0, 0, -5})})
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -2, -1)})
 ```
 
 ## Materials
@@ -26,9 +27,50 @@ A material says how a surface draws. Its base color, in sRGB like every color of
 | `'mask'` | Leaves, fences and grass. | The surface draws only where its alpha reaches `alphaCutoff`, with hard edges, and hides what lies behind it there. |
 | `'blend'` | Glass, smoke and fading objects. | The surface draws over what lies behind it, and the renderer sorts these surfaces from back to front. |
 
+A material is lit by default: it reflects the lights of its world by the metallic and roughness model of glTF, the model that physically based renderers and 3D tools share, so a model looks the same here as in the tool that made it. Two numbers from 0 to 1 say how its surface reflects light:
+
+| Option | 0 | 1 |
+| --- | --- | --- |
+| `metallic` | A dielectric, such as plastic, wood, stone or skin, whose base color is the color it scatters, with a faint white reflection on top. This is the default. | A metal, such as gold or steel, which scatters nothing and whose base color tints its reflections. |
+| `roughness` | A mirror, whose highlights are small and sharp. | A matte surface, whose highlights spread wide and soft. The default is 0.5. |
+
+A material whose `model` is `'unlit'` ignores the lights and shows its color as it is, which suits a user interface in 3D, a sky, a hologram or a scene drawn with the colors of its vertices.
+
+```lua
+local gold = graphics3d.newMaterial({baseColor = {r = 1, g = 0.78, b = 0.34, a = 1}, metallic = 1, roughness = 0.3})
+local rubber = graphics3d.newMaterial({baseColor = {r = 0.1, g = 0.1, b = 0.1, a = 1}, roughness = 0.9})
+local screen = graphics3d.newMaterial({model = 'unlit', baseColorTexture = picture})
+```
+
 A material is a shared handle. Every instance that names one material draws with it, so a change to the material shows on all of them from the next frame, which is how an app flashes every enemy at once. Make another material for a surface that must look different.
 
 The materials of an instance follow the submesh slots of its mesh: the first material draws the slot 1, the second the slot 2, and the last material draws every slot past the list, so an instance with one material draws its whole mesh with it.
+
+## Lights
+
+A light lights every lit surface of its world. The function `world:addLight` adds one and returns a `LightInstance3D`, whose properties read and write the world like those of an instance. Lights use physical units, so the same light looks the same through every camera, and the exposure of the camera decides how bright the image is:
+
+| Type | What it is | Intensity |
+| --- | --- | --- |
+| `'directional'` | Light from far away along its `direction`, as the sun gives. Its position does not matter. This is the default. | Lux, the light that reaches a surface that faces it. |
+| `'point'` | Light from its `position` into every direction, as a bulb gives. | Candela, which fades with the square of the distance and reaches 0 at its `range`. |
+| `'spot'` | Light from its `position` into a cone around its `direction`, as a flashlight gives. The cone is full up to its `innerConeAngle` and fades to nothing at its `outerConeAngle`, both in radians from its direction. | Candela, as a point light. |
+| `'ambient'` | The same light on every surface from every side. | Lux. |
+| `'hemisphere'` | The light of the sky on the surfaces that face against its `direction` and the light of the ground, `groundColor`, on those that face along it, blended between them. | Lux. |
+
+The `direction` of a light is where its light travels, so a sun high in the sky points down, and the default direction is straight down. A world keeps the direction at a length of 1. The colors of a light are sRGB, like every color of an app.
+
+```lua
+local lamp = world:addLight({type = 'point', color = {r = 1, g = 0.7, b = 0.4, a = 1}, intensity = 20, position = m.vec3(0, 2, 0), range = 6})
+local sky = world:addLight({type = 'hemisphere', color = {r = 0.55, g = 0.7, b = 1, a = 1}, groundColor = {r = 0.35, g = 0.28, b = 0.2, a = 1}, intensity = 0.8})
+lamp.position = m.vec3(1, 2, 0)
+lamp.visible = false
+world:removeLight(sky)
+```
+
+At an exposure of 1, the default of a camera, a directional light of pi lux, about 3.14, lights a white surface that faces it to about white. A camera with a physical lens and settings exposes the light of the real world instead: the sun gives about 100,000 lux, a room about 300 lux and a bulb of 100 watts about 130 candela.
+
+The ambient and hemisphere lights reach every surface, so they fill the sides that the other lights miss, as the light that bounces around a real place does. The [rendering guide](rendering.md#lights) explains which lights each view takes.
 
 ## Instances and their handles
 
@@ -43,9 +85,11 @@ print(marker.valid) -- false
 
 The `layers` of an instance pick the cameras that see it: a camera draws the instances whose `layers` share a bit with its own, so an app can keep a view model or a minimap marker out of the main view.
 
+A light keeps its handle the same way: `world:removeLight` removes it, a removed light reads `valid` as `false`, and a later light never takes the handle of a removed one.
+
 ## What a world keeps
 
-A world keeps its instances in contiguous arrays, one entry for each instance at the same place in every array, so the renderer walks them without chasing pointers. A removal moves the last instance into the place it leaves, so the arrays stay packed. Each instance also keeps the sphere around it in the world, which the renderer reads to skip what a camera cannot see.
+A world keeps its instances and its lights in contiguous arrays, one entry for each instance at the same place in every array, so the renderer walks them without chasing pointers. A removal moves the last instance or light into the place it leaves, so the arrays stay packed. Each instance also keeps the sphere around it in the world, which the renderer reads to skip what a camera cannot see.
 
 The renderer keeps the data of every instance on the GPU between frames. A world lists the places whose transform or tint changed since the renderer last took them, each place once, so a frame where nothing moved sends nothing to the GPU, and a frame where ten instances moved sends ten.
 
@@ -69,7 +113,7 @@ world:setTransforms(rocks, buffer)
 
 ## From C++
 
-`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, and `RenderWorld3D::getInstances` gives the arrays that a renderer of a plugin reads.
+`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles and the same lights with `graphics3d::LightInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, and `RenderWorld3D::getInstances` and `RenderWorld3D::getLights` give the arrays that a renderer of a plugin reads.
 
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -77,4 +121,5 @@ world:setTransforms(rocks, buffer)
 haylen::graphics3d::RenderWorld3D world;
 const haylen::graphics3d::MeshInstance3D crate = world.add({.mesh = mesh, .materials = {haylen::graphics3d::Material3D::create()}});
 world.setTint(crate, haylen::math::Color{.r = 0.8F, .g = 0.6F, .b = 0.4F, .a = 1.0F});
+const haylen::graphics3d::LightInstance3D lamp = world.addLight({.type = haylen::graphics3d::RenderWorld3D::LightType::Point, .intensity = 20.0F, .position = {0.0F, 2.0F, 0.0F}, .range = 6.0F});
 ```

@@ -1,6 +1,6 @@
 # 🎬 3D rendering
 
-This guide explains how the 3D renderer draws a [render world](render-worlds.md) through a [camera](cameras.md): views and their place among the canvases of 2D, what a view skips, the order of its draws, light and color, depth, what reaches the GPU and what a frame costs. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#views) lists the function and its options.
+This guide explains how the 3D renderer draws a [render world](render-worlds.md) through a [camera](cameras.md): views and their place among the canvases of 2D, what a view skips, the lights it takes, the order of its draws, how surfaces reflect light, light and color, depth, what reaches the GPU and what a frame costs. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#views) lists the function and its options.
 
 ## Views
 
@@ -14,6 +14,7 @@ local scene = require('haylen.scene')
 local world = graphics3d.newRenderWorld()
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
+world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
 local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3)})
 
 scene.push({
@@ -40,6 +41,7 @@ local scene = require('haylen.scene')
 local world = graphics3d.newRenderWorld()
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
+world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
 local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3), clear = 'depth'})
 
 scene.push({
@@ -59,6 +61,10 @@ The `clear` of the camera says how a view meets what lies under it. A view that 
 
 A view draws only the instances that its camera can see. It skips the instances whose `visible` is `false` and those whose `layers` share no bit with the `layers` of the camera. Then it skips every instance whose sphere lies outside the frustum of the camera, the space between its near and far planes inside its edges. The [statistics](../tools/developer-tools.md#statistics) count the instances that a frame drew and those that the cameras could not see.
 
+## Lights
+
+A view lights its surfaces with the lights of its world that can reach what it sees, at most 16. It skips the lights whose `visible` is `false`, and the point and spot lights whose range, a sphere around their position, lies outside the frustum of its camera, since they cannot light anything it shows. When more lights remain than a view takes, it keeps the directional, ambient and hemisphere lights first, then the point and spot lights that shine strongest at the camera, by their intensity over the square of their distance from it, and cuts the rest. The [statistics](../tools/developer-tools.md#statistics) count the lights that the views of a frame took as `lights3D` and those they cut as `lightsCut3D`, so a scene that loses lights shows it.
+
 ## The order of the draws
 
 A view draws each submesh of each instance with the material of its slot, in three queues:
@@ -71,11 +77,22 @@ A view draws each submesh of each instance with the material of its slot, in thr
 
 Opaque and masked surfaces sort by their pipeline first, so a view changes its pipeline as seldom as it can, and then near surfaces draw first, so the depth test skips the work of what they hide. Blended surfaces draw last, from the farthest to the nearest, since each one mixes with what lies behind it. A blended surface writes no depth, so it never hides a blended surface behind it.
 
-The pipeline of a submesh follows its mesh and its material: whether the mesh has texture coordinates and colors of its vertices, how its vertices lie in its buffers, the size of its indices, and whether the material has a base color texture, a mask and two sides. A material with `doubleSided` draws the back faces too, and every other surface draws only the faces whose corners run counter-clockwise as the camera sees them.
+The pipeline of a submesh follows its mesh and its material: whether the mesh has normals, texture coordinates and colors of its vertices, how its vertices lie in its buffers, the size of its indices, and whether the material is lit and has a base color texture, a mask and two sides. A material with `doubleSided` draws the back faces too, and every other surface draws only the faces whose corners run counter-clockwise as the camera sees them.
+
+## How surfaces reflect light
+
+A lit surface reflects each light of its view by the metallic and roughness model of glTF. The light that reaches a point of the surface is the intensity of the light times the cosine of the angle between the light and the normal of the surface, so a surface that faces a light takes all of it and a surface turned away takes none. The surface sends that light to the eye in two parts:
+
+- The diffuse part scatters the base color into every direction alike. A metal has none, since a metal scatters nothing.
+- The specular part reflects the light like a blurred mirror. Its strength follows the angle at which the eye sees the surface, which makes every surface shine more at grazing angles, and its spread follows the roughness, from a sharp small highlight to a wide soft one. A dielectric reflects about 4 percent of white, and a metal reflects its base color.
+
+An ambient or hemisphere light adds only a diffuse part, since it comes from every side. A surface takes no other light, so a side that no light reaches stays dark unless an ambient or hemisphere light fills it.
+
+The normals of a mesh tell each point which way it faces, and the renderer turns them by the matrix of the instance, so a mesh scaled more on one axis keeps the right normals. A lit mesh without normals takes the normal of each face, so its faces look flat, as the sides of a crystal do. The back face of a surface drawn from both sides faces the other way.
 
 ## Light and color
 
-Every color of an app is in sRGB, the colors that a person picks. A view turns them into linear light, the light the GPU mixes correctly, and draws into an image of its own in that light. The base color of a material, the tint of an instance and a base color texture of bytes go through that step, and the colors of the vertices of a mesh are linear already, as glTF gives them. Then the view multiplies its light by the exposure of its camera and its image covers its area of the destination, turned back into sRGB. A blended surface therefore mixes in linear light, which keeps the mix from turning dark.
+Every color of an app is in sRGB, the colors that a person picks. A view turns them into linear light, the light the GPU mixes correctly, and draws into an image of its own in that light. The base color of a material, the tint of an instance, the colors of a light and a base color texture of bytes go through that step, and the colors of the vertices of a mesh are linear already, as glTF gives them. Then the view multiplies its light by the exposure of its camera and its image covers its area of the destination, turned back into sRGB. A blended surface therefore mixes in linear light, which keeps the mix from turning dark.
 
 The image of a view holds half floats where the device draws, blends and filters them, so light above 1 survives until the output, and holds sRGB bytes elsewhere, where the GPU turns the light into sRGB and back as it writes and reads. The output clamps light to the range of the screen without tone mapping.
 
@@ -87,13 +104,13 @@ Depth follows the device, as the [coordinates guide](coordinates.md) explains. W
 
 ## What reaches the GPU
 
-The renderer keeps the data of every instance of a world on the GPU: its world matrix and its tint, in a block of a uniform buffer of the world. The first frame that draws a world sends every instance. Later frames send only the instances that the world lists as changed, so a frame where ten instances moved sends ten blocks, and a frame where nothing moved sends nothing. A world that grows past its buffer takes a buffer twice as large, and a world that no longer exists gives its buffer back.
+The renderer keeps the data of every instance of a world on the GPU: its world matrix, the matrix that turns its normals and its tint, in a block of a uniform buffer of the world. The first frame that draws a world sends every instance. Later frames send only the instances that the world lists as changed, so a frame where ten instances moved sends ten blocks, and a frame where nothing moved sends nothing. A world that grows past its buffer takes a buffer twice as large, and a world that no longer exists gives its buffer back.
 
-Each draw binds the block of its instance, the buffers of its mesh and, when its material changes, the block of the material. The blocks of the view and of the material go again after each change of pipeline.
+Each draw binds the block of its instance, the buffers of its mesh and, when its material changes, the block of the material. The blocks of the view, its lights and the material go again after each change of pipeline. The lights of a view travel with it in every frame, so moving a light costs nothing more than leaving it in place.
 
 ## What a frame costs
 
-The views of a frame skip what their cameras cannot see and sort their draws on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their lists and their buffers, and the pipelines live with the programs once a view made them. Only the frame thread records the passes and the draws.
+The views of a frame skip what their cameras cannot see, sort their draws and choose their lights on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their lists of draws and lights and their buffers, and the pipelines live with the programs once a view made them. Only the frame thread records the passes and the draws.
 
 ## From C++
 
@@ -109,4 +126,4 @@ void MyScene::render(haylen::core::Engine& engine) {
 }
 ```
 
-The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::getStats` returns the views, passes, draw calls, instances, culled instances, pipeline changes and uploaded bytes of the last frame.
+The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::getStats` returns the views, passes, draw calls, instances, culled instances, lights taken and cut, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::kMaxViewLights` holds the most lights of one view.

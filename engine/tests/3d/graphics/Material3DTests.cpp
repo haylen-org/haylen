@@ -25,8 +25,10 @@ TEST_F(Material3DTest, SharesItsOptionsBetweenHandlesAndCountsItsChanges) {
     EXPECT_EQ(first.getVersion(), 2U);
 }
 
-TEST_F(Material3DTest, RefusesACutoffOutsideItsRangeAndAColorThatIsNotFinite) {
+TEST_F(Material3DTest, RefusesSharesOutsideTheirRangeAndAColorThatIsNotFinite) {
     EXPECT_THROW(static_cast<void>(Material3D::create({.alphaCutoff = 1.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.metallic = 1.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.roughness = -0.1F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.baseColor = {.r = std::numeric_limits<float>::quiet_NaN()}})), std::invalid_argument);
 
     // A refused change keeps the options and the version that the material had.

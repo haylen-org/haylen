@@ -34,7 +34,7 @@
 
 namespace haylen::graphics3d {
 
-// Draws render worlds through cameras on the null device: the passes of a view and of its image on its destination, culling, the order of the draws, what reaches the GPU, the convention of depth of each device and the frames that repeat.
+// Draws render worlds through cameras on the null device: the passes of a view and of its image on its destination, culling, the lights of a view, the order of the draws, what reaches the GPU, the convention of depth of each device and the frames that repeat.
 class Renderer3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -170,6 +170,49 @@ TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
     EXPECT_TRUE(world->getChanged().empty());
 }
 
+// A view takes the lights that reach what it sees, at most its limit, and counts those it cuts, while a light out of sight or hidden is no light of the view.
+TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional}));
+    for (int index = 0; index < 20; ++index) {
+        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = static_cast<float>(index + 1), .position = {static_cast<float>(index) * 0.2F - 2.0F, 0.0F, 0.0F}, .range = 2.0F}));
+    }
+
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 40.0F}, .range = 5.0F}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient, .visible = false}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    const Renderer3D::Stats& stats = getRenderer().getStats();
+    EXPECT_EQ(stats.lights, Renderer3D::kMaxViewLights);
+    EXPECT_EQ(stats.lightsCut, 21U - Renderer3D::kMaxViewLights);
+
+    debug::Counters counters;
+    fixture.engine().getFrameComposer().reportStats(counters);
+    EXPECT_EQ(counters.get("lights3D"), Renderer3D::kMaxViewLights);
+    EXPECT_EQ(counters.get("lightsCut3D"), 21U - Renderer3D::kMaxViewLights);
+}
+
+// Lit and unlit surfaces draw with programs of their own, and a lit mesh with normals with another one than a lit mesh without them.
+TEST_F(Renderer3DTest, DrawsLitAndUnlitSurfacesWithProgramsOfTheirOwn) {
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.normals = {{0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F}};
+    data.indices = {0, 1, 2};
+    const Mesh3D smooth = Mesh3D::create(fixture.engine().getGraphics(), data);
+    const Material3D lit = Material3D::create();
+    const Material3D unlit = Material3D::create({.model = Material3D::Model::Unlit});
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, lit));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, unlit));
+    static_cast<void>(world->add({.mesh = smooth, .materials = {lit}, .transform = placedAt({1.0F, 0.0F, 0.0F})}));
+    static_cast<void>(world->add({.mesh = smooth, .materials = {unlit}, .transform = placedAt({1.0F, 1.0F, 0.0F})}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    EXPECT_EQ(getRenderer().getStats().pipelineChanges, 4U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 4);
+}
+
 TEST_F(Renderer3DTest, DrawsIntoTheCaptureThatIsOpen) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 32);
@@ -247,13 +290,19 @@ TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
     EXPECT_EQ(renderer.getDepthFormat(), gpu::Device::PixelFormat::Depth24Stencil8);
 }
 
-// Once its storage has grown, a frame that draws a world through two cameras allocates no more than an empty frame.
+// Once its storage has grown, a frame that draws a lit world through two cameras, with more lights than a view takes, allocates no more than an empty frame.
 TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     const Material3D opaque = Material3D::create();
     const Material3D blended = Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend});
     std::vector<MeshInstance3D> instances;
     for (int index = 0; index < 50; ++index) {
         instances.push_back(addAt({static_cast<float>(index % 10) * 0.3F - 1.5F, static_cast<float>(index / 10) * 0.3F - 0.75F, 0.0F}, index % 3 == 0 ? blended : opaque));
+    }
+
+    static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}}));
+    std::vector<LightInstance3D> lights;
+    for (int index = 0; index < 20; ++index) {
+        lights.push_back(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {static_cast<float>(index % 5) - 2.0F, 1.0F, 0.0F}}));
     }
 
     Camera3D side = camera;
@@ -270,7 +319,10 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     };
     const std::size_t empty = measure([](core::Engine&) {});
     const std::size_t drawn = measure([&](core::Engine&) {
-        world->setTransform(instances[frame++ % instances.size()], placedAt({0.0F, 0.0F, -1.0F}));
+        world->setTransform(instances[frame % instances.size()], placedAt({0.0F, 0.0F, -1.0F}));
+        RenderWorld3D::LightOptions light = world->getLight(lights[frame % lights.size()]);
+        light.intensity += 1.0F;
+        world->setLight(lights[frame++ % lights.size()], light);
         getRenderer().render(world, camera);
         getRenderer().render(world, side, {.order = 1});
     });

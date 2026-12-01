@@ -20,7 +20,7 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
-// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh, and the blended ones from back to front, and draws them in linear light with depth into an image of its own, which then covers its area of the destination in sRGB. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
+// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh, and the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, which then covers its area of the destination in sRGB. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
 class Renderer3D final : public graphics::FrameSource {
   public:
     // Views reach their destination by order, lowest first, and views and canvases with the same order in the order they began.
@@ -28,19 +28,24 @@ class Renderer3D final : public graphics::FrameSource {
         int order = 0;
     };
 
-    // What the last frame drew: its views, the passes and draw calls of the views and of their images on their destinations, the instances drawn and those that the cameras could not see, the changes of pipeline between draws, and the bytes of instance data sent to the GPU.
+    // What the last frame drew: its views, the passes and draw calls of the views and of their images on their destinations, the instances drawn and those that the cameras could not see, the lights that the views took and those they cut past `kMaxViewLights`, the changes of pipeline between draws, and the bytes of instance data sent to the GPU.
     struct Stats {
         std::size_t views = 0;
         std::size_t passes = 0;
         std::size_t drawCalls = 0;
         std::size_t instances = 0;
         std::size_t culled = 0;
+        std::size_t lights = 0;
+        std::size_t lightsCut = 0;
         std::size_t pipelineChanges = 0;
         std::size_t uploadedBytes = 0;
     };
 
-    // The data of one instance that its programs read, at a place of the uniform buffer of its world that is a multiple of `gpu::Device::kUniformBufferAlignment`: its world matrix by columns and its tint in linear light.
-    static constexpr std::size_t kInstanceBlockSize = 80;
+    // The data of one instance that its programs read, at a place of the uniform buffer of its world that is a multiple of `gpu::Device::kUniformBufferAlignment`: its world matrix by columns, the matrix that turns its normals and its tint in linear light.
+    static constexpr std::size_t kInstanceBlockSize = 144;
+
+    // The most lights that light the surfaces of one view.
+    static constexpr std::size_t kMaxViewLights = 16;
 
     Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer);
     ~Renderer3D() override;

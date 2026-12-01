@@ -17,7 +17,7 @@
 
 namespace haylen::graphics3d {
 
-// Keeps mesh instances in a render world: handles that outlive removals, contiguous arrays, the spheres that culling reads and the list of what changed for the renderer.
+// Keeps mesh instances and lights in a render world: handles that outlive removals, contiguous arrays, the spheres that culling reads, the list of what changed for the renderer and the checks of lights.
 class RenderWorld3DTest : public ::testing::Test {
   protected:
     static constexpr math::Color kRed{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
@@ -136,6 +136,48 @@ TEST_F(RenderWorld3DTest, RefusesInstancesWithoutAMeshOrMaterialsOrWithAnInfinit
     const math::Mat4 infinite = placedAt(std::numeric_limits<float>::infinity());
     EXPECT_THROW(static_cast<void>(world.add({.mesh = mesh, .materials = {material}, .transform = infinite})), std::invalid_argument);
     EXPECT_EQ(world.size(), 0U);
+}
+
+TEST_F(RenderWorld3DTest, KeepsLightsContiguousWithStableHandlesAndDirectionsOfLengthOne) {
+    const LightInstance3D sun = world.addLight({.direction = {0.0F, -3.0F, 4.0F}});
+    const LightInstance3D lamp = world.addLight({.type = RenderWorld3D::LightType::Point, .intensity = 800.0F, .position = {1.0F, 2.0F, 3.0F}});
+    EXPECT_FLOAT_EQ(world.getLight(sun).direction.y, -0.6F);
+    EXPECT_FLOAT_EQ(world.getLight(sun).direction.z, 0.8F);
+
+    world.removeLight(sun);
+    EXPECT_FALSE(world.containsLight(sun));
+    ASSERT_EQ(world.getLightCount(), 1U);
+    EXPECT_FLOAT_EQ(world.getLights()[0].intensity, 800.0F);
+
+    RenderWorld3D::LightOptions moved = world.getLight(lamp);
+    moved.position = {4.0F, 0.0F, 0.0F};
+    world.setLight(lamp, moved);
+    EXPECT_FLOAT_EQ(world.getLights()[0].position.x, 4.0F);
+
+    // The slot of the removed light serves the next one under a new generation, so the old handle names nothing.
+    const LightInstance3D next = world.addLight({});
+    EXPECT_EQ(next.slot, sun.slot);
+    EXPECT_NE(next.generation, sun.generation);
+    EXPECT_THROW(static_cast<void>(world.getLight(sun)), std::invalid_argument);
+    world.removeLight(sun);
+    EXPECT_EQ(world.getLightCount(), 2U);
+}
+
+// A refused light leaves the world as it was, and a refused change keeps the light as it was.
+TEST_F(RenderWorld3DTest, RefusesLightsThatCannotShine) {
+    constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_THROW(static_cast<void>(world.addLight({.intensity = -1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.color = {.r = kNan}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.position = {kNan, 0.0F, 0.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.direction = {0.0F, 0.0F, 0.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.range = 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.innerConeAngle = 0.5F, .outerConeAngle = 0.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.outerConeAngle = 2.0F})), std::invalid_argument);
+    EXPECT_EQ(world.getLightCount(), 0U);
+
+    const LightInstance3D light = world.addLight({.intensity = 3.0F});
+    EXPECT_THROW(world.setLight(light, {.intensity = std::numeric_limits<float>::infinity()}), std::invalid_argument);
+    EXPECT_FLOAT_EQ(world.getLight(light).intensity, 3.0F);
 }
 
 } // namespace haylen::graphics3d

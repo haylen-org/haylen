@@ -62,9 +62,10 @@ function RenderWorlds:enter()
     local shades = {{0.95, 0.62, 0.20}, {0.85, 0.45, 0.15}, {0.25, 0.55, 0.85}, {0.20, 0.40, 0.70}, {0.40, 0.75, 0.35}, {0.30, 0.60, 0.25}}
     self.solidCube = RenderWorlds.makeCube(shades, {1, 1, 1, 1})
     self.lattice = RenderWorlds.makeCube(shades, {1, 0, 1, 0})
-    self.solid = graphics3d.newMaterial()
-    self.masked = graphics3d.newMaterial({alphaMode = 'mask', alphaCutoff = 0.5, doubleSided = true})
-    self.glass = graphics3d.newMaterial({baseColor = {r = 0.75, g = 0.9, b = 1, a = 0.45}, alphaMode = 'blend'})
+    -- The cubes show the colors of their faces as they are, with no lights in their world.
+    self.solid = graphics3d.newMaterial({model = 'unlit'})
+    self.masked = graphics3d.newMaterial({model = 'unlit', alphaMode = 'mask', alphaCutoff = 0.5, doubleSided = true})
+    self.glass = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 0.75, g = 0.9, b = 1, a = 0.45}, alphaMode = 'blend'})
     -- The camera stands in the middle of the ring, so the cubes behind it are outside its view.
     self.eye = graphics3d.newCamera({position = m.vec3(0, 2.5, 0), clearColor = Test.stageColor, layers = kSolidLayer | kGlassLayer})
     self.eye:lookAt(m.vec3(0, 0, -7))

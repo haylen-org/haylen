@@ -1,22 +1,54 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
+#include <string_view>
+#include <utility>
 #include <vector>
 
+#include "haylen/3d/graphics/LightInstance3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Sphere.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
-// What the 3D renderer draws: mesh instances placed in the world in meters, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Every method runs on the frame thread.
+// What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Every method runs on the frame thread.
 class RenderWorld3D final {
   public:
+    // A directional light shines from far away along its direction, as the sun does. A point light shines from its position into every direction, and a spot light into a cone around its direction. An ambient light lights every surface alike from every side, and a hemisphere light lights the surfaces that face against its direction with its color and those that face along it with its ground color, as the sky and the ground do.
+    enum class LightType : std::uint8_t {
+        Directional,
+        Point,
+        Spot,
+        Ambient,
+        Hemisphere,
+    };
+
+    // A light in physical units, whatever the exposure of the cameras: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, and that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky.
+    struct LightOptions {
+        LightType type = LightType::Directional;
+        math::Color color = math::Color::white();
+        math::Color groundColor = math::Color::black();
+        float intensity = 1.0F;
+        math::Vec3 position{};
+        math::Vec3 direction{0.0F, -1.0F, 0.0F};
+        float range = 10.0F;
+        float innerConeAngle = 0.0F;
+        float outerConeAngle = math::Math::kPi / 4.0F;
+        bool visible = true;
+    };
+
     // A mesh placed by a world matrix, drawn with the material of each submesh slot, the last material for the slots past the list, tinted by a color and seen by the cameras whose layers share a bit with its own.
     struct InstanceOptions {
         Mesh3D mesh{};
@@ -76,6 +108,25 @@ class RenderWorld3D final {
 
     [[nodiscard]] Instances getInstances() const noexcept;
 
+    // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, or a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle.
+    LightInstance3D addLight(const LightOptions& options);
+
+    // Removes a light, and does nothing for a handle that names none.
+    void removeLight(LightInstance3D light);
+    [[nodiscard]] bool containsLight(LightInstance3D light) const noexcept;
+    [[nodiscard]] std::size_t getLightCount() const noexcept {
+        return lights.size();
+    }
+
+    // Changes a light, checked as `addLight` checks it. Throws `std::invalid_argument` for a handle that names no light.
+    void setLight(LightInstance3D light, const LightOptions& value);
+    [[nodiscard]] const LightOptions& getLight(LightInstance3D light) const;
+
+    // The lights of the world, which the renderer reads. A removal moves the last light into the place it leaves.
+    [[nodiscard]] std::span<const LightOptions> getLights() const noexcept {
+        return lights;
+    }
+
     // The places of the instances whose transform, tint or count changed since the renderer last took them, each once, which the renderer sends to the GPU and then clears.
     [[nodiscard]] std::span<const std::uint32_t> getChanged() const noexcept {
         return changed;
@@ -83,10 +134,32 @@ class RenderWorld3D final {
     void clearChanged() noexcept;
 
   private:
+    // The handles of the entries of one kind, which name a slot and its generation while the entries themselves lie dense in their arrays: the slot of the entry at each place, the place of each slot, or `kFreeSlot`, the generation of each slot, and the slots that wait for a new entry.
+    struct Slots {
+        static constexpr std::uint32_t kFreeSlot = 0xFFFFFFFFU;
+
+        // Gives the entry at the place a slot, and returns the slot and its generation.
+        [[nodiscard]] std::pair<std::uint32_t, std::uint32_t> claim(std::uint32_t place);
+
+        // Frees the slot of the last place, whose entry left, after `move` took the last entry into the place of the one that left.
+        void release(std::uint32_t slot);
+        void move(std::uint32_t from, std::uint32_t to) noexcept;
+
+        [[nodiscard]] bool contains(std::uint32_t slot, std::uint32_t generation) const noexcept;
+        [[nodiscard]] std::uint32_t getPlace(std::uint32_t slot) const noexcept {
+            return placeOfSlot[slot];
+        }
+
+        std::vector<std::uint32_t> slotOfPlace;
+        std::vector<std::uint32_t> placeOfSlot;
+        std::vector<std::uint32_t> generationOfSlot;
+        std::vector<std::uint32_t> freeSlots;
+    };
+
     static constexpr std::uint32_t kUnchanged = 0xFFFFFFFFU;
-    static constexpr std::uint32_t kFreeSlot = 0xFFFFFFFFU;
 
     [[nodiscard]] std::uint32_t placeOf(MeshInstance3D instance) const;
+    [[nodiscard]] std::uint32_t placeOf(LightInstance3D light) const;
     void placeTransform(std::uint32_t place, const math::Mat4& value);
     void markChanged(std::uint32_t place);
     void unmarkChanged(std::uint32_t place) noexcept;
@@ -94,6 +167,7 @@ class RenderWorld3D final {
     [[nodiscard]] static math::Sphere placeBounds(const Mesh3D& mesh, const math::Mat4& transform) noexcept;
     static void checkTransform(const math::Mat4& value);
     static void checkMaterials(const std::vector<Material3D>& value);
+    [[nodiscard]] static LightOptions checkLight(const LightOptions& value);
 
     std::vector<Mesh3D> meshes;
     std::vector<std::vector<Material3D>> materials;
@@ -103,11 +177,9 @@ class RenderWorld3D final {
     std::vector<std::uint32_t> layers;
     std::vector<std::uint8_t> visible;
 
-    // The slot of the handle of the instance at each place, and the place, or `kFreeSlot`, and the generation of each slot, with the slots that wait for a new instance.
-    std::vector<std::uint32_t> slotOfPlace;
-    std::vector<std::uint32_t> placeOfSlot;
-    std::vector<std::uint32_t> generationOfSlot;
-    std::vector<std::uint32_t> freeSlots;
+    Slots instanceSlots;
+    std::vector<LightOptions> lights;
+    Slots lightSlots;
 
     // The places that changed, and the entry of each place in that list, or `kUnchanged`.
     std::vector<std::uint32_t> changed;
@@ -115,3 +187,21 @@ class RenderWorld3D final {
 };
 
 } // namespace haylen::graphics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::LightType> {
+    using Value = haylen::graphics3d::RenderWorld3D::LightType;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"directional", Value::Directional}, {"point", Value::Point}, {"spot", Value::Spot}, {"ambient", Value::Ambient}, {"hemisphere", Value::Hemisphere}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+} // namespace haylen::core

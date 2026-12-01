@@ -59,6 +59,14 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("The alpha cutoff of a material must lie from 0 to 1.");
     }
 
+    if (!(options.metallic >= 0.0F && options.metallic <= 1.0F)) {
+        throw std::invalid_argument("The metallic share of a material must lie from 0 to 1.");
+    }
+
+    if (!(options.roughness >= 0.0F && options.roughness <= 1.0F)) {
+        throw std::invalid_argument("The roughness of a material must lie from 0 to 1.");
+    }
+
     if (options.baseColorTexture.isValid() && options.baseColorTexture.getType() != gpu::Device::TextureType::Flat) {
         throw std::invalid_argument(std::format("The base color texture of a material must be a flat texture, not one of the kind \"{}\".", graphics::Texture::typeName(options.baseColorTexture.getType())));
     }

@@ -1,6 +1,6 @@
 # 📖 `haylen.graphics3d`
 
-The module `haylen.graphics3d` holds the cameras, the meshes, the materials and the render worlds of 3D, in meters and radians, and draws worlds through cameras. The [cameras guide](../3d/cameras.md) explains projections, views that keep their shape, physical cameras, depth and how points of the world and of the screen turn into each other, and the [meshes guide](../3d/meshes.md) explains attributes, indices, submeshes, normals, tangents and dynamic meshes.
+The module `haylen.graphics3d` holds the cameras, the meshes, the materials, the render worlds and the lights of 3D, in meters and radians, and draws worlds through cameras. The [cameras guide](../3d/cameras.md) explains projections, views that keep their shape, physical cameras, depth and how points of the world and of the screen turn into each other, and the [meshes guide](../3d/meshes.md) explains attributes, indices, submeshes, normals, tangents and dynamic meshes.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -324,8 +324,11 @@ How a surface of a mesh draws. Every handle of one material is the same material
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `model` | string | `'lit'` | `'lit'` reflects the lights of the world by the metallic and roughness model of glTF, and `'unlit'` shows the color as it is. |
 | `baseColor` | `Color` | white | The color of the surface in sRGB, multiplied by the texture and the colors of the vertices. |
 | `baseColorTexture` | `Texture` or `nil` | `nil` | The flat texture of the color, which `uv0` of the mesh reads. A texture of another kind raises `The base color texture of a material must be a flat texture, not one of the kind "<kind>".` |
+| `metallic` | number | `0` | From 0 for a dielectric, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. Another value raises `The metallic share of a material must lie from 0 to 1.` |
+| `roughness` | number | `0.5` | From 0 for a mirror to 1 for a matte surface. Another value raises `The roughness of a material must lie from 0 to 1.` |
 | `alphaMode` | string | `'opaque'` | `'opaque'` ignores the alpha, `'mask'` draws only where the alpha reaches `alphaCutoff`, and `'blend'` draws over what lies behind, sorted from back to front. |
 | `alphaCutoff` | number | `0.5` | The alpha from which a masked surface draws, from 0 to 1. Another value raises `The alpha cutoff of a material must lie from 0 to 1.` |
 | `doubleSided` | boolean | `false` | Whether the back faces draw too. |
@@ -338,6 +341,7 @@ local graphics3d = require('haylen.graphics3d')
 local glass = graphics3d.newMaterial()
 glass.alphaMode = 'blend'
 glass.baseColor = {r = 0.8, g = 0.9, b = 1, a = 0.3}
+glass.roughness = 0.05
 ```
 
 ### graphics3d.newMaterial(options)
@@ -353,7 +357,7 @@ print(leaves.alphaCutoff) -- 0.5
 
 ## RenderWorld3D
 
-What the 3D renderer draws: mesh instances placed in the world in meters. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its property `size`, the count of its instances, reads.
+What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, and `lightCount`, the count of its lights, read.
 
 ### graphics3d.newRenderWorld()
 
@@ -363,7 +367,7 @@ Returns a new empty [`RenderWorld3D`](#renderworld3d).
 local graphics3d = require('haylen.graphics3d')
 
 local world = graphics3d.newRenderWorld()
-print(world.size) -- 0
+print(world.size, world.lightCount) -- 0 0
 ```
 
 ### world:add(options)
@@ -433,6 +437,46 @@ end
 world:setTransforms(trees, buffer)
 ```
 
+### world:addLight(options)
+
+Adds a [`LightInstance3D`](#lightinstance3d) and returns it. The table `options` is optional and takes every property of a light, with its checks. An unknown key raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local world = graphics3d.newRenderWorld()
+local sun = world:addLight({intensity = 3, direction = m.vec3(-1, -2, -1)})
+local lamp = world:addLight({type = 'point', color = {r = 1, g = 0.7, b = 0.4, a = 1}, intensity = 20, position = m.vec3(0, 2, 0), range = 6})
+print(world.lightCount) -- 2
+```
+
+### world:removeLight(light)
+
+Removes a light of the world. The light then reads `valid` as `false`, and its other properties raise `The light is not in this render world, since it was removed or belongs to another world.` A light of another world raises `This light belongs to another render world.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local world = graphics3d.newRenderWorld()
+local flash = world:addLight({type = 'ambient', intensity = 10})
+world:removeLight(flash)
+print(flash.valid) -- false
+```
+
+### world:containsLight(light)
+
+Returns whether the light is in this world.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local first = graphics3d.newRenderWorld()
+local second = graphics3d.newRenderWorld()
+local sun = first:addLight()
+print(first:containsLight(sun), second:containsLight(sun)) -- true false
+```
+
 ## MeshInstance3D
 
 A mesh placed in a render world, which keeps its world alive. Its properties read and write the world, and `bounds` and `valid` only read:
@@ -462,6 +506,36 @@ marker.tint = {r = 1, g = 0.2, b = 0.2, a = 1}
 print(marker.bounds.center.y) -- 2.5, the middle of the mesh moved 2 meters up
 ```
 
+## LightInstance3D
+
+A light of a render world, which keeps its world alive and lights every lit surface of it. Its intensity is in physical units, whatever the exposure of the cameras, as the [render worlds guide](../3d/render-worlds.md#lights) explains. Its properties read and write the world, and `valid` only reads:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | `'directional'` | `'directional'`, `'point'`, `'spot'`, `'ambient'` or `'hemisphere'`. |
+| `color` | `Color` | white | The color of the light in sRGB, the color of the sky for a hemisphere light. |
+| `groundColor` | `Color` | black | The color of the ground of a hemisphere light in sRGB, which lights the surfaces that face along its direction. |
+| `intensity` | number | `1` | Lux for a directional, ambient or hemisphere light and candela for a point or spot light, 0 or more. Another value raises `The intensity of a light must be a finite number of 0 or more.` |
+| `position` | `Vec3` | `(0, 0, 0)` | Where a point or spot light shines from, in meters. A value that is not finite raises `The position of a light must hold finite numbers.` |
+| `direction` | `Vec3` | `(0, -1, 0)` | Where the light travels, kept at a length of 1. A vector of length 0 raises `The direction of a light must be a finite vector longer than 0.` |
+| `range` | number | `10` | The distance in meters at which a point or spot light fades to nothing, above 0. Another value raises `The range of a light must be a finite number of meters above 0.` |
+| `innerConeAngle` | number | `0` | The angle from the direction of a spot light, in radians, where its light starts to fade. |
+| `outerConeAngle` | number | `math.pi / 4` | The angle from the direction of a spot light, in radians, where its light ends. Angles that do not run from 0 or more to a larger outer angle of at most `math.pi / 2` raise `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` |
+| `visible` | boolean | `true` | Whether it lights its world. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+A color that is not finite raises `The colors of a light must hold finite numbers.` Two handles of one light of one world are `==`.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local world = graphics3d.newRenderWorld()
+local torch = world:addLight({type = 'spot', intensity = 200, position = m.vec3(0, 1.6, 0), direction = m.vec3(0, 0, -1), range = 15, innerConeAngle = 0.2, outerConeAngle = 0.35})
+torch.position = m.vec3(2, 1.6, 0)
+torch.visible = false
+```
+
 ## Views
 
 A view draws a render world through a camera into the frame. The [rendering guide](../3d/rendering.md) explains how a view draws, what it costs and how views and 2D canvases share the screen.
@@ -485,6 +559,7 @@ local scene = require('haylen.scene')
 local world = graphics3d.newRenderWorld()
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 world:add({mesh = mesh, materials = {graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.6, b = 0.2, a = 1}})}})
+world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
 local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3), clearColor = {r = 0.1, g = 0.12, b = 0.16, a = 1}})
 
 scene.push({

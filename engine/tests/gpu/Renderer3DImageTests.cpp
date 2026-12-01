@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -26,6 +27,8 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
@@ -34,13 +37,19 @@
 
 namespace haylen::gpu {
 
-// Draws render worlds with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and reads its pixels back: depth, indices of 16 and 32 bits, blending, the light of the clear color through the output of a view and 2D drawn over 3D.
+// Draws render worlds with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and reads its pixels back: depth, indices of 16 and 32 bits, blending, the light of the clear color through the output of a view, 2D drawn over 3D, and surfaces lit by directional, point and spot lights.
 class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
   protected:
     static constexpr int kSize = 64;
 
     // The difference in 255ths that a channel may take.
     static constexpr float kTolerance = 3.0F / 255.0F;
+
+    // The difference in linear light that a lit pixel may take from the light that the metallic and roughness model of glTF gives it.
+    static constexpr float kLightTolerance = 0.012F;
+
+    // The base color of the lit surfaces, an sRGB gray of 0.5, which is about 0.214 in linear light, so no lit pixel reaches the top of the range.
+    static constexpr math::Color kGray{.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F};
 
     void SetUp() override {
         if (GetParam() == Device::Api::None) {
@@ -90,8 +99,65 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data, {.indexType = indexType});
     }
 
+    // A square of 20 meters that faces the camera at the origin, so it covers the whole view, with the normals the options ask for.
+    [[nodiscard]] graphics3d::Mesh3D makeWall(bool withNormals) {
+        graphics3d::MeshData3D data;
+        data.positions = {{-10.0F, -10.0F, 0.0F}, {10.0F, -10.0F, 0.0F}, {10.0F, 10.0F, 0.0F}, {-10.0F, 10.0F, 0.0F}};
+        if (withNormals) {
+            data.normals.assign(4, {0.0F, 0.0F, 1.0F});
+        }
+
+        data.indices = {0, 1, 2, 0, 2, 3};
+        return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    }
+
+    // A sphere of the radius with its normals, made of rings from the top to the bottom, whose triangles run counter-clockwise seen from outside.
+    [[nodiscard]] graphics3d::Mesh3D makeSphere(float radius) {
+        constexpr std::uint32_t kRings = 24;
+        constexpr std::uint32_t kSegments = 48;
+        graphics3d::MeshData3D data;
+        for (std::uint32_t ring = 0; ring <= kRings; ++ring) {
+            const float polar = math::Math::kPi * static_cast<float>(ring) / static_cast<float>(kRings);
+            for (std::uint32_t segment = 0; segment <= kSegments; ++segment) {
+                const float azimuth = math::Math::kTau * static_cast<float>(segment) / static_cast<float>(kSegments);
+                const math::Vec3 normal{std::sin(polar) * std::sin(azimuth), std::cos(polar), std::sin(polar) * std::cos(azimuth)};
+                data.positions.push_back(normal * radius);
+                data.normals.push_back(normal);
+            }
+        }
+
+        for (std::uint32_t ring = 0; ring < kRings; ++ring) {
+            for (std::uint32_t segment = 0; segment < kSegments; ++segment) {
+                const std::uint32_t top = ring * (kSegments + 1) + segment;
+                const std::uint32_t bottom = top + kSegments + 1;
+                data.indices.insert(data.indices.end(), {top, bottom, bottom + 1, top, bottom + 1, top + 1});
+            }
+        }
+
+        return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    }
+
+    // A cube of the size without normals, which a lit material draws with the normal of each face.
+    [[nodiscard]] graphics3d::Mesh3D makeCube(float size) {
+        const float half = size * 0.5F;
+        graphics3d::MeshData3D data;
+        data.positions = {{-half, -half, -half}, {half, -half, -half}, {half, half, -half}, {-half, half, -half}, {-half, -half, half}, {half, -half, half}, {half, half, half}, {-half, half, half}};
+        data.indices = {4, 5, 6, 4, 6, 7, 1, 0, 3, 1, 3, 2, 5, 1, 2, 5, 2, 6, 0, 4, 7, 0, 7, 3, 7, 6, 2, 7, 2, 3, 0, 1, 5, 0, 5, 4};
+        return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    }
+
+    void addLit(const graphics3d::Mesh3D& mesh, const math::Mat4& transform) {
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F});
+        static_cast<void>(world->add({.mesh = mesh, .materials = {material}, .transform = transform}));
+    }
+
+    // The light of a pixel of the target, back in linear light.
+    [[nodiscard]] static float readLight(const graphics::Image& image, int x, int y) {
+        return image.getPixel(x, y).getLinear().g;
+    }
+
     void addAt(const graphics3d::Mesh3D& mesh, float z, math::Color color, graphics3d::Material3D::AlphaMode mode = graphics3d::Material3D::AlphaMode::Opaque) {
-        const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = color, .alphaMode = mode});
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = color, .alphaMode = mode});
         static_cast<void>(world->add({.mesh = mesh, .materials = {material}, .transform = math::Mat4::compose({0.0F, 0.0F, z}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
     }
 
@@ -200,6 +266,87 @@ TEST_P(GpuRenderer3DTest, OrdersTwoDimensionsWithThree) {
         // clang-format on
         expectColor(image, kSize / 2, kSize / 2, order > 0 ? math::Color::white() : math::Color::fromHex(0xFF0000FFU));
     }
+}
+
+// A rough gray wall under a sun of pi lux sends its base color times the share that the Fresnel reflection leaves, plus a faint specular share: about 0.216 in linear light when the sun shines straight at it, about 0.109 when it shines at 60 degrees from its normal, and nothing from behind.
+TEST_P(GpuRenderer3DTest, LightsASurfaceByItsAngleToTheSun) {
+    const graphics3d::Mesh3D wall = makeWall(true);
+    addLit(wall, math::Mat4::identity());
+    const graphics3d::LightInstance3D sun = world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}});
+    const graphics::Image straight = readScene();
+
+    world->setLight(sun, {.intensity = math::Math::kPi, .direction = {0.0F, -std::sin(math::Math::kPi / 3.0F), -0.5F}});
+    const graphics::Image slanted = readScene();
+
+    world->setLight(sun, {.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, 1.0F}});
+    const graphics::Image behind = readScene();
+
+    EXPECT_NEAR(readLight(straight, kSize / 2, kSize / 2), 0.216F, kLightTolerance);
+    EXPECT_NEAR(readLight(slanted, kSize / 2, kSize / 2), 0.109F, kLightTolerance);
+    expectColor(behind, kSize / 2, kSize / 2, math::Color::black());
+}
+
+// A point light at twice the distance gives a quarter of the light, and a wall without normals takes the normal of its face.
+TEST_P(GpuRenderer3DTest, FadesPointLightsWithTheSquareOfTheirDistance) {
+    const graphics3d::Mesh3D wall = makeWall(false);
+    addLit(wall, math::Mat4::identity());
+    const graphics3d::LightInstance3D lamp = world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 4.0F, .position = {0.0F, 0.0F, 1.0F}, .range = 1000.0F});
+    const float near = readLight(readScene(), kSize / 2, kSize / 2);
+
+    world->setLight(lamp, {.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 4.0F, .position = {0.0F, 0.0F, 2.0F}, .range = 1000.0F});
+    const float far = readLight(readScene(), kSize / 2, kSize / 2);
+
+    EXPECT_GT(far, 0.02F);
+    EXPECT_NEAR(near / far, 4.0F, 0.3F);
+}
+
+// A spot light lights the middle of its cone and leaves the wall outside its outer angle dark.
+TEST_P(GpuRenderer3DTest, ShinesSpotLightsOnlyInsideTheirCone) {
+    const graphics3d::Mesh3D wall = makeWall(true);
+    addLit(wall, math::Mat4::identity());
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 16.0F, .position = {0.0F, 0.0F, 2.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 1000.0F, .innerConeAngle = 0.1F, .outerConeAngle = 0.2F}));
+    const graphics::Image image = readScene();
+
+    EXPECT_GT(readLight(image, kSize / 2, kSize / 2), 0.1F);
+    expectColor(image, 2, 2, math::Color::black());
+    expectColor(image, kSize - 3, kSize - 3, math::Color::black());
+}
+
+// The sun keeps lighting the view when more weak lamps than a view takes shine on the wall, since a view takes the lights without a position first.
+TEST_P(GpuRenderer3DTest, KeepsTheSunWhenAViewCutsLights) {
+    const graphics3d::Mesh3D wall = makeWall(true);
+    addLit(wall, math::Mat4::identity());
+    for (int index = 0; index < 24; ++index) {
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 0.001F, .position = {static_cast<float>(index % 6) - 2.5F, static_cast<float>(index / 6) - 1.5F, 1.0F}}));
+    }
+
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}}));
+    const graphics::Image image = readScene();
+
+    EXPECT_NEAR(readLight(image, kSize / 2, kSize / 2), 0.216F, kLightTolerance);
+}
+
+// A sphere and a cube lit by a sun from the right and the front, under a HUD of 2D: the side of the sphere that faces the sun is brighter than the side away from it, the face of the cube that faces the sun is lit while the face away from it stays dark, and the HUD covers its corner.
+TEST_P(GpuRenderer3DTest, LightsACubeAndASphereUnderA2DHud) {
+    addLit(makeSphere(0.8F), math::Mat4::compose({-1.1F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    addLit(makeCube(1.6F), math::Mat4::compose({1.1F, 0.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi / 6.0F), {1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-1.0F, 0.0F, -1.0F}.getNormalized()}));
+    // The HUD covers a tenth of each side of the visible area of the screen from its top left corner, which the capture takes whole.
+    const math::Rect visible = fixture->engine().getViewport().getVisibleRect();
+    const math::Rect corner{visible.x, visible.y, visible.width * 0.1F, visible.height * 0.1F};
+    // clang-format off
+    const graphics::Image image = readScene([corner](graphics2d::Renderer2D& renderer) {
+        renderer.beginScreen({.order = 1});
+        renderer.drawRect(corner, math::Color::white());
+    });
+    // clang-format on
+
+    const int sphere = 17;
+    const int cube = 47;
+    EXPECT_GT(readLight(image, sphere + 5, kSize / 2), readLight(image, sphere - 5, kSize / 2) + 0.05F);
+    EXPECT_GT(readLight(image, cube + 5, kSize / 2), 0.1F);
+    EXPECT_LT(readLight(image, cube - 9, kSize / 2), 0.01F);
+    expectColor(image, 2, 2, math::Color::white());
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

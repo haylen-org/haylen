@@ -353,11 +353,12 @@ Video files decoded by the decoder of each platform into a texture that sprites 
 
 #### 3D graphics (G3D)
 
-Render worlds of meshes drawn through 3D cameras into views among the canvases of 2D. The tests are in `source/categories/graphics-3d/`.
+Render worlds of meshes and lights drawn through 3D cameras into views among the canvases of 2D. The tests are in `source/categories/graphics-3d/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `G3D-001` | Render worlds | A ring of turning cubes in opaque, masked and blended materials, moved from a float buffer in one call, with the instances that the camera draws, those it skips and the draw calls of the frame. |  |
+| `G3D-002` | Lights | Rows of plastic and gold spheres from smooth to rough, lit by a sun, a sky over the ground, a circling lamp and a sweeping spot, alone or together, with the lights that the view takes and those it cuts. |  |
 
 ### Gameplay
 

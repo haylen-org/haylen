@@ -16,16 +16,6 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     checkMaterials(options.materials);
     checkTransform(options.transform);
 
-    std::uint32_t slot = 0;
-    if (freeSlots.empty()) {
-        slot = static_cast<std::uint32_t>(placeOfSlot.size());
-        placeOfSlot.push_back(kFreeSlot);
-        generationOfSlot.push_back(1);
-    } else {
-        slot = freeSlots.back();
-        freeSlots.pop_back();
-    }
-
     const auto place = static_cast<std::uint32_t>(meshes.size());
     meshes.push_back(options.mesh);
     materials.push_back(options.materials);
@@ -34,11 +24,10 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     tints.push_back(options.tint);
     layers.push_back(options.layers);
     visible.push_back(options.visible ? 1 : 0);
-    slotOfPlace.push_back(slot);
     changedEntryOfPlace.push_back(kUnchanged);
-    placeOfSlot[slot] = place;
+    const auto [slot, generation] = instanceSlots.claim(place);
     markChanged(place);
-    return {.slot = slot, .generation = generationOfSlot[slot]};
+    return {.slot = slot, .generation = generation};
 }
 
 void RenderWorld3D::remove(MeshInstance3D instance) {
@@ -47,7 +36,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     }
 
     // The last instance moves into the place that the removed one leaves, so the arrays stay contiguous.
-    const std::uint32_t place = placeOfSlot[instance.slot];
+    const std::uint32_t place = instanceSlots.getPlace(instance.slot);
     const auto last = static_cast<std::uint32_t>(meshes.size() - 1);
     unmarkChanged(place);
     if (place != last) {
@@ -63,18 +52,12 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     tints.pop_back();
     layers.pop_back();
     visible.pop_back();
-    slotOfPlace.pop_back();
     changedEntryOfPlace.pop_back();
-
-    // A new generation keeps the old handle from naming the instance that takes the slot later, and 0 stays the generation of no instance.
-    placeOfSlot[instance.slot] = kFreeSlot;
-    std::uint32_t& generation = generationOfSlot[instance.slot];
-    generation = generation == 0xFFFFFFFFU ? 1 : generation + 1;
-    freeSlots.push_back(instance.slot);
+    instanceSlots.release(instance.slot);
 }
 
 bool RenderWorld3D::contains(MeshInstance3D instance) const noexcept {
-    return instance.isValid() && instance.slot < placeOfSlot.size() && placeOfSlot[instance.slot] != kFreeSlot && generationOfSlot[instance.slot] == instance.generation;
+    return instance.isValid() && instanceSlots.contains(instance.slot, instance.generation);
 }
 
 void RenderWorld3D::setTransform(MeshInstance3D instance, const math::Mat4& value) {
@@ -95,7 +78,7 @@ void RenderWorld3D::setTransforms(std::span<const MeshInstance3D> instances, std
     }
 
     for (std::size_t index = 0; index < instances.size(); ++index) {
-        placeTransform(placeOfSlot[instances[index].slot], values[index]);
+        placeTransform(instanceSlots.getPlace(instances[index].slot), values[index]);
     }
 }
 
@@ -113,7 +96,7 @@ void RenderWorld3D::setTransforms(std::span<const MeshInstance3D> instances, std
 
     for (std::size_t index = 0; index < instances.size(); ++index) {
         std::ranges::copy(values.subspan(index * 16, 16), matrix.values.begin());
-        placeTransform(placeOfSlot[instances[index].slot], matrix);
+        placeTransform(instanceSlots.getPlace(instances[index].slot), matrix);
     }
 }
 
@@ -179,6 +162,44 @@ RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
     return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .visible = visible};
 }
 
+LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
+    const LightOptions checked = checkLight(options);
+    const auto place = static_cast<std::uint32_t>(lights.size());
+    lights.push_back(checked);
+    const auto [slot, generation] = lightSlots.claim(place);
+    return {.slot = slot, .generation = generation};
+}
+
+void RenderWorld3D::removeLight(LightInstance3D light) {
+    if (!containsLight(light)) {
+        return;
+    }
+
+    // The last light moves into the place that the removed one leaves, so the array stays contiguous.
+    const std::uint32_t place = lightSlots.getPlace(light.slot);
+    const auto last = static_cast<std::uint32_t>(lights.size() - 1);
+    if (place != last) {
+        lights[place] = lights[last];
+        lightSlots.move(last, place);
+    }
+
+    lights.pop_back();
+    lightSlots.release(light.slot);
+}
+
+bool RenderWorld3D::containsLight(LightInstance3D light) const noexcept {
+    return light.isValid() && lightSlots.contains(light.slot, light.generation);
+}
+
+void RenderWorld3D::setLight(LightInstance3D light, const LightOptions& value) {
+    const std::uint32_t place = placeOf(light);
+    lights[place] = checkLight(value);
+}
+
+const RenderWorld3D::LightOptions& RenderWorld3D::getLight(LightInstance3D light) const {
+    return lights[placeOf(light)];
+}
+
 void RenderWorld3D::clearChanged() noexcept {
     for (const std::uint32_t place : changed) {
         changedEntryOfPlace[place] = kUnchanged;
@@ -192,7 +213,15 @@ std::uint32_t RenderWorld3D::placeOf(MeshInstance3D instance) const {
         throw std::invalid_argument("The mesh instance is not in this render world, since it was removed or belongs to another world.");
     }
 
-    return placeOfSlot[instance.slot];
+    return instanceSlots.getPlace(instance.slot);
+}
+
+std::uint32_t RenderWorld3D::placeOf(LightInstance3D light) const {
+    if (!containsLight(light)) {
+        throw std::invalid_argument("The light is not in this render world, since it was removed or belongs to another world.");
+    }
+
+    return lightSlots.getPlace(light.slot);
 }
 
 void RenderWorld3D::placeTransform(std::uint32_t place, const math::Mat4& value) {
@@ -232,8 +261,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     tints[to] = tints[from];
     layers[to] = layers[from];
     visible[to] = visible[from];
-    slotOfPlace[to] = slotOfPlace[from];
-    placeOfSlot[slotOfPlace[to]] = to;
+    instanceSlots.move(from, to);
 }
 
 // The sphere of the mesh follows the matrix, and its radius grows by the longest axis that the matrix scales.
@@ -266,6 +294,73 @@ void RenderWorld3D::checkMaterials(const std::vector<Material3D>& value) {
             throw std::invalid_argument(std::format("The material {} of a mesh instance is empty, so make each material before the instance takes it.", index + 1));
         }
     }
+}
+
+// The direction keeps its way at a length of 1, and the angles of a cone matter only to a spot light, though every light keeps them.
+RenderWorld3D::LightOptions RenderWorld3D::checkLight(const LightOptions& value) {
+    const auto finite = [](math::Color color) { return std::isfinite(color.r) && std::isfinite(color.g) && std::isfinite(color.b) && std::isfinite(color.a); };
+    if (!finite(value.color) || !finite(value.groundColor)) {
+        throw std::invalid_argument("The colors of a light must hold finite numbers.");
+    }
+
+    if (!(std::isfinite(value.intensity) && value.intensity >= 0.0F)) {
+        throw std::invalid_argument("The intensity of a light must be a finite number of 0 or more.");
+    }
+
+    if (!(std::isfinite(value.position.x) && std::isfinite(value.position.y) && std::isfinite(value.position.z))) {
+        throw std::invalid_argument("The position of a light must hold finite numbers.");
+    }
+
+    if (!(std::isfinite(value.range) && value.range > 0.0F)) {
+        throw std::invalid_argument("The range of a light must be a finite number of meters above 0.");
+    }
+
+    const float length = value.direction.getLength();
+    if (!(std::isfinite(length) && length > 0.0F)) {
+        throw std::invalid_argument("The direction of a light must be a finite vector longer than 0.");
+    }
+
+    if (!(value.innerConeAngle >= 0.0F && value.innerConeAngle < value.outerConeAngle && value.outerConeAngle <= math::Math::kHalfPi)) {
+        throw std::invalid_argument("The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.");
+    }
+
+    LightOptions checked = value;
+    checked.direction = value.direction / length;
+    return checked;
+}
+
+std::pair<std::uint32_t, std::uint32_t> RenderWorld3D::Slots::claim(std::uint32_t place) {
+    std::uint32_t slot = 0;
+    if (freeSlots.empty()) {
+        slot = static_cast<std::uint32_t>(placeOfSlot.size());
+        placeOfSlot.push_back(kFreeSlot);
+        generationOfSlot.push_back(1);
+    } else {
+        slot = freeSlots.back();
+        freeSlots.pop_back();
+    }
+
+    slotOfPlace.push_back(slot);
+    placeOfSlot[slot] = place;
+    return {slot, generationOfSlot[slot]};
+}
+
+// A new generation keeps the old handle from naming the entry that takes the slot later, and 0 stays the generation of no entry.
+void RenderWorld3D::Slots::release(std::uint32_t slot) {
+    slotOfPlace.pop_back();
+    placeOfSlot[slot] = kFreeSlot;
+    std::uint32_t& generation = generationOfSlot[slot];
+    generation = generation == 0xFFFFFFFFU ? 1 : generation + 1;
+    freeSlots.push_back(slot);
+}
+
+void RenderWorld3D::Slots::move(std::uint32_t from, std::uint32_t to) noexcept {
+    slotOfPlace[to] = slotOfPlace[from];
+    placeOfSlot[slotOfPlace[to]] = to;
+}
+
+bool RenderWorld3D::Slots::contains(std::uint32_t slot, std::uint32_t generation) const noexcept {
+    return slot < placeOfSlot.size() && placeOfSlot[slot] != kFreeSlot && generationOfSlot[slot] == generation;
 }
 
 } // namespace haylen::graphics3d

@@ -378,7 +378,7 @@ TEST(StatsTest, ReturnsTheCountersOfTheComposerAndOfEveryRendererByName) {
     EXPECT_EQ(fixture.lua("return debugging.stats().rendering.drawCalls"), std::to_string(composed.drawCalls + drawn.drawCalls));
     EXPECT_EQ(fixture.lua("return debugging.stats().rendering.passes"), std::to_string(composed.passes + drawn.passes));
     EXPECT_EQ(fixture.lua("return debugging.stats().rendering.canvases"), std::to_string(drawn.canvases));
-    EXPECT_EQ(fixture.lua("local names = {} for name in pairs(debugging.stats().rendering) do names[#names + 1] = name end table.sort(names) return table.concat(names, ' ')"), "canvases culled3D drawCalls indices instances instances3D lights occluders passes pipelineChanges3D shadows sprites textureSwitches uploadedBytes vertices views3D");
+    EXPECT_EQ(fixture.lua("local names = {} for name in pairs(debugging.stats().rendering) do names[#names + 1] = name end table.sort(names) return table.concat(names, ' ')"), "canvases culled3D drawCalls indices instances instances3D lights lights3D lightsCut3D occluders passes pipelineChanges3D shadows sprites textureSwitches uploadedBytes vertices views3D");
 }
 
 // The age of the input reaches Lua in milliseconds where the GPU device reports when the display showed a frame, and stays out of the statistics elsewhere.

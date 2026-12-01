@@ -14,9 +14,15 @@
 
 namespace haylen::graphics3d {
 
-// Shared handle to how a surface of a mesh draws: its base color, multiplied by its base color texture and the colors of the vertices, and how its alpha draws, which also picks the queue it draws in. Every handle sees the changes of the others from the next frame.
+// Shared handle to how a surface of a mesh draws: its base color, multiplied by its base color texture and the colors of the vertices, how light reflects from it, and how its alpha draws, which also picks the queue it draws in. Every handle sees the changes of the others from the next frame.
 class Material3D final {
   public:
+    // A lit surface reflects the lights of its world by the metallic and roughness model of glTF, and an unlit one shows its color as it is, whatever lights its world holds.
+    enum class Model : std::uint8_t {
+        Lit,
+        Unlit,
+    };
+
     // An opaque surface ignores its alpha, a masked one draws only where its alpha reaches the cutoff, as leaves and fences do, and a blended one draws over what lies behind it, sorted from back to front.
     enum class AlphaMode : std::uint8_t {
         Opaque,
@@ -24,9 +30,13 @@ class Material3D final {
         Blend,
     };
 
+    // The metallic share runs from 0 for a dielectric, such as plastic, wood or skin, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. The roughness runs from 0 for a mirror to 1 for a matte surface.
     struct Options {
+        Model model = Model::Lit;
         math::Color baseColor = math::Color::white();
         graphics::Texture baseColorTexture{};
+        float metallic = 0.0F;
+        float roughness = 0.5F;
         AlphaMode alphaMode = AlphaMode::Opaque;
         float alphaCutoff = 0.5F;
 
@@ -34,7 +44,7 @@ class Material3D final {
         bool doubleSided = false;
     };
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a cutoff outside 0 to 1, a color that is not finite or a texture that is not flat.
+    // Makes a material of the options. Throws `std::invalid_argument` for a cutoff, a metallic share or a roughness outside 0 to 1, a color that is not finite or a texture that is not flat.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -72,6 +82,20 @@ class Material3D final {
 } // namespace haylen::graphics3d
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::Model> {
+    using Value = haylen::graphics3d::Material3D::Model;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"lit", Value::Lit}, {"unlit", Value::Unlit}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::AlphaMode> {
     using Value = haylen::graphics3d::Material3D::AlphaMode;

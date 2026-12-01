@@ -28,7 +28,7 @@ class Material3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 5> kFields{"baseColor", "baseColorTexture", "alphaMode", "alphaCutoff", "doubleSided"};
+    static constexpr std::array<std::string_view, 8> kFields{"model", "baseColor", "baseColorTexture", "metallic", "roughness", "alphaMode", "alphaCutoff", "doubleSided"};
 
     template <auto Field> static int getOption(lua_State* L);
     template <auto Field> static int setOption(lua_State* L);

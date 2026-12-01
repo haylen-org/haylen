@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <span>
+#include <type_traits>
 #include <utility>
 
 #include "3d/graphics/Material3DBinding.hpp"
@@ -18,6 +19,7 @@
 
 namespace haylen::lua::graphics3d {
 
+using haylen::graphics3d::LightInstance3D;
 using haylen::graphics3d::Material3D;
 using haylen::graphics3d::MeshInstance3D;
 using haylen::graphics3d::RenderWorld3D;
@@ -31,16 +33,22 @@ RenderWorld3D& RenderWorld3DBinding::checkWorld(lua_State* L, int index) {
     return lua::Userdata::check<RenderWorld3D>(L, index);
 }
 
-MeshInstance3D RenderWorld3DBinding::checkOwnInstance(lua_State* L, int world, int index) {
-    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, index);
+template <typename Handle> Handle RenderWorld3DBinding::checkOwn(lua_State* L, int world, int index) {
+    const Handle handle = lua::Userdata::check<Handle>(L, index);
     lua::Userdata::pushField(L, index, "world");
     const bool own = lua_rawequal(L, -1, world) != 0;
     lua_pop(L, 1);
-    if (!own) {
+    if (own) {
+        return handle;
+    }
+
+    if constexpr (std::is_same_v<Handle, LightInstance3D>) {
+        luaL_error(L, "This light belongs to another render world.");
+    } else {
         luaL_error(L, "This mesh instance belongs to another render world.");
     }
 
-    return instance;
+    return handle;
 }
 
 RenderWorld3D& RenderWorld3DBinding::pushWorldOf(lua_State* L, int index) {
@@ -97,16 +105,16 @@ int RenderWorld3DBinding::add(lua_State* L) {
 
 int RenderWorld3DBinding::remove(lua_State* L) {
     RenderWorld3D& world = checkWorld(L, 1);
-    world.remove(checkOwnInstance(L, 1, 2));
+    world.remove(checkOwn<MeshInstance3D>(L, 1, 2));
     return 0;
 }
 
-int RenderWorld3DBinding::contains(lua_State* L) {
+template <typename Handle, auto Contains> int RenderWorld3DBinding::contains(lua_State* L) {
     const RenderWorld3D& world = checkWorld(L, 1);
-    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 2);
+    const Handle handle = lua::Userdata::check<Handle>(L, 2);
     lua::Userdata::pushField(L, 2, "world");
     const bool own = lua_rawequal(L, -1, 1) != 0;
-    lua_pushboolean(L, own && world.contains(instance) ? 1 : 0);
+    lua_pushboolean(L, own && (world.*Contains)(handle) ? 1 : 0);
     return 1;
 }
 
@@ -123,7 +131,7 @@ int RenderWorld3DBinding::setTransforms(lua_State* L) {
     instances.reserve(static_cast<std::size_t>(count));
     for (lua_Integer item = 1; item <= count; ++item) {
         lua_rawgeti(L, 2, item);
-        instances.push_back(checkOwnInstance(L, 1, lua_gettop(L)));
+        instances.push_back(checkOwn<MeshInstance3D>(L, 1, lua_gettop(L)));
         lua_pop(L, 1);
     }
 
@@ -138,6 +146,42 @@ int RenderWorld3DBinding::setTransforms(lua_State* L) {
 
 int RenderWorld3DBinding::getSize(lua_State* L) {
     lua_pushinteger(L, static_cast<lua_Integer>(checkWorld(L, 1).size()));
+    return 1;
+}
+
+// Adds a light with `world:addLight([options])`, whose options are the properties of a light.
+int RenderWorld3DBinding::addLight(lua_State* L) {
+    RenderWorld3D& world = checkWorld(L, 1);
+    RenderWorld3D::LightOptions options;
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {kLightFields});
+        lua::Table::readField(L, 2, "type", options.type);
+        lua::Table::readField(L, 2, "color", options.color);
+        lua::Table::readField(L, 2, "groundColor", options.groundColor);
+        lua::Table::readField(L, 2, "intensity", options.intensity);
+        lua::Table::readField(L, 2, "position", options.position);
+        lua::Table::readField(L, 2, "direction", options.direction);
+        lua::Table::readField(L, 2, "range", options.range);
+        lua::Table::readField(L, 2, "innerConeAngle", options.innerConeAngle);
+        lua::Table::readField(L, 2, "outerConeAngle", options.outerConeAngle);
+        lua::Table::readField(L, 2, "visible", options.visible);
+    }
+
+    const LightInstance3D light = world.addLight(options);
+    lua::Userdata::emplace<LightInstance3D>(L, light);
+    lua::Userdata::setField(L, -1, "world", 1);
+    return 1;
+}
+
+int RenderWorld3DBinding::removeLight(lua_State* L) {
+    RenderWorld3D& world = checkWorld(L, 1);
+    world.removeLight(checkOwn<LightInstance3D>(L, 1, 2));
+    return 0;
+}
+
+int RenderWorld3DBinding::getLightCount(lua_State* L) {
+    lua_pushinteger(L, static_cast<lua_Integer>(checkWorld(L, 1).getLightCount()));
     return 1;
 }
 
@@ -177,17 +221,17 @@ int RenderWorld3DBinding::setMaterials(lua_State* L) {
     return 0;
 }
 
-int RenderWorld3DBinding::getValid(lua_State* L) {
-    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+template <typename Handle, auto Contains> int RenderWorld3DBinding::getValid(lua_State* L) {
+    const Handle handle = lua::Userdata::check<Handle>(L, 1);
     const RenderWorld3D& world = pushWorldOf(L, 1);
-    lua_pushboolean(L, world.contains(instance) ? 1 : 0);
+    lua_pushboolean(L, (world.*Contains)(handle) ? 1 : 0);
     return 1;
 }
 
-// Two userdata are the same instance when they hold one handle of one world.
-int RenderWorld3DBinding::equal(lua_State* L) {
-    const MeshInstance3D* first = lua::Userdata::test<MeshInstance3D>(L, 1);
-    const MeshInstance3D* second = lua::Userdata::test<MeshInstance3D>(L, 2);
+// Two userdata are the same instance or light when they hold one handle of one world.
+template <typename Handle> int RenderWorld3DBinding::equal(lua_State* L) {
+    const Handle* first = lua::Userdata::test<Handle>(L, 1);
+    const Handle* second = lua::Userdata::test<Handle>(L, 2);
     if (first == nullptr || second == nullptr || *first != *second) {
         lua_pushboolean(L, 0);
         return 1;
@@ -199,9 +243,28 @@ int RenderWorld3DBinding::equal(lua_State* L) {
     return 1;
 }
 
+template <auto Field> int RenderWorld3DBinding::getLightField(lua_State* L) {
+    const LightInstance3D light = lua::Userdata::check<LightInstance3D>(L, 1);
+    const RenderWorld3D& world = pushWorldOf(L, 1);
+    lua::Stack::push(L, world.getLight(light).*Field);
+    return 1;
+}
+
+// The other fields keep their values, and the new one takes the check of `addLight`.
+template <auto Field> int RenderWorld3DBinding::setLightField(lua_State* L) {
+    const LightInstance3D light = lua::Userdata::check<LightInstance3D>(L, 1);
+    RenderWorld3D& world = pushWorldOf(L, 1);
+    RenderWorld3D::LightOptions options = world.getLight(light);
+    using Value = std::remove_cvref_t<decltype(options.*Field)>;
+    options.*Field = lua::Stack::read<Value>(L, 3);
+    world.setLight(light, options);
+    return 0;
+}
+
 void RenderWorld3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<RenderWorld3D>(L).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("contains", &lua::Binding::native<&contains>).function("setTransforms", &lua::Binding::native<&setTransforms>).property("size", &getSize).meta("__eq", &lua::Userdata::equal<RenderWorld3D>).install();
-    lua::ClassBuilder<MeshInstance3D>(L).property("mesh", &lua::Binding::native<&getProperty<&RenderWorld3D::getMesh>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setMesh, haylen::graphics3d::Mesh3D>>).property("materials", &lua::Binding::native<&getMaterials>, &lua::Binding::native<&setMaterials>).property("transform", &lua::Binding::native<&getProperty<&RenderWorld3D::getTransform>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setTransform, haylen::math::Mat4>>).property("tint", &lua::Binding::native<&getProperty<&RenderWorld3D::getTint>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setTint, haylen::math::Color>>).property("layers", &lua::Binding::native<&getProperty<&RenderWorld3D::getLayers>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setLayers, std::uint32_t>>).property("visible", &lua::Binding::native<&getProperty<&RenderWorld3D::isVisible>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setVisible, bool>>).property("bounds", &lua::Binding::native<&getProperty<&RenderWorld3D::getBounds>>).property("valid", &lua::Binding::native<&getValid>).meta("__eq", &equal).install();
+    lua::ClassBuilder<RenderWorld3D>(L).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("contains", &lua::Binding::native<&contains<MeshInstance3D, &RenderWorld3D::contains>>).function("setTransforms", &lua::Binding::native<&setTransforms>).function("addLight", &lua::Binding::native<&addLight>).function("removeLight", &lua::Binding::native<&removeLight>).function("containsLight", &lua::Binding::native<&contains<LightInstance3D, &RenderWorld3D::containsLight>>).property("size", &getSize).property("lightCount", &getLightCount).meta("__eq", &lua::Userdata::equal<RenderWorld3D>).install();
+    lua::ClassBuilder<MeshInstance3D>(L).property("mesh", &lua::Binding::native<&getProperty<&RenderWorld3D::getMesh>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setMesh, haylen::graphics3d::Mesh3D>>).property("materials", &lua::Binding::native<&getMaterials>, &lua::Binding::native<&setMaterials>).property("transform", &lua::Binding::native<&getProperty<&RenderWorld3D::getTransform>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setTransform, haylen::math::Mat4>>).property("tint", &lua::Binding::native<&getProperty<&RenderWorld3D::getTint>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setTint, haylen::math::Color>>).property("layers", &lua::Binding::native<&getProperty<&RenderWorld3D::getLayers>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setLayers, std::uint32_t>>).property("visible", &lua::Binding::native<&getProperty<&RenderWorld3D::isVisible>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setVisible, bool>>).property("bounds", &lua::Binding::native<&getProperty<&RenderWorld3D::getBounds>>).property("valid", &lua::Binding::native<&getValid<MeshInstance3D, &RenderWorld3D::contains>>).meta("__eq", &equal<MeshInstance3D>).install();
+    lua::ClassBuilder<LightInstance3D>(L).property("type", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::type>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::type>>).property("color", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::color>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::color>>).property("groundColor", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::groundColor>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::groundColor>>).property("intensity", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::intensity>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::intensity>>).property("position", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::position>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::position>>).property("direction", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::direction>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::direction>>).property("range", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::range>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::range>>).property("innerConeAngle", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::innerConeAngle>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::innerConeAngle>>).property("outerConeAngle", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::outerConeAngle>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::outerConeAngle>>).property("visible", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::visible>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::visible>>).property("valid", &lua::Binding::native<&getValid<LightInstance3D, &RenderWorld3D::containsLight>>).meta("__eq", &equal<LightInstance3D>).install();
 }
 
 } // namespace haylen::lua::graphics3d

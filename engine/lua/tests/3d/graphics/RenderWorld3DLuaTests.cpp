@@ -6,7 +6,7 @@
 
 namespace haylen::lua::graphics3d {
 
-// Fills render worlds from Lua on the headless engine with materials and mesh instances, which keep their world alive and refuse another world.
+// Fills render worlds from Lua on the headless engine with materials, mesh instances and lights, which keep their world alive and refuse another world.
 class RenderWorld3DLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -42,6 +42,22 @@ TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirOptionsAsProperties) {
     fixture.runLua("other = material other.alphaMode = 'mask' other.alphaCutoff = 0.25 other.doubleSided = true");
     EXPECT_EQ(lua("return material.alphaMode .. ' ' .. f(material.alphaCutoff) .. ' ' .. tostring(material.doubleSided) .. ' ' .. tostring(material == other)"), "mask 0.25 true true");
     EXPECT_EQ(lua("return tostring(material == graphics3d.newMaterial())"), "false");
+
+    EXPECT_EQ(lua("return material.model .. ' ' .. f(material.metallic, material.roughness)"), "lit 0.00 0.50");
+    fixture.runLua("material.model = 'unlit' material.metallic = 1 material.roughness = 0.2");
+    EXPECT_EQ(lua("return other.model .. ' ' .. f(other.metallic, other.roughness)"), "unlit 1.00 0.20");
+}
+
+TEST_F(RenderWorld3DLuaTest, LightsReadAndWriteTheirWorld) {
+    fixture.runLua("sun = world:addLight() lamp = world:addLight({type = 'spot', intensity = 600, position = m.vec3(0, 3, 0), direction = m.vec3(0, -2, 0), range = 8, innerConeAngle = 0.2, outerConeAngle = 0.5})");
+    EXPECT_EQ(lua("return world.lightCount .. ' ' .. sun.type .. ' ' .. f(sun.intensity, sun.direction.y, sun.outerConeAngle) .. ' ' .. tostring(world:containsLight(lamp))"), "2 directional 1.00 -1.00 0.79 true");
+    EXPECT_EQ(lua("return lamp.type .. ' ' .. f(lamp.intensity, lamp.position.y, lamp.direction.y, lamp.range, lamp.innerConeAngle, lamp.outerConeAngle)"), "spot 600.00 3.00 -1.00 8.00 0.20 0.50");
+
+    fixture.runLua("sun.type = 'hemisphere' sun.color = {r = 0.5, g = 0.7, b = 1, a = 1} sun.groundColor = {r = 0.3, g = 0.2, b = 0.1, a = 1} sun.visible = false");
+    EXPECT_EQ(lua("return sun.type .. ' ' .. f(sun.color.g, sun.groundColor.r) .. ' ' .. tostring(sun.visible) .. ' ' .. tostring(sun == lamp)"), "hemisphere 0.70 0.30 false false");
+
+    fixture.runLua("world:removeLight(lamp)");
+    EXPECT_EQ(lua("return world.lightCount .. ' ' .. tostring(lamp.valid) .. ' ' .. tostring(world:containsLight(lamp))"), "1 false false");
 }
 
 TEST_F(RenderWorld3DLuaTest, InstancesReadAndWriteTheirWorld) {
@@ -69,6 +85,13 @@ TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("world:add({mesh = mesh, materials = {material, mesh}})").find("The item 2 of \"materials\" is not a material."), std::string::npos);
     EXPECT_NE(lua("other:remove(instance)").find("This mesh instance belongs to another render world."), std::string::npos);
     EXPECT_NE(lua("world:setTransforms({instance}, collections.newFloatBuffer(8))").find("Placing the mesh instances needs 16 floats for each one, 16 in all, and the buffer holds 8 from the first position."), std::string::npos);
+    EXPECT_NE(lua("material.roughness = 2").find("The roughness of a material must lie from 0 to 1."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMaterial({model = 'toon'})").find("unknown value 'toon'"), std::string::npos);
+    EXPECT_NE(lua("world:addLight({kind = 'point'})").find("Unknown option \"kind\"."), std::string::npos);
+    EXPECT_NE(lua("world:addLight({intensity = -1})").find("The intensity of a light must be a finite number of 0 or more."), std::string::npos);
+    EXPECT_NE(lua("other:removeLight(world:addLight())").find("This light belongs to another render world."), std::string::npos);
+    EXPECT_NE(lua("light = world:addLight() light.range = 0").find("The range of a light must be a finite number of meters above 0."), std::string::npos);
+    EXPECT_NE(lua("world:removeLight(light) return light.color").find("The light is not in this render world, since it was removed or belongs to another world."), std::string::npos);
     EXPECT_NE(lua("world:remove(instance) return instance.transform").find("The mesh instance is not in this render world, since it was removed or belongs to another world."), std::string::npos);
 }
 

@@ -19,8 +19,11 @@ int Material3DBinding::create(lua_State* L) {
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
         lua::Table::checkFields(L, 1, {kFields});
+        lua::Table::readField(L, 1, "model", options.model);
         lua::Table::readField(L, 1, "baseColor", options.baseColor);
         lua::Table::readField(L, 1, "baseColorTexture", options.baseColorTexture);
+        lua::Table::readField(L, 1, "metallic", options.metallic);
+        lua::Table::readField(L, 1, "roughness", options.roughness);
         lua::Table::readField(L, 1, "alphaMode", options.alphaMode);
         lua::Table::readField(L, 1, "alphaCutoff", options.alphaCutoff);
         lua::Table::readField(L, 1, "doubleSided", options.doubleSided);
@@ -67,7 +70,7 @@ int Material3DBinding::setBaseColorTexture(lua_State* L) {
 }
 
 void Material3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Material3D>(L).property("baseColor", &lua::Binding::native<&getOption<&Material3D::Options::baseColor>>, &lua::Binding::native<&setOption<&Material3D::Options::baseColor>>).property("baseColorTexture", &lua::Binding::native<&getBaseColorTexture>, &lua::Binding::native<&setBaseColorTexture>).property("alphaMode", &lua::Binding::native<&getOption<&Material3D::Options::alphaMode>>, &lua::Binding::native<&setOption<&Material3D::Options::alphaMode>>).property("alphaCutoff", &lua::Binding::native<&getOption<&Material3D::Options::alphaCutoff>>, &lua::Binding::native<&setOption<&Material3D::Options::alphaCutoff>>).property("doubleSided", &lua::Binding::native<&getOption<&Material3D::Options::doubleSided>>, &lua::Binding::native<&setOption<&Material3D::Options::doubleSided>>).meta("__eq", &lua::Userdata::equal<Material3D>).install();
+    lua::ClassBuilder<Material3D>(L).property("model", &lua::Binding::native<&getOption<&Material3D::Options::model>>, &lua::Binding::native<&setOption<&Material3D::Options::model>>).property("metallic", &lua::Binding::native<&getOption<&Material3D::Options::metallic>>, &lua::Binding::native<&setOption<&Material3D::Options::metallic>>).property("roughness", &lua::Binding::native<&getOption<&Material3D::Options::roughness>>, &lua::Binding::native<&setOption<&Material3D::Options::roughness>>).property("baseColor", &lua::Binding::native<&getOption<&Material3D::Options::baseColor>>, &lua::Binding::native<&setOption<&Material3D::Options::baseColor>>).property("baseColorTexture", &lua::Binding::native<&getBaseColorTexture>, &lua::Binding::native<&setBaseColorTexture>).property("alphaMode", &lua::Binding::native<&getOption<&Material3D::Options::alphaMode>>, &lua::Binding::native<&setOption<&Material3D::Options::alphaMode>>).property("alphaCutoff", &lua::Binding::native<&getOption<&Material3D::Options::alphaCutoff>>, &lua::Binding::native<&setOption<&Material3D::Options::alphaCutoff>>).property("doubleSided", &lua::Binding::native<&getOption<&Material3D::Options::doubleSided>>, &lua::Binding::native<&setOption<&Material3D::Options::doubleSided>>).meta("__eq", &lua::Userdata::equal<Material3D>).install();
 }
 
 } // namespace haylen::lua::graphics3d

@@ -22,11 +22,16 @@ template <> struct Type<haylen::graphics3d::MeshInstance3D> {
     using Storage = haylen::graphics3d::MeshInstance3D;
 };
 
+template <> struct Type<haylen::graphics3d::LightInstance3D> {
+    static constexpr const char* name = "haylen.LightInstance3D";
+    using Storage = haylen::graphics3d::LightInstance3D;
+};
+
 } // namespace haylen::lua
 
 namespace haylen::lua::graphics3d {
 
-// Installs the `RenderWorld3D` and `MeshInstance3D` classes of `haylen.graphics3d`. An instance keeps its world alive, its properties read and write the world, and a world takes only its own instances.
+// Installs the `RenderWorld3D`, `MeshInstance3D` and `LightInstance3D` classes of `haylen.graphics3d`. An instance or a light keeps its world alive, its properties read and write the world, and a world takes only its own instances and lights.
 class RenderWorld3DBinding final {
   public:
     static void install(lua_State* L);
@@ -36,11 +41,12 @@ class RenderWorld3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 6> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "visible"};
+    static constexpr std::array<std::string_view, 10> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "visible"};
 
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& checkWorld(lua_State* L, int index);
 
-    // The handle of the instance at `index`, which raises an error when it belongs to another world than the one at `world`.
-    [[nodiscard]] static haylen::graphics3d::MeshInstance3D checkOwnInstance(lua_State* L, int world, int index);
+    // The handle of the instance or the light at `index`, which raises an error when it belongs to another world than the one at `world`.
+    template <typename Handle> [[nodiscard]] static Handle checkOwn(lua_State* L, int world, int index);
 
     // The world of the instance at the index, which stays on the stack while the reference is in use.
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& pushWorldOf(lua_State* L, int index);
@@ -50,17 +56,24 @@ class RenderWorld3DBinding final {
 
     static int add(lua_State* L);
     static int remove(lua_State* L);
-    static int contains(lua_State* L);
+    template <typename Handle, auto Contains> static int contains(lua_State* L);
     static int setTransforms(lua_State* L);
     static int getSize(lua_State* L);
+    static int addLight(lua_State* L);
+    static int removeLight(lua_State* L);
+    static int getLightCount(lua_State* L);
 
     // The properties of an instance, which read and write its world through the getter and the setter of the world.
     template <auto Getter> static int getProperty(lua_State* L);
     template <auto Setter, typename Value> static int setProperty(lua_State* L);
     static int getMaterials(lua_State* L);
     static int setMaterials(lua_State* L);
-    static int getValid(lua_State* L);
-    static int equal(lua_State* L);
+    template <typename Handle, auto Contains> static int getValid(lua_State* L);
+    template <typename Handle> static int equal(lua_State* L);
+
+    // The properties of a light, which read and write one field of its options in its world.
+    template <auto Field> static int getLightField(lua_State* L);
+    template <auto Field> static int setLightField(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics3d

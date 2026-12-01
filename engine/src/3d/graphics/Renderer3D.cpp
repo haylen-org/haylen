@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -36,6 +37,13 @@ struct Renderer3D::State {
         Blend,
     };
 
+    // A light of the world that a view may take, with the rank it takes it by: the lights without a position first, then those that shine strongest at the camera.
+    struct LightCandidate {
+        bool positional = false;
+        float strength = 0.0F;
+        std::uint32_t place = 0;
+    };
+
     // A submesh of an instance that a view draws, with the key it sorts by.
     struct Draw {
         std::uint64_t key = 0;
@@ -51,7 +59,17 @@ struct Renderer3D::State {
         bool drawn = false;
     };
 
-    // A view of the frame, whose slot keeps its image and its list of draws for the views of later frames.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights, and four values of each light.
+    struct LightsBlock {
+        std::array<float, 4> eye{};
+        std::array<float, 4> counts{};
+        std::array<std::array<float, 4>, kMaxViewLights> positions{};
+        std::array<std::array<float, 4>, kMaxViewLights> directions{};
+        std::array<std::array<float, 4>, kMaxViewLights> colors{};
+        std::array<std::array<float, 4>, kMaxViewLights> extras{};
+    };
+
+    // A view of the frame, whose slot keeps its image, its list of draws and its list of lights for the views of later frames.
     struct View {
         std::shared_ptr<RenderWorld3D> world;
         Camera3D camera;
@@ -64,23 +82,27 @@ struct Renderer3D::State {
         float exposure = 1.0F;
         graphics::RenderTarget target;
         std::vector<Draw> draws;
+        std::vector<LightCandidate> lightCandidates;
+        LightsBlock lights;
         std::size_t instances = 0;
         std::size_t culled = 0;
+        std::size_t lightsCut = 0;
     };
 
     // The view block of the mesh program, the material block of its fragment stage and the block of an instance, laid out under the std140 rules.
     struct ViewBlock {
         std::array<float, 16> viewProjection{};
-        std::array<float, 4> settings{};
     };
 
     struct MaterialBlock {
         std::array<float, 4> baseColor{};
         std::array<float, 4> settings{};
+        std::array<float, 4> surface{};
     };
 
     struct InstanceBlock {
         std::array<float, 16> model{};
+        std::array<float, 16> normalModel{};
         std::array<float, 4> tint{};
     };
 
@@ -99,17 +121,21 @@ struct Renderer3D::State {
     static constexpr int kViewBlock = 0;
     static constexpr int kInstanceBlock = 1;
     static constexpr int kMaterialBlock = 2;
+    static constexpr int kLightsBlock = 3;
     static constexpr int kOutputBlock = 0;
     static constexpr int kTurnBlock = 1;
 
-    // The programs of the mesh program, by the bits of its variants: a base color texture, colors of the vertices and an alpha mask.
+    // The programs of the mesh program, by the bits of its variants: a base color texture, colors of the vertices, an alpha mask, the lights of the view and normals of the mesh, which only a lit surface reads, so the names of normals without lights stay empty.
     static constexpr std::uint32_t kTextureBit = 1;
     static constexpr std::uint32_t kColorBit = 2;
     static constexpr std::uint32_t kMaskBit = 4;
-    static constexpr std::array<std::string_view, 8> kMeshPrograms{"mesh3d", "mesh3d_uv", "mesh3d_color", "mesh3d_uv_color", "mesh3d_mask", "mesh3d_uv_mask", "mesh3d_color_mask", "mesh3d_uv_color_mask"};
+    static constexpr std::uint32_t kLitBit = 8;
+    static constexpr std::uint32_t kNormalBit = 16;
+    static constexpr std::uint32_t kVariantBits = 31;
+    static constexpr std::array<std::string_view, 32> kMeshPrograms{"mesh3d", "mesh3d_uv", "mesh3d_color", "mesh3d_uv_color", "mesh3d_mask", "mesh3d_uv_mask", "mesh3d_color_mask", "mesh3d_uv_color_mask", "mesh3d_lit", "mesh3d_lit_uv", "mesh3d_lit_color", "mesh3d_lit_uv_color", "mesh3d_lit_mask", "mesh3d_lit_uv_mask", "mesh3d_lit_color_mask", "mesh3d_lit_uv_color_mask", "", "", "", "", "", "", "", "", "mesh3d_lit_normal", "mesh3d_lit_normal_uv", "mesh3d_lit_normal_color", "mesh3d_lit_normal_uv_color", "mesh3d_lit_normal_mask", "mesh3d_lit_normal_uv_mask", "mesh3d_lit_normal_color_mask", "mesh3d_lit_normal_uv_color_mask"};
 
     // The vertex inputs of the mesh program, by the attributes of meshes they read.
-    static constexpr std::array<std::pair<MeshData3D::Semantic, std::string_view>, 3> kInputs{{{MeshData3D::Semantic::Position, "position"}, {MeshData3D::Semantic::Uv0, "uv0"}, {MeshData3D::Semantic::Color, "color"}}};
+    static constexpr std::array<std::pair<MeshData3D::Semantic, std::string_view>, 4> kInputs{{{MeshData3D::Semantic::Position, "position"}, {MeshData3D::Semantic::Normal, "normal"}, {MeshData3D::Semantic::Uv0, "uv0"}, {MeshData3D::Semantic::Color, "color"}}};
 
     // The world buffers start with room for this many instances and double when a world outgrows them.
     static constexpr std::size_t kInitialCapacity = 64;
@@ -126,12 +152,16 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
     [[nodiscard]] static const Material3D& getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept;
     [[nodiscard]] static math::Rect placePart(const math::Rect& part, const math::Rect& destination) noexcept;
+    [[nodiscard]] static math::Mat4 getNormalModel(const math::Mat4& model) noexcept;
+    [[nodiscard]] static InstanceBlock makeInstanceBlock(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
+    [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D::LightOptions& light) noexcept;
 
     void loadShaders();
     [[nodiscard]] math::Rect getDestination(std::size_t destination) const;
     void claimBuffer(View& view);
     void prepareTarget(View& view);
     void cull(View& view) const;
+    void chooseLights(View& view) const;
     void writeInstances(WorldBuffer& buffer, RenderWorld3D& world);
     void writeAllInstances(WorldBuffer& buffer, const RenderWorld3D& world);
     void drawView(const View& view);
@@ -182,12 +212,19 @@ Renderer3D::State::Queue Renderer3D::State::getQueue(const Material3D& material)
     return Queue::Blend;
 }
 
-// A base color texture reaches the program only from a mesh with texture coordinates.
+// A base color texture reaches the program only from a mesh with texture coordinates, and normals only a lit surface.
 std::uint32_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
     std::uint32_t variant = 0;
     if (options.baseColorTexture.isValid() && mesh.has(MeshData3D::Semantic::Uv0)) {
         variant |= kTextureBit;
+    }
+
+    if (options.model == Material3D::Model::Lit) {
+        variant |= kLitBit;
+        if (mesh.has(MeshData3D::Semantic::Normal)) {
+            variant |= kNormalBit;
+        }
     }
 
     if (mesh.has(MeshData3D::Semantic::Color)) {
@@ -208,7 +245,7 @@ std::uint32_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
     const std::uint32_t sided = options.doubleSided ? 1U : 0U;
     const std::uint32_t layout = mesh.getLayout() == Mesh3D::Layout::SeparatePositions ? 1U : 0U;
     const std::uint32_t wide = mesh.getIndexType() == gpu::Device::IndexType::UInt32 ? 1U : 0U;
-    return variant | (sided << 3U) | (layout << 4U) | (attributes << 5U) | (wide << 11U);
+    return variant | (sided << 5U) | (layout << 6U) | (attributes << 7U) | (wide << 13U);
 }
 
 // Opaque and masked surfaces sort by pipeline, material and mesh, so the draws change state as seldom as they can, and then from front to back in coarse steps of distance, so near surfaces hide the work of far ones. Blended surfaces sort from back to front first, since each draws over what lies behind it.
@@ -216,10 +253,10 @@ std::uint64_t Renderer3D::State::makeKey(Queue queue, std::uint32_t pipeline, co
     const auto queueBits = static_cast<std::uint64_t>(queue) << 62U;
     const std::uint64_t distanceBits = getOrderedBits(distance);
     if (queue == Queue::Blend) {
-        return queueBits | ((0xFFFFFFFFULL - distanceBits) << 30U) | (static_cast<std::uint64_t>(pipeline & 0xFFFU) << 18U) | (material.getId() & 0x3FFFFU);
+        return queueBits | ((0xFFFFFFFFULL - distanceBits) << 30U) | (static_cast<std::uint64_t>(pipeline & 0x3FFFU) << 16U) | (material.getId() & 0xFFFFU);
     }
 
-    return queueBits | (static_cast<std::uint64_t>(pipeline & 0xFFFU) << 50U) | (static_cast<std::uint64_t>(material.getId() & 0xFFFFFU) << 30U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFFU) << 14U) | (distanceBits >> 18U);
+    return queueBits | (static_cast<std::uint64_t>(pipeline & 0x3FFFU) << 48U) | (static_cast<std::uint64_t>(material.getId() & 0xFFFFFU) << 28U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFFU) << 12U) | (distanceBits >> 20U);
 }
 
 // The bits of a float that is not negative grow with its value, so they order distances as integers do.
@@ -234,6 +271,40 @@ const Material3D& Renderer3D::State::getMaterial(const std::vector<Material3D>& 
 
 math::Rect Renderer3D::State::placePart(const math::Rect& part, const math::Rect& destination) noexcept {
     return {destination.x + part.x * destination.width, destination.y + part.y * destination.height, part.width * destination.width, part.height * destination.height};
+}
+
+// The cofactors of the linear part turn normals as the transposed inverse does, up to a length that the program takes away, and stay defined for a matrix that flattens an axis, whose surfaces then face along the axis it flattens. A mirroring matrix turns them back to its outside.
+math::Mat4 Renderer3D::State::getNormalModel(const math::Mat4& model) noexcept {
+    const math::Mat3 linear = model.getLinear();
+    const math::Vec3 x = linear.getColumn(0);
+    const math::Vec3 y = linear.getColumn(1);
+    const math::Vec3 z = linear.getColumn(2);
+    const float side = linear.getDeterminant() < 0.0F ? -1.0F : 1.0F;
+    const math::Mat3 cofactors = math::Mat3::fromColumns(math::Vec3::cross(y, z) * side, math::Vec3::cross(z, x) * side, math::Vec3::cross(x, y) * side);
+    return math::Mat4::fromLinear(cofactors, {});
+}
+
+Renderer3D::State::InstanceBlock Renderer3D::State::makeInstanceBlock(const RenderWorld3D::Instances& instances, std::size_t place) noexcept {
+    const math::Mat4& model = instances.transforms[place];
+    const math::Color tint = instances.tints[place].getLinear();
+    return {.model = model.values, .normalModel = getNormalModel(model).values, .tint = {tint.r, tint.g, tint.b, tint.a}};
+}
+
+// A spot light gives the cosine of its outer angle and the scale that takes the cosines of its cone from 0 at the outer angle to 1 at the inner one, which grows without bound as the angles meet, so the cone ends at a hard edge. A hemisphere light gives its ground color times its intensity.
+std::array<float, 4> Renderer3D::State::getLightExtra(const RenderWorld3D::LightOptions& light) noexcept {
+    if (light.type == RenderWorld3D::LightType::Spot) {
+        const float outer = std::cos(light.outerConeAngle);
+        const float spread = std::cos(light.innerConeAngle) - outer;
+        const float scale = spread > 0.0F ? 1.0F / spread : std::numeric_limits<float>::max();
+        return {outer, scale, 0.0F, 0.0F};
+    }
+
+    if (light.type == RenderWorld3D::LightType::Hemisphere) {
+        const math::Color ground = light.groundColor.getLinear();
+        return {ground.r * light.intensity, ground.g * light.intensity, ground.b * light.intensity, 0.0F};
+    }
+
+    return {};
 }
 
 // The programs are made the first time a view needs them, and their stages start compiling on the I/O pool where the device compiles a program when it is made.
@@ -320,6 +391,57 @@ void Renderer3D::State::cull(View& view) const {
         return lhs.key != rhs.key ? lhs.key < rhs.key : (lhs.place != rhs.place ? lhs.place < rhs.place : lhs.submesh < rhs.submesh);
     });
     // clang-format on
+
+    chooseLights(view);
+}
+
+// A view takes the lights that can reach what it sees, at most `kMaxViewLights`: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut.
+void Renderer3D::State::chooseLights(View& view) const {
+    const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
+    const math::Frustum frustum = math::Frustum::fromMatrix(view.viewProjection, depth.depthRange);
+    const math::Vec3 eye = view.camera.position;
+    view.lightCandidates.clear();
+
+    for (std::uint32_t place = 0; place < lights.size(); ++place) {
+        const RenderWorld3D::LightOptions& light = lights[place];
+        if (!light.visible) {
+            continue;
+        }
+
+        const bool positional = light.type == RenderWorld3D::LightType::Point || light.type == RenderWorld3D::LightType::Spot;
+        if (positional && frustum.classify(math::Sphere{.center = light.position, .radius = light.range}) == math::Frustum::Containment::Outside) {
+            continue;
+        }
+
+        const float distanceSquared = positional ? std::max(math::Vec3::distanceSquared(light.position, eye), 1.0F) : 1.0F;
+        const float strength = light.intensity * light.color.getLuminance() / distanceSquared;
+        view.lightCandidates.push_back({.positional = positional, .strength = strength, .place = place});
+    }
+
+    const std::size_t taken = std::min(view.lightCandidates.size(), kMaxViewLights);
+    view.lightsCut = view.lightCandidates.size() - taken;
+
+    // clang-format off
+    std::ranges::partial_sort(view.lightCandidates, view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const LightCandidate& lhs, const LightCandidate& rhs) {
+        if (lhs.positional != rhs.positional) {
+            return !lhs.positional;
+        }
+
+        return lhs.strength != rhs.strength ? lhs.strength > rhs.strength : lhs.place < rhs.place;
+    });
+    // clang-format on
+
+    LightsBlock& block = view.lights;
+    block.eye = {eye.x, eye.y, eye.z, view.exposure};
+    block.counts = {static_cast<float>(taken), 0.0F, 0.0F, 0.0F};
+    for (std::size_t index = 0; index < taken; ++index) {
+        const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
+        const math::Color color = light.color.getLinear();
+        block.positions[index] = {light.position.x, light.position.y, light.position.z, light.range};
+        block.directions[index] = {light.direction.x, light.direction.y, light.direction.z, static_cast<float>(light.type)};
+        block.colors[index] = {color.r * light.intensity, color.g * light.intensity, color.b * light.intensity, 0.0F};
+        block.extras[index] = getLightExtra(light);
+    }
 }
 
 // A buffer without room for the world, or new to it, takes the data of every instance, and the others take the instances that changed.
@@ -338,9 +460,7 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
             continue;
         }
 
-        InstanceBlock block{.model = instances.transforms[place].values};
-        const math::Color tint = instances.tints[place].getLinear();
-        block.tint = {tint.r, tint.g, tint.b, tint.a};
+        const InstanceBlock block = makeInstanceBlock(instances, place);
         device.writeBuffer(buffer.buffer, place * gpu::Device::kUniformBufferAlignment, std::as_bytes(std::span(&block, 1)));
         stats.uploadedBytes += sizeof(InstanceBlock);
     }
@@ -357,9 +477,7 @@ void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld
     const std::size_t bytes = (world.size() - 1) * gpu::Device::kUniformBufferAlignment + sizeof(InstanceBlock);
     staging.resize(std::max(staging.size(), bytes));
     for (std::size_t place = 0; place < world.size(); ++place) {
-        InstanceBlock block{.model = instances.transforms[place].values};
-        const math::Color tint = instances.tints[place].getLinear();
-        block.tint = {tint.r, tint.g, tint.b, tint.a};
+        const InstanceBlock block = makeInstanceBlock(instances, place);
         std::memcpy(staging.data() + place * gpu::Device::kUniformBufferAlignment, &block, sizeof(block));
     }
 
@@ -386,7 +504,7 @@ void Renderer3D::State::drawView(const View& view) {
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
 
-    const ViewBlock viewBlock{.viewProjection = view.viewProjection.values, .settings = {view.exposure, 0.0F, 0.0F, 0.0F}};
+    const ViewBlock viewBlock{.viewProjection = view.viewProjection.values};
     const gpu::Device::Buffer instanceBuffer = buffers[view.buffer].buffer.getGpuBuffer();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     gpu::Device::Pipeline applied{};
@@ -412,11 +530,12 @@ void Renderer3D::State::drawView(const View& view) {
             continue;
         }
 
-        // The blocks of the view and of the material go again with every pipeline, since a pipeline of another program loses them.
+        // The blocks of the view, its lights and the material go again with every pipeline, since a pipeline of another program loses them.
         const gpu::Device::Pipeline pipeline = getMeshPipeline(queue, bits, mesh);
         if (pipeline != applied) {
             gpu.applyPipeline(pipeline);
             gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&viewBlock, 1)));
+            gpu.applyUniforms(kLightsBlock, std::as_bytes(std::span(&view.lights, 1)));
             applied = pipeline;
             written = nullptr;
             ++stats.pipelineChanges;
@@ -445,7 +564,7 @@ void Renderer3D::State::drawView(const View& view) {
         if (written != &material || writtenVersion != material.getVersion()) {
             const math::Color base = options.baseColor.getLinear();
             const bool encoded = textured && options.baseColorTexture.getFormat() == gpu::Device::PixelFormat::Rgba8;
-            const MaterialBlock block{.baseColor = {base.r, base.g, base.b, base.a}, .settings = {options.alphaCutoff, encoded ? 1.0F : 0.0F, queue == Queue::Blend ? 1.0F : 0.0F, 0.0F}};
+            const MaterialBlock block{.baseColor = {base.r, base.g, base.b, base.a}, .settings = {options.alphaCutoff, encoded ? 1.0F : 0.0F, queue == Queue::Blend ? 1.0F : 0.0F, 0.0F}, .surface = {options.metallic, options.roughness, 0.0F, 0.0F}};
             gpu.applyUniforms(kMaterialBlock, std::as_bytes(std::span(&block, 1)));
             written = &material;
             writtenVersion = material.getVersion();
@@ -460,12 +579,12 @@ void Renderer3D::State::drawView(const View& view) {
 
 // The pipelines of the meshes live with the mesh program, one for each queue and each set of pipeline bits, since the bits name the layout of the vertices that the attributes of a mesh give.
 gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh) {
-    const std::uint64_t key = bits | (static_cast<std::uint64_t>(queue) << 12U);
+    const std::uint64_t key = bits | (static_cast<std::uint64_t>(queue) << 14U);
     if (const gpu::Device::Pipeline found = meshShader->findPipeline(key); found.isValid()) {
         return found;
     }
 
-    const std::string_view name = kMeshPrograms[bits & 7U];
+    const std::string_view name = kMeshPrograms[bits & kVariantBits];
     const graphics::Shader::Program& program = meshShader->getProgram(device, name);
 
     std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> layouts{};
@@ -493,7 +612,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint3
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
 
-    const bool doubleSided = ((bits >> 3U) & 1U) != 0;
+    const bool doubleSided = ((bits >> 5U) & 1U) != 0;
     const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = queue != Queue::Blend};
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
         .program = program.program.get(),
@@ -601,6 +720,8 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("drawCalls", "Draw calls", stats.drawCalls);
     counters.add("instances3D", "3D instances", stats.instances);
     counters.add("culled3D", "3D instances culled", stats.culled);
+    counters.add("lights3D", "3D lights", stats.lights);
+    counters.add("lightsCut3D", "3D lights cut", stats.lightsCut);
     counters.add("pipelineChanges3D", "3D pipeline changes", stats.pipelineChanges);
     counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes);
 }
@@ -633,6 +754,8 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         current.stats.instances += current.views[index].instances;
         current.stats.culled += current.views[index].culled;
+        current.stats.lights += static_cast<std::size_t>(current.views[index].lights.counts[0]);
+        current.stats.lightsCut += current.views[index].lightsCut;
     }
 }
 
