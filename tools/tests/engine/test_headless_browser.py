@@ -10,6 +10,7 @@ from unittest import mock
 import pytest
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
 from haylen.engine.headless_browser import HeadlessBrowser
 from tests.support.recorded_commands import RecordedCommands
@@ -37,7 +38,7 @@ class HeadlessBrowserTest:
         profile.mkdir()
         monkeypatch.setattr(tempfile, "mkdtemp", lambda: str(profile))
 
-        context = RecordedCommands(tmp_path, {"HAYLEN_CHROME": str(chrome)}).context
+        context = RecordedCommands(tmp_path, {**os.environ, "HAYLEN_CHROME": str(chrome)}).context
         with HeadlessBrowser(context, [], "the test") as port:
             assert port == 9222
             deadline = time.monotonic() + 10
@@ -77,7 +78,7 @@ class HeadlessBrowserTest:
         chrome = tmp_path / "chrome"
         chrome.write_text("#!/bin/sh\necho 'Missing X server or $DISPLAY' >&2\nexit 1\n", encoding="utf-8")
         chrome.chmod(0o755)
-        context = RecordedCommands(tmp_path, {"HAYLEN_CHROME": str(chrome)}).context
+        context = RecordedCommands(tmp_path, {**os.environ, "HAYLEN_CHROME": str(chrome)}).context
 
         started = time.monotonic()
         with pytest.raises(BuildError) as failure, HeadlessBrowser(context, [], "the test"):
@@ -98,3 +99,33 @@ class HeadlessBrowserTest:
         for system in ("macos", "windows"):
             monkeypatch.setattr(Host, "system", staticmethod(lambda system=system: system))
             assert HeadlessBrowser.software_gpu() == ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=swiftshader")
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
+    def test_points_the_vulkan_loader_only_at_the_swiftshader_of_chrome_on_linux(self, tmp_path, monkeypatch):
+        # The Vulkan of ANGLE loads the drivers of the system, and a machine without one, such as a runner of continuous integration, then starts no GPU process that presents a WebGPU canvas.
+        folder = tmp_path / "chrome-linux64"
+        folder.mkdir()
+        chrome = folder / "chrome"
+        seen = tmp_path / "drivers"
+        chrome.write_text(f'#!/bin/sh\nprintf \'%s\' "$VK_DRIVER_FILES" > "{seen}"\nexit 1\n', encoding="utf-8")
+        chrome.chmod(0o755)
+        driver = folder / HeadlessBrowser.SWIFTSHADER_DRIVER
+        driver.write_text("{}", encoding="utf-8")
+        linked = tmp_path / "google-chrome"
+        linked.symlink_to(chrome)
+        context = RecordedCommands(tmp_path, {**os.environ, "HAYLEN_CHROME": str(linked)}).context
+        monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
+
+        with pytest.raises(BuildError), HeadlessBrowser(context, HeadlessBrowser.software_gpu(), "the test"):
+            pass
+        assert seen.read_text(encoding="utf-8") == str(driver.resolve())
+
+        seen.unlink()
+        with pytest.raises(BuildError), HeadlessBrowser(context, [], "the test"):
+            pass
+        assert seen.read_text(encoding="utf-8") == ""
+
+        driver.unlink()
+        with pytest.raises(MissingToolchainError) as failure, HeadlessBrowser(context, HeadlessBrowser.software_gpu(), "the test"):
+            pass
+        assert "vk_swiftshader_icd.json" in failure.value.message

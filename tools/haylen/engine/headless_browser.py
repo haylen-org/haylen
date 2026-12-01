@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import IO
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.tooling_context import ToolingContext
@@ -28,8 +29,14 @@ class HeadlessBrowser:
     OUTPUT_LINES = 20
     # The flags that make WebGPU and WebGL2 draw through SwiftShader, so the pages start on a machine without a GPU for them.
     SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=swiftshader")
+    # The flag that makes the SwiftShader that ships with Chrome the Vulkan driver of its compositor and of WebGPU.
+    SWIFTSHADER_VULKAN = "--use-vulkan=swiftshader"
     # Chrome on Linux presents a WebGPU canvas only while it composites through Vulkan, so ANGLE and the compositor run on the Vulkan of SwiftShader there. The flag "--disable-vulkan-surface" stays out, since headless Chrome then leaves a WebGPU canvas out of every frame of the page after the first.
-    LINUX_SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan")
+    LINUX_SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=vulkan", SWIFTSHADER_VULKAN, "--enable-features=Vulkan")
+    # The manifest of the SwiftShader Vulkan driver that ships next to the executable of Chrome.
+    SWIFTSHADER_DRIVER = "vk_swiftshader_icd.json"
+    # The variable of the Vulkan loader that names the only drivers it loads.
+    VULKAN_DRIVERS = "VK_DRIVER_FILES"
 
     @staticmethod
     def software_gpu() -> tuple[str, ...]:
@@ -46,10 +53,12 @@ class HeadlessBrowser:
 
     def __enter__(self) -> int:
         """Starts the browser and returns the port of its debugging protocol once it listens on it."""
+        chrome = Chrome.require(self.context.environment)
+        variables = self.environment(chrome)
         self.profile = Path(tempfile.mkdtemp())
         self.output = tempfile.TemporaryFile()
         command = [
-            Chrome.require(self.context.environment),
+            chrome,
             "--headless=new",
             "--remote-debugging-port=0",
             f"--user-data-dir={self.profile}",
@@ -57,12 +66,26 @@ class HeadlessBrowser:
             *self.arguments,
             "about:blank",
         ]
-        self.process = subprocess.Popen(command, stdout=self.output, stderr=subprocess.STDOUT, start_new_session=True)
+        self.process = subprocess.Popen(command, env=variables, stdout=self.output, stderr=subprocess.STDOUT, start_new_session=True)
         try:
             return self.wait_until_it_listens(self.process, self.profile / HeadlessBrowser.ACTIVE_PORT)
         except BaseException:
             self.__exit__()
             raise
+
+    def environment(self, chrome: Path) -> dict[str, str]:
+        """The environment of the browser. The flag "--use-vulkan=swiftshader" points only the compositor and WebGPU at the SwiftShader of Chrome, while the Vulkan back end of ANGLE loads the Vulkan drivers of the system, so on a machine without one the GPU process of Chrome fails to start and the GPU process that Chrome starts instead takes the device of every page that presents WebGPU away. So the Vulkan loader of a browser on SwiftShader loads only the SwiftShader of Chrome, and ANGLE runs on it too."""
+        variables = dict(self.context.environment)
+        if HeadlessBrowser.SWIFTSHADER_VULKAN not in self.arguments:
+            return variables
+
+        driver = chrome.resolve().parent / HeadlessBrowser.SWIFTSHADER_DRIVER
+        if not driver.is_file():
+            raise MissingToolchainError(
+                f'The Chrome of `{chrome}` has no SwiftShader Vulkan driver "{HeadlessBrowser.SWIFTSHADER_DRIVER}" next to it, which the checks of the web draw through on Linux. Install Google Chrome, or name a Chrome that has it with "{Chrome.VARIABLE}".'
+            )
+        variables[HeadlessBrowser.VULKAN_DRIVERS] = str(driver)
+        return variables
 
     def wait_until_it_listens(self, process: subprocess.Popen, active_port: Path) -> int:
         """Returns the port that the browser listens on, and fails at once when the browser ends before it listens."""
