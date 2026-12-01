@@ -65,8 +65,9 @@ function RenderWorlds:enter()
     self.solid = graphics3d.newMaterial()
     self.masked = graphics3d.newMaterial({alphaMode = 'mask', alphaCutoff = 0.5, doubleSided = true})
     self.glass = graphics3d.newMaterial({baseColor = {r = 0.75, g = 0.9, b = 1, a = 0.45}, alphaMode = 'blend'})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 6, 14), clearColor = Test.stageColor, layers = kSolidLayer | kGlassLayer})
-    self.eye:lookAt(m.vec3(0, 0, 0))
+    -- The camera stands in the middle of the ring, so the cubes behind it are outside its view.
+    self.eye = graphics3d.newCamera({position = m.vec3(0, 2.5, 0), clearColor = Test.stageColor, layers = kSolidLayer | kGlassLayer})
+    self.eye:lookAt(m.vec3(0, 0, -7))
     self:build()
     self:frame({
         hint = 'The cubes behind the camera are skipped, the masked cubes draw only where their alpha reaches the cutoff and the glass cubes draw last, from the farthest to the nearest.',
@@ -85,7 +86,7 @@ function RenderWorlds:enter()
     })
 end
 
--- Places the cubes on a ring that passes behind the camera, a third of them in each material.
+-- Places the cubes on a ring around the camera, a third of them in each material.
 function RenderWorlds:build()
     self.world = graphics3d.newRenderWorld()
     self.cubes = {}
