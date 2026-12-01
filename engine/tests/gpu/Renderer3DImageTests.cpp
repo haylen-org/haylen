@@ -765,6 +765,17 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
+// A black wall that only gives off light, an orange of sRGB (255, 172, 89) at a strength of 1.05 with no light around it, reaches AgX once decoded into linear light and once exposed: the curve gives (209, 166, 124) at an exposure of 1 and (231, 196, 158) at 2, which a second decoding of the color or a second exposure would move far off.
+TEST_P(GpuRenderer3DTest, TakesTheEmissionOfASurfaceThroughAgxOnce) {
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFAC59FFU), .emissiveStrength = 1.05F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}}));
+    camera.toneMapping = graphics3d::Camera3D::ToneMapping::Agx;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xD1A67CFFU));
+
+    camera.exposure = 2.0F;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xE7C49EFFU));
+}
+
 // A white masked wall, turned so its cut runs across the pixels, whose alpha falls from 1 to 0 across its middle: with one sample each pixel is in or out, and with several the pixels on the cut take the share of the samples the surface covers over the black clear color, while the pixels away from the cut stay white or black.
 TEST_P(GpuRenderer3DTest, SmoothsTheCutEdgesOfMaskedSurfacesWithTheSamplesOfTheView) {
     graphics::Image ramp(2, 1, math::Color::white());
