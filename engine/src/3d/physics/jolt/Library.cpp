@@ -7,9 +7,13 @@
 #include <Jolt/RegisterTypes.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <new>
+#include <string_view>
+
+#include "haylen/core/Log.hpp"
 
 namespace haylen::physics3d::jolt {
 
@@ -24,9 +28,20 @@ bool Library::setUp() {
     JPH::Free = &release;
     JPH::AlignedAllocate = &allocateAligned;
     JPH::AlignedFree = &releaseAligned;
+    JPH_IF_ENABLE_ASSERTS(JPH::AssertFailed = &checkFailed;)
     JPH::Factory::sInstance = new JPH::Factory();
     JPH::RegisterTypes();
     return true;
+}
+
+void Library::failCheck(const char* expression, const char* message, const char* file, unsigned line) noexcept {
+    const std::string_view detail = message != nullptr ? message : "";
+    core::Log::error("Haylen hit an internal error in its 3D physics, where the check \"{}\" failed at {}:{}{}{}. Report it with the steps that led to it.", expression, file, line, detail.empty() ? "" : ": ", detail);
+    std::abort();
+}
+
+bool Library::checkFailed(const char* expression, const char* message, const char* file, unsigned line) {
+    failCheck(expression, message, file, line);
 }
 
 void* Library::allocate(std::size_t size) noexcept {

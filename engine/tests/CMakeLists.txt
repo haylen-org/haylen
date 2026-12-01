@@ -85,6 +85,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/SensesTests.cpp
   3d/physics/VehicleTests.cpp
   3d/physics/WorldTests.cpp
+  3d/physics/jolt/LibraryTests.cpp
   3d/physics/jolt/SimulationTests.cpp
   3d/spatial/GridRayTests.cpp
   3d/spatial/KdTreeTests.cpp

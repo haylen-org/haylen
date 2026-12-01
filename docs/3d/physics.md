@@ -602,6 +602,8 @@ void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {
 
 A backend implements `physics3d::Backend`, which makes a `physics3d::Simulation` for each world. The world checks every value before it reaches the simulation, keeps the settings, reports the limits and ends the simulation when the world ends, so code that uses a world behaves the same with every backend.
 
+The checks of the world keep every rule that Jolt holds its settings to, so a value that passes them never breaks one. A Debug build compiles the checks of Jolt in too, and a check that fails there is a bug of Haylen: the backend logs `Haylen hit an internal error in its 3D physics` with the expression, the file and the line of the check, and ends the app, so a debugger, a crash report and a fuzzer show where it broke.
+
 ## x64 processors
 
 Jolt picks its SIMD instructions when it compiles, so every x64 build of the engine compiles with SSE4.2 and POPCNT, and the entry points of Windows and Linux stop with a clear sentence on a processor without them, as the [support table](../tools/distribution.md#platform-support) describes. ARM processors use Neon, 32-bit ARM uses plain math, and the web uses the SIMD of WebAssembly.
