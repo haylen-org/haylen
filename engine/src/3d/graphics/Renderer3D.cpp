@@ -610,14 +610,15 @@ void Renderer3D::State::chooseLights(View& view) const {
     planShadows(view, taken);
 }
 
-// The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades and each spot light a tile, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
+// The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, each spot light a tile and each point light six, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
 void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
     const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
     planner.begin(view.shadows, view.camera);
     view.wantsShadows = false;
     for (std::size_t index = 0; index < taken; ++index) {
         const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
-        if (!light.castsShadows || (light.type != RenderWorld3D::LightType::Directional && light.type != RenderWorld3D::LightType::Spot)) {
+        const bool casting = light.type == RenderWorld3D::LightType::Directional || light.type == RenderWorld3D::LightType::Spot || light.type == RenderWorld3D::LightType::Point;
+        if (!light.castsShadows || !casting) {
             continue;
         }
 
@@ -626,8 +627,21 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
             continue;
         }
 
-        const bool sun = light.type == RenderWorld3D::LightType::Directional;
-        view.lights.extras[index][2] = sun ? planner.addSun(view.shadows, *view.world, view.camera, view.inverseViewProjection, light) : planner.addSpot(view.shadows, *view.world, light);
+        float& first = view.lights.extras[index][2];
+        switch (light.type) {
+        case RenderWorld3D::LightType::Directional:
+            first = planner.addSun(view.shadows, *view.world, view.camera, view.inverseViewProjection, light);
+            break;
+        case RenderWorld3D::LightType::Spot:
+            first = planner.addSpot(view.shadows, *view.world, light);
+            break;
+        case RenderWorld3D::LightType::Point:
+            first = planner.addPoint(view.shadows, *view.world, light);
+            break;
+        case RenderWorld3D::LightType::Ambient:
+        case RenderWorld3D::LightType::Hemisphere:
+            break;
+        }
     }
 }
 

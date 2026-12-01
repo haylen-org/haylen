@@ -412,7 +412,7 @@ TEST_P(GpuRenderer3DTest, ReadsTheMetallicOcclusionAndEmissiveTexturesOfAMateria
     EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.428F, kLightTolerance);
 }
 
-// A floor seen from above and the side, under a cube that floats a meter over it: the sun straight above, through each count of cascades, and a spot light straight above leave the floor under the cube dark and light the floor beside it as fully as a floor without the cube, so no surface shadows itself.
+// A floor seen from above and the side, under a cube that floats a meter over it: the sun straight above, through each count of cascades, a spot light straight above and a point light straight above leave the floor under the cube dark and light the floor beside it as fully as a floor without the cube, so no surface shadows itself.
 TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
     graphics3d::MeshData3D floorData;
     floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
@@ -436,10 +436,13 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
         world->removeLight(sun);
     }
 
-    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F, .castsShadows = true}));
-    const graphics::Image image = readScene();
-    EXPECT_LT(readAt(image, under), 0.01F);
-    EXPECT_GT(readAt(image, beside), 0.05F);
+    for (const graphics3d::RenderWorld3D::LightType type : {graphics3d::RenderWorld3D::LightType::Spot, graphics3d::RenderWorld3D::LightType::Point}) {
+        const graphics3d::LightInstance3D lamp = world->addLight({.type = type, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F, .castsShadows = true});
+        const graphics::Image image = readScene();
+        EXPECT_LT(readAt(image, under), 0.01F) << static_cast<int>(type);
+        EXPECT_GT(readAt(image, beside), 0.05F) << static_cast<int>(type);
+        world->removeLight(lamp);
+    }
 }
 
 // A white triangle on black with a sloped edge: one sample leaves every pixel white or black, and the samples of the view cover the pixels along the edge in steps of linear light, each a whole count of samples, so the edge resolves in linear light before the output turns it into sRGB.

@@ -297,17 +297,23 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
             float distance = length(to_light);
             vec3 l = to_light / max(distance, 0.0001);
             float fade = fade_with_distance(distance, place.w);
+            vec4 extra = light_extras[index];
             if (type == 2) {
-                vec4 cone = light_extras[index];
-                float along = clamp((dot(-l, direction.xyz) - cone.x) * cone.y, 0.0, 1.0);
+                float along = clamp((dot(-l, direction.xyz) - extra.x) * extra.y, 0.0, 1.0);
                 fade *= along * along;
-#ifdef HAYLEN_SHADOWS
-                int shadow = int(cone.z + 0.5) - 1;
-                if (shadow >= 0 && fade > 0.0) {
-                    fade *= sample_shadow(shadow, p, surface_normal, l, distance);
-                }
-#endif
             }
+#ifdef HAYLEN_SHADOWS
+            int shadow = int(extra.z + 0.5) - 1;
+            if (shadow >= 0 && fade > 0.0) {
+                // A point light keeps the six faces of its cube in turn, and the point looks in the face of the axis along which it lies farthest from the light.
+                if (type == 1) {
+                    vec3 away = abs(to_light);
+                    int face = away.x >= away.y && away.x >= away.z ? (to_light.x < 0.0 ? 0 : 1) : (away.y >= away.z ? (to_light.y < 0.0 ? 2 : 3) : (to_light.z < 0.0 ? 4 : 5));
+                    shadow += face;
+                }
+                fade *= sample_shadow(shadow, p, surface_normal, l, distance);
+            }
+#endif
             direct += reflect_light(n, v, l, diffuse_color, f0, alpha) * (color * fade);
         }
     }

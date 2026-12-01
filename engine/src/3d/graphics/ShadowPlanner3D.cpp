@@ -4,6 +4,7 @@
 #include <cmath>
 #include <span>
 
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Sphere.hpp"
 #include "haylen/math/Vec4.hpp"
 
@@ -145,21 +146,41 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     return static_cast<float>(first + 1);
 }
 
-// A spot light sees its cone through a perspective as wide as its cone, from a near plane at a small share of its range to its range.
+// A spot light sees its cone through a perspective as wide as its cone.
 float ShadowPlanner3D::addSpot(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) const {
     if (plan.spotCount == kMaxSpots) {
         return 0.0F;
     }
 
+    const std::size_t first = plan.tileCount;
+    addPerspectiveTile(plan, world, light, light.direction, light.outerConeAngle * 2.0F);
+    return static_cast<float>(first + 1);
+}
+
+// A point light sees all around it through the six faces of a cube, each a perspective of a right angle.
+float ShadowPlanner3D::addPoint(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) const {
+    if (plan.spotCount + kCubeFaces.size() > kMaxSpots) {
+        return 0.0F;
+    }
+
+    const std::size_t first = plan.tileCount;
+    for (const math::Vec3 face : kCubeFaces) {
+        addPerspectiveTile(plan, world, light, face, math::Math::kHalfPi);
+    }
+
+    return static_cast<float>(first + 1);
+}
+
+// The tile looks from the light along the direction through a square perspective of the field of view, from a near plane at a small share of the range of the light to its range.
+void ShadowPlanner3D::addPerspectiveTile(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light, math::Vec3 direction, float fieldOfView) const {
     const std::size_t index = plan.tileCount;
-    const math::Mat4 lightView = lookFrom(light.position, light.direction);
-    const math::Mat4 projection = math::Mat4::perspective({.fieldOfView = light.outerConeAngle * 2.0F, .aspect = 1.0F, .nearPlane = light.range * kSpotNear, .farPlane = light.range, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
-    const float texel = 2.0F * std::tan(light.outerConeAngle) / static_cast<float>(spotSize);
+    const math::Mat4 lightView = lookFrom(light.position, direction);
+    const math::Mat4 projection = math::Mat4::perspective({.fieldOfView = fieldOfView, .aspect = 1.0F, .nearPlane = light.range * kSpotNear, .farPlane = light.range, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
+    const float texel = 2.0F * std::tan(fieldOfView * 0.5F) / static_cast<float>(spotSize);
     finishTile(plan, index, projection * lightView, getSpotPixels(plan.spotCount), {texel, 1.0F, light.shadowBias, light.shadowNormalBias});
     collectCasters(plan.tiles[index], world, math::Frustum::fromMatrix(plan.tiles[index].viewProjection, depth.depthRange));
     ++plan.spotCount;
     plan.tileCount = index + 1;
-    return static_cast<float>(index + 1);
 }
 
 // The view of a light looks along its direction, with an up that stays clear of it.

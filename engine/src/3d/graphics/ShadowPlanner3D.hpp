@@ -13,10 +13,11 @@
 #include "haylen/math/Frustum.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
-// Plans the shadows of a view of the 3D renderer in one depth image, the shadow atlas: up to four cascades of one directional light in the left half of the atlas and the maps of up to sixteen spot lights in its right half, with the casters of each tile and the block that the lit surfaces of the view read. The atlas is 4096 by 2048 texels, or half of that on a device whose images take fewer, and every method reads only the view it plans, so the views plan on the job system side by side.
+// Plans the shadows of a view of the 3D renderer in one depth image, the shadow atlas: up to four cascades of one directional light in the left half of the atlas and sixteen tiles in its right half, one for each spot light and six for each point light, a face of a cube around it, with the casters of each tile and the block that the lit surfaces of the view read. The atlas is 4096 by 2048 texels, or half of that on a device whose images take fewer, and every method reads only the view it plans, so the views plan on the job system side by side.
 class ShadowPlanner3D final {
   public:
     static constexpr std::size_t kMaxSpots = 16;
@@ -78,9 +79,10 @@ class ShadowPlanner3D final {
     // Starts the plan of a view, which then holds no tile.
     void begin(Plan& plan, const Camera3D& camera) const noexcept;
 
-    // Plans the cascades of a directional light or the tile of a spot light, and returns the first tile it takes plus 1, which the lights block of the view keeps, or 0 when the plan has no room left for it: the plan takes one directional light and up to `kMaxSpots` spot lights.
+    // Plans the cascades of a directional light, the tile of a spot light or the six tiles of a point light, and returns the first tile it takes plus 1, which the lights block of the view keeps, or 0 when the plan has no room left for it: the plan takes one directional light and `kMaxSpots` tiles of spot and point lights.
     [[nodiscard]] float addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& inverseViewProjection, const RenderWorld3D::LightOptions& light) const;
     [[nodiscard]] float addSpot(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) const;
+    [[nodiscard]] float addPoint(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) const;
 
   private:
     // The share of the cascades that follows the growth of the view by distance, against an even split, which keeps near shadows sharp.
@@ -93,8 +95,11 @@ class ShadowPlanner3D final {
     // The margin of texels of the lookups inside a tile, which keeps the tent filter of a point, which reaches 2.5 texels and a bilinear texel past them, from reading a neighbor.
     static constexpr float kRectMargin = 3.5F;
 
-    // The near plane of a spot light, as a share of its range.
+    // The near plane of a spot or point light, as a share of its range.
     static constexpr float kSpotNear = 0.001F;
+
+    // The faces of the cube of a point light, in the order the mesh program picks them by the axis along which a point lies farthest from the light: positive and negative x, y and z.
+    static constexpr std::array<math::Vec3, 6> kCubeFaces{{{1.0F, 0.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}}};
 
     [[nodiscard]] static math::Mat4 lookFrom(math::Vec3 eye, math::Vec3 direction);
     [[nodiscard]] static math::Vec3 unproject(const math::Mat4& inverseViewProjection, float x, float y, float depth) noexcept;
@@ -105,6 +110,7 @@ class ShadowPlanner3D final {
     [[nodiscard]] math::Mat4 makeLookup(const math::Mat4& viewProjection, const math::Rect& pixels) const noexcept;
     [[nodiscard]] std::array<float, 4> makeRect(const math::Rect& pixels) const noexcept;
     void finishTile(Plan& plan, std::size_t index, const math::Mat4& viewProjection, const math::Rect& pixels, const std::array<float, 4>& info) const;
+    void addPerspectiveTile(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light, math::Vec3 direction, float fieldOfView) const;
     void collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum& frustum) const;
 
     DepthConvention3D depth;

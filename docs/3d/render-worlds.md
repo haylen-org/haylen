@@ -102,7 +102,7 @@ The ambient and hemisphere lights reach every surface, so they fill the sides th
 
 ## Shadows
 
-A directional or spot light casts shadows when its `castsShadows` is `true`. Every instance casts a shadow unless its own `castsShadows` is `false`, which suits glass, a particle or an object of the user interface. Blended surfaces cast none.
+A directional, spot or point light casts shadows when its `castsShadows` is `true`. Every instance casts a shadow unless its own `castsShadows` is `false`, which suits glass, a particle or an object of the user interface. Blended surfaces cast none.
 
 ```lua
 local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -2, -1), castsShadows = true})

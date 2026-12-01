@@ -271,6 +271,21 @@ TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
 }
 
+// A point light takes the six faces of a cube from the tiles of the spot lights, and a light past the last free tile lights the view without shadows.
+TEST_F(Renderer3DTest, GivesPointLightsTheSixFacesOfACube) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 30.0F, .position = {0.0F, 2.0F, 0.0F}, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 6U);
+
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 20.0F, .position = {1.0F, 2.0F, 0.0F}, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .intensity = 10.0F, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 5.0F, .position = {-1.0F, 2.0F, 0.0F}, .castsShadows = true}));
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 13U);
+}
+
 // A device that samples no depth image draws the views without shadows and says so in the log once.
 TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepth) {
     // clang-format off
