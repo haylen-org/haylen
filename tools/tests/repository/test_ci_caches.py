@@ -29,9 +29,6 @@ class CiCachesTest:
         def list(self, prefix: str) -> dict[str, str]:
             return {key: stored for key, (_, stored) in self.objects.items() if key.startswith(prefix) and key not in self.hidden}
 
-        def read(self, key: str) -> str:
-            return self.objects[key][0].decode()
-
         def download(self, key: str, path: Path) -> None:
             path.write_bytes(self.objects[key][0])
 
@@ -212,3 +209,27 @@ class CiCachesTest:
 
         assert "engine/cmake/patches/" in result.stdout
         assert [line for line in result.stdout.splitlines() if not line.endswith(": eol: lf")] == []
+
+    def test_a_job_that_used_no_sources_saves_no_list(self, tmp_path: Path):
+        bucket = CiCachesTest.Bucket()
+
+        downloaded, uploads, _ = CiCachesTest.job(tmp_path / "job", bucket, "pins", [])
+
+        assert downloaded == []
+        assert uploads == []
+
+    def test_an_empty_list_of_the_bucket_restores_nothing(self, tmp_path: Path):
+        bucket = CiCachesTest.Bucket()
+        bucket.objects["dependencies/sources/Linux/lists/pins/e3b0c44298fc1c14.txt"] = (b"", "2026-11-30T00:00:00+00:00")
+        packages = [("harfbuzz", "origin", CiCachesTest.HARFBUZZ)]
+
+        downloaded, uploads, _ = CiCachesTest.job(tmp_path / "job", bucket, "pins", packages)
+
+        assert downloaded == ["harfbuzz"]
+        assert len(uploads) == 2
+
+    def test_the_bucket_reads_each_object_in_one_request(self):
+        sources = (CiCachesTest.ACTIONS / "caches" / "sources.py").read_text(encoding="utf-8")
+
+        assert '"s3api", "get-object"' in sources
+        assert '"s3", "cp"' not in sources

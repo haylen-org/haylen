@@ -41,11 +41,9 @@ class DependencySources:
             listing = json.loads(answer) if answer.strip() else {}
             return {item["Key"]: item["LastModified"] for item in listing.get("Contents", [])}
 
-        def read(self, key: str) -> str:
-            return self.run(["s3", "cp", f"s3://{self.name}/{key}", "-"])
-
         def download(self, key: str, path: Path) -> None:
-            self.run(["s3", "cp", f"s3://{self.name}/{key}", str(path), "--only-show-errors"])
+            # One request of the whole object, since R2 refuses the ranged requests of "aws s3 cp" for an object of no bytes.
+            self.run(["s3api", "get-object", "--bucket", self.name, "--key", key, str(path)])
 
         def create(self, path: Path, key: str) -> bool:
             """Stores the file under a key that the bucket does not hold, and tells whether it did, since the bucket refuses the write once another job stored the key first."""
@@ -108,7 +106,7 @@ class DependencySources:
     def restore(self, system: str, pins: str) -> None:
         objects = self.bucket.list(DependencySources.prefix(system))
         lists = DependencySources.lists(objects, system, pins)
-        wanted = sorted({line for key in lists for line in self.bucket.read(key).splitlines()})
+        wanted = sorted({line for key in lists for line in self.read_list(key)})
 
         present = [source for source in wanted if DependencySources.package_key(system, source) in objects]
         for source in sorted(set(wanted) - set(present)):
@@ -120,6 +118,12 @@ class DependencySources:
 
         print(f"Restored {len(present)} of the {len(wanted)} sources that the lists of the bucket name.")
         self.state.write_text(json.dumps({"system": system, "pins": pins, "restored": present}), encoding="utf-8")
+
+    def read_list(self, key: str) -> list[str]:
+        with tempfile.TemporaryDirectory(dir=self.temporary) as temporary:
+            path = Path(temporary) / "list.txt"
+            self.bucket.download(key, path)
+            return path.read_text(encoding="utf-8").splitlines()
 
     @staticmethod
     def lists(objects: dict[str, str], system: str, pins: str) -> list[str]:
@@ -172,6 +176,10 @@ class DependencySources:
             print(f'The job downloaded the source "{source}" from its origin.')
             if DependencySources.package_key(system, source) not in objects:
                 self.save_source(system, source, used[source])
+
+        if not used:
+            print("The CMake trees of the job used no sources, so it saves no list.")
+            return
 
         listing = DependencySources.listing(used)
         list_key = DependencySources.list_key(system, state["pins"], listing)
