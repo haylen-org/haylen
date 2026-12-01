@@ -1285,6 +1285,102 @@ Takes the soft body out of its world. Destroying a destroyed soft body does noth
 | `category`, `mask`, `group` | integer | read and write | Its collision filter. |
 | `valid` | boolean | read | Whether the soft body and its world live. |
 
+## Ragdoll3D
+
+A `Ragdoll3D`, named `haylen.Ragdoll3D` in messages, is a ragdoll of the bones of a [`Skeleton3D`](animation3d.md#skeleton3d): a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone. It falls limp, follows a pose of the skeleton with the motors of its joints, or moves as kinematic bodies along an animation, and it reads its pose back for an animation to blend from. The [guide](../3d/physics.md#ragdolls-and-physical-animation) explains how. Parts count from one, in the order of the option `parts`. Every member but `valid` and `destroy` raises `The 3D ragdoll was destroyed.` once it is gone, and `The 3D physics world of the ragdoll was destroyed.` once its world is gone.
+
+### world:addRagdoll(options)
+
+Makes a ragdoll in the rest pose of the skeleton, with every part dynamic and its motors off. An unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `skeleton` | Skeleton3D | required | The skeleton whose bones the parts follow. |
+| `parts` | list | required | The parts, tables of the keys below, one for each bone that has a body. |
+| `position`, `rotation` | Vec3, Quat | the origin, no turn | Where the skeleton stands in the world. |
+| `motorFrequency`, `motorDamping` | number | `8`, `1` | The spring through which the motors drive toward a pose, in hertz and as a damping ratio. |
+| `maxMotorTorque` | number | `500` | The most each motor drives with at a strength of 1, in newton meters. |
+| `linearDamping`, `angularDamping` | number | `0.05`, `0.2` | The damping of every part. |
+| `category`, `mask`, `group` | as for bodies | as for bodies | The collision filter of every part. |
+
+Each part takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `bone` | string | required | The bone of the part. |
+| `shape` | CollisionShape3D | required | The solid shape of its body. |
+| `position`, `rotation` | Vec3, Quat | the origin, no turn | Where the shape sits in the space of the bone. |
+| `mass` | number | the mass of the shape | The mass of the part in kilograms. |
+| `axis` | Vec3 | `{0, 1, 0}` | The twist axis in the space of the bone, along the limb. |
+| `swingLimit` | number | `0.5` | The half angle of the cone that the limb swings in, in radians. |
+| `twistLower`, `twistUpper` | number | `-0.3`, `0.3` | How far the limb twists around its axis each way, in radians. |
+
+- A bone that the skeleton lacks raises `A part of a 3D ragdoll names the bone "<bone>", which its skeleton lacks.`, and two parts on one bone raise `Two parts of a 3D ragdoll name the bone "<bone>". Give each bone one part at most.`.
+- Parts that do not form one tree raise `The parts of a 3D ragdoll form one tree, so exactly one of them has no ancestor bone with a part.`.
+- A missing shape or a value that a body or a joint refuses raises the sentence of [`world:addBody`](#worldaddbodyoptions) or of [`world:addJoint`](#worldaddjointtype-first-second-options).
+
+```lua
+local ragdoll = world:addRagdoll({
+    skeleton = skeleton,
+    position = {0, 0, 0},
+    parts = {
+        {bone = 'Hips', shape = physics3d.newBox({0.3, 0.2, 0.2}), position = {0, 0.1, 0}},
+        {bone = 'Spine', shape = physics3d.newBox({0.32, 0.3, 0.2}), position = {0, 0.15, 0}, swingLimit = 0.6},
+        {bone = 'Head', shape = physics3d.newSphere(0.12), position = {0, 0.1, 0}, swingLimit = 0.7},
+        {bone = 'UpperArm.L', shape = physics3d.newCapsule(0.3, 0.06), position = {0, 0.15, 0}, swingLimit = 1.4, twistLower = -1, twistUpper = 1},
+    },
+})
+```
+
+### ragdoll:body(part) and ragdoll:joint(part)
+
+Return the [`Body3D`](#body3d) of a part, and the [`Joint3D`](#joint3d) that holds it to its parent part, or `nil` for the root part. A part outside the ragdoll raises a bad argument error with `the part is outside the ragdoll`.
+
+### ragdoll:findPart(bone)
+
+Returns the part of the bone named `bone`, or `nil` for a bone without a part.
+
+### ragdoll:setPose(pose, placement)
+
+Places every part where the [`Pose3D`](animation3d.md#pose3d) `pose` and the placement `{position, rotation}` put its bone, at rest, such as when the ragdoll starts from the frame of an animation. A pose of another skeleton raises `A 3D ragdoll takes the poses of its own skeleton.`.
+
+### ragdoll:moveToPose(pose, seconds, placement)
+
+Moves every part of a kinematic ragdoll as a kinematic body to where the pose and the placement put its bone by the end of `seconds`, so an animated character pushes what it touches. A ragdoll that turns dynamic afterward keeps the velocities of these moves. A dynamic ragdoll raises `Only a kinematic 3D ragdoll moves along a pose. Make it kinematic first, or drive a dynamic one with its motors.`.
+
+### ragdoll:driveToPose(pose)
+
+Gives the motor of every joint the rotation of the pose as its target, which the motors drive toward by `motorStrength`.
+
+```lua
+function scene:fixedUpdate(seconds)
+    self.animator:update(seconds)
+    self.ragdoll:driveToPose(self.pose)
+    self.world:step(seconds)
+end
+```
+
+### ragdoll:readPose(pose)
+
+Writes the local transforms of the bones with parts into the pose from where the bodies are, and returns the position and the rotation of the placement that keeps the local transform of the root bone of the pose, so an animation blends from the fallen ragdoll to a clip that gets up. The bones without parts keep their local transforms.
+
+```lua
+local position, rotation = ragdoll:readPose(fallen)
+```
+
+### ragdoll:destroy()
+
+Takes the bodies and joints of the ragdoll out of the world at once. Destroying a destroyed ragdoll does nothing.
+
+### Ragdoll3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `partCount` | integer | read | The parts. |
+| `kinematic` | boolean | read and write | Whether the parts move as kinematic bodies along `ragdoll:moveToPose`, or fall and follow their motors as dynamic bodies. |
+| `motorStrength` | number | read and write | How hard the motors follow the target pose, from 0, which leaves the ragdoll limp, to 1, which drives at `maxMotorTorque`. A value outside 0 to 1 raises `The motor strength of a 3D ragdoll goes from 0, limp, to 1, which drives at its max motor torque.`. |
+| `valid` | boolean | read | Whether the ragdoll and its world live. |
+
 ## GltfPhysics3D
 
 A `GltfPhysics3D`, named `haylen.GltfPhysics3D` in messages, holds the bodies, triggers and joints that a [glTF document](gltf.md) describes with the extensions `KHR_physics_rigid_bodies` and `KHR_implicit_shapes`, added to a world. The [guide](../3d/physics.md#physics-of-gltf-files) explains what each part of the file becomes. Every member but `valid` and `destroy` raises `The glTF physics was destroyed.` once it is gone, and `The 3D physics world of the glTF physics was destroyed.` once its world is gone.

@@ -1,6 +1,6 @@
 # 🪨 3D physics
 
-This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies, characters, vehicles and soft bodies move, what a world reports about contacts, sensors and sleep, how the app finds bodies with rays and shapes, how bodies draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
+This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies, characters, vehicles, soft bodies and ragdolls move, what a world reports about contacts, sensors and sleep, how the app finds bodies with rays and shapes, how bodies draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
 
 ## Worlds
 
@@ -18,7 +18,7 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
-A world belongs to its owner, such as the scene that made it, and ends with it, so a world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone. Its bodies, joints, characters, vehicles and soft bodies end with it, so their `valid` turns `false`, and destroying one of them afterward does nothing.
+A world belongs to its owner, such as the scene that made it, and ends with it, so a world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone. Its bodies, joints, characters, vehicles, soft bodies and ragdolls end with it, so their `valid` turns `false`, and destroying one of them afterward does nothing.
 
 An app makes as many worlds as it needs, such as one for the level and one for a preview of an object that turns in a menu. Worlds never touch each other.
 
@@ -395,6 +395,23 @@ The mesh that draws a soft body takes its indices from `shape:faces()` once, and
 ### What soft bodies meet
 
 Soft bodies collide with the rigid bodies whose filters they meet, static, kinematic and dynamic, and never with each other. The queries of the world, sensors and virtual characters find rigid bodies alone, so a ray aims through a curtain and a trigger ignores the flag in its area. Wind fields push soft bodies, while the other force fields and water act on rigid bodies alone.
+
+## Ragdolls and physical animation
+
+A ragdoll is a character whose bones are bodies, so it falls, tumbles and lands as a body does, such as a character knocked out by an explosion. A [`Ragdoll3D`](../lua-api/physics3d.md#ragdoll3d), which `world:addRagdoll` makes, takes the [skeleton](animation.md) of the character and a part for each bone that has a body, usually the hips, the spine, the head and the upper and lower limbs, while the fingers and other small bones follow the parts above them. Each part is a solid shape in the space of its bone, joined to the part of its nearest ancestor bone by a swing twist joint at the bone, whose cone limits how far the limb swings and whose twist limits how far it turns around itself. The bodies of a joint never collide with each other, while the other parts do, so an arm rests on the chest instead of passing through it.
+
+```lua
+local ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts, position = hero.position})
+ragdoll:setPose(hero.pose, {position = hero.position, rotation = hero.rotation})
+```
+
+A ragdoll works in three ways, and a character moves between them as its story goes:
+
+- Limp, with its motors off, it falls under gravity and the hits it takes, which is the ragdoll of a knocked out character.
+- Kinematic, it moves its parts along the animation with `ragdoll:moveToPose` before every step, so the animated character pushes crates and knocks over what it walks into, while nothing pushes it back. Once the ragdoll turns dynamic it keeps the velocity of each part, so a character hit while running falls on with the speed of its run instead of stopping in the air.
+- Driven, its motors follow the pose of the animation with `ragdoll:driveToPose` by the strength `motorStrength`, from 0, limp, to 1. This is physical animation: the character plays its animation while the hits it takes push its limbs, and a strength that falls over a second blends a character that stands into one that goes limp, or the other way around.
+
+A ragdoll that lies still hands its pose back with `ragdoll:readPose`, which writes the local transforms of its bones into a pose and returns the placement of the skeleton. An animation then blends from that pose into a clip that gets up, so the character rises from where and how it fell.
 
 ## Physics of glTF files
 

@@ -85,6 +85,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/physics/Grabber3DBinding.cpp
   src/3d/physics/JointBinding.cpp
   src/3d/physics/Physics3DBinding.cpp
+  src/3d/physics/Ragdoll3DBinding.cpp
   src/3d/physics/RigidCharacter3DBinding.cpp
   src/3d/physics/Senses3DBinding.cpp
   src/3d/physics/SoftBody3DBinding.cpp

@@ -292,6 +292,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/JointValidator.cpp
   src/3d/physics/QueryJobs3D.cpp
   src/3d/physics/QueryValidator3D.cpp
+  src/3d/physics/Ragdoll3D.cpp
   src/3d/physics/RayBatch3D.cpp
   src/3d/physics/Raycast3D.cpp
   src/3d/physics/RigidCharacter3D.cpp

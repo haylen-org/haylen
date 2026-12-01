@@ -13,6 +13,7 @@
 #include "3d/physics/GltfPhysics3DBinding.hpp"
 #include "3d/physics/Grabber3DBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
+#include "3d/physics/Ragdoll3DBinding.hpp"
 #include "3d/physics/RigidCharacter3DBinding.hpp"
 #include "3d/physics/Senses3DBinding.hpp"
 #include "3d/physics/SoftBody3DBinding.hpp"
@@ -137,6 +138,7 @@ void Physics3DBinding::install(lua_State* L) {
     Boat3DBinding::install(L);
     GltfPhysics3DBinding::install(L);
     SoftBody3DBinding::install(L);
+    Ragdoll3DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics3d", &open);
 }
 
