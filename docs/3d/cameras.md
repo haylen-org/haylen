@@ -1,6 +1,6 @@
 # 🎥 3D cameras
 
-This guide explains the cameras of 3D: where a camera stands and looks, the three projections, how a view keeps its shape when the window changes, physical cameras with their lens and exposure, the part of the destination a view covers, what a view clears, oblique planes, jitter, and how points of the world and of the screen turn into each other. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#camera3d) lists every property and method.
+This guide explains the cameras of 3D: where a camera stands and looks, the three projections, how a view keeps its shape when the window changes, physical cameras with their lens and exposure, the part of the destination a view covers, what a view clears, first-person views, oblique planes, jitter, and how points of the world and of the screen turn into each other. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#camera3d) lists every property and method.
 
 ## What a camera is
 
@@ -82,6 +82,26 @@ The property `clear` says what the view holds before it draws:
 | `color` | Clears to `clearColor` and to the farthest depth. The default. |
 | `depth` | Keeps the colors that the destination holds and clears only the depth, so the view draws over what lies under it, such as a weapon over the world. |
 | `none` | Keeps the colors and the depth that the view drew last. |
+
+## First-person views
+
+The hands and the tools of a first-person view, a view model, stay in front of the camera and keep their shape however close the camera comes to a wall. A second camera draws them: it stands where the first camera stands, sees only their layer through its `layers`, takes a field of view and near and far planes of its own, and clears only the depth with `clear = 'depth'`. Its view draws after the view of the world, with a higher `order`, so the tool covers the world but never meets its depth and never sinks into a wall, while the field of view of the world camera can change, such as when it zooms, without stretching the tool. Both cameras draw the same world, so the tool takes the lights of the world. A tool that should cast no shadow on the world takes `castsShadows = false`.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local tool = world:add({mesh = blade, materials = {steel}, layers = 2, castsShadows = false})
+local eye = graphics3d.newCamera({position = m.vec3(0, 1.6, 2), fieldOfView = 1.2, layers = 1})
+local held = graphics3d.newCamera({fieldOfView = 0.8, nearPlane = 0.05, farPlane = 5, clear = 'depth', layers = 2})
+
+function scene:render()
+    held.position, held.rotation = eye.position, eye.rotation
+    tool.transform = eye.worldMatrix * m.compose({0.22, -0.18, -0.45})
+    graphics3d.render(world, eye)
+    graphics3d.render(world, held, {order = 1})
+end
+```
 
 ## Depth
 

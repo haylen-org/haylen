@@ -8,5 +8,6 @@ return {
         {code = 'G3D-002', title = 'Lights', description = 'Rows of plastic and gold spheres from smooth to rough, lit by a sun, a sky over the ground, a circling lamp and a sweeping spot, alone or together, through each curve of tone mapping, with the lights that the view takes and those it cuts.', module = 'lights'},
         {code = 'G3D-003', title = 'Material textures', description = 'A panel of tiles whose normal texture bevels each tile, whose metallic and roughness texture polishes the tiles and roughens the grout, whose occlusion texture darkens the grout and whose emissive texture lights a strip, under a circling lamp, with each texture on or off.', module = 'material-textures'},
         {code = 'G3D-004', title = 'Shadows', description = 'Spheres and boxes on a floor casting the shadows of a sun that circles the sky through one to four cascades, of a sweeping spot light and of a circling lamp, with a glass box that casts none, and the tiles of the shadow atlas that the frame drew.', module = 'shadows'},
+        {code = 'G3D-005', title = 'First-person view', description = 'A tool held in front of a camera that walks up to a wall, drawn by a camera with a field of view of its own that clears only the depth, so it never sinks into the wall, or drawn with the world, where it does.', module = 'first-person'},
     },
 }

@@ -727,6 +727,44 @@ TEST_P(GpuRenderer3DTest, LightsEveryPixelWithEveryLampOfItsCluster) {
     }
 }
 
+// A tool held half a meter in front of the camera, in a layer that a second camera draws with a field of view of its own after the world, clearing only the depth, covers a wall that stands nearer than the tool, while a tool that the camera of the world draws sinks behind that wall.
+TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Material3D brick = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    const graphics3d::Material3D steel = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 1.0F, 0.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = wall, .materials = {brick}, .transform = math::Mat4::compose({0.0F, 0.0F, 3.7F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .layers = 1}));
+    const graphics3d::MeshInstance3D tool = world->add({.mesh = makeCube(0.1F), .materials = {steel}, .transform = math::Mat4::compose({0.0F, 0.0F, 3.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .layers = 2});
+    camera.layers = 1;
+    graphics3d::Camera3D held = camera;
+    held.fieldOfView = 0.8F;
+    held.nearPlane = 0.05F;
+    held.clear = graphics3d::Camera3D::Clear::Depth;
+    held.layers = 2;
+
+    // clang-format off
+    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &held](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        graphics3d::Renderer3D& renderer = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        renderer.render(world, camera);
+        renderer.render(world, held, {.order = 1});
+        engine.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+    fixture->frames(2);
+    std::optional<graphics::Image> apart;
+    // clang-format off
+    fixture->engine().getGraphics().readTarget(target, [&apart](std::optional<graphics::Image> read, const std::string&) {
+        apart = std::move(read);
+    });
+    // clang-format on
+    ASSERT_TRUE(fixture->frameUntil([&apart] { return apart.has_value(); }));
+    expectColor(*apart, kSize / 2, kSize / 2, {0.0F, 1.0F, 0.0F, 1.0F});
+    expectColor(*apart, 2, 2, {1.0F, 0.0F, 0.0F, 1.0F});
+
+    world->setLayers(tool, 1);
+    expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer3DTest);
 
