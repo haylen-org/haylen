@@ -11,6 +11,7 @@ from haylen.native.cmake_app import CMakeApp
 from haylen.native.native_library import NativeLibrary
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_template import AndroidTemplate
+from haylen.platforms.prefix_maps import PrefixMaps
 
 
 @dataclass(frozen=True)
@@ -52,10 +53,10 @@ class AndroidNativeBuild:
     def abis(self) -> tuple[str, ...]:
         return tuple(project.target.abi for project in self.product.projects)
 
-    def cmake_lists(self, release: bool) -> str:
-        """The CMake project of the native code, which picks the SDK of each ABI by the ABI that Gradle builds."""
+    def cmake_lists(self, release: bool, maps: PrefixMaps) -> str:
+        """The CMake project of the native code, which picks the SDK of each ABI by the ABI that Gradle builds and maps the folders of the machine in every compile of the app and of its native libraries."""
         lines = [f"set({CMakeApp.text('HAYLEN_SDK_' + project.target.abi)} {CMakeApp.text(project.sdk.file(AndroidPlatform.CMAKE_FILE).as_posix())})" for project in self.product.projects]
-        tokens = {"SDKS": "\n".join(lines), "APP": self.app_lines(release), "LIBRARIES": self.library_lines()}
+        tokens = {"PREFIX_MAPS": maps.cmake(toolchain=True), "SDKS": "\n".join(lines), "APP": self.app_lines(release), "LIBRARIES": self.library_lines()}
         return AndroidTemplate.render(AndroidTemplate.NATIVE, tokens)
 
     def app_lines(self, release: bool) -> str:

@@ -234,6 +234,8 @@ class AndroidProjectTest:
         assert f"haylen_add_app(haylen-app CPP SOURCES {CMakeApp.text((app / 'src' / 'App.cpp').as_posix())} CONTENT" in cmake
         assert f"target_compile_definitions(haylen-app PRIVATE {CMakeApp.text('GAME=1')})" in cmake
         assert "add_subdirectory(" in cmake
+        # The native libraries compile with the maps of the folders of the machine, which the project gives before it adds them.
+        assert cmake.index(f"[[-ffile-prefix-map={app.resolve().as_posix()}/=app/]]") < cmake.index("add_subdirectory(")
         assert "BOOTSTRAP" not in cmake
         assert 'targets += listOf("haylen-app", "physics")' in script
         assert '"-DCMAKE_CXX_SCAN_FOR_MODULES=OFF"' in script

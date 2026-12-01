@@ -24,6 +24,7 @@ from haylen.platforms.android.android_splash import AndroidSplash
 from haylen.platforms.android.android_template import AndroidTemplate
 from haylen.platforms.android.java_properties import JavaProperties
 from haylen.platforms.generated_tree import GeneratedTree
+from haylen.platforms.prefix_maps import PrefixMaps
 from haylen.platforms.product_folders import ProductFolders
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.gradle import Gradle
@@ -74,7 +75,7 @@ class AndroidProject:
         files[AndroidProject.LOCAL_PROPERTIES] = self.local_properties().encode()
         files |= AndroidSplash.files(self.product.app)
         if self.native.targets:
-            files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None).encode()
+            files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
         files |= self.native.prebuilt_files()
         for destination, source in self.plugins.files().items():
             if destination in files:

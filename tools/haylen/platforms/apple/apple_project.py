@@ -25,6 +25,7 @@ from haylen.platforms.apple.property_lists import PropertyLists
 from haylen.platforms.apple.splash_catalog import SplashCatalog
 from haylen.platforms.backend_registry import BackendRegistry
 from haylen.platforms.generated_tree import GeneratedTree
+from haylen.platforms.prefix_maps import PrefixMaps
 from haylen.platforms.product_folders import ProductFolders
 from haylen.plugins.merged_contribution import MergedContribution
 from haylen.toolchains.xcodegen import XcodeGen
@@ -94,7 +95,7 @@ class AppleProject:
             SplashCatalog.write(self.tree, self.product.app, AppleProject.TEMPLATE / AppleProject.SPLASH_LOGO)
         self.tree.copy(AppleSdkFiles.SWIFT_HELPERS_NAME, self.sdk.file(AppleSdkFiles.SWIFT_HELPERS))
 
-        native = AppleNativeLibraries(self.context, self.product, self.target, self.folders.build).place()
+        native = AppleNativeLibraries(self.context, self.product, self.target, self.folders.build, PrefixMaps.of(self.product, self.folders)).place()
         if native.registry is not None:
             self.tree.write_bytes(AppleNativeLibraries.REGISTRY, native.registry.encode("utf-8"))
         extensions = dict(AppExtension.target(self.tree, extension, self.target) for extension in self.project.of_type(AppleContributions.APP_EXTENSION))

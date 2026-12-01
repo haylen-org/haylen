@@ -52,6 +52,7 @@ from haylen.platforms.override_section import OverrideSection
 from haylen.platforms.package_request import PackageRequest
 from haylen.platforms.platform_backend import PlatformBackend
 from haylen.platforms.platform_description import PlatformDescription
+from haylen.platforms.prefix_maps import PrefixMaps
 from haylen.platforms.preparation import Preparation
 from haylen.platforms.prepared_project import PreparedProject
 from haylen.platforms.product_component import ProductComponent
@@ -209,7 +210,7 @@ class DesktopBackend(PlatformBackend):
             content = product.package.stage(folders.package)
 
         project = product.primary
-        HostNativeLibraries(self.context).place(project, project.sdk.file("cmake"), folders.build / "libraries", native)
+        HostNativeLibraries(self.context).place(project, project.sdk.file("cmake"), folders.build / "libraries", native, PrefixMaps.of(product, folders))
         tree = GeneratedTree(folders.project)
         for warning in DesktopProject(product, content, native, bootstrap).write(tree):
             self.context.terminal.warning(warning)
@@ -262,7 +263,7 @@ class DesktopBackend(PlatformBackend):
         return VerificationReport(tuple(checks))
 
     def symbols(self, product: BuildProduct, layout: DesktopLayout) -> list[VerificationCheck]:
-        """Checks that the executable of a release ships stripped on Linux and that its symbols resolve an address of the engine: the debug file on Linux, whose line tables the tooling reads, and the PDB with DbgHelp on Windows. On Linux the executable and its debug file name no folder of this machine, while MSVC keeps the full paths of the sources of a Windows build, which no documented option maps."""
+        """Checks that the executable of a release ships stripped on Linux and that its symbols resolve an address of the engine: the debug file on Linux, whose line tables the tooling reads, and the PDB with DbgHelp on Windows. On Linux the executable, the native libraries beside it and the debug file name no folder of this machine, while MSVC keeps the full paths of the sources of a Windows build, which no documented option maps."""
         folder = product.prepared.folders.symbols
         if product.prepared.product.platform == "windows":
             pdb = folder / f"{layout.executable.stem}.pdb"
@@ -279,9 +280,10 @@ class DesktopBackend(PlatformBackend):
             )
         debug = folder / f"{layout.executable.name}.debug"
         checks.append(SymbolResolution.verify(ElfSymbols().resolve(debug), debug, DesktopBackend.NAME))
-        resolved = product.prepared.product
-        folders = MachineFolders.of(resolved.app.folder, resolved.primary.sdk.manifest.folder, self.context.environment)
-        checks.append(MachineFolders.verify((layout.executable, debug), folders, DesktopBackend.NAME))
+        folders = MachineFolders.of(product.prepared, self.context.environment)
+        libraries = sorted(path for path in layout.libraries.glob("*") if path.is_file())
+        shipped = [MachineFolders.Shipped.of_file(path) for path in (layout.executable, *libraries, debug)]
+        checks.append(MachineFolders.verify(shipped, folders, DesktopBackend.NAME))
         return checks
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:

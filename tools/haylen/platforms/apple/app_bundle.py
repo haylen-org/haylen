@@ -8,7 +8,10 @@ from haylen.platforms.apple.property_lists import PropertyLists
 
 
 class AppBundle:
-    """Reads what a built Apple app holds: its Info.plist, its executable and the code it loads, the architectures of its code, the system frameworks and libraries it links, the Objective-C classes of its code, the entitlements it is signed with and its privacy manifest. A macOS or Mac Catalyst app keeps its files in `Contents`, and the others at the root of the bundle."""
+    """Reads what a built Apple app holds: its Info.plist, its executable and the code it loads, its Mach-O files, the architectures of its code, the system frameworks and libraries it links, the Objective-C classes of its code, the entitlements it is signed with and its privacy manifest. A macOS or Mac Catalyst app keeps its files in `Contents`, and the others at the root of the bundle."""
+
+    # The first bytes of a Mach-O file of 32 or 64 bits and of a universal file, which the files of Apple platforms store big-endian or little-endian.
+    MACH_O = frozenset({bytes.fromhex(magic) for magic in ("feedface", "cefaedfe", "feedfacf", "cffaedfe", "cafebabe", "bebafeca")})
 
     def __init__(self, context: ToolingContext, path: Path, mac: bool) -> None:
         self.context = context
@@ -31,6 +34,16 @@ class AppBundle:
         """The files that hold the code of the app: its executable and, in the Debug builds of Xcode, the `.debug.dylib` next to it, which holds the code while the executable only loads it."""
         debug = self.executable.with_name(self.executable.name + ".debug.dylib")
         return [self.executable, *([debug] if debug.is_file() else [])]
+
+    def binaries(self) -> list[Path]:
+        """Every Mach-O file of the bundle, universal or of one architecture: the executable of the app and of its app extensions and the native libraries it embeds, told apart from the other files by their first four bytes."""
+        found = []
+        for path in sorted(self.path.rglob("*")):
+            if path.is_file() and not path.is_symlink():
+                with path.open("rb") as file:
+                    if file.read(4) in AppBundle.MACH_O:
+                        found.append(path)
+        return found
 
     def architectures(self) -> set[str]:
         return set(self.context.process.capture(["lipo", "-archs", self.executable]).split())

@@ -12,6 +12,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.native.cmake_tree import CMakeTree
 from haylen.native.native_library import NativeLibrary
 from haylen.native.xc_framework import XcFramework
+from haylen.platforms.prefix_maps import PrefixMaps
 from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 
@@ -24,8 +25,8 @@ class HostNativeLibraries:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def place(self, project: ResolvedProject, package: Path, builds: Path, folder: Path) -> tuple[Path, ...]:
-        """Builds or copies every library of a project into `folder`, which it empties first, with the CMake package of the SDK in `package`, and the build trees of the libraries under `builds`, and returns the placed libraries."""
+    def place(self, project: ResolvedProject, package: Path, builds: Path, folder: Path, maps: PrefixMaps) -> tuple[Path, ...]:
+        """Builds or copies every library of a project into `folder`, which it empties first, with the CMake package of the SDK in `package`, the build trees of the libraries under `builds` and the folders of the machine mapped in their compiles, and returns the placed libraries."""
         Folders.remove(folder)
         folder.mkdir(parents=True)
         placed = []
@@ -33,11 +34,11 @@ class HostNativeLibraries:
             if library.cmake is None:
                 placed.append(HostNativeLibraries.copy_into(HostNativeLibraries.prebuilt(library, project.platform), folder))
                 continue
-            built = self.build(library, project.platform, package, builds / library.name)
+            built = self.build(library, project.platform, package, builds / library.name, maps)
             placed.append(HostNativeLibraries.copy_into(built, folder))
         return tuple(placed)
 
-    def build(self, library: NativeLibrary, platform: str, package: Path, folder: Path) -> Path:
+    def build(self, library: NativeLibrary, platform: str, package: Path, folder: Path, maps: PrefixMaps) -> Path:
         """Configures and builds the target of a library, which takes the name of the library, as a shared library, and returns the file it built."""
         output = folder / "out"
         command: list[object] = [
@@ -51,6 +52,7 @@ class HostNativeLibraries:
             "-DBUILD_SHARED_LIBS=ON",
             CMakeTree.WITHOUT_MODULE_SCAN,
             f"-Dhaylen_DIR={package.as_posix()}",
+            maps.project_include(folder),
         ]
         command += [f"-DCMAKE_{kind}_OUTPUT_DIRECTORY{suffix}={output.as_posix()}" for kind in ("LIBRARY", "ARCHIVE", "RUNTIME") for suffix in ("", "_RELEASE")]
         if Host.system() == "macos":

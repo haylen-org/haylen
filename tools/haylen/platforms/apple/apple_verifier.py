@@ -1,15 +1,20 @@
 import json
+import os
 import re
 from collections.abc import Mapping
+from functools import partial
+from pathlib import Path
 
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
 from haylen.core.configuration import Configuration
 from haylen.core.frozen import Frozen
+from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_contributions import AppleContributions
+from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.dsym_symbols import DsymSymbols
@@ -17,17 +22,20 @@ from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.property_lists import PropertyLists
 from haylen.platforms.backend_registry import BackendRegistry
 from haylen.platforms.build_product import BuildProduct
+from haylen.platforms.machine_folders import MachineFolders
 from haylen.platforms.symbol_resolution import SymbolResolution
 from haylen.platforms.verification_check import VerificationCheck
 from haylen.platforms.verification_report import VerificationReport
 
 
 class AppleVerifier:
-    """Examines a built Apple app for what the engine and the plugins of its target need: the architectures of its code, the system frameworks it links, the Objective-C classes of the plugins, the Info.plist keys, the entitlements it is signed with, the privacy declarations and the resources of the plugins, and in Release that it ships only the protected release of the app."""
+    """Examines a built Apple app for what the engine and the plugins of its target need: the architectures of its code, the system frameworks it links, the Objective-C classes of the plugins, the Info.plist keys, the entitlements it is signed with, the privacy declarations and the resources of the plugins, and in Release that it ships only the protected release of the app and that its code and its symbols name no folder of this machine."""
 
     SOURCE = "apple"
     # The settings of the identity of an app that values of plugins name as `$(NAME)`, which Xcode replaces when it builds the Info.plist and the entitlements.
     SETTING = re.compile(r"\$\((\w+)\)")
+    # The folder of a dSYM that holds the relocation map of each architecture, which `dsymutil` writes.
+    RELOCATIONS = "Relocations"
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -97,7 +105,36 @@ class AppleVerifier:
             dsym = product.prepared.folders.symbols / f"{product.path.name}.dSYM"
             symbols = DsymSymbols(self.context)
             checks += [SymbolResolution.verify(symbols.resolve(dsym, bundle.executable.name, architecture), dsym, AppleVerifier.SOURCE) for architecture in sorted(built)]
+            checks.append(self.machine_folders(product, bundle))
         return VerificationReport(tuple(checks))
+
+    def machine_folders(self, product: BuildProduct, bundle: AppBundle) -> VerificationCheck:
+        """Checks that the Mach-O files of the app and the debug information of its dSYMs name no folder of this machine, apart from two outputs of the tools of Apple that no option maps. The field `binary-path` of the relocation map that `dsymutil` writes into a dSYM names the binary that Xcode handed it by its full path in the build folder of the product, so the check reads every other file of the dSYMs. The Swift module of the app, which the dSYM carries for the debugger, keeps the full path of the bridging header and its preprocessed contents, which name the headers of the engine in the derived data, so the check leaves out those two records."""
+        symbols = product.prepared.folders.symbols
+        debug = [path for path in sorted(symbols.rglob("*")) if path.is_file() and AppleVerifier.RELOCATIONS not in path.relative_to(symbols).parts]
+        header = product.prepared.folders.project / AppleProject.BRIDGING_HEADER
+        shipped = [MachineFolders.Shipped.of_file(path) for path in bundle.binaries()]
+        shipped += [MachineFolders.Shipped(f"`{Repository.shown(path)}`", partial(AppleVerifier.without_bridging_header, path, header)) for path in debug]
+        folders = MachineFolders.of(product.prepared, self.context.environment)
+        return MachineFolders.verify(shipped, folders, AppleVerifier.SOURCE)
+
+    @staticmethod
+    def without_bridging_header(path: Path, header: Path) -> bytes:
+        """The bytes of a file of a dSYM without the two records of the bridging header that the Swift compiler writes into the module of the app: its path, and its contents as the preprocessor writes them, which start with the line marker of the header and end with the zero byte that the compiler appends."""
+        data = bytearray(path.read_bytes())
+        for name in dict.fromkeys(os.fsencode(spelling.as_posix()) for spelling in (header, header.resolve())):
+            marker = b'# 1 "' + name + b'"'
+            start = data.find(marker)
+            while start >= 0:
+                end = data.find(b"\0", start)
+                end = len(data) if end < 0 else end
+                data[start:end] = bytes(end - start)
+                start = data.find(marker, end)
+            start = data.find(name)
+            while start >= 0:
+                data[start : start + len(name)] = bytes(len(name))
+                start = data.find(name, start + len(name))
+        return bytes(data)
 
     @staticmethod
     def check(name: str, passed: bool, success: str, failure: str) -> VerificationCheck:

@@ -13,6 +13,8 @@ class WebSite:
     """The site that a web build makes in the products of its folder, which a server serves as it is: the page files of the project, the runtime of the page with the processor of its audio output, the worker of its content store and the page side and the worker of the Worker mode, which a page whose address holds `hosting=worker` runs the app in, the protected release of a release in `app/`, and `config.json` with the size of every download, so the loader shows progress when the server sends no length. The scripts of the page of a release are minified, while the runtime that Emscripten linked is already."""
 
     RUNTIME = "haylen.wasm"
+    # The folder of the part of the protected release that ships with the page.
+    RELEASE = "app"
     # The files that a build of the runtime writes next to its script for the default page of C++ apps, which the site replaces with its own page.
     SHELL_FILES = frozenset({"haylen.html", "haylen.shell.html", "haylen-logo.svg"})
     MODULE_SUFFIXES = frozenset({".js", ".mjs"})
@@ -34,10 +36,10 @@ class WebSite:
                 self.tree.copy(path.name, path)
         if release is not None:
             for path in sorted(release.shipped.iterdir()):
-                self.tree.copy(f"app/{path.name}", path)
+                self.tree.copy(f"{WebSite.RELEASE}/{path.name}", path)
 
         config = json.loads((self.project / WebProject.CONFIG).read_text(encoding="utf-8"))
-        downloads = [f"app/{name}" for name in release_files] if release is not None else [WebProject.ARCHIVE]
+        downloads = [f"{WebSite.RELEASE}/{name}" for name in release_files] if release is not None else [WebProject.ARCHIVE]
         config["sizes"] = {path: (self.folder / path).stat().st_size for path in (*downloads, WebSite.RUNTIME)}
         if release is not None:
             config["release"] = {"files": list(release_files)}

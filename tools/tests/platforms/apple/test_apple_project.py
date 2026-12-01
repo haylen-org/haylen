@@ -150,6 +150,15 @@ class AppleProjectTest:
         assert spec["settings"]["base"]["SWIFT_VERSION"] == "6.0"
         assert "SWIFT_VERSION" not in spec["targets"]["App"]["settings"]["base"]
 
+    def test_the_swift_module_of_a_release_keeps_no_folder_of_the_machine(self, apple):
+        target = AppleFixture.spec(apple.prepare(apple.app({})))["targets"]["App"]
+        assert target["settings"]["configs"]["Release"]["SWIFT_SERIALIZE_DEBUGGING_OPTIONS"] == "NO"
+        assert target["settings"]["configs"]["Release"]["SWIFT_ENABLE_EXPLICIT_MODULES"] == "NO"
+
+        app = apple.app({"platforms": {"apple": {"buildSettings": {"SWIFT_ENABLE_EXPLICIT_MODULES": "YES"}}}}, name="leaky")
+        with pytest.raises(InvalidManifestError, match=re.escape('"platforms.apple.buildSettings.SWIFT_ENABLE_EXPLICIT_MODULES" is "YES", while the Release configuration')):
+            apple.prepare(app)
+
     def test_the_sources_of_the_app_compile_into_the_app_target(self, apple):
         app = apple.app({"platforms": {"apple": {"sources": ["native/apple"], "buildSettings": {"SWIFT_VERSION": "5.0"}}}})
         (app / "native" / "apple").mkdir(parents=True)
@@ -171,7 +180,10 @@ class AppleProjectTest:
             in message
         )
         assert f'The key "platforms.apple.buildSettings.PRODUCT_BUNDLE_IDENTIFIER" is "com.other", while "identifier" of `{origin}` gives "com.haylen.tests".' in message
-        assert 'The key "platforms.apple.buildSettings.STRIP_STYLE" is "debugging", while the Release configuration, whose apps ship without symbols and keep them in a dSYM, gives "all".' in message
+        assert (
+            'The key "platforms.apple.buildSettings.STRIP_STYLE" is "debugging", while the Release configuration, whose apps ship without symbols and without the folders of the machine, gives "all".'
+            in message
+        )
         assert "SWIFT_VERSION" not in message
 
     def test_a_build_setting_that_repeats_its_owner_and_every_choice_of_the_app_apply(self, apple):

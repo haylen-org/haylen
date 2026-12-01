@@ -25,6 +25,7 @@ from haylen.platforms.generated_tree import GeneratedTree
 from haylen.platforms.launch_request import LaunchRequest
 from haylen.platforms.platform_backend import PlatformBackend
 from haylen.platforms.platform_description import PlatformDescription
+from haylen.platforms.prefix_maps import PrefixMaps
 from haylen.platforms.preparation import Preparation
 from haylen.platforms.prepared_project import PreparedProject
 from haylen.platforms.product_component import ProductComponent
@@ -88,7 +89,7 @@ class PlayerBackend(PlatformBackend):
 
         product.package.stage(folders.package)
         project = product.primary
-        HostNativeLibraries(self.context).place(project, project.sdk.file("cmake"), folders.build / "libraries", PlayerBackend.native_folder(folders))
+        HostNativeLibraries(self.context).place(project, project.sdk.file("cmake"), folders.build / "libraries", PlayerBackend.native_folder(folders), PrefixMaps.of(product, folders))
         return preparation.finish(GeneratedTree(folders.project), folders.project)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:

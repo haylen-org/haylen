@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
@@ -7,6 +9,7 @@ from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.target_id import TargetId
 from haylen.platforms.apple.app_bundle import AppBundle
+from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_devices import AppleDevices
 from haylen.platforms.apple.apple_launcher import AppleLauncher
@@ -25,6 +28,7 @@ from haylen.platforms.environment_report import EnvironmentReport
 from haylen.platforms.launch_request import LaunchRequest
 from haylen.platforms.platform_backend import PlatformBackend
 from haylen.platforms.platform_description import PlatformDescription
+from haylen.platforms.prefix_maps import PrefixMaps
 from haylen.platforms.preparation import Preparation
 from haylen.platforms.prepared_project import PreparedProject
 from haylen.platforms.product_component import ProductComponent
@@ -102,6 +106,7 @@ class AppleBackend(PlatformBackend):
             derived,
             "-jobs",
             self.context.jobs,
+            *AppleBackend.machine_settings(PrefixMaps.of(product, prepared.folders), prepared.folders.build, product.configuration),
             "build",
         ]
         if target.device:
@@ -124,6 +129,16 @@ class AppleBackend(PlatformBackend):
             release = ProtectedReleases.last(product.app, AppleTarget.RELEASE_PROFILE)
             auxiliary += BackgroundAssetPacks(self.context).package(product.primary, target, release, prepared.folders.products / "asset-packs")
         return BuildProduct(prepared, path, "app", components, tuple(auxiliary))
+
+    @staticmethod
+    def machine_settings(maps: PrefixMaps, compile_folder: Path, configuration: Configuration) -> list[str]:
+        """The settings of the command line that keep the folders of the machine out of every compile of Xcode, the targets of the project and the Swift packages of the plugins alike, which only the command line reaches: the maps, after the flags that the targets give themselves through `$(inherited)`, and in Release the settings of the Swift modules that the dSYM carries. Xcode splits a setting at every space that no quotes hold, so each flag keeps its quotes."""
+        clang = " ".join(f'"{flag}"' for flag in maps.clang(compile_folder))
+        swift = " ".join(f'"{flag}"' for flag in maps.swift())
+        settings = [f"OTHER_CFLAGS=$(inherited) {clang}", f"OTHER_SWIFT_FLAGS=$(inherited) {swift}"]
+        if configuration is Configuration.RELEASE:
+            settings += [f"{name}={value}" for name, value in AppleBuildSettings.SWIFT_MODULES.items()]
+        return settings
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         return AppleVerifier(self.context).verify(product, AppleBackend.target_of(product.prepared.product))

@@ -5,4 +5,5 @@ project(app LANGUAGES C CXX)
 {{SDKS}}
 set(haylen_DIR "${HAYLEN_SDK_${ANDROID_ABI}}")
 find_package(haylen CONFIG REQUIRED)
+{{PREFIX_MAPS}}
 {{APP}}{{LIBRARIES}}

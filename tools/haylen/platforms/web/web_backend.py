@@ -1,4 +1,5 @@
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 from typing import ClassVar
@@ -25,6 +26,7 @@ from haylen.platforms.contribution_type import ContributionType
 from haylen.platforms.environment_report import EnvironmentReport
 from haylen.platforms.generated_tree import GeneratedTree
 from haylen.platforms.launch_request import LaunchRequest
+from haylen.platforms.machine_folders import MachineFolders
 from haylen.platforms.merge_mode import MergeMode
 from haylen.platforms.override_section import OverrideSection
 from haylen.platforms.platform_backend import PlatformBackend
@@ -171,8 +173,8 @@ class WebBackend(PlatformBackend):
         return BuildProduct(prepared, folders.products, "site", components, auxiliary)
 
     @staticmethod
-    def symbols(product: BuildProduct) -> list[VerificationCheck]:
-        """Checks that the WebAssembly module of a release ships without its symbols and that the symbol map and the source map beside it resolve an address of the engine."""
+    def symbols(product: BuildProduct, environment: Mapping[str, str]) -> list[VerificationCheck]:
+        """Checks that the WebAssembly module of a release ships without its symbols, that the symbol map and the source map beside it resolve an address of the engine, and that the site and its symbols name no folder of this machine."""
         module = WasmSymbols(product.path / "haylen.wasm")
         checks = []
         unstripped = module.unstripped_sections()
@@ -186,7 +188,16 @@ class WebBackend(PlatformBackend):
         folder = product.prepared.folders.symbols
         symbol_map, source_map = (folder / name for name in WebBackend.SYMBOL_FILES)
         checks.append(SymbolResolution.verify(module.resolve(symbol_map, source_map), folder, WebBackend.SOURCE))
+        checks.append(WebBackend.machine_folders(product, environment))
         return checks
+
+    @staticmethod
+    def machine_folders(product: BuildProduct, environment: Mapping[str, str]) -> VerificationCheck:
+        """Checks that the page, its runtime, the web modules of the plugins and the symbols of a release name no folder of this machine. The release in `app/` holds only encrypted shards and signed manifests, so the check leaves it out."""
+        code = [path for path in sorted(product.path.rglob("*")) if path.is_file() and path.relative_to(product.path).parts[0] != WebSite.RELEASE]
+        shipped = [*(MachineFolders.Shipped.of_file(path) for path in code), *MachineFolders.Shipped.of_folder(product.prepared.folders.symbols)]
+        folders = MachineFolders.of(product.prepared, environment)
+        return MachineFolders.verify(shipped, folders, WebBackend.SOURCE)
 
     def link(self, prepared: PreparedProject) -> Path:
         """Links the runtime of the page with Emscripten and returns the folder of its files."""
@@ -218,12 +229,12 @@ class WebBackend(PlatformBackend):
         if not checks:
             checks.append(VerificationCheck.passed("site", f"The site `{Repository.shown(site)}` holds the page, its runtime and the web modules of the plugins.", WebBackend.SOURCE))
         if resolved.configuration is Configuration.RELEASE:
-            checks += self.releases().inspection(ReleasePackage.of(resolved)).checks(ReleaseEntry.of_folder(site), "app")
+            checks += self.releases().inspection(ReleasePackage.of(resolved)).checks(ReleaseEntry.of_folder(site), WebSite.RELEASE)
             checks += [
                 VerificationCheck.failed("release", f'The site holds the zipped package "{path.relative_to(site).as_posix()}", while a release ships only its protected release.', WebBackend.SOURCE)
                 for path in sorted(site.rglob("*.zip"))
             ]
-            checks += WebBackend.symbols(product)
+            checks += WebBackend.symbols(product, self.context.environment)
         return VerificationReport(tuple(checks))
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:

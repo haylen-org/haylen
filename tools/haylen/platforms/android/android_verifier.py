@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from haylen.content.protected_release import ProtectedRelease
@@ -20,9 +21,11 @@ from haylen.platforms.android.android_native_methods import AndroidNativeMethods
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.elf_library import ElfLibrary
 from haylen.platforms.build_product import BuildProduct
+from haylen.platforms.machine_folders import MachineFolders
 from haylen.platforms.symbol_resolution import SymbolResolution
 from haylen.platforms.verification_check import VerificationCheck
 from haylen.platforms.verification_report import VerificationReport
+from haylen.toolchains.android_sdk import AndroidSdk
 
 
 class AndroidVerifier:
@@ -51,7 +54,7 @@ class AndroidVerifier:
         return VerificationReport(tuple(checks))
 
     def symbols(self, product: BuildProduct, apk: AndroidApk, entries: set[str]) -> list[VerificationCheck]:
-        """Checks for every ABI of a release that the APK ships the library of the app stripped, that the library as it links, which the symbols of the product keep, resolves an address of the engine through its line tables, and that a bundle carries its debug information to Google Play."""
+        """Checks for every ABI of a release that the APK ships the library of the app stripped, that the library as it links, which the symbols of the product keep, resolves an address of the engine through its line tables, that a bundle carries its debug information to Google Play, and that none of them names a folder of this machine."""
         resolver = ElfSymbols()
         library = f"lib{AndroidNativeBuild.APP_LIBRARY}.so"
         bundle = AndroidGradleBuild.bundle(product.prepared)
@@ -70,7 +73,21 @@ class AndroidVerifier:
                     )
             symbols = product.prepared.folders.symbols / abi / library
             checks.append(SymbolResolution.verify(resolver.resolve(symbols), symbols, AndroidVerifier.SOURCE))
+        checks.append(self.machine_folders(product, apk, entries, bundle))
         return checks
+
+    def machine_folders(self, product: BuildProduct, apk: AndroidApk, entries: set[str], bundle: Path) -> VerificationCheck:
+        """Checks that the native libraries of the APK, the debug information that a bundle carries to Google Play and the symbols of the product name no folder of this machine, the Android SDK with its NDK among them."""
+        shown = Repository.shown(product.path)
+        shipped = [MachineFolders.Shipped(f'"{entry}" of `{shown}`', partial(apk.read, entry)) for entry in sorted(entries) if entry.startswith("lib/") and entry.endswith(".so")]
+        if bundle.is_file():
+            archive = AndroidApk(bundle)
+            bundled = sorted(entry for entry in archive.entries() if entry.startswith(f"{AndroidVerifier.BUNDLE_SYMBOLS}/"))
+            shipped += [MachineFolders.Shipped(f'"{entry}" of `{Repository.shown(bundle)}`', partial(archive.read, entry)) for entry in bundled]
+        shipped += MachineFolders.Shipped.of_folder(product.prepared.folders.symbols)
+        # The NDK lies in the Android SDK of the person, whose folder the compiles map as the toolchain.
+        folders = MachineFolders.of(product.prepared, self.context.environment, [AndroidSdk(self.context.environment).folder])
+        return MachineFolders.verify(shipped, folders, AndroidVerifier.SOURCE)
 
     @staticmethod
     def bundle_symbols(product: BuildProduct, bundle: Path) -> list[VerificationCheck]:

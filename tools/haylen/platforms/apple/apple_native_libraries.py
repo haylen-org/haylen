@@ -14,11 +14,12 @@ from haylen.native.static_linking import StaticLinking
 from haylen.native.xc_framework import XcFramework
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.apple_target import AppleTarget
+from haylen.platforms.prefix_maps import PrefixMaps
 from haylen.toolchains.apple_sdk import AppleSdk
 
 
 class AppleNativeLibraries:
-    """Brings the native libraries of an app and its plugins to an Apple target: a prebuilt file, or the slice of a prebuilt xcframework, or a CMake project that it builds for every architecture of the product against the CMake package of the Apple SDK and joins with `lipo`. The app embeds a dynamic library, as a framework bundle on iOS, iPadOS, tvOS and visionOS, and links a static one, whose symbols that Lua reaches the registry of `HaylenNativeSymbols.mm` keeps and registers for `haylen.native` and `ffi.C`. Which libraries link statically follows the rule of `StaticLinking`, which the resolution already checked."""
+    """Brings the native libraries of an app and its plugins to an Apple target: a prebuilt file, or the slice of a prebuilt xcframework, or a CMake project that it builds for every architecture of the product against the CMake package of the Apple SDK, with the folders of the machine mapped in its compiles, and joins with `lipo`. The app embeds a dynamic library, as a framework bundle on iOS, iPadOS, tvOS and visionOS, and links a static one, whose symbols that Lua reaches the registry of `HaylenNativeSymbols.mm` keeps and registers for `haylen.native` and `ffi.C`. Which libraries link statically follows the rule of `StaticLinking`, which the resolution already checked."""
 
     REGISTRY = "HaylenNativeSymbols.mm"
     # The platform that the bundle of a framework names for each SDK of the systems that load frameworks.
@@ -39,11 +40,12 @@ class AppleNativeLibraries:
         linked: tuple[Path, ...]
         registry: str | None
 
-    def __init__(self, context: ToolingContext, product: ResolvedProduct, target: AppleTarget, build: Path) -> None:
+    def __init__(self, context: ToolingContext, product: ResolvedProduct, target: AppleTarget, build: Path, maps: PrefixMaps) -> None:
         self.context = context
         self.product = product
         self.target = target
         self.build = build
+        self.maps = maps
 
     def place(self) -> AppleNativeLibraries.Placement:
         embedded: list[Path] = []
@@ -100,6 +102,7 @@ class AppleNativeLibraries:
             CMakeTree.WITHOUT_MODULE_SCAN,
             f"-Dhaylen_DIR={self.product.primary.sdk.file(AppleSdkFiles.CMAKE)}",
             *AppleSdk.cmake_options(self.target.slice, architecture),
+            self.maps.project_include(folder),
         ]
         command += [f"-DCMAKE_{kind}_OUTPUT_DIRECTORY{suffix}={output}" for kind in ("LIBRARY", "ARCHIVE", "RUNTIME") for suffix in ("", "_RELEASE")]
         self.context.terminal.step(f'Building the native library "{library.name}" for "{self.target.name}" on "{architecture}"')
