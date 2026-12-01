@@ -4,9 +4,11 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <numeric>
 #include <span>
 #include <stdexcept>
@@ -29,36 +31,109 @@ namespace haylen::core {
 
 class JobSystemTest : public ::testing::Test {
   protected:
-    // Holds the workers of the task pool in their jobs until it opens, and counts the workers that started and left.
-    struct Gate {
-        std::atomic<std::size_t> started{0};
-        std::atomic<std::size_t> left{0};
-        std::atomic<bool> open{false};
-    };
+    // Holds every worker of the task pool in a job until it opens. Its workers sleep instead of spinning, so they leave the processors to the threads that a test waits for, and its destructor opens it on every way out of a test, before the job system that the test declared ahead of it stops and joins its workers.
+    class Gate final {
+        struct State;
 
-    // A worker that the gate holds leaves at this bound even when the test never opens the gate, so a test that fails early never hangs on its workers.
-    static constexpr std::chrono::seconds kGateBound{10};
+      public:
+        // Opens its gate when it goes, so a job that holds it opens the gate the moment the job system drops the job.
+        class Opener final {
+          public:
+            explicit Opener(std::shared_ptr<State> gateState) noexcept : state(std::move(gateState)) {}
 
-    static void occupyWorkers(JobSystem& jobs, Gate& gate) {
-        for (std::size_t worker = 0; worker < jobs.getWorkerCount(); ++worker) {
-            // clang-format off
-            jobs.schedule([&gate] {
-                ++gate.started;
-
-                const auto deadline = std::chrono::steady_clock::now() + kGateBound;
-                while (!gate.open && std::chrono::steady_clock::now() < deadline) {
-                    std::this_thread::yield();
+            ~Opener() {
+                if (state) {
+                    Gate::open(*state);
                 }
+            }
 
-                if (!gate.open) {
-                    ADD_FAILURE() << "The gate held a worker for longer than its bound.";
-                }
+            Opener(Opener&&) noexcept = default;
+            Opener(const Opener&) = delete;
+            Opener& operator=(const Opener&) = delete;
+            Opener& operator=(Opener&&) = delete;
 
-                ++gate.left;
-            });
-            // clang-format on
+          private:
+            std::shared_ptr<State> state;
+        };
+
+        explicit Gate(JobSystem& jobs) : state(std::make_shared<State>()), workers(jobs.getWorkerCount()) {
+            for (std::size_t worker = 0; worker < workers; ++worker) {
+                // clang-format off
+                jobs.schedule([held = state] {
+                    std::unique_lock lock(held->mutex);
+                    ++held->started;
+                    held->changed.notify_all();
+                    while (!held->open) {
+                        held->changed.wait(lock);
+                    }
+
+                    ++held->left;
+                    held->changed.notify_all();
+                });
+                // clang-format on
+            }
         }
-    }
+
+        ~Gate() {
+            open(*state);
+        }
+
+        Gate(const Gate&) = delete;
+        Gate& operator=(const Gate&) = delete;
+
+        // Waits until every worker holds at the gate. The pool starts its workers one after another, so the bound applies to each start, and only a pool that stops starting workers fails the wait, however slowly a busy machine schedules each new one.
+        [[nodiscard]] bool waitForEveryWorker() {
+            std::unique_lock lock(state->mutex);
+            while (state->started < workers) {
+                const std::size_t seen = state->started;
+                if (!state->changed.wait_for(lock, kHangBound, [this, seen] { return state->started != seen; })) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        // Waits until something opened the gate, and answers false when it stayed closed for the bound.
+        [[nodiscard]] bool waitUntilOpen() {
+            std::unique_lock lock(state->mutex);
+            return state->changed.wait_for(lock, kHangBound, [this] { return state->open; });
+        }
+
+        void open() {
+            open(*state);
+        }
+
+        [[nodiscard]] Opener makeOpener() const {
+            return Opener(state);
+        }
+
+        [[nodiscard]] std::size_t getLeft() const {
+            const std::scoped_lock lock(state->mutex);
+            return state->left;
+        }
+
+      private:
+        struct State {
+            std::mutex mutex;
+            std::condition_variable changed;
+            std::size_t started = 0;
+            std::size_t left = 0;
+            bool open = false;
+        };
+
+        // The longest a wait of the gate goes without progress before it counts as a hang.
+        static constexpr std::chrono::seconds kHangBound{10};
+
+        static void open(State& gateState) {
+            const std::scoped_lock lock(gateState.mutex);
+            gateState.open = true;
+            gateState.changed.notify_all();
+        }
+
+        std::shared_ptr<State> state;
+        std::size_t workers;
+    };
 
     // The phase of each event of the written trace with the name, in the order the trace holds them.
     [[nodiscard]] static std::string phasesOf(const debug::TraceRecorder& trace, std::string_view name) {
@@ -205,9 +280,8 @@ TEST_F(JobSystemTest, ParallelForNeverWaitsBehindBusyWorkers) {
     JobSystem jobs([](const std::string& message) { FAIL() << message; });
 
     // Every worker runs a long job, like an asynchronous navmesh build, so no worker can take a chunk.
-    Gate gate;
-    occupyWorkers(jobs, gate);
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+    Gate gate(jobs);
+    ASSERT_TRUE(gate.waitForEveryWorker());
 
     std::vector<int> values(1000, 0);
     std::atomic<bool> finished{false};
@@ -222,15 +296,10 @@ TEST_F(JobSystemTest, ParallelForNeverWaitsBehindBusyWorkers) {
     });
     // clang-format on
 
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-    while (!finished && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-
-    const bool finishedWhileBusy = finished;
-    gate.open = true;
+    // The gate opens only once the caller finished, or once the wait for it ran out, so a caller that waits behind the held workers fails the test instead of holding it.
+    const bool finishedWhileBusy = test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return finished.load(); });
+    gate.open();
     caller.join();
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
     EXPECT_TRUE(finishedWhileBusy) << "The caller ran every chunk while the workers were busy.";
     EXPECT_EQ(std::accumulate(values.begin(), values.end(), 0), 1000);
 }
@@ -240,30 +309,27 @@ TEST_F(JobSystemTest, StopsWithoutRunningQueuedOrLaterWork) {
     JobSystem jobs([](const std::string& message) { FAIL() << message; });
 
     // Every worker waits at the gate, so the next job stays in the queue.
-    Gate gate;
-    occupyWorkers(jobs, gate);
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+    Gate gate(jobs);
+    ASSERT_TRUE(gate.waitForEveryWorker());
 
     auto queued = std::make_shared<int>(0);
     const std::weak_ptr<int> watchedQueued = queued;
     std::atomic<bool> ran{false};
-    jobs.schedule([&ran, sentinel = std::move(queued)] { ran = sentinel != nullptr; });
+    jobs.schedule([&ran, sentinel = std::move(queued), opener = gate.makeOpener()] { ran = sentinel != nullptr; });
 
-    // The stop drops the queued job before it waits for the workers, which leave once the gate opens.
+    // The stop drops the queued job before it waits for the workers, and the drop opens the gate, which lets the workers leave. A stop that waited for the workers first would wait forever, so a watcher fails the test and opens the gate once it stayed closed for its bound.
     // clang-format off
-    std::thread opener([&gate, &watchedQueued] {
-        const auto deadline = std::chrono::steady_clock::now() + kGateBound;
-        while (!watchedQueued.expired() && std::chrono::steady_clock::now() < deadline) {
-            std::this_thread::yield();
+    std::thread watcher([&gate] {
+        if (!gate.waitUntilOpen()) {
+            ADD_FAILURE() << "The stop waited for the workers before it dropped the queued job.";
+            gate.open();
         }
-
-        gate.open = true;
     });
     // clang-format on
     jobs.stop();
-    opener.join();
+    watcher.join();
     EXPECT_TRUE(watchedQueued.expired());
-    EXPECT_EQ(gate.left.load(), jobs.getWorkerCount());
+    EXPECT_EQ(gate.getLeft(), jobs.getWorkerCount());
 
     auto later = std::make_shared<int>(0);
     const std::weak_ptr<int> watchedLater = later;
@@ -295,9 +361,8 @@ TEST_F(JobSystemTest, ATaskRunsAfterTheTasksItNames) {
 TEST_F(JobSystemTest, AWaitRunsTheTasksThatNoWorkerStarted) {
     JobSystem jobs([](const std::string& message) { FAIL() << message; });
 
-    Gate gate;
-    occupyWorkers(jobs, gate);
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+    Gate gate(jobs);
+    ASSERT_TRUE(gate.waitForEveryWorker());
 
     const auto caller = std::this_thread::get_id();
     std::vector<std::thread::id> threads;
@@ -307,8 +372,6 @@ TEST_F(JobSystemTest, AWaitRunsTheTasksThatNoWorkerStarted) {
     EXPECT_EQ(second.getState(), TaskHandle::State::Waiting);
 
     second.wait();
-    gate.open = true;
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
     EXPECT_EQ(threads, (std::vector<std::thread::id>{caller, caller}));
 }
 
@@ -336,9 +399,8 @@ TEST_F(JobSystemTest, DependentsRunAfterTasksThatFailedOrWereCancelled) {
 TEST_F(JobSystemTest, AnOwnerThatEndedCancelsItsTasksAndCompletions) {
     JobSystem jobs([](const std::string& message) { FAIL() << message; });
 
-    Gate gate;
-    occupyWorkers(jobs, gate);
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+    Gate gate(jobs);
+    ASSERT_TRUE(gate.waitForEveryWorker());
 
     LifetimeSource owner;
     auto held = std::make_shared<int>(0);
@@ -346,7 +408,7 @@ TEST_F(JobSystemTest, AnOwnerThatEndedCancelsItsTasksAndCompletions) {
     std::atomic<bool> ran{false};
     const TaskHandle task = jobs.schedule([&ran, sentinel = std::move(held)] { ran = sentinel != nullptr; }, {.owner = owner.getLifetime()});
     owner.end();
-    gate.open = true;
+    gate.open();
     task.wait();
     EXPECT_EQ(task.getState(), TaskHandle::State::Cancelled);
     EXPECT_FALSE(ran);
@@ -361,7 +423,6 @@ TEST_F(JobSystemTest, AnOwnerThatEndedCancelsItsTasksAndCompletions) {
     jobs.poll(std::chrono::milliseconds(50));
     EXPECT_TRUE(worked);
     EXPECT_FALSE(completed);
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
 }
 
 TEST_F(JobSystemTest, ParallelForRunsInsideTasks) {
@@ -403,11 +464,9 @@ TEST_F(JobSystemTest, SchedulingWaitingAndParallelForAllocateNothingOnceWarm) {
     std::atomic<std::size_t> ran{0};
 
     // A pool starts a worker only when a task waits and every worker it started is busy, so the warm-up holds every worker, which starts all of them.
-    Gate gate;
-    occupyWorkers(jobs, gate);
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
-    gate.open = true;
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
+    Gate gate(jobs);
+    ASSERT_TRUE(gate.waitForEveryWorker());
+    gate.open();
 
     runFrame(jobs, chain, ran, values);
     std::size_t allocated = 0;
@@ -431,9 +490,8 @@ TEST_F(JobSystemTest, FramesAllocateNothingOnceWarmWhileNoWorkerRuns) {
     std::vector<int> values(4096, 0);
     std::atomic<std::size_t> ran{0};
 
-    Gate gate;
-    occupyWorkers(jobs, gate);
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+    Gate gate(jobs);
+    ASSERT_TRUE(gate.waitForEveryWorker());
 
     runFrame(jobs, chain, ran, values);
     std::size_t allocated = 0;
@@ -443,8 +501,6 @@ TEST_F(JobSystemTest, FramesAllocateNothingOnceWarmWhileNoWorkerRuns) {
         allocated = tracker.getTotal();
     }
 
-    gate.open = true;
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
     EXPECT_EQ(allocated, 0U);
     EXPECT_EQ(ran.load(), kTasks * 2);
     EXPECT_EQ(values.front(), 2);
@@ -466,29 +522,26 @@ TEST_F(JobSystemTest, AHandleOutlivesItsJobSystem) {
 TEST_F(JobSystemTest, AStopCancelsTheTasksThatWaitForCancelledOnes) {
     JobSystem jobs([](const std::string& message) { FAIL() << message; });
 
-    Gate gate;
-    occupyWorkers(jobs, gate);
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+    Gate gate(jobs);
+    ASSERT_TRUE(gate.waitForEveryWorker());
 
     auto held = std::make_shared<int>(0);
     const std::weak_ptr<int> watched = held;
     const TaskHandle first = jobs.schedule([] {});
     const std::array<TaskHandle, 1> after{first};
-    const TaskHandle second = jobs.schedule([sentinel = std::move(held)] { (void)sentinel; }, {.after = after});
+    const TaskHandle second = jobs.schedule([sentinel = std::move(held), opener = gate.makeOpener()] { (void)sentinel; }, {.after = after});
 
-    // The workers leave the gate once the stop let go of the waiting task, and the stop waits for them.
+    // The stop lets go of the waiting task before it waits for the workers, and letting go of it opens the gate, which lets the workers leave. A watcher fails the test and opens the gate once it stayed closed for its bound.
     // clang-format off
-    std::thread opener([&gate, &watched] {
-        const auto deadline = std::chrono::steady_clock::now() + kGateBound;
-        while (!watched.expired() && std::chrono::steady_clock::now() < deadline) {
-            std::this_thread::yield();
+    std::thread watcher([&gate] {
+        if (!gate.waitUntilOpen()) {
+            ADD_FAILURE() << "The stop waited for the workers before it let go of the waiting task.";
+            gate.open();
         }
-
-        gate.open = true;
     });
     // clang-format on
     jobs.stop();
-    opener.join();
+    watcher.join();
     EXPECT_EQ(first.getState(), TaskHandle::State::Cancelled);
     EXPECT_EQ(second.getState(), TaskHandle::State::Cancelled);
     EXPECT_TRUE(watched.expired());
@@ -538,14 +591,12 @@ TEST_F(JobSystemTest, ATraceWrittenWhileAJobRunsHoldsTheJob) {
     const auto trace = std::make_shared<debug::TraceRecorder>();
     jobs.setTraceRecorder(trace);
 
-    Gate gate;
-    occupyWorkers(jobs, gate);
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+    Gate gate(jobs);
+    ASSERT_TRUE(gate.waitForEveryWorker());
     jobs.setTraceRecorder(nullptr);
     EXPECT_EQ(phasesOf(*trace, "job"), std::string(jobs.getWorkerCount(), 'B'));
 
-    gate.open = true;
-    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
+    gate.open();
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return phasesOf(*trace, "job") == std::string(jobs.getWorkerCount(), 'X'); }));
 }
 
