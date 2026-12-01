@@ -1111,14 +1111,14 @@ Every maker takes these keys beside its own, and an unknown key raises `Unknown 
 | `bend` | string | `'distance'` | How the faces resist folding along the edges they share: `'none'`, `'distance'`, through an edge across each pair of faces, or `'dihedral'`, through the angle between them, which costs the most and holds faces that start bent. |
 | `bendCompliance` | number | `0` | How much the bend of the faces and the bend edges give. |
 | `volumeCompliance` | number | `0` | How much the tetrahedra give, which keep the volume of a solid. |
-| `tether` | string | `'none'`, `'geodesic'` for a pinned cloth, `'straight'` for a pinned rope | A tether keeps each vertex within its rest distance of the nearest pinned vertex, `'straight'` in a line or `'geodesic'` along the edges, so a long cloth or rope never stretches under its own weight. A tether without a pinned vertex raises `A tether of a 3D soft body holds its vertices to its pinned vertices, so it needs a pinned vertex.`. |
+| `tether` | string | `'none'`, `'geodesic'` for a pinned cloth, `'straight'` for a pinned rope | A tether keeps each vertex within its rest distance of the nearest pinned vertex, or of each pinned vertex that lies as far, `'straight'` in a line or `'geodesic'` along the edges, so a long cloth or rope never stretches under its own weight. A tether without a pinned vertex raises `A tether of a 3D soft body holds its vertices to its pinned vertices, so it needs a pinned vertex.`. |
 | `tetherStretch` | number | `1` | How much longer than at rest a tether lets a vertex go, 1 or more. |
 
 A negative compliance or a mass that is not above zero raises a sentence that names the value.
 
 ### physics3d.newCloth(options)
 
-Makes a cloth of `columns` by `rows` vertices that spans `width` meters along `x` and `height` along `y`, centered on the origin and facing positive `z`. Its vertices go row by row from the top left corner, so the top row holds the first `columns` vertices.
+Makes a cloth of `columns` by `rows` vertices that spans `width` meters along `x` and `height` along `y`, centered on the origin and facing positive `z`. Its vertices go row by row from the top left corner, so the top row holds the first `columns` vertices, and its quads split along alternating diagonals.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |

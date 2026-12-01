@@ -25,7 +25,7 @@ class SoftBodyShape3D {
         Dihedral,
     };
 
-    // A tether keeps each vertex within its rest distance of the nearest pinned vertex, in a straight line or along the edges, so a long cloth or rope never stretches under its own weight.
+    // A tether keeps each vertex within its rest distance of the nearest pinned vertex, or of each pinned vertex that lies as far, in a straight line or along the edges, so a long cloth or rope never stretches under its own weight.
     enum class Tether : std::uint8_t {
         None,
         Straight,

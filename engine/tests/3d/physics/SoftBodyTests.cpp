@@ -149,6 +149,28 @@ TEST_F(SoftBody3DTest, RestsAPressurizedBallStillOnAFloorWithFriction) {
     EXPECT_EQ(ball.getBounds().getCenter(), settled.getCenter());
 }
 
+// A long curtain without tethers solved in one pass stretches under its weight but hangs straight under its rail, where quads split along one diagonal lean it 25 cm to one side.
+TEST_F(SoftBody3DTest, HangsAStretchingCurtainStraightUnderItsRail) {
+    World world({}, backend);
+    SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::cloth({.width = 2.0F, .height = 4.0F, .columns = 9, .rows = 33, .pin = SoftBodyShape3D::Cloth::Pin::TopEdge});
+    settings.tether = SoftBodyShape3D::Tether::None;
+    settings.stretchCompliance = 1.0e-3F;
+    const SoftBody3D curtain = world.addSoftBody({.shape = make(settings), .position = {0.0F, 8.0F, 0.0F}, .iterations = 1, .linearDamping = 0.5F});
+
+    run(world, 480);
+    const std::vector<math::Vec3> positions = positionsOf(curtain);
+    float top = 0.0F;
+    float bottom = 0.0F;
+    for (std::size_t column = 0; column < 9; ++column) {
+        top += positions[column].x / 9.0F;
+        bottom += positions[32 * 9 + column].x / 9.0F;
+    }
+
+    EXPECT_LT(positions[32 * 9 + 4].y, 5.8F);
+    EXPECT_LT(std::abs(bottom - top), 0.05F);
+    EXPECT_NEAR(positions[9].x, -positions[17].x, 0.01F);
+}
+
 TEST_F(SoftBody3DTest, CatchesARigidBodyOnAClothPinnedAtItsCorners) {
     World world({}, backend);
     addFloor(world);

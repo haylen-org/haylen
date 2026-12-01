@@ -94,7 +94,7 @@ void SoftBodyShape3D::addEdges(JPH::SoftBodySharedSettings& shared, const Settin
     shared.CalculateEdgeLengths();
 }
 
-// Each vertex finds the pinned vertex closest along the edges, and its tether reaches that far, or as far as the straight line between them for a straight tether.
+// Each vertex finds the pinned vertices closest along the edges, every one of them when paths of the same length lead to several, such as the middle of a cloth pinned at its corners, so a symmetric cloth hangs from all its pins alike. Each tether reaches that far, or as far as the straight line to its pin for a straight tether.
 void SoftBodyShape3D::addTethers(JPH::SoftBodySharedSettings& shared, const Settings& settings) {
     const std::size_t count = shared.mVertices.size();
     std::vector<std::vector<std::pair<std::uint32_t, float>>> neighbors(count);
@@ -103,14 +103,13 @@ void SoftBodyShape3D::addTethers(JPH::SoftBodySharedSettings& shared, const Sett
         neighbors[edge.mVertex[1]].emplace_back(edge.mVertex[0], edge.mRestLength);
     }
 
-    constexpr std::uint32_t kNone = std::numeric_limits<std::uint32_t>::max();
     std::vector<float> distances(count, std::numeric_limits<float>::infinity());
-    std::vector<std::uint32_t> sources(count, kNone);
+    std::vector<std::vector<std::uint32_t>> sources(count);
     using Open = std::pair<float, std::uint32_t>;
     std::priority_queue<Open, std::vector<Open>, std::greater<>> open;
     for (const std::uint32_t vertex : settings.pinned) {
         distances[vertex] = 0.0F;
-        sources[vertex] = vertex;
+        sources[vertex] = {vertex};
         open.emplace(0.0F, vertex);
     }
 
@@ -123,24 +122,41 @@ void SoftBodyShape3D::addTethers(JPH::SoftBodySharedSettings& shared, const Sett
 
         for (const auto& [neighbor, length] : neighbors[vertex]) {
             const float reach = distance + length;
-            if (reach < distances[neighbor]) {
+            const float tie = kTetherTie * reach;
+            if (reach < distances[neighbor] - tie) {
                 distances[neighbor] = reach;
                 sources[neighbor] = sources[vertex];
                 open.emplace(reach, neighbor);
+            } else if (reach <= distances[neighbor] + tie && joinSources(sources[neighbor], sources[vertex])) {
+                open.emplace(distances[neighbor], neighbor);
             }
         }
     }
 
     for (std::uint32_t vertex = 0; vertex < count; ++vertex) {
-        const std::uint32_t source = sources[vertex];
-        if (shared.mVertices[vertex].mInvMass == 0.0F || source == kNone) {
+        if (shared.mVertices[vertex].mInvMass == 0.0F) {
             continue;
         }
 
-        const JPH::Vec3 straight = JPH::Vec3(shared.mVertices[vertex].mPosition) - JPH::Vec3(shared.mVertices[source].mPosition);
-        const float reach = settings.tether == Tether::Geodesic ? distances[vertex] : straight.Length();
-        shared.mLRAConstraints.emplace_back(source, vertex, reach * settings.tetherStretch);
+        for (const std::uint32_t source : sources[vertex]) {
+            const JPH::Vec3 straight = JPH::Vec3(shared.mVertices[vertex].mPosition) - JPH::Vec3(shared.mVertices[source].mPosition);
+            const float reach = settings.tether == Tether::Geodesic ? distances[vertex] : straight.Length();
+            shared.mLRAConstraints.emplace_back(source, vertex, reach * settings.tetherStretch);
+        }
     }
+}
+
+// Adds the pins of `from` that `into` lacks, and returns whether it gained any.
+bool SoftBodyShape3D::joinSources(std::vector<std::uint32_t>& into, const std::vector<std::uint32_t>& from) {
+    bool gained = false;
+    for (const std::uint32_t source : from) {
+        if (std::ranges::find(into, source) == into.end()) {
+            into.push_back(source);
+            gained = true;
+        }
+    }
+
+    return gained;
 }
 
 // Jolt reads the weights of a skinned vertex up to the first one of zero, so the weights above zero come first.

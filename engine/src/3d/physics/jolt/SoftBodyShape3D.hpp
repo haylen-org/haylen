@@ -4,7 +4,9 @@
 
 #include <Jolt/Physics/SoftBody/SoftBodySharedSettings.h>
 
+#include <cstdint>
 #include <string_view>
+#include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
@@ -37,14 +39,18 @@ class SoftBodyShape3D final : public physics3d::SoftBodyShape3D {
     // The tolerance of the angle between two faces of a quad that shear across it, as Jolt measures it.
     static constexpr float kQuadTolerance = 0.14F;
 
+    // Two paths to pins whose lengths differ by no more than this share of their length, about the rounding of their sums, lead to the pins alike.
+    static constexpr float kTetherTie = 1.0e-4F;
+
     [[nodiscard]] static float computeInverseMass(const Settings& settings);
     [[nodiscard]] static JPH::Ref<JPH::SoftBodySharedSettings> build(const Settings& settings, float inverseMass);
 
     // Adds the edges of the settings that the faces did not give, each once.
     static void addEdges(JPH::SoftBodySharedSettings& shared, const Settings& settings);
 
-    // Adds a tether from each vertex that is not pinned to the pinned vertex closest along the edges.
+    // Adds a tether from each vertex that is not pinned to each pinned vertex closest along the edges.
     static void addTethers(JPH::SoftBodySharedSettings& shared, const Settings& settings);
+    static bool joinSources(std::vector<std::uint32_t>& into, const std::vector<std::uint32_t>& from);
 
     static void addSkin(JPH::SoftBodySharedSettings& shared, const Settings& settings);
 

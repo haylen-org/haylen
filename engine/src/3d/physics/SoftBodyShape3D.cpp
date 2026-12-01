@@ -106,9 +106,14 @@ SoftBodyShape3D::Settings SoftBodyShape3D::Settings::cloth(const Cloth& cloth) {
         }
     }
 
+    // The quads split along alternating diagonals, so the grid has no grain that leans the cloth to one side.
     for (std::uint32_t row = 0; row + 1 < rows; ++row) {
         for (std::uint32_t column = 0; column + 1 < columns; ++column) {
-            addQuad(settings, at(row, column), at(row + 1, column), at(row + 1, column + 1), at(row, column + 1));
+            if ((row + column) % 2 == 0) {
+                addQuad(settings, at(row, column), at(row + 1, column), at(row + 1, column + 1), at(row, column + 1));
+            } else {
+                addQuad(settings, at(row + 1, column), at(row + 1, column + 1), at(row, column + 1), at(row, column));
+            }
         }
     }
 
