@@ -86,8 +86,6 @@ class MeshBvh final {
     }
     [[nodiscard]] math::Triangle getCorners(std::uint32_t triangle) const noexcept;
 
-    // Tells whether a triangle and a box touch, by the separating axes of the two shapes.
-    [[nodiscard]] static bool overlaps(const math::Triangle& triangle, const math::Box& box) noexcept;
     [[nodiscard]] static math::Vec3 getBarycentric(const math::Triangle& triangle, math::Vec3 point) noexcept;
 
     void validate() const;

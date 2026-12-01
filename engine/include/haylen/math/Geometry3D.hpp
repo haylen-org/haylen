@@ -27,6 +27,9 @@ class Geometry3D final {
     [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Plane& plane) noexcept;
     [[nodiscard]] static std::optional<RayHit3D> raycast(const Ray3D& ray, const Capsule& capsule) noexcept;
 
+    // Tests a triangle and a box on the thirteen axes that can separate them, where shapes that touch intersect.
+    [[nodiscard]] static bool intersects(const Triangle& triangle, const Box& box) noexcept;
+
     // Tests two oriented boxes on the fifteen axes that can separate them.
     [[nodiscard]] static bool intersects(const Obb& lhs, const Obb& rhs) noexcept;
 

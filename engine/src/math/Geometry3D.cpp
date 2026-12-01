@@ -204,6 +204,39 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Capsule& cap
     return makeHit(ray, distance, (ray.at(distance) - onAxis) / capsule.radius);
 }
 
+// The box and the triangle are apart when their shadows on one of thirteen axes do not meet: the three axes of the box, the normal of the triangle and the nine cross products of the axes of the box with the edges of the triangle.
+bool Geometry3D::intersects(const Triangle& triangle, const Box& box) noexcept {
+    const Vec3 center = box.min * 0.5F + box.max * 0.5F;
+    const Vec3 half = box.max * 0.5F - box.min * 0.5F;
+    const std::array<Vec3, 3> corners{triangle.a - center, triangle.b - center, triangle.c - center};
+    const std::array<Vec3, 3> edges{corners[1] - corners[0], corners[2] - corners[1], corners[0] - corners[2]};
+    const std::array<Vec3, 3> axes{Vec3{1.0F, 0.0F, 0.0F}, Vec3{0.0F, 1.0F, 0.0F}, Vec3{0.0F, 0.0F, 1.0F}};
+
+    // clang-format off
+    const auto separates = [&](Vec3 axis) {
+        const float first = Vec3::dot(corners[0], axis);
+        const float second = Vec3::dot(corners[1], axis);
+        const float third = Vec3::dot(corners[2], axis);
+        const float reach = half.x * std::fabs(axis.x) + half.y * std::fabs(axis.y) + half.z * std::fabs(axis.z);
+        return std::min({first, second, third}) > reach || std::max({first, second, third}) < -reach;
+    };
+    // clang-format on
+
+    for (const Vec3 axis : axes) {
+        if (separates(axis)) {
+            return false;
+        }
+
+        for (const Vec3 edge : edges) {
+            if (separates(Vec3::cross(axis, edge))) {
+                return false;
+            }
+        }
+    }
+
+    return !separates(Vec3::cross(edges[0], edges[1]));
+}
+
 // Projects both boxes on the three axes of each box and the nine cross products of their axes. A tiny amount added to the products of parallel axes keeps their cross products, which are near zero, from separating boxes by rounding.
 bool Geometry3D::intersects(const Obb& lhs, const Obb& rhs) noexcept {
     const Mat3 lhsAxes = lhs.getAxes();

@@ -1961,13 +1961,14 @@ print(room:contains({1, 1, 1}), room:contains(m.box({4, 0, 0}, {6, 1, 1}))) -- t
 
 ### box:intersects(shape)
 
-Returns `true` when the box overlaps or touches the `Box` or `Sphere` `shape`.
+Returns `true` when the box overlaps or touches the `Box`, `Sphere` or `Triangle` `shape`.
 
 ```lua
 local m = require('haylen.math')
 
 local crate = m.box({0, 0, 0}, {1, 1, 1})
 print(crate:intersects(m.box({1, 0, 0}, {2, 1, 1})), crate:intersects(m.sphere({3, 0, 0}, 1))) -- true false
+print(crate:intersects(m.triangle({-1, 0.5, -1}, {-1, 0.5, 2}, {2, 0.5, -1}))) -- true
 ```
 
 ### box:merged(value)

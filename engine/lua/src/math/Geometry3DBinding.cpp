@@ -129,6 +129,10 @@ int Geometry3DBinding::boxIntersects(lua_State* L) {
         lua::Stack::push(L, sphere->intersects(self));
         return 1;
     }
+    if (const auto* triangle = lua::Userdata::test<haylen::math::Triangle>(L, 2)) {
+        lua::Stack::push(L, haylen::math::Geometry3D::intersects(*triangle, self));
+        return 1;
+    }
 
     lua::Stack::push(L, self.intersects(lua::Userdata::check<haylen::math::Box>(L, 2)));
     return 1;

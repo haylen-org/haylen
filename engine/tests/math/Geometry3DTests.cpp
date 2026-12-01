@@ -178,6 +178,19 @@ TEST_F(Geometry3DTest, SeparatesOrientedBoxesOnTheAxisAcrossTheirEdges) {
     EXPECT_TRUE(Geometry3D::intersects(rolled, tilted(0.5F)));
 }
 
+// A floor triangle at the height of the box touches it and one just above it does not, a small triangle inside the box touches it, and a slanted triangle across the edge of the box touches it until its plane passes the edge.
+TEST_F(Geometry3DTest, SeparatesTrianglesAndBoxesOnTheirAxes) {
+    const Box box{{0.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 1.0F}};
+    EXPECT_TRUE(Geometry3D::intersects(Triangle{{-1.0F, 0.5F, -1.0F}, {-1.0F, 0.5F, 2.0F}, {2.0F, 0.5F, -1.0F}}, box));
+    EXPECT_TRUE(Geometry3D::intersects(Triangle{{-1.0F, 1.0F, -1.0F}, {-1.0F, 1.0F, 2.0F}, {2.0F, 1.0F, -1.0F}}, box));
+    EXPECT_FALSE(Geometry3D::intersects(Triangle{{-1.0F, 1.1F, -1.0F}, {-1.0F, 1.1F, 2.0F}, {2.0F, 1.1F, -1.0F}}, box));
+    EXPECT_TRUE(Geometry3D::intersects(Triangle{{0.2F, 0.2F, 0.2F}, {0.4F, 0.2F, 0.2F}, {0.2F, 0.4F, 0.2F}}, box));
+
+    const auto slanted = [](float reach) { return Triangle{{reach, 0.0F, -1.0F}, {reach, 0.0F, 2.0F}, {0.0F, reach, 0.5F}}; };
+    EXPECT_TRUE(Geometry3D::intersects(slanted(1.9F), box));
+    EXPECT_FALSE(Geometry3D::intersects(slanted(2.1F), box));
+}
+
 TEST_F(Geometry3DTest, BoxesMergeTransformAndStayStableAtAnyScale) {
     const Box box = Box::fromCenter({1.0F, 2.0F, 3.0F}, {2.0F, 4.0F, 6.0F});
     EXPECT_EQ(box.min, Vec3(0.0F, 0.0F, 0.0F));

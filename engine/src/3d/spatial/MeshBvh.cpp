@@ -90,39 +90,6 @@ math::Vec3 MeshBvh::getBarycentric(const math::Triangle& triangle, math::Vec3 po
     return {1.0F - b - c, b, c};
 }
 
-// The box and the triangle are apart when their shadows on one of thirteen axes do not meet: the three axes of the box, the normal of the triangle and the nine cross products of the axes of the box with the edges of the triangle.
-bool MeshBvh::overlaps(const math::Triangle& triangle, const math::Box& box) noexcept {
-    const math::Vec3 center = box.min * 0.5F + box.max * 0.5F;
-    const math::Vec3 half = box.max * 0.5F - box.min * 0.5F;
-    const std::array<math::Vec3, 3> corners{triangle.a - center, triangle.b - center, triangle.c - center};
-    const std::array<math::Vec3, 3> edges{corners[1] - corners[0], corners[2] - corners[1], corners[0] - corners[2]};
-    const std::array<math::Vec3, 3> axes{math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 1.0F}};
-
-    // clang-format off
-    const auto separates = [&](math::Vec3 axis) {
-        const float first = math::Vec3::dot(corners[0], axis);
-        const float second = math::Vec3::dot(corners[1], axis);
-        const float third = math::Vec3::dot(corners[2], axis);
-        const float reach = half.x * std::fabs(axis.x) + half.y * std::fabs(axis.y) + half.z * std::fabs(axis.z);
-        return std::min({first, second, third}) > reach || std::max({first, second, third}) < -reach;
-    };
-    // clang-format on
-
-    for (const math::Vec3 axis : axes) {
-        if (separates(axis)) {
-            return false;
-        }
-
-        for (const math::Vec3 edge : edges) {
-            if (separates(math::Vec3::cross(axis, edge))) {
-                return false;
-            }
-        }
-    }
-
-    return !separates(math::Vec3::cross(edges[0], edges[1]));
-}
-
 std::optional<MeshBvh::Hit> MeshBvh::raycast(const math::Ray3D& ray) const {
     std::optional<Hit> nearest;
     const auto settled = [&nearest](float distance) { return nearest && distance > nearest->distance; };
@@ -188,7 +155,7 @@ void MeshBvh::queryBox(const math::Box& area, std::vector<std::uint32_t>& triang
     // clang-format off
     tree.visit(reaches, [&](std::uint32_t first, std::uint32_t count) {
         for (std::uint32_t position = first; position < first + count; ++position) {
-            if (overlaps(getCorners(order[position]), area)) {
+            if (math::Geometry3D::intersects(getCorners(order[position]), area)) {
                 triangles.push_back(order[position]);
             }
         }
