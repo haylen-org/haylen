@@ -50,7 +50,7 @@ void ForceField3D::destroy() noexcept {
     bodyCount = 0;
 }
 
-void ForceField3D::check(const Options& value) {
+void ForceField3D::check(const Options& value) const {
     const bool sphere = std::isfinite(value.radius) && value.radius > 0.0F;
     const bool box = value.size.isFinite() && value.size.x > 0.0F && value.size.y > 0.0F && value.size.z > 0.0F;
     if (!sphere && !box) {
@@ -79,6 +79,90 @@ void ForceField3D::check(const Options& value) {
     if (value.falloff == Falloff::InverseSquare && value.minDistance <= 0.0F) {
         throw std::invalid_argument("A 3D force field that fades with the inverse square of the distance needs a \"minDistance\" above zero.");
     }
+
+    const bool mapped = !value.flowMap.empty() || value.flowMapColumns != 0;
+    const bool rows = value.flowMapColumns > 0 && value.flowMap.size() % static_cast<std::size_t>(value.flowMapColumns) == 0 && !value.flowMap.empty();
+    const bool flowing = std::ranges::all_of(value.flowMap, [](math::Vec2 each) { return std::isfinite(each.x) && std::isfinite(each.y); });
+    if (mapped && (!rows || !flowing)) {
+        throw std::invalid_argument("The flow map of a 3D force field holds finite velocities that fill rows of \"flowMapColumns\" each.");
+    }
+
+    for (const Exclusion& exclusion : value.exclusions) {
+        const bool sized = exclusion.size.isFinite() && exclusion.size.x > 0.0F && exclusion.size.y > 0.0F && exclusion.size.z > 0.0F;
+        const float length = exclusion.rotation.getLength();
+        if (!sized || !exclusion.position.isFinite() || !std::isfinite(length) || std::abs(length - 1.0F) > 1.0e-3F) {
+            throw std::invalid_argument("An exclusion of a 3D force field needs a finite position, a rotation of length one and a size above zero on every axis.");
+        }
+
+        if (exclusion.body && (exclusion.body->getWorld() != &world || !exclusion.body->isValid())) {
+            throw std::invalid_argument("An exclusion of a 3D force field moves with a live body of its own world.");
+        }
+    }
+}
+
+void ForceField3D::setTime(float value) {
+    if (!std::isfinite(value)) {
+        throw std::invalid_argument("The time of a 3D force field must be a finite number.");
+    }
+
+    time = value;
+}
+
+// The velocities of the flow map lie on a grid over the top face of the box, and a point between them takes the four nearest by their distance.
+math::Vec3 ForceField3D::sampleFlowMap(math::Vec3 local) const {
+    if (options.flowMap.empty()) {
+        return {};
+    }
+
+    const auto columns = static_cast<std::size_t>(options.flowMapColumns);
+    const std::size_t rows = options.flowMap.size() / columns;
+    const float u = std::clamp((local.x / options.size.x + 0.5F) * static_cast<float>(columns - 1), 0.0F, static_cast<float>(columns - 1));
+    const float v = std::clamp((local.z / options.size.z + 0.5F) * static_cast<float>(rows - 1), 0.0F, static_cast<float>(rows - 1));
+    const auto column = std::min(static_cast<std::size_t>(u), columns > 1 ? columns - 2 : 0);
+    const auto row = std::min(static_cast<std::size_t>(v), rows > 1 ? rows - 2 : 0);
+    const std::size_t right = std::min(column + 1, columns - 1);
+    const std::size_t below = std::min(row + 1, rows - 1);
+    const float across = u - static_cast<float>(column);
+    const float down = v - static_cast<float>(row);
+    const math::Vec2 top = math::Vec2::lerp(options.flowMap[row * columns + column], options.flowMap[row * columns + right], across);
+    const math::Vec2 bottom = math::Vec2::lerp(options.flowMap[below * columns + column], options.flowMap[below * columns + right], across);
+    const math::Vec2 flow = math::Vec2::lerp(top, bottom, down);
+    return {flow.x, 0.0F, flow.y};
+}
+
+ForceField3D::Surface ForceField3D::getSurface(math::Vec3 point) const {
+    const math::Quat inverse = options.rotation.getInverse();
+    const math::Vec3 local = inverse.rotate(point - options.position);
+    const float top = options.size.y * 0.5F;
+    const math::GerstnerWaves3D::Sample wave = options.waves.sample({local.x, local.z}, time);
+    const math::Vec3 surface{local.x, top + wave.height, local.z};
+    const math::Vec3 velocity = wave.velocity + sampleFlowMap(local);
+    return {.point = options.position + options.rotation.rotate(surface), .normal = options.rotation.rotate(wave.normal), .velocity = options.flow + options.rotation.rotate(velocity)};
+}
+
+// A box of a body moves with the body and never keeps the water from that body itself.
+bool ForceField3D::isExcluded(const Body& body, math::Vec3 center) const {
+    for (const Exclusion& exclusion : options.exclusions) {
+        math::Vec3 position = exclusion.position;
+        math::Quat rotation = exclusion.rotation;
+        if (exclusion.body) {
+            if (!exclusion.body->isValid() || *exclusion.body == body) {
+                continue;
+            }
+
+            const Body::Transform carrier = exclusion.body->getTransform();
+            position = carrier.position + carrier.rotation.rotate(exclusion.position);
+            rotation = carrier.rotation * exclusion.rotation;
+        }
+
+        const math::Vec3 local = rotation.getInverse().rotate(center - position);
+        const math::Vec3 half = exclusion.size * 0.5F;
+        if (std::abs(local.x) <= half.x && std::abs(local.y) <= half.y && std::abs(local.z) <= half.z) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void ForceField3D::setOptions(const Options& value) {
@@ -95,7 +179,7 @@ math::Box ForceField3D::getBounds() const {
         return {options.position - reach, options.position + reach};
     }
 
-    const math::Vec3 half = options.size * 0.5F;
+    const math::Vec3 half = options.size * 0.5F + math::Vec3{0.0F, options.waves.getMaxHeight(), 0.0F};
     const math::Vec3 x = options.rotation.rotate({half.x, 0.0F, 0.0F});
     const math::Vec3 y = options.rotation.rotate({0.0F, half.y, 0.0F});
     const math::Vec3 z = options.rotation.rotate({0.0F, 0.0F, half.z});
@@ -111,7 +195,12 @@ bool ForceField3D::contains(math::Vec3 point) const {
 
     const math::Vec3 local = options.rotation.getInverse().rotate(offset);
     const math::Vec3 half = options.size * 0.5F;
-    return std::abs(local.x) <= half.x && std::abs(local.y) <= half.y && std::abs(local.z) <= half.z;
+    const bool across = std::abs(local.x) <= half.x && std::abs(local.z) <= half.z && local.y >= -half.y;
+    if (options.kind != Kind::Buoyancy) {
+        return across && local.y <= half.y;
+    }
+
+    return across && local.y <= half.y + options.waves.sample({local.x, local.z}, time).height;
 }
 
 // A linear fade reaches zero at the radius of a sphere, or at the corners of a box.
@@ -156,11 +245,16 @@ math::Vec3 ForceField3D::getPush(const Body& body, math::Vec3 center) const {
 
 void ForceField3D::actOn(Body& body, float deltaSeconds) {
     if (options.kind == Kind::Buoyancy) {
-        const math::Vec3 up = options.rotation.rotate({0.0F, 1.0F, 0.0F});
+        const math::Vec3 center = body.getWorldCenter();
+        if (isExcluded(body, center)) {
+            return;
+        }
+
+        const Surface surface = getSurface(center);
         const float volume = body.getShape()->getVolume();
         const float bodyDensity = volume > 0.0F ? body.getMass() / volume : 0.0F;
         const float buoyancy = bodyDensity > 0.0F ? options.density / bodyDensity : 0.0F;
-        const Body::Water water{.surface = options.position + up * (options.size.y * 0.5F), .normal = up, .buoyancy = buoyancy, .linearDrag = options.linearDrag, .angularDrag = options.angularDrag, .flow = options.flow};
+        const Body::Water water{.surface = surface.point, .normal = surface.normal, .buoyancy = buoyancy, .linearDrag = options.linearDrag, .angularDrag = options.angularDrag, .flow = surface.velocity};
         bodyCount += body.applyBuoyancy(water, deltaSeconds, false) ? 1U : 0U;
         return;
     }
@@ -209,6 +303,8 @@ void ForceField3D::update(float deltaSeconds) {
     if (options.kind == Kind::Wind) {
         blow(deltaSeconds);
     }
+
+    time += deltaSeconds;
 }
 
 // A soft body catches the wind while the center of its bounds lies in the area, faded by its distance from the center of the field.

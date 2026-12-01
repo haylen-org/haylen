@@ -67,7 +67,8 @@ class ForceField3DBinding final {
     using ScriptedField = ScriptedHelper3D<haylen::physics3d::ForceField3D>;
     using Options = haylen::physics3d::ForceField3D::Options;
 
-    static constexpr std::array<std::string_view, 18> kFieldFields{"kind", "position", "rotation", "radius", "size", "strength", "direction", "falloff", "minDistance", "acceleration", "replaceGravity", "linearDrag", "angularDrag", "airDrag", "density", "flow", "mask", "enabled"};
+    static constexpr std::array<std::string_view, 22> kFieldFields{"kind", "position", "rotation", "radius", "size", "strength", "direction", "falloff", "minDistance", "acceleration", "replaceGravity", "linearDrag", "angularDrag", "airDrag", "density", "flow", "waves", "flowMap", "flowMapColumns", "exclusions", "mask", "enabled"};
+    static constexpr std::array<std::string_view, 4> kExclusionFields{"body", "position", "rotation", "size"};
     static constexpr std::array<std::string_view, 6> kExplosionFields{"center", "radius", "impulse", "falloff", "occlusion", "mask"};
 
     // Returns the field at index 1, and raises an error once its world was destroyed.
@@ -76,6 +77,13 @@ class ForceField3DBinding final {
     // A property that reads an option of the field, or changes it through `ForceField3D::setOptions`.
     template <auto Field> static int getOption(lua_State* L);
     template <auto Field, typename Value> static int setOption(lua_State* L);
+    // Reads the waves, the flow map and the exclusions of water from the options table at the index.
+    static void readWater(lua_State* L, int index, Options& options);
+    static int getWaves(lua_State* L);
+    static int setWaves(lua_State* L);
+    static int getTime(lua_State* L);
+    static int setTime(lua_State* L);
+    static int getSurface(lua_State* L);
     static int getMask(lua_State* L);
     static int setMask(lua_State* L);
     static int getBounds(lua_State* L);

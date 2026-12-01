@@ -24,6 +24,7 @@
 #include "math/ColorSpaceBinding.hpp"
 #include "math/Curve3DBinding.hpp"
 #include "math/Geometry3DBinding.hpp"
+#include "math/GerstnerWaves3DBinding.hpp"
 #include "math/MatrixBatchBinding.hpp"
 #include "math/MatrixBinding.hpp"
 #include "math/Noise3DBinding.hpp"
@@ -711,6 +712,7 @@ void MathBinding::installClasses(lua_State* L) {
     VectorBinding::install(L);
     MatrixBinding::install(L);
     Noise3DBinding::install(L);
+    GerstnerWaves3DBinding::install(L);
     QuatBinding::install(L);
     Geometry3DBinding::install(L);
     Transform3DBinding::install(L);
@@ -730,6 +732,7 @@ int MathBinding::open(lua_State* L) {
     VectorBinding::addFunctions(L);
     MatrixBinding::addFunctions(L);
     Noise3DBinding::addFunctions(L);
+    GerstnerWaves3DBinding::addFunctions(L);
     QuatBinding::addFunctions(L);
     Geometry3DBinding::addFunctions(L);
     Transform3DBinding::addFunctions(L);

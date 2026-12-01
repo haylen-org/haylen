@@ -796,6 +796,10 @@ The solver of Jolt keeps the impulse that it applied along the normal at each po
 
 A soft body of Jolt gathers, in every step, the rigid bodies that its bounds overlap and the leaf shapes of each one, and it collected the leaf shapes of each body into a new list, which it copied into the list of colliding bodies and freed after the step. So a step of a soft body that touches or nears rigid bodies allocated memory for each of them, as a flag beside its pole and a cloth over the floor do in every step. The patch keeps the entries of the colliding bodies and sensors of each update with their lists of leaf shapes, emptied of their shapes so they hold no reference to them, and the next update collects into those lists, so an update allocates nothing once they grew. Only the update of the soft body itself touches its entries. Each step also copied the ids of the active soft bodies into a new list to sort them, and the patch keeps that list in the physics system, where the one job that prepares the soft bodies of a step refills it.
 
+#### jolt-buoyancy-drag.patch
+
+Jolt drags a body in water toward the velocity of the water, and it kept the drag of a step from changing the velocity of the body by more than the speed the body had, to keep the drag from pushing the body past the velocity of the water. That bound holds only in still water. In water that flows, a body at rest had no speed, so the drag of the current never moved it, and a crate set down on a river stayed where it was. The patch bounds the change by the speed of the body against the water instead, which is the bound the drag needs in still and flowing water alike.
+
 #### clipper2-iterator.patch
 
 The core header of Clipper2 uses `std::back_inserter` without including the header `iterator`, which the standard library of Emscripten does not bring in through another header. The patch includes it.

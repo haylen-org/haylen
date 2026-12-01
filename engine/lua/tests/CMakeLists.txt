@@ -54,6 +54,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/physics/SensesTests.cpp
   3d/physics/SoftBodyTests.cpp
   3d/physics/VehicleTests.cpp
+  3d/physics/WaterTests.cpp
   3d/spatial/Spatial3DLuaTests.cpp
   ai/DecisionLuaTests.cpp
   ai/PerceptionLuaTests.cpp
@@ -141,6 +142,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   math/Curve3DLuaTests.cpp
   math/Geometry3DLuaTests.cpp
   math/GeometryLuaTests.cpp
+  math/GerstnerWaves3DLuaTests.cpp
   math/MathLuaTests.cpp
   math/MatrixLuaTests.cpp
   math/Noise3DLuaTests.cpp

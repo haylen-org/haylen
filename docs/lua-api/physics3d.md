@@ -569,7 +569,7 @@ Makes a force field of the world. The table `options` is required, and an unknow
 - A `'directional'` field pushes along `direction`, like an area of other gravity or a jet of air.
 - A `'vortex'` field swirls around `direction`, counterclockwise as seen from where it points.
 - A `'wind'` field is air that moves along `direction` at the speed `strength` and drags each body toward its velocity by the share `airDrag` of the difference each second, and drags each [soft body](#softbody3d) whose bounds have their center inside as [`softBody:applyWind`](#softbodyapplywindair-drag-seconds-options) does. The other kinds act on rigid bodies alone.
-- A `'buoyancy'` field is water, whose surface is the top face of its box. It floats each body by the volume it has under the surface, with the density of the water against that of the body, so a body lighter than the water floats and a heavier one sinks.
+- A `'buoyancy'` field is water, whose surface is the top face of its box, which its `waves` move. It floats each body by the volume it has under the surface over its center of mass, with the density of the water against that of the body, so a body lighter than the water floats and a heavier one sinks, and carries it along the velocity of the water there.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -588,14 +588,32 @@ Makes a force field of the world. The table `options` is required, and an unknow
 | `airDrag` | number | `1` | The share of the difference with the velocity of the air that wind takes each second. |
 | `density` | number | `1000` | The density of water in kilograms per cubic meter. |
 | `flow` | Vec3 | `{0, 0, 0}` | The velocity of water in meters per second. |
+| `waves` | list or GerstnerWaves3D | none | The waves of water, a [`GerstnerWaves3D`](math.md#gerstnerwaves3d) or a list of its waves, in the space of the box. Bodies bob on them and drift with the motion of the water in them. |
+| `flowMap` | list of numbers or FloatBuffer | none | The current of each place of water, two numbers for each place, the velocity along `x` and `z` of the box, which adds to `flow`, such as a river that runs faster in its middle. The places form a grid over the top face of the box, row by row from its corner at negative `x` and `z`, and a point between them takes the four nearest. |
+| `flowMapColumns` | integer | `0` | The places in each row of the flow map, along `x`. |
+| `exclusions` | list | none | Boxes where the water never reaches, tables `{body, position, rotation, size}`, such as the hold of a boat below the water line, so a body whose center of mass lies inside floats on nothing. A box with a `body` moves with it in its space, and never takes the water away from that body itself. |
 | `mask` | string, integer or list | every category | The categories of the bodies that the field acts on. |
 | `enabled` | boolean | `true` | Whether the field acts. |
 
-A body is inside a field when its center of mass is, and water floats every body whose bounds reach its box. An area without size raises `A 3D force field needs a positive "radius" for a sphere or a positive "size" on every axis for a box.`, water with a radius raises `A 3D force field of water needs a box, whose top face is its surface. Give it a "size" instead of a "radius".`, and a direction of zero raises `A 3D force field needs a finite "strength" and "flow" and a finite "direction" that is not zero.`.
+A body is inside a field when its center of mass is, and water floats every body whose bounds reach its box. An area without size raises `A 3D force field needs a positive "radius" for a sphere or a positive "size" on every axis for a box.`, water with a radius raises `A 3D force field of water needs a box, whose top face is its surface. Give it a "size" instead of a "radius".`, and a direction of zero raises `A 3D force field needs a finite "strength" and "flow" and a finite "direction" that is not zero.`. A flow map whose numbers do not fill its rows raises `The flow map of a 3D force field holds finite velocities that fill rows of "flowMapColumns" each.`, and an exclusion with a body of another world raises `An exclusion of a 3D force field moves with a live body of its own world.`.
 
 ```lua
 local planet = world:addForceField({kind = 'radial', radius = 40, strength = 12, replaceGravity = true})
 local pool = world:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {20, 4, 20}, linearDrag = 0.5, angularDrag = 0.05})
+local sea = world:addForceField({
+    kind = 'buoyancy', position = {0, -50, 0}, size = {2000, 100, 2000}, linearDrag = 0.5, angularDrag = 0.05,
+    waves = {{direction = {1, 0.2}, wavelength = 30, amplitude = 0.8, steepness = 0.6}, {direction = {-0.4, 1}, wavelength = 9, amplitude = 0.2}},
+    exclusions = {{body = ship, position = {0, -0.5, 0}, size = {4, 2, 12}}},
+})
+```
+
+### field:surface(point)
+
+Returns the point of the surface of the water above or below `point`, with its waves at the time of the field, the normal of the surface there and the velocity of the water there, from its flow, its flow map and its waves, such as for a camera that dips under the water or a buoy placed on it.
+
+```lua
+local surface, normal = sea:surface(camera.position)
+local underwater = camera.position.y < surface.y
 ```
 
 ### field:destroy()
@@ -611,7 +629,9 @@ pool:destroy()
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `kind`, `position`, `rotation`, `radius`, `size`, `strength`, `direction`, `falloff`, `minDistance`, `acceleration`, `replaceGravity`, `linearDrag`, `angularDrag`, `airDrag`, `density`, `flow`, `mask` and `enabled` | | read and write | The options of the same names. A value that the options refuse raises the same sentence. |
-| `bounds` | Box | read | The box that holds the area in the world. |
+| `waves` | GerstnerWaves3D | read and write | The waves of water. Writing takes a `GerstnerWaves3D` or a list of waves. |
+| `time` | number | read and write | The time of the waves in seconds, which every step of the world advances while the field is enabled, so a renderer that draws the same waves reads it. |
+| `bounds` | Box | read | The box that holds the area in the world, with the highest crest of its waves. |
 | `bodyCount` | integer | read | The bodies that the last step acted on. |
 | `valid` | boolean | read | Whether the field and its world live. |
 

@@ -1,0 +1,141 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/ForceField3D.hpp"
+#include "haylen/3d/physics/World.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
+#include "support/AllocationTracker.hpp"
+
+namespace haylen::physics3d {
+
+class Water3DTest : public ::testing::Test {
+  protected:
+    static constexpr float kStep = 1.0F / 60.0F;
+
+    static void run(World& world, int steps) {
+        for (int step = 0; step < steps; ++step) {
+            world.step(kStep);
+        }
+    }
+
+    // A crate of wood half as dense as water, which floats with half of it under the surface.
+    [[nodiscard]] Body addCrate(World& world, math::Vec3 position) const {
+        return world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = position, .sleepEnabled = false});
+    }
+
+    // A sea whose surface rests at a height of zero.
+    [[nodiscard]] static ForceField3D::Options sea() {
+        return {.kind = ForceField3D::Kind::Buoyancy, .position = {0.0F, -5.0F, 0.0F}, .size = {60.0F, 10.0F, 60.0F}, .linearDrag = 0.5F, .angularDrag = 0.05F};
+    }
+
+    // Returns the message of the `std::invalid_argument` that the call throws, or an empty text when it throws none.
+    template <typename Call> static std::string refusal(Call call) {
+        try {
+            call();
+        } catch (const std::invalid_argument& error) {
+            return error.what();
+        }
+
+        return {};
+    }
+
+    jolt::Backend backend;
+};
+
+TEST_F(Water3DTest, BobsAFloatingCrateOnTheWaves) {
+    World world({}, backend);
+    const Body crate = addCrate(world, {0.0F, 0.0F, 0.0F});
+    ForceField3D::Options options = sea();
+    options.waves = math::GerstnerWaves3D({{.direction = {1.0F, 0.0F}, .wavelength = 20.0F, .amplitude = 0.6F, .steepness = 0.3F}});
+    ForceField3D water(world, options);
+    run(world, 120);
+
+    float lowest = crate.getPosition().y;
+    float highest = lowest;
+    for (int step = 0; step < 300; ++step) {
+        world.step(kStep);
+        lowest = std::min(lowest, crate.getPosition().y);
+        highest = std::max(highest, crate.getPosition().y);
+    }
+
+    EXPECT_GT(highest - lowest, 0.6F);
+    EXPECT_NEAR(water.getTime(), 7.0F, 1.0e-3F);
+    const ForceField3D::Surface surface = water.getSurface({3.0F, 10.0F, -2.0F});
+    const math::GerstnerWaves3D::Sample sample = options.waves.sample({3.0F, -2.0F}, water.getTime());
+    EXPECT_NEAR(surface.point.y, sample.height, 1.0e-4F);
+    EXPECT_NEAR(surface.velocity.y, sample.velocity.y, 1.0e-4F);
+    EXPECT_TRUE(water.contains({3.0F, sample.height - 0.01F, -2.0F}));
+    EXPECT_FALSE(water.contains({3.0F, sample.height + 0.01F, -2.0F}));
+}
+
+// A river runs faster in its middle than along its banks, which a flow map of three rows gives it.
+TEST_F(Water3DTest, CarriesBodiesAlongTheCurrentOfItsFlowMap) {
+    World world({}, backend);
+    const Body bank = addCrate(world, {-2.0F, 0.0F, -28.0F});
+    const Body middle = addCrate(world, {-2.0F, 0.0F, 0.0F});
+    ForceField3D::Options river = sea();
+    river.flowMap = {{0.0F, 0.0F}, {0.0F, 0.0F}, {0.0F, 0.0F}, {2.0F, 0.0F}, {0.0F, 0.0F}, {0.0F, 0.0F}};
+    river.flowMapColumns = 2;
+    const ForceField3D water(world, river);
+    EXPECT_NEAR(water.getSurface({0.0F, 0.0F, 0.0F}).velocity.x, 1.0F, 1.0e-5F);
+    run(world, 240);
+
+    EXPECT_GT(middle.getPosition().x - (-2.0F), 1.0F);
+    EXPECT_LT(bank.getPosition().x - (-2.0F), 0.3F);
+
+    ForceField3D::Options uneven = sea();
+    uneven.flowMap = {{1.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 0.0F}};
+    uneven.flowMapColumns = 2;
+    EXPECT_EQ(refusal([&] { static_cast<void>(ForceField3D(world, uneven)); }), "The flow map of a 3D force field holds finite velocities that fill rows of \"flowMapColumns\" each.");
+}
+
+// The hold of a boat keeps the water out, so a crate in it rides the hull instead of floating out of it, while the hull itself floats.
+TEST_F(Water3DTest, KeepsTheWaterOutOfItsExclusions) {
+    World world({}, backend);
+    const Body hull = addCrate(world, {10.0F, 0.0F, 0.0F});
+    const Body dry = addCrate(world, {0.0F, -1.0F, 0.0F});
+    const Body wet = addCrate(world, {-10.0F, -1.0F, 0.0F});
+    ForceField3D::Options harbor = sea();
+    harbor.exclusions = {{.position = {0.0F, -2.0F, 0.0F}, .size = {4.0F, 4.0F, 4.0F}}, {.body = hull, .size = {2.0F, 2.0F, 2.0F}}};
+    const ForceField3D water(world, harbor);
+    run(world, 30);
+
+    EXPECT_LT(dry.getPosition().y, -1.5F);
+    EXPECT_GT(wet.getPosition().y, -0.9F);
+    EXPECT_GT(hull.getPosition().y, -0.5F);
+
+    World other({}, backend);
+    const Body stranger = addCrate(other, {});
+    ForceField3D::Options foreign = sea();
+    foreign.exclusions = {{.body = stranger}};
+    EXPECT_EQ(refusal([&] { static_cast<void>(ForceField3D(world, foreign)); }), "An exclusion of a 3D force field moves with a live body of its own world.");
+}
+
+TEST_F(Water3DTest, FloatsBodiesOnWavesCurrentsAndExclusionsWithoutAllocating) {
+    World world({}, backend);
+    const Body hull = addCrate(world, {0.0F, 0.0F, 0.0F});
+    const Body other = addCrate(world, {3.0F, 0.0F, 0.0F});
+    ForceField3D::Options options = sea();
+    options.waves = math::GerstnerWaves3D({{.wavelength = 15.0F, .amplitude = 0.4F}, {.direction = {0.3F, 1.0F}, .wavelength = 6.0F, .amplitude = 0.1F}});
+    options.flowMap = {{0.5F, 0.0F}, {1.0F, 0.0F}, {0.5F, 0.0F}, {1.0F, 0.0F}};
+    options.flowMapColumns = 2;
+    options.exclusions = {{.body = hull, .size = {0.5F, 0.5F, 0.5F}}};
+    const ForceField3D water(world, options);
+    run(world, 30);
+
+    const test::AllocationTracker tracker;
+    run(world, 30);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_EQ(water.getBodyCount(), 2U);
+    EXPECT_GT(other.getPosition().x, 3.0F);
+}
+
+} // namespace haylen::physics3d

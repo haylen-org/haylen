@@ -549,6 +549,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Frustum.cpp
   src/math/Geometry2D.cpp
   src/math/Geometry3D.cpp
+  src/math/GerstnerWaves3D.cpp
   src/math/HalfFloat.cpp
   src/math/HampelFilter.cpp
   src/math/KalmanFilter.cpp

@@ -613,6 +613,16 @@ A field that replaces gravity cancels the gravity of the world for the bodies in
 local sea = world:addForceField({kind = 'buoyancy', position = {0, -5, 0}, size = {200, 10, 200}, linearDrag = 0.5, angularDrag = 0.05, flow = {0.5, 0, 0}})
 ```
 
+Water takes waves, a [`GerstnerWaves3D`](../lua-api/math.md#gerstnerwaves3d) whose waves have their length and height in meters and travel at the speed that deep water gives their length, so a long swell rolls faster than a short chop. Each body floats on the surface over its center of mass, tilted by the slope of the waves there, and moves with the water in them, so a crate bobs and a boat pitches over the swell. A renderer that draws the sea evaluates the same waves at `field.time`, so what floats stays on the water that shows. A flow map gives each place of the water a current of its own, such as a river that runs fast in its middle and slow along its banks. Exclusions are boxes where the water never reaches, such as the hold of a boat below the water line, so the cargo in it rides the boat instead of floating out of the hull, and a box that moves with the boat never takes the water from the boat itself.
+
+```lua
+local sea = world:addForceField({
+    kind = 'buoyancy', position = {0, -50, 0}, size = {2000, 100, 2000}, linearDrag = 0.5, angularDrag = 0.05,
+    waves = {{direction = {1, 0.2}, wavelength = 30, amplitude = 0.8, steepness = 0.6}},
+    exclusions = {{body = boat.body, position = {0, -0.4, 0}, size = {2.4, 1.2, 6}}},
+})
+```
+
 ### Dragging bodies
 
 A grabber pulls the point of a body it took toward its target with a soft spring, whose force stays below a multiple of the weight of the body. A heavy body therefore follows slower than a light one, and a body caught behind a wall never flies off when the target moves far away. The ray under the pointer takes the body, and the target is the point at the same distance along the ray in the next frames.

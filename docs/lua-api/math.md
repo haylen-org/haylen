@@ -1,6 +1,6 @@
 # 📖 `haylen.math`
 
-The module `haylen.math` holds the math that games and apps need, and the value types that every other module passes around: `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane`, `Transform3D`, `DualQuat`, `Rect`, `Color` and `Transform2D`. It also has seeded random numbers, noise, easing curves and scalar helpers. For shapes, it tests circles and segments, casts rays, combines and splits polygons and traces outlines with marching squares. It ends with splines, springs, signal filters, shuffle bags, weighted choices and Poisson disk sampling. Use it for gameplay math, for procedural generation and for any position, area, color or transform that goes to another module. This page has no guide of its own, so it starts with a short tour of the value types. The standard `math` library of Lua stays available for everything else.
+The module `haylen.math` holds the math that games and apps need, and the value types that every other module passes around: `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane`, `Transform3D`, `DualQuat`, `Rect`, `Color` and `Transform2D`. It also has seeded random numbers, noise, the waves of the sea, easing curves and scalar helpers. For shapes, it tests circles and segments, casts rays, combines and splits polygons and traces outlines with marching squares. It ends with splines, springs, signal filters, shuffle bags, weighted choices and Poisson disk sampling. Use it for gameplay math, for procedural generation and for any position, area, color or transform that goes to another module. This page has no guide of its own, so it starts with a short tour of the value types. The standard `math` library of Lua stays available for everything else.
 
 ```lua
 local m = require('haylen.math')
@@ -4374,6 +4374,39 @@ local noise = m.noise3d(6)
 local x, y, z = noise:warp(1, 2, 3, 0.5, 0.25)
 print(noise:simplex(x, y, z))
 ```
+
+## GerstnerWaves3D
+
+A `GerstnerWaves3D` is the surface of the sea as a sum of Gerstner waves, made with `m.gerstnerWaves3d`. Each wave moves the water in circles, so its crests turn sharp and its troughs flat, and travels at the speed that deep water gives its length, so a long swell rolls faster than a short chop. Lengths and heights are in meters, time in seconds, and the surface rests at a height of zero on the plane `x`, `z`. The water of [`haylen.physics3d`](physics3d.md#forcefield3d) floats bodies on these waves, and a renderer that draws them evaluates the same sums at the same time.
+
+### m.gerstnerWaves3d(waves)
+
+Returns a `GerstnerWaves3D` of a list of up to 64 waves, tables `{direction, wavelength, amplitude, steepness, phase}`, whose unknown keys raise `Unknown option "<key>".`. Each wave travels along `direction`, a `Vec2` on the plane `x`, `z`, `{1, 0}` by default, with crests `wavelength` meters apart, `10` by default, and `amplitude` meters above the rest height, `0.25` by default. Its `steepness`, from 0 to 1, `0.5` by default, sharpens the crests, where 1 is the sharpest that the waves take together without folding over, and its `phase` in radians, `0` by default, offsets it. A wave out of range raises `A Gerstner wave needs a direction that is not zero, a wavelength above zero, an amplitude of zero or more, a steepness from 0 to 1 and a finite phase.`.
+
+```lua
+local m = require('haylen.math')
+
+local sea = m.gerstnerWaves3d({{direction = {1, 0.2}, wavelength = 30, amplitude = 0.8, steepness = 0.6}, {direction = {-0.4, 1}, wavelength = 9, amplitude = 0.2}})
+```
+
+### waves:sample(point, time)
+
+Returns the height of the surface over the `Vec2` `point` of the plane at the time, the normal of the surface there and the velocity of the water there, a `Vec3` each, found within a millimeter.
+
+```lua
+local height, normal, velocity = sea:sample(m.vec2(buoy.x, buoy.z), seconds)
+```
+
+### waves:displacement(point, time)
+
+Returns where the water that rests at the `Vec2` `point` is at the time, as a `Vec3` of its move along `x`, its height and its move along `z`, which is how a renderer moves the vertices of the sea.
+
+### GerstnerWaves3D properties
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `waveCount` | integer | The waves. |
+| `maxHeight` | number | The highest the surface rises above its rest height, the sum of the amplitudes. |
 
 ## Circles and segments
 

@@ -1,0 +1,43 @@
+#pragma once
+
+#include <lua.hpp>
+
+#include <array>
+#include <string_view>
+
+#include "haylen/lua/Type.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::math::GerstnerWaves3D> {
+    static constexpr const char* name = "haylen.GerstnerWaves3D";
+    using Storage = haylen::math::GerstnerWaves3D;
+};
+
+} // namespace haylen::lua
+
+namespace haylen::lua::math {
+
+// Installs the `GerstnerWaves3D` class of `haylen.math`, the waves of a surface of water that the physics floats bodies on and a renderer draws.
+class GerstnerWaves3DBinding final {
+  public:
+    static void install(lua_State* L);
+
+    // Sets `gerstnerWaves3d` on the module table at the top of the stack.
+    static void addFunctions(lua_State* L);
+
+    // Reads waves at the index: a `GerstnerWaves3D` or a list of tables `{direction, wavelength, amplitude, steepness, phase}`.
+    [[nodiscard]] static haylen::math::GerstnerWaves3D read(lua_State* L, int index);
+
+  private:
+    static constexpr std::array<std::string_view, 5> kWaveFields{"direction", "wavelength", "amplitude", "steepness", "phase"};
+
+    static int create(lua_State* L);
+    static int sample(lua_State* L);
+    static int getDisplacement(lua_State* L);
+    static int getMaxHeight(lua_State* L);
+    static int getWaveCount(lua_State* L);
+};
+
+} // namespace haylen::lua::math

@@ -86,6 +86,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/SensesTests.cpp
   3d/physics/SoftBodyTests.cpp
   3d/physics/VehicleTests.cpp
+  3d/physics/WaterTests.cpp
   3d/physics/WorldTests.cpp
   3d/physics/jolt/LibraryTests.cpp
   3d/physics/jolt/SimulationTests.cpp
@@ -174,6 +175,7 @@ set(HAYLEN_TEST_SOURCES
   math/ColorSpaceTests.cpp
   math/ColorTransformTests.cpp
   math/Geometry3DTests.cpp
+  math/GerstnerWaves3DTests.cpp
   math/MatrixTests.cpp
   math/Noise3DTests.cpp
   math/PolygonTests.cpp
