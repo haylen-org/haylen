@@ -266,6 +266,16 @@ if input:isZero() then
 end
 ```
 
+### vec:isFinite()
+
+Returns `true` when no component is infinite or not a number.
+
+```lua
+local m = require('haylen.math')
+
+print(m.vec2(1, 2):isFinite(), m.vec2(0 / 0, 0):isFinite()) -- true false
+```
+
 ### vec:normalized()
 
 Returns a vector of length `1` in the same direction. A vector of length zero has no direction and raises `The vector has no direction, because its length is zero.`, and one with a component that is not a finite number raises `The vector has no direction, because one of its components is not a finite number.`. When a zero vector is a normal case, such as a stick at rest, check `vec:isZero()` first.

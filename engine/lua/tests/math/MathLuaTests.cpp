@@ -44,6 +44,7 @@ TEST_F(MathLuaTest, WorksWithVectors) {
     EXPECT_EQ(lua("return tostring(m.vec2(1, 5):min({2, 3})) .. ' ' .. tostring(m.vec2(1, 5):max({2, 3}))"), "Vec2(1.0, 3.0) Vec2(2.0, 5.0)");
     EXPECT_EQ(lua("return tostring(m.vec2(1.7, -1.2):floor()) .. ' ' .. tostring(m.vec2(1.5, -1.4):round())"), "Vec2(1.0, -2.0) Vec2(2.0, -1.0)");
     EXPECT_EQ(lua("return tostring(m.vec2():isZero()) .. ' ' .. tostring(m.vec2(0, 1):isZero())"), "true false");
+    EXPECT_EQ(lua("return tostring(m.vec2(1, 2):isFinite()) .. ' ' .. tostring(m.vec2(1 / 0, 0):isFinite())"), "true false");
 }
 
 TEST_F(MathLuaTest, WorksWithRectangles) {

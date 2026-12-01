@@ -65,10 +65,13 @@ struct Vec2 {
     [[nodiscard]] constexpr bool isZero() const noexcept {
         return x == 0.0F && y == 0.0F;
     }
+    [[nodiscard]] bool isFinite() const noexcept {
+        return std::isfinite(x) && std::isfinite(y);
+    }
 
     // Returns the vector with a length of one. It scales by the largest component first, so vectors far below or above the range of a squared float keep their direction. Throws `std::invalid_argument` for a zero vector or one with a component that is not finite, which have no direction.
     [[nodiscard]] Vec2 getNormalized() const {
-        if (!std::isfinite(x) || !std::isfinite(y)) {
+        if (!isFinite()) {
             throw std::invalid_argument("The vector has no direction, because one of its components is not a finite number.");
         }
 
