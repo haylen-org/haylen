@@ -9,7 +9,7 @@ The test project checks every part of this guide. Its Native libraries category,
 | Way | What it is | Where it runs |
 | --- | --- | --- |
 | The platform bridge, `haylen.platform` | JSON calls and events with byte buffers next to them. Java or Kotlin answers them on Android, Objective-C or Swift on Apple platforms, JavaScript on the web, C in native libraries, and C++ or Lua anywhere. Answers come later, errors carry a code and data, and calls time out and cancel. The native parts of plugins also feed video and audio streams through it. | Every platform. |
-| Native libraries through FFI, `haylen.native` and Varn's `ffi` | Lua declares the C functions and types of a library and calls them directly, with numbers, text, structs, pointers, buffers and callbacks. | macOS, Windows, Linux, iOS, tvOS, Mac Catalyst and Android. Not the browser. |
+| Native libraries through FFI, `haylen.native` and Varn's `ffi` | Lua declares the C functions and types of a library and calls them directly, with numbers, text, structs, pointers, buffers and callbacks. | macOS, Windows, Linux, iOS, Mac Catalyst, tvOS, visionOS and Android. Not the browser. |
 | C++ plugins | A `haylen::plugins::Plugin` of a C++ app, with the lifecycle of the engine and a Lua module of its own. | C++ apps, on every platform. |
 
 FFI means foreign function interface: Lua calls C functions without glue code that someone compiles.
@@ -193,11 +193,11 @@ A name starts with a letter and holds letters, digits, dashes and underscores. A
         },
         "native-test": {
             "cmake": "native",
-            "platforms": ["macos", "ios", "catalyst", "tvos", "android", "windows", "linux"]
+            "platforms": ["macos", "ios", "catalyst", "tvos", "visionos", "android", "windows", "linux"]
         },
         "native-test-static": {
             "cmake": "native",
-            "platforms": ["ios", "tvos"],
+            "platforms": ["ios", "catalyst", "tvos", "visionos"],
             "link": "static",
             "symbols": ["native_test_add", "native_test_origin"]
         }
@@ -207,10 +207,10 @@ A name starts with a letter and holds letters, digits, dashes and underscores. A
 
 | Key | Meaning |
 | --- | --- |
-| `files` | The prebuilt file of each platform, by the platform names of the tooling, relative to the app folder. That is a `.dylib`, `.framework` or `.xcframework` on macOS, a `.framework` or `.xcframework` on Mac Catalyst and visionOS, and also, when linked statically, a `.a` on iOS and tvOS, a `.dll` on Windows and a `.so` on Linux. On Android it is a folder with a subfolder of `.so` files for each ABI, the layout of `jniLibs`. An `.xcframework` gives the slice of each Apple target. |
+| `files` | The prebuilt file of each platform, by the names of `platforms`, relative to the app folder. That is a `.dylib`, `.framework` or `.xcframework` on macOS, a `.framework` or `.xcframework` on iOS, Mac Catalyst, tvOS and visionOS, and there also a `.a` when it links statically, a `.dll` on Windows and a `.so` on Linux. On Android it is a folder with a subfolder of `.so` files for each ABI, the layout of `jniLibs`. An `.xcframework` gives the slice of each Apple target. |
 | `cmake` | A folder with a `CMakeLists.txt` that defines a library target with the name of the library, which the backend builds as a shared library, or as a static one when `link` is `static`. The project finds the installed SDK of the engine with `find_package(haylen CONFIG REQUIRED)` and links its target `haylen::native`, which gives it `haylen/platform/native/HaylenNative.h` and nlohmann/json without the engine. |
-| `platforms` | The platforms that a CMake library builds for, among `macos`, `ios`, `catalyst`, `tvos`, `visionos`, `android`, `windows` and `linux`. A library ships only to the platforms it names, so the iOS library reaches neither Mac Catalyst nor visionOS unless they are listed too. |
-| `link` | Either `dynamic`, the default, or `static`. Only iOS and tvOS, and the targets whose SDK slice loads no dynamic library, link a static library, which lists its `symbols`, while every other target loads shared libraries alone and refuses a static one with a sentence that names the library. |
+| `platforms` | The platforms that a CMake library builds for, by the names of the installed backends: `macos`, `ios`, `catalyst`, `tvos`, `visionos`, `android`, `windows` and `linux`, and the platform of a port, which its backend names. The browser loads no native library. A library ships only to the platforms it names, so the iOS library reaches neither Mac Catalyst nor visionOS unless they are listed too. A name that no installed backend builds apps for, in `platforms` or in `files`, stops the build with a sentence that names it and the platforms. |
+| `link` | Either `dynamic`, the default, or `static`. Only iOS, Mac Catalyst, tvOS and visionOS, and the targets whose SDK slice loads no dynamic library, link a static library, which lists its `symbols`, while every other target loads shared libraries alone and refuses a static one with a sentence that names the library. |
 | `symbols` | The symbols of a static library that Lua reaches, which the app keeps and registers. |
 
 The backend of each target places every library where the app loads it:
@@ -219,7 +219,7 @@ The backend of each target places every library where the app loads it:
 | --- | --- |
 | `macos` and `catalyst` | The folder `Contents/Frameworks` of the app bundle. The app target of the generated Xcode project embeds the library without linking it and signs it with the identity of the app. The executable has `@executable_path/../Frameworks` in its runpath. |
 | iOS, tvOS and visionOS, dynamic | A framework in `Frameworks` of the app bundle, embedded and signed the same way. A CMake library becomes a framework whose bundle identifier is the identifier of the app followed by `.native.<name>`. |
-| iOS and tvOS, static | Linked into the app by the app target, with the generated `HaylenNativeSymbols.mm`, which keeps the symbols of the library and registers them. |
+| iOS, Mac Catalyst, tvOS and visionOS, static | Linked into the app by the app target, with the generated `HaylenNativeSymbols.mm`, which keeps the symbols of the library and registers them. |
 | `android` | The external native build of Gradle builds a CMake library for every ABI of the product against the SDK of that ABI, and a prebuilt library goes into `app/src/main/jniLibs/<abi>/` of the generated project. The linker of Android finds them by name. |
 | `windows` | Next to the executable. |
 | `linux` | The folder `lib/` next to the executable. The `RUNPATH` of `$ORIGIN:$ORIGIN/lib` lets the libraries find each other. |
@@ -227,9 +227,9 @@ The backend of each target places every library where the app loads it:
 
 A CMake library builds for every architecture of the product. On Apple targets the backend joins the architectures with `lipo`, and on Android each ABI builds on its own. The embed phase of an Apple app runs without the script sandbox of Xcode, because the sandbox would need every file of a bundle and the temporary files of `codesign` listed one by one. Other files that a Windows or Linux app ships next to its executable come from the `files` key of the section of its platform in `haylen.json`.
 
-### Static libraries on iOS and tvOS
+### Static libraries on iOS, Mac Catalyst, tvOS and visionOS
 
-An iOS or tvOS app may link a library statically instead of embedding a framework, which some SDKs require. A target whose SDK slice loads no dynamic library, which its capabilities say, links every library statically, so each of its libraries lists its symbols. Every other target loads its libraries dynamically and refuses one with `"link": "static"` with one sentence that names the library, so a library that links statically on iOS leaves the other platforms out of its `platforms`. Dead code stripping would then remove every function that the app never calls from native code. So the Apple backend generates `HaylenNativeSymbols.mm`, whose `+load` registers the listed symbols with `haylen::platform::NativeLibraries::registerLinked`. These references keep the functions in the app. Every Lua state that the engine makes gets the table through `varn::runtime::Runtime::addSymbol`. So `native.load('native-test-static')` returns `ffi.C`, which finds the listed functions by name without the app exporting them, and `native.findSymbol` finds them too. The `symbols` list names every function that Lua calls, an `init` function included.
+An app of iOS, Mac Catalyst, tvOS or visionOS may link a library statically instead of embedding it, which some SDKs require. Scripts see Mac Catalyst and visionOS as iOS, so a library that an iOS app links statically lists them too, and links into their apps the same way. A target whose SDK slice loads no dynamic library, which its capabilities say, links every library statically, so each of its libraries lists its symbols. Every other target loads its libraries dynamically and refuses one with `"link": "static"` with one sentence that names the library, so a library that links statically on iOS leaves the other platforms out of its `platforms`. Dead code stripping would then remove every function that the app never calls from native code. So the Apple backend generates `HaylenNativeSymbols.mm`, whose `+load` registers the listed symbols with `haylen::platform::NativeLibraries::registerLinked`. These references keep the functions in the app. Every Lua state that the engine makes gets the table through `varn::runtime::Runtime::addSymbol`. So `native.load('native-test-static')` returns `ffi.C`, which finds the listed functions by name without the app exporting them, and `native.findSymbol` finds them too. The `symbols` list names every function that Lua calls, an `init` function included.
 
 ```lua
 local ffi = require('ffi')
@@ -239,7 +239,7 @@ ffi.cdef[[
     int32_t native_test_add(int32_t a, int32_t b);
 ]]
 
--- On iOS and tvOS the library is part of the app, so this returns ffi.C.
+-- On iOS, Mac Catalyst, tvOS and visionOS the library is part of the app, so this returns ffi.C.
 local lib = native.load('native-test-static')
 print(lib.native_test_add(1, 2))
 ```

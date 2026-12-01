@@ -54,6 +54,7 @@ class ProjectResolver:
         if app.kind not in description.kinds:
             raise UnsupportedTargetError(f'The target "{description.name}" does not build apps of the kind "{app.kind.value}", and `{app.origin}` describes one.', origin=app.origin)
         sections = self.sections(app, description.platform)
+        ProjectResolver.check_native_platforms(app, frozenset(known.description.platform for known in self.registry.targets()))
         target.backend.check_app(app, description.name)
         target_ids = ProjectResolver.target_ids(description, request, app)
         loaded = self.plugins.load(request.configuration)
@@ -242,6 +243,17 @@ class ProjectResolver:
             return ResolvedValue(None, "the SDK", "Neither the app nor a plugin sets it.")
         version, item = max(requirements, key=lambda requirement: requirement[0])
         return ResolvedValue(str(item.fields["version"]), item.origin, f'The plugin "{item.owner}" needs it, and the app sets none.')
+
+    @staticmethod
+    def check_native_platforms(app: AppManifest, platforms: frozenset[str]) -> None:
+        """Fails on a native library of the app that names a platform for which no installed backend builds apps, so a misspelled platform never leaves the library out of an app."""
+        for library in app.native:
+            unknown = sorted({*library.platforms, *library.files} - platforms)
+            if unknown:
+                raise InvalidManifestError(
+                    f'The native library "{library.name}" of `{app.origin}` names {SchemaValidator.choices(unknown, "and")}, for which no installed backend builds apps. The platforms are {SchemaValidator.choices(sorted(platforms), "and")}.',
+                    origin=app.origin,
+                )
 
     @staticmethod
     def native_libraries(app: AppManifest, contributions: tuple[Contribution, ...], platform: str) -> tuple[NativeLibrary, ...]:

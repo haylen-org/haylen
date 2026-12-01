@@ -29,13 +29,13 @@ Loads a library and returns the namespace of Varn's `ffi` whose fields are the f
 
 - **A path**, which is any name with a folder in it, such as `/opt/sdk/libsdk.so` or `./libsdk.dylib`. It loads as given.
 - **A file name** with an extension, such as `game_platform.dll` or `libgame_platform.so`. The function looks for it in the folders below.
-- **A library name** without prefix and extension, such as `native-test`. It becomes the file names of the platform: `libnative-test.dylib` and `native-test.framework/native-test` on macOS and Mac Catalyst, `native-test.framework/native-test` on iOS and tvOS, `native-test.dll` on Windows, and `libnative-test.so` on Linux and Android.
+- **A library name** without prefix and extension, such as `native-test`. It becomes the file names of the platform: `libnative-test.dylib` and `native-test.framework/native-test` on macOS and Mac Catalyst, `native-test.framework/native-test` on iOS, tvOS and visionOS, `native-test.dll` on Windows, and `libnative-test.so` on Linux and Android.
 
 The function looks for a name in this order, and the first file that loads wins:
 
 1. The folders that the `--native` option of the player adds. The command `haylen app run` passes the folder where the target `player` builds the native libraries of the app and its plugins.
-2. The folders of the platform. That is `Contents/Frameworks` of the app bundle and then the folder of the executable on macOS and Mac Catalyst, and `Frameworks` of the app bundle on iOS and tvOS. On Windows it is the folder of the executable, and on Linux the folder of the executable and its `lib` folder. On Android it is the libraries of the APK, which the dynamic linker finds by name.
-3. The libraries linked into the app, which register their symbols, as iOS and tvOS apps do with static libraries. For them `native.load` returns `ffi.C`, because their symbols are part of the app. The namespace `ffi.C` finds the registered symbols by name without the app exporting them.
+2. The folders of the platform. That is `Contents/Frameworks` of the app bundle and then the folder of the executable on macOS and Mac Catalyst, and `Frameworks` of the app bundle on iOS, tvOS and visionOS. On Windows it is the folder of the executable, and on Linux the folder of the executable and its `lib` folder. On Android it is the libraries of the APK, which the dynamic linker finds by name.
+3. The libraries linked into the app, which register their symbols, as the apps of iOS, Mac Catalyst, tvOS and visionOS do with static libraries. For them `native.load` returns `ffi.C`, because their symbols are part of the app. The namespace `ffi.C` finds the registered symbols by name without the app exporting them.
 
 Windows loads a library with its wide path. It looks for the libraries that a library depends on in its own folder and in the system folders. A library stays loaded for the rest of the process, even after the app restarts, because native code may still run from it.
 
@@ -92,7 +92,7 @@ The app itself is what the dynamic linker of the platform sees of it, which depe
 | Windows | Only what the executable exports with `__declspec(dllexport)`. The engine exports `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance`, which ask the drivers for the discrete GPU. | The same as Debug. |
 | Linux | No symbol, since an executable exports none unless it links with `-rdynamic`. | The same as Debug. |
 
-So native code that Lua finds by name in every configuration lives in a library that `native.load` loads, or registers its symbols as [static libraries](../platform/native.md#static-libraries-on-ios-and-tvos) do.
+So native code that Lua finds by name in every configuration lives in a library that `native.load` loads, or registers its symbols as [static libraries](../platform/native.md#static-libraries-on-ios-mac-catalyst-tvos-and-visionos) do.
 
 ```lua
 local ffi = require('ffi')

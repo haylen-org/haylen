@@ -5,10 +5,10 @@ from haylen.native.native_library import NativeLibrary
 
 
 class StaticLinking:
-    """The one rule of the native libraries that link statically into an app, which every backend follows: a target whose SDK slice loads no dynamic library links every library statically, iOS and tvOS apps link the libraries that ask for it statically, which some SDKs require, and every other target loads its libraries dynamically. A library that links statically lists the symbols that Lua calls, which the app keeps."""
+    """The one rule of the native libraries that link statically into an app, which every backend follows: a target whose SDK slice loads no dynamic library links every library statically, the apps of iOS, Mac Catalyst, tvOS and visionOS link the libraries that ask for it statically, which some SDKs require, and every other target loads its libraries dynamically. A library that links statically lists the symbols that Lua calls, which the app keeps."""
 
     # The platforms whose apps may choose to link a library statically while they load dynamic libraries too.
-    CHOOSING_PLATFORMS = ("ios", "tvos")
+    CHOOSING_PLATFORMS = ("ios", "catalyst", "tvos", "visionos")
     DYNAMIC_LIBRARIES = "dynamicLibraries"
 
     @staticmethod
@@ -23,7 +23,7 @@ class StaticLinking:
         for library in libraries:
             if library.static and loads_dynamic and platform not in StaticLinking.CHOOSING_PLATFORMS:
                 raise InvalidManifestError(
-                    f'The native library "{library.name}" of "{library.owner}" links statically, which only the apps of iOS and tvOS and the apps of targets that load no dynamic library do, and the apps of "{target_name}" load it dynamically. Leave "{platform}" out of its platforms, or make it dynamic.'
+                    f'The native library "{library.name}" of "{library.owner}" links statically, which only the apps of iOS, Mac Catalyst, tvOS and visionOS and the apps of targets that load no dynamic library do, and the apps of "{target_name}" load it dynamically. Leave "{platform}" out of its platforms, or make it dynamic.'
                 )
             if not loads_dynamic and not library.symbols:
                 raise InvalidManifestError(

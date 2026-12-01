@@ -22,7 +22,7 @@ class StaticLinkingTest:
             StaticLinking.check([StaticLinkingTest.library(False, ())], "console", "console", ())
 
     @pytest.mark.parametrize("platform", ["android", "windows"])
-    def test_a_target_that_loads_dynamic_libraries_refuses_a_static_one_outside_ios_and_tvos(self, platform: str):
+    def test_a_target_that_loads_dynamic_libraries_refuses_a_static_one_outside_the_apps_of_uikit(self, platform: str):
         with pytest.raises(InvalidManifestError, match=f'Leave "{platform}" out of its platforms, or make it dynamic.'):
             StaticLinking.check([StaticLinkingTest.library(True, ("vendor_open",))], platform, platform, ("dynamicLibraries",))
         assert not StaticLinking.links_statically(StaticLinkingTest.library(False, ()), ("dynamicLibraries",))

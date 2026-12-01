@@ -106,20 +106,20 @@ class AppleBuildTest:
         assert 'extern "C" void native_test_add(void);' in source
         assert 'registerLinked("native-test-static", {{"native_test_add", reinterpret_cast<void*>(&native_test_add)}, {"native_test_scale", reinterpret_cast<void*>(&native_test_scale)}});' in source
 
-    def test_only_ios_and_tvos_choose_to_link_a_library_statically(self, apple):
+    def test_the_apps_of_uikit_choose_to_link_a_library_statically(self, apple):
+        # Scripts see Mac Catalyst and visionOS as iOS, so a library that an iOS app links statically links into their apps the same way.
         files = {platform: "native/libvendor.a" for platform in ("ios", "tvos", "catalyst", "visionos", "macos")}
         app = apple.app({"native": {"vendor": {"files": files, "link": "static", "symbols": ["vendor_open"]}}})
         (app / "native").mkdir()
         (app / "native" / "libvendor.a").write_text("archive", encoding="utf-8")
-        for target in ("ios-simulator", "tvos-simulator"):
+        for target in ("ios-simulator", "catalyst", "tvos-simulator", "visionos-simulator"):
             assert apple.resolve(app, target).primary.native_libraries[0].static
 
-        for target, platform in (("catalyst", "catalyst"), ("visionos-simulator", "visionos"), ("macos", "macos")):
-            with pytest.raises(InvalidManifestError) as raised:
-                apple.resolve(app, target)
-            assert raised.value.message == (
-                f'The native library "vendor" of "app" links statically, which only the apps of iOS and tvOS and the apps of targets that load no dynamic library do, and the apps of "{target}" load it dynamically. Leave "{platform}" out of its platforms, or make it dynamic.'
-            )
+        with pytest.raises(InvalidManifestError) as raised:
+            apple.resolve(app, "macos")
+        assert raised.value.message == (
+            'The native library "vendor" of "app" links statically, which only the apps of iOS, Mac Catalyst, tvOS and visionOS and the apps of targets that load no dynamic library do, and the apps of "macos" load it dynamically. Leave "macos" out of its platforms, or make it dynamic.'
+        )
 
     def test_static_libraries_link_into_the_app_with_their_registry(self, apple):
         app = apple.app({"native": {"vendor": {"files": {"ios": "native/libvendor.a"}, "link": "static", "symbols": ["vendor_open"]}}})

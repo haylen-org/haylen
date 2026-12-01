@@ -233,13 +233,18 @@
             "description": "A native library has either its prebuilt \"files\", or a \"cmake\" project with the \"platforms\" it builds for.",
             "additionalProperties": false,
             "properties": {
-                "files": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}, "description": "Prebuilt files by platform."},
+                "files": {"type": "object", "propertyNames": {"$ref": "#/$defs/nativePlatform"}, "additionalProperties": {"type": "string", "minLength": 1}, "description": "Prebuilt files by platform."},
                 "cmake": {"type": "string", "minLength": 1, "description": "The folder of a CMake project, relative to the folder of the manifest."},
-                "platforms": {"type": "array", "items": {"type": "string"}, "uniqueItems": true, "minItems": 1},
+                "platforms": {"type": "array", "items": {"$ref": "#/$defs/nativePlatform"}, "uniqueItems": true, "minItems": 1, "description": "The platforms that the CMake project builds for."},
                 "link": {"enum": ["dynamic", "static"]},
                 "symbols": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}, "uniqueItems": true}
             },
             "oneOf": [{"required": ["files"], "not": {"required": ["cmake"]}}, {"required": ["cmake", "platforms"], "not": {"required": ["files"]}}]
+        },
+        "nativePlatform": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "description": "A platform of the installed backends, which the backends of Haylen name \"macos\", \"ios\", \"catalyst\", \"tvos\", \"visionos\", \"android\", \"windows\" and \"linux\", while the backend of a port adds its own. The browser loads no native library."
         },
         "pluginEntry": {
             "type": "object",

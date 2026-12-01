@@ -126,6 +126,25 @@ class ProjectResolverTest:
         assert 'The key "url" must be a text.' in raised.value.message
         assert 'The file needs "version".' in raised.value.message
 
+    def test_a_native_library_names_only_platforms_of_the_installed_backends(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        listed = fixture.app({"native": {"vendor": {"cmake": "native", "platforms": ["fake"]}}}, "listed")
+        (listed / "native").mkdir()
+        (listed / "native" / "CMakeLists.txt").write_text("", encoding="utf-8")
+        assert [library.name for library in fixture.resolve(listed).primary.native_libraries] == ["vendor"]
+
+        misspelled = fixture.app({"native": {"vendor": {"cmake": "native", "platforms": ["fake", "visonos"]}}}, "misspelled")
+        (misspelled / "native").mkdir()
+        (misspelled / "native" / "CMakeLists.txt").write_text("", encoding="utf-8")
+        with pytest.raises(InvalidManifestError, match=re.escape('names "visonos", for which no installed backend builds apps. The platforms are "fake".')):
+            fixture.resolve(misspelled)
+
+        prebuilt = fixture.app({"native": {"vendor": {"files": {"desk": "libvendor.so"}}}}, "prebuilt")
+        (prebuilt / "libvendor.so").write_text("library", encoding="utf-8")
+        with pytest.raises(InvalidManifestError, match=re.escape('names "desk", for which no installed backend builds apps.')):
+            fixture.resolve(prebuilt)
+
     def test_merges_the_settings_of_the_app_with_the_plugins_and_names_conflicts(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()

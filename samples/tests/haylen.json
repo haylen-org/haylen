@@ -43,7 +43,9 @@
             "platforms": [
                 "macos",
                 "ios",
+                "catalyst",
                 "tvos",
+                "visionos",
                 "android",
                 "windows",
                 "linux"
@@ -53,7 +55,9 @@
             "cmake": "plugins/native-test/native",
             "platforms": [
                 "ios",
-                "tvos"
+                "catalyst",
+                "tvos",
+                "visionos"
             ],
             "link": "static",
             "symbols": [

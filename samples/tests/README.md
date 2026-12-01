@@ -792,14 +792,14 @@ Translated text in six languages with arguments, plurals, nested keys, a fallbac
 
 #### Native libraries (NAT)
 
-The test library of the engine called through "haylen.native" and Varn "ffi", its callbacks and bridge handlers, a static library on iOS and tvOS and the handlers of each platform. The tests are in `source/categories/native/`.
+The test library of the engine called through "haylen.native" and Varn "ffi", its callbacks and bridge handlers, a static library on iOS, Mac Catalyst, tvOS and visionOS and the handlers of each platform. The tests are in `source/categories/native/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `NAT-001` | Calls | Numbers, text, structs by value and by pointer, and buffers of the test library through Varn "ffi". |  |
 | `NAT-002` | Callbacks | Callbacks that run during the call, at the next frame and from a thread of the library. |  |
 | `NAT-003` | Library handlers | Handlers and events that the library registers through "HaylenNativeApi", with typed errors, timeouts and cancellation. |  |
-| `NAT-004` | Static library | The library linked statically into an iOS or tvOS app and found through its symbol table. | macos, windows, linux, android, web, headless |
+| `NAT-004` | Static library | The library linked statically into an app of iOS, Mac Catalyst, tvOS or visionOS and found through its symbol table. | macos, windows, linux, android, web, headless |
 | `NAT-005` | Platform handlers | Kotlin, Java, Swift and JavaScript handlers that answer, refuse, throw and stop when the app cancels. | windows, linux, headless |
 
 #### Network (NET)
