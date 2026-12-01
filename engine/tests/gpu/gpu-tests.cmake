@@ -45,10 +45,10 @@ if(APPLE)
 else()
   target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/SecondSurface.cpp")
 endif()
-# The Metal device loads the programs of the renderer from the libraries that the build precompiled.
+# The Metal device loads the programs of the renderer from the libraries that the build precompiled and compiles the other sources in the compiler service of Metal.
 if("metal" IN_LIST HAYLEN_GRAPHICS_APIS)
-  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/metal/PrecompiledLibrariesTests.mm")
-  set_source_files_properties("${haylen_tests_dir}/gpu/metal/PrecompiledLibrariesTests.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/metal/PrecompiledLibrariesTests.mm" "${haylen_tests_dir}/gpu/metal/LibraryCacheTests.mm")
+  set_source_files_properties("${haylen_tests_dir}/gpu/metal/PrecompiledLibrariesTests.mm" "${haylen_tests_dir}/gpu/metal/LibraryCacheTests.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_link_libraries(haylen-gpu-tests PRIVATE "-framework Metal")
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

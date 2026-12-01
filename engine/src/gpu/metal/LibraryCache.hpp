@@ -15,7 +15,7 @@ class SerialQueue;
 
 namespace haylen::gpu::metal {
 
-// The Metal libraries of the stages of programs, loaded from the libraries that the build precompiled for the programs of the renderer and compiled from the source of every other program, such as a shader of the app. The method `prepare` starts making a library on the queue of preparations, and programs take each library once and share it while one of them uses it. A program made while its library is in the making waits only for what is left, and one whose library has not started yet makes it on the frame thread at once instead of waiting for the queue. Every method may run on any thread.
+// The Metal libraries of the stages of programs, loaded from the libraries that the build precompiled for the programs of the renderer and compiled from the source of every other program, such as a shader of the app. The method `prepare` starts making a library on the queue of preparations, which loads a precompiled library there and hands a source to the compiler service of Metal, which compiles the sources side by side and calls back once each library is made, so the queue never waits for a compile. Programs take each library once and share it while one of them uses it. A program made while its library is in the making waits only for what is left, and one whose library has not started yet makes it on the frame thread at once instead of waiting for the queue. Every method may run on any thread.
 class LibraryCache final {
   public:
     explicit LibraryCache(id<MTLDevice> metal) : device(metal) {}
@@ -34,17 +34,21 @@ class LibraryCache final {
         Compiled,
     };
 
+    // A library in the cache, with the failure of Metal when it was not made, which `acquire` turns into the reason.
     struct Entry {
         std::mutex mutex;
         std::condition_variable compiled;
         State state = State::Queued;
+        bool precompiled = false;
         id<MTLLibrary> library = nil;
-        std::string error;
+        NSError* failure = nil;
         int users = 0;
     };
 
-    // Makes the library of the source of the entry unless another thread took it first.
-    static void compile(id<MTLDevice> metal, std::string_view source, Entry& entry);
+    // Makes the library of the source of the entry unless another thread took it first. A source compiles at once when `waits` asks for it, and otherwise in the compiler service of Metal, which finishes the entry when it calls back.
+    static void compile(id<MTLDevice> metal, std::string_view source, const std::shared_ptr<Entry>& entry, bool waits);
+    static void finish(Entry& entry, id<MTLLibrary> library, NSError* failure, bool precompiled);
+    [[nodiscard]] static std::string describe(const Entry& entry);
 
     [[nodiscard]] std::shared_ptr<Entry> find(std::string_view source, bool& added);
 
