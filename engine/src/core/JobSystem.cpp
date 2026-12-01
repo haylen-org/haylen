@@ -95,7 +95,7 @@ void JobSystem::post(ScheduledTask& task) {
     }
 }
 
-// The trace spans of the task record into the recorder of the job system, and the thread gets its own back after, since a wait may run a task on the frame thread.
+// The trace spans of the task record into the recorder of the job system, and the thread gets its own back after, since a wait may run a task on the frame thread. The span of the task begins before its work, which may hand its result to the frame thread before it returns, so a trace that stops once the app has the result still holds the task.
 bool JobSystem::execute(InplaceFunction<void()>& work, Pool pool) {
     std::shared_ptr<debug::TraceRecorder> recorder;
     {
@@ -103,7 +103,7 @@ bool JobSystem::execute(InplaceFunction<void()>& work, Pool pool) {
         recorder = tracer;
     }
 
-    const double start = recorder ? debug::TraceRecorder::now() : 0.0;
+    const std::size_t span = recorder ? recorder->begin(pool == Pool::Io ? "ioJob" : "job") : debug::TraceRecorder::kNoSpan;
     debug::TraceRecorder* const previous = debug::TraceRecorder::getThreadRecorder();
     debug::TraceRecorder::setThreadRecorder(recorder.get());
 
@@ -118,7 +118,7 @@ bool JobSystem::execute(InplaceFunction<void()>& work, Pool pool) {
     debug::TraceRecorder::setThreadRecorder(previous);
 
     if (recorder) {
-        recorder->record(pool == Pool::Io ? "ioJob" : "job", start, debug::TraceRecorder::now());
+        recorder->end(span);
     }
 
     return succeeded;

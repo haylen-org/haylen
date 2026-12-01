@@ -1,15 +1,16 @@
 #pragma once
 
+#include <cstddef>
 #include <string_view>
 
 #include "haylen/debug/TraceRecorder.hpp"
 
 namespace haylen::debug {
 
-// Records a span named after what the calling thread does and what it does it to, such as `decode sprites/hero.png`, into the recorder of the thread for as long as it lives. A thread without a recorder records nothing, and the span then costs one read of a thread-local value. Both texts must outlive the span.
+// Records a span named after what the calling thread does and what it does it to, such as `decode sprites/hero.png`, into the recorder of the thread for as long as it lives. The span begins when it is made, so a trace written while it lives holds it as a span that has not ended yet. A thread without a recorder records nothing, and the span then costs one read of a thread-local value.
 class TraceSpan final {
   public:
-    TraceSpan(std::string_view actionName, std::string_view subjectName) noexcept;
+    TraceSpan(std::string_view action, std::string_view subject);
     ~TraceSpan();
 
     TraceSpan(const TraceSpan&) = delete;
@@ -17,9 +18,7 @@ class TraceSpan final {
 
   private:
     TraceRecorder* recorder;
-    std::string_view action;
-    std::string_view subject;
-    double start = 0.0;
+    std::size_t span = TraceRecorder::kNoSpan;
 };
 
 } // namespace haylen::debug

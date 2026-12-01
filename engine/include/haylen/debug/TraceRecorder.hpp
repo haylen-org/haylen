@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -12,23 +13,33 @@
 
 namespace haylen::debug {
 
-// Records spans of time from any thread into a bounded buffer and writes them in the trace event JSON format that the profilers of browsers and trace viewers open, with one lane per thread. The profiler records its scopes and frames into it on the frame thread, the job system records the jobs of its workers, the renderer records how long the GPU took for each frame where the GPU device measures it, and every `TraceSpan` records into the recorder of its thread, such as the reads of the package and the decodes of assets. Recording stops taking spans once the buffer is full, and counts the spans it dropped.
+// Records spans of time from any thread into a bounded buffer and writes them in the trace event JSON format that the profilers of browsers and trace viewers open, with one lane per thread. The profiler records its scopes and frames into it on the frame thread, the job system records the jobs of its workers, the renderer records how long the GPU took for each frame where the GPU device measures it, and every `TraceSpan` records into the recorder of its thread, such as the reads of the package and the decodes of assets. A job and a trace span begin their span when they start, so a trace written while one still runs, such as a job that already handed its result to the app, holds it as a span that has not ended yet. Recording stops taking spans once the buffer is full, and counts the spans it dropped.
 class TraceRecorder final {
   public:
     static constexpr std::size_t kDefaultCapacity = 262144;
 
-    // A span in microseconds since the recorder started, on the lane of a thread, or on the lane of the GPU.
+    // What `begin` returns once the buffer is full, which `end` ignores.
+    static constexpr std::size_t kNoSpan = std::numeric_limits<std::size_t>::max();
+
+    // A span in microseconds since the recorder started, on the lane of a thread, or on the lane of the GPU, which stays open from its `begin` until its `end`.
     struct Span {
         std::uint32_t name = 0;
         std::uint32_t lane = 0;
         double start = 0.0;
         double duration = 0.0;
+        bool open = false;
     };
 
     explicit TraceRecorder(std::size_t spanCount = kDefaultCapacity);
 
     // Records a span of the calling thread between two times of `now`.
     void record(std::string_view name, double startSeconds, double endSeconds);
+
+    // Begins a span of the calling thread now, and returns it for `end`, or `kNoSpan` once the buffer is full.
+    [[nodiscard]] std::size_t begin(std::string_view name);
+
+    // Ends a span that `begin` returned now, from any thread.
+    void end(std::size_t span);
 
     // Records a span on the lane of the GPU, which ends at the time the GPU reported it.
     void recordGpu(std::string_view name, double endSeconds, double durationSeconds);
@@ -50,7 +61,7 @@ class TraceRecorder final {
     [[nodiscard]] std::size_t size() const;
     [[nodiscard]] std::size_t getDropped() const;
 
-    // Writes the spans as `{"traceEvents": [...], "displayTimeUnit": "ms"}`, with a complete event of phase `X` for each span and the names of the lanes as metadata events.
+    // Writes the spans as `{"traceEvents": [...], "displayTimeUnit": "ms"}`, with a complete event of phase `X` for each span that ended, a begin event of phase `B` for each span that is still open, which trace viewers draw up to the end of the trace, and the names of the lanes as metadata events.
     [[nodiscard]] std::string toJson() const;
 
   private:
@@ -66,7 +77,7 @@ class TraceRecorder final {
 
     [[nodiscard]] std::uint32_t intern(std::string_view name);
     [[nodiscard]] std::uint32_t laneOfThisThread();
-    void append(std::string_view name, std::uint32_t lane, double startSeconds, double durationSeconds);
+    std::size_t append(std::string_view name, std::uint32_t lane, double startSeconds, double durationSeconds, bool open);
 
     mutable std::mutex mutex;
     std::vector<Span> spans;

@@ -16,9 +16,11 @@
 #include <vector>
 
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/TaskHandle.hpp"
+#include "haylen/debug/TraceRecorder.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/SchedulerPump.hpp"
 
@@ -55,6 +57,19 @@ class JobSystemTest : public ::testing::Test {
             });
             // clang-format on
         }
+    }
+
+    // The phase of each event of the written trace with the name, in the order the trace holds them.
+    [[nodiscard]] static std::string phasesOf(const debug::TraceRecorder& trace, std::string_view name) {
+        const Json written = Json::parse(trace.toJson());
+        std::string phases;
+        for (const Json& event : written.at("traceEvents")) {
+            if (event.at("name") == name) {
+                phases += event.at("ph").get<std::string>();
+            }
+        }
+
+        return phases;
     }
 };
 
@@ -495,6 +510,23 @@ TEST_F(JobSystemTest, AWaitRacesTheWorkerThatMakesATaskReady) {
     }
 
     EXPECT_EQ(ran.load(), kRounds * kLength);
+}
+
+// The work of a job may hand its result to the frame thread before it returns, so the span of the job begins with it, and a trace written while the job still runs holds the job as begun.
+TEST_F(JobSystemTest, ATraceWrittenWhileAJobRunsHoldsTheJob) {
+    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+    const auto trace = std::make_shared<debug::TraceRecorder>();
+    jobs.setTraceRecorder(trace);
+
+    Gate gate;
+    occupyWorkers(jobs, gate);
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.started.load() == jobs.getWorkerCount(); }));
+    jobs.setTraceRecorder(nullptr);
+    EXPECT_EQ(phasesOf(*trace, "job"), std::string(jobs.getWorkerCount(), 'B'));
+
+    gate.open = true;
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return gate.left.load() == jobs.getWorkerCount(); }));
+    ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return phasesOf(*trace, "job") == std::string(jobs.getWorkerCount(), 'X'); }));
 }
 
 } // namespace haylen::core

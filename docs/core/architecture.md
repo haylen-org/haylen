@@ -605,7 +605,7 @@ void saveTwice(haylen::core::Engine& engine, haylen::core::SerialQueue& saves) {
 }
 ```
 
-While a trace records, a job runs with the `TraceRecorder` of the trace as the recorder of its thread, and so does the frame thread. A `debug::TraceSpan` records into the recorder of its thread for as long as it lives, named by what it does and to what, such as `decode sprites/hero.png`, and records nothing on a thread without one. The package names each whole read with a span, and the asset manager names the decode and the creation of each asset. So the [traces](../lua-api/debug.md#traces) show each load by its file and its steps.
+While a trace records, a job runs with the `TraceRecorder` of the trace as the recorder of its thread, and so does the frame thread. A `debug::TraceSpan` records into the recorder of its thread for as long as it lives, named by what it does and to what, such as `decode sprites/hero.png`, and records nothing on a thread without one. A job and a trace span begin their span when they start and end it when they finish, so a trace written in between, such as one that the app stops once a job handed it its result, holds the span as begun. The package names each whole read with a span, and the asset manager names the decode and the creation of each asset. So the [traces](../lua-api/debug.md#traces) show each load by its file and its steps.
 
 These parts of the engine use the pools:
 

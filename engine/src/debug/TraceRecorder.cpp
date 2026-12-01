@@ -19,12 +19,30 @@ double TraceRecorder::now() noexcept {
 
 void TraceRecorder::record(std::string_view name, double startSeconds, double endSeconds) {
     const std::scoped_lock lock(mutex);
-    append(name, laneOfThisThread(), startSeconds, endSeconds - startSeconds);
+    append(name, laneOfThisThread(), startSeconds, endSeconds - startSeconds, false);
+}
+
+std::size_t TraceRecorder::begin(std::string_view name) {
+    const double start = now();
+    const std::scoped_lock lock(mutex);
+    return append(name, laneOfThisThread(), start, 0.0, true);
+}
+
+void TraceRecorder::end(std::size_t span) {
+    if (span == kNoSpan) {
+        return;
+    }
+
+    const double finish = now();
+    const std::scoped_lock lock(mutex);
+    Span& ended = spans[span];
+    ended.duration = std::max((finish - origin) * 1e6 - ended.start, 0.0);
+    ended.open = false;
 }
 
 void TraceRecorder::recordGpu(std::string_view name, double endSeconds, double durationSeconds) {
     const std::scoped_lock lock(mutex);
-    append(name, kGpuLane, endSeconds - durationSeconds, durationSeconds);
+    append(name, kGpuLane, endSeconds - durationSeconds, durationSeconds, false);
 }
 
 void TraceRecorder::nameThread(std::string_view name) {
@@ -32,13 +50,14 @@ void TraceRecorder::nameThread(std::string_view name) {
     laneNames[laneOfThisThread()] = std::string(name);
 }
 
-void TraceRecorder::append(std::string_view name, std::uint32_t lane, double startSeconds, double durationSeconds) {
+std::size_t TraceRecorder::append(std::string_view name, std::uint32_t lane, double startSeconds, double durationSeconds, bool open) {
     if (spans.size() >= capacity) {
         ++dropped;
-        return;
+        return kNoSpan;
     }
 
-    spans.push_back({.name = intern(name), .lane = lane, .start = (startSeconds - origin) * 1e6, .duration = std::max(durationSeconds, 0.0) * 1e6});
+    spans.push_back({.name = intern(name), .lane = lane, .start = (startSeconds - origin) * 1e6, .duration = std::max(durationSeconds, 0.0) * 1e6, .open = open});
+    return spans.size() - 1;
 }
 
 std::uint32_t TraceRecorder::intern(std::string_view name) {
@@ -91,6 +110,11 @@ std::string TraceRecorder::toJson() const {
     }
 
     for (const Span& span : spans) {
+        if (span.open) {
+            text += std::format(R"(,{{"name":{},"ph":"B","pid":1,"tid":{},"ts":{:.3f}}})", quoted[span.name], span.lane, span.start);
+            continue;
+        }
+
         text += std::format(R"(,{{"name":{},"ph":"X","pid":1,"tid":{},"ts":{:.3f},"dur":{:.3f}}})", quoted[span.name], span.lane, span.start, span.duration);
     }
 

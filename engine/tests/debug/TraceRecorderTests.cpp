@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -99,10 +100,13 @@ TEST_F(TraceRecorderTest, DropsSpansBeyondItsCapacity) {
         trace.record("say \"hi\"", 0.0, 1.0);
     }
 
+    EXPECT_EQ(trace.begin("late"), TraceRecorder::kNoSpan);
+    trace.end(TraceRecorder::kNoSpan);
+
     EXPECT_EQ(trace.size(), 3U);
-    EXPECT_EQ(trace.getDropped(), 2U);
+    EXPECT_EQ(trace.getDropped(), 3U);
     const haylen::core::Json parsed = haylen::core::Json::parse(trace.toJson());
-    EXPECT_EQ(parsed.at("otherData").at("dropped"), 2);
+    EXPECT_EQ(parsed.at("otherData").at("dropped"), 3);
     ASSERT_FALSE(spansOf(parsed).empty());
     EXPECT_EQ(spansOf(parsed).front().at("name"), "say \"hi\"");
 }
@@ -118,6 +122,29 @@ TEST_F(TraceRecorderTest, RecordsSpansIntoTheRecorderOfTheThreadAlone) {
     const std::vector<haylen::core::Json> spans = spansOf(haylen::core::Json::parse(trace.toJson()));
     ASSERT_EQ(spans.size(), 1U);
     EXPECT_EQ(spans.front().at("name"), "read content/a.png");
+}
+
+// A trace written while a span still runs, such as a job that already handed its result on, holds it as a span that began, and as a whole span once it ended.
+TEST_F(TraceRecorderTest, WritesASpanThatStillRunsAsBegun) {
+    TraceRecorder trace;
+    TraceRecorder::setThreadRecorder(&trace);
+    std::optional<TraceSpan> decode(std::in_place, "decode", "images/hero.png");
+    TraceRecorder::setThreadRecorder(nullptr);
+
+    const haylen::core::Json running = haylen::core::Json::parse(trace.toJson());
+    EXPECT_TRUE(spansOf(running).empty());
+    const haylen::core::Json& begun = running.at("traceEvents").back();
+    EXPECT_EQ(begun.at("ph"), "B");
+    EXPECT_EQ(begun.at("name"), "decode images/hero.png");
+    EXPECT_EQ(begun.at("tid"), 1);
+    EXPECT_FALSE(begun.contains("dur"));
+
+    decode.reset();
+    const std::vector<haylen::core::Json> spans = spansOf(haylen::core::Json::parse(trace.toJson()));
+    ASSERT_EQ(spans.size(), 1U);
+    EXPECT_EQ(spans.front().at("name"), "decode images/hero.png");
+    EXPECT_EQ(spans.front().at("ts"), begun.at("ts"));
+    EXPECT_GE(spans.front().at("dur").get<double>(), 0.0);
 }
 
 } // namespace haylen::debug

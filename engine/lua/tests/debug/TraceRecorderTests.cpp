@@ -11,23 +11,37 @@
 
 namespace haylen::lua::debug {
 
-TEST(TraceLuaTest, TracesFramesAndJobsIntoAFileOffTheFrameThread) {
+class TraceLuaTest : public ::testing::Test {
+  protected:
+    // The lane of each span of a written trace by its name, whether the span ended or still ran when the trace was written.
+    [[nodiscard]] static std::map<std::string, int> lanesOf(const haylen::core::Json& trace) {
+        std::map<std::string, int> lanes;
+        for (const haylen::core::Json& event : trace.at("traceEvents")) {
+            if (event.at("ph") == "X" || event.at("ph") == "B") {
+                lanes.emplace(event.at("name").get<std::string>(), event.at("tid").get<int>());
+            }
+        }
+
+        return lanes;
+    }
+
+    [[nodiscard]] static int laneNamed(const haylen::core::Json& trace, const std::string& name) {
+        for (const haylen::core::Json& event : trace.at("traceEvents")) {
+            if (event.at("ph") == "M" && event.at("name") == "thread_name" && event.at("args").at("name") == name) {
+                return event.at("tid").get<int>();
+            }
+        }
+
+        return -1;
+    }
+};
+
+TEST_F(TraceLuaTest, StopsRecordingAfterItsFramesAndWritesTheTraceToAFile) {
     test::LuaFixture fixture;
-    // clang-format off
-    fixture.runLua(R"(
-        debugging = require('haylen.debug')
-        local net = require('haylen.net')
-        debugging.startTrace({frames = 4})
-        require('async').spawn(function()
-            net.decodeMessagePackAsync(net.encodeMessagePack({1, 2, 3})):await()
-            decoded = true
-        end)
-    )");
-    // clang-format on
+    fixture.runLua("debugging = require('haylen.debug') debugging.startTrace({frames = 4})");
     EXPECT_EQ(fixture.lua("return tostring(debugging.tracing())"), "true");
     EXPECT_NE(fixture.lua("debugging.startTrace()").find("A trace is already recording."), std::string::npos);
     fixture.frames(6);
-    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(decoded)") == "true"; }));
     EXPECT_EQ(fixture.lua("return tostring(debugging.tracing())"), "false");
 
     // clang-format off
@@ -41,25 +55,48 @@ TEST(TraceLuaTest, TracesFramesAndJobsIntoAFileOffTheFrameThread) {
     EXPECT_EQ(fixture.lua("return written.path .. ' ' .. tostring(written.spans > 0) .. ' ' .. written.dropped"), "traces/frames.json true 0");
 
     const haylen::core::Json trace = haylen::core::Json::parse(fixture.lua("return require('haylen.storage').readText('traces/frames.json')"));
-    std::set<std::string> names;
     int frames = 0;
     for (const haylen::core::Json& event : trace.at("traceEvents")) {
-        if (event.at("ph") == "X") {
-            names.insert(event.at("name").get<std::string>());
-            frames += event.at("name") == "frame" ? 1 : 0;
-        }
+        frames += event.at("ph") == "X" && event.at("name") == "frame" ? 1 : 0;
     }
 
     EXPECT_EQ(frames, 4);
-    EXPECT_TRUE(names.contains("update"));
-    EXPECT_TRUE(names.contains("job"));
+    EXPECT_TRUE(lanesOf(trace).contains("update"));
 
     EXPECT_NE(fixture.lua("debugging.stopTraceAsync('traces/again.json')").find("No trace is recording. Start one with \"debug.startTrace\"."), std::string::npos);
     EXPECT_NE(fixture.lua("debugging.startTrace({frames = 0})").find("A trace records at least 1 frame."), std::string::npos);
     EXPECT_NE(fixture.lua("debugging.startTrace({seconds = 2})").find("Unknown option \"seconds\"."), std::string::npos);
 }
 
-TEST(TraceLuaTest, NamesTheReadDecodeAndCreationOfEachAssetLoad) {
+// The trace records until the decode handed its value back, so the job ran inside it however late a worker took it.
+TEST_F(TraceLuaTest, TracesTheJobsThatRunOffTheFrameThread) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        local debugging = require('haylen.debug')
+        local net = require('haylen.net')
+        debugging.startTrace()
+        require('async').spawn(function()
+            net.decodeMessagePackAsync(net.encodeMessagePack({1, 2, 3})):await()
+            written = debugging.stopTraceAsync('traces/jobs.json'):await()
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(written ~= nil)") == "true"; }));
+
+    const haylen::core::Json trace = haylen::core::Json::parse(fixture.lua("return require('haylen.storage').readText('traces/jobs.json')"));
+    std::set<int> workers;
+    for (const haylen::core::Json& event : trace.at("traceEvents")) {
+        if ((event.at("ph") == "X" || event.at("ph") == "B") && event.at("name") == "job") {
+            workers.insert(event.at("tid").get<int>());
+        }
+    }
+
+    workers.erase(laneNamed(trace, "frame"));
+    EXPECT_FALSE(workers.empty());
+}
+
+TEST_F(TraceLuaTest, NamesTheReadDecodeAndCreationOfEachAssetLoad) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(8, 4, 0xFFFFFFFFU);
     test::LuaFixture fixture({{"content/images/hero.png", std::string(image.begin(), image.end())}});
     // clang-format off
@@ -75,13 +112,7 @@ TEST(TraceLuaTest, NamesTheReadDecodeAndCreationOfEachAssetLoad) {
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(written ~= nil)") == "true"; }));
 
     const haylen::core::Json trace = haylen::core::Json::parse(fixture.lua("return require('haylen.storage').readText('traces/loads.json')"));
-    std::map<std::string, int> lanes;
-    for (const haylen::core::Json& event : trace.at("traceEvents")) {
-        if (event.at("ph") == "X") {
-            lanes.emplace(event.at("name").get<std::string>(), event.at("tid").get<int>());
-        }
-    }
-
+    const std::map<std::string, int> lanes = lanesOf(trace);
     ASSERT_TRUE(lanes.contains("read content/images/hero.png"));
     ASSERT_TRUE(lanes.contains("decode images/hero.png"));
     ASSERT_TRUE(lanes.contains("create images/hero.png"));

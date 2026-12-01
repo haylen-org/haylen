@@ -4,13 +4,7 @@
 
 namespace haylen::debug {
 
-TraceSpan::TraceSpan(std::string_view actionName, std::string_view subjectName) noexcept : recorder(TraceRecorder::getThreadRecorder()), action(actionName), subject(subjectName) {
-    if (recorder != nullptr) {
-        start = TraceRecorder::now();
-    }
-}
-
-TraceSpan::~TraceSpan() {
+TraceSpan::TraceSpan(std::string_view action, std::string_view subject) : recorder(TraceRecorder::getThreadRecorder()) {
     if (recorder == nullptr) {
         return;
     }
@@ -18,7 +12,13 @@ TraceSpan::~TraceSpan() {
     std::string name;
     name.reserve(action.size() + 1 + subject.size());
     name.append(action).append(" ").append(subject);
-    recorder->record(name, start, TraceRecorder::now());
+    span = recorder->begin(name);
+}
+
+TraceSpan::~TraceSpan() {
+    if (recorder != nullptr) {
+        recorder->end(span);
+    }
 }
 
 } // namespace haylen::debug

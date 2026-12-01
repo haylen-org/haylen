@@ -574,7 +574,7 @@ print(debug.tracing())
 
 ### debug.stopTraceAsync(path)
 
-Stops the trace and writes it to the file `path` of [user storage](storage.md), on the I/O pool. It returns a promise that resolves with `{path, spans, dropped}`, the number of spans written and the number that the full trace dropped, or rejects with the error of the write. Calling it without a trace raises `No trace is recording. Start one with "debug.startTrace".`. The file is JSON, which the profilers of browsers and trace viewers open.
+Stops the trace and writes it to the file `path` of [user storage](storage.md), on the I/O pool. It returns a promise that resolves with `{path, spans, dropped}`, the number of spans written and the number that the full trace dropped, or rejects with the error of the write. Calling it without a trace raises `No trace is recording. Start one with "debug.startTrace".`. The file is JSON, which the profilers of browsers and trace viewers open. A job, a read or a decode that still runs when the trace stops is in the file as a span that began and has not ended, which trace viewers draw up to the end of the trace.
 
 ```lua
 local async = require('async')
