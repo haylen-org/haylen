@@ -164,9 +164,10 @@ out vec4 frag_color;
 
 @include_block haylen_view3d
 
+// Only values past the linear segment take the curve, whose base is positive there, so the power takes a base that cannot be negative.
 vec3 decode_srgb(vec3 encoded) {
     vec3 low = encoded / 12.92;
-    vec3 high = pow((encoded + 0.055) / 1.055, vec3(2.4));
+    vec3 high = pow(max((encoded + 0.055) / 1.055, vec3(0.0)), vec3(2.4));
     return mix(high, low, vec3(lessThanEqual(encoded, vec3(0.04045))));
 }
 
@@ -242,7 +243,7 @@ const float kShadowOffset = 0.5;
 // The steepest plane that the lookups of the shadows follow, as the tangent of its angle to the light, about 84 degrees, past which a surface takes almost no light and the depth of its plane would run away.
 const float kMaxShadowSlope = 10.0;
 
-// Nine lookups of the hardware comparison of depths, each the bilinear blend of four texels, weighted into a tent five texels wide around the point, so the edge of a shadow fades over its texels as a penumbra instead of showing them. Each lookup compares the depth that the plane of the surface has at its own place, from the depth at the point and the slope of the plane, so a surface at any angle to the light never shadows itself inside the tent.
+// Nine lookups of the hardware comparison of depths at the one level of the atlas, which the loops of the lights may run without the slopes of a pixel, each the bilinear blend of four texels, weighted into a tent five texels wide around the point, so the edge of a shadow fades over its texels as a penumbra instead of showing them. Each lookup compares the depth that the plane of the surface has at its own place, from the depth at the point and the slope of the plane, so a surface at any angle to the light never shadows itself inside the tent.
 float filter_shadow(vec2 point, float depth, vec2 slope) {
     vec2 size = 1.0 / shadow_atlas_texel.xy;
     vec2 texels = point * size;
@@ -258,7 +259,7 @@ float filter_shadow(vec2 point, float depth, vec2 slope) {
         for (int x = 0; x < 3; ++x) {
             vec2 place = base + vec2(offsets_x[x], offsets_y[y]) * shadow_atlas_texel.xy;
             float plane = depth + dot(slope, place - point);
-            lit += weights_x[x] * weights_y[y] * texture(sampler2DShadow(shadow_atlas, shadow_sampler), vec3(place, plane));
+            lit += weights_x[x] * weights_y[y] * textureLod(sampler2DShadow(shadow_atlas, shadow_sampler), vec3(place, plane), 0.0);
         }
     }
     return lit / 144.0;
@@ -349,7 +350,7 @@ float integrate_rectangle(mat3 to_local, vec3 p, vec3 corners[4]) {
     int count = 0;
     for (int index = 0; index < 4; ++index) {
         vec3 from = local[index];
-        vec3 to = local[(index + 1) % 4];
+        vec3 to = local[index < 3 ? index + 1 : 0];
         if (from.z > 0.0) {
             clipped[count] = from;
             count += 1;
@@ -393,10 +394,10 @@ vec3 light_rectangle(int index, vec3 n, vec3 v, vec3 p, vec3 diffuse_color, vec3
     tangent = dot(tangent, tangent) > 1e-8 ? normalize(tangent) : normalize(cross(n, abs(n.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
     mat3 frame = transpose(mat3(tangent, cross(n, tangent), n));
 
-    // The table runs from 0 to 1 across the roughness and down the square root of 1 minus the cosine of the view, through the middles of its 64 cells.
+    // The table runs from 0 to 1 across the roughness and down the square root of 1 minus the cosine of the view, through the middles of its 64 cells, and has one level, which the loops of the lights read without the slopes of a pixel.
     vec2 cell = vec2(sqrt(alpha), sqrt(1.0 - clamp(dot(n, v), 0.0, 1.0))) * (63.0 / 64.0) + 0.5 / 64.0;
-    vec4 matrix = texture(sampler2D(ltc_matrices, ltc_sampler), cell);
-    vec4 amplitude = texture(sampler2D(ltc_amplitudes, ltc_amplitudes_sampler), cell);
+    vec4 matrix = textureLod(sampler2D(ltc_matrices, ltc_sampler), cell, 0.0);
+    vec4 amplitude = textureLod(sampler2D(ltc_amplitudes, ltc_amplitudes_sampler), cell, 0.0);
     // The table keeps the inverse by its rows: its first row and first column, first row and last column, last row and first column and last row and last column, and its middle entry with the amplitudes.
     mat3 inverse = mat3(vec3(matrix.x, 0.0, matrix.z), vec3(0.0, amplitude.z, 0.0), vec3(matrix.y, 0.0, matrix.w));
     float specular = integrate_rectangle(inverse * frame, p, corners);
@@ -410,12 +411,8 @@ vec3 light_rectangle(int index, vec3 n, vec3 v, vec3 p, vec3 diffuse_color, vec3
     return (reflected * specular + diffuse_color * diffuse) * (light_colors[index].rgb * window * window);
 }
 
-// The direct light of a light with a position, which fades with its distance and, for a spot, toward the edge of its cone, and which the shadows of a light that casts them hold back, or the light of a rectangle light.
+// The direct light of a point or spot light, which fades with its distance and, for a spot, toward the edge of its cone, and which the shadows of a light that casts them hold back.
 vec3 light_point(int index, vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 diffuse_color, vec3 f0, float alpha) {
-    if (int(light_directions[index].w + 0.5) == 5) {
-        return light_rectangle(index, n, v, p, diffuse_color, f0, alpha);
-    }
-
     vec4 place = light_positions[index];
     vec3 to_light = place.xyz - p;
     float distance = length(to_light);
@@ -492,7 +489,8 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
 
     int cluster = find_cluster(dot(depth_row, vec4(p, 1.0)));
     if (cluster >= 0) {
-        vec4 entry = texelFetch(sampler2D(cluster_table, cluster_table_sampler), ivec2(cluster % 64, cluster / 64), 0) * 255.0 + 0.5;
+        uint cell = uint(cluster);
+        vec4 entry = texelFetch(sampler2D(cluster_table, cluster_table_sampler), ivec2(int(cell % 64u), int(cell / 64u)), 0) * 255.0 + 0.5;
         int first = int(entry.r) + int(entry.g) * 256 + int(entry.b) * 65536;
         int lights = int(entry.a);
         for (int index = 0; index < 128; ++index) {
@@ -500,9 +498,13 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
                 break;
             }
 
-            int place = first + index;
-            int light = int(texelFetch(sampler2D(cluster_lights, cluster_lights_sampler), ivec2(place % 256, place / 256), 0).r * 255.0 + 0.5);
-            direct += light_point(light, n, v, p, surface_normal, diffuse_color, f0, alpha);
+            uint place = uint(first + index);
+            int light = int(texelFetch(sampler2D(cluster_lights, cluster_lights_sampler), ivec2(int(place % 256u), int(place / 256u)), 0).r * 255.0 + 0.5);
+            if (int(light_directions[light].w + 0.5) == 5) {
+                direct += light_rectangle(light, n, v, p, diffuse_color, f0, alpha);
+            } else {
+                direct += light_point(light, n, v, p, surface_normal, diffuse_color, f0, alpha);
+            }
         }
     }
 

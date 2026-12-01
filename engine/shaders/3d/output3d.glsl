@@ -13,9 +13,10 @@ layout(binding=0) uniform sampler view_sampler;
 in vec2 uv;
 out vec4 frag_color;
 
+// Only values past the linear segment take the curve, which are positive, so the power takes a base that cannot be negative.
 vec3 encode_srgb(vec3 linear) {
     vec3 low = linear * 12.92;
-    vec3 high = 1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055;
+    vec3 high = 1.055 * pow(max(linear, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
     return mix(high, low, vec3(lessThanEqual(linear, vec3(0.0031308))));
 }
 
