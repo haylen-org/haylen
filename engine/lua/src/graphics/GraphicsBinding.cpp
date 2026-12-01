@@ -460,6 +460,7 @@ int GraphicsBinding::formatSupport(lua_State* L) {
     lua_createtable(L, 0, 7);
     setField(L, "sample", support.sample);
     setField(L, "filter", support.filter);
+    setField(L, "compareFilter", support.compareFilter);
     setField(L, "render", support.render);
     setField(L, "blend", support.blend);
     setField(L, "storage", support.storage);

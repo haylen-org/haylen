@@ -332,7 +332,7 @@ A device is lost when the GPU resets or is removed, when its driver fails or upd
 | `maxUniformBlockSize` | The most bytes of one uniform block of a program, whether a uniform buffer feeds it or `applyUniforms` takes it. |
 | `formats` | What the device does with each pixel format, a `FormatSupport` for each value of `PixelFormat`, which `getFormat(format)` returns. |
 
-A `FormatSupport` holds seven values:
+A `FormatSupport` holds eight values:
 
 | Field | Meaning |
 | --- | --- |
@@ -342,6 +342,7 @@ A `FormatSupport` holds seven values:
 | `blend` | Pipelines blend into the color format. |
 | `storage` | Shaders write the color format as a storage image. |
 | `mipmaps` | The dynamic images and render targets of the format generate their smaller mip levels on the GPU with `generateMipmaps`. |
+| `compareFilter` | A sampler with a compare function and linear filters blends the comparisons of the four nearest texels of the depth format, as the soft edges of shadow maps need. Metal, WebGPU, OpenGL, OpenGL ES and WebGL2 blend every depth format they sample, Direct3D the formats that report the comparison of samples, and Vulkan the formats whose optimal tiling filters linearly. A depth format without it compares through nearest filters alone. |
 | `sampleCounts` | The sample counts that render targets and depth stencil images of the format take, as bits whose values are the counts, so `5` holds one sample and four. A color format that takes more samples than one also resolves into an image of one sample. |
 
 For example, the light map of lit canvases is `Rgba16Float` only when that format renders, blends and filters, as the [lighting section](../2d/graphics.md#lighting) explains.

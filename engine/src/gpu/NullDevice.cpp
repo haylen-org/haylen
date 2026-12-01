@@ -45,6 +45,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
         support.blend = color && !wide;
         support.storage = color && pixelFormat != PixelFormat::Rgba8Srgb && pixelFormat != PixelFormat::Bgra8;
         support.mipmaps = color && support.filter;
+        support.compareFilter = depth;
         support.sampleCounts = compressed ? std::uint8_t{0} : kSampleCounts;
     }
 

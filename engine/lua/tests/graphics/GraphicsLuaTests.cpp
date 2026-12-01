@@ -48,7 +48,7 @@ TEST(GraphicsLuaTest, ReportsTheCapabilitiesOfTheDeviceAndOfEachFormat) {
     EXPECT_EQ(fixture.lua("local s = graphics.formatSupport('rgba16Float') return tostring(s.sample) .. tostring(s.filter) .. tostring(s.render) .. tostring(s.blend) .. ' ' .. table.concat(s.sampleCounts, ',')"), "truetruetruetrue 1,2,4,8");
     EXPECT_EQ(fixture.lua("local s = graphics.formatSupport('rgba32Float') return tostring(s.filter) .. ' ' .. tostring(s.blend) .. ' ' .. tostring(s.storage)"), "false false true");
     EXPECT_EQ(fixture.lua("local s = graphics.formatSupport('astc6x6Srgb') return tostring(s.sample) .. ' ' .. tostring(s.render) .. ' ' .. #s.sampleCounts"), "true false 0");
-    EXPECT_EQ(fixture.lua("local s = graphics.formatSupport('depth32Float') return tostring(s.render) .. ' ' .. tostring(s.filter)"), "true false");
+    EXPECT_EQ(fixture.lua("local s = graphics.formatSupport('depth32Float') return tostring(s.render) .. ' ' .. tostring(s.filter) .. ' ' .. tostring(s.compareFilter) .. ' ' .. tostring(graphics.formatSupport('rgba8').compareFilter)"), "true false true false");
     EXPECT_NE(fixture.lua("return graphics.formatSupport('rgba7')").find("unknown value 'rgba7'"), std::string::npos);
 }
 

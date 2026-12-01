@@ -167,6 +167,7 @@ void Device::fillCapabilities() {
         support.render = !compressed && context->hasFormatFeatures(vulkanFormat, drawn);
         support.blend = !depth && !compressed && context->hasFormatFeatures(vulkanFormat, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT);
         support.filter = !depth && support.sample && context->hasFormatFeatures(vulkanFormat, VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
+        support.compareFilter = depth && support.sample && context->hasFormatFeatures(vulkanFormat, VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
         support.storage = !depth && !compressed && context->hasFormatFeatures(vulkanFormat, VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT);
         support.mipmaps = support.filter && !compressed && context->hasFormatFeatures(vulkanFormat, VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT);
         support.sampleCounts = support.render ? getSampleCounts(vulkanFormat, depth) : std::uint8_t{0};

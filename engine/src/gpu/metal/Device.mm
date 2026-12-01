@@ -336,6 +336,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
         support.filter = !depth && (!wide || floatFiltering);
         support.storage = !depth && (format != PixelFormat::Rgba8Srgb || apple);
         support.mipmaps = support.filter;
+        support.compareFilter = depth;
         support.sampleCounts = !wide || floatFiltering || !apple ? counts : std::uint8_t{1};
     }
 

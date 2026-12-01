@@ -102,6 +102,7 @@ Returns a table of what the GPU device does with a pixel format, so an app picks
 | --- | --- | --- |
 | `sample` | boolean | Whether textures of the format exist and draws sample them. A block compressed format that the device lacks is `false`, and the [texture guide](../graphics/rendering.md#compressed-textures) explains how an app ships the formats of each target. |
 | `filter` | boolean | Whether draws sample the format with the `'linear'` filter. |
+| `compareFilter` | boolean | Whether a depth format blends the comparisons of the four nearest texels when a sampler compares it with linear filters, as the soft edges of shadows need. |
 | `render` | boolean | Whether render targets, or depth attachments for the depth formats, of the format exist. Block compressed formats never render. |
 | `blend` | boolean | Whether draws blend into render targets of the format. |
 | `storage` | boolean | Whether shaders write the format as a storage image. |

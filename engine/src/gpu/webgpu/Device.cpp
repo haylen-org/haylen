@@ -119,6 +119,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
         support.render = renders;
         support.blend = renders && !ImageInfo::isDepth(format) && (!wideFloat || floatBlending);
         support.filter = !ImageInfo::isDepth(format) && (!wideFloat || floatFiltering);
+        support.compareFilter = ImageInfo::isDepth(format) && exists;
         support.storage = storage;
         support.mipmaps = support.render && support.filter;
         support.sampleCounts = !renders ? std::uint8_t{0} : (wideFloat ? std::uint8_t{1} : std::uint8_t{1 | 4});

@@ -218,6 +218,53 @@ TEST_P(GpuDepthStencilTest, DrawsDepthWithoutColorTargets) {
     device().destroy(writing);
 }
 
+// A sampler that compares with linear filters blends the comparisons of the four nearest texels of a format with `compareFilter`, so a target of twice the width shows the step between a near half and a far half of the depth as a blend.
+TEST_P(GpuDepthStencilTest, BlendsTheComparisonsOfDepthWhereTheFormatFiltersThem) {
+    const Device::PixelFormat format = getDepthFormat();
+    if (!capabilities().getFormat(format).compareFilter) {
+        GTEST_SKIP() << "The device blends no comparisons of the depth format of the tests.";
+    }
+
+    const Device::Image depth = makeDepth(format);
+    const Device::Pipeline writing = device().makePipeline({.program = program("depth"), .depthStencil = {.format = format, .depthCompare = Device::CompareFunction::Always, .depthWrite = true}, .label = "haylen-test-depth-only"});
+    device().beginPass({.depthStencil = Device::DepthStencilAttachment{.image = depth, .depthStore = Device::Store::Store, .clearDepth = 1.0F}});
+    device().applyPipeline(writing);
+    device().applyViewport({0.0F, 0.0F, static_cast<float>(kSize) / 2.0F, static_cast<float>(kSize)});
+    drawPlane(math::Color::white(), 0.0F);
+    device().endPass();
+
+    const Device::Image color = makeTarget(kSize * 2, kSize);
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Pipeline sampling = device().makePipeline({.program = program("shadow"), .colors = formats, .label = "haylen-test-shadow"});
+    const Device::Sampler sampler = device().makeSampler({.minification = Device::Filter::Linear, .magnification = Device::Filter::Linear, .compare = Device::CompareFunction::LessEqual});
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = color}}};
+    const std::array<float, 4> lookup{0.0F, 0.0F, 0.75F, 1.0F};
+    device().beginPass({.colors = colors});
+    device().applyPipeline(sampling);
+    Device::Bindings bindings;
+    bindings.textures[0] = depth;
+    bindings.samplers[0] = sampler;
+    device().applyBindings(bindings);
+    device().applyUniforms(0, std::as_bytes(std::span(lookup)));
+    device().draw(0, 3, 1);
+    device().endPass();
+    device().commit();
+
+    // The pixels on each side of the step between the halves fall between two texels, which the comparisons blend.
+    const Pixels pixels = read(color, kSize * 2, kSize);
+    EXPECT_TRUE(isNear(pixels.at(1, 4), math::Color::black()));
+    EXPECT_TRUE(isNear(pixels.at(kSize * 2 - 2, 4), math::Color::white()));
+    const float left = pixels.at(kSize - 1, 4).r;
+    const float right = pixels.at(kSize, 4).r;
+    EXPECT_GT(left, 0.1F);
+    EXPECT_LT(left, 0.9F);
+    EXPECT_GT(right, 0.1F);
+    EXPECT_LT(right, 0.9F);
+    device().destroy(sampler);
+    device().destroy(sampling);
+    device().destroy(writing);
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuDepthStencilTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuDepthStencilTest);
 

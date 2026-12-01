@@ -192,6 +192,7 @@ void Device::readCapabilities() {
         support.filter = !pixel.depth && support.sample && (!pixel.floating || (features.textureFloatLinear && !noFloatFiltering));
         support.storage = isStorage(format);
         support.mipmaps = support.render && support.filter;
+        support.compareFilter = pixel.depth && support.sample;
         support.sampleCounts = renderable ? getSampleCounts(pixel) : std::uint8_t{0};
     }
 

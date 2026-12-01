@@ -196,6 +196,7 @@ void Device::readCapabilities() {
         capabilities.formats[index].render = (target.Support1 & (depth ? D3D12_FORMAT_SUPPORT1_DEPTH_STENCIL : D3D12_FORMAT_SUPPORT1_RENDER_TARGET)) != 0;
         capabilities.formats[index].blend = !depth && capabilities.formats[index].render && (target.Support1 & D3D12_FORMAT_SUPPORT1_BLENDABLE) != 0;
         capabilities.formats[index].filter = !depth && (view.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
+        capabilities.formats[index].compareFilter = depth && (view.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE_COMPARISON) != 0;
         capabilities.formats[index].storage = !depth && (view.Support1 & D3D12_FORMAT_SUPPORT1_TYPED_UNORDERED_ACCESS_VIEW) != 0;
         capabilities.formats[index].mipmaps = capabilities.formats[index].filter && capabilities.formats[index].render && (view.Support1 & D3D12_FORMAT_SUPPORT1_MIP) != 0;
         capabilities.formats[index].sampleCounts = capabilities.formats[index].render ? std::uint8_t{1} : std::uint8_t{0};
