@@ -68,7 +68,7 @@ Monthly limit: US$220 from 2026-11-30. Month: 2026-11. Days left in the month: 1
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch25, batch26 and batch27 (on-demand) | US$85.00 (estimate) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the monthly cloud Mac day US$30, the image US$5) | US$55.48 | Billing data of 2026-11-26 (US$23.85), plus estimates after it | US$154.52 | US$154.52 | US$56.28 |
 | 🟠 | 🔷 Azure | US$10 | US$9.14 (maximum estimate) | Estimate, since the usage listing of this subscription returns nothing | US$1.93 | US$0.48 | US$8.07 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
@@ -150,9 +150,9 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Service | Quota (family and region) | Current limit | Needed by the plan | Request filed on |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch25, batch26 and batch27 (on-demand) | US$85.00 (estimate) | US$210 | 🟢 |
-| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch25, batch26 and batch27 (on-demand) | US$85.00 (estimate) | US$210 | 🟢 |
-| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch25, batch26 and batch27 (on-demand) | US$85.00 (estimate) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | All Standard Spot Instance Requests, us-east-1 | 64 vCPU | 64 vCPU, two batch machines at once | 2026-11-27, granted |
+| 🟢 | 🔶 AWS EC2 | Running On-Demand Standard instances, us-east-1 | 1848 vCPU | 32 vCPU | |
+| 🟢 | 🔶 AWS EC2 | Mac dedicated hosts, mac-m4, us-east-1 | 1 host | 1 host, one day a month | 2026-11-26, granted |
 | 🟢 | 🔷 Azure | StandardNGADSV620v1Family, eastus2 | 8 vCPU | 8 vCPU, one VM | |
 
 ## ⏱️ Measured Durations
