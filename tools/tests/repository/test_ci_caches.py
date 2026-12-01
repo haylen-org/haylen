@@ -1,5 +1,6 @@
 import importlib.util
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -203,3 +204,11 @@ class CiCachesTest:
         assert "s3://$SCCACHE_BUCKET" not in caches.split("save() {")[1]
         assert '"--if-none-match", "*"' in sources
         assert "def upload" not in sources
+
+    def test_the_files_of_the_pins_check_out_the_same_on_every_system(self):
+        cmake = Repository.ROOT / "engine" / "cmake"
+        names = [path.relative_to(Repository.ROOT).as_posix() for path in sorted(cmake.rglob("*")) if path.is_file()]
+        result = subprocess.run(["git", "check-attr", "eol", "--", *names], cwd=Repository.ROOT, capture_output=True, text=True, check=True)
+
+        assert "engine/cmake/patches/" in result.stdout
+        assert [line for line in result.stdout.splitlines() if not line.endswith(": eol: lf")] == []
