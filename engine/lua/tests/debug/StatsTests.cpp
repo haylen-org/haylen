@@ -530,10 +530,17 @@ TEST(StatsTest, DrawsEverySectionOfTheOverlay) {
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
 }
 
-// The statistics window reads what it shows into storage it keeps, so frames that show the same rows with every section open allocate no more than frames without the window. The plots of the frames and the monitors draw one more point each frame until their histories are full, so the frames that repeat come after that.
+// The statistics window reads what it shows into storage it keeps, so frames that show the same rows with every section open allocate no more than frames without the window. The plots of the frames and the monitors draw one more point each frame until their histories are full, so the frames that repeat come after that. The profiler measures with a clock of fixed steps, so the times it shows are the same in every frame however busy the machine is, and the frames draw the same text.
 TEST(StatsTest, DrawsTheOverlayWithoutAllocating) {
     std::vector<std::string> entries;
+    double now = 0.0;
     test::LuaFixture fixture;
+    // clang-format off
+    fixture.engine().getProfiler() = haylen::debug::Profiler(haylen::debug::Profiler::kHistoryFrames, [&now] {
+        now += 0.0001;
+        return now;
+    });
+    // clang-format on
     haylen::plugins::DebugPlugin& plugin = fixture.engine().getPlugin<haylen::plugins::DebugPlugin>();
     // clang-format off
     const auto measure = [&fixture] {
