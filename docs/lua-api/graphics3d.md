@@ -496,6 +496,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `transform` | `Mat4` | identity | Its world matrix. |
 | `tint` | `Color` | white | The color that multiplies its materials. |
 | `layers` | integer | every layer | The layers whose cameras see it, those that share a bit with the `layers` of the camera. |
+| `castsShadows` | boolean | `true` | Whether it casts the shadows of the lights that cast them, which a blended material never does. |
 | `visible` | boolean | `true` | Whether it draws. |
 | `bounds` | `Sphere` | | The sphere around it in the world, which culling reads. |
 | `valid` | boolean | | Whether it is still in its world. |
@@ -528,6 +529,11 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `direction` | `Vec3` | `(0, -1, 0)` | Where the light travels, kept at a length of 1. A vector of length 0 raises `The direction of a light must be a finite vector longer than 0.` |
 | `range` | number | `10` | The distance in meters at which a point or spot light fades to nothing, above 0. Another value raises `The range of a light must be a finite number of meters above 0.` |
 | `innerConeAngle` | number | `0` | The angle from the direction of a spot light, in radians, where its light starts to fade. |
+| `castsShadows` | boolean | `false` | Whether a directional or spot light casts the shadows of the instances that cast them, as the [render worlds guide](../3d/render-worlds.md#shadows) explains. A spot light whose `outerConeAngle` reaches `math.pi / 2` raises `The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.` |
+| `shadowCascades` | integer | `4` | The cascades of the shadows of a directional light, from 1 to 4. Another count raises `The shadows of a light take from 1 to 4 cascades.` |
+| `shadowDistance` | number | `50` | The distance from the camera in meters where the shadows of a directional light end, above 0. Another value raises `The shadow distance of a light must be a finite number of meters above 0.` |
+| `shadowBias` | number | `1` | How far a point moves toward the light before it looks up its shadow, in texels, 0 or more. |
+| `shadowNormalBias` | number | `1` | How far a point moves along the normal of its surface before it looks up its shadow, in texels, 0 or more. A bias below 0 raises `The shadow biases of a light must be finite numbers of texels of 0 or more.` |
 | `outerConeAngle` | number | `math.pi / 4` | The angle from the direction of a spot light, in radians, where its light ends. Angles that do not run from 0 or more to a larger outer angle of at most `math.pi / 2` raise `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` |
 | `visible` | boolean | `true` | Whether it lights its world. |
 | `valid` | boolean | | Whether it is still in its world. |

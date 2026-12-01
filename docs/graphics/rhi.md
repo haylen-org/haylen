@@ -59,7 +59,7 @@ Every renderer, the built-in ones and the renderers of plugins, reaches the GPU 
 - `getOffscreenFormat()` names the format of the offscreen images that renderers draw into before the screen.
 - `createRenderTarget(width, height, options, attachments)` makes a render target with its colors, its depth, its samples and its resolves, and `RenderTarget::getColorAttachment`, `getDepthAttachment` and `losesSamples` name the images that a pass draws into.
 - `retain(texture)` keeps a texture alive until the frame ends with `collectGarbage`, once however many draws use it, so a draw recorded in the frame never loses its texture before the frame is submitted.
-- `own(handle)` wraps an image, a buffer, a program or a pipeline that the renderer made in a `graphics::GpuObject`, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it.
+- `own(handle)` wraps an image, a buffer, a program, a pipeline or a sampler that the renderer made, such as a sampler that compares depths, in a `graphics::GpuObject`, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it.
 
 The handle of a texture holds a `graphics::TextureResource`, whose accessors give the image, the sampler, the format, the type, the mip levels and whether the GPU stores its rows from the bottom, which renderers bind. A `graphics::Shader` makes its programs on the device with `getProgram(device, name)`, finds the vertex inputs of a program with `findAttribute`, compiles ahead with `prepare` and keeps the pipelines that renderers make from its programs under their own keys with `findPipeline` and `keepPipeline`, which go with the programs once the shader changes.
 

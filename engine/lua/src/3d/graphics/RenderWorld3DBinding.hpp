@@ -40,8 +40,8 @@ class RenderWorld3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 6> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "visible"};
-    static constexpr std::array<std::string_view, 10> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "visible"};
+    static constexpr std::array<std::string_view, 7> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "castsShadows", "visible"};
+    static constexpr std::array<std::string_view, 15> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "visible"};
 
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& checkWorld(lua_State* L, int index);
 

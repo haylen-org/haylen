@@ -680,6 +680,7 @@ template GpuObject<gpu::Device::Image> Device::own(gpu::Device::Image handle) co
 template GpuObject<gpu::Device::Buffer> Device::own(gpu::Device::Buffer handle) const noexcept;
 template GpuObject<gpu::Device::Program> Device::own(gpu::Device::Program handle) const noexcept;
 template GpuObject<gpu::Device::Pipeline> Device::own(gpu::Device::Pipeline handle) const noexcept;
+template GpuObject<gpu::Device::Sampler> Device::own(gpu::Device::Sampler handle) const noexcept;
 
 std::string_view Device::getApiName() const noexcept {
     const gpu::Device::Api api = state->gpu->getApi();

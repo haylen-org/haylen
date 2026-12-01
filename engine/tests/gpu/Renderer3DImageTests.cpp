@@ -37,7 +37,7 @@
 
 namespace haylen::gpu {
 
-// Draws render worlds with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and reads its pixels back: depth, indices of 16 and 32 bits, blending, the light of the clear color through the output of a view, 2D drawn over 3D, surfaces lit by directional, point and spot lights, and the textures of lit materials.
+// Draws render worlds with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and reads its pixels back: depth, indices of 16 and 32 bits, blending, the light of the clear color through the output of a view, 2D drawn over 3D, surfaces lit by directional, point and spot lights, the textures of lit materials, and the shadows of the sun and of spot lights.
 class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
   protected:
     static constexpr int kSize = 64;
@@ -409,6 +409,36 @@ TEST_P(GpuRenderer3DTest, ReadsTheMetallicOcclusionAndEmissiveTexturesOfAMateria
     world = std::make_shared<graphics3d::RenderWorld3D>();
     addWall(wall, {.emissiveColor = kGray, .emissiveTexture = makeFlat(math::Color::white()), .emissiveStrength = 2.0F});
     EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.428F, kLightTolerance);
+}
+
+// A floor seen from above and the side, under a cube that floats a meter over it: the sun straight above, through each count of cascades, and a spot light straight above leave the floor under the cube dark and light the floor beside it as fully as a floor without the cube, so no surface shadows itself.
+TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Mesh3D floor = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData);
+    addLit(floor, math::Mat4::identity());
+    addLit(makeCube(1.0F), math::Mat4::compose({0.0F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
+    const math::Vec3 beside = camera.project({-2.0F, 0.0F, 1.5F}, destination);
+    const auto readAt = [](const graphics::Image& image, math::Vec3 point) { return readLight(image, static_cast<int>(point.x), static_cast<int>(point.y)); };
+
+    for (const int cascades : {1, 4}) {
+        const graphics3d::LightInstance3D sun = world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .shadowCascades = cascades});
+        const graphics::Image image = readScene();
+        EXPECT_LT(readAt(image, under), 0.01F) << cascades << " cascades";
+        EXPECT_NEAR(readAt(image, beside), 0.216F, kLightTolerance) << cascades << " cascades";
+        world->removeLight(sun);
+    }
+
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F, .castsShadows = true}));
+    const graphics::Image image = readScene();
+    EXPECT_LT(readAt(image, under), 0.01F);
+    EXPECT_GT(readAt(image, beside), 0.05F);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

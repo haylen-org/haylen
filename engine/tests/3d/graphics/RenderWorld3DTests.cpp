@@ -13,6 +13,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 
 namespace haylen::graphics3d {
@@ -178,6 +179,26 @@ TEST_F(RenderWorld3DTest, RefusesLightsThatCannotShine) {
     const LightInstance3D light = world.addLight({.intensity = 3.0F});
     EXPECT_THROW(world.setLight(light, {.intensity = std::numeric_limits<float>::infinity()}), std::invalid_argument);
     EXPECT_FLOAT_EQ(world.getLight(light).intensity, 3.0F);
+}
+
+// The shadows of a light take from 1 to 4 cascades, a distance and biases that can serve, and a spot light that casts shadows stays below a right angle, which one shadow map covers.
+TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
+    using Type = RenderWorld3D::LightType;
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowCascades = 0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowCascades = 5})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowDistance = 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowBias = -1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowNormalBias = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Spot, .outerConeAngle = math::Math::kHalfPi, .castsShadows = true})), std::invalid_argument);
+    EXPECT_NO_THROW(static_cast<void>(world.addLight({.type = Type::Spot, .outerConeAngle = math::Math::kHalfPi})));
+    EXPECT_EQ(world.getLightCount(), 1U);
+
+    // Every instance casts shadows until it asks otherwise.
+    const MeshInstance3D crate = addAt(0.0F);
+    EXPECT_TRUE(world.isCastingShadows(crate));
+    world.setCastsShadows(crate, false);
+    EXPECT_FALSE(world.isCastingShadows(crate));
+    EXPECT_EQ(world.getInstances().castsShadows[0], 0);
 }
 
 } // namespace haylen::graphics3d

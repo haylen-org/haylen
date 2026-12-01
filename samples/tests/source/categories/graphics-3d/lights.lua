@@ -8,6 +8,7 @@ local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 
 local Test = require('harness.test')
+local shapes = require('categories.graphics-3d.shapes')
 
 local Lights = haylen.class('Lights', Test)
 
@@ -19,44 +20,12 @@ local lamp = world:addLight({type = 'point', intensity = 20, range = 6})
 lamp.position = m.vec3(math.cos(time) * 3, 1.2, math.sin(time) * 3)
 local gold = graphics3d.newMaterial({baseColor = {r = 1, g = 0.78, b = 0.34, a = 1}, metallic = 1, roughness = 0.3})]]
 
--- A sphere of the radius with its normals, made of rings from the top to the bottom, whose triangles run counter-clockwise seen from outside.
-function Lights.makeSphere(radius)
-    local rings, segments = 16, 32
-    local positions, normals, indices = {}, {}, {}
-    for ring = 0, rings do
-        local polar = math.pi * ring / rings
-        for segment = 0, segments do
-            local azimuth = math.pi * 2 * segment / segments
-            local x, y, z = math.sin(polar) * math.sin(azimuth), math.cos(polar), math.sin(polar) * math.cos(azimuth)
-            positions[#positions + 1] = m.vec3(x * radius, y * radius, z * radius)
-            normals[#normals + 1] = m.vec3(x, y, z)
-        end
-    end
-    for ring = 0, rings - 1 do
-        for segment = 0, segments - 1 do
-            local top = ring * (segments + 1) + segment + 1
-            local bottom = top + segments + 1
-            for _, index in ipairs({top, bottom, bottom + 1, top, bottom + 1, top + 1}) do
-                indices[#indices + 1] = index
-            end
-        end
-    end
-    return graphics3d.newMesh({positions = positions, normals = normals, indices = indices})
-end
-
--- A square floor of the size that faces up.
-function Lights.makeFloor(size)
-    local half = size * 0.5
-    local up = m.vec3(0, 1, 0)
-    return graphics3d.newMesh({positions = {m.vec3(-half, 0, half), m.vec3(half, 0, half), m.vec3(half, 0, -half), m.vec3(-half, 0, -half)}, normals = {up, up, up, up}, indices = {1, 2, 3, 1, 3, 4}})
-end
-
 function Lights:enter()
     self.time = 0
     self.world = graphics3d.newRenderWorld()
-    local sphere = Lights.makeSphere(0.45)
+    local sphere = shapes.sphere(0.45)
     local floor = graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.9})
-    self.world:add({mesh = Lights.makeFloor(12), materials = {floor}})
+    self.world:add({mesh = shapes.floor(12), materials = {floor}})
     -- Each row runs from a smooth surface on the left to a rough one on the right.
     for index = 1, 5 do
         local roughness = (index - 1) / 4 * 0.85 + 0.1

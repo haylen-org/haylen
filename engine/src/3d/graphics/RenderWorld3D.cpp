@@ -23,6 +23,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     bounds.push_back(placeBounds(options.mesh, options.transform));
     tints.push_back(options.tint);
     layers.push_back(options.layers);
+    castsShadows.push_back(options.castsShadows ? 1 : 0);
     visible.push_back(options.visible ? 1 : 0);
     changedEntryOfPlace.push_back(kUnchanged);
     const auto [slot, generation] = instanceSlots.claim(place);
@@ -51,6 +52,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     bounds.pop_back();
     tints.pop_back();
     layers.pop_back();
+    castsShadows.pop_back();
     visible.pop_back();
     changedEntryOfPlace.pop_back();
     instanceSlots.release(instance.slot);
@@ -126,6 +128,10 @@ void RenderWorld3D::setLayers(MeshInstance3D instance, std::uint32_t value) {
     layers[placeOf(instance)] = value;
 }
 
+void RenderWorld3D::setCastsShadows(MeshInstance3D instance, bool value) {
+    castsShadows[placeOf(instance)] = value ? 1 : 0;
+}
+
 void RenderWorld3D::setVisible(MeshInstance3D instance, bool value) {
     visible[placeOf(instance)] = value ? 1 : 0;
 }
@@ -150,6 +156,10 @@ std::uint32_t RenderWorld3D::getLayers(MeshInstance3D instance) const {
     return layers[placeOf(instance)];
 }
 
+bool RenderWorld3D::isCastingShadows(MeshInstance3D instance) const {
+    return castsShadows[placeOf(instance)] != 0;
+}
+
 bool RenderWorld3D::isVisible(MeshInstance3D instance) const {
     return visible[placeOf(instance)] != 0;
 }
@@ -159,7 +169,7 @@ const math::Sphere& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .visible = visible};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -260,6 +270,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     bounds[to] = bounds[from];
     tints[to] = tints[from];
     layers[to] = layers[from];
+    castsShadows[to] = castsShadows[from];
     visible[to] = visible[from];
     instanceSlots.move(from, to);
 }
@@ -322,6 +333,23 @@ RenderWorld3D::LightOptions RenderWorld3D::checkLight(const LightOptions& value)
 
     if (!(value.innerConeAngle >= 0.0F && value.innerConeAngle < value.outerConeAngle && value.outerConeAngle <= math::Math::kHalfPi)) {
         throw std::invalid_argument("The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.");
+    }
+
+    // One shadow map covers the cone of a spot light, which a perspective covers only below a right angle on each side.
+    if (value.type == LightType::Spot && value.castsShadows && !(value.outerConeAngle < math::Math::kHalfPi)) {
+        throw std::invalid_argument("The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.");
+    }
+
+    if (value.shadowCascades < 1 || value.shadowCascades > kMaxShadowCascades) {
+        throw std::invalid_argument(std::format("The shadows of a light take from 1 to {} cascades.", kMaxShadowCascades));
+    }
+
+    if (!(std::isfinite(value.shadowDistance) && value.shadowDistance > 0.0F)) {
+        throw std::invalid_argument("The shadow distance of a light must be a finite number of meters above 0.");
+    }
+
+    if (!(std::isfinite(value.shadowBias) && value.shadowBias >= 0.0F && std::isfinite(value.shadowNormalBias) && value.shadowNormalBias >= 0.0F)) {
+        throw std::invalid_argument("The shadow biases of a light must be finite numbers of texels of 0 or more.");
     }
 
     LightOptions checked = value;

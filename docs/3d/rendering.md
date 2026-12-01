@@ -1,6 +1,6 @@
 # 🎬 3D rendering
 
-This guide explains how the 3D renderer draws a [render world](render-worlds.md) through a [camera](cameras.md): views and their place among the canvases of 2D, what a view skips, the lights it takes, the order of its draws, how surfaces reflect light, light and color, depth, what reaches the GPU and what a frame costs. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#views) lists the function and its options.
+This guide explains how the 3D renderer draws a [render world](render-worlds.md) through a [camera](cameras.md): views and their place among the canvases of 2D, what a view skips, the lights it takes, the shadows it draws, the order of its draws, how surfaces reflect light, light and color, depth, what reaches the GPU and what a frame costs. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#views) lists the function and its options.
 
 ## Views
 
@@ -65,6 +65,17 @@ A view draws only the instances that its camera can see. It skips the instances 
 
 A view lights its surfaces with the lights of its world that can reach what it sees, at most 16. It skips the lights whose `visible` is `false`, and the point and spot lights whose range, a sphere around their position, lies outside the frustum of its camera, since they cannot light anything it shows. When more lights remain than a view takes, it keeps the directional, ambient and hemisphere lights first, then the point and spot lights that shine strongest at the camera, by their intensity over the square of their distance from it, and cuts the rest. The [statistics](../tools/developer-tools.md#statistics) count the lights that the views of a frame took as `lights3D` and those they cut as `lightsCut3D`, so a scene that loses lights shows it.
 
+## Shadows
+
+A view draws the shadows of its lights that cast them into tiles of one shadow atlas, a depth image of 4096 by 2048 texels, half of that on a device whose images are smaller. Each tile holds the depth of the casters as a light sees them, and a lit surface compares its own depth with it to know whether the light reaches it.
+
+- The first directional light of a view that casts shadows takes its cascades in the left half of the atlas, each a tile of 1024 by 1024 texels. The cascades split the view from its near plane to the shadow distance of the light, the near ones short and the far ones long, so the shadows close to the camera keep their detail. Each cascade covers the sphere around its part of the view, whose size stays the same as the camera turns, and moves by whole texels, so the edges of the shadows hold still while the camera moves. The last tenth of each cascade blends into the next one, and the last tenth of the shadow distance fades to full light.
+- Each spot light that casts shadows takes a tile of 512 by 512 texels in the right half of the atlas, up to 16 of them, through a perspective as wide as its cone.
+
+Other lights that ask for shadows, such as a second directional light or a spot light past the 16th, light the view without them. A surface looks up its shadow nine times around its point through the comparison of depths of the GPU, which also blends between texels where the device filters the format of the atlas, so the edges of shadows are soft and never show the steps of the texels. Before it looks, each point moves toward the light by the `shadowBias` of the light and along its normal by the `shadowNormalBias`, both in texels, so a surface never shadows itself.
+
+The frame thread draws the tiles of a view in one pass right before the view, so every view reuses one atlas. The views choose their tiles and their casters on the job system with the rest of their work, and the [statistics](../tools/developer-tools.md#statistics) count the tiles that a frame drew as `shadowTiles3D`. A device that samples no depth image draws its views without shadows and says so once in the log.
+
 ## The order of the draws
 
 A view draws each submesh of each instance with the material of its slot, in three queues:
@@ -77,7 +88,7 @@ A view draws each submesh of each instance with the material of its slot, in thr
 
 Opaque and masked surfaces sort by their pipeline first, so a view changes its pipeline as seldom as it can, and then near surfaces draw first, so the depth test skips the work of what they hide. Blended surfaces draw last, from the farthest to the nearest, since each one mixes with what lies behind it. A blended surface writes no depth, so it never hides a blended surface behind it.
 
-The pipeline of a submesh follows its mesh and its material: whether the mesh has normals, tangents, texture coordinates and colors of its vertices, how its vertices lie in its buffers, the size of its indices, and whether the material is lit and has a base color texture, other textures, a mask and two sides. A lit material with any texture past its base color draws with a program that reads all four of them, and takes a white texture, which changes nothing, for each one it lacks, so a set of models with different textures still shares one pipeline. A material with `doubleSided` draws the back faces too, and every other surface draws only the faces whose corners run counter-clockwise as the camera sees them.
+The pipeline of a submesh follows its mesh and its material: whether the view draws shadows, whether the mesh has normals, tangents, texture coordinates and colors of its vertices, how its vertices lie in its buffers, the size of its indices, and whether the material is lit and has a base color texture, other textures, a mask and two sides. A lit material with any texture past its base color draws with a program that reads all four of them, and takes a white texture, which changes nothing, for each one it lacks, so a set of models with different textures still shares one pipeline. A material with `doubleSided` draws the back faces too, and every other surface draws only the faces whose corners run counter-clockwise as the camera sees them.
 
 ## How surfaces reflect light
 
@@ -86,7 +97,7 @@ A lit surface reflects each light of its view by the metallic and roughness mode
 - The diffuse part scatters the base color into every direction alike. A metal has none, since a metal scatters nothing.
 - The specular part reflects the light like a blurred mirror. Its strength follows the angle at which the eye sees the surface, which makes every surface shine more at grazing angles, and its spread follows the roughness, from a sharp small highlight to a wide soft one. A dielectric reflects about 4 percent of white, and a metal reflects its base color.
 
-An ambient or hemisphere light adds only a diffuse part, since it comes from every side. A surface takes no other light, so a side that no light reaches stays dark unless an ambient or hemisphere light fills it.
+An ambient or hemisphere light adds only a diffuse part, since it comes from every side. A surface takes no other light, so a side that no light reaches stays dark unless an ambient or hemisphere light fills it, and a shadow holds back only the light that casts it.
 
 The textures of a lit material change the surface from point to point before the lights reach it: the metallic and roughness texture scales those two shares, the normal texture tilts the normal, and the occlusion texture darkens the light of the ambient and hemisphere lights, which come from every side, while the direct light of the other lights keeps its strength. The emission of the material adds to the light the surface sends to the eye.
 
@@ -128,4 +139,4 @@ void MyScene::render(haylen::core::Engine& engine) {
 }
 ```
 
-The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::getStats` returns the views, passes, draw calls, instances, culled instances, lights taken and cut, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::kMaxViewLights` holds the most lights of one view.
+The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::getStats` returns the views, passes, draw calls, instances, culled instances, lights taken and cut, shadow tiles, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::kMaxViewLights` holds the most lights of one view.

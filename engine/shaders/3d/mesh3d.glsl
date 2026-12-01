@@ -1,4 +1,4 @@
-// The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, and `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen.
+// The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen, and `HAYLEN_SHADOWS` for a lit surface of a view whose lights cast shadows.
 @vs mesh3d_vs
 layout(binding=0) uniform mesh3d_view {
     mat4 view_projection;
@@ -91,6 +91,22 @@ layout(binding=3) uniform sampler occlusion_sampler;
 layout(binding=4) uniform texture2D emissive_texture;
 layout(binding=4) uniform sampler emissive_sampler;
 #endif
+#ifdef HAYLEN_SHADOWS
+// The shadows of the view, at most 20 tiles of the shadow atlas, which match `kMaxShadowTiles` of the renderer: the direction the camera looks along with the count of the cascades of the sun, the far distance of each cascade, the distance where the shadows of the sun end with the scale of their fade and of the blend between cascades, the size of a texel of the atlas, and for each tile the matrix from the world to its place in the atlas and its depth, the size in meters of one of its texels, at one meter from the light for a perspective tile, with the biases of the light, and the rectangle that keeps its lookups inside it.
+layout(binding=4) uniform mesh3d_shadows {
+    vec4 shadow_forward;
+    vec4 shadow_splits;
+    vec4 shadow_fade;
+    vec4 shadow_atlas_texel;
+    mat4 shadow_matrices[20];
+    vec4 shadow_tiles[20];
+    vec4 shadow_rects[20];
+};
+
+@sample_type shadow_atlas depth
+layout(binding=5) uniform texture2D shadow_atlas;
+layout(binding=5) uniform samplerShadow shadow_sampler;
+#endif
 #ifdef HAYLEN_COLOR
 in vec4 vertex_color;
 #endif
@@ -164,8 +180,56 @@ float fade_with_distance(float distance, float range) {
     return window * window / max(distance * distance, 0.0001);
 }
 
-// The light of the surface: the direct light of each light of the view, and the diffuse light of the ambient and hemisphere lights, which the occlusion darkens, since it comes from every side.
-vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roughness, float occlusion) {
+#ifdef HAYLEN_SHADOWS
+// The share of the light of one tile that reaches the point, from 0 in shadow to 1 in light, which nine lookups of the hardware comparison of depths smooth along the edges of the shadow. The point moves toward the light and along the normal of its surface by the biases of the light, in texels of the tile, so a surface never shadows itself.
+float sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float distance) {
+    vec4 info = shadow_tiles[tile];
+    float texel = info.y > 0.5 ? info.x * distance : info.x;
+    vec3 moved = p + l * (info.z * texel) + surface_normal * (info.w * texel);
+    vec4 clip = shadow_matrices[tile] * vec4(moved, 1.0);
+    vec3 coordinate = clip.xyz / clip.w;
+    vec4 rect = shadow_rects[tile];
+    vec2 center = clamp(coordinate.xy, rect.xy, rect.zw);
+    float lit = 0.0;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            vec2 place = center + vec2(float(x), float(y)) * shadow_atlas_texel.xy;
+            lit += texture(sampler2DShadow(shadow_atlas, shadow_sampler), vec3(place, coordinate.z));
+        }
+    }
+    return lit / 9.0;
+}
+
+// The share of the light of the sun that reaches the point, from the cascade that holds its distance along the camera, blended into the next cascade near its far end and faded to full light near the end of the shadows.
+float sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
+    float depth = dot(p - eye.xyz, shadow_forward.xyz);
+    int cascades = int(shadow_forward.w + 0.5);
+    if (depth >= shadow_fade.x) {
+        return 1.0;
+    }
+
+    int cascade = cascades - 1;
+    for (int index = 0; index < 4; ++index) {
+        if (index < cascades && depth < shadow_splits[index]) {
+            cascade = index;
+            break;
+        }
+    }
+
+    float lit = sample_shadow(first + cascade, p, surface_normal, l, 1.0);
+    float start = cascade == 0 ? 0.0 : shadow_splits[cascade - 1];
+    float blend = clamp((depth - shadow_splits[cascade]) * shadow_fade.z / (shadow_splits[cascade] - start) + 1.0, 0.0, 1.0);
+    if (blend > 0.0 && cascade + 1 < cascades) {
+        lit = mix(lit, sample_shadow(first + cascade + 1, p, surface_normal, l, 1.0), blend);
+    }
+
+    float fade = clamp((shadow_fade.x - depth) * shadow_fade.y, 0.0, 1.0);
+    return mix(1.0, lit, fade);
+}
+#endif
+
+// The light of the surface: the direct light of each light of the view, which the shadows of a light that casts them hold back, and the diffuse light of the ambient and hemisphere lights, which the occlusion darkens, since it comes from every side.
+vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float metallic, float roughness, float occlusion) {
     vec3 diffuse_color = base * (1.0 - metallic);
     vec3 f0 = mix(vec3(0.04), base, metallic);
     float alpha = max(roughness * roughness, kMinAlpha);
@@ -182,7 +246,14 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roug
         vec3 color = light_colors[index].rgb;
         int type = int(direction.w + 0.5);
         if (type == 0) {
-            direct += reflect_light(n, v, -direction.xyz, diffuse_color, f0, alpha) * color;
+            float lit = 1.0;
+#ifdef HAYLEN_SHADOWS
+            int shadow = int(light_extras[index].z + 0.5) - 1;
+            if (shadow >= 0) {
+                lit = sample_sun_shadow(shadow, p, surface_normal, -direction.xyz);
+            }
+#endif
+            direct += reflect_light(n, v, -direction.xyz, diffuse_color, f0, alpha) * (color * lit);
         } else if (type == 3) {
             ambient += color;
         } else if (type == 4) {
@@ -198,6 +269,12 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roug
                 vec4 cone = light_extras[index];
                 float along = clamp((dot(-l, direction.xyz) - cone.x) * cone.y, 0.0, 1.0);
                 fade *= along * along;
+#ifdef HAYLEN_SHADOWS
+                int shadow = int(cone.z + 0.5) - 1;
+                if (shadow >= 0 && fade > 0.0) {
+                    fade *= sample_shadow(shadow, p, surface_normal, l, distance);
+                }
+#endif
             }
             direct += reflect_light(n, v, l, diffuse_color, f0, alpha) * (color * fade);
         }
@@ -264,6 +341,7 @@ void main() {
         n = -n;
     }
 #endif
+    vec3 surface_normal = n;
     float metallic = surface.x;
     float roughness = surface.y;
     float occlusion = 1.0;
@@ -280,7 +358,7 @@ void main() {
     }
     emitted *= glow;
 #endif
-    result.rgb = light_surface(n, v, world_position, result.rgb, metallic, roughness, occlusion) + emitted;
+    result.rgb = light_surface(n, v, world_position, surface_normal, result.rgb, metallic, roughness, occlusion) + emitted;
 #endif
     if (material_settings.z < 0.5) {
         result.a = 1.0;

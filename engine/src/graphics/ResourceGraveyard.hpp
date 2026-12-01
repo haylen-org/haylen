@@ -14,6 +14,7 @@ class ResourceGraveyard final {
     void bury(gpu::Device::Buffer buffer);
     void bury(gpu::Device::Program program);
     void bury(gpu::Device::Pipeline pipeline);
+    void bury(gpu::Device::Sampler sampler);
     void collect(gpu::Device& device);
 
   private:
@@ -22,6 +23,7 @@ class ResourceGraveyard final {
     std::vector<gpu::Device::Buffer> buffers;
     std::vector<gpu::Device::Program> programs;
     std::vector<gpu::Device::Pipeline> pipelines;
+    std::vector<gpu::Device::Sampler> samplers;
 };
 
 } // namespace haylen::graphics

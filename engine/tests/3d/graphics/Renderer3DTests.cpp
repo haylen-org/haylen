@@ -10,6 +10,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -236,6 +238,82 @@ TEST_F(Renderer3DTest, SharesOneProgramBetweenMaterialsWithDifferentTextures) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 3);
 }
 
+// The casters of a sun of four cascades and of a spot light draw into five tiles of one shadow atlas in a pass before the view, an instance that casts no shadow and a blended one stay out of them, and a world whose lights cast no shadows draws no such pass.
+TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
+    const Material3D solid = Material3D::create();
+    const Material3D glass = Material3D::create({.alphaMode = Material3D::AlphaMode::Blend});
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, solid));
+    const MeshInstance3D ghost = addAt({0.5F, 0.0F, 0.0F}, solid);
+    world->setCastsShadows(ghost, false);
+    static_cast<void>(addAt({-0.5F, 0.0F, 0.0F}, glass));
+    const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true});
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 3U);
+    EXPECT_FALSE(frame.passes[0].swapchain);
+    EXPECT_EQ(frame.passes[1].draws, 3);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 5U);
+    const int casters = frame.passes[0].draws;
+    EXPECT_GE(casters, 2);
+
+    // The instance that casts its shadow again draws into the same tiles as its neighbor.
+    world->setCastsShadows(ghost, true);
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, casters * 2);
+
+    RenderWorld3D::LightOptions options = world->getLight(sun);
+    options.castsShadows = false;
+    world->setLight(sun, options);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+}
+
+// A device that samples no depth image draws the views without shadows and says so in the log once.
+TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepth) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        for (const gpu::Device::PixelFormat format : {gpu::Device::PixelFormat::Depth16, gpu::Device::PixelFormat::Depth32Float, gpu::Device::PixelFormat::Depth24Stencil8, gpu::Device::PixelFormat::Depth32FloatStencil8}) {
+            capabilities.getFormat(format).sample = false;
+        }
+
+        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+    };
+    // clang-format on
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    std::vector<std::string> warnings;
+    // clang-format off
+    const std::uint64_t listener = core::Log::addListener([&warnings](core::Log::Level level, std::string_view line) {
+        if (level == core::Log::Level::Warning) {
+            warnings.emplace_back(line);
+        }
+    });
+    // clang-format on
+
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
+    const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create()}}));
+    static_cast<void>(world->addLight({.castsShadows = true}));
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 10.0F};
+    // clang-format off
+    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
+        engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+    }));
+    // clang-format on
+    fixture.frames(3);
+    core::Log::removeListener(listener);
+
+    const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
+    EXPECT_EQ(device.getLastFrame().passes.size(), 2U);
+    EXPECT_EQ(std::ranges::count_if(warnings, [](const std::string& line) { return line.find("cast no shadows") != std::string::npos; }), 1);
+}
+
 TEST_F(Renderer3DTest, DrawsIntoTheCaptureThatIsOpen) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 32);
@@ -313,7 +391,7 @@ TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
     EXPECT_EQ(renderer.getDepthFormat(), gpu::Device::PixelFormat::Depth24Stencil8);
 }
 
-// Once its storage has grown, a frame that draws a lit world through two cameras, with more lights than a view takes, allocates no more than an empty frame.
+// Once its storage has grown, a frame that draws a lit world with shadows through two cameras, with more lights than a view takes, allocates no more than an empty frame.
 TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     const Material3D opaque = Material3D::create();
     const Material3D blended = Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend});
@@ -322,7 +400,8 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
         instances.push_back(addAt({static_cast<float>(index % 10) * 0.3F - 1.5F, static_cast<float>(index / 10) * 0.3F - 0.75F, 0.0F}, index % 3 == 0 ? blended : opaque));
     }
 
-    static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}}));
+    static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
     std::vector<LightInstance3D> lights;
     for (int index = 0; index < 20; ++index) {
         lights.push_back(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {static_cast<float>(index % 5) - 2.0F, 1.0F, 0.0F}}));

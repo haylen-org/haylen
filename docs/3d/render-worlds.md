@@ -100,6 +100,27 @@ At an exposure of 1, the default of a camera, a directional light of pi lux, abo
 
 The ambient and hemisphere lights reach every surface, so they fill the sides that the other lights miss, as the light that bounces around a real place does. The [rendering guide](rendering.md#lights) explains which lights each view takes.
 
+## Shadows
+
+A directional or spot light casts shadows when its `castsShadows` is `true`. Every instance casts a shadow unless its own `castsShadows` is `false`, which suits glass, a particle or an object of the user interface. Blended surfaces cast none.
+
+```lua
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -2, -1), castsShadows = true})
+local torch = world:addLight({type = 'spot', intensity = 200, position = m.vec3(0, 3, 0), range = 12, outerConeAngle = 0.5, castsShadows = true})
+local window = world:add({mesh = pane, materials = {glass}, castsShadows = false})
+```
+
+A light that casts shadows takes these options:
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `shadowCascades` | `4` | The cascades of a directional light, from 1 to 4. Each cascade covers a part of the view, the nearest ones in more detail, so more cascades keep near shadows sharp up to a long distance. |
+| `shadowDistance` | `50` | The distance from the camera in meters where the shadows of a directional light fade out. A shorter distance gives sharper shadows. |
+| `shadowBias` | `1` | How far each point moves toward the light before it looks up its shadow, in texels of the shadow map. |
+| `shadowNormalBias` | `1` | How far each point moves along the normal of its surface before it looks up its shadow, in texels of the shadow map. |
+
+The biases keep a surface from shadowing itself, which shows as stripes or dots, called shadow acne. Raise them when acne shows, and lower them when shadows start a little away from the objects that cast them. A spot light that casts shadows keeps its `outerConeAngle` below a right angle, since one shadow map covers its cone. The [rendering guide](rendering.md#shadows) explains how views draw shadows.
+
 ## Instances and their handles
 
 The function `world:add` returns a `MeshInstance3D`, whose properties read and write the world. The handle stays valid until the instance is removed. A removed instance reads `valid` as `false`, and its other properties raise an error. A later instance never takes the handle of a removed one, so a handle that an app kept by mistake never moves another object. An instance keeps its world alive, and a world takes only its own instances.
@@ -111,7 +132,7 @@ world:remove(marker)
 print(marker.valid) -- false
 ```
 
-The `layers` of an instance pick the cameras that see it: a camera draws the instances whose `layers` share a bit with its own, so an app can keep a view model or a minimap marker out of the main view.
+The `castsShadows` of an instance, `true` by default, says whether it casts the shadows of the lights that cast them. The `layers` of an instance pick the cameras that see it: a camera draws the instances whose `layers` share a bit with its own, so an app can keep a view model or a minimap marker out of the main view.
 
 A light keeps its handle the same way: `world:removeLight` removes it, a removed light reads `valid` as `false`, and a later light never takes the handle of a removed one.
 

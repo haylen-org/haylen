@@ -61,6 +61,11 @@ TEST_F(RenderWorld3DLuaTest, LightsReadAndWriteTheirWorld) {
     fixture.runLua("sun.type = 'hemisphere' sun.color = {r = 0.5, g = 0.7, b = 1, a = 1} sun.groundColor = {r = 0.3, g = 0.2, b = 0.1, a = 1} sun.visible = false");
     EXPECT_EQ(lua("return sun.type .. ' ' .. f(sun.color.g, sun.groundColor.r) .. ' ' .. tostring(sun.visible) .. ' ' .. tostring(sun == lamp)"), "hemisphere 0.70 0.30 false false");
 
+    fixture.runLua("lamp.castsShadows = true lamp.shadowBias = 2 sun.castsShadows = true sun.shadowCascades = 2 sun.shadowDistance = 80 sun.shadowNormalBias = 0.5");
+    EXPECT_EQ(lua("return tostring(lamp.castsShadows) .. ' ' .. sun.shadowCascades .. ' ' .. f(sun.shadowDistance, lamp.shadowBias, sun.shadowNormalBias)"), "true 2 80.00 2.00 0.50");
+    fixture.runLua("crate = world:add({mesh = mesh, materials = {material}, castsShadows = false})");
+    EXPECT_EQ(lua("local before = crate.castsShadows crate.castsShadows = true return tostring(before) .. ' ' .. tostring(crate.castsShadows)"), "false true");
+
     fixture.runLua("world:removeLight(lamp)");
     EXPECT_EQ(lua("return world.lightCount .. ' ' .. tostring(lamp.valid) .. ' ' .. tostring(world:containsLight(lamp))"), "1 false false");
 }
@@ -97,6 +102,8 @@ TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("world:addLight({kind = 'point'})").find("Unknown option \"kind\"."), std::string::npos);
     EXPECT_NE(lua("world:addLight({intensity = -1})").find("The intensity of a light must be a finite number of 0 or more."), std::string::npos);
     EXPECT_NE(lua("other:removeLight(world:addLight())").find("This light belongs to another render world."), std::string::npos);
+    EXPECT_NE(lua("world:addLight({castsShadows = true, shadowCascades = 6})").find("The shadows of a light take from 1 to 4 cascades."), std::string::npos);
+    EXPECT_NE(lua("world:addLight({type = 'spot', outerConeAngle = math.pi / 2, castsShadows = true})").find("The outer angle of a spot light that casts shadows must stay below a right angle"), std::string::npos);
     EXPECT_NE(lua("light = world:addLight() light.range = 0").find("The range of a light must be a finite number of meters above 0."), std::string::npos);
     EXPECT_NE(lua("world:removeLight(light) return light.color").find("The light is not in this render world, since it was removed or belongs to another world."), std::string::npos);
     EXPECT_NE(lua("world:remove(instance) return instance.transform").find("The mesh instance is not in this render world, since it was removed or belongs to another world."), std::string::npos);

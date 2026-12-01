@@ -35,7 +35,10 @@ class RenderWorld3D final {
         Hemisphere,
     };
 
-    // A light in physical units, whatever the exposure of the cameras: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, and that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky.
+    // The most cascades of the shadows of a directional light.
+    static constexpr int kMaxShadowCascades = 4;
+
+    // A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, and that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional or spot light casts the shadows of the instances that cast shadows: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, and a spot light through one shadow map of its cone, which then stays below a right angle. The biases move each point toward the light and along the normal of its surface, in texels of the shadow map, so a surface never shadows itself.
     struct LightOptions {
         LightType type = LightType::Directional;
         math::Color color = math::Color::white();
@@ -46,16 +49,22 @@ class RenderWorld3D final {
         float range = 10.0F;
         float innerConeAngle = 0.0F;
         float outerConeAngle = math::Math::kPi / 4.0F;
+        bool castsShadows = false;
+        int shadowCascades = 4;
+        float shadowDistance = 50.0F;
+        float shadowBias = 1.0F;
+        float shadowNormalBias = 1.0F;
         bool visible = true;
     };
 
-    // A mesh placed by a world matrix, drawn with the material of each submesh slot, the last material for the slots past the list, tinted by a color and seen by the cameras whose layers share a bit with its own.
+    // A mesh placed by a world matrix, drawn with the material of each submesh slot, the last material for the slots past the list, tinted by a color, seen by the cameras whose layers share a bit with its own, and casting the shadows of the lights that cast them when it asks, which every instance does unless it asks otherwise.
     struct InstanceOptions {
         Mesh3D mesh{};
         std::vector<Material3D> materials{};
         math::Mat4 transform = math::Mat4::identity();
         math::Color tint = math::Color::white();
         std::uint32_t layers = 0xFFFFFFFFU;
+        bool castsShadows = true;
         bool visible = true;
     };
 
@@ -67,6 +76,7 @@ class RenderWorld3D final {
         std::span<const math::Sphere> bounds;
         std::span<const math::Color> tints;
         std::span<const std::uint32_t> layers;
+        std::span<const std::uint8_t> castsShadows;
         std::span<const std::uint8_t> visible;
     };
 
@@ -94,6 +104,7 @@ class RenderWorld3D final {
     void setMaterials(MeshInstance3D instance, std::vector<Material3D> value);
     void setTint(MeshInstance3D instance, math::Color value);
     void setLayers(MeshInstance3D instance, std::uint32_t value);
+    void setCastsShadows(MeshInstance3D instance, bool value);
     void setVisible(MeshInstance3D instance, bool value);
 
     [[nodiscard]] const Mesh3D& getMesh(MeshInstance3D instance) const;
@@ -101,6 +112,7 @@ class RenderWorld3D final {
     [[nodiscard]] const math::Mat4& getTransform(MeshInstance3D instance) const;
     [[nodiscard]] math::Color getTint(MeshInstance3D instance) const;
     [[nodiscard]] std::uint32_t getLayers(MeshInstance3D instance) const;
+    [[nodiscard]] bool isCastingShadows(MeshInstance3D instance) const;
     [[nodiscard]] bool isVisible(MeshInstance3D instance) const;
 
     // The sphere around the instance in the world, which culling reads.
@@ -108,7 +120,7 @@ class RenderWorld3D final {
 
     [[nodiscard]] Instances getInstances() const noexcept;
 
-    // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, or a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle.
+    // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle or reaches it in a spot light that casts shadows, a count of cascades outside 1 to 4, a shadow distance that is not a finite number above 0, or biases that are not finite numbers of 0 or more.
     LightInstance3D addLight(const LightOptions& options);
 
     // Removes a light, and does nothing for a handle that names none.
@@ -175,6 +187,7 @@ class RenderWorld3D final {
     std::vector<math::Sphere> bounds;
     std::vector<math::Color> tints;
     std::vector<std::uint32_t> layers;
+    std::vector<std::uint8_t> castsShadows;
     std::vector<std::uint8_t> visible;
 
     Slots instanceSlots;
