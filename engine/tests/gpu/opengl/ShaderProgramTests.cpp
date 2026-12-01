@@ -8,7 +8,6 @@
 #include "gpu/opengl/GlCallCounter.hpp"
 #include "gpu/opengl/OpenGlTest.hpp"
 #include "gpu/opengl/ShaderProgram.hpp"
-#include "support/ContractRule.hpp"
 
 namespace haylen::gpu::opengl {
 
@@ -92,9 +91,12 @@ TEST_P(ShaderProgramTest, NamesTheStageThatDidNotCompile) {
     }
 }
 
-TEST_P(ShaderProgramTest, RefusesToSampleAMultisampledTexture) {
+// A multisampled texture slot binds its unit to the target of multisampled textures, while the device decides by its capability whether a program takes such a slot at all.
+TEST_P(ShaderProgramTest, GivesAMultisampledTextureTheTargetOfMultisampledTextures) {
     textures[0].multisampled = true;
-    EXPECT_EQ(test::ContractRule::of([&] { (void)ShaderProgram(opened.gl, opened.state, describe()); }), gpu::ContractError::Rule::Program);
+    const ShaderProgram program(opened.gl, opened.state, describe());
+    ASSERT_EQ(program.getUnits().size(), 1U);
+    EXPECT_EQ(program.getUnits()[0].target, Gl::kTexture2dMultisample);
 }
 
 INSTANTIATE_TEST_SUITE_P(Flavours, ShaderProgramTest, ::testing::Values(Device::Api::OpenGl, Device::Api::OpenGlEs), OpenGlTest::getFlavourName);

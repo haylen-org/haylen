@@ -232,6 +232,18 @@ TEST_P(GpuPassTest, ReadsTheSamplesOfMultisampledTargetsOneByOne) {
     device().destroy(drawing);
 }
 
+// A device that reads the samples of multisampled images makes a program with a multisampled texture slot, and one that reads none, such as WebGL2 and OpenGL ES 3.0, refuses it before it compiles a stage.
+TEST_P(GpuPassTest, TakesMultisampledTextureSlotsOnlyWhereTheDeviceReadsSamples) {
+    if (capabilities().multisampledTextures) {
+        EXPECT_NO_THROW((void)program("samples"));
+        return;
+    }
+
+    const std::array<Device::TextureBinding, 1> textures{{{.slot = 0, .sampleType = Device::SampleType::UnfilterableFloat, .multisampled = true}}};
+    const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0, .type = Device::SamplerType::NonFiltering}}};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeProgram({.textures = textures, .samplers = samplers, .label = "haylen-test-samples"}); }), gpu::ContractError::Rule::Program);
+}
+
 // Multisampled color and depth that live only inside their pass test depth there and resolve their color, whether the device keeps them in the memory of its tiles or in images of their own.
 TEST_P(GpuPassTest, DrawsIntoTransientAttachmentsWithinTheirPass) {
     const Device::PixelFormat depthFormat = capabilities().getFormat(Device::PixelFormat::Depth24Stencil8).render ? Device::PixelFormat::Depth24Stencil8 : Device::PixelFormat::Depth32FloatStencil8;
