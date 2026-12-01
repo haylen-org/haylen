@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "3d/physics/VehicleParts3DBinding.hpp"
+#include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -110,6 +111,7 @@ int WheeledVehicle3DBinding::addWheeledVehicle(lua_State* L) {
     lua::Userdata::emplace<ScriptedVehicle>(L, world, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
+    WorldBinding::keepHelper(L, 1, -1);
     return 1;
 }
 

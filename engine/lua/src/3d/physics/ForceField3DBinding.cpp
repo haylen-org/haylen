@@ -7,6 +7,7 @@
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/WorldBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -61,6 +62,7 @@ int ForceField3DBinding::addForceField(lua_State* L) {
     lua::Userdata::emplace<ScriptedField>(L, world, options);
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
+    WorldBinding::keepHelper(L, 1, -1);
     return 1;
 }
 
@@ -223,6 +225,8 @@ int ForceField3DBinding::isValid(lua_State* L) {
 
 int ForceField3DBinding::destroy(lua_State* L) {
     lua::Userdata::check<ScriptedField>(L, 1).helper.destroy();
+    lua_getiuservalue(L, 1, 1);
+    WorldBinding::releaseHelper(L, -1, 1);
     return 0;
 }
 

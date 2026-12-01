@@ -9,6 +9,7 @@
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -115,6 +116,7 @@ int Ragdoll3DBinding::addRagdoll(lua_State* L) {
     lua::Userdata::emplace<ScriptedRagdoll>(L, world, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
+    WorldBinding::keepHelper(L, 1, -1);
     return 1;
 }
 
@@ -219,6 +221,8 @@ int Ragdoll3DBinding::isValid(lua_State* L) {
 
 int Ragdoll3DBinding::destroy(lua_State* L) {
     lua::Userdata::check<ScriptedRagdoll>(L, 1).helper.destroy();
+    lua_getiuservalue(L, 1, 1);
+    WorldBinding::releaseHelper(L, -1, 1);
     return 0;
 }
 

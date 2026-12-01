@@ -5,6 +5,7 @@
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/ForceField3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -59,11 +60,15 @@ int Boat3DBinding::addBoat(lua_State* L) {
     lua_pushvalue(L, water);
     lua_rawseti(L, -2, kWaterSlot);
     lua_setiuservalue(L, -2, 1);
+    WorldBinding::keepHelper(L, 1, -1);
     return 1;
 }
 
 int Boat3DBinding::destroy(lua_State* L) {
     lua::Userdata::check<ScriptedBoat>(L, 1).helper.destroy();
+    lua_getiuservalue(L, 1, 1);
+    lua_rawgeti(L, -1, kWorldSlot);
+    WorldBinding::releaseHelper(L, -1, 1);
     return 0;
 }
 

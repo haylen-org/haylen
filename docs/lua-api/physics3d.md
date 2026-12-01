@@ -48,7 +48,7 @@ The module has these functions. Each one is described in the section of what it 
 
 ## PhysicsWorld3D
 
-A `PhysicsWorld3D`, named `haylen.PhysicsWorld3D` in messages, holds the bodies of a 3D simulation and moves them when the app steps it. Every member of a destroyed world, but `destroyed` and `destroy`, raises `The 3D physics world was destroyed.`.
+A `PhysicsWorld3D`, named `haylen.PhysicsWorld3D` in messages, holds the bodies of a 3D simulation and moves them when the app steps it. Every member of a destroyed world, but `destroyed` and `destroy`, raises `The 3D physics world was destroyed.`. The world keeps every helper that it makes, a ray or shape cast, a force field, a grabber, a character, a vehicle, a boat, a ragdoll or the physics of a glTF document, until the helper is destroyed or the world ends, so a helper acts while the app keeps no handle of it, and the `valid` of the helper turns false after either.
 
 ### physics3d.newWorld(options)
 
@@ -470,7 +470,7 @@ lidar:readHits(hits)
 
 ## Raycast3D
 
-A `Raycast3D`, named `haylen.Raycast3D` in messages, is a ray that its world casts after every step, in C++, and whose closest hit stays until the next step. It suits the check of a character for the ground under its feet or the sight of a turret, since the app reads `cast.hit` when it needs it, without a call of Lua for each step. A ray that moves with a body has its origin and direction in the space of that body and never hits it. The cast acts until it is destroyed or its world ends. Every member raises `The 3D physics world of the cast was destroyed.` once its world is gone.
+A `Raycast3D`, named `haylen.Raycast3D` in messages, is a ray that its world casts after every step, in C++, and whose closest hit stays until the next step. It suits the check of a character for the ground under its feet or the sight of a turret, since the app reads `cast.hit` when it needs it, without a call of Lua for each step. A ray that moves with a body has its origin and direction in the space of that body and never hits it. Its world keeps the cast until it is destroyed or the world ends. Every member raises `The 3D physics world of the cast was destroyed.` once its world is gone.
 
 ### world:addRaycast(options)
 
@@ -526,7 +526,7 @@ feet:destroy()
 
 ## ShapeCast3D
 
-A `ShapeCast3D`, named `haylen.ShapeCast3D` in messages, is a solid shape that its world moves by its motion after every step, in C++, and whose closest hit stays until the next step, such as feet that look for ground wider than a ray or the reach of a sword. A shape that overlaps a body where it starts hits it at the fraction 0. A cast that moves with a body has its position, rotation and motion in the space of that body and never hits it.
+A `ShapeCast3D`, named `haylen.ShapeCast3D` in messages, is a solid shape that its world moves by its motion after every step, in C++, and whose closest hit stays until the next step, such as feet that look for ground wider than a ray or the reach of a sword. A shape that overlaps a body where it starts hits it at the fraction 0. A cast that moves with a body has its position, rotation and motion in the space of that body and never hits it. Its world keeps it until it is destroyed or the world ends.
 
 ### world:addShapeCast(options)
 
@@ -559,7 +559,7 @@ The methods `cast:update()` and `cast:destroy()` work as those of a [`Raycast3D`
 
 ## ForceField3D
 
-A `ForceField3D`, named `haylen.ForceField3D` in messages, is an area of a world that acts on the awake dynamic bodies inside it before every step, in C++ without a call of Lua for each body. The function `world:addForceField` makes one. A field never wakes a body, so bodies that rest inside it fall asleep, and a change of a property wakes the bodies inside it. The field acts until it is destroyed or its world ends, and every member but `valid` and `destroy` raises `The 3D physics world of the force field was destroyed.` once its world is gone.
+A `ForceField3D`, named `haylen.ForceField3D` in messages, is an area of a world that acts on the awake dynamic bodies inside it before every step, in C++ without a call of Lua for each body. The function `world:addForceField` makes one. A field never wakes a body, so bodies that rest inside it fall asleep, and a change of a property wakes the bodies inside it. Its world keeps the field until it is destroyed or the world ends, and every member but `valid` and `destroy` raises `The 3D physics world of the force field was destroyed.` once its world is gone.
 
 ### world:addForceField(options)
 
@@ -658,7 +658,7 @@ end
 
 ## Grabber3D
 
-A `Grabber3D`, named `haylen.Grabber3D` in messages, is a hand that drags a dynamic body with a mouse, a finger or a controller. The function `world:addGrabber` makes one. It holds a body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, whose force stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it holds flies off. A body that stops being dynamic or is destroyed slips out of the hand. Every member but `valid` and `destroy` raises `The 3D physics world of the grabber was destroyed.` once its world is gone.
+A `Grabber3D`, named `haylen.Grabber3D` in messages, is a hand that drags a dynamic body with a mouse, a finger or a controller. The function `world:addGrabber` makes one. It holds a body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, whose force stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it holds flies off. A body that stops being dynamic or is destroyed slips out of the hand. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D physics world of the grabber was destroyed.` once its world is gone.
 
 ### world:addGrabber(options)
 
@@ -732,7 +732,7 @@ hand:destroy()
 
 ## Character3D
 
-A `Character3D`, named `haylen.Character3D` in messages, is a character that its world moves by its velocity before every step, in C++, through the collision of its shape instead of the solver. It stands still on slopes it can climb and walks up them at the full speed of its sideways velocity, slides down steeper ones, steps up stairs, sticks to the floor as it walks down, rides moving platforms with their velocity and pushes the bodies it walks into with its strength, and characters of one world block each other. Its `body` is a kinematic body of the world that moves with it, so bodies land on it and queries find it, unless `innerShape = false` makes it without one. The [guide](../3d/physics.md#characters) explains how to move one. Every member but `valid` and `destroy` raises `The 3D character was destroyed.` once it is gone, and `The 3D physics world of the character was destroyed.` once its world is gone.
+A `Character3D`, named `haylen.Character3D` in messages, is a character that its world moves by its velocity before every step, in C++, through the collision of its shape instead of the solver. It stands still on slopes it can climb and walks up them at the full speed of its sideways velocity, slides down steeper ones, steps up stairs, sticks to the floor as it walks down, rides moving platforms with their velocity and pushes the bodies it walks into with its strength, and characters of one world block each other. Its `body` is a kinematic body of the world that moves with it, so bodies land on it and queries find it, unless `innerShape = false` makes it without one. The [guide](../3d/physics.md#characters) explains how to move one. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D character was destroyed.` once it is gone, and `The 3D physics world of the character was destroyed.` once its world is gone.
 
 ### world:addCharacter(options)
 
@@ -829,7 +829,7 @@ hero:destroy()
 
 ## RigidCharacter3D
 
-A `RigidCharacter3D`, named `haylen.RigidCharacter3D` in messages, is a character that is a dynamic body of its world with its rotation locked, so the solver moves it: gravity pulls it, bodies push it and it pushes them by its mass. After every step it finds the ground it stands on, as a [`Character3D`](#character3d) does, and its members read like those of a `Character3D`. It neither walks stairs nor sticks to the floor, which a `Character3D` does. The [guide](../3d/physics.md#characters) explains which one suits what. Every member but `valid` and `destroy` raises `The 3D rigid character was destroyed.` once it is gone, and `The 3D physics world of the rigid character was destroyed.` once its world is gone.
+A `RigidCharacter3D`, named `haylen.RigidCharacter3D` in messages, is a character that is a dynamic body of its world with its rotation locked, so the solver moves it: gravity pulls it, bodies push it and it pushes them by its mass. After every step it finds the ground it stands on, as a [`Character3D`](#character3d) does, and its members read like those of a `Character3D`. It neither walks stairs nor sticks to the floor, which a `Character3D` does. The [guide](../3d/physics.md#characters) explains which one suits what. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D rigid character was destroyed.` once it is gone, and `The 3D physics world of the rigid character was destroyed.` once its world is gone.
 
 ### world:addRigidCharacter(options)
 
@@ -883,7 +883,7 @@ Takes the body of the character out of the world at once. Destroying a destroyed
 
 ## WheeledVehicle3D
 
-A `WheeledVehicle3D`, named `haylen.WheeledVehicle3D` in messages, is a car or a motorcycle: a dynamic body, its chassis, held up by wheels that cast down to the ground in every step, driven by an engine through a gearbox and differentials and kept from rolling by anti-roll bars. Its world drives it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how its parts work together. Every member but `valid` and `destroy` raises `The 3D vehicle was destroyed.` once it is gone, and `The 3D physics world of the vehicle was destroyed.` once its world is gone.
+A `WheeledVehicle3D`, named `haylen.WheeledVehicle3D` in messages, is a car or a motorcycle: a dynamic body, its chassis, held up by wheels that cast down to the ground in every step, driven by an engine through a gearbox and differentials and kept from rolling by anti-roll bars. Its world drives it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how its parts work together. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D vehicle was destroyed.` once it is gone, and `The 3D physics world of the vehicle was destroyed.` once its world is gone.
 
 ### world:addWheeledVehicle(options)
 
@@ -968,7 +968,7 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 
 ## TrackedVehicle3D
 
-A `TrackedVehicle3D`, named `haylen.TrackedVehicle3D` in messages, is a vehicle on two tracks, such as a tank or a bulldozer: a dynamic body, its chassis, held up by the wheels of its tracks, which cast down to the ground in every step, and driven by an engine through a gearbox into the driven wheel of each track. Its world drives it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how it steers. Every member but `valid` and `destroy` raises `The 3D vehicle was destroyed.` once it is gone, and `The 3D physics world of the vehicle was destroyed.` once its world is gone.
+A `TrackedVehicle3D`, named `haylen.TrackedVehicle3D` in messages, is a vehicle on two tracks, such as a tank or a bulldozer: a dynamic body, its chassis, held up by the wheels of its tracks, which cast down to the ground in every step, and driven by an engine through a gearbox into the driven wheel of each track. Its world drives it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how it steers. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D vehicle was destroyed.` once it is gone, and `The 3D physics world of the vehicle was destroyed.` once its world is gone.
 
 ### world:addTrackedVehicle(options)
 
@@ -1056,7 +1056,7 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 
 ## Boat3D
 
-A `Boat3D`, named `haylen.Boat3D` in messages, drives a dynamic body that floats on the water of a [`ForceField3D`](#forcefield3d) of the kind `'buoyancy'`: a propeller at a point of the hull pushes it and a rudder steers it by turning that push, while the water holds the hull more across its direction than along it. Its world runs it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how it moves. Every member but `valid` and `destroy` raises `The 3D boat was destroyed.` once it is gone, and `The 3D physics world of the boat was destroyed.` once its world is gone.
+A `Boat3D`, named `haylen.Boat3D` in messages, drives a dynamic body that floats on the water of a [`ForceField3D`](#forcefield3d) of the kind `'buoyancy'`: a propeller at a point of the hull pushes it and a rudder steers it by turning that push, while the water holds the hull more across its direction than along it. Its world runs it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how it moves. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D boat was destroyed.` once it is gone, and `The 3D physics world of the boat was destroyed.` once its world is gone.
 
 ### world:addBoat(options)
 
@@ -1307,7 +1307,7 @@ Takes the soft body out of its world. Destroying a destroyed soft body does noth
 
 ## Ragdoll3D
 
-A `Ragdoll3D`, named `haylen.Ragdoll3D` in messages, is a ragdoll of the bones of a [`Skeleton3D`](animation3d.md#skeleton3d): a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone. It falls limp, follows a pose of the skeleton with the motors of its joints, or moves as kinematic bodies along an animation, and it reads its pose back for an animation to blend from. The [guide](../3d/physics.md#ragdolls-and-physical-animation) explains how. Parts count from one, in the order of the option `parts`. Every member but `valid` and `destroy` raises `The 3D ragdoll was destroyed.` once it is gone, and `The 3D physics world of the ragdoll was destroyed.` once its world is gone.
+A `Ragdoll3D`, named `haylen.Ragdoll3D` in messages, is a ragdoll of the bones of a [`Skeleton3D`](animation3d.md#skeleton3d): a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone. It falls limp, follows a pose of the skeleton with the motors of its joints, or moves as kinematic bodies along an animation, and it reads its pose back for an animation to blend from. The [guide](../3d/physics.md#ragdolls-and-physical-animation) explains how. Parts count from one, in the order of the option `parts`. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D ragdoll was destroyed.` once it is gone, and `The 3D physics world of the ragdoll was destroyed.` once its world is gone.
 
 ### world:addRagdoll(options)
 
@@ -1403,7 +1403,7 @@ Takes the bodies and joints of the ragdoll out of the world at once. Destroying 
 
 ## GltfPhysics3D
 
-A `GltfPhysics3D`, named `haylen.GltfPhysics3D` in messages, holds the bodies, triggers and joints that a [glTF document](gltf.md) describes with the extensions `KHR_physics_rigid_bodies` and `KHR_implicit_shapes`, added to a world. The [guide](../3d/physics.md#physics-of-gltf-files) explains what each part of the file becomes. Every member but `valid` and `destroy` raises `The glTF physics was destroyed.` once it is gone, and `The 3D physics world of the glTF physics was destroyed.` once its world is gone.
+A `GltfPhysics3D`, named `haylen.GltfPhysics3D` in messages, holds the bodies, triggers and joints that a [glTF document](gltf.md) describes with the extensions `KHR_physics_rigid_bodies` and `KHR_implicit_shapes`, added to a world. The [guide](../3d/physics.md#physics-of-gltf-files) explains what each part of the file becomes. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The glTF physics was destroyed.` once it is gone, and `The 3D physics world of the glTF physics was destroyed.` once its world is gone.
 
 ### world:addGltf(document, options)
 

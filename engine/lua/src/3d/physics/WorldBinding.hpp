@@ -30,6 +30,10 @@ class WorldBinding final {
     // Returns the live world of the first argument, and raises an error once it was destroyed.
     [[nodiscard]] static haylen::physics3d::World& check(lua_State* L);
 
+    // The world object at the index keeps the helper object at the other index, such as a force field or a vehicle, until `releaseHelper` or the end of the world, so a helper acts while the app keeps no handle of it.
+    static void keepHelper(lua_State* L, int worldIndex, int helperIndex);
+    static void releaseHelper(lua_State* L, int worldIndex, int helperIndex);
+
   private:
     // The events of a world, which `world:on` connects to and `world:step` reports in this order once the world advanced.
     enum class Event : std::uint8_t {

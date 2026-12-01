@@ -50,7 +50,29 @@ void WorldBinding::resetState(lua_State* L, int index) {
     lua_setfield(L, -2, "events");
     lua::Userdata::emplace<ScriptedStepHooks3D>(L);
     lua_setfield(L, -2, "stepHooks");
+    lua_newtable(L);
+    lua_setfield(L, -2, "helpers");
     lua_setiuservalue(L, world, 1);
+}
+
+void WorldBinding::keepHelper(lua_State* L, int worldIndex, int helperIndex) {
+    const int helper = lua_absindex(L, helperIndex);
+    lua_getiuservalue(L, lua_absindex(L, worldIndex), 1);
+    lua_getfield(L, -1, "helpers");
+    lua_pushvalue(L, helper);
+    lua_pushboolean(L, 1);
+    lua_rawset(L, -3);
+    lua_pop(L, 2);
+}
+
+void WorldBinding::releaseHelper(lua_State* L, int worldIndex, int helperIndex) {
+    const int helper = lua_absindex(L, helperIndex);
+    lua_getiuservalue(L, lua_absindex(L, worldIndex), 1);
+    lua_getfield(L, -1, "helpers");
+    lua_pushvalue(L, helper);
+    lua_pushnil(L);
+    lua_rawset(L, -3);
+    lua_pop(L, 2);
 }
 
 ScriptedStepHooks3D& WorldBinding::getStepHooks(lua_State* L, int worldIndex) {
@@ -357,8 +379,13 @@ int WorldBinding::setEnhancedInternalEdgeRemoval(lua_State* L) {
 }
 
 // Ends the world at once with everything it holds, before the collector frees the object.
+// The helpers end with the world, so the world lets go of their objects.
 int WorldBinding::destroy(lua_State* L) {
     lua::Userdata::check<World>(L, 1).destroy();
+    lua_getiuservalue(L, 1, 1);
+    lua_newtable(L);
+    lua_setfield(L, -2, "helpers");
+    lua_pop(L, 1);
     return 0;
 }
 
