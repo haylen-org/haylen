@@ -4,7 +4,7 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch24 and batch25 (on-demand) | US$78.83 (estimate) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch25, batch26 and batch27 (on-demand) | US$85.00 (estimate) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
@@ -21,8 +21,9 @@ Last updated: 2026-12-01 03:10 UTC
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | batch19 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 02:25 | 2026-12-01 08:25, terminated by its timer | The 3D lights, materials and shadows, each commit with clang and GCC, sanitizers, GPU and web | US$1.50 | US$1.00 (estimate) |
 | 🟢 | batch22 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 03:05 | 2026-12-01 09:25, terminated by its timer | The job system fix: clang passed and runs its loop under load, GCC and TSan run again after an apt lock race | US$1.50 | US$3.60 |
-| 🟢 | batch24 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 05:17 | 2026-12-01 11:17, terminated by its timer | The weighted resolve of the 3D renderer, each commit with clang and GCC, with its own build of the shader compiler | US$1.50 | US$0.30 |
 | 🟢 | batch25 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 08:05 | 2026-12-01 14:05, terminated by its timer | The rebased 3D renderer line, its 30 commits each with clang and GCC, both sanitizers, the GPU tests, the web checks and the render benchmark | US$1.50 | starting |
+| 🟢 | batch26 | 🐧 Linux | c8i.4xlarge (16 vCPU, 32 GB) | on-demand | us-east-1 | 2026-12-01 09:50 | 2026-12-01 15:50, terminated by its timer | The job system fix alone on its machine: clang, GCC and TSan with their load loops | US$0.85 | starting |
+| 🟢 | batch27 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 10:50 | 2026-12-01 15:50, terminated by its timer | Six commits of the 3D renderer after the line: clusters, first person, stereo, alpha to coverage, AgX and logarithmic depth | US$1.50 | starting |
 
 ### 🟣 Scaleway
 
@@ -67,7 +68,7 @@ Monthly limit: US$220 from 2026-11-30. Month: 2026-11. Days left in the month: 1
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the monthly cloud Mac day US$30, the image US$5) | US$55.48 | Billing data of 2026-11-26 (US$23.85), plus estimates after it | US$154.52 | US$154.52 | US$56.28 |
+| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch25, batch26 and batch27 (on-demand) | US$85.00 (estimate) | US$210 | 🟢 |
 | 🟠 | 🔷 Azure | US$10 | US$9.14 (maximum estimate) | Estimate, since the usage listing of this subscription returns nothing | US$1.93 | US$0.48 | US$8.07 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
@@ -104,6 +105,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-01 05:17 | batch24 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 190 min | US$4.75 (estimate) | ✅ the weighted resolve of the 3D renderer, every commit with clang and GCC and both sanitizers, ❌ two OpenGL tests that still refused multisampled textures, fixed in the line, ❌ the tooling head on a machine folder in the template object, fixed | Shared server of sccache | ✅ terminated by its controller, no volume, group or key left |
 | 🔴 | 2026-12-01 05:00 | batch23 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 34 min | US$0.85 (estimate) | ❌ the soft bodies of the 3D physics do not compile, a header of Jolt included inside a namespace, which the physics stream fixes | Shared server of sccache | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-01 02:55 | batch21 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 139 min | US$3.50 (estimate) | ❌ `LinkJobsTest.LinksRunInThePoolOfLinks` of the tooling stream, ❌ the glTF fuzzer of the physics stops on a trap without its input, ❌ the soft bodies do not compile, each one sent to its stream | Shared server of sccache | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-01 02:35 | batch20 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 43 min | US$1.10 (estimate) | ✅ the 2D buffer growth fix under load (800 runs of the stats test), ✅ both sanitizers | Shared server of sccache | ✅ terminated, no volume, group or key left |
@@ -148,9 +150,9 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Service | Quota (family and region) | Current limit | Needed by the plan | Request filed on |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | All Standard Spot Instance Requests, us-east-1 | 64 vCPU | 64 vCPU, two batch machines at once | 2026-11-27, granted |
-| 🟢 | 🔶 AWS EC2 | Running On-Demand Standard instances, us-east-1 | 1848 vCPU | 32 vCPU | |
-| 🟢 | 🔶 AWS EC2 | Mac dedicated hosts, mac-m4, us-east-1 | 1 host | 1 host, one day a month | 2026-11-26, granted |
+| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch25, batch26 and batch27 (on-demand) | US$85.00 (estimate) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch25, batch26 and batch27 (on-demand) | US$85.00 (estimate) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch19, batch22, batch25, batch26 and batch27 (on-demand) | US$85.00 (estimate) | US$210 | 🟢 |
 | 🟢 | 🔷 Azure | StandardNGADSV620v1Family, eastus2 | 8 vCPU | 8 vCPU, one VM | |
 
 ## ⏱️ Measured Durations
