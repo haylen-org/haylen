@@ -38,14 +38,8 @@ template <typename Handle> Handle RenderWorld3DBinding::checkOwn(lua_State* L, i
     lua::Userdata::pushField(L, index, "world");
     const bool own = lua_rawequal(L, -1, world) != 0;
     lua_pop(L, 1);
-    if (own) {
-        return handle;
-    }
-
-    if constexpr (std::is_same_v<Handle, LightInstance3D>) {
-        luaL_error(L, "This light belongs to another render world.");
-    } else {
-        luaL_error(L, "This mesh instance belongs to another render world.");
+    if (!own) {
+        luaL_error(L, std::is_same_v<Handle, LightInstance3D> ? "This light belongs to another render world." : "This mesh instance belongs to another render world.");
     }
 
     return handle;
