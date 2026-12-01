@@ -157,6 +157,17 @@ TEST_P(GpuPassTest, ResolvesMultisampledTargets) {
     device().destroy(pipeline);
 }
 
+// Every graphics API of the engine but WebGL2 and OpenGL ES before 3.1 reads the samples of a multisampled image one by one, so its device reports it for the target of four samples of the bytes of each color that every device draws, Direct3D 12 among them.
+TEST_P(GpuPassTest, ReportsTheReadsOfSamplesOnEveryGraphicsApiThatHasThem) {
+    const Device::Api api = GetParam();
+    if (api == Device::Api::WebGl2 || api == Device::Api::OpenGlEs) {
+        GTEST_SKIP() << "WebGL2 lacks multisampled textures, and OpenGL ES has them only from 3.1 on, which not every device of it reaches.";
+    }
+
+    EXPECT_TRUE(capabilities().multisampledTextures);
+    EXPECT_NE(capabilities().getFormat(Device::PixelFormat::Rgba8).sampledCounts & 4U, 0U);
+}
+
 // A program reads each sample of a multisampled target apart, so the samples of a pixel on the edge of a triangle are each the triangle or the clear, and their mean is what the resolve of the target gives that pixel.
 TEST_P(GpuPassTest, ReadsTheSamplesOfMultisampledTargetsOneByOne) {
     if (!capabilities().multisampledTextures || (capabilities().getFormat(Device::PixelFormat::Rgba8).sampledCounts & 4U) == 0) {

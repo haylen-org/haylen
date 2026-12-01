@@ -162,10 +162,11 @@ void Device::readCapabilities() {
     capabilities.maxLodBias = 15.99F;
     capabilities.borderColors = true;
 
-    // Feature level 10_1 brings cube arrays, and a view of a range of the mip levels and layers of an image is a shader resource view.
+    // Feature level 10_1 brings cube arrays and the loads of the samples of multisampled images, and a view of a range of the mip levels and layers of an image is a shader resource view.
     capabilities.cubeArrays = true;
     capabilities.depthLayers = true;
     capabilities.imageViews = true;
+    capabilities.multisampledTextures = true;
 
     // Feature level 11_0 brings storage buffers and the arguments of indirect draws, and a constant buffer view reads at most 4096 constants of 16 bytes.
     capabilities.storageBuffers = true;
