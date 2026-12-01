@@ -70,7 +70,7 @@ local box = graphics3d.newMesh({
 print(box.vertexCount) -- 24
 ```
 
-A normal map needs tangents, and `generateTangents` computes them from the positions, the normals and the first texture coordinates in the MikkTSpace convention, the convention that the tools that bake normal maps use, so the details of the map land where the tool baked them. A vertex whose corners take different tangents splits too. Generate the normals first, since generating normals drops the tangents, which follow them.
+A normal map needs tangents, and `generateTangents` computes them from the positions, the normals and the first texture coordinates in the MikkTSpace convention, the convention that the tools that bake normal maps use, so the details of the map land where the tool baked them. The tangent runs along the first texture coordinate and the bitangent up the image, against the second coordinate, which runs down the image as in glTF, so the handedness in `w` is 1 for a mapping that is not mirrored. A vertex whose corners take different tangents splits too. Generate the normals first, since generating normals drops the tangents, which follow them.
 
 ## On the GPU
 

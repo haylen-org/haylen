@@ -114,7 +114,7 @@ TEST_F(MeshData3DTest, SmoothsNormalsWithinTheAngleAndSplitsSharperEdges) {
     EXPECT_TRUE(sharp.tangents.empty());
 }
 
-// A square whose `u` runs along `x` takes tangents along `x`, and its handedness is the same at every corner.
+// A square whose `u` runs along `x` and whose `v` runs down takes tangents along `x` with a handedness of 1 at every corner, so its bitangent runs up the image, as the normal textures of glTF take it.
 TEST_F(MeshData3DTest, ComputesTangentsInTheConventionOfNormalMaps) {
     MeshData3D mesh = square();
     mesh.normals = std::vector<math::Vec3>(4, {0.0F, 0.0F, 1.0F});
@@ -124,8 +124,7 @@ TEST_F(MeshData3DTest, ComputesTangentsInTheConventionOfNormalMaps) {
     for (const math::Vec4& tangent : mesh.tangents) {
         EXPECT_NEAR(tangent.x, 1.0F, 1e-5F);
         EXPECT_NEAR(tangent.y, 0.0F, 1e-5F);
-        EXPECT_EQ(std::abs(tangent.w), 1.0F);
-        EXPECT_EQ(tangent.w, mesh.tangents.front().w);
+        EXPECT_EQ(tangent.w, 1.0F);
     }
 
     MeshData3D bare = square();

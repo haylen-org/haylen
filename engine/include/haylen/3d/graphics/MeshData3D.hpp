@@ -123,7 +123,7 @@ class MeshData3D final {
     // Gives each corner of the triangles the normal of the faces around its position whose normals lie within the smoothing angle of its own face, each weighted by the angle of its corner there, so edges sharper than the angle stay sharp. A vertex whose corners take different normals splits into a vertex for each normal. The tangents go, since they follow the normals. Throws `std::invalid_argument` as `validate` does, and for an angle outside 0 to pi.
     void generateNormals(float smoothingAngle);
 
-    // Computes the tangents of the vertices in the MikkTSpace convention from the positions, the normals and the first texture coordinates, the convention that normal maps are baked in, splitting a vertex whose corners take different tangents. Throws `std::invalid_argument` as `validate` does, and for a mesh without normals or first texture coordinates.
+    // Computes the tangents of the vertices in the MikkTSpace convention from the positions, the normals and the first texture coordinates, the convention that normal maps are baked in, splitting a vertex whose corners take different tangents. The bitangent runs up the image, against the second coordinate, as the normal textures of glTF take it, so a mapping that is not mirrored takes a handedness of 1. Throws `std::invalid_argument` as `validate` does, and for a mesh without normals or first texture coordinates.
     void generateTangents();
 
     void recomputeBounds();
