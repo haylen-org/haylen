@@ -7,7 +7,7 @@ import sys
 import tarfile
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -95,6 +95,16 @@ class DependencySources:
     def package_key(system: str, source: str) -> str:
         return f"{DependencySources.prefix(system)}packages/{source}.tar.zst"
 
+    @staticmethod
+    def listing(sources: Iterable[str]) -> str:
+        return "".join(f"{source}\n" for source in sorted(sources))
+
+    @staticmethod
+    def list_key(system: str, pins: str, listing: str) -> str:
+        """The key of a list of sources, named after the hash of the list, so every job that used the same sources writes the same key."""
+        digest = hashlib.sha256(listing.encode()).hexdigest()[:16]
+        return f"{DependencySources.prefix(system)}lists/{pins}/{digest}.txt"
+
     def restore(self, system: str, pins: str) -> None:
         objects = self.bucket.list(DependencySources.prefix(system))
         lists = DependencySources.lists(objects, system, pins)
@@ -163,9 +173,8 @@ class DependencySources:
             if DependencySources.package_key(system, source) not in objects:
                 self.save_source(system, source, used[source])
 
-        listing = "".join(f"{source}\n" for source in sorted(used))
-        digest = hashlib.sha256(listing.encode()).hexdigest()[:16]
-        list_key = f"{DependencySources.prefix(system)}lists/{state['pins']}/{digest}.txt"
+        listing = DependencySources.listing(used)
+        list_key = DependencySources.list_key(system, state["pins"], listing)
         if list_key not in objects:
             with tempfile.TemporaryDirectory(dir=self.temporary) as temporary:
                 path = Path(temporary) / "list.txt"
