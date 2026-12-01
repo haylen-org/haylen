@@ -205,6 +205,22 @@ TEST_F(Joint3DTest, TurnsASixDofJointAtTheVelocityOfEachMotorAndTowardItsTargetR
     EXPECT_TRUE(refusal<std::invalid_argument>([&] { six.setMotor({.state = Joint::MotorState::Position, .targetPosition = 0.5F}, Joint::MotorSlot::X); }).empty());
 }
 
+// The target of a swing twist joint is in the space of the joint, whose `x` runs along its axis and whose `y` along its normal, so a joint whose axis and normal are the `x` and `y` of the world turns its body to the target as the world sees it.
+TEST_F(Joint3DTest, TurnsASwingTwistJointTowardItsTargetRotationInTheSpaceOfTheJoint) {
+    World world({.gravity = {}}, backend);
+    for (const math::Vec3 around : {math::Vec3{0.0F, 0.0F, 1.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{1.0F, 0.0F, 0.0F}}) {
+        Body limb = world.addBody({.shape = crate, .angularDamping = 0.0F});
+        const Joint::Motor position{.state = Joint::MotorState::Position};
+        const math::Quat target = math::Quat::fromAxisAngle(around, 0.4F);
+        const Joint shoulder = world.addJoint(Joint::Type::SwingTwist, limb, std::nullopt, {.axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}, .lower = -1.0F, .upper = 1.0F, .halfConeAngle = 1.0F, .planeHalfConeAngle = 1.0F, .motor = position, .swingMotor = position, .targetRotation = target});
+        run(world, 180);
+
+        EXPECT_NEAR(math::Quat::angleBetween(limb.getRotation(), target), 0.0F, 0.02F);
+        EXPECT_TRUE(shoulder.isValid());
+        limb.destroy();
+    }
+}
+
 TEST_F(Joint3DTest, MovesABodyAlongItsPathAndGearsTwoHingesTogether) {
     World world({.gravity = {}}, backend);
     const Body track = world.addBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, -5.0F, 0.0F}});

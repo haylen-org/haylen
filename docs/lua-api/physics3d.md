@@ -1811,7 +1811,7 @@ Makes a joint of the type between the bodies `first` and `second`, or between `f
 | `halfConeAngle`, `planeHalfConeAngle` | number | `0` | The half angles of the cone of a cone or a swing twist joint, from 0 to pi. |
 | `motor` | table | off | The motor of a hinge, a slider, a path or the twist of a swing twist joint, as [Motors](#motors) describes. |
 | `swingMotor` | table | off | The motor of the swing of a swing twist joint. |
-| `targetRotation` | Quat or `{x, y, z, w}` | no turn | The rotation that the motors of position of a swing twist joint and of the turns of a six degrees of freedom joint drive toward. |
+| `targetRotation` | Quat or `{x, y, z, w}` | no turn | The rotation that the motors of position of a swing twist joint and of the turns of a six degrees of freedom joint drive toward, in the space of the joint, whose `x` runs along `axis` and whose `y` along `normal`. It turns the second body against the first, so no turn holds the bodies as the joint found them. |
 | `targetAngularVelocity` | Vec3 or `{x, y, z}` | `{0, 0, 0}` | The spin that the motors of velocity of a swing twist joint drive at. |
 | `axes` | table | every axis free | The axes of a six degrees of freedom joint by name, `x`, `y`, `z`, `rotationX`, `rotationY` and `rotationZ`, each a table `{mode, lower, upper, limitSpring, friction, motor}` whose `mode` is `'free'`, `'limited'` or `'fixed'`. |
 | `path` | Spline3D | none | The spline of a path joint. |

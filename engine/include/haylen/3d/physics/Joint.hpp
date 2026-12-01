@@ -216,7 +216,7 @@ class Joint final {
     [[nodiscard]] Motor getMotor(MotorSlot slot = MotorSlot::Main) const;
     void setMotor(const Motor& value, MotorSlot slot = MotorSlot::Main);
 
-    // The rotation in the space of the joint that the motors of position of a swing twist joint and of the turns of a six degrees of freedom joint drive toward, and the angular velocity that the motors of velocity of a swing twist joint drive at.
+    // The rotation in the space of the joint that the motors of position of a swing twist joint and of the turns of a six degrees of freedom joint drive toward, and the angular velocity that the motors of velocity of a swing twist joint drive at. The space of the joint has its `x` along its axis and its `y` along its normal as the joint was made, and the rotation turns the space of the second body against that of the first, so the identity is the turn the bodies had when the joint was made.
     [[nodiscard]] math::Quat getTargetRotation() const;
     void setTargetRotation(const math::Quat& value);
     [[nodiscard]] math::Vec3 getTargetAngularVelocity() const;

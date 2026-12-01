@@ -683,8 +683,8 @@ void Joints::applyMotor(Record& record, Joint::MotorSlot slot) {
         auto& swing = dynamic_cast<JPH::SwingTwistConstraint&>(constraint);
         swing.GetTwistMotorSettings() = toJolt(record.main);
         swing.GetSwingMotorSettings() = toJolt(record.swing);
-        swing.SetTargetOrientationCS(Converter::toJolt(record.targetRotation));
-        swing.SetTargetAngularVelocityCS(Converter::toJolt(record.targetAngularVelocity));
+        swing.SetTargetOrientationCS(toSwingTwistSpace(record.targetRotation));
+        swing.SetTargetAngularVelocityCS(toSwingTwistSpace(record.targetAngularVelocity));
         swing.SetTwistMotorState(toJolt(record.main.state));
         swing.SetSwingMotorState(toJolt(record.swing.state));
         return;
@@ -708,6 +708,16 @@ void Joints::applyMotor(Record& record, Joint::MotorSlot slot) {
     default:
         return;
     }
+}
+
+// The space of Jolt turns a quarter turn back around `x` from the space of the joint, which takes the normal from its `y` to its `z`.
+JPH::Quat Joints::toSwingTwistSpace(const math::Quat& value) noexcept {
+    const JPH::Quat turn = JPH::Quat::sRotation(JPH::Vec3::sAxisX(), -0.5F * JPH::JPH_PI);
+    return (turn.Conjugated() * Converter::toJolt(value) * turn).Normalized();
+}
+
+JPH::Vec3 Joints::toSwingTwistSpace(math::Vec3 value) noexcept {
+    return JPH::Quat::sRotation(JPH::Vec3::sAxisX(), 0.5F * JPH::JPH_PI) * Converter::toJolt(value);
 }
 
 JPH::Vec3 Joints::gatherTargets(const Record& record, std::size_t first, bool velocity) noexcept {
@@ -746,7 +756,7 @@ void Joints::setTargetRotation(JointId id, const math::Quat& value) {
     Record& record = getRecord(id);
     record.targetRotation = value;
     if (record.type == Joint::Type::SwingTwist) {
-        dynamic_cast<JPH::SwingTwistConstraint&>(*record.constraint).SetTargetOrientationCS(Converter::toJolt(value));
+        dynamic_cast<JPH::SwingTwistConstraint&>(*record.constraint).SetTargetOrientationCS(toSwingTwistSpace(value));
     } else {
         dynamic_cast<JPH::SixDOFConstraint&>(*record.constraint).SetTargetOrientationCS(Converter::toJolt(value));
     }
@@ -761,7 +771,7 @@ math::Vec3 Joints::getTargetAngularVelocity(JointId id) const {
 void Joints::setTargetAngularVelocity(JointId id, math::Vec3 value) {
     Record& record = getRecord(id);
     record.targetAngularVelocity = value;
-    dynamic_cast<JPH::SwingTwistConstraint&>(*record.constraint).SetTargetAngularVelocityCS(Converter::toJolt(value));
+    dynamic_cast<JPH::SwingTwistConstraint&>(*record.constraint).SetTargetAngularVelocityCS(toSwingTwistSpace(value));
     system.GetBodyInterfaceNoLock().ActivateConstraint(record.constraint);
 }
 

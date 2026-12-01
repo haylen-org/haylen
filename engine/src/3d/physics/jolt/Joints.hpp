@@ -93,6 +93,10 @@ class Joints final {
     [[nodiscard]] static JPH::MotorSettings toJolt(const Joint::Motor& value) noexcept;
     [[nodiscard]] static JPH::EMotorState toJolt(Joint::MotorState value) noexcept;
     [[nodiscard]] static JPH::EPathRotationConstraintType toJolt(Joint::PathRotation value) noexcept;
+
+    // The space of a joint has its `x` along the axis and its `y` along the normal, while Jolt puts the normal of a swing twist joint, its plane axis, on the `z` of its space, so a rotation and a velocity of that space turn a quarter turn around `x` on their way to Jolt.
+    [[nodiscard]] static JPH::Quat toSwingTwistSpace(const math::Quat& value) noexcept;
+    [[nodiscard]] static JPH::Vec3 toSwingTwistSpace(math::Vec3 value) noexcept;
     [[nodiscard]] static JPH::Ref<JPH::PathConstraintPath> makePath(const math::Spline3D& spline, const JPH::Body& first);
 
     [[nodiscard]] const Record& getRecord(JointId id) const;
