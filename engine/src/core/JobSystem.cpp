@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <optional>
 #include <thread>
 
 #include "core/ReadyQueue.hpp"
@@ -40,7 +41,8 @@ struct JobSystem::ParallelRange {
     }
 };
 
-JobSystem::JobSystem(ErrorHandler errorHandler) : onError(std::move(errorHandler)), workerCount(std::max(1U, std::thread::hardware_concurrency())), store(std::make_shared<TaskStore>()), taskQueue(std::make_unique<ReadyQueue>(*this, Pool::Task)), ioQueue(std::make_unique<ReadyQueue>(*this, Pool::Io)), scheduler(std::make_unique<varn::runtime::Scheduler>()) {}
+// The task pool keeps every worker it started for the life of the job system, so a frame after a quiet time starts no thread, while the I/O pool, whose work belongs to loading, retires the workers that stay idle.
+JobSystem::JobSystem(ErrorHandler errorHandler) : onError(std::move(errorHandler)), workerCount(std::max(1U, std::thread::hardware_concurrency())), store(std::make_shared<TaskStore>()), taskQueue(std::make_unique<ReadyQueue>(*this, Pool::Task)), ioQueue(std::make_unique<ReadyQueue>(*this, Pool::Io)), scheduler(std::make_unique<varn::runtime::Scheduler>(varn::runtime::Scheduler::Options{.taskKeepAlive = std::nullopt})) {}
 
 JobSystem::~JobSystem() {
     stop();
