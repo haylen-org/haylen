@@ -16,7 +16,7 @@
     public <init>();
 }
 
--keep class dev.haylen.HaylenEditText {
+-keep class dev.haylen.HaylenTextInput {
     static void edit(byte[]);
     static void finish();
 }

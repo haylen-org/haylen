@@ -26,7 +26,7 @@ jmethodID JavaBridge::cancelMethod = nullptr;
 jmethodID JavaBridge::setAppRunningMethod = nullptr;
 jclass JavaBridge::pluginsClass = nullptr;
 jmethodID JavaBridge::reportErrorMethod = nullptr;
-jclass JavaBridge::editorClass = nullptr;
+jclass JavaBridge::textInputClass = nullptr;
 jmethodID JavaBridge::editMethod = nullptr;
 jmethodID JavaBridge::finishMethod = nullptr;
 jclass JavaBridge::activityClass = nullptr;
@@ -68,14 +68,14 @@ jint JavaBridge::load(JavaVM* vm) {
     byteArrayClass = findClass(*env, "[B");
     bridgeClass = findClass(*env, "dev/haylen/HaylenBridge");
     pluginsClass = findClass(*env, "dev/haylen/HaylenPlugins");
-    editorClass = findClass(*env, "dev/haylen/HaylenEditText");
+    textInputClass = findClass(*env, "dev/haylen/HaylenTextInput");
     activityClass = findClass(*env, "dev/haylen/HaylenActivity");
     screensClass = findClass(*env, "dev/haylen/HaylenScreens");
     accessibilityClass = findClass(*env, "dev/haylen/HaylenAccessibilityTree");
     backgroundAudioClass = findClass(*env, "dev/haylen/HaylenBackgroundAudio");
     networkClass = findClass(*env, "dev/haylen/HaylenNetwork");
     outputsClass = findClass(*env, "dev/haylen/HaylenOutputs");
-    if (byteArrayClass == nullptr || bridgeClass == nullptr || pluginsClass == nullptr || editorClass == nullptr || activityClass == nullptr || screensClass == nullptr || accessibilityClass == nullptr || backgroundAudioClass == nullptr || networkClass == nullptr || outputsClass == nullptr) {
+    if (byteArrayClass == nullptr || bridgeClass == nullptr || pluginsClass == nullptr || textInputClass == nullptr || activityClass == nullptr || screensClass == nullptr || accessibilityClass == nullptr || backgroundAudioClass == nullptr || networkClass == nullptr || outputsClass == nullptr) {
         return JNI_ERR;
     }
 
@@ -83,8 +83,8 @@ jint JavaBridge::load(JavaVM* vm) {
     cancelMethod = findMethod(*env, bridgeClass, "cancel", "(J)V");
     setAppRunningMethod = findMethod(*env, bridgeClass, "setAppRunning", "(Z)V");
     reportErrorMethod = findMethod(*env, pluginsClass, "reportError", "([B)V");
-    editMethod = findMethod(*env, editorClass, "edit", "([B)V");
-    finishMethod = findMethod(*env, editorClass, "finish", "()V");
+    editMethod = findMethod(*env, textInputClass, "edit", "([B)V");
+    finishMethod = findMethod(*env, textInputClass, "finish", "()V");
     lockOrientationMethod = findMethod(*env, activityClass, "lockOrientation", "(I)V");
     setStatusBarMethod = findMethod(*env, activityClass, "setStatusBar", "(I)V");
     setSystemGesturesMethod = findMethod(*env, activityClass, "setSystemGestures", "(I)V");
@@ -193,13 +193,13 @@ const std::vector<std::string>& JavaBridge::getPlugins() noexcept {
 
 void JavaBridge::editText(std::string_view fieldJson) {
     JNIEnv& env = getEnv();
-    env.CallStaticVoidMethod(editorClass, editMethod, toBytes(env, fieldJson).get());
+    env.CallStaticVoidMethod(textInputClass, editMethod, toBytes(env, fieldJson).get());
     clearException(env);
 }
 
 void JavaBridge::finishText() {
     JNIEnv& env = getEnv();
-    env.CallStaticVoidMethod(editorClass, finishMethod);
+    env.CallStaticVoidMethod(textInputClass, finishMethod);
     clearException(env);
 }
 

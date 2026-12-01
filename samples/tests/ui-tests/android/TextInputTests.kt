@@ -9,13 +9,16 @@ import org.junit.Before
 import org.junit.Test
 import java.util.regex.Pattern
 
-// The address field of the test "Text fields" types through the keys of the keyboard of the system: each key types once, Backspace deletes, the keyboard stays open when the field is tapped again, comes back after it hid, and the field keeps its text and its focus when the device turns. The keyboard covers the status line of the test on a phone in landscape, so the tests read the text of the field itself. A field without autocorrection asks the keyboard for no suggestions, and the text area, which takes autocorrection, asks for corrections.
+// The address field of the test "Text fields" types through the keys of the keyboard of the system: each key types once, Backspace deletes, the keyboard stays open when the field is tapped again, comes back after it hid, starts once on the field that takes the focus from it, and the field keeps its text and its focus when the device turns. The keyboard covers the status line of the test on a phone in landscape, so the tests read the text of the field itself. A field without autocorrection asks the keyboard for no suggestions, and the text area, which takes autocorrection, asks for corrections.
 class TextInputTests : HaylenUiTestCase() {
     companion object {
         const val FIELD = "https://haylen.dev"
+        const val EMAIL = "captain@island.dev"
         // The time during which the tests watch that the keyboard stays, after a tap or a turn that could close it.
         const val WATCH = 1_500L
         const val DIARY = "Dear diary,"
+        // Each start of the keyboard on a field, in the report of the input method service, "dumpsys input_method", as Android 8.1 and later print it: the uptime of the start, the window of the app that it starts in and the input type of the field.
+        val START_INPUT = Regex("StartInput #\\d+:\\s+time=[^\\n]*\\(timestamp=(\\d+)\\)[^\\n]*\\n[^\\n]*\\n\\s+targetWin=\\S+ \\[([^\\]]+)\\][^\\n]*\\n[^\\n]*\\n\\s+inputType=0x([0-9a-fA-F]+)")
     }
 
     override val launchArguments = listOf("--test", "GUI-005")
@@ -72,6 +75,20 @@ class TextInputTests : HaylenUiTestCase() {
         saveScreenshot("keyboard-back")
     }
 
+    // A field that takes the focus from the field that edits starts the keyboard once, on its own keyboard and text, as the next field of a form does, so the keyboard reads the field and types in the case it shows.
+    @Test
+    fun theKeyboardStartsOnceOnTheFieldThatTakesTheFocus() {
+        val before = startInputs().maxOfOrNull { start -> start.first } ?: 0L
+        waitFor(EMAIL).click()
+        val email = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        assertTrue("The email field never edits.", poll { editorInputType() and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION) == email })
+        val starts = startInputs().filter { start -> start.first > before }.map { start -> start.second }
+        assertEquals("The keyboard starts on the fields ${starts.joinToString { type -> "0x" + Integer.toHexString(type) }} after the tap on the email field.", 1, starts.size)
+        assertEquals("The keyboard starts on another field than the email field.", email, starts.single() and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION))
+        type("mar")
+        expectText("mar", EMAIL)
+    }
+
     // The test project shows only landscape, so the device turns from one side of landscape to the other, which the app follows by the sensor.
     @Test
     fun theFieldKeepsItsTextAndItsFocusWhenTheDeviceTurns() {
@@ -102,6 +119,13 @@ class TextInputTests : HaylenUiTestCase() {
         })
         assertEquals("The text area, which takes autocorrection, asks the keyboard for no suggestions.", 0, area and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         assertEquals("The text area, which takes autocorrection, asks the keyboard for no corrections.", InputType.TYPE_TEXT_FLAG_AUTO_CORRECT, area and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+    }
+
+    // The starts of the keyboard in the window of the app that the input method service remembers, each as its uptime and the input type of its field.
+    private fun startInputs(): List<Pair<Long, Int>> {
+        val report = device.executeShellCommand("dumpsys input_method")
+        val starts = START_INPUT.findAll(report).filter { start -> start.groupValues[2] == identifier }
+        return starts.map { start -> Pair(start.groupValues[1].toLong(), start.groupValues[3].toLong(16).toInt()) }.toList()
     }
 
     // The input type of the field that the keyboard edits, as the input method service of the system reports it.
@@ -148,12 +172,13 @@ class TextInputTests : HaylenUiTestCase() {
         waitForApp()
     }
 
-    private fun expectText(text: String) {
+    // Waits until the field with the placeholder, the address field by default, shows the text.
+    private fun expectText(text: String, placeholder: String = FIELD) {
         var shown: String? = null
         val settled = poll {
-            shown = labelOf(element(FIELD))
+            shown = labelOf(element(placeholder))
             shown == text
         }
-        assertTrue("The address field shows \"$shown\" instead of \"$text\". ${describeScreen()}", settled)
+        assertTrue("The field \"$placeholder\" shows \"$shown\" instead of \"$text\". ${describeScreen()}", settled)
     }
 }

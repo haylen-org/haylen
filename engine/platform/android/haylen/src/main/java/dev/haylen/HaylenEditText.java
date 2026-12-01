@@ -13,11 +13,9 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import java.nio.charset.StandardCharsets;
-import java.util.function.Consumer;
-import org.json.JSONException;
 import org.json.JSONObject;
 
-// The hidden field that edits the focused text field of the engine. The activity adds it over the surface of the app, the engine places it over the field it edits, and the software keyboard, every input method and hardware keyboards type into it while it has the focus. After each change its text, selection and composing span go back to the engine. Touches pass through it to the app, which places the caret itself, the sticks of controllers reach the app wherever the focus is, and the keys it leaves alone go on to the app.
+// One of the two hidden fields that edit the focused text field of the engine, which `HaylenTextInput` hands them. The activity adds it over the surface of the app, the engine places it over the field it edits, and the software keyboard, every input method and hardware keyboards type into it while it has the focus. After each change its text, selection and composing span go back to the engine. Touches pass through it to the app, which places the caret itself, the sticks of controllers reach the app wherever the focus is, and the keys it leaves alone go on to the app.
 final class HaylenEditText extends EditText {
     // The actions, keyboards, return keys and capitalizations follow the order of their enums in `haylen/platform/TextInput.hpp`.
     private static final int ACTION_SUBMIT = 0;
@@ -34,9 +32,6 @@ final class HaylenEditText extends EditText {
     private static final int[] RETURN_KEYS = {EditorInfo.IME_ACTION_UNSPECIFIED, EditorInfo.IME_ACTION_DONE, EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_NEXT, EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_SEND};
     private static final int[] CAPITALIZATIONS = {0, InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, InputType.TYPE_TEXT_FLAG_CAP_WORDS, InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS};
 
-    // The field that edits, which the main thread sets and the frame thread reads.
-    private static volatile HaylenEditText current;
-
     private final InputMethodManager methods;
     private long field;
     private long revision;
@@ -44,7 +39,6 @@ final class HaylenEditText extends EditText {
     private boolean editing;
     private boolean applying;
     private boolean reportPending;
-    private boolean keyboardShown;
 
     HaylenEditText(Context context) {
         super(context);
@@ -75,29 +69,67 @@ final class HaylenEditText extends EditText {
         setOnKeyListener((view, code, event) -> onEditKey(code, event));
     }
 
-    static void attach(HaylenEditText editor) {
-        current = editor;
+    // Whether this editor edits the field with the keyboard and the return key that the field asks for, so a change of the field reaches the input method through it.
+    boolean edits(JSONObject value) {
+        return editing && value.optLong("id") == field && getInputType() == inputType(value) && getImeOptions() == imeOptions(value);
     }
 
-    // A newer activity may have attached its own editor before an older one goes away.
-    static void detach(HaylenEditText editor) {
-        if (current == editor) {
-            current = null;
+    // Takes a field that starts editing while the input method serves another view, which ignores every change of this one. So the keyboard, the return key, the text and the selection are all in place when the editor takes the focus, and the input method starts once, on the field as it is.
+    void start(JSONObject value) {
+        field = value.optLong("id");
+        revision = value.optLong("revision");
+        multiline = value.optInt("keyboard") == KEYBOARD_MULTILINE;
+        int type = inputType(value);
+        if (getInputType() != type) {
+            setInputType(type);
+        }
+
+        setImeOptions(imeOptions(value));
+        place(value);
+        setContent(value);
+        limit(value);
+        editing = true;
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+        requestFocus();
+        methods.showSoftInput(this, 0);
+    }
+
+    // Takes a change of the field that edits. A text that the engine replaced restarts the input once, as a native field does when its text is set, while a caret that moved reaches the input method as a move of the selection. The keyboard opens again when the user changes a field whose keyboard hid, such as with a tap that moves the caret, so a field that only moves never brings the keyboard back.
+    void update(JSONObject value, boolean keyboardShown) {
+        place(value);
+        limit(value);
+
+        if (!hasFocus()) {
+            requestFocus();
+        }
+
+        long nextRevision = value.optLong("revision");
+        if (nextRevision == revision) {
+            return;
+        }
+
+        revision = nextRevision;
+        if (setContent(value)) {
+            methods.restartInput(this);
+        }
+
+        if (!keyboardShown) {
+            methods.showSoftInput(this, 0);
         }
     }
 
-    // Called from the frame thread of the engine with the field as JSON, which the UI thread applies.
-    static void edit(byte[] json) {
-        try {
-            JSONObject field = new JSONObject(new String(json, StandardCharsets.UTF_8));
-            onUiThread(editor -> editor.apply(field));
-        } catch (JSONException error) {
-            throw new IllegalArgumentException("The engine sent a text field that is not JSON.", error);
-        }
+    // Lets the field go once another editor took the focus from this one.
+    void release() {
+        editing = false;
+        setFocusable(false);
     }
 
-    static void finish() {
-        onUiThread(HaylenEditText::stop);
+    // Lets the field go and closes the keyboard, once no field edits.
+    void stop() {
+        editing = false;
+        methods.hideSoftInputFromWindow(getWindowToken(), 0);
+        setFocusable(false);
     }
 
     // Lets the field being edited go, as the back button does, and returns whether a field was being edited.
@@ -108,11 +140,6 @@ final class HaylenEditText extends EditText {
 
         nativeTextAction(field, ACTION_DISMISSED);
         return true;
-    }
-
-    // A keyboard that hides while a field edits, by its own button or for a change of the configuration such as a turn of the device, leaves the field editing, as it leaves a native field focused, and a change of the field shows it again.
-    void setKeyboardShown(boolean shown) {
-        keyboardShown = shown;
     }
 
     @Override
@@ -126,70 +153,33 @@ final class HaylenEditText extends EditText {
         scheduleReport();
     }
 
-    private static void onUiThread(Consumer<HaylenEditText> action) {
-        HaylenActivity activity = HaylenBridge.activity();
-        HaylenEditText editor = current;
-        if (activity != null && editor != null) {
-            activity.runOnUiThread(() -> action.accept(editor));
-        }
-    }
-
-    private void apply(JSONObject value) {
-        long id = value.optLong("id");
-        long nextRevision = value.optLong("revision");
-        int keyboard = value.optInt("keyboard");
-        multiline = keyboard == KEYBOARD_MULTILINE;
-        int type = inputType(keyboard, CAPITALIZATIONS[value.optInt("capitalization")], value.optBoolean("autocorrect"));
-        int options = EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN | RETURN_KEYS[value.optInt("returnKey")] | (multiline ? EditorInfo.IME_FLAG_NO_ENTER_ACTION : 0);
-        boolean reconfigured = getInputType() != type || getImeOptions() != options;
-        if (reconfigured) {
-            setInputType(type);
-            setImeOptions(options);
-        }
-
+    private void place(JSONObject value) {
         FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(Math.max(1, value.optInt("width")), Math.max(1, value.optInt("height")));
         place.leftMargin = value.optInt("x");
         place.topMargin = value.optInt("y");
         setLayoutParams(place);
-
-        // The keyboard opens when a field starts editing, and again when the user changes a field whose keyboard hid, such as with a tap that moves the caret, so a field that only moves never brings the keyboard back.
-        boolean starting = !editing || id != field;
-        boolean changed = nextRevision != revision;
-        boolean reopening = changed && !keyboardShown;
-
-        if (starting || changed) {
-            field = id;
-            revision = nextRevision;
-            applying = true;
-            String text = value.optString("text");
-            setFilters(new InputFilter[0]);
-            setText(text);
-            setSelection(toUtf16(text, value.optInt("selectionStart")), toUtf16(text, value.optInt("selectionEnd")));
-            applying = false;
-        }
-
-        // The limit holds what the user types, while the text the engine sets always fits it already.
-        int maxLength = value.optInt("maxLength");
-        setFilters(maxLength > 0 ? new InputFilter[] {limitCodePoints(maxLength)} : new InputFilter[0]);
-        editing = true;
-        setFocusable(true);
-        setFocusableInTouchMode(true);
-
-        if (!hasFocus()) {
-            requestFocus();
-        } else if (reconfigured) {
-            methods.restartInput(this);
-        }
-
-        if (starting || reopening) {
-            methods.showSoftInput(this, 0);
-        }
     }
 
-    private void stop() {
-        editing = false;
-        methods.hideSoftInputFromWindow(getWindowToken(), 0);
-        setFocusable(false);
+    // Puts the text and the selection of the engine in place of the ones of the editor and returns whether the text changed. The editor changes its own text, which leaves the input method connected, while setting a new text would restart the input once more.
+    private boolean setContent(JSONObject value) {
+        String text = value.optString("text");
+        Editable editable = getText();
+        boolean replaced = !text.contentEquals(editable);
+        applying = true;
+        setFilters(new InputFilter[0]);
+        if (replaced) {
+            editable.replace(0, editable.length(), text);
+        }
+
+        setSelection(toUtf16(text, value.optInt("selectionStart")), toUtf16(text, value.optInt("selectionEnd")));
+        applying = false;
+        return replaced;
+    }
+
+    // The limit holds what the user types, while the text the engine sets always fits it already.
+    private void limit(JSONObject value) {
+        int maxLength = value.optInt("maxLength");
+        setFilters(maxLength > 0 ? new InputFilter[] {limitCodePoints(maxLength)} : new InputFilter[0]);
     }
 
     // The editing state goes to the engine once the input method finished its batch of changes, so text, selection and composing span always match.
@@ -239,8 +229,14 @@ final class HaylenEditText extends EditText {
         return true;
     }
 
-    private static int inputType(int keyboard, int capitalization, boolean autocorrect) {
-        int text = InputType.TYPE_CLASS_TEXT | capitalization | (autocorrect ? InputType.TYPE_TEXT_FLAG_AUTO_CORRECT : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    private static int imeOptions(JSONObject value) {
+        boolean multiline = value.optInt("keyboard") == KEYBOARD_MULTILINE;
+        return EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN | RETURN_KEYS[value.optInt("returnKey")] | (multiline ? EditorInfo.IME_FLAG_NO_ENTER_ACTION : 0);
+    }
+
+    private static int inputType(JSONObject value) {
+        int keyboard = value.optInt("keyboard");
+        int text = InputType.TYPE_CLASS_TEXT | CAPITALIZATIONS[value.optInt("capitalization")] | (value.optBoolean("autocorrect") ? InputType.TYPE_TEXT_FLAG_AUTO_CORRECT : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         switch (keyboard) {
             case KEYBOARD_MULTILINE:
                 return text | InputType.TYPE_TEXT_FLAG_MULTI_LINE;

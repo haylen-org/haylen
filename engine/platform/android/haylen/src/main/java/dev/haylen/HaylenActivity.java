@@ -86,7 +86,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private HaylenAccessibilityTree accessibilityTree;
     private HaylenRequirements requirements;
     private HaylenOverlayLayer overlays;
-    private HaylenEditText editor;
+    private HaylenTextInput textInput;
     private HaylenNetwork network;
     private HaylenFold fold;
     private HaylenDisplays displays;
@@ -137,9 +137,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         // The views over the app share the layout of its surface, above it.
         FrameLayout content = findViewById(contentViewId);
         overlays = new HaylenOverlayLayer(this, content);
-        editor = new HaylenEditText(this);
-        content.addView(editor, new FrameLayout.LayoutParams(1, 1));
-        HaylenEditText.attach(editor);
+        textInput = new HaylenTextInput(this, content);
+        HaylenTextInput.attach(textInput);
         splash.show();
         ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), this::applyInsets);
         getWindow().getDecorView().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> excludeBackGesture());
@@ -341,7 +340,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         return super.dispatchGenericMotionEvent(event);
     }
 
-    // The app stops inside `GameActivity`, which runs its cleanup and lets the activity finish, while the bridge, the editor and the listeners it may still use are attached. The plugins hear of it next, and the views they left over the app go with the activity.
+    // The app stops inside `GameActivity`, which runs its cleanup and lets the activity finish, while the bridge, the text input and the listeners it may still use are attached. The plugins hear of it next, and the views they left over the app go with the activity.
     @Override
     protected void onDestroy() {
         super.onDestroy();
@@ -363,7 +362,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
             network.unregister();
         }
 
-        HaylenEditText.detach(editor);
+        HaylenTextInput.detach(textInput);
         HaylenBridge.detach(this);
     }
 
@@ -653,7 +652,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         boolean keyboardShown = insets.isVisible(WindowInsetsCompat.Type.ime());
         int keyboardHeight = keyboardShown ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
         nativeKeyboard(0, view.getHeight() - keyboardHeight, keyboardHeight > 0 ? view.getWidth() : 0, keyboardHeight);
-        editor.setKeyboardShown(keyboardShown);
+        textInput.setKeyboardShown(keyboardShown);
         return ViewCompat.onApplyWindowInsets(view, insets);
     }
 
@@ -678,7 +677,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Back lets the text field being edited go first, and otherwise reaches the engine as escape.
     private void onBack() {
-        if (!editor.dismiss()) {
+        if (!textInput.dismiss()) {
             nativeBack();
         }
     }
