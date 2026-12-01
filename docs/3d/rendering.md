@@ -109,9 +109,26 @@ Every color of an app is in sRGB, the colors that a person picks. A view turns t
 
 The image of a view holds half floats where the device draws, blends and filters them, so light above 1 survives until the output, and holds sRGB bytes elsewhere, where the GPU turns the light into sRGB and back as it writes and reads. The output clamps light to the range of the screen without tone mapping.
 
+## Smooth edges
+
+A view draws several samples in each pixel, 4 by default, and every triangle covers the samples of a pixel that lie inside it, so a pixel on the edge of a surface takes its share of the surface and its share of what lies behind. As the pass of the view ends, the GPU resolves the samples of each pixel into one by their average in linear light, so the edges of surfaces, against the background and between faces, show no steps. The program of a surface runs once for each pixel, not for each sample, so the samples cost memory and the coverage of edges, not lighting. A tile GPU, as in most phones, keeps the samples in the memory of its tiles for the pass alone, so they take no memory of the device either, while a camera that clears nothing keeps its samples for the next frame.
+
+The `samples` of a camera choose 1, 2, 4 or 8 samples, and a camera that names none takes the count the renderer picks for the device, 4 wherever the device draws 4 samples of the formats of the views, as every graphics API of the engine does. A camera that asks for a count the device does not draw raises an error that says which count it does.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6)})
+camera.samples = 8
+local minimap = graphics3d.newCamera({position = m.vec3(0, 40, 0), samples = 1})
+```
+
+Edges between surfaces brighter than the screen shows, such as a lit lamp against a dark wall, resolve to the brightness of the screen at their average, since the average comes before the output clamps the light.
+
 ## Depth
 
-Each view has a depth image of its own. A view clears its depth and draws its opaque and masked surfaces with the depth test, so near surfaces hide far ones whatever order they were added in.
+Each view has a depth image of its own, with the samples of its color. A view clears its depth and draws its opaque and masked surfaces with the depth test, so near surfaces hide far ones whatever order they were added in.
 
 Depth follows the device, as the [coordinates guide](coordinates.md) explains. Where clip space runs from 0 to 1, a view draws reversed depth in a buffer of floats: the near plane at 1, the far plane at 0 and the test that keeps the greater depth. This keeps far surfaces apart. On a device whose clip space runs from -1 to 1, such as OpenGL without clip control, depth runs from the near plane to the far plane with the test that keeps the smaller depth, and a device without depth in floats draws into 24 bits of depth.
 

@@ -147,6 +147,12 @@ float Camera3D::getVerticalFieldOfView(float aspect) const {
     return 2.0F * std::atan(std::tan(span * 0.5F) / aspect);
 }
 
+void Camera3D::checkSamples(int value) {
+    if (value != 1 && value != 2 && value != 4 && value != 8) {
+        throw std::invalid_argument("The samples of a camera must be 1, 2, 4 or 8.");
+    }
+}
+
 float Camera3D::getAppliedExposure() const {
     if (physical) {
         return math::Photometry::exposure(physical->getEv100());

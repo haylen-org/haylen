@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <limits>
 #include <optional>
 #include <span>
@@ -81,6 +82,7 @@ struct Renderer3D::State {
         math::Rect scissor;
         int width = 1;
         int height = 1;
+        int samples = 1;
         math::Mat4 viewProjection;
         math::Mat4 inverseViewProjection;
         float exposure = 1.0F;
@@ -196,7 +198,8 @@ struct Renderer3D::State {
     void drawShadows(View& view);
     void drawView(const View& view);
     [[nodiscard]] std::size_t fillVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh, std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers>& layouts, std::array<gpu::Device::VertexAttribute, kInputs.size()>& attributes) const;
-    [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh);
+    [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh, int samples);
+    [[nodiscard]] bool drawsSamples(int samples) const noexcept;
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(std::uint32_t bits, const Mesh3D& mesh);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over);
 
@@ -206,6 +209,7 @@ struct Renderer3D::State {
     DepthConvention3D depth;
     gpu::Device::PixelFormat colorFormat = gpu::Device::PixelFormat::Rgba8Srgb;
     gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
+    int defaultSamples = 1;
 
     ShadowPlanner3D planner;
     std::optional<gpu::Device::PixelFormat> shadowFormat;
@@ -235,6 +239,13 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
 
     if (!capabilities.getFormat(gpu::Device::PixelFormat::Depth32Float).render) {
         depthFormat = gpu::Device::PixelFormat::Depth24Stencil8;
+    }
+
+    for (const int samples : {4, 2}) {
+        if (drawsSamples(samples)) {
+            defaultSamples = samples;
+            break;
+        }
     }
 
     // The shadow atlas takes the first depth format that the device both draws into and samples.
@@ -488,13 +499,20 @@ void Renderer3D::State::claimBuffer(View& view) {
     buffers.push_back({.world = view.world, .buffer = {}, .capacity = 0, .drawn = true});
 }
 
-// The image of a view keeps its size and format while the view does, so a frame that draws what the frame before drew makes nothing.
+bool Renderer3D::State::drawsSamples(int samples) const noexcept {
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    const auto bit = static_cast<std::uint8_t>(samples);
+    return (capabilities.getFormat(colorFormat).sampleCounts & bit) != 0 && (capabilities.getFormat(depthFormat).sampleCounts & bit) != 0;
+}
+
+// The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. The samples of a view that clears live only inside its pass, which a tile GPU keeps in the memory of its tiles, while a view that keeps what it drew before keeps its samples too.
 void Renderer3D::State::prepareTarget(View& view) {
-    if (view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height) {
+    const bool memoryless = view.samples > 1 && view.camera.clear != Camera3D::Clear::None;
+    if (view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.target.getOptions().memoryless == memoryless) {
         return;
     }
 
-    view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {colorFormat}, .depthFormat = depthFormat});
+    view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {colorFormat}, .depthFormat = depthFormat, .samples = view.samples, .memoryless = memoryless});
 }
 
 // Skips the hidden instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and sorts them.
@@ -762,7 +780,12 @@ void Renderer3D::State::drawView(const View& view) {
     gpu::Device& gpu = device.getGpu();
     const Camera3D::Clear clear = view.camera.clear;
     const math::Color background = clear == Camera3D::Clear::Color ? view.camera.clearColor.getLinear().getPremultiplied() : math::Color::transparent();
-    const gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(0), .load = clear == Camera3D::Clear::None ? gpu::Device::Load::Keep : gpu::Device::Load::Clear, .clear = background};
+    gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(0), .load = clear == Camera3D::Clear::None ? gpu::Device::Load::Keep : gpu::Device::Load::Clear, .clear = background};
+    if (view.samples > 1) {
+        color.store = view.target.getOptions().memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
+        color.resolve = view.target.getTexture().getResource()->getImage();
+    }
+
     const gpu::Device::DepthStencilAttachment depthAttachment{
         .image = view.target.getDepthAttachment(),
         .depthLoad = clear == Camera3D::Clear::None ? gpu::Device::Load::Keep : gpu::Device::Load::Clear,
@@ -804,7 +827,7 @@ void Renderer3D::State::drawView(const View& view) {
         }
 
         // The blocks of the view, its lights and the material go again with every pipeline, since a pipeline of another program loses them.
-        const gpu::Device::Pipeline pipeline = getMeshPipeline(queue, bits, mesh);
+        const gpu::Device::Pipeline pipeline = getMeshPipeline(queue, bits, mesh, view.samples);
         if (pipeline != applied) {
             gpu.applyPipeline(pipeline);
             gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&viewBlock, 1)));
@@ -886,9 +909,9 @@ std::size_t Renderer3D::State::fillVertexInputs(const graphics::Shader& shader, 
     return count;
 }
 
-// The pipelines of the meshes live with the mesh program, one for each queue and each set of pipeline bits, since the bits name the layout of the vertices that the attributes of a mesh give.
-gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh) {
-    const std::uint64_t key = bits | (static_cast<std::uint64_t>(queue) << 17U);
+// The pipelines of the meshes live with the mesh program, one for each queue, each set of pipeline bits and each count of samples, since the bits name the layout of the vertices that the attributes of a mesh give.
+gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh, int samples) {
+    const std::uint64_t key = bits | (static_cast<std::uint64_t>(queue) << 17U) | (static_cast<std::uint64_t>(samples) << 19U);
     if (const gpu::Device::Pipeline found = meshShader->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -917,6 +940,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint3
         .depthStencil = depthStencil,
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
+        .sampleCount = samples,
         .label = "haylen-mesh3d",
     }));
     return meshShader->keepPipeline(key, std::move(made));
@@ -989,6 +1013,12 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         Camera3D::checkPart(*camera.scissor);
     }
 
+    const int samples = camera.samples.value_or(current.defaultSamples);
+    Camera3D::checkSamples(samples);
+    if (!current.drawsSamples(samples)) {
+        throw std::invalid_argument(std::format("This device draws no {} samples in the formats of the 3D views. Leave the samples of the camera unset for the count the device draws, {}.", samples, current.defaultSamples));
+    }
+
     const int width = std::max(1, static_cast<int>(std::lround(area.width)));
     const int height = std::max(1, static_cast<int>(std::lround(area.height)));
     const math::Mat4 projection = camera.getProjectionMatrix({static_cast<float>(width), static_cast<float>(height)}, current.depth.depthRange, current.depth.reversedDepth);
@@ -1009,6 +1039,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     view.scissor = camera.scissor ? State::placePart(*camera.scissor, destination) : area;
     view.width = width;
     view.height = height;
+    view.samples = samples;
     view.viewProjection = viewProjection;
     view.inverseViewProjection = inverseViewProjection;
     view.exposure = exposure;
@@ -1031,6 +1062,10 @@ gpu::Device::PixelFormat Renderer3D::getColorFormat() const noexcept {
 
 gpu::Device::PixelFormat Renderer3D::getDepthFormat() const noexcept {
     return state->depthFormat;
+}
+
+int Renderer3D::getDefaultSamples() const noexcept {
+    return state->defaultSamples;
 }
 
 const Renderer3D::Stats& Renderer3D::getStats() const noexcept {

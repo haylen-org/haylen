@@ -441,6 +441,46 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
     EXPECT_GT(readAt(image, beside), 0.05F);
 }
 
+// A white triangle on black with a sloped edge: one sample leaves every pixel white or black, and the samples of the view cover the pixels along the edge in steps of linear light, each a whole count of samples, so the edge resolves in linear light before the output turns it into sRGB.
+TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheSamplesOfTheView) {
+    const int samples = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getDefaultSamples();
+    if (samples == 1) {
+        GTEST_SKIP() << "The device draws no several samples in the formats of the 3D views.";
+    }
+
+    graphics3d::MeshData3D data;
+    data.positions = {{-1.7F, -2.0F, 0.0F}, {2.0F, -1.3F, 0.0F}, {-0.6F, 2.0F, 0.0F}};
+    data.indices = {0, 1, 2};
+    triangle = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    addAt(triangle, 0.0F, math::Color::white());
+    // clang-format off
+    const auto countPartial = [](const graphics::Image& image) {
+        int partial = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float light = image.getPixel(x, y).getLinear().g;
+                partial += light > 0.02F && light < 0.98F ? 1 : 0;
+            }
+        }
+        return partial;
+    };
+    // clang-format on
+
+    camera.samples = 1;
+    const graphics::Image single = readScene();
+    camera.samples.reset();
+    const graphics::Image smooth = readScene();
+
+    EXPECT_EQ(countPartial(single), 0);
+    EXPECT_GT(countPartial(smooth), kSize);
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const float covered = smooth.getPixel(x, y).getLinear().g * static_cast<float>(samples);
+            EXPECT_NEAR(covered, std::round(covered), 0.03F * static_cast<float>(samples)) << "at " << x << ", " << y;
+        }
+    }
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer3DTest);
 

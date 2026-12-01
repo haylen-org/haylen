@@ -20,7 +20,7 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
-// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh, and the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, which then covers its area of the destination in sRGB. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
+// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh, and the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, with several samples in each pixel that resolve into one as the view ends, which then covers its area of the destination in sRGB. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
 class Renderer3D final : public graphics::FrameSource {
   public:
     // Views reach their destination by order, lowest first, and views and canvases with the same order in the order they began.
@@ -54,7 +54,7 @@ class Renderer3D final : public graphics::FrameSource {
     Renderer3D(const Renderer3D&) = delete;
     Renderer3D& operator=(const Renderer3D&) = delete;
 
-    // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world or for a camera whose fields cannot draw.
+    // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world, for a camera whose fields cannot draw or whose samples the device does not draw with the formats of the views.
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options);
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera);
 
@@ -62,6 +62,9 @@ class Renderer3D final : public graphics::FrameSource {
     [[nodiscard]] const DepthConvention3D& getDepthConvention() const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getColorFormat() const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getDepthFormat() const noexcept;
+
+    // The samples of each pixel of the views of the cameras that name none: 4 where the device draws 4 samples of the formats of the views, as every graphics API of the engine does, and otherwise the most it draws below 4.
+    [[nodiscard]] int getDefaultSamples() const noexcept;
 
     [[nodiscard]] const Stats& getStats() const noexcept;
     void reportStats(debug::Counters& counters) const override;

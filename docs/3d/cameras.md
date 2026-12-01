@@ -131,6 +131,18 @@ local left = camera:eyeViewMatrix('left')
 local right = camera:eyeProjectionMatrix('right', 960, 1080)
 ```
 
+## Samples
+
+The `samples` of a camera, 1, 2, 4 or 8, are the samples of each pixel of its views, which smooth the edges of surfaces, and a camera without them takes the count the renderer picks for the device. The [rendering guide](rendering.md#smooth-edges) explains how they resolve.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), samples = 8})
+camera.samples = nil
+```
+
 ## Jitter
 
 The `jitter` moves the whole view by a part of a pixel, right and down. An antialiasing that gathers samples over frames changes it every frame, so each frame samples other points of the pixels. It never changes where the methods of the camera place points.

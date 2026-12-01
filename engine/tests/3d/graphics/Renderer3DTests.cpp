@@ -369,6 +369,7 @@ TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
     {
         test::EngineFixture standard;
         const Renderer3D& renderer = standard.engine().getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+        EXPECT_EQ(renderer.getDefaultSamples(), 4);
         EXPECT_TRUE(renderer.getDepthConvention().reversedDepth);
         EXPECT_EQ(renderer.getColorFormat(), gpu::Device::PixelFormat::Rgba16Float);
         EXPECT_EQ(renderer.getDepthFormat(), gpu::Device::PixelFormat::Depth32Float);
@@ -380,6 +381,7 @@ TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
         capabilities.depthRange = math::Mat4::DepthRange::NegativeOneToOne;
         capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).blend = false;
         capabilities.getFormat(gpu::Device::PixelFormat::Depth32Float).render = false;
+        capabilities.getFormat(gpu::Device::PixelFormat::Depth24Stencil8).sampleCounts = 1 | 2;
         return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
     };
     // clang-format on
@@ -389,6 +391,34 @@ TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
     EXPECT_EQ(renderer.getDepthConvention().depthRange, math::Mat4::DepthRange::NegativeOneToOne);
     EXPECT_EQ(renderer.getColorFormat(), gpu::Device::PixelFormat::Rgba8Srgb);
     EXPECT_EQ(renderer.getDepthFormat(), gpu::Device::PixelFormat::Depth24Stencil8);
+    EXPECT_EQ(renderer.getDefaultSamples(), 2);
+}
+
+// A view draws with the samples of its camera, or the count the renderer picks for the device, and a camera asks only for counts of samples that exist.
+TEST_F(Renderer3DTest, DrawsWithTheSamplesOfTheCameraWhereTheDeviceDrawsThem) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+
+    camera.samples = 1;
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+
+    camera.samples = 3;
+    std::vector<std::string> errors;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            errors.emplace_back(error.what());
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    ASSERT_EQ(errors.size(), 1U);
+    EXPECT_EQ(errors[0], "The samples of a camera must be 1, 2, 4 or 8.");
 }
 
 // Once its storage has grown, a frame that draws a lit world with shadows through two cameras, with more lights than a view takes, allocates no more than an empty frame.

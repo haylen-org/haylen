@@ -26,13 +26,21 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/Utf8.hpp"
+#include "haylen/debug/Counters.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
@@ -45,6 +53,8 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Placement.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "haylen/math/Quat.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -75,6 +85,7 @@ class RenderBenchmark final {
         measureText(engine, gpu);
         measureRichText(engine, gpu);
         measureInterface(engine, gpu);
+        measureViews3D(engine, gpu);
         measurePacking();
         const bool failed = engine.getError() != nullptr;
         engine.stop();
@@ -127,7 +138,9 @@ class RenderBenchmark final {
             engine.frame(kFrameSeconds);
         }
 
+        // The counters of the frame composer add up every renderer, so the rows of 2D and 3D read the same columns.
         std::uint64_t uploaded = 0;
+        debug::Counters counters;
         Allocations::count = 0;
         Allocations::total = 0;
         gpu.resetFrames();
@@ -138,11 +151,61 @@ class RenderBenchmark final {
             engine.frame(kFrameSeconds);
             Allocations::counting = false;
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
-            uploaded += engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().uploadedBytes;
+            counters.clear();
+            engine.getFrameComposer().reportStats(counters);
+            uploaded += counters.get("uploadedBytes");
         }
 
-        const graphics2d::Renderer2D::Stats stats = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
-        std::printf("%-44.*s %9s %9s %7zu %9zu %11.1f %9.1f %11.2f\n", static_cast<int>(name.size()), name.data(), gpu.formatFrameTime().c_str(), gpu.formatGpuTime().c_str(), stats.drawCalls, stats.instances, static_cast<double>(uploaded) / kFrames / 1024.0, static_cast<double>(Allocations::count) / kFrames, static_cast<double>(Allocations::total) / kFrames / 1024.0);
+        const std::size_t drawCalls = counters.get("drawCalls");
+        const std::size_t instances = counters.get("instances") + counters.get("instances3D");
+        std::printf("%-44.*s %9s %9s %7zu %9zu %11.1f %9.1f %11.2f\n", static_cast<int>(name.size()), name.data(), gpu.formatFrameTime().c_str(), gpu.formatGpuTime().c_str(), drawCalls, instances, static_cast<double>(uploaded) / kFrames / 1024.0, static_cast<double>(Allocations::count) / kFrames, static_cast<double>(Allocations::total) / kFrames / 1024.0);
+    }
+
+    // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost.
+    static void measureViews3D(core::Engine& engine, BenchmarkGpu& gpu) {
+        graphics3d::MeshData3D data;
+        const std::array<math::Vec3, 6> normals{{{1.0F, 0.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}}};
+        for (const math::Vec3 normal : normals) {
+            const math::Vec3 side = std::abs(normal.y) > 0.5F ? math::Vec3{1.0F, 0.0F, 0.0F} : math::Vec3{0.0F, 1.0F, 0.0F};
+            const math::Vec3 across = math::Vec3::cross(normal, side);
+            const auto base = static_cast<std::uint32_t>(data.positions.size());
+            for (const std::array<float, 2> corner : {std::array{-0.5F, -0.5F}, std::array{0.5F, -0.5F}, std::array{0.5F, 0.5F}, std::array{-0.5F, 0.5F}}) {
+                data.positions.push_back(normal * 0.5F + side * corner[0] + across * corner[1]);
+                data.normals.push_back(normal);
+            }
+
+            data.indices.insert(data.indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+        }
+
+        graphics3d::MeshData3D floorData;
+        floorData.positions = {{-60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, -60.0F}, {-60.0F, 0.0F, -60.0F}};
+        floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+        floorData.indices = {0, 1, 2, 0, 2, 3};
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(engine.getGraphics(), data);
+        const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), floorData), .materials = {graphics3d::Material3D::create({.roughness = 0.9F})}}));
+        for (int index = 0; index < 768; ++index) {
+            const math::Vec3 place{static_cast<float>(index % 32) * 1.6F - 25.0F, 0.5F + static_cast<float>(index % 3) * 0.4F, -static_cast<float>(index / 32) * 1.6F};
+            static_cast<void>(world->add({.mesh = box, .materials = {clay}, .transform = math::Mat4::compose(place, math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.37F), {1.0F, 1.0F, 1.0F})}));
+        }
+
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 6.0F, 8.0F};
+        camera.lookAt({0.0F, 0.0F, -12.0F});
+
+        const int samples = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getDefaultSamples();
+        for (const int count : {1, samples}) {
+            camera.samples = count;
+            const std::string name = count == 1 ? std::string("3D view, 768 lit boxes with shadows, 1 sample") : std::format("3D view, 768 lit boxes with shadows, {} samples", count);
+            // clang-format off
+            measure(engine, gpu, name, [world, camera](core::Engine& current) {
+                current.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            });
+            // clang-format on
+        }
     }
 
     // Ten thousand sprites in runs of one texture each, as an atlas per layer draws them, then the same sprites alternating textures, which breaks every batch.

@@ -132,6 +132,9 @@ class Camera3D final {
     // The offset of the view in pixels, right and down, which an antialiasing that gathers samples over frames changes every frame.
     math::Vec2 jitter{};
 
+    // The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of its surfaces, or none for the count that the renderer picks for the device.
+    std::optional<int> samples{};
+
     // The screen of a screen projection, which also turns the camera to face it, so its rotation does not count.
     Screen screen{};
 
@@ -182,6 +185,9 @@ class Camera3D final {
     static void checkFieldOfView(float value);
     static void checkOrthographicSize(float value);
     static void checkExposure(float value);
+
+    // Throws `std::invalid_argument` for samples other than 1, 2, 4 or 8.
+    static void checkSamples(int value);
     static void checkPart(const math::Rect& value);
 
   private:
