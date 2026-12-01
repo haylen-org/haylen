@@ -4,7 +4,7 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch15, batch17, batch19, batch20, batch21 and batch22 (on-demand) | US$64.73 (estimate) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch19, batch22 and batch24 (on-demand) | US$78.83 (estimate) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$8.07 (maximum estimate) | US$10 | 🟠 |
 | 🟢 | 🏠 Own Machines | The Mac, with the web checks of KB-362 and the full tests of the 3D renderer | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
@@ -19,12 +19,9 @@ Last updated: 2026-12-01 03:10 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | batch15 | 🐧 Linux | c8i.4xlarge (16 vCPU, 32 GB) | on-demand | us-east-1 | 2026-11-30 23:20 | 2026-12-01 07:00, terminated by its timer | The proof under load that main fails the warm job system tests (890 of 5000 runs failed) | US$0.75 | US$2.80 (estimate) |
-| 🟢 | batch17 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 01:00 | 2026-12-01 07:00, terminated by its timer | Navigation for flying and swimming agents and the AI senses, folded history | US$1.50 | US$3.00 (estimate) |
 | 🟢 | batch19 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 02:25 | 2026-12-01 08:25, terminated by its timer | The 3D lights, materials and shadows, each commit with clang and GCC, sanitizers, GPU and web | US$1.50 | US$1.00 (estimate) |
-| 🟢 | batch20 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 02:35 | 2026-12-01 06:35, terminated by its timer | The proof under load of the 2D renderer buffer growth fix | US$1.50 | US$0.70 (estimate) |
-| 🟢 | batch21 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 02:55 | 2026-12-01 07:55, terminated by its timer | The rebased 3D physics branch, each commit with clang and GCC, sanitizers and fuzzers | US$1.50 | starting |
-| 🟢 | batch22 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 03:05 | 2026-12-01 08:05, terminated by its timer | The job system fix with clang, GCC and TSan under load | US$1.50 | starting |
+| 🟢 | batch22 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 03:05 | 2026-12-01 09:25, terminated by its timer | The job system fix: clang passed and runs its loop under load, GCC and TSan run again after an apt lock race | US$1.50 | US$3.60 |
+| 🟢 | batch24 | 🐧 Linux | c8i.8xlarge (32 vCPU, 64 GB) | on-demand | us-east-1 | 2026-12-01 05:17 | 2026-12-01 11:17, terminated by its timer | The weighted resolve of the 3D renderer, each commit with clang and GCC, with its own build of the shader compiler | US$1.50 | US$0.30 |
 
 ### 🟣 Scaleway
 
@@ -106,6 +103,11 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🔴 | 2026-12-01 05:00 | batch23 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 34 min | US$0.85 (estimate) | ❌ the soft bodies of the 3D physics do not compile, a header of Jolt included inside a namespace, which the physics stream fixes | Shared server of sccache | ✅ terminated, no volume, group or key left |
+| 🔴 | 2026-12-01 02:55 | batch21 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 139 min | US$3.50 (estimate) | ❌ `LinkJobsTest.LinksRunInThePoolOfLinks` of the tooling stream, ❌ the glTF fuzzer of the physics stops on a trap without its input, ❌ the soft bodies do not compile, each one sent to its stream | Shared server of sccache | ✅ terminated, no volume, group or key left |
+| 🟢 | 2026-12-01 02:35 | batch20 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 43 min | US$1.10 (estimate) | ✅ the 2D buffer growth fix under load (800 runs of the stats test), ✅ both sanitizers | Shared server of sccache | ✅ terminated, no volume, group or key left |
+| 🟢 | 2026-12-01 01:00 | batch17 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 170 min | US$4.25 (estimate) | ✅ the AI navigation and senses with clang, both sanitizers and the test project, ❌ one sign conversion of GCC, fixed, after which every commit passed GCC | Shared server of sccache | ✅ terminated, no volume, group or key left |
+| 🟢 | 2026-11-30 23:20 | batch15 | 🔶 AWS EC2 | 🐧 Linux | c8i.4xlarge on-demand | 353 min | US$4.40 (estimate) | ✅ the proof under load that main fails the warm job system tests (KB-409) | Not measured | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-01 03:00 | batch14 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 279 min | US$7.00 (estimate) | ✅ the 3D renderer line commit by commit with clang and GCC, failing only on the load flakes that KB-409 and KB-412 fix, ✅ the physics and KB-405 bundles, which found the Chrome flags of WebGPU on Linux | 11.0 % | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-01 02:10 | batch18 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 90 min | US$2.25 (estimate) | ✅ the trace and video fixes under load, ✅ both sanitizers, ✅ the stack diagnosis of the stats overlay | Shared server of sccache | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-01 00:58 | batch16 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 47 min | US$1.20 (estimate) | ✅ the 3D renderer core with clang, GCC, both sanitizers, Vulkan, OpenGL, WebGPU and WebGL2, the test project shard, format and pytest, ❌ the web checks, which main fails too (KB-405) | 17.9 % | ✅ terminated, no volume, group or key left |
