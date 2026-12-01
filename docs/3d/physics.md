@@ -566,9 +566,11 @@ A grabber pulls the point of a body it took toward its target with a soft spring
 
 ## Common problems and their solutions
 
+Each problem below has a test of the test project that shows it next to its solution, in the category `Physics 3D`, whose code each section names. The tests draw their worlds from the side in 2D.
+
 ### Fast bodies pass through thin walls
 
-A body moves in jumps of one step, so a body faster than its own size in one step can jump over a thin wall. A body of motion quality `linearCast` sweeps its shape from where it was to where it goes and stops at the first surface, so a bullet or a fast ball never passes a wall. Give it to fast bodies alone, since a sweep costs more than a jump. A world that steps at a low rate also gains from more `collisionSteps`.
+A body moves in jumps of one step, so a body faster than its own size in one step can jump over a thin wall, as `P3D-007` shows. A body of motion quality `linearCast` sweeps its shape from where it was to where it goes and stops at the first surface, so a bullet or a fast ball never passes a wall. Give it to fast bodies alone, since a sweep costs more than a jump. A world that steps at a low rate also gains from more `collisionSteps`.
 
 ```lua
 world:addBody({shape = bullet, motionQuality = 'linearCast', linearVelocity = {300, 0, 0}})
@@ -576,7 +578,7 @@ world:addBody({shape = bullet, motionQuality = 'linearCast', linearVelocity = {3
 
 ### Bodies bump on the edges inside a mesh
 
-A body that slides over a mesh can catch on the edges between its triangles, as if the floor had seams. The option `enhancedInternalEdgeRemoval` of a body, or of the world for every new body, removes the contacts with those edges, so the body slides smoothly. A heightfield and a mesh already leave out the edges between triangles that lie flat against each other.
+A body that slides over a mesh can catch on the edges between its triangles, as if the floor had seams, and `P3D-008` shows a crate that hops over them. The option `enhancedInternalEdgeRemoval` of a body, or of the world for every new body, removes the contacts with those edges, so the body slides smoothly. A heightfield and a mesh already leave out the edges between triangles that lie flat against each other.
 
 ```lua
 local world = physics3d.newWorld({enhancedInternalEdgeRemoval = true})
@@ -584,7 +586,51 @@ local world = physics3d.newWorld({enhancedInternalEdgeRemoval = true})
 
 ### Piles that jitter
 
-A pile of bodies that rests should sleep. Leave sleeping on, and raise `velocitySteps` for a tall stack, so the solver pushes the bodies of the stack apart in more passes. Bodies of very different masses that rest on each other, such as a heavy safe on a light box, make the solver work harder, so keep the masses of bodies that stack within about ten times of each other.
+A pile of bodies that rests should sleep, and `P3D-009` shows a stack that drifts apart next to one that sleeps. Leave sleeping on, and raise `velocitySteps` for a tall stack, so the solver pushes the bodies of the stack apart in more passes. Bodies of very different masses that rest on each other, such as a heavy safe on a light box, make the solver work harder, so keep the masses of bodies that stack within about ten times of each other.
+
+### Joints that stretch
+
+A chain of light links that holds a heavy weight stretches, since the solver moves the light links much more than the weight, and `P3D-010` shows it next to the same chain held at its length. The section [joints that stretch or shake](#joints-that-stretch-or-shake) explains the remedies: masses within about ten times of each other, more passes for the joint, a higher priority, fewer and longer links, and a distance joint from the start of a rope to its end that keeps it within its length.
+
+```lua
+world:addJoint('distance', anchor, weight, {point = anchor.position, secondPoint = weight.position, lower = 0, upper = ropeLength})
+```
+
+### Characters on slopes and stairs
+
+A body pushed along as a character slides back down every slope it stops on and stalls at the first stair taller than the round bottom of its capsule. A [`Character3D`](../lua-api/physics3d.md#character3d) stands still on slopes up to its `maxSlopeAngle`, walks up them at the speed it asks for, steps onto stairs up to its `stepHeight` and sticks to the floor as it walks down, as `P3D-011` shows next to a pushed body.
+
+```lua
+local hero = world:addCharacter({shape = standing, stepHeight = 0.35, maxSlopeAngle = math.rad(40)})
+```
+
+### Moving platforms that drop what they carry
+
+A kinematic platform that the app teleports in every step has no velocity, so friction never carries what stands on it and the platform slides out from under it. The method `body:moveTo` gives the platform the velocity that takes it to its target by the end of the step, so crates and bodies ride it, and a character adds the velocity of the ground it stands on by itself, as `P3D-012` shows.
+
+```lua
+platform:moveTo({math.sin(time) * 2.5, 2, 0}, m.quat(), step)
+```
+
+### Fast rotation
+
+A body turns no faster than its `maxAngularSpeed`, 15 pi radians a second by default, which keeps a body that a big hit sets spinning from tunneling through its neighbors by its corners. A rotor, a wheel or a propeller that must turn faster takes a higher `maxAngularSpeed`, as `P3D-013` shows, and a body that spins fast and thin also takes the motion quality `linearCast`.
+
+```lua
+local rotor = world:addBody({shape = blade, maxAngularSpeed = 200, motionQuality = 'linearCast'})
+```
+
+### Bodies too small or too large
+
+The solver works best on bodies from about ten centimeters to about ten meters. A body of a few centimeters, such as a coin or a pebble, moves its own size in one step at a few meters a second, so it takes the motion quality `linearCast`, and its world takes a `penetrationSlop` and a `speculativeContactDistance` well below its size. A very small body also turns poorly, so a coin collides better as a flat cylinder of a reasonable thickness. A body of hundreds of meters, such as a ship or a building, holds the small bodies on it better as a compound of parts or as a static or kinematic body, and a level of kilometers keeps its bodies near the origin, since a float holds about seven digits, so a position a kilometer away keeps about a tenth of a millimeter and one a hundred kilometers away only about a centimeter.
+
+### Scale and units
+
+Every distance of 3D physics is in meters, so a crate one meter wide falls as a real crate does. A scene built in centimeters makes every body a hundred times bigger for the physics, so everything falls ten times slower, as `P3D-014` shows, and the tolerances of the world, which are in meters, turn far too small for it. Convert the scene to meters when it loads, such as a glTF file, which is in meters already, or scale the models of a tool that works in other units, instead of changing gravity to make the fall look right.
+
+```lua
+local crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 5, 0}})
+```
 
 ## Backends
 

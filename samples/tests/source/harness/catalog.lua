@@ -7,7 +7,7 @@ catalog.platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web
 
 catalog.sections = {
     {title = 'Graphics', folders = {'sprites', 'animation', 'nodes', 'camera', 'text', 'lighting', 'nine-slice', 'particles', 'effects', 'scenes', 'shaders', 'video'}},
-    {title = 'Gameplay', folders = {'algorithms', 'audio', 'components', 'events', 'input', 'navigation', 'physics', 'procedural', 'tiled', 'tween'}},
+    {title = 'Gameplay', folders = {'algorithms', 'audio', 'components', 'events', 'input', 'navigation', 'physics', 'physics3d', 'procedural', 'tiled', 'tween'}},
     {title = 'Interface', folders = {'interface', 'accessibility', 'orientation', 'safe-area'}},
     {title = 'System', folders = {'delivery', 'development', 'files', 'localization', 'native', 'network', 'platform', 'plugins', 'preferences', 'varn'}},
 }

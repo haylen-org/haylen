@@ -541,6 +541,27 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 | `PHY-066` | Two worlds | Two planets with physics worlds of their own and bubbles of pull, where shots from a slingshot move to the world of the icy moon they reach. |  |
 | `PHY-067` | Locks and air | Motion locks that hold a lift on its line, a sledge at its height and a turnstile on its pin, a thin sensor gate that counts shots too fast to stop in it in any step, and a wind field whose lift sails tilted plates. |  |
 
+#### Physics 3D (P3D)
+
+Bodies and shapes, queries, joints, characters, vehicles and the physics of glTF files, then the common problems of 3D physics next to their solutions. Each test draws its worlds from the side in 2D, the x of a body to the right and its y up, through the base `side-view.lua`, and the tests that drive a character or a vehicle take the keyboard, gamepads, remotes and touch controls, or move by themselves without input. The tests are in `source/categories/physics3d/`, with the glTF file of `P3D-006` in `content/physics3d/`.
+
+| Code | Test | What it shows | Unsupported on |
+| --- | --- | --- | --- |
+| `P3D-001` | Bodies and shapes | Bodies of every kind of shape that fall onto a ramp, a kinematic paddle that knocks them about, and bodies that fall asleep once they rest. |  |
+| `P3D-002` | Queries | A ray that finds the first body it meets, a ball cast that stops where it first touches and a sphere that lists every body and sensor it overlaps. |  |
+| `P3D-003` | Joints | A windmill on a hinge motor, a piston on a slider motor, a chain of point joints, a weight on a soft distance spring and a shelf on a fixed joint that breaks. |  |
+| `P3D-004` | Characters | A character that the world moves by its shape next to a rigid character that the solver moves, on slopes, stairs, a lift and a crate. |  |
+| `P3D-005` | Vehicles | A car with an engine, a gearbox and a suspension next to a tank on its tracks, both over bumps and a ramp. |  |
+| `P3D-006` | Physics of glTF files | The colliders, bodies, materials, joint and trigger zone of a glTF file added to a world where its nodes stand. |  |
+| `P3D-007` | Tunneling | Fast balls that pass through a thin wall in jumps of one step next to balls of linear cast that stop at it. |  |
+| `P3D-008` | Edges inside meshes | Crates that hop over the edges between the triangles of a flat mesh next to crates that slide smoothly with enhanced internal edge removal. |  |
+| `P3D-009` | Stacks | A stack under a heavy crate solved with two passes, which drifts apart, next to a stack of close masses solved with ten passes, which falls asleep. |  |
+| `P3D-010` | Stretchy joints | A chain of light links that stretches under a heavy weight next to one that a distance joint holds at its length. |  |
+| `P3D-011` | Slopes and steps | A pushed body that slides back down a slope and stalls at a stair next to a character that stands on the slope and steps up the stairs. |  |
+| `P3D-012` | Moving platforms | A platform that jumps to its place and drops its crates next to a platform moved by velocity that carries them. |  |
+| `P3D-013` | Fast rotation | A rotor that the default max angular speed holds back next to one whose limit was raised and that follows its motor. |  |
+| `P3D-014` | Scale and units | A crate built in centimeters that falls ten times slower than a real one next to the same crate in meters. |  |
+
 #### Procedural generation (GEN)
 
 Worlds, people, critters, monsters and climbing creatures made from a seed and drawn with shapes, whose legs, arms, bodies, antennae and tentacles bend on the chains of `haylen.animation2d`. The tests are in `source/categories/procedural/`, with the cave of distance fields in `cave.lua`, the surface walker in `crawler.lua`, the stepping leg and its gait in `leg.lua` and the names made of syllables in `names.lua`.

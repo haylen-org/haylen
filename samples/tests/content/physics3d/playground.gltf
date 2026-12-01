@@ -1,0 +1,406 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Haylen test project"
+  },
+  "extensionsUsed": [
+    "KHR_implicit_shapes",
+    "KHR_physics_rigid_bodies"
+  ],
+  "extensions": {
+    "KHR_implicit_shapes": {
+      "shapes": [
+        {
+          "type": "box",
+          "box": {
+            "size": [
+              18,
+              0.2,
+              4
+            ]
+          }
+        },
+        {
+          "type": "box",
+          "box": {
+            "size": [
+              5,
+              0.2,
+              4
+            ]
+          }
+        },
+        {
+          "type": "box",
+          "box": {
+            "size": [
+              0.2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "type": "box",
+          "box": {
+            "size": [
+              0.7,
+              0.7,
+              0.7
+            ]
+          }
+        },
+        {
+          "type": "sphere",
+          "sphere": {
+            "radius": 0.4
+          }
+        },
+        {
+          "type": "box",
+          "box": {
+            "size": [
+              0.3,
+              3,
+              0.3
+            ]
+          }
+        },
+        {
+          "type": "box",
+          "box": {
+            "size": [
+              2.5,
+              2,
+              2
+            ]
+          }
+        },
+        {
+          "type": "cylinder",
+          "cylinder": {
+            "height": 0.8,
+            "radiusTop": 0,
+            "radiusBottom": 0.4
+          }
+        }
+      ]
+    },
+    "KHR_physics_rigid_bodies": {
+      "physicsMaterials": [
+        {
+          "staticFriction": 0.4,
+          "dynamicFriction": 0.4,
+          "restitution": 0.7,
+          "restitutionCombine": "maximum"
+        },
+        {
+          "staticFriction": 0.3,
+          "dynamicFriction": 0.3
+        }
+      ],
+      "physicsJoints": [
+        {
+          "limits": [
+            {
+              "linearAxes": [
+                0,
+                1,
+                2
+              ],
+              "min": 0,
+              "max": 0
+            },
+            {
+              "angularAxes": [
+                0,
+                1
+              ],
+              "min": 0,
+              "max": 0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Playground",
+      "nodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Ground",
+      "translation": [
+        0,
+        -0.1,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "collider": {
+            "geometry": {
+              "shape": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Ramp",
+      "translation": [
+        -5,
+        2.2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.173648,
+        0.984808
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "collider": {
+            "geometry": {
+              "shape": 1
+            },
+            "physicsMaterial": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "Left wall",
+      "translation": [
+        -9,
+        1.5,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "collider": {
+            "geometry": {
+              "shape": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Right wall",
+      "translation": [
+        9,
+        1.5,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "collider": {
+            "geometry": {
+              "shape": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Crate 1",
+      "translation": [
+        -6.5,
+        4.5,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "motion": {
+            "mass": 20
+          },
+          "collider": {
+            "geometry": {
+              "shape": 3
+            },
+            "physicsMaterial": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "Crate 2",
+      "translation": [
+        -5.5,
+        4.9,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "motion": {
+            "mass": 20
+          },
+          "collider": {
+            "geometry": {
+              "shape": 3
+            },
+            "physicsMaterial": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "Crate 3",
+      "translation": [
+        -4.5,
+        5.3,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "motion": {
+            "mass": 20
+          },
+          "collider": {
+            "geometry": {
+              "shape": 3
+            },
+            "physicsMaterial": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "Ball",
+      "translation": [
+        -7.5,
+        6,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "motion": {
+            "mass": 5,
+            "linearVelocity": [
+              1,
+              0,
+              0
+            ]
+          },
+          "collider": {
+            "geometry": {
+              "shape": 4
+            },
+            "physicsMaterial": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "Cone",
+      "translation": [
+        1,
+        0.4,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "collider": {
+            "geometry": {
+              "shape": 7
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Pendulum",
+      "translation": [
+        4.299038105676658,
+        4.25,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0.5,
+        0.866025
+      ],
+      "children": [
+        10
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "motion": {
+            "mass": 10
+          },
+          "collider": {
+            "geometry": {
+              "shape": 5
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Pendulum top",
+      "translation": [
+        0,
+        1.5,
+        0
+      ]
+    },
+    {
+      "name": "Pivot",
+      "translation": [
+        3,
+        5,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0.5,
+        0.866025
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "joint": {
+            "connectedNode": 10,
+            "joint": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "Zone",
+      "translation": [
+        6.5,
+        1,
+        0
+      ],
+      "extensions": {
+        "KHR_physics_rigid_bodies": {
+          "trigger": {
+            "geometry": {
+              "shape": 6
+            }
+          }
+        }
+      }
+    }
+  ]
+}
