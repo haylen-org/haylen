@@ -29,9 +29,11 @@ class Camera3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 19> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "physical", "exposure", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "jitter", "target"};
+    static constexpr std::array<std::string_view, 21> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "physical", "exposure", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "jitter", "screen", "stereo", "target"};
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
+    static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};
+    static constexpr std::array<std::string_view, 2> kStereoFields{"eyeSeparation", "convergence"};
 
     // Reads the destination at the index, or the visible design area of the screen when the call names none.
     [[nodiscard]] static haylen::math::Rect readDestination(lua_State* L, int index);
@@ -40,6 +42,11 @@ class Camera3DBinding final {
     static int setEdges(lua_State* L);
     static int getPhysical(lua_State* L);
     static int setPhysical(lua_State* L);
+    static int getScreen(lua_State* L);
+    static int setScreen(lua_State* L);
+    static int getStereo(lua_State* L);
+    static int setStereo(lua_State* L);
+    static int eyeProjectionMatrix(lua_State* L);
     static int getScissor(lua_State* L);
     static int setScissor(lua_State* L);
     static int lookAt(lua_State* L);

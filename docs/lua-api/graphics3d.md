@@ -26,7 +26,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | --- | --- | --- | --- |
 | `position` | `Vec3` | `(0, 0, 0)` | Where the camera stands, in meters. |
 | `rotation` | `Quat` | identity | How the camera turns. |
-| `projection` | string | `'perspective'` | `'perspective'`, `'orthographic'` or `'frustum'`. |
+| `projection` | string | `'perspective'` | `'perspective'`, `'orthographic'`, `'frustum'` or `'screen'`, which looks through the `screen` from the `position` and faces it, whatever the `rotation`. |
 | `fieldOfView` | number | `math.pi / 3` | The angle a perspective spans along `fovAxis`, in radians, above 0 and below pi. |
 | `fovAxis` | string | `'vertical'` | `'vertical'` or `'horizontal'`, the axis that keeps the field of view, the orthographic size and the sensor while the aspect changes. |
 | `orthographicSize` | number | `10` | The meters an orthographic view spans along `fovAxis`, above 0. |
@@ -42,6 +42,8 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `clear` | string | `'color'` | `'color'`, `'depth'` or `'none'`, what the view holds before it draws. |
 | `clearColor` | `Color` | black | The color that `'color'` clears to. |
 | `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down. |
+| `screen` | table | a screen of 1.6 by 0.9 meters around the origin that faces positive `z` | The corners `lowerLeft`, `lowerRight` and `upperLeft` of the rectangle of a `'screen'` projection, in meters. A table that leaves a corner out keeps its place. Corners that do not form a rectangle raise `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` |
+| `stereo` | table or `nil` | `nil` | The eyes of a stereo camera, `eyeSeparation`, `0.064`, and `convergence`, `2`, in meters, whose meaning the [guide](../3d/cameras.md#stereo) explains. A table that leaves a field out takes its default, and `nil` makes the camera see with one eye. A value that is not above 0 raises `The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.` |
 
 These properties are read-only:
 
@@ -175,6 +177,42 @@ local graphics3d = require('haylen.graphics3d')
 local camera = graphics3d.newCamera()
 camera.physical = {}
 print(camera:appliedExposure())
+```
+
+### camera:eyePosition(eye)
+
+Returns the position of the eye, `'left'` or `'right'`, of a stereo camera as a `Vec3`: half the `eyeSeparation` to its side along the right axis of the camera. A camera without `stereo` raises `The camera has no stereo. Give it the eye separation and the convergence of its "stereo" first.`, and an orthographic one raises `A stereo camera needs a perspective, a frustum or a screen projection, since an orthographic view shows no depth to the eyes.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), stereo = {}})
+print(camera:eyePosition('left').x) -- -0.032
+```
+
+### camera:eyeViewMatrix(eye)
+
+Returns the `Mat4` that takes the world into the space of the eye, `'left'` or `'right'`, of a stereo camera, with the errors of `camera:eyePosition`.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), stereo = {}})
+print(camera:eyeViewMatrix('right'):translation())
+```
+
+### camera:eyeProjectionMatrix(eye, width, height)
+
+Returns the projection of the eye, `'left'` or `'right'`, of a stereo camera for a view of `width` by `height` pixels, with the range and direction of depth of the GPU device that draws the app, shifted so the views of the two eyes meet at the `convergence` distance, or at the screen of a `'screen'` projection, with the errors of `camera:eyePosition`.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), stereo = {convergence = 3}})
+local projection = camera:eyeProjectionMatrix('left', 960, 1080)
 ```
 
 ## Mesh3D

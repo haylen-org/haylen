@@ -7,11 +7,13 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Photometry.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
-// Places points through cameras of every projection: a cube of one meter on the screen, views that change aspect and density, rays and depths, physical cameras, oblique planes and jitter.
+// Places points through cameras of every projection: a cube of one meter on the screen, views that change aspect and density, rays and depths, physical cameras, oblique planes, jitter, screens that follow the head and the two eyes of a stereo camera.
 class Camera3DTest : public ::testing::Test {
   protected:
     static constexpr float kTolerance = 1e-3F;
@@ -40,6 +42,17 @@ class Camera3DTest : public ::testing::Test {
         }
 
         return "";
+    }
+
+    // Returns where the point lands in the range from -1 to 1 of the view and the projection.
+    [[nodiscard]] static math::Vec2 deviceOf(const math::Mat4& projection, const math::Mat4& view, math::Vec3 point) {
+        const math::Vec4 clip = projection * (view * math::Vec4::fromVec3(point, 1.0F));
+        return {clip.x / clip.w, clip.y / clip.w};
+    }
+
+    static void expectDevice(math::Vec2 actual, math::Vec2 expected) {
+        EXPECT_NEAR(actual.x, expected.x, kTolerance);
+        EXPECT_NEAR(actual.y, expected.y, kTolerance);
     }
 };
 
@@ -206,6 +219,80 @@ TEST_F(Camera3DTest, RefusesWhatItCannotUseWithClearSentences) {
 
     EXPECT_EQ(refusal([&] { camera.lookAt(camera.position); }), "A camera cannot look at its own position, so the point it looks at must lie apart from it.");
     EXPECT_EQ(refusal([&] { (void)camera.getProjectionMatrix({0.0F, 10.0F}, math::Mat4::DepthRange::ZeroToOne, true); }), "The view of a camera must be a finite number of pixels above 0 on both axes.");
+}
+
+// The corners of the screen land on the corners of the view wherever the eye stands in front of it, so the view follows the head, and the camera faces the screen whatever its rotation.
+TEST_F(Camera3DTest, LooksThroughAScreenFromWhereTheEyeStands) {
+    Camera3D camera;
+    camera.projection = Camera3D::Projection::Screen;
+    camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), 1.0F);
+    for (const math::Vec3 eye : {math::Vec3{0.0F, 0.0F, 2.0F}, math::Vec3{0.6F, -0.3F, 1.2F}}) {
+        camera.position = eye;
+        const math::Mat4 projection = camera.getProjectionMatrix({1600.0F, 900.0F}, math::Mat4::DepthRange::ZeroToOne, true);
+        const math::Mat4 view = camera.getViewMatrix();
+        expectDevice(deviceOf(projection, view, camera.screen.lowerLeft), {-1.0F, -1.0F});
+        expectDevice(deviceOf(projection, view, camera.screen.lowerRight), {1.0F, -1.0F});
+        expectDevice(deviceOf(projection, view, camera.screen.upperLeft), {-1.0F, 1.0F});
+        EXPECT_NEAR(camera.getForward().z, -1.0F, kTolerance);
+    }
+
+    camera.position = {0.0F, 0.0F, -1.0F};
+    EXPECT_EQ(refusal([&] { static_cast<void>(camera.getProjectionMatrix({100.0F, 100.0F}, math::Mat4::DepthRange::ZeroToOne, true)); }), "The eye of a camera with a screen projection must stand in front of its screen.");
+    camera.position = {0.0F, 0.0F, 2.0F};
+    camera.screen.upperLeft = {-0.5F, 0.45F, 0.0F};
+    EXPECT_NE(refusal([&] { static_cast<void>(camera.getViewMatrix()); }).find("must be finite points of a rectangle"), std::string::npos);
+}
+
+// The eyes stand apart by the separation along the right axis, their views differ by that offset alone, and a point straight ahead at the convergence distance lands in the middle of both views, while a farther point lands to the right for the right eye and to the left for the left eye, and a nearer point the other way.
+TEST_F(Camera3DTest, GivesEachEyeOfAStereoCameraItsOwnView) {
+    Camera3D camera = facingOrigin();
+    EXPECT_NE(refusal([&] { static_cast<void>(camera.getEyePosition(Camera3D::Eye::Left)); }).find("The camera has no stereo."), std::string::npos);
+
+    camera.stereo = Camera3D::Stereo{.eyeSeparation = 0.064F, .convergence = 2.0F};
+    const math::Vec3 left = camera.getEyePosition(Camera3D::Eye::Left);
+    const math::Vec3 right = camera.getEyePosition(Camera3D::Eye::Right);
+    EXPECT_NEAR(right.x - left.x, 0.064F, kTolerance);
+    EXPECT_NEAR(left.z, 5.0F, kTolerance);
+    EXPECT_NEAR(camera.getEyeViewMatrix(Camera3D::Eye::Left).getTranslation().x, 0.032F, kTolerance);
+    EXPECT_NEAR(camera.getEyeViewMatrix(Camera3D::Eye::Right).getTranslation().x, -0.032F, kTolerance);
+
+    const math::Vec2 size{1920.0F, 1080.0F};
+    // clang-format off
+    const auto deviceFor = [&](Camera3D::Eye eye, math::Vec3 point) {
+        return deviceOf(camera.getEyeProjectionMatrix(eye, size, math::Mat4::DepthRange::ZeroToOne, true), camera.getEyeViewMatrix(eye), point);
+    };
+    // clang-format on
+    const math::Vec3 converged{0.0F, 0.0F, 3.0F};
+    expectDevice(deviceFor(Camera3D::Eye::Left, converged), {0.0F, 0.0F});
+    expectDevice(deviceFor(Camera3D::Eye::Right, converged), {0.0F, 0.0F});
+
+    const math::Vec3 far{0.0F, 0.0F, -20.0F};
+    EXPECT_GT(deviceFor(Camera3D::Eye::Right, far).x, 0.0F);
+    EXPECT_LT(deviceFor(Camera3D::Eye::Left, far).x, 0.0F);
+    const math::Vec3 near{0.0F, 0.0F, 4.0F};
+    EXPECT_LT(deviceFor(Camera3D::Eye::Right, near).x, 0.0F);
+    EXPECT_GT(deviceFor(Camera3D::Eye::Left, near).x, 0.0F);
+
+    camera.projection = Camera3D::Projection::Orthographic;
+    EXPECT_NE(refusal([&] { static_cast<void>(camera.getEyeProjectionMatrix(Camera3D::Eye::Left, size, math::Mat4::DepthRange::ZeroToOne, true)); }).find("orthographic"), std::string::npos);
+    camera.projection = Camera3D::Projection::Perspective;
+    camera.stereo->convergence = 0.0F;
+    EXPECT_NE(refusal([&] { static_cast<void>(camera.getEyePosition(Camera3D::Eye::Left)); }).find("convergence"), std::string::npos);
+}
+
+// The two eyes of a screen projection look through the same screen, so its corners land on the corners of both views.
+TEST_F(Camera3DTest, MeetsTheEyesOfAScreenProjectionAtTheScreen) {
+    Camera3D camera;
+    camera.projection = Camera3D::Projection::Screen;
+    camera.position = {0.1F, 0.0F, 1.5F};
+    camera.stereo = Camera3D::Stereo{};
+    for (const Camera3D::Eye eye : {Camera3D::Eye::Left, Camera3D::Eye::Right}) {
+        const math::Mat4 projection = camera.getEyeProjectionMatrix(eye, {1600.0F, 900.0F}, math::Mat4::DepthRange::NegativeOneToOne, false);
+        const math::Mat4 view = camera.getEyeViewMatrix(eye);
+        expectDevice(deviceOf(projection, view, camera.screen.lowerLeft), {-1.0F, -1.0F});
+        expectDevice(deviceOf(projection, view, camera.screen.upperLeft), {-1.0F, 1.0F});
+        expectDevice(deviceOf(projection, view, camera.screen.lowerRight), {1.0F, -1.0F});
+    }
 }
 
 } // namespace haylen::graphics3d

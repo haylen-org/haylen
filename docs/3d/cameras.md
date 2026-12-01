@@ -27,6 +27,7 @@ The projection decides how the world flattens onto the view. Each one draws only
 | `perspective` | Things farther away look smaller, as the eye sees them. The default. | `fieldOfView`, the angle the view spans in radians, 60 degrees by default. |
 | `orthographic` | Things keep their size at every distance, as in technical drawings, strategy games and isometric views. | `orthographicSize`, the meters the view spans. |
 | `frustum` | A perspective whose four edges are angles of their own, such as the view of one eye of a headset or a view shifted off its center. | `edges`, the angles `left`, `right`, `bottom` and `top` from the direction the camera looks along, negative to the left and below. |
+| `screen` | The view through a rectangle of the world, such as a physical screen or a wall of a projection room, from the position of the camera, so the picture on the screen looks right from where a person stands. | `screen`, three corners of the rectangle in meters, and the `position` of the eye. |
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -96,6 +97,38 @@ local graphics3d = require('haylen.graphics3d')
 
 local reflection = graphics3d.newCamera({position = m.vec3(0, -2, 6), target = m.vec3(0, 0, 0)})
 reflection.obliquePlane = m.plane(m.vec3(0, 1, 0), 0)
+```
+
+## Screens that follow the head
+
+A `screen` projection treats a display as a window into the world. Give the camera the corners of the display in the world, `lowerLeft`, `lowerRight` and `upperLeft`, in meters, and move its `position` to where the eyes of the person are, such as the head that a camera or a tracker of a plugin reports. The view then runs from the eyes through the edges of the display, so its corners always land on the corners of the view and the picture shifts as the head moves, the way the world shifts behind a real window. The projection also turns the camera to face the display, so its `rotation` does not count. A room of several displays takes one camera for each, with the same position and the corners of its own display.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local window = graphics3d.newCamera({
+    projection = 'screen',
+    screen = {lowerLeft = m.vec3(-0.3, 1.0, 0), lowerRight = m.vec3(0.3, 1.0, 0), upperLeft = m.vec3(-0.3, 1.34, 0)},
+})
+window.position = m.vec3(0.05, 1.2, 0.6) -- The eyes of the person, 60 centimeters in front of the display.
+```
+
+The corners must form a rectangle, and the eyes must stand in front of it. Otherwise the camera raises `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` or `The eye of a camera with a screen projection must stand in front of its screen.`
+
+## Stereo
+
+A stereo camera sees with two eyes, outside a headset, such as for a 3D television, a projector with glasses or a side by side video. Its `stereo` holds the `eyeSeparation`, the meters between the eyes, 6.4 centimeters by default, and the `convergence`, the distance in meters where the two views meet, 2 meters by default. A point at the convergence distance shows at the same place for both eyes, so it seems to lie on the display, while nearer points come out of it and farther points go into it.
+
+The functions `camera:eyePosition(eye)`, `camera:eyeViewMatrix(eye)` and `camera:eyeProjectionMatrix(eye, width, height)` give each eye, `'left'` or `'right'`, its place and its matrices. Each eye stands half the separation to its side along the right axis of the camera, and its projection shifts toward the middle, so the views meet at the convergence distance without turning the eyes inward, which would bend the depth. A screen projection meets its eyes at its screen instead, since each eye looks through the same display. A stereo camera needs a perspective, a frustum or a screen projection, since an orthographic view shows no depth to the eyes. The function `graphics3d.render` draws the view of the camera itself, from the middle between the eyes, and the matrices of the eyes serve the code that draws each eye.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), stereo = {eyeSeparation = 0.064, convergence = 3}})
+local left = camera:eyeViewMatrix('left')
+local right = camera:eyeProjectionMatrix('right', 960, 1080)
 ```
 
 ## Jitter

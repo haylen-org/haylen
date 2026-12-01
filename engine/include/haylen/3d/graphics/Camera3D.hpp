@@ -23,11 +23,18 @@ namespace haylen::graphics3d {
 // A 3D camera at a position in meters, turned by a rotation, which looks along its negative z axis with y up. Its view covers the viewport, a part of the destination it draws into, and the projection takes the aspect of that part every time it is asked, so a window that changes size or density never stretches the view. The fields take any value, and the methods that use them throw `std::invalid_argument` with a sentence for a value they cannot use.
 class Camera3D final {
   public:
-    // A perspective with a field of view, an orthographic view of a size in meters, or a frustum whose edges are angles of their own, such as the view of one eye of a headset.
+    // A perspective with a field of view, an orthographic view of a size in meters, a frustum whose edges are angles of their own, such as the view of one eye of a headset, or the view through a physical screen from the position of the camera, whose corners in the world give the edges and the orientation of the view, as a display that follows the head of a person does.
     enum class Projection : std::uint8_t {
         Perspective,
         Orthographic,
         Frustum,
+        Screen,
+    };
+
+    // The eyes of a stereo camera.
+    enum class Eye : std::uint8_t {
+        Left,
+        Right,
     };
 
     // The axis that keeps the field of view, the orthographic size and the sensor of a physical camera while the aspect changes, with the other axis following the aspect.
@@ -63,6 +70,28 @@ class Camera3D final {
         [[nodiscard]] float getEv100() const;
 
         // Throws `std::invalid_argument` for a setting that is not a finite number above 0.
+        void check() const;
+    };
+
+    // A rectangle of the world in meters, such as a screen or a wall of a projection room, by three of its corners. The default is a screen of 1.6 by 0.9 meters around the origin that faces positive z.
+    struct Screen {
+        math::Vec3 lowerLeft{-0.8F, -0.45F, 0.0F};
+        math::Vec3 lowerRight{0.8F, -0.45F, 0.0F};
+        math::Vec3 upperLeft{-0.8F, 0.45F, 0.0F};
+
+        // How far from a right angle the two edges may meet, as the cosine of the angle between them.
+        static constexpr float kRightAngleTolerance = 1e-3F;
+
+        // Throws `std::invalid_argument` for corners that are not finite or do not form a rectangle.
+        void check() const;
+    };
+
+    // Two eyes apart by the separation in meters along the right axis of the camera, whose views meet at the convergence distance in meters, where things show at the same place for both eyes. A screen projection meets at its screen.
+    struct Stereo {
+        float eyeSeparation = 0.064F;
+        float convergence = 2.0F;
+
+        // Throws `std::invalid_argument` for a separation or a convergence that is not a finite number above 0.
         void check() const;
     };
 
@@ -103,16 +132,25 @@ class Camera3D final {
     // The offset of the view in pixels, right and down, which an antialiasing that gathers samples over frames changes every frame.
     math::Vec2 jitter{};
 
+    // The screen of a screen projection, which also turns the camera to face it, so its rotation does not count.
+    Screen screen{};
+
+    // The eyes of a stereo camera, outside a headset.
+    std::optional<Stereo> stereo{};
+
     // Turns the camera to look at the point with its up axis as close to `up` as it can. Throws `std::invalid_argument` for a point at the position of the camera or an up axis along the view.
     void lookAt(math::Vec3 target, math::Vec3 up = math::Vec3::up());
 
-    [[nodiscard]] math::Vec3 getForward() const noexcept;
-    [[nodiscard]] math::Vec3 getRight() const noexcept;
-    [[nodiscard]] math::Vec3 getUp() const noexcept;
+    [[nodiscard]] math::Vec3 getForward() const;
+    [[nodiscard]] math::Vec3 getRight() const;
+    [[nodiscard]] math::Vec3 getUp() const;
 
     // The placement of the camera in the world, and its inverse, which takes the world into the space of the camera.
-    [[nodiscard]] math::Mat4 getWorldMatrix() const noexcept;
-    [[nodiscard]] math::Mat4 getViewMatrix() const noexcept;
+    [[nodiscard]] math::Mat4 getWorldMatrix() const;
+    [[nodiscard]] math::Mat4 getViewMatrix() const;
+
+    // The turn of the camera: its rotation, or the orientation of its screen for a screen projection. The axes and matrices of a camera with a screen projection throw `std::invalid_argument` as `Screen::check` does.
+    [[nodiscard]] math::Quat getOrientation() const;
 
     // Returns the angle that a perspective spans from its bottom to its top in a view of the aspect, from its field of view or its physical camera.
     [[nodiscard]] float getVerticalFieldOfView(float aspect) const;
@@ -122,6 +160,11 @@ class Camera3D final {
 
     // Returns the projection of a view of the size in pixels, with the range and direction of depth of the graphics API, the oblique plane and the jitter.
     [[nodiscard]] math::Mat4 getProjectionMatrix(math::Vec2 size, math::Mat4::DepthRange depthRange, bool reversedDepth) const;
+
+    // Return the position of an eye of a stereo camera, the matrix that takes the world into its space and its projection, which shifts the view of each eye so the two meet at the convergence distance, or at the screen of a screen projection. Throw `std::invalid_argument` for a camera without stereo, an orthographic one or a stereo whose fields cannot draw.
+    [[nodiscard]] math::Vec3 getEyePosition(Eye eye) const;
+    [[nodiscard]] math::Mat4 getEyeViewMatrix(Eye eye) const;
+    [[nodiscard]] math::Mat4 getEyeProjectionMatrix(Eye eye, math::Vec2 size, math::Mat4::DepthRange depthRange, bool reversedDepth) const;
 
     // Returns the area that the view covers in a destination, in the units of the destination, such as the design units of the screen or the pixels of a render target.
     [[nodiscard]] math::Rect getViewArea(const math::Rect& destination) const;
@@ -145,6 +188,11 @@ class Camera3D final {
     // Returns the projection of the aspect without the oblique plane and the jitter, with depth from 0 at the near plane to 1 at the far plane, which places points of the view.
     [[nodiscard]] math::Mat4 getPlainProjection(float aspect) const;
     [[nodiscard]] math::Mat4 makeProjection(float aspect, math::Mat4::DepthRange depthRange, bool reversedDepth) const;
+
+    // Returns the projection through the screen from the point of the world, whose edges are the corners of the screen seen from there.
+    [[nodiscard]] math::Mat4 makeScreenProjection(math::Vec3 eye, math::Mat4::DepthRange depthRange, bool reversedDepth) const;
+    [[nodiscard]] const Stereo& getCheckedStereo() const;
+    [[nodiscard]] static math::Mat4 getViewOf(const math::Quat& orientation, math::Vec3 from) noexcept;
     [[nodiscard]] static math::Vec2 toDevice(math::Vec2 point, const math::Rect& area);
 };
 
@@ -155,7 +203,7 @@ namespace haylen::core {
 template <> struct EnumNames<haylen::graphics3d::Camera3D::Projection> {
     using Value = haylen::graphics3d::Camera3D::Projection;
 
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"perspective", Value::Perspective}, {"orthographic", Value::Orthographic}, {"frustum", Value::Frustum}}};
+    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"perspective", Value::Perspective}, {"orthographic", Value::Orthographic}, {"frustum", Value::Frustum}, {"screen", Value::Screen}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
@@ -170,6 +218,20 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::FovAxis> {
     using Value = haylen::graphics3d::Camera3D::FovAxis;
 
     static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"vertical", Value::Vertical}, {"horizontal", Value::Horizontal}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::graphics3d::Camera3D::Eye> {
+    using Value = haylen::graphics3d::Camera3D::Eye;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"left", Value::Left}, {"right", Value::Right}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);

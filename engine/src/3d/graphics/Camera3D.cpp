@@ -22,6 +22,22 @@ void Camera3D::Physical::check() const {
     }
 }
 
+// The corners of a rectangle meet at a right angle, within the rounding of floats that a person measures them with.
+void Camera3D::Screen::check() const {
+    const math::Vec3 across = lowerRight - lowerLeft;
+    const math::Vec3 along = upperLeft - lowerLeft;
+    const bool finite = lowerLeft.isFinite() && lowerRight.isFinite() && upperLeft.isFinite();
+    if (!finite || across.isZero() || along.isZero() || std::abs(math::Vec3::dot(across.getNormalized(), along.getNormalized())) > kRightAngleTolerance) {
+        throw std::invalid_argument("The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.");
+    }
+}
+
+void Camera3D::Stereo::check() const {
+    if (!(std::isfinite(eyeSeparation) && eyeSeparation > 0.0F && std::isfinite(convergence) && convergence > 0.0F)) {
+        throw std::invalid_argument("The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.");
+    }
+}
+
 void Camera3D::lookAt(math::Vec3 target, math::Vec3 up) {
     const math::Vec3 direction = target - position;
     if (direction.isZero() || !direction.isFinite()) {
@@ -31,25 +47,83 @@ void Camera3D::lookAt(math::Vec3 target, math::Vec3 up) {
     rotation = math::Quat::lookRotation(direction, up);
 }
 
-math::Vec3 Camera3D::getForward() const noexcept {
-    return rotation.rotate(math::Vec3::forward());
+math::Vec3 Camera3D::getForward() const {
+    return getOrientation().rotate(math::Vec3::forward());
 }
 
-math::Vec3 Camera3D::getRight() const noexcept {
-    return rotation.rotate(math::Vec3::right());
+math::Vec3 Camera3D::getRight() const {
+    return getOrientation().rotate(math::Vec3::right());
 }
 
-math::Vec3 Camera3D::getUp() const noexcept {
-    return rotation.rotate(math::Vec3::up());
+math::Vec3 Camera3D::getUp() const {
+    return getOrientation().rotate(math::Vec3::up());
 }
 
-math::Mat4 Camera3D::getWorldMatrix() const noexcept {
-    return math::Mat4::fromLinear(rotation.toMatrix(), position);
+math::Mat4 Camera3D::getWorldMatrix() const {
+    return math::Mat4::fromLinear(getOrientation().toMatrix(), position);
 }
 
-math::Mat4 Camera3D::getViewMatrix() const noexcept {
-    const math::Mat3 inverseTurn = rotation.toMatrix().getTransposed();
-    return math::Mat4::fromLinear(inverseTurn, -(inverseTurn * position));
+math::Mat4 Camera3D::getViewMatrix() const {
+    return getViewOf(getOrientation(), position);
+}
+
+// A screen projection faces its screen: its right axis runs along the lower edge, its up axis along the left edge, and it looks into the screen.
+math::Quat Camera3D::getOrientation() const {
+    if (projection != Projection::Screen) {
+        return rotation;
+    }
+
+    screen.check();
+    const math::Vec3 right = (screen.lowerRight - screen.lowerLeft).getNormalized();
+    const math::Vec3 up = (screen.upperLeft - screen.lowerLeft).getNormalized();
+    return math::Quat::fromMatrix(math::Mat3::fromColumns(right, up, math::Vec3::cross(right, up)));
+}
+
+math::Vec3 Camera3D::getEyePosition(Eye eye) const {
+    const Stereo& eyes = getCheckedStereo();
+    const float side = eye == Eye::Left ? -0.5F : 0.5F;
+    return position + getRight() * (eyes.eyeSeparation * side);
+}
+
+math::Mat4 Camera3D::getEyeViewMatrix(Eye eye) const {
+    return getViewOf(getOrientation(), getEyePosition(eye));
+}
+
+// A screen projection looks through its screen from each eye, so the views meet at the screen. The other projections shift the view of each eye toward the middle, so a point straight ahead at the convergence distance lands in the middle of both views, as the camera of one eye moved sideways sees it.
+math::Mat4 Camera3D::getEyeProjectionMatrix(Eye eye, math::Vec2 size, math::Mat4::DepthRange depthRange, bool reversedDepth) const {
+    const Stereo& eyes = getCheckedStereo();
+    if (projection == Projection::Screen) {
+        screen.check();
+        return makeScreenProjection(getEyePosition(eye), depthRange, reversedDepth);
+    }
+
+    math::Mat4 result = getProjectionMatrix(size, depthRange, reversedDepth);
+    const float halfWidth = projection == Projection::Perspective ? std::tan(getVerticalFieldOfView(size.x / size.y) * 0.5F) * size.x / size.y : (std::tan(edges.right) - std::tan(edges.left)) * 0.5F;
+    const float offset = eyes.eyeSeparation * (eye == Eye::Left ? -0.5F : 0.5F);
+    const float shift = offset / (eyes.convergence * halfWidth);
+    for (std::size_t column = 0; column < 4; ++column) {
+        result.values[column * 4] += shift * result.values[column * 4 + 3];
+    }
+
+    return result;
+}
+
+const Camera3D::Stereo& Camera3D::getCheckedStereo() const {
+    if (!stereo) {
+        throw std::invalid_argument("The camera has no stereo. Give it the eye separation and the convergence of its \"stereo\" first.");
+    }
+
+    if (projection == Projection::Orthographic) {
+        throw std::invalid_argument("A stereo camera needs a perspective, a frustum or a screen projection, since an orthographic view shows no depth to the eyes.");
+    }
+
+    stereo->check();
+    return *stereo;
+}
+
+math::Mat4 Camera3D::getViewOf(const math::Quat& orientation, math::Vec3 from) noexcept {
+    const math::Mat3 inverseTurn = orientation.toMatrix().getTransposed();
+    return math::Mat4::fromLinear(inverseTurn, -(inverseTurn * from));
 }
 
 float Camera3D::getVerticalFieldOfView(float aspect) const {
@@ -173,6 +247,11 @@ math::Mat4 Camera3D::getPlainProjection(float aspect) const {
 }
 
 math::Mat4 Camera3D::makeProjection(float aspect, math::Mat4::DepthRange depthRange, bool reversedDepth) const {
+    if (projection == Projection::Screen) {
+        screen.check();
+        return makeScreenProjection(position, depthRange, reversedDepth);
+    }
+
     if (projection == Projection::Perspective) {
         return math::Mat4::perspective({.fieldOfView = getVerticalFieldOfView(aspect), .aspect = aspect, .nearPlane = nearPlane, .farPlane = farPlane, .depthRange = depthRange, .reversedDepth = reversedDepth});
     }
@@ -186,6 +265,25 @@ math::Mat4 Camera3D::makeProjection(float aspect, math::Mat4::DepthRange depthRa
     }
 
     return math::Mat4::asymmetricPerspective({.left = edges.left, .right = edges.right, .bottom = edges.bottom, .top = edges.top, .nearPlane = nearPlane, .farPlane = farPlane, .depthRange = depthRange, .reversedDepth = reversedDepth});
+}
+
+// The edges of the view are the angles of the corners of the screen from the eye, measured along the axes of the screen at the distance of the eye from its plane.
+math::Mat4 Camera3D::makeScreenProjection(math::Vec3 eye, math::Mat4::DepthRange depthRange, bool reversedDepth) const {
+    const math::Mat3 axes = getOrientation().toMatrix();
+    const math::Vec3 right = axes.getColumn(0);
+    const math::Vec3 up = axes.getColumn(1);
+    const math::Vec3 normal = axes.getColumn(2);
+    const math::Vec3 toLowerLeft = screen.lowerLeft - eye;
+    const float distance = -math::Vec3::dot(normal, toLowerLeft);
+    if (!(distance > 0.0F)) {
+        throw std::invalid_argument("The eye of a camera with a screen projection must stand in front of its screen.");
+    }
+
+    const float left = std::atan(math::Vec3::dot(right, toLowerLeft) / distance);
+    const float rightEdge = std::atan(math::Vec3::dot(right, screen.lowerRight - eye) / distance);
+    const float bottom = std::atan(math::Vec3::dot(up, toLowerLeft) / distance);
+    const float top = std::atan(math::Vec3::dot(up, screen.upperLeft - eye) / distance);
+    return math::Mat4::asymmetricPerspective({.left = left, .right = rightEdge, .bottom = bottom, .top = top, .nearPlane = nearPlane, .farPlane = farPlane, .depthRange = depthRange, .reversedDepth = reversedDepth});
 }
 
 math::Vec2 Camera3D::toDevice(math::Vec2 point, const math::Rect& area) {

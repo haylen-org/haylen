@@ -71,4 +71,19 @@ TEST_F(Camera3DLuaTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("camera:lookAt(camera.position)").find("A camera cannot look at its own position, so the point it looks at must lie apart from it."), std::string::npos);
 }
 
+// A screen projection faces its screen from the position of the camera, and the eyes of a stereo camera stand apart along its right axis with views of their own.
+TEST_F(Camera3DLuaTest, LooksThroughScreensAndWithTwoEyes) {
+    fixture.runLua("camera = graphics3d.newCamera({projection = 'screen', position = m.vec3(0.2, 0, 2), screen = {lowerLeft = m.vec3(-1, -0.5, 0), lowerRight = m.vec3(1, -0.5, 0), upperLeft = m.vec3(-1, 0.5, 0)}, stereo = {eyeSeparation = 0.1}})");
+    EXPECT_EQ(lua("return f(camera.screen.lowerRight.x, camera.forward.z, camera.stereo.eyeSeparation, camera.stereo.convergence)"), "1.00 -1.00 0.10 2.00");
+    EXPECT_EQ(lua("return f(camera:eyePosition('left').x, camera:eyePosition('right').x, camera:eyeViewMatrix('right'):translation().x)"), "0.15 0.25 -0.25");
+    EXPECT_EQ(lua("return tostring(camera:eyeProjectionMatrix('left', 200, 100):get(1, 3) ~= camera:eyeProjectionMatrix('right', 200, 100):get(1, 3))"), "true");
+
+    fixture.runLua("camera.stereo = nil");
+    EXPECT_EQ(lua("return tostring(camera.stereo)"), "nil");
+    EXPECT_NE(lua("camera:eyePosition('left')").find("The camera has no stereo."), std::string::npos);
+    EXPECT_NE(lua("camera.stereo = {eyeSeparation = -1}").find("The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0."), std::string::npos);
+    EXPECT_NE(lua("camera.screen = {upperLeft = m.vec3(0, 1, 0)}").find("must be finite points of a rectangle"), std::string::npos);
+    EXPECT_NE(lua("camera.stereo = {eyes = 2}").find("Unknown option \"eyes\"."), std::string::npos);
+}
+
 } // namespace haylen::lua::graphics3d
