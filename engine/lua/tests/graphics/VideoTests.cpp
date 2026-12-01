@@ -59,6 +59,16 @@ class VideoTest : public ::testing::Test {
         log->released.notify_all();
     }
 
+    // Plays frames until the paused intro decoded its first frame and the frames it keeps ahead, after which its decoder reads nothing until the video moves, so a hold catches only the reads that come after.
+    void waitForFramesAhead() {
+        // clang-format off
+        ASSERT_TRUE(fixture.frameUntil([this] {
+            const std::scoped_lock lock(log->mutex);
+            return log->framesRead == 1 + static_cast<int>(haylen::graphics::Video::kFramesAhead);
+        }));
+        // clang-format on
+    }
+
     // Plays frames until the time of the video reaches the seconds.
     void playUntil(double seconds) {
         ASSERT_TRUE(fixture.frameUntil([this, seconds] { return std::stod(fixture.lua("return intro.time")) >= seconds; }));
@@ -98,12 +108,23 @@ TEST_F(VideoTest, PlaysToItsEndOnceAndPlaysAgainFromTheStart) {
     EXPECT_EQ(log->seeks.front(), 0.0);
 }
 
+// The clock waits at the end until the decoder delivered the last frame, so the loop comes after as many frames as the decoder needs, and the test waits for the time to go back.
 TEST_F(VideoTest, LoopsWithoutEnding) {
     loadIntro("{autoplay = true, loop = true}");
-    fixture.frames(150, 1.0 / 60.0);
-    EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. tostring(intro.playing) .. ' ' .. tostring(intro.time < 1)"), "ready true true");
-    const std::scoped_lock lock(log->mutex);
-    EXPECT_GE(log->seeks.size(), 1U);
+    double last = 0.0;
+    // clang-format off
+    ASSERT_TRUE(fixture.frameUntil([this, &last] {
+        const double now = std::stod(fixture.lua("return intro.time"));
+        const bool wrapped = now < last;
+        last = now;
+        return wrapped;
+    }));
+    ASSERT_TRUE(fixture.frameUntil([this] {
+        const std::scoped_lock lock(log->mutex);
+        return !log->seeks.empty() && log->seeks.back() == 0.0;
+    }));
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return table.concat(events, ' ') .. ' ' .. tostring(intro.playing)"), "ready true");
 }
 
 TEST_F(VideoTest, SeeksPausesAndPlaysAtItsRate) {
@@ -177,7 +198,7 @@ TEST_F(VideoTest, PlaysItsSoundThroughABusOfTheMixer) {
 // A seek while the decoder reads the end of the sound for the time it leaves plays the sound of the new time.
 TEST_F(VideoTest, PlaysTheSoundOfASeekThatLandsWhileTheEndOfTheSoundDecodes) {
     loadIntro();
-    fixture.frames(5);
+    waitForFramesAhead();
     hold(true);
     fixture.runLua("intro:seek(0.9)");
     // clang-format off

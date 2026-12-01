@@ -48,6 +48,9 @@ class Video final {
     static constexpr float kMinimumRate = 0.25F;
     static constexpr float kMaximumRate = 4.0F;
 
+    // How many frames the decoding keeps ready ahead of the playback, which a paused video decodes besides the frame it shows and then stops.
+    static constexpr std::size_t kFramesAhead = 4;
+
     // Throws `std::invalid_argument` for a rate outside `kMinimumRate` to `kMaximumRate` or a volume that is negative. The video loads once `load` hands it the opener of its decoder.
     Video(core::JobSystem& jobs, Device& device, audio::Mixer& mixer, const Options& options);
 
@@ -144,8 +147,7 @@ class Video final {
   private:
     struct Shared;
 
-    // How many frames the decoding keeps ready ahead of the playback, and how far ahead of the next frame the sound is decoded.
-    static constexpr std::size_t kFramesAhead = 4;
+    // How far ahead of the next frame the sound is decoded.
     static constexpr double kSoundAhead = 0.3;
 
     // Decodes on a worker of the task pool until enough frames wait or the video ends.
