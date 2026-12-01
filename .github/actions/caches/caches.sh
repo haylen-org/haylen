@@ -51,12 +51,22 @@ save() {
     links="--dereference"
   fi
 
+  local archive="$RUNNER_TEMP/haylen-cache.tar.zst"
   while read -r key paths; do
-    local start=$SECONDS
+    local start=$SECONDS answer
     # The paths may be patterns, such as ".tools/haylen-shaderc-*", which the shell expands here.
     # shellcheck disable=SC2086
-    tar $links -cf - $paths | zstd -q -T0 -3 | aws s3 cp - "s3://$SCCACHE_BUCKET/$(object "$key")" --endpoint-url "$SCCACHE_ENDPOINT" --only-show-errors
-    echo "Saved the cache \"$key\" in $((SECONDS - start)) seconds."
+    tar $links -cf - $paths | zstd -q -T0 -3 -f -o "$archive"
+    # The bucket only creates a key that it does not hold, so a save never replaces the copy that another job stored first.
+    if answer=$(aws s3api put-object --bucket "$SCCACHE_BUCKET" --key "$(object "$key")" --body "$archive" --if-none-match "*" --endpoint-url "$SCCACHE_ENDPOINT" 2>&1); then
+      echo "Saved the cache \"$key\" in $((SECONDS - start)) seconds."
+    elif [[ "$answer" == *"PreconditionFailed"* ]]; then
+      echo "Another job saved the cache \"$key\" first, so the bucket keeps that copy."
+    else
+      echo "::error::The bucket \"$SCCACHE_BUCKET\" did not store the cache \"$key\": $answer"
+      exit 1
+    fi
+    rm "$archive"
   done < "$list"
 }
 

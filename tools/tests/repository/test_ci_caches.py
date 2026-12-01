@@ -18,14 +18,15 @@ class CiCachesTest:
     SDL = "1b01ffc455d944b7"
 
     class Bucket:
-        """A bucket in memory that records the keys of the objects that the jobs upload."""
+        """A bucket in memory that records the keys that the jobs create and, as the bucket of the compiler cache does, refuses to replace a key it holds. The keys of "hidden" stay out of its listings, as a key that another job stores after a job listed the bucket."""
 
         def __init__(self) -> None:
             self.objects: dict[str, tuple[bytes, str]] = {}
             self.uploads: list[str] = []
+            self.hidden: set[str] = set()
 
         def list(self, prefix: str) -> dict[str, str]:
-            return {key: stored for key, (_, stored) in self.objects.items() if key.startswith(prefix)}
+            return {key: stored for key, (_, stored) in self.objects.items() if key.startswith(prefix) and key not in self.hidden}
 
         def read(self, key: str) -> str:
             return self.objects[key][0].decode()
@@ -33,9 +34,12 @@ class CiCachesTest:
         def download(self, key: str, path: Path) -> None:
             path.write_bytes(self.objects[key][0])
 
-        def upload(self, path: Path, key: str) -> None:
+        def create(self, path: Path, key: str) -> bool:
+            if key in self.objects:
+                return False
             self.uploads.append(key)
             self.objects[key] = (path.read_bytes(), f"2026-11-30T00:00:{len(self.uploads):02d}+00:00")
+            return True
 
     @staticmethod
     def sources_class() -> type:
@@ -155,8 +159,47 @@ class CiCachesTest:
         assert [(match["key"], match["saving"], match["paths"]) for match in cpm_restores] == [("tools/cpm-${{ hashFiles('engine/cmake/cpm.cmake') }}", "missing", ".cache/cpm/cpm")]
 
     def test_every_tool_is_cached_by_its_pin(self):
-        tools = [match["key"] for match in CiCachesTest.restores() if match["key"].startswith("tools/")]
-        unpinned = [key for key in tools if not re.search(r"hashFiles\('|inputs\.sccache-version|outputs\.emscripten", key)]
+        tools = [match for match in CiCachesTest.restores() if match["key"].startswith("tools/")]
+        unpinned = [match["key"] for match in tools if not re.search(r"hashFiles\('|inputs\.sccache-version|outputs\.emscripten", match["key"])]
+        # Only a download that the build checks against the SHA-256 of its pin is saved by the runs of every branch.
+        every_branch = [match["key"] for match in tools if match["saving"] == "missing" or match["saving"].startswith('"$(downloads')]
+        unchecked = [match["key"] for match in tools if (match["key"] in every_branch) == match["key"].startswith("tools/emscripten-")]
 
         assert len(tools) == 6
         assert unpinned == []
+        assert unchecked == []
+
+    def test_a_branch_run_only_adds_the_keys_that_the_bucket_lacks(self, tmp_path: Path):
+        bucket = CiCachesTest.Bucket()
+        CiCachesTest.job(tmp_path / "main", bucket, "main", [("harfbuzz", "origin", CiCachesTest.HARFBUZZ), ("sdl3", "key", CiCachesTest.SDL)])
+        saved = dict(bucket.objects)
+
+        _, uploads, _ = CiCachesTest.job(tmp_path / "branch", bucket, "branch", [("harfbuzz", "origin", CiCachesTest.HARFBUZZ_NEXT), ("sdl3", "key", CiCachesTest.SDL)])
+
+        assert {key: bucket.objects[key] for key in saved} == saved
+        assert set(bucket.objects) - set(saved) == set(uploads)
+
+    def test_a_source_that_another_job_saved_first_keeps_that_copy(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+        bucket = CiCachesTest.Bucket()
+        packages = [("harfbuzz", "origin", CiCachesTest.HARFBUZZ)]
+        CiCachesTest.job(tmp_path / "first", bucket, "pins", packages)
+        key = f"dependencies/sources/Linux/packages/harfbuzz/origin-{CiCachesTest.HARFBUZZ}.tar.zst"
+        stored = bucket.objects[key]
+        bucket.hidden = set(bucket.objects)
+        capsys.readouterr()
+
+        downloaded, uploads, _ = CiCachesTest.job(tmp_path / "second", bucket, "pins", packages)
+
+        assert downloaded == ["harfbuzz"]
+        assert uploads == []
+        assert bucket.objects[key] == stored
+        assert f'Another job saved the source "harfbuzz/origin-{CiCachesTest.HARFBUZZ}" first' in capsys.readouterr().out
+
+    def test_every_save_only_creates_keys(self):
+        caches = (CiCachesTest.ACTIONS / "caches" / "caches.sh").read_text(encoding="utf-8")
+        sources = (CiCachesTest.ACTIONS / "caches" / "sources.py").read_text(encoding="utf-8")
+
+        assert '--if-none-match "*"' in caches
+        assert "s3://$SCCACHE_BUCKET" not in caches.split("save() {")[1]
+        assert '"--if-none-match", "*"' in sources
+        assert "def upload" not in sources

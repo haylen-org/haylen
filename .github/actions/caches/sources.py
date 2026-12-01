@@ -15,7 +15,7 @@ from pathlib import Path
 class DependencySources:
     """Restores and saves the sources of the dependencies that CPM downloads, one archive in the bucket of the compiler cache for each source folder of the cache of CPM, named after the identity that CPM gives the pin of the folder.
 
-    A source is named "<package>/origin-<hash>" when CPM names its folder after the hash of its origin, the address and the SHA-256 of its archive, and "<package>/key-<key>" when the build names its folder with a key of its own, such as the key of a patched package. The command "restore <system> <pins>" restores the sources that the lists of the bucket name for the system and the hash of the pins, or for the newest pins of the system when the bucket holds no list of these. The command "save", the last step of a job that succeeded, saves each source that the CMake trees of the job used and the bucket lacks, with the list of those sources.
+    A source is named "<package>/origin-<hash>" when CPM names its folder after the hash of its origin, the address and the SHA-256 of its archive, and "<package>/key-<key>" when the build names its folder with a key of its own, such as the key of a patched package. The command "restore <system> <pins>" restores the sources that the lists of the bucket name for the system and the hash of the pins, or for the newest pins of the system when the bucket holds no list of these. The command "save", the last step of a job that succeeded, saves each source that the CMake trees of the job used, that CPM downloaded in the job and that the bucket lacks, with the list of the sources that the trees used. A save only creates keys and never replaces an object, so a run of any branch adds the sources of its new pins and leaves every other source as it is.
     """
 
     PREFIX = "dependencies/sources"
@@ -47,15 +47,26 @@ class DependencySources:
         def download(self, key: str, path: Path) -> None:
             self.run(["s3", "cp", f"s3://{self.name}/{key}", str(path), "--only-show-errors"])
 
-        def upload(self, path: Path, key: str) -> None:
-            self.run(["s3", "cp", str(path), f"s3://{self.name}/{key}", "--only-show-errors"])
+        def create(self, path: Path, key: str) -> bool:
+            """Stores the file under a key that the bucket does not hold, and tells whether it did, since the bucket refuses the write once another job stored the key first."""
+            result = self.call(["s3api", "put-object", "--bucket", self.name, "--key", key, "--body", str(path), "--if-none-match", "*"])
+            if result.returncode != 0 and "PreconditionFailed" in result.stderr:
+                return False
+            self.check(result)
+            return True
 
         def run(self, arguments: list[str]) -> str:
-            command = ["aws", *arguments, "--endpoint-url", self.endpoint]
-            result = subprocess.run(command, env=self.environment, capture_output=True, text=True, check=False)
-            if result.returncode != 0:
-                sys.exit(f'::error::The bucket "{self.name}" did not answer the command "aws {arguments[0]} {arguments[1]}": {result.stderr.strip()}')
+            result = self.call(arguments)
+            self.check(result)
             return result.stdout
+
+        def call(self, arguments: list[str]) -> subprocess.CompletedProcess[str]:
+            command = ["aws", *arguments, "--endpoint-url", self.endpoint]
+            return subprocess.run(command, env=self.environment, capture_output=True, text=True, check=False)
+
+        def check(self, result: subprocess.CompletedProcess[str]) -> None:
+            if result.returncode != 0:
+                sys.exit(f'::error::The bucket "{self.name}" did not answer the command "aws {result.args[1]} {result.args[2]}": {result.stderr.strip()}')
 
     def __init__(self, bucket: DependencySources.Bucket, cache: Path, workspace: Path, temporary: Path) -> None:
         self.bucket = bucket
@@ -145,10 +156,10 @@ class DependencySources:
         used = self.used_sources()
         objects = self.bucket.list(DependencySources.prefix(system))
 
+        # Only a source that CPM downloaded in this job, after it checked the archive against the SHA-256 of its pin, is saved, and only under a key that the bucket lacks.
         downloaded = sorted(set(used) - set(state["restored"]))
         for source in downloaded:
             print(f'The job downloaded the source "{source}" from its origin.')
-        for source in sorted(used):
             if DependencySources.package_key(system, source) not in objects:
                 self.save_source(system, source, used[source])
 
@@ -159,8 +170,9 @@ class DependencySources:
             with tempfile.TemporaryDirectory(dir=self.temporary) as temporary:
                 path = Path(temporary) / "list.txt"
                 path.write_text(listing, encoding="utf-8")
-                self.bucket.upload(path, list_key)
-            print(f'Saved the list of the {len(used)} sources of the job as "{list_key}".')
+                created = self.bucket.create(path, list_key)
+            if created:
+                print(f'Saved the list of the {len(used)} sources of the job as "{list_key}".')
         print(f"The CMake trees of the job used {len(used)} sources: {len(used) - len(downloaded)} came from the bucket and {len(downloaded)} from their origins.")
 
     def save_source(self, system: str, source: str, folder: Path) -> None:
@@ -170,7 +182,10 @@ class DependencySources:
             # Windows extracts no symbolic link whose target comes later in an archive, so its archives hold the files that the links name.
             with tarfile.open(archive, "w:zst", level=3, dereference=sys.platform == "win32") as contents:
                 contents.add(folder, arcname=".")
-            self.bucket.upload(archive, DependencySources.package_key(system, source))
+            created = self.bucket.create(archive, DependencySources.package_key(system, source))
+        if not created:
+            print(f'Another job saved the source "{source}" first, so the bucket keeps that copy.')
+            return
         print(f'Saved the source "{source}" in {time.monotonic() - start:.0f} seconds.')
 
     def used_sources(self) -> dict[str, Path]:
