@@ -33,7 +33,7 @@ class Camera3DBinding final {
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};
-    static constexpr std::array<std::string_view, 2> kStereoFields{"eyeSeparation", "convergence"};
+    static constexpr std::array<std::string_view, 4> kStereoFields{"eyeSeparation", "convergence", "layout", "swapEyes"};
 
     // Reads the destination at the index, or the visible design area of the screen when the call names none.
     [[nodiscard]] static haylen::math::Rect readDestination(lua_State* L, int index);

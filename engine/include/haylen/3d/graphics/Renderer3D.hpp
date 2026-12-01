@@ -57,7 +57,7 @@ class Renderer3D final : public graphics::FrameSource {
     Renderer3D(const Renderer3D&) = delete;
     Renderer3D& operator=(const Renderer3D&) = delete;
 
-    // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world, for a camera whose fields cannot draw or whose samples the device does not draw with the formats of the views.
+    // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera, or into a view for each eye of a stereo camera, laid out on the viewport by the layout of its stereo. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world, for a camera whose fields cannot draw or whose samples the device does not draw with the formats of the views.
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options);
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera);
 

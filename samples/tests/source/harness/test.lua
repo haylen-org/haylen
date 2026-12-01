@@ -18,6 +18,9 @@ Test.panelWidth = 460
 Test.stageColor = '#FF181D26'
 Test.statusInterval = 0.2
 
+-- The metatable that every 2D camera shares, which tells the stage camera from a camera of another kind.
+Test.stageCameraKind = getmetatable(graphics2d.newCamera())
+
 -- The events of controls the player changes, after which the status shows at once.
 Test.controlEvents = {change = true, click = true}
 
@@ -46,8 +49,16 @@ function Test:init(entry)
     self.camera.anchor = 'topLeft'
 end
 
+-- A test may give the stage a 2D camera of its own under the name `camera`, whose viewport the harness sets in design units, while a camera of another kind there, such as a 3D camera, breaks the frame, so the harness stops it at once with the name to change, on every platform and on the headless player alike.
+function Test:checkStageCamera()
+    if getmetatable(self.camera) ~= Test.stageCameraKind then
+        error('The test ' .. self.entry.code .. ' keeps a camera that is no 2D camera under "camera", the name of the stage camera of the harness. Keep it under another name, such as "eye".', 2)
+    end
+end
+
 -- Mounts the frame. The table `options` takes the `hint`, the `controls` of the panel and its `panelWidth`, `stage = false` for tests without a play area, `content`, nodes that take the place of the play area in a region that scrolls once they are taller than it, `fixed = true` for content that fills the region as it is and scrolls inside itself, such as a long collection, `code`, the Lua code the test runs, shown in a card under the play area or the content, which defaults to the `code` of the class of the test, where a test keeps it so the page that says why a platform cannot run the test shows it too, `play = true` for tests that read the keyboard, gamepads or remotes as game input, which gives the play area the first focus, the id of another control to `focus` first, `view`, the width and height of a world centered on the origin that the camera fits into the play area, and `overlay`, nodes such as touch controls drawn over the region, which anchor to it with `anchorTo = 'parent'`.
 function Test:frame(options)
+    self:checkStageCamera()
     options = options or {}
     local entry = self.entry
     navigation.current = entry
@@ -163,6 +174,7 @@ end
 
 -- Shows the last status, follows the code card through changes of theme, keeps the GUIs of the test inside its region and follows the play area, calling `resize` with the stage-local area whenever its size changes. Tests call it first from their own update.
 function Test:update(dt)
+    self:checkStageCamera()
     self.statusTime = self.statusTime + haylen.unscaledDelta()
     if not self.gui then
         return

@@ -79,6 +79,26 @@ struct Renderer3D::State {
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
     };
 
+    // The lines of the area that the image of a view covers: all of them, or the columns or the rows of one parity, counted from the left or the top of the display, as an eye of a stereo view takes them.
+    enum class Lines : std::uint8_t {
+        All,
+        Columns,
+        Rows,
+    };
+
+    // What a view draws through and where its image lands: the camera, standing at the eye of a stereo camera, the size of its image in pixels, its matrices, the area that its image covers, the channels of its color it writes there and the lines it covers.
+    struct Sight {
+        Camera3D camera;
+        int width = 1;
+        int height = 1;
+        math::Mat4 viewMatrix;
+        math::Mat4 projection;
+        math::Rect area;
+        gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
+        Lines lines = Lines::All;
+        int parity = 0;
+    };
+
     // A view of the frame, whose slot keeps its image, its list of draws and its list of lights for the views of later frames.
     struct View {
         std::shared_ptr<RenderWorld3D> world;
@@ -86,6 +106,9 @@ struct Renderer3D::State {
         std::size_t buffer = 0;
         math::Rect area;
         math::Rect scissor;
+        gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
+        Lines lines = Lines::All;
+        int parity = 0;
         int width = 1;
         int height = 1;
         int samples = 1;
@@ -139,13 +162,18 @@ struct Renderer3D::State {
         std::array<float, 4> settings{};
     };
 
-    // The blocks of the output program: the settings of its fragment stage and the turn of the pass in clip space of its vertex stage. The resolve program takes the turn block too, and the settings of its fragment stage hold the count of samples in their first number.
+    // The blocks of the output program: the settings of its fragment stage, with the area that the view covers in pixels of the destination, and the turn of the pass in clip space of its vertex stage. The resolve program takes the turn block too, and the settings of its fragment stage hold the count of samples in their first number.
     struct OutputBlock {
         std::array<float, 4> settings{};
+        std::array<float, 4> area{};
     };
 
     struct TurnBlock {
         std::array<float, 4> turn{};
+    };
+
+    struct ResolveBlock {
+        std::array<float, 4> settings{};
     };
 
     static_assert(sizeof(InstanceBlock) == kInstanceBlockSize);
@@ -211,6 +239,8 @@ struct Renderer3D::State {
 
     void loadShaders();
     [[nodiscard]] math::Rect getDestination(std::size_t destination) const;
+    [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples);
+    [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth);
     void claimBuffer(View& view);
     void prepareTarget(View& view);
     void cull(View& view) const;
@@ -230,7 +260,7 @@ struct Renderer3D::State {
     void resolveView(const View& view);
     [[nodiscard]] gpu::Device::Pipeline getResolvePipeline();
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(std::uint32_t bits, const Mesh3D& mesh);
-    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping);
+    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping, gpu::Device::ColorMask channels);
 
     graphics::Device& device;
     core::JobSystem& jobs;
@@ -1109,6 +1139,40 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(std::uint32_t bits, c
 }
 
 // The samples of the view resolve into its image of one sample through a pass that weighs each sample by 1 / (1 + luma), which equals the average of the samples tone mapped by x / (1 + luma) and mapped back by x / (1 - luma), so a very bright sample on an edge does not wash the dark samples of its pixel out, while a pixel of one light keeps it.
+// A view takes the slot of the next view of the frame with what it draws through and where it lands, inside the scissor of its camera, and returns its slot.
+std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples) {
+    loadShaders();
+    if (viewCount == views.size()) {
+        views.emplace_back();
+    }
+
+    View& view = views[viewCount];
+    view.world = world;
+    view.camera = sight.camera;
+    view.area = sight.area;
+    view.scissor = sight.camera.scissor ? placePart(*sight.camera.scissor, destination).intersection(sight.area) : sight.area;
+    view.channels = sight.channels;
+    view.lines = sight.lines;
+    view.parity = sight.parity;
+    view.width = sight.width;
+    view.height = sight.height;
+    view.samples = samples;
+    view.viewMatrix = sight.viewMatrix;
+    view.projection = sight.projection;
+    view.viewProjection = sight.projection * sight.viewMatrix;
+    view.inverseViewProjection = view.viewProjection.getInverse();
+    view.exposure = sight.camera.getAppliedExposure();
+    ++stats.views;
+    return viewCount++;
+}
+
+// An eye of a stereo camera sees through the camera moved to the eye, which ranks its lights and plans its shadows from there, with the projection of the eye for the whole area, so an eye that covers half the area squeezes the view into its half as a display of stereo halves takes it.
+Renderer3D::State::Sight Renderer3D::State::seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth) {
+    Sight sight{.camera = camera, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, size, depth.depthRange, depth.reversedDepth), .area = area};
+    sight.camera.position = camera.getEyePosition(eye);
+    return sight;
+}
+
 void Renderer3D::State::resolveView(const View& view) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = view.target.getTexture().getResource()->getImage(), .load = gpu::Device::Load::DontCare};
@@ -1126,7 +1190,7 @@ void Renderer3D::State::resolveView(const View& view) {
     gpu.applyBindings(bindings);
 
     const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
-    const OutputBlock settings{.settings = {static_cast<float>(view.samples), 0.0F, 0.0F, 0.0F}};
+    const ResolveBlock settings{.settings = {static_cast<float>(view.samples), 0.0F, 0.0F, 0.0F}};
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&settings, 1)));
     gpu.draw(0, 3, 1);
@@ -1145,16 +1209,18 @@ gpu::Device::Pipeline Renderer3D::State::getResolvePipeline() {
     return resolveShader->keepPipeline(0, std::move(made));
 }
 
-// The pipelines of the output live with the output program, one for each tone mapping, kind of destination, format, sample count and blend. The swapchain of an opaque window keeps an alpha of 1.
-gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping) {
+// The pipelines of the output live with the output program, one for each tone mapping, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
+gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping, gpu::Device::ColorMask channels) {
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(toneMapping) << 24U);
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(toneMapping) << 24U) | (static_cast<std::uint64_t>(channels) << 32U);
     if (const gpu::Device::Pipeline found = outputShader->findPipeline(key); found.isValid()) {
         return found;
     }
 
     using Factor = gpu::Device::BlendFactor;
-    gpu::Device::ColorTarget color{.format = pass.color, .writeMask = swapchain && !pass.transparent ? gpu::Device::ColorMask::Rgb : gpu::Device::ColorMask::All};
+    const gpu::Device::ColorMask written = swapchain && !pass.transparent ? gpu::Device::ColorMask::Rgb : gpu::Device::ColorMask::All;
+    const auto mask = static_cast<gpu::Device::ColorMask>(static_cast<std::uint8_t>(written) & static_cast<std::uint8_t>(channels));
+    gpu::Device::ColorTarget color{.format = pass.color, .writeMask = mask};
     if (over) {
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
@@ -1168,7 +1234,7 @@ Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics
 
 Renderer3D::~Renderer3D() = default;
 
-// The view takes everything from its camera before it joins the frame, so a camera that cannot draw leaves no entry behind.
+// The view takes everything from its camera before it joins the frame, so a camera that cannot draw leaves no entry behind. A stereo camera draws a view for each eye, which lay out on its area by the layout of its stereo, and both eyes are checked before either joins the frame.
 void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options) {
     State& current = *state;
     if (!current.drawing) {
@@ -1191,35 +1257,46 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         throw std::invalid_argument(std::format("This device draws no {} samples in the formats of the 3D views. Leave the samples of the camera unset for the count the device draws, {}.", samples, current.defaultSamples));
     }
 
-    const int width = std::max(1, static_cast<int>(std::lround(area.width)));
-    const int height = std::max(1, static_cast<int>(std::lround(area.height)));
-    const math::Mat4 projection = camera.getProjectionMatrix({static_cast<float>(width), static_cast<float>(height)}, current.depth.depthRange, current.depth.reversedDepth);
-    const math::Mat4 viewProjection = projection * camera.getViewMatrix();
-    const math::Mat4 inverseViewProjection = viewProjection.getInverse();
-    const float exposure = camera.getAppliedExposure();
-    current.loadShaders();
-
-    if (current.viewCount == current.views.size()) {
-        current.views.emplace_back();
+    const math::Vec2 size{std::max(1.0F, std::round(area.width)), std::max(1.0F, std::round(area.height))};
+    if (!camera.stereo) {
+        const math::Mat4 projection = camera.getProjectionMatrix(size, current.depth.depthRange, current.depth.reversedDepth);
+        const State::Sight sight{.camera = camera, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getViewMatrix(), .projection = projection, .area = area};
+        current.composer.addEntry(*this, current.addView(world, sight, destination, samples), options.order);
+        return;
     }
 
-    const std::size_t index = current.viewCount;
-    State::View& view = current.views[index];
-    view.world = std::move(world);
-    view.camera = camera;
-    view.area = area;
-    view.scissor = camera.scissor ? State::placePart(*camera.scissor, destination) : area;
-    view.width = width;
-    view.height = height;
-    view.samples = samples;
-    view.viewMatrix = camera.getViewMatrix();
-    view.projection = projection;
-    view.viewProjection = viewProjection;
-    view.inverseViewProjection = inverseViewProjection;
-    view.exposure = exposure;
-    current.composer.addEntry(*this, index, options.order);
-    ++current.viewCount;
-    ++current.stats.views;
+    const Camera3D::Stereo& stereo = *camera.stereo;
+    const Camera3D::Eye firstEye = stereo.swapEyes ? Camera3D::Eye::Right : Camera3D::Eye::Left;
+    const Camera3D::Eye secondEye = stereo.swapEyes ? Camera3D::Eye::Left : Camera3D::Eye::Right;
+    State::Sight first = State::seeEye(camera, firstEye, area, size, current.depth);
+    State::Sight second = State::seeEye(camera, secondEye, area, size, current.depth);
+    switch (stereo.layout) {
+    case Camera3D::StereoLayout::SideBySide:
+        first.area.width = area.width * 0.5F;
+        second.area = {area.x + first.area.width, area.y, first.area.width, area.height};
+        first.width = std::max(1, static_cast<int>(std::lround(first.area.width)));
+        second.width = first.width;
+        break;
+    case Camera3D::StereoLayout::TopAndBottom:
+        first.area.height = area.height * 0.5F;
+        second.area = {area.x, area.y + first.area.height, area.width, first.area.height};
+        first.height = std::max(1, static_cast<int>(std::lround(first.area.height)));
+        second.height = first.height;
+        break;
+    case Camera3D::StereoLayout::Anaglyph:
+        first.channels = static_cast<gpu::Device::ColorMask>(static_cast<std::uint8_t>(gpu::Device::ColorMask::Red) | static_cast<std::uint8_t>(gpu::Device::ColorMask::Alpha));
+        second.channels = static_cast<gpu::Device::ColorMask>(static_cast<std::uint8_t>(gpu::Device::ColorMask::Green) | static_cast<std::uint8_t>(gpu::Device::ColorMask::Blue));
+        break;
+    case Camera3D::StereoLayout::ParallaxBarrier:
+    case Camera3D::StereoLayout::InterlacedLines:
+        first.lines = stereo.layout == Camera3D::StereoLayout::ParallaxBarrier ? State::Lines::Columns : State::Lines::Rows;
+        second.lines = first.lines;
+        second.parity = 1;
+        break;
+    }
+
+    current.composer.addEntry(*this, current.addView(world, first, destination, samples), options.order);
+    current.composer.addEntry(*this, current.addView(world, second, destination, samples), options.order);
 }
 
 void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera) {
@@ -1344,7 +1421,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     gpu::Device& gpu = current.device.getGpu();
     gpu.applyViewport(view.area);
     gpu.applyScissor(clip);
-    gpu.applyPipeline(current.getOutputPipeline(pass, view.camera.clear != Camera3D::Clear::Color, view.camera.toneMapping));
+    gpu.applyPipeline(current.getOutputPipeline(pass, view.camera.clear != Camera3D::Clear::Color, view.camera.toneMapping, view.channels));
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.target.getTexture().getResource()->getImage();
@@ -1353,7 +1430,8 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
 
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(State::kIdentity, gpu.getPassTurns());
     const State::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
-    const State::OutputBlock output{.settings = {gpu.getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
+    const float rowsFromBottom = gpu.getCapabilities().originTopLeft ? 0.0F : 1.0F;
+    const State::OutputBlock output{.settings = {rowsFromBottom, static_cast<float>(view.lines), static_cast<float>(view.parity), 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}};
     gpu.applyUniforms(State::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(State::kOutputBlock, std::as_bytes(std::span(&output, 1)));
     gpu.draw(0, 3, 1);

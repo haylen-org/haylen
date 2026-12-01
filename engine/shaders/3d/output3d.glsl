@@ -2,9 +2,10 @@
 @include ../screen.glsl
 
 @fs output3d_fs
-// The settings: 1 in the first number when the rows of the image run from the bottom, as on OpenGL.
+// The settings: 1 in the first number when the rows of the image run from the bottom, as on OpenGL, the lines that the view covers in the second, 0 for all of them, 1 for columns and 2 for rows, and the parity of those lines in the third. The area is the rectangle that the view covers, in pixels of the destination from its top-left corner.
 layout(binding=0) uniform output3d_params {
     vec4 settings;
+    vec4 area;
 };
 layout(binding=0) uniform texture2D view_texture;
 layout(binding=0) uniform sampler view_sampler;
@@ -78,8 +79,16 @@ vec3 tone_map(vec3 light) {
 }
 #endif
 
-// The image holds light premultiplied by its alpha, which takes its curve and its encoding without its alpha and is premultiplied again.
+// The image holds light premultiplied by its alpha, which takes its curve and its encoding without its alpha and is premultiplied again. An eye of a stereo view that covers alternate columns or rows of the display leaves the lines of the other eye, which the coordinates of the area give in the turn of the display.
 void main() {
+    if (settings.y > 0.5) {
+        vec2 pixel = floor(area.xy + uv * area.zw);
+        float line = settings.y > 1.5 ? pixel.y : pixel.x;
+        if (mod(line, 2.0) != settings.z) {
+            discard;
+        }
+    }
+
     vec2 point = settings.x > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv;
     vec4 light = texture(sampler2D(view_texture, view_sampler), point);
     vec3 straight = light.a > 0.0 ? max(light.rgb / light.a, vec3(0.0)) : vec3(0.0);

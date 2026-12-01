@@ -45,7 +45,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down. |
 | `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of the 3D views. Leave the samples of the camera unset for the count the device draws, <count>.` |
 | `screen` | table | a screen of 1.6 by 0.9 meters around the origin that faces positive `z` | The corners `lowerLeft`, `lowerRight` and `upperLeft` of the rectangle of a `'screen'` projection, in meters. A table that leaves a corner out keeps its place. Corners that do not form a rectangle raise `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` |
-| `stereo` | table or `nil` | `nil` | The eyes of a stereo camera, `eyeSeparation`, `0.064`, and `convergence`, `2`, in meters, whose meaning the [guide](../3d/cameras.md#stereo) explains. A table that leaves a field out takes its default, and `nil` makes the camera see with one eye. A value that is not above 0 raises `The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.` |
+| `stereo` | table or `nil` | `nil` | The eyes of a stereo camera, `eyeSeparation`, `0.064`, and `convergence`, `2`, in meters, the `layout` that `graphics3d.render` lays them out by on the display, `'sideBySide'`, `'topAndBottom'`, `'anaglyph'`, `'parallaxBarrier'` or `'interlacedLines'`, `'sideBySide'` by default, and `swapEyes`, `false`, which gives the right eye the place of the left one, whose meaning the [guide](../3d/cameras.md#stereo) explains. A table that leaves a field out takes its default, and `nil` makes the camera see with one eye. A value that is not above 0 raises `The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.` |
 
 These properties are read-only:
 
@@ -558,7 +558,7 @@ A view draws a render world through a camera into the frame. The [rendering guid
 
 ### graphics3d.render(world, camera, options)
 
-Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or of the capture that `graphics.beginCapture` opened, covering the `viewport` of the camera. Call it in the `render` hook of a scene. The view draws the world as it is when the frame ends, so a change later in the same frame shows in this frame too.
+Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or of the capture that `graphics.beginCapture` opened, covering the `viewport` of the camera. A stereo camera draws a view for each eye and lays them out by the `layout` of its `stereo`, as the [guide](../3d/cameras.md#stereo) shows. Call it in the `render` hook of a scene. The view draws the world as it is when the frame ends, so a change later in the same frame shows in this frame too.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

@@ -92,6 +92,7 @@ TEST_F(Camera3DLuaTest, LooksThroughScreensAndWithTwoEyes) {
     EXPECT_EQ(lua("return f(camera.screen.lowerRight.x, camera.forward.z, camera.stereo.eyeSeparation, camera.stereo.convergence)"), "1.00 -1.00 0.10 2.00");
     EXPECT_EQ(lua("return f(camera:eyePosition('left').x, camera:eyePosition('right').x, camera:eyeViewMatrix('right'):translation().x)"), "0.15 0.25 -0.25");
     EXPECT_EQ(lua("return tostring(camera:eyeProjectionMatrix('left', 200, 100):get(1, 3) ~= camera:eyeProjectionMatrix('right', 200, 100):get(1, 3))"), "true");
+    EXPECT_EQ(lua("local before = camera.stereo.layout .. ' ' .. tostring(camera.stereo.swapEyes) camera.stereo = {layout = 'interlacedLines', swapEyes = true} return before .. ' ' .. camera.stereo.layout .. ' ' .. tostring(camera.stereo.swapEyes)"), "sideBySide false interlacedLines true");
 
     fixture.runLua("camera.stereo = nil");
     EXPECT_EQ(lua("return tostring(camera.stereo)"), "nil");

@@ -362,6 +362,9 @@ TEST_F(Renderer3DTest, RefusesViewsOutsideTheFrameAndCamerasThatCannotDraw) {
 
     Camera3D flat = camera;
     flat.fieldOfView = 0.0F;
+    Camera3D flatEyes = camera;
+    flatEyes.projection = Camera3D::Projection::Orthographic;
+    flatEyes.stereo = Camera3D::Stereo{};
     std::vector<std::string> errors;
     // clang-format off
     drawEachFrame([&](core::Engine&) {
@@ -376,13 +379,33 @@ TEST_F(Renderer3DTest, RefusesViewsOutsideTheFrameAndCamerasThatCannotDraw) {
         } catch (const std::invalid_argument& error) {
             errors.emplace_back(error.what());
         }
+
+        try {
+            getRenderer().render(world, flatEyes);
+        } catch (const std::invalid_argument& error) {
+            errors.emplace_back(error.what());
+        }
     });
     // clang-format on
     fixture.frames(1);
 
-    EXPECT_EQ(errors.size(), 2U);
+    EXPECT_EQ(errors.size(), 3U);
     EXPECT_EQ(getRenderer().getStats().views, 0U);
     ASSERT_EQ(getGpu().getLastFrame().passes.size(), 1U);
+}
+
+// A stereo camera draws a view for each eye, each into an image of its own that covers its part of the screen.
+TEST_F(Renderer3DTest, DrawsAViewForEachEyeOfAStereoCamera) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    camera.stereo = Camera3D::Stereo{.layout = Camera3D::StereoLayout::InterlacedLines};
+    renderWorldEachFrame();
+    fixture.frames(2);
+
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 5U);
+    EXPECT_TRUE(frame.passes[4].swapchain);
+    EXPECT_EQ(frame.passes[4].draws, 2);
+    EXPECT_EQ(getRenderer().getStats().views, 2U);
 }
 
 // Depth is reversed in a buffer of floats where clip space runs from 0 to 1, and views draw in half floats where the device blends them. One engine runs at a time, so each device gets an engine of its own in turn.

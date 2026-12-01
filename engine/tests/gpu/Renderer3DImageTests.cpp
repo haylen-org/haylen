@@ -765,6 +765,56 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
+// Eyes two meters apart that meet far away see a white cube 4 meters ahead at their sides: the left eye 14 pixels right of the middle of a full view, around column 46, and the right eye 14 pixels left of it, around column 18, so each layout shows which eye covers which part of the display.
+TEST_P(GpuRenderer3DTest, LaysTheEyesOfAStereoViewOutOnTheDisplay) {
+    using Layout = graphics3d::Camera3D::StereoLayout;
+    constexpr math::Color kWhite{1.0F, 1.0F, 1.0F, 1.0F};
+    constexpr math::Color kBlack{0.0F, 0.0F, 0.0F, 1.0F};
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = kWhite});
+    static_cast<void>(world->add({.mesh = makeCube(0.8F), .materials = {white}}));
+    camera.stereo = graphics3d::Camera3D::Stereo{.eyeSeparation = 2.0F, .convergence = 1000.0F};
+
+    // Each eye squeezes its full view into its half, so the cube of the left eye lies 7 pixels right of the middle of the left half.
+    const graphics::Image sideBySide = readScene();
+    expectColor(sideBySide, 23, 32, kWhite);
+    expectColor(sideBySide, 9, 32, kBlack);
+    expectColor(sideBySide, 41, 32, kWhite);
+    expectColor(sideBySide, 55, 32, kBlack);
+
+    camera.stereo->swapEyes = true;
+    const graphics::Image swapped = readScene();
+    expectColor(swapped, 9, 32, kWhite);
+    expectColor(swapped, 23, 32, kBlack);
+
+    camera.stereo->swapEyes = false;
+    camera.stereo->layout = Layout::TopAndBottom;
+    const graphics::Image topAndBottom = readScene();
+    expectColor(topAndBottom, 46, 16, kWhite);
+    expectColor(topAndBottom, 18, 16, kBlack);
+    expectColor(topAndBottom, 18, 48, kWhite);
+    expectColor(topAndBottom, 46, 48, kBlack);
+
+    camera.stereo->layout = Layout::Anaglyph;
+    const graphics::Image anaglyph = readScene();
+    expectColor(anaglyph, 46, 32, {1.0F, 0.0F, 0.0F, 1.0F});
+    expectColor(anaglyph, 18, 32, {0.0F, 1.0F, 1.0F, 1.0F});
+
+    // The left eye takes the first row and the first column from the top left corner, which are even.
+    camera.stereo->layout = Layout::InterlacedLines;
+    const graphics::Image rows = readScene();
+    expectColor(rows, 46, 32, kWhite);
+    expectColor(rows, 18, 32, kBlack);
+    expectColor(rows, 18, 33, kWhite);
+    expectColor(rows, 46, 33, kBlack);
+
+    camera.stereo->layout = Layout::ParallaxBarrier;
+    const graphics::Image columns = readScene();
+    expectColor(columns, 46, 32, kWhite);
+    expectColor(columns, 45, 32, kBlack);
+    expectColor(columns, 19, 32, kWhite);
+    expectColor(columns, 18, 32, kBlack);
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer3DTest);
 

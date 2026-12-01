@@ -140,15 +140,29 @@ The corners must form a rectangle, and the eyes must stand in front of it. Other
 
 A stereo camera sees with two eyes, outside a headset, such as for a 3D television, a projector with glasses or a side by side video. Its `stereo` holds the `eyeSeparation`, the meters between the eyes, 6.4 centimeters by default, and the `convergence`, the distance in meters where the two views meet, 2 meters by default. A point at the convergence distance shows at the same place for both eyes, so it seems to lie on the display, while nearer points come out of it and farther points go into it.
 
-The functions `camera:eyePosition(eye)`, `camera:eyeViewMatrix(eye)` and `camera:eyeProjectionMatrix(eye, width, height)` give each eye, `'left'` or `'right'`, its place and its matrices. Each eye stands half the separation to its side along the right axis of the camera, and its projection shifts toward the middle, so the views meet at the convergence distance without turning the eyes inward, which would bend the depth. A screen projection meets its eyes at its screen instead, since each eye looks through the same display. A stereo camera needs a perspective, a frustum or a screen projection, since an orthographic view shows no depth to the eyes. The function `graphics3d.render` draws the view of the camera itself, from the middle between the eyes, and the matrices of the eyes serve the code that draws each eye.
+The functions `camera:eyePosition(eye)`, `camera:eyeViewMatrix(eye)` and `camera:eyeProjectionMatrix(eye, width, height)` give each eye, `'left'` or `'right'`, its place and its matrices. Each eye stands half the separation to its side along the right axis of the camera, and its projection shifts toward the middle, so the views meet at the convergence distance without turning the eyes inward, which would bend the depth. A screen projection meets its eyes at its screen instead, since each eye looks through the same display. A stereo camera needs a perspective, a frustum or a screen projection, since an orthographic view shows no depth to the eyes.
+
+The function `graphics3d.render` draws a view for each eye of a stereo camera, from the place of that eye, and lays the two out on the area of the camera by the `layout` of its `stereo`:
+
+- `'sideBySide'`, the default, puts the left eye in the left half and the right eye in the right half, each squeezed to half its width, as 3D televisions, projectors and video players take a side by side picture and stretch each half back to the whole display.
+- `'topAndBottom'` puts the left eye in the upper half and the right eye in the lower half, each squeezed to half its height.
+- `'anaglyph'` draws the left eye in red and the right eye in green and blue, for glasses with a red and a cyan lens.
+- `'parallaxBarrier'` draws both eyes at full size in alternate columns of pixels, the left eye in the first column from the left, as a display with a parallax barrier or lenses shows them without glasses.
+- `'interlacedLines'` draws both eyes at full size in alternate rows of pixels, the left eye in the first row from the top, as a passive 3D display with polarized glasses shows them.
+
+The columns and rows are those of the display, in the turn the person sees it, so the pixels of the window must be the pixels of the display: a window whose `maxPixelDensity` caps its pixels below those of the display stretches the lines across each other. A display or a pair of glasses that takes the eyes the other way around takes `swapEyes = true`, which gives the right eye the left half, the upper half, the red or the first line.
 
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
 
-local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), stereo = {eyeSeparation = 0.064, convergence = 3}})
+local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), stereo = {eyeSeparation = 0.064, convergence = 3, layout = 'interlacedLines'}})
 local left = camera:eyeViewMatrix('left')
 local right = camera:eyeProjectionMatrix('right', 960, 1080)
+
+function scene:render()
+    graphics3d.render(world, camera)
+end
 ```
 
 ## Samples

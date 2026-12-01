@@ -37,6 +37,15 @@ class Camera3D final {
         Right,
     };
 
+    // How a stereo view shows its two eyes on one display: side by side or top and bottom, each eye squeezed into its half, as 3D televisions and video players take them, red and cyan for glasses of those colors, or both eyes at full size in alternate columns of pixels, as a display with a parallax barrier or lenses shows them without glasses, or in alternate rows, as a passive 3D display with polarized glasses does.
+    enum class StereoLayout : std::uint8_t {
+        SideBySide,
+        TopAndBottom,
+        Anaglyph,
+        ParallaxBarrier,
+        InterlacedLines,
+    };
+
     // The axis that keeps the field of view, the orthographic size and the sensor of a physical camera while the aspect changes, with the other axis following the aspect.
     enum class FovAxis : std::uint8_t {
         Vertical,
@@ -94,10 +103,12 @@ class Camera3D final {
         void check() const;
     };
 
-    // Two eyes apart by the separation in meters along the right axis of the camera, whose views meet at the convergence distance in meters, where things show at the same place for both eyes. A screen projection meets at its screen.
+    // Two eyes apart by the separation in meters along the right axis of the camera, whose views meet at the convergence distance in meters, where things show at the same place for both eyes, laid out on the display by the layout. A screen projection meets at its screen. The left eye takes the left or upper half, the red, and the first column or row from the left or the top of the display, and swapping the eyes gives them to the right eye, for a display or glasses that take them the other way around.
     struct Stereo {
         float eyeSeparation = 0.064F;
         float convergence = 2.0F;
+        StereoLayout layout = StereoLayout::SideBySide;
+        bool swapEyes = false;
 
         // Throws `std::invalid_argument` for a separation or a convergence that is not a finite number above 0.
         void check() const;
@@ -247,6 +258,20 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::Eye> {
     using Value = haylen::graphics3d::Camera3D::Eye;
 
     static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"left", Value::Left}, {"right", Value::Right}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::graphics3d::Camera3D::StereoLayout> {
+    using Value = haylen::graphics3d::Camera3D::StereoLayout;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"sideBySide", Value::SideBySide}, {"topAndBottom", Value::TopAndBottom}, {"anaglyph", Value::Anaglyph}, {"parallaxBarrier", Value::ParallaxBarrier}, {"interlacedLines", Value::InterlacedLines}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
