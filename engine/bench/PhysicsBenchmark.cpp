@@ -20,8 +20,11 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
+#include "haylen/3d/physics/Hearing3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
+#include "haylen/3d/physics/Senses3D.hpp"
+#include "haylen/3d/physics/Sight3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
@@ -86,6 +89,7 @@ class PhysicsBenchmark final {
         measureChain3D(physics3d);
         measureSync3D(physics3d);
         measureQueries3D(physics3d);
+        measureSenses3D(physics3d);
         measureEvents3D(physics3d);
         measureQueries();
         measureSync();
@@ -228,6 +232,42 @@ class PhysicsBenchmark final {
             }
 
             report(std::string("Read the transforms of 5000 3D bodies") + (blended ? ", interpolated" : ""), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kRuns, kRuns);
+        }
+    }
+
+    // A thousand guards stand in a grid among a hundred players and look with sights of 12 meters, and listen to a noise of each player, which the world steps with and without the senses.
+    static void measureSenses3D(plugins::Physics3DPlugin& physics3d) {
+        for (const bool sensing : {false, true}) {
+            const std::shared_ptr<physics3d::World> world = physics3d.createWorld(physics3d.getDefaultSettings());
+            const std::shared_ptr<const physics3d::CollisionShape3D> guardShape = physics3d.createShape({.geometry = physics3d::CollisionShape3D::Box{.size = {0.6F, 1.8F, 0.6F}}});
+            physics3d::Senses3D senses(*world);
+            std::vector<std::unique_ptr<physics3d::Sight3D>> sights;
+            std::vector<std::unique_ptr<physics3d::Hearing3D>> hearings;
+            for (int index = 0; index < 1000; ++index) {
+                const math::Vec3 position{static_cast<float>(index % 40) * 3.0F, 0.9F, static_cast<float>(index / 40) * 3.0F};
+                const physics3d::Body guard = world->addBody({.type = physics3d::Body::Type::Kinematic, .shape = guardShape, .position = position, .rotation = math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.7F)});
+                if (sensing) {
+                    sights.push_back(std::make_unique<physics3d::Sight3D>(senses, physics3d::Sight3D::Options{.body = guard, .range = 12.0F, .mask = 2}));
+                    hearings.push_back(std::make_unique<physics3d::Hearing3D>(senses, physics3d::Hearing3D::Options{.body = guard, .range = 20.0F}));
+                }
+            }
+
+            std::vector<physics3d::Body> players;
+            for (int index = 0; index < 100; ++index) {
+                const math::Vec3 position{static_cast<float>(index % 10) * 12.0F + 1.5F, 0.9F, static_cast<float>(index / 10) * 7.5F + 1.5F};
+                players.push_back(world->addBody({.type = physics3d::Body::Type::Kinematic, .shape = guardShape, .position = position, .filter = {.category = 2}}));
+            }
+
+            if (sensing) {
+                // clang-format off
+                world->addStepHook(physics3d::World::StepPhase::Before, [&players, &senses](float) {
+                    for (const physics3d::Body& player : players) {
+                        senses.reportNoise({.position = player.getPosition(), .range = 8.0F, .loudness = 1.0F, .source = player, .team = std::nullopt});
+                    }
+                });
+                // clang-format on
+            }
+            measureSteps3D(sensing ? "1000 3D guards that see and hear 100 players" : "1000 3D guards among 100 players without senses", *world, 10, 120);
         }
     }
 

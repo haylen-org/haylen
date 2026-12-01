@@ -246,6 +246,7 @@ class World final {
     friend class Body;
     friend class Character3D;
     friend class RigidCharacter3D;
+    friend class Senses3D;
     friend class WheeledVehicle3D;
     friend class Joint;
 

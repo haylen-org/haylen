@@ -1,0 +1,192 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <numbers>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "haylen/2d/graphics/Renderer.hpp"
+#include "haylen/2d/physics/Hearing2D.hpp"
+#include "haylen/2d/physics/Senses2D.hpp"
+#include "haylen/2d/physics/Sight2D.hpp"
+#include "haylen/2d/physics/World.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "support/AllocationTracker.hpp"
+#include "support/DrawingScene.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::physics2d {
+
+// Steps 2D worlds with the senses of agents in world units and checks what their perceptions hold: bodies in the cone of a sight and behind walls, noises heard, muffled and out of range, the drawing of the cones and a thousand sights that look without allocating.
+class Senses2DTest : public ::testing::Test {
+  protected:
+    static constexpr float kStep = 1.0F / 60.0F;
+    static constexpr std::uint64_t kPlayers = 2;
+
+    // A guard of 20 units, which looks along positive x by default.
+    [[nodiscard]] static Body addGuard(World& world, math::Vec2 position = {}) {
+        Body guard = world.createBody({.type = Body::Type::Kinematic, .position = position});
+        static_cast<void>(guard.addBox({20.0F, 20.0F}));
+        return guard;
+    }
+
+    [[nodiscard]] static Body addPlayer(World& world, math::Vec2 position) {
+        Body player = world.createBody({.type = Body::Type::Kinematic, .position = position});
+        static_cast<void>(player.addBox({20.0F, 40.0F}, {.filter = {.category = kPlayers}}));
+        return player;
+    }
+
+    [[nodiscard]] static Body addWall(World& world, math::Vec2 position) {
+        Body wall = world.createBody({.type = Body::Type::Static, .position = position});
+        static_cast<void>(wall.addBox({10.0F, 200.0F}));
+        return wall;
+    }
+
+    [[nodiscard]] static std::vector<ai::Perception::Change> changesOf(const ai::Perception& perception) {
+        std::vector<ai::Perception::Change> changes;
+        for (const ai::Perception::Event& event : perception.getEvents()) {
+            changes.push_back(event.change);
+        }
+
+        return changes;
+    }
+
+    template <typename Error, typename Call> static std::string refusal(Call call) {
+        try {
+            call();
+        } catch (const Error& error) {
+            return error.what();
+        }
+
+        return {};
+    }
+};
+
+TEST_F(Senses2DTest, SeesTheBodiesInItsConeWithAClearLine) {
+    World world({.gravity = {}});
+    Senses2D senses(world);
+    const Body guard = addGuard(world);
+    Body player = addPlayer(world, {200.0F, 0.0F});
+    Sight2D sight(senses, {.body = guard, .angle = std::numbers::pi_v<float> * 0.5F, .range = 300.0F, .mask = kPlayers});
+
+    world.step(kStep);
+    ASSERT_EQ(sight.getVisible().size(), 1U);
+    EXPECT_EQ(sight.getVisible()[0], player);
+    const ai::Perception& perception = *sight.getPerception();
+    EXPECT_EQ(changesOf(perception), std::vector<ai::Perception::Change>{ai::Perception::Change::Perceived});
+    ASSERT_NE(perception.find(player.getId()), nullptr);
+    EXPECT_EQ(perception.find(player.getId())->team, kPlayers);
+    EXPECT_NEAR(perception.find(player.getId())->position.x, 200.0F, 0.1F);
+
+    // Behind the guard, and then in front of it behind a wall.
+    player.setTransform({-200.0F, 0.0F}, 0.0F);
+    world.step(kStep);
+    EXPECT_TRUE(sight.getVisible().empty());
+    EXPECT_EQ(changesOf(perception), std::vector<ai::Perception::Change>{ai::Perception::Change::Lost});
+
+    player.setTransform({200.0F, 0.0F}, 0.0F);
+    static_cast<void>(addWall(world, {100.0F, 0.0F}));
+    world.step(kStep);
+    EXPECT_TRUE(sight.getVisible().empty());
+
+    // The sight turns with its body.
+    Sight2D upward(senses, {.body = guard, .angle = 1.0F, .range = 300.0F, .forward = {0.0F, 1.0F}, .mask = kPlayers});
+    player.setTransform({0.0F, 150.0F}, 0.0F);
+    world.step(kStep);
+    EXPECT_EQ(upward.getVisible().size(), 1U);
+}
+
+TEST_F(Senses2DTest, HearsMufflesAndBlocksNoises) {
+    World world({.gravity = {}});
+    Senses2D senses(world);
+    const Body guard = addGuard(world);
+    const Body player = addPlayer(world, {200.0F, 0.0F});
+    Hearing2D hearing(senses, {.body = guard, .range = 500.0F});
+    const ai::Perception& perception = *hearing.getPerception();
+
+    senses.reportNoise({.position = {200.0F, 0.0F}, .range = 400.0F, .loudness = 1.0F, .source = player, .team = std::nullopt});
+    senses.reportNoise({.position = {300.0F, 0.0F}, .range = 100.0F, .loudness = 1.0F, .source = std::nullopt, .team = std::nullopt});
+    world.step(kStep);
+    ASSERT_EQ(perception.getEvents().size(), 1U);
+    EXPECT_NEAR(perception.find(player.getId())->strength, 0.5F, 1.0e-4F);
+    EXPECT_EQ(perception.find(player.getId())->team, kPlayers);
+
+    static_cast<void>(addWall(world, {100.0F, 0.0F}));
+    hearing.setOcclusion(0.5F);
+    senses.reportNoise({.position = {200.0F, 0.0F}, .range = 400.0F, .loudness = 1.0F, .source = player, .team = std::nullopt});
+    world.step(kStep);
+    EXPECT_NEAR(perception.find(player.getId())->strength, 0.25F, 1.0e-4F);
+
+    hearing.setOcclusion(1.0F);
+    senses.reportNoise({.position = {200.0F, 0.0F}, .range = 400.0F, .loudness = 1.0F, .source = player, .team = std::nullopt});
+    world.step(kStep);
+    EXPECT_TRUE(perception.getEvents().empty());
+}
+
+TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
+    test::EngineFixture fixture;
+    World world({.gravity = {}});
+    Senses2D senses(world);
+    const Body guard = addGuard(world);
+    Body player = addPlayer(world, {200.0F, 0.0F});
+    Sight2D sight(senses, {.body = guard, .range = 300.0F});
+    world.step(kStep);
+
+    // clang-format off
+    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&sight](haylen::core::Engine& engine) {
+        engine.getRenderer2D().beginWorld(haylen::graphics2d::Camera{});
+        sight.debugDraw(engine.getRenderer2D(), {.layer = 10});
+    }));
+    // clang-format on
+    // The line to the thief adds to what the cone draws.
+    // clang-format off
+    const auto drawn = [&fixture] {
+        const graphics2d::Renderer::Stats stats = fixture.engine().getRenderer2D().getStats();
+        return stats.vertices + stats.instances;
+    };
+    // clang-format on
+    fixture.frames(1);
+    const std::size_t seeing = drawn();
+    EXPECT_GT(seeing, 0U);
+
+    player.setTransform({-200.0F, 0.0F}, 0.0F);
+    world.step(kStep);
+    fixture.frames(1);
+    EXPECT_LT(drawn(), seeing);
+}
+
+TEST_F(Senses2DTest, LooksWithAThousandSightsInEveryStepWithoutAllocating) {
+    test::EngineFixture fixture;
+    World world({.gravity = {}}, &fixture.engine().getJobs());
+    Senses2D senses(world);
+    std::vector<std::unique_ptr<Sight2D>> sights;
+    for (int row = 0; row < 25; ++row) {
+        for (int column = 0; column < 40; ++column) {
+            const Body body = addGuard(world, {static_cast<float>(column) * 60.0F, static_cast<float>(row) * 60.0F});
+            sights.push_back(std::make_unique<Sight2D>(senses, Sight2D::Options{.body = body, .range = 200.0F}));
+        }
+    }
+    world.step(kStep);
+    world.step(kStep);
+
+    const test::AllocationTracker tracker;
+    world.step(kStep);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_FALSE(sights[500]->getVisible().empty());
+}
+
+TEST_F(Senses2DTest, RefusesOptionsOutOfTheirRange) {
+    World world({.gravity = {}});
+    Senses2D senses(world);
+    const Body guard = addGuard(world);
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { Sight2D sight(senses, {.body = guard, .range = 0.0F}); }), "The range of a 2D sight must be a finite number of world units above zero.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { Hearing2D hearing(senses, {.body = guard, .occlusion = 2.0F}); }), "The occlusion of a 2D hearing must be a number from 0 to 1.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { senses.reportNoise({.position = {}, .range = 10.0F, .loudness = -1.0F, .source = std::nullopt, .team = std::nullopt}); }), "The loudness of a noise must be a number from 0 to 1.");
+
+    World other({.gravity = {}});
+    const Body stranger = addGuard(other);
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { Sight2D sight(senses, {.body = stranger}); }), "The body of a 2D sight must be a live body of the world of its senses.");
+}
+
+} // namespace haylen::physics2d

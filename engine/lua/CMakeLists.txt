@@ -41,6 +41,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/physics/JointBinding.cpp
   src/2d/physics/MoverBinding.cpp
   src/2d/physics/Physics2DBinding.cpp
+  src/2d/physics/Senses2DBinding.cpp
   src/2d/physics/ShapeBinding.cpp
   src/2d/physics/VehicleBinding.cpp
   src/2d/physics/WorldBinding.cpp
@@ -83,6 +84,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/physics/JointBinding.cpp
   src/3d/physics/Physics3DBinding.cpp
   src/3d/physics/RigidCharacter3DBinding.cpp
+  src/3d/physics/Senses3DBinding.cpp
   src/3d/physics/VehicleParts3DBinding.cpp
   src/3d/physics/WheeledVehicle3DBinding.cpp
   src/3d/physics/World3DQueryBinding.cpp
@@ -93,6 +95,7 @@ set(HAYLEN_LUA_SOURCES
   src/ai/AiBinding.cpp
   src/ai/BehaviorTreeBinding.cpp
   src/ai/InfluenceMapBinding.cpp
+  src/ai/PerceptionBinding.cpp
   src/ai/UtilityBinding.cpp
   src/assets/AssetsBinding.cpp
   src/audio/AudioBinding.cpp

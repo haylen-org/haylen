@@ -12,6 +12,7 @@
 #include "3d/physics/Grabber3DBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
 #include "3d/physics/RigidCharacter3DBinding.hpp"
+#include "3d/physics/Senses3DBinding.hpp"
 #include "3d/physics/WheeledVehicle3DBinding.hpp"
 #include "3d/physics/World3DQueryBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
@@ -110,6 +111,7 @@ int Physics3DBinding::open(lua_State* L) {
     lua::Binding::newModule(L, functions);
     CollisionShape3DBinding::addFunctions(L);
     World3DQueryBinding::addFunctions(L);
+    Senses3DBinding::addFunctions(L);
     return 1;
 }
 
@@ -125,6 +127,7 @@ void Physics3DBinding::install(lua_State* L) {
     Character3DBinding::install(L);
     RigidCharacter3DBinding::install(L);
     WheeledVehicle3DBinding::install(L);
+    Senses3DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics3d", &open);
 }
 

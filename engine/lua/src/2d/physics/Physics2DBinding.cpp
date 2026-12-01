@@ -10,6 +10,7 @@
 #include "2d/physics/GrabberBinding.hpp"
 #include "2d/physics/JointBinding.hpp"
 #include "2d/physics/MoverBinding.hpp"
+#include "2d/physics/Senses2DBinding.hpp"
 #include "2d/physics/ShapeBinding.hpp"
 #include "2d/physics/VehicleBinding.hpp"
 #include "2d/physics/WorldBinding.hpp"
@@ -118,6 +119,7 @@ int Physics2DBinding::open(lua_State* L) {
     DestructionBinding::addFunctions(L);
     FluidBinding::addFunctions(L);
     WorldRaycastBinding::addFunctions(L);
+    Senses2DBinding::addFunctions(L);
     return 1;
 }
 
@@ -134,6 +136,7 @@ void Physics2DBinding::install(lua_State* L) {
     DestructionBinding::install(L);
     FluidBinding::install(L);
     WorldRaycastBinding::install(L);
+    Senses2DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics2d", &open);
 }
 

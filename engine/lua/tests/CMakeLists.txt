@@ -26,6 +26,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   2d/physics/Physics2DTests.cpp
   2d/physics/PhysicsFeaturesLuaTests.cpp
   2d/physics/RaycasterTests.cpp
+  2d/physics/SensesTests.cpp
   2d/procedural/PlacementTests.cpp
   2d/procedural/Procedural2DLuaTests.cpp
   2d/spatial/GridAlgorithmTests.cpp
@@ -48,9 +49,11 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/physics/Physics3DTests.cpp
   3d/physics/QueryTests.cpp
   3d/physics/RigidCharacterTests.cpp
+  3d/physics/SensesTests.cpp
   3d/physics/VehicleTests.cpp
   3d/spatial/Spatial3DLuaTests.cpp
   ai/DecisionLuaTests.cpp
+  ai/PerceptionLuaTests.cpp
   ai/StateMachineTests.cpp
   assets/AssetsLuaTests.cpp
   assets/AssetTests.cpp

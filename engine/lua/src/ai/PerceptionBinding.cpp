@@ -1,0 +1,289 @@
+#include "ai/PerceptionBinding.hpp"
+
+#include <lua.hpp>
+
+#include <cmath>
+#include <cstdint>
+#include <optional>
+#include <utility>
+
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/ObjectEvents.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::lua::ai {
+
+haylen::ai::Perception& PerceptionBinding::check(lua_State* L) {
+    return lua::Userdata::check<haylen::ai::Perception>(L, 1);
+}
+
+void PerceptionBinding::push(lua_State* L, std::shared_ptr<haylen::ai::Perception> perception) {
+    lua::Userdata::emplace<haylen::ai::Perception>(L, std::move(perception));
+    const int perceptionIndex = lua_gettop(L);
+    lua::Userdata::emplace<lua::ObjectEvents>(L, "perception", haylen::ai::Perception::kChangeNames);
+    lua::Userdata::setField(L, perceptionIndex, "events", -1);
+    lua_pop(L, 1);
+}
+
+// Creates a perception with `newPerception([{forgetAfter = 5, maxRecords = 32}])`.
+int PerceptionBinding::create(lua_State* L) {
+    haylen::ai::Perception::Options options;
+    if (!lua_isnoneornil(L, 1)) {
+        luaL_checktype(L, 1, LUA_TTABLE);
+        lua::Table::checkFields(L, 1, {kOptionFields});
+        lua::Table::readField(L, 1, "forgetAfter", options.forgetAfter);
+        lua::Table::readField(L, 1, "maxRecords", options.maxRecords);
+    }
+
+    push(L, std::make_shared<haylen::ai::Perception>(options));
+    return 1;
+}
+
+void PerceptionBinding::attach(lua_State* L, int perceptionIndex, int worldIndex, int resolverIndex, bool planar) {
+    const int perception = lua_absindex(L, perceptionIndex);
+    lua::Userdata::pushField(L, perception, "world");
+    const bool other = !lua_isnil(L, -1) && !lua_rawequal(L, -1, worldIndex);
+    lua_pop(L, 1);
+    if (other) {
+        luaL_error(L, "A perception serves the senses of one physics world.");
+    }
+
+    lua::Userdata::setField(L, perception, "world", worldIndex);
+    lua::Userdata::setField(L, perception, "resolve", resolverIndex);
+    lua_pushboolean(L, planar ? 1 : 0);
+    lua::Userdata::setField(L, perception, "planar", -1);
+    lua_pop(L, 1);
+}
+
+// A target is a body of the world of the perception, which its resolver numbers, or a whole number of the app.
+std::uint64_t PerceptionBinding::readTarget(lua_State* L, int perceptionIndex, int index) {
+    if (lua_isinteger(L, index)) {
+        return static_cast<std::uint64_t>(lua_tointeger(L, index));
+    }
+
+    lua::Userdata::pushField(L, perceptionIndex, "resolve");
+    if (lua_isnil(L, -1) || !lua_isuserdata(L, index)) {
+        lua_pop(L, 1);
+        luaL_error(L, "The target of a stimulus is a whole number, or a body of the physics world whose senses publish into the perception.");
+    }
+
+    lua_pushvalue(L, index);
+    lua_call(L, 1, 1);
+    const auto target = static_cast<std::uint64_t>(luaL_checkinteger(L, -1));
+    lua_pop(L, 1);
+    return target;
+}
+
+void PerceptionBinding::pushTarget(lua_State* L, int perceptionIndex, std::uint64_t target) {
+    if (target == haylen::ai::Perception::kUnknownTarget) {
+        lua_pushnil(L);
+        return;
+    }
+
+    lua::Userdata::pushField(L, perceptionIndex, "resolve");
+    if (lua_isnil(L, -1)) {
+        lua_pop(L, 1);
+        lua_pushinteger(L, static_cast<lua_Integer>(target));
+        return;
+    }
+
+    lua_pushinteger(L, static_cast<lua_Integer>(target));
+    lua_call(L, 1, 1);
+}
+
+void PerceptionBinding::pushRecord(lua_State* L, int perceptionIndex, const haylen::ai::Perception::Record& record) {
+    const int perception = lua_absindex(L, perceptionIndex);
+    const haylen::ai::Perception& owner = lua::Userdata::check<haylen::ai::Perception>(L, perception);
+    lua_createtable(L, 0, 8);
+    pushTarget(L, perception, record.target);
+    lua_setfield(L, -2, "target");
+    lua::Stack::push(L, record.sense);
+    lua_setfield(L, -2, "sense");
+    lua_pushinteger(L, static_cast<lua_Integer>(record.team));
+    lua_setfield(L, -2, "team");
+
+    lua::Userdata::pushField(L, perception, "planar");
+    const bool planar = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+    if (planar) {
+        lua::Stack::push(L, haylen::math::Vec2{record.position.x, record.position.y});
+    } else {
+        lua::Stack::push(L, record.position);
+    }
+    lua_setfield(L, -2, "position");
+
+    lua::Stack::push(L, record.strength);
+    lua_setfield(L, -2, "strength");
+    lua::Stack::push(L, record.time);
+    lua_setfield(L, -2, "time");
+    lua::Stack::push(L, owner.getTime() - record.time);
+    lua_setfield(L, -2, "age");
+    lua::Stack::push(L, record.sensed);
+    lua_setfield(L, -2, "sensed");
+}
+
+void PerceptionBinding::dispatch(lua_State* L, int perceptionIndex) {
+    const int perception = lua_absindex(L, perceptionIndex);
+    const std::shared_ptr<haylen::ai::Perception> owner = lua::Userdata::checkShared<haylen::ai::Perception>(L, perception);
+    lua::Userdata::pushField(L, perception, "events");
+    lua::ObjectEvents& events = lua::Userdata::check<lua::ObjectEvents>(L, -1);
+    const int eventsIndex = lua_gettop(L);
+
+    // A listener may report, update or forget, which changes the events, so the dispatch reads the count it began with and stops once an update replaced them.
+    const std::span<const haylen::ai::Perception::Event> current = owner->getEvents();
+    const auto* first = current.data();
+    const std::size_t count = current.size();
+    for (std::size_t index = 0; index < count && owner->getEvents().data() == first && owner->getEvents().size() == count; ++index) {
+        const haylen::ai::Perception::Event event = owner->getEvents()[index];
+        if (!events.isHeard(event.change)) {
+            continue;
+        }
+
+        pushRecord(L, perception, event.record);
+        events.dispatch(L, event.change, 1);
+    }
+    lua_settop(L, eventsIndex - 1);
+}
+
+// Reports a stimulus with `report({target, sense = 'touch', team = 0, position, strength = 1})`.
+int PerceptionBinding::report(lua_State* L) {
+    haylen::ai::Perception& self = check(L);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    lua::Table::checkFields(L, 2, {kStimulusFields});
+    haylen::ai::Perception::Stimulus stimulus{.target = 0, .sense = haylen::ai::Perception::Sense::Touch, .team = 0, .position = {}, .strength = 1.0F};
+    lua_getfield(L, 2, "target");
+    stimulus.target = readTarget(L, 1, -1);
+    lua_pop(L, 1);
+    lua::Table::readField(L, 2, "sense", stimulus.sense);
+    lua::Table::readField(L, 2, "team", stimulus.team);
+    lua::Table::readField(L, 2, "strength", stimulus.strength);
+
+    lua_getfield(L, 2, "position");
+    if (lua_isnil(L, -1)) {
+        stimulus.position = {};
+    } else if (lua::Stack::is<haylen::math::Vec2>(L, -1)) {
+        const auto planar = lua::Stack::read<haylen::math::Vec2>(L, -1);
+        stimulus.position = {planar.x, planar.y, 0.0F};
+    } else {
+        stimulus.position = lua::Stack::read<haylen::math::Vec3>(L, -1);
+    }
+    lua_pop(L, 1);
+
+    self.report(stimulus);
+    return 0;
+}
+
+// Advances the perception with `update(dt)` and calls the listeners of its events.
+int PerceptionBinding::update(lua_State* L) {
+    check(L).update(lua::Stack::read<float>(L, 2));
+    dispatch(L, 1);
+    return 0;
+}
+
+// Listens with `on(event, listener[, {owner}])` and returns the connection, which ends with the owner or the default owner.
+int PerceptionBinding::on(lua_State* L) {
+    static_cast<void>(check(L));
+    lua::Userdata::pushField(L, 1, "events");
+    lua::ObjectEvents& events = lua::Userdata::check<lua::ObjectEvents>(L, -1);
+    lua_pop(L, 1);
+    events.connect(L, 2);
+    return 1;
+}
+
+int PerceptionBinding::records(lua_State* L) {
+    const std::span<const haylen::ai::Perception::Record> all = check(L).getRecords();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        pushRecord(L, 1, all[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+    return 1;
+}
+
+// Returns the record of a target with `find(target)`, or `nil`.
+int PerceptionBinding::find(lua_State* L) {
+    const haylen::ai::Perception::Record* record = check(L).find(readTarget(L, 1, 2));
+    if (record == nullptr) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    pushRecord(L, 1, *record);
+    return 1;
+}
+
+// Returns the record of the strongest stimulus with `strongest([sense])`, or `nil`.
+int PerceptionBinding::strongest(lua_State* L) {
+    const std::optional<haylen::ai::Perception::Sense> sense = lua_isnoneornil(L, 2) ? std::nullopt : std::optional(lua::Stack::read<haylen::ai::Perception::Sense>(L, 2));
+    const haylen::ai::Perception::Record* record = check(L).findStrongest(sense);
+    if (record == nullptr) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    pushRecord(L, 1, *record);
+    return 1;
+}
+
+int PerceptionBinding::forget(lua_State* L) {
+    lua::Stack::push(L, check(L).forget(readTarget(L, 1, 2)));
+    return 1;
+}
+
+int PerceptionBinding::clear(lua_State* L) {
+    check(L).clear();
+    return 0;
+}
+
+int PerceptionBinding::time(lua_State* L) {
+    lua::Stack::push(L, check(L).getTime());
+    return 1;
+}
+
+int PerceptionBinding::count(lua_State* L) {
+    lua::Stack::push(L, check(L).getRecords().size());
+    return 1;
+}
+
+int PerceptionBinding::getForgetAfter(lua_State* L) {
+    lua::Stack::push(L, check(L).getOptions().forgetAfter);
+    return 1;
+}
+
+int PerceptionBinding::setForgetAfter(lua_State* L) {
+    haylen::ai::Perception& self = check(L);
+    haylen::ai::Perception::Options options = self.getOptions();
+    options.forgetAfter = lua::Stack::read<float>(L, 3);
+    self.setOptions(options);
+    return 0;
+}
+
+int PerceptionBinding::getMaxRecords(lua_State* L) {
+    lua::Stack::push(L, check(L).getOptions().maxRecords);
+    return 1;
+}
+
+int PerceptionBinding::setMaxRecords(lua_State* L) {
+    haylen::ai::Perception& self = check(L);
+    haylen::ai::Perception::Options options = self.getOptions();
+    options.maxRecords = lua::Stack::read<std::size_t>(L, 3);
+    self.setOptions(options);
+    return 0;
+}
+
+void PerceptionBinding::addFunctions(lua_State* L) {
+    lua_pushcfunction(L, &lua::Binding::native<&create>);
+    lua_setfield(L, -2, "newPerception");
+}
+
+void PerceptionBinding::install(lua_State* L) {
+    lua::ClassBuilder<haylen::ai::Perception>(L).function("report", &lua::Binding::native<&report>).function("update", &lua::Binding::native<&update>).function("on", &lua::Binding::native<&on>).function("records", &lua::Binding::native<&records>).function("find", &lua::Binding::native<&find>).function("strongest", &lua::Binding::native<&strongest>).function("forget", &lua::Binding::native<&forget>).function("clear", &lua::Binding::native<&clear>).property("time", &lua::Binding::native<&time>).property("count", &lua::Binding::native<&count>).property("forgetAfter", &lua::Binding::native<&getForgetAfter>, &lua::Binding::native<&setForgetAfter>).property("maxRecords", &lua::Binding::native<&getMaxRecords>, &lua::Binding::native<&setMaxRecords>).install();
+}
+
+} // namespace haylen::lua::ai

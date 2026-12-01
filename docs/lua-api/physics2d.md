@@ -32,6 +32,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.fracture(body, options)`](#physics2dfracturebody-options) | The pieces of a body | [Fractures](#fractures) |
 | [`physics2d.splitPolygon(shape, options)`](#physics2dsplitpolygonshape-options) | The pieces of an outline | [Fractures](#fractures) |
 | [`physics2d.newFluid(world, options)`](#physics2dnewfluidworld-options) | A fluid | [Fluid](#fluid) |
+| [`physics2d.newSight(body, options)`](#physics2dnewsightbody-options) | A sight | [Sight2D](#sight2d) |
+| [`physics2d.newHearing(body, options)`](#physics2dnewhearingbody-options) | A hearing | [Hearing2D](#hearing2d) |
 
 A vehicle, top-down vehicle, mover, grabber, force field, terrain or fluid owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
 
@@ -3554,6 +3556,133 @@ water:fill({0, 0, 80, 80})
 world:step(1 / 60)
 print(water.size, water.radius, water.stepMilliseconds)
 ```
+
+## Senses
+
+The senses give the agents of a 2D world what they see and hear in world units, and publish it into the [perception](ai.md#perceptions) of each agent, whose records hold `Vec2` positions. A [sight](#sight2d) and a [hearing](#hearing2d) sit on the body of an agent and act after every step of the world, and the perception calls its listeners as `world:step` returns. Every sight of a step looks on the job system of the world, so no call of Lua runs for each agent. Teams are the categories of the shapes. The [AI guide](../core/ai.md#perception) explains how senses and decisions fit together.
+
+### world:reportNoise(x, y, options)
+
+Reports a noise at `x`, `y`, which every hearing of the world hears in the next step when it lies within the range of the hearing and of the noise. A noise is as loud as its `loudness` at its position and fades to nothing at its `range`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `range` | number | `300` | How far the noise carries, in world units. |
+| `loudness` | number | `1` | How loud it is at its position, from 0 to 1. |
+| `source` | Body2D | none | The body that made it, which its hearers perceive. A noise without a body is perceived with a `target` of `nil`. |
+| `team` | integer | the category of the first shape of the source | The categories of the noise, which the `mask` of a hearing reads. A noise without a source and a team reaches every hearing. |
+
+A range of zero or less raises `The range of a noise must be a finite number of world units above zero.`, a loudness out of 0 to 1 raises `The loudness of a noise must be a number from 0 to 1.`, and a source of another world raises `The source of a noise must be a live body of the world of its senses.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local thief = world:createBody({x = 40, y = 80})
+thief:addCircle(10, {category = 2})
+world:reportNoise(thief.x, thief.y, {range = 160, loudness = 0.8, source = thief})
+```
+
+### Senses2D
+
+A `Senses2D`, named `haylen.Senses2D` in messages, holds the sights, hearings and noises of one 2D world, which the first sight, hearing or noise of the world makes. The world keeps it for itself, so an app never holds one. It has no methods or properties.
+
+## Sight2D
+
+A `Sight2D`, named `haylen.Sight2D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` world units of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies with a shape whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`. Each body in view is a stimulus of sight in its perception, with the category of its shape as its team. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
+
+### physics2d.newSight(body, options)
+
+Makes a sight on the `Body2D` `body`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `perception` | Perception | a new one | The [perception](ai.md#perception) it publishes into. |
+| `angle` | number | `2.0944` | The whole angle of the cone in radians, above 0 and at most two pi. |
+| `range` | number | `300` | How far it sees, in world units. |
+| `loseRange` | number | the range | How far a body in view goes before the sight loses it, at least the range. |
+| `eye` | Vec2 | `{0, 0}` | Where the eye sits, in the space of the body. |
+| `forward` | Vec2 | `{1, 0}` | Where the eye looks, in the space of the body. |
+| `mask` | integer | every category | The categories of the bodies it sees. |
+| `occluders` | integer | every category | The categories of the shapes that block its lines. |
+| `enabled` | boolean | `true` | Whether it looks. |
+
+An angle out of range raises `The angle of a 2D sight must be a number of radians above 0 and at most two pi.`, a range of zero or less raises `The range of a 2D sight must be a finite number of world units above zero.`, a lose range below the range raises `The lose range of a 2D sight must be a finite number of world units at or above its range.`, and a forward of zero raises `The forward direction of a 2D sight must be a vector of finite numbers that is not zero.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local guard = world:createBody({type = 'kinematic', x = 300, y = 200, rotation = math.pi})
+guard:addBox(24, 24)
+local eyes = physics2d.newSight(guard, {angle = math.rad(90), range = 260, mask = 2, occluders = 1})
+eyes.perception:on('lost', function(record)
+    print('Lost the thief near ' .. tostring(record.position))
+end)
+```
+
+### sight:debugDraw(order)
+
+Draws the cone as the eye stands now, its edges and the arc of its range, and a line from the eye to each body in view on the current canvas. The lines keep the same width on the screen at any zoom. The optional table `order` takes the `layer`, `depth` and `blend` fields of [`haylen.graphics2d`](graphics2d.md).
+
+```lua
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        eyes:debugDraw({layer = 20})
+    end,
+})
+```
+
+### sight:destroy()
+
+Stops the sight at once. Destroying a destroyed sight does nothing.
+
+### Sight2D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `visible` | list | read | The bodies in view after the last step. |
+| `perception` | Perception | read | The perception it publishes into. |
+| `angle`, `range`, `loseRange`, `eye`, `forward`, `mask`, `occluders` and `enabled` | | read and write | The options of the same names. |
+| `valid` | boolean | read | Whether the sight lives. |
+
+## Hearing2D
+
+A `Hearing2D`, named `haylen.Hearing2D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoisex-y-options) after every step: the noises within `range` world units of the ear and within their own range, whose team shares a bit with its `mask`. With `occlusion` above zero, a noise whose line to the ear crosses a shape of `occluders`, other than the shapes of the bodies of the noise and of the ear, loses that share of its strength. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
+
+### physics2d.newHearing(body, options)
+
+Makes a hearing on the `Body2D` `body`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `perception` | Perception | a new one | The [perception](ai.md#perception) it publishes into. |
+| `range` | number | `500` | How far it hears, in world units. |
+| `ear` | Vec2 | `{0, 0}` | Where the ear sits, in the space of the body. |
+| `mask` | integer | every category | The teams of the noises it hears. |
+| `occlusion` | number | `0` | The share of its strength that a noise loses behind a wall, from 0 to 1. |
+| `occluders` | integer | every category | The categories of the shapes that muffle noises. |
+| `enabled` | boolean | `true` | Whether it listens. |
+
+A range of zero or less raises `The range of a 2D hearing must be a finite number of world units above zero.`, and an occlusion out of 0 to 1 raises `The occlusion of a 2D hearing must be a number from 0 to 1.`.
+
+```lua
+local ears = physics2d.newHearing(guard, {perception = eyes.perception, range = 400, occlusion = 0.5})
+```
+
+### hearing:destroy()
+
+Stops the hearing at once. Destroying a destroyed hearing does nothing.
+
+### Hearing2D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `perception` | Perception | read | The perception it publishes into. |
+| `range`, `ear`, `mask`, `occlusion`, `occluders` and `enabled` | | read and write | The options of the same names. |
+| `valid` | boolean | read | Whether the hearing lives. |
 
 ## Tiled collision
 

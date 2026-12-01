@@ -1,6 +1,6 @@
 # 📖 `haylen.ai`
 
-The module `haylen.ai` holds four tools that decide what the characters of an app do. A state machine keeps a character in one named state at a time, such as idle, patrol or attack. A behavior tree makes layered decisions again on every tick. A utility selector weighs several needs and picks the best action. An influence map spreads values such as threat over a grid, so agents can choose where to go. This page is for developers who write the behavior of enemies, allies, pets and bosses. The [AI guide](../core/ai.md) explains when to use each tool and how they work together.
+The module `haylen.ai` holds four tools that decide what the characters of an app do and the perception that remembers what their senses found. A state machine keeps a character in one named state at a time, such as idle, patrol or attack. A behavior tree makes layered decisions again on every tick. A utility selector weighs several needs and picks the best action. An influence map spreads values such as threat over a grid, so agents can choose where to go. A perception remembers what an agent saw, heard and touched, and forgets it in time. This page is for developers who write the behavior of enemies, allies, pets and bosses. The [AI guide](../core/ai.md) explains when to use each tool and how they work together.
 
 ```lua
 local ai = require('haylen.ai')
@@ -921,6 +921,115 @@ local threat = ai.newInfluenceMap({columns = 32, rows = 18, cellSize = 40})
 print(threat:cellCenter(0, 0)) -- 20.0 20.0
 ```
 
+## Perceptions
+
+A perception is the memory of what the senses of an agent found. It keeps a record for each target it perceived: the sense, where the target was, when, how strong the stimulus was, its team and whether sight sees it right now. It forgets a target once the target goes unsensed for `forgetAfter` seconds. The sights and hearings of [`haylen.physics3d`](physics3d.md#senses) and [`haylen.physics2d`](physics2d.md#senses) publish into a perception after every step of their world, and the app reports its own stimuli, such as a touch or a hit, with [`perception:report`](#perceptionreportstimulus). The [AI guide](../core/ai.md#perception) explains how memory, senses and decisions fit together.
+
+### ai.newPerception(options)
+
+Creates a [`Perception`](#perception) and returns it. A sense of a physics world makes one of its own when its options name none.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `forgetAfter` | number | `5` | The seconds a target stays remembered after its last stimulus, at least 0. |
+| `maxRecords` | integer | `32` | The most targets the perception remembers, from 1 to 4096. A new target pushes out the one sensed longest ago. |
+
+A value out of its range raises `The option "forgetAfter" of a perception must be a finite number of seconds of at least 0.` or `The option "maxRecords" of a perception must be a whole number from 1 to 4096.`, and an unknown option raises `Unknown option "<key>".`.
+
+```lua
+local ai = require('haylen.ai')
+
+local memory = ai.newPerception({forgetAfter = 8, maxRecords = 16})
+print(memory.forgetAfter, memory.maxRecords) -- 8.0 16
+```
+
+## Perception
+
+A `Perception`, named `haylen.Perception` in messages, is the memory that [`ai.newPerception`](#ainewperceptionoptions) returns. A perception that the senses of a physics world publish into runs with the steps of that world and calls its listeners as each step returns. A perception without senses runs on [`perception:update`](#perceptionupdatedt). A perception serves the senses of one world, and senses of another world raise `A perception serves the senses of one physics world.`.
+
+### Records
+
+Every record of a perception is a table with these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `target` | body, integer or `nil` | What was perceived: the body of the world of the senses, `nil` once the body is gone or for a noise without a body, or the whole number that a report named. |
+| `sense` | string | The sense of the last stimulus: `'sight'`, `'hearing'` or `'touch'`. |
+| `team` | integer | The team of the target, the category of its body for the senses of a world. |
+| `position` | `Vec3` or `Vec2` | Where the target was at the last stimulus, a `Vec2` for the senses of a 2D world. |
+| `strength` | number | How strong the last stimulus was, from 0 to 1. Sight is always 1, and a noise fades with its distance. |
+| `time` | number | The [`perception.time`](#perception-properties) of the last stimulus. |
+| `age` | number | The seconds since the last stimulus. |
+| `sensed` | boolean | Whether sight sees the target right now. |
+
+### perception:on(event, listener, options)
+
+Calls `listener` with a [record](#records) for each event of the perception, in the order they happened, and returns the connection. The event `'perceived'` comes when a target is new, comes back into view or makes a sound or a touch, `'lost'` when sight stops seeing a target, which stays remembered where it was last seen, and `'forgotten'` when a target is forgotten. The listener ends with the `owner` of `options`, or the default owner without one. A name the perception lacks raises `The perception has no event "<name>". Its events are "perceived", "lost" and "forgotten".`.
+
+```lua
+local ai = require('haylen.ai')
+local scene = require('haylen.scene')
+
+local guard = {}
+
+function guard:enter()
+    self.memory = ai.newPerception({forgetAfter = 4})
+    self.memory:on('perceived', function(record)
+        print('Spotted by ' .. record.sense .. ' at ' .. tostring(record.position))
+    end, {owner = self})
+    self.memory:on('forgotten', function(record)
+        print('Back to patrol.')
+    end, {owner = self})
+end
+
+scene.push(guard)
+```
+
+### perception:report(stimulus)
+
+Takes a stimulus at the time of the perception, such as a touch or a hit that the app detects. The table `stimulus` takes `target`, a body of the world of the senses of the perception or a whole number, `sense`, `'touch'` by default, `team`, `0` by default, `position`, a `Vec3` or a `Vec2` at the origin by default, and `strength`, `1` by default. A strength out of 0 to 1 raises `The strength of a stimulus of a perception must be a number from 0 to 1.`, and a target that is neither raises `The target of a stimulus is a whole number, or a body of the physics world whose senses publish into the perception.`.
+
+```lua
+local ai = require('haylen.ai')
+local m = require('haylen.math')
+
+local memory = ai.newPerception()
+memory:report({target = 7, sense = 'touch', position = m.vec3(2, 0, -1)})
+memory:update(0)
+print(memory:find(7).sense) -- touch
+```
+
+### perception:update(dt)
+
+Advances the clock of the perception by `dt` seconds, loses the targets that sight did not see since the update before, forgets the targets sensed longer ago than `forgetAfter` and calls the listeners of the events. Call it from a scene `update` for a perception without senses, since the senses of a world update their perceptions as the world steps. A negative time raises `A perception updates by a finite time of at least 0 seconds.`.
+
+### perception:records(), perception:find(target) and perception:strongest(sense)
+
+Return the list of the [records](#records) in the order their targets were first perceived, the record of one target or `nil`, and the record of the strongest stimulus or `nil`. The strongest one prefers a target in view, then the higher strength, then the newer stimulus, and the optional `sense` keeps to the records of that sense.
+
+```lua
+local ai = require('haylen.ai')
+
+local memory = ai.newPerception()
+memory:report({target = 1, sense = 'hearing', strength = 0.3})
+memory:report({target = 2, sense = 'hearing', strength = 0.8})
+memory:update(0)
+print(#memory:records(), memory:strongest().target) -- 2 2
+```
+
+### perception:forget(target) and perception:clear()
+
+Forget one target, which returns whether the perception knew it, or every target. The next update reports each one as `'forgotten'`.
+
+### Perception properties
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `time` | number | Read-only seconds that the updates added up. |
+| `count` | integer | Read-only number of targets the perception remembers. |
+| `forgetAfter` | number | The seconds a target stays remembered after its last stimulus. |
+| `maxRecords` | integer | The most targets the perception remembers. |
+
 ## Errors
 
 | Message | Cause |
@@ -957,7 +1066,15 @@ print(threat:cellCenter(0, 0)) -- 20.0 20.0
 | `Only influence maps of the same size add up.` | The maps of `map:add` have different numbers of columns or rows. |
 | `The cell (<column>, <row>) is outside the influence map, whose columns go from 0 to <last column> and rows from 0 to <last row>.` | The methods `map:get` or `map:set` name a cell outside the map. |
 | `The option "<key>" of "<function>" is invalid: <reason>.` | A key of a description, an option, a consideration, a curve or the options of `ai.newInfluenceMap` has the wrong type, or a curve has an unknown shape. |
-| `Unknown option "<key>".` | A description, an option, a consideration, a curve or the options of `ai.newInfluenceMap` hold a key that they do not take. |
+| `Unknown option "<key>".` | A description, an option, a consideration, a curve, the options of `ai.newInfluenceMap` or of `ai.newPerception` or a stimulus hold a key that they do not take. |
+| `The option "forgetAfter" of a perception must be a finite number of seconds of at least 0.` | The `forgetAfter` of a perception is negative or not finite. |
+| `The option "maxRecords" of a perception must be a whole number from 1 to 4096.` | The `maxRecords` of a perception is out of range. |
+| `The strength of a stimulus of a perception must be a number from 0 to 1.` | The method `perception:report` got a strength out of range. |
+| `The position of a stimulus of a perception must be a vector of finite numbers.` | The method `perception:report` got a position that is not finite. |
+| `The target of a stimulus is a whole number, or a body of the physics world whose senses publish into the perception.` | The method `perception:report`, `perception:find` or `perception:forget` got a target of another kind. |
+| `A perception updates by a finite time of at least 0 seconds.` | The method `perception:update` got a negative time. |
+| `A perception serves the senses of one physics world.` | A sight or a hearing of one world got a perception that the senses of another world publish into. |
+| `The perception has no event "<name>". Its events are "perceived", "lost" and "forgotten".` | The method `perception:on` names an event that a perception lacks. |
 | `Option tables only accept string keys.` | One of those tables holds a key that is not a string. |
 | `The type "<type>" has no member "<name>".` | The code read a member that the type does not have. |
 | `The type "<type>" has no writable property "<name>".` | The code wrote a property that is read-only. |

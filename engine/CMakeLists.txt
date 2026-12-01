@@ -155,6 +155,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/ForceField.cpp
   src/2d/physics/Fracture.cpp
   src/2d/physics/Grabber.cpp
+  src/2d/physics/Hearing2D.cpp
   src/2d/physics/Joint.cpp
   src/2d/physics/Mover.cpp
   src/2d/physics/PathPredictor.cpp
@@ -163,7 +164,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/RayDebugDraw.cpp
   src/2d/physics/Raycaster.cpp
   src/2d/physics/Rope.cpp
+  src/2d/physics/SenseQueries2D.cpp
+  src/2d/physics/Senses2D.cpp
   src/2d/physics/Shape.cpp
+  src/2d/physics/Sight2D.cpp
   src/2d/physics/StepTasks.cpp
   src/2d/physics/Terrain.cpp
   src/2d/physics/TopDownVehicle.cpp
@@ -277,6 +281,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/Explosion3D.cpp
   src/3d/physics/ForceField3D.cpp
   src/3d/physics/Grabber3D.cpp
+  src/3d/physics/Hearing3D.cpp
   src/3d/physics/Joint.cpp
   src/3d/physics/JointValidator.cpp
   src/3d/physics/QueryJobs3D.cpp
@@ -284,7 +289,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/RayBatch3D.cpp
   src/3d/physics/Raycast3D.cpp
   src/3d/physics/RigidCharacter3D.cpp
+  src/3d/physics/Senses3D.cpp
   src/3d/physics/ShapeCast3D.cpp
+  src/3d/physics/Sight3D.cpp
   src/3d/physics/VehicleGearbox3D.cpp
   src/3d/physics/WheeledVehicle3D.cpp
   src/3d/physics/World.cpp
@@ -327,6 +334,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/spatial/Octree.cpp
   src/ai/BehaviorTree.cpp
   src/ai/InfluenceMap.cpp
+  src/ai/Perception.cpp
   src/ai/ResponseCurve.cpp
   src/ai/StateMachine.cpp
   src/ai/UtilitySelector.cpp

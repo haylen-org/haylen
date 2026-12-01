@@ -5,6 +5,7 @@
 
 #include "ai/BehaviorTreeBinding.hpp"
 #include "ai/InfluenceMapBinding.hpp"
+#include "ai/PerceptionBinding.hpp"
 #include "ai/UtilityBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -260,6 +261,7 @@ int AiBinding::open(lua_State* L) {
     BehaviorTreeBinding::addFunctions(L);
     UtilityBinding::addFunctions(L);
     InfluenceMapBinding::addFunctions(L);
+    PerceptionBinding::addFunctions(L);
     return 1;
 }
 
@@ -268,6 +270,7 @@ void AiBinding::install(lua_State* L) {
     BehaviorTreeBinding::install(L);
     UtilityBinding::install(L);
     InfluenceMapBinding::install(L);
+    PerceptionBinding::install(L);
     lua::Binding::preload(L, "haylen.ai", &open);
 }
 

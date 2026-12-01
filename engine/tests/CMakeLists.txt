@@ -39,6 +39,7 @@ set(HAYLEN_TEST_SOURCES
   2d/physics/JointRuntimeTests.cpp
   2d/physics/MoverTests.cpp
   2d/physics/RaycasterTests.cpp
+  2d/physics/SensesTests.cpp
   2d/physics/VehicleTests.cpp
   2d/physics/WorldTests.cpp
   2d/physics/WorldTuningTests.cpp
@@ -78,6 +79,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/JointTests.cpp
   3d/physics/QueryTests.cpp
   3d/physics/RigidCharacterTests.cpp
+  3d/physics/SensesTests.cpp
   3d/physics/VehicleTests.cpp
   3d/physics/WorldTests.cpp
   3d/physics/jolt/SimulationTests.cpp
@@ -86,6 +88,7 @@ set(HAYLEN_TEST_SOURCES
   3d/spatial/MeshBvhTests.cpp
   3d/spatial/Spatial3DTests.cpp
   ai/DecisionTests.cpp
+  ai/PerceptionTests.cpp
   ai/StateMachineTests.cpp
   audio/AudioAssetTests.cpp
   audio/AudioDeviceTests.cpp

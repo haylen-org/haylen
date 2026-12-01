@@ -365,6 +365,29 @@ local nearby = world:queryCircle(280, 0, 40)
 print(hit and hit.distance, #nearby)
 ```
 
+## Senses of agents
+
+The sights and hearings of 2D worlds work in world units and turn with their bodies. A [`Sight2D`](../lua-api/physics2d.md#sight2d) looks along `forward` in the space of its body, positive x by default, and sees the bodies with a shape of its `mask` whose middle lies in its cone with a clear line, and a [`Hearing2D`](../lua-api/physics2d.md#hearing2d) hears the noises of [`world:reportNoise`](../lua-api/physics2d.md#worldreportnoisex-y-options). The records they publish into their [perception](../core/ai.md#perception) hold `Vec2` positions. The method [`sight:debugDraw`](../lua-api/physics2d.md#sightdebugdraworder) draws the cone, its range and a line to each body in view on the current canvas, with lines that keep their width at any zoom.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local guard = world:createBody({type = 'kinematic', x = 100, y = 100})
+guard:addCircle(12)
+local sight = physics2d.newSight(guard, {angle = math.rad(90), range = 250, mask = 2})
+
+scene.push({
+    update = function(self, dt)
+        world:step(dt)
+    end,
+    render = function(self)
+        sight:debugDraw({layer = 10})
+    end,
+})
+```
+
 ## Helpers
 
 The engine builds common game objects on top of bodies and joints. Each helper runs in C++, so it costs no Lua call per body.

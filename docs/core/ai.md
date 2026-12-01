@@ -1,6 +1,6 @@
 # 🧠 AI
 
-This guide explains how to give the characters of an app a mind of their own with the module `haylen.ai`. It covers the four tools of the module: state machines, behavior trees, utility selectors and influence maps. It says what each tool is good at, how it decides, how the tools work together in one character and what they cost. Read it before you write the behavior of an enemy, an ally, a pet or a boss. The [`haylen.ai` reference](../lua-api/ai.md) lists every function, property and error.
+This guide explains how to give the characters of an app a mind of their own with the module `haylen.ai`. It covers the four tools of the module that decide, state machines, behavior trees, utility selectors and influence maps, and the perception that remembers what the senses of an agent found. It says what each tool is good at, how it decides, how the tools work together in one character and what they cost. Read it before you write the behavior of an enemy, an ally, a pet or a boss. The [`haylen.ai` reference](../lua-api/ai.md) lists every function, property and error.
 
 ## Four ways to decide
 
@@ -277,6 +277,48 @@ scene.push({
 
 A map does not move the agent. It names a goal, and the agent reaches it with the paths of [`haylen.navigation2d`](../lua-api/navigation2d.md) or with its own steering. The cell size sets the cost and the detail: a map has `columns` times `rows` cells, and each propagation visits every cell with its eight neighbors. Cells about the size of a character are usually enough. For debugging, [`map:values`](../lua-api/ai.md#mapvalues) returns every cell, which a scene can draw as a heat map.
 
+## Perception
+
+A mind decides from what it knows, and a [perception](../lua-api/ai.md#perceptions) is what an agent knows of the world around it. It keeps a record for each target that the senses of the agent found: which sense found it, where the target was, when, how strong the stimulus was and its team. A target stays remembered after it leaves, so a guard that lost sight of the player still searches the place where it last saw the player, and the perception forgets the target once it goes unsensed for `forgetAfter` seconds.
+
+The senses that measure the world live in physics, since only the physics of a dimension knows what blocks a line. A [sight](../lua-api/physics3d.md#sight3d) sees the bodies in a cone in front of the eye of its body, within its range and with a clear line to them, and a [hearing](../lua-api/physics3d.md#hearing3d) hears the noises that the app reports with `world:reportNoise`, which fade with distance and, when the app asks, lose strength behind walls. Both look and listen after every step of their world in C++. The rays of every sight of a step go out together on the job system, so a thousand guards cost no call of Lua for each one. The 2D worlds of [`haylen.physics2d`](../lua-api/physics2d.md#senses) have the same senses in world units.
+
+Teams are the categories of the bodies. A sight sees only the bodies whose category shares a bit with its `mask`, so guards that look for the player and the allies of the player look with the category of the player, and each record carries the category of its target as its `team`.
+
+The perception turns what changed into three events, which run as the step of its world returns: `perceived` when a target is new, comes back into view or makes a sound, `lost` when sight stops seeing it and `forgotten` when it is forgotten. A mind listens to them, or reads the strongest record when it decides.
+
+```lua
+local ai = require('haylen.ai')
+local physics3d = require('haylen.physics3d')
+local scene = require('haylen.scene')
+
+local level = {}
+
+function level:enter()
+    self.world = physics3d.newWorld()
+    self.player = self.world:addBody({type = 'kinematic', shape = physics3d.newCapsule(0.6, 0.3), category = 2})
+    local body = self.world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 2, 1}), position = {0, 0, -12}})
+
+    local guard = {state = 'patrol'}
+    guard.memory = ai.newPerception({forgetAfter = 6})
+    physics3d.newSight(body, {perception = guard.memory, angle = math.rad(110), range = 20, mask = 2})
+    physics3d.newHearing(body, {perception = guard.memory, range = 30, occlusion = 0.7})
+    guard.memory:on('perceived', function(record) guard.state = 'chase' end, {owner = self})
+    guard.memory:on('lost', function(record) guard.state = 'search' guard.lastSeen = record.position end, {owner = self})
+    guard.memory:on('forgotten', function(record) guard.state = 'patrol' end, {owner = self})
+    self.guard = guard
+end
+
+function level:update(dt)
+    self.world:reportNoise(self.player.position, {range = 8, source = self.player})
+    self.world:step(dt)
+end
+
+scene.push(level)
+```
+
+The app reports what no sense measures with [`perception:report`](../lua-api/ai.md#perceptionreportstimulus), such as the touch of a hit, and a perception without senses runs on [`perception:update`](../lua-api/ai.md#perceptionupdatedt). One perception can hold the sight, the hearing and the touches of one agent, so its strongest record answers what matters most right now.
+
 ## Combining the tools
 
 Real characters mix the tools, each at the level it suits. A common layout puts a state machine at the top for the broad modes, a behavior tree or a utility selector inside the mode that needs real decisions, and influence maps under them as shared knowledge about places.
@@ -333,3 +375,5 @@ All soldiers here share one map, so the cost of knowing where the danger is does
 The tools themselves run in C++. A tick of a tree, an update of a machine or a choice of a selector costs little beside the Lua functions that they call, so the cost of an AI is mostly the work of its leaves, states and inputs. Keep those functions short, and read facts that the app already computed, such as distances that physics or [`haylen.spatial2d`](../lua-api/spatial2d.md) found, instead of searching the world in every leaf.
 
 Not every agent needs to think in every frame. A far or hidden agent can tick its tree or choose its option a few times a second, with the time that passed since its last turn as the `dt`. Spread the agents over the frames so they do not all think in the same frame. Influence maps are the heaviest tool, since a propagation visits every cell, so update them at a fixed rate, such as ten times a second, and share them between all the agents that read them.
+
+The senses cost what their rays cost. Each sight casts one ray to each body in its cone and range, so a narrow `mask` and a short `range` keep the rays few, and a sight that does not need to look, such as of an agent far from the player, sets `enabled` to `false`. A step of a thousand sights on the job system costs a few milliseconds, as the command `haylen engine bench --suite physics` measures, and allocates nothing once it ran.

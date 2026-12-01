@@ -21,6 +21,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.category(name)`](#physics3dcategoryname) | The bit of a collision category | [Backends and categories](#backends-and-categories) |
 | [`physics3d.categories()`](#physics3dcategories) | The names of the collision categories | [Backends and categories](#backends-and-categories) |
 | [`physics3d.newRayBatch(count)`](#physics3dnewraybatchcount) | A [`RayBatch3D`](#raybatch3d) | [RayBatch3D](#raybatch3d) |
+| [`physics3d.newSight(body, options)`](#physics3dnewsightbody-options) | A [`Sight3D`](#sight3d) | [Sight3D](#sight3d) |
+| [`physics3d.newHearing(body, options)`](#physics3dnewhearingbody-options) | A [`Hearing3D`](#hearing3d) | [Hearing3D](#hearing3d) |
 | [`physics3d.newSphere(radius, options)`](#physics3dnewsphereradius-options) | A [`CollisionShape3D`](#collisionshape3d) | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newBox(size, options)`](#physics3dnewboxsize-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newCapsule(height, radius, options)`](#physics3dnewcapsuleheight-radius-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
@@ -932,6 +934,134 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 | `wheelCount` | integer | read | The number of wheels. |
 | `body` | Body3D | read | The chassis, whose events, data, friction and filters change through it, while destroying it or changing its type or shape raises `The body of a 3D vehicle belongs to the vehicle. Change it through the vehicle.`. |
 | `valid` | boolean | read | Whether the vehicle and its world live. |
+
+## Senses
+
+The senses give the agents of a world what they see and hear, and publish it into the [perception](ai.md#perceptions) of each agent. A [sight](#sight3d) and a [hearing](#hearing3d) sit on the body of an agent, look and listen after every step of the world in C++, and the perception calls its listeners as `world:step` returns. The sights of a step cast their rays of line of sight together on the job system, so a world of a thousand guards makes no call of Lua for each one. Teams are the collision categories of the bodies. The [AI guide](../core/ai.md#perception) explains how senses, memory and decisions fit together.
+
+### world:reportNoise(position, options)
+
+Reports a noise at the `Vec3` `position`, which every hearing of the world hears in the next step when it lies within the range of the hearing and of the noise. A noise is as loud as its `loudness` at its position and fades to nothing at its `range`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `range` | number | `10` | How far the noise carries, in meters. |
+| `loudness` | number | `1` | How loud it is at its position, from 0 to 1. |
+| `source` | Body3D | none | The body that made it, which its hearers perceive. A noise without a body is perceived with a `target` of `nil`. |
+| `team` | string, integer or list | the category of the source | The categories of the noise, which the `mask` of a hearing reads. A noise without a source and a team reaches every hearing. |
+
+- A range of zero or less raises `The range of a noise must be a finite number of meters above zero.`.
+- A loudness out of 0 to 1 raises `The loudness of a noise must be a number from 0 to 1.`.
+- A source of another world raises `The source of a noise must be a live body of the world of its senses.`.
+
+```lua
+function level:fixedUpdate(seconds)
+    if self.player.linearVelocity:length() > 4 then
+        self.world:reportNoise(self.player.position, {range = 12, source = self.player})
+    end
+    self.world:step(seconds)
+end
+```
+
+### Senses3D
+
+A `Senses3D`, named `haylen.Senses3D` in messages, holds the sights, hearings and noises of one world, which the first sight, hearing or noise of the world makes. The world keeps it for itself, so an app never holds one. It has no methods or properties.
+
+## Sight3D
+
+A `Sight3D`, named `haylen.Sight3D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` meters of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`, so a target at the edge does not flicker. Each body in view is a stimulus of sight in its perception, with the category of the body as its team. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
+
+### physics3d.newSight(body, options)
+
+Makes a sight on the `Body3D` `body`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `perception` | Perception | a new one | The [perception](ai.md#perception) it publishes into. |
+| `angle` | number | `2.0944` | The whole angle of the cone in radians, above 0 and at most two pi, 120 degrees by default. |
+| `range` | number | `20` | How far it sees, in meters. |
+| `loseRange` | number | the range | How far a body in view goes before the sight loses it, at least the range. |
+| `eye` | Vec3 | `{0, 0, 0}` | Where the eye sits, in the space of the body. |
+| `forward` | Vec3 | `{0, 0, -1}` | Where the eye looks, in the space of the body, the forward of the engine by default. |
+| `mask` | string, integer or list | every category | The categories of the bodies it sees. |
+| `occluders` | string, integer or list | every category | The categories of the bodies that block its lines. |
+| `enabled` | boolean | `true` | Whether it looks. |
+
+- An angle out of range raises `The angle of a 3D sight must be a number of radians above 0 and at most two pi.`.
+- A range of zero or less raises `The range of a 3D sight must be a finite number of meters above zero.`, and a lose range below it raises `The lose range of a 3D sight must be a finite number of meters at or above its range.`.
+- A forward of zero raises `The forward direction of a 3D sight must be a vector of finite numbers that is not zero.`.
+
+```lua
+local physics3d = require('haylen.physics3d')
+
+local world = physics3d.newWorld()
+local guard = world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 2, 1})})
+local eyes = physics3d.newSight(guard, {angle = math.rad(100), range = 25, eye = {0, 0.8, 0}, mask = 'player', occluders = 'walls'})
+eyes.perception:on('perceived', function(record)
+    print('The guard sees ' .. tostring(record.target))
+end)
+```
+
+### sight:debugLines(rimSegments)
+
+Returns a float buffer with six numbers for each line of the cone as the eye stands now: the lines from the eye to its rim at the range, the rim in `rimSegments` lines, 24 by default, and a line from the eye to each body in view. Draw them with the lines of a 3D drawing to tune the sight.
+
+```lua
+local lines = eyes:debugLines(16)
+print(#lines / 6 .. ' lines')
+```
+
+### sight:destroy()
+
+Stops the sight at once. Destroying a destroyed sight does nothing.
+
+### Sight3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `visible` | list | read | The bodies in view after the last step. |
+| `perception` | Perception | read | The perception it publishes into. |
+| `angle`, `range`, `loseRange`, `eye`, `forward` and `enabled` | | read and write | The options of the same names. |
+| `mask` and `occluders` | integer | read and write | The categories of the options, read as integers and written in any of their forms. |
+| `valid` | boolean | read | Whether the sight lives. |
+
+## Hearing3D
+
+A `Hearing3D`, named `haylen.Hearing3D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` meters of the ear and within their own range, whose team shares a bit with its `mask`. A noise is as strong as its loudness, fading to nothing at its range. With `occlusion` above zero, a noise whose line to the ear crosses a body of `occluders`, other than the bodies of the noise and of the ear, loses that share of its strength, so an occlusion of 1 blocks it. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
+
+### physics3d.newHearing(body, options)
+
+Makes a hearing on the `Body3D` `body`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `perception` | Perception | a new one | The [perception](ai.md#perception) it publishes into. |
+| `range` | number | `30` | How far it hears, in meters. |
+| `ear` | Vec3 | `{0, 0, 0}` | Where the ear sits, in the space of the body. |
+| `mask` | string, integer or list | every category | The teams of the noises it hears. |
+| `occlusion` | number | `0` | The share of its strength that a noise loses behind a wall, from 0 to 1. |
+| `occluders` | string, integer or list | every category | The categories of the bodies that muffle noises. |
+| `enabled` | boolean | `true` | Whether it listens. |
+
+- A range of zero or less raises `The range of a 3D hearing must be a finite number of meters above zero.`.
+- An occlusion out of 0 to 1 raises `The occlusion of a 3D hearing must be a number from 0 to 1.`.
+
+```lua
+local ears = physics3d.newHearing(guard, {perception = eyes.perception, range = 35, occlusion = 0.6, occluders = 'walls'})
+```
+
+### hearing:destroy()
+
+Stops the hearing at once. Destroying a destroyed hearing does nothing.
+
+### Hearing3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `perception` | Perception | read | The perception it publishes into. |
+| `range`, `ear`, `occlusion` and `enabled` | | read and write | The options of the same names. |
+| `mask` and `occluders` | integer | read and write | The categories of the options, read as integers and written in any of their forms. |
+| `valid` | boolean | read | Whether the hearing lives. |
 
 ## Body3D
 

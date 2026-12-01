@@ -416,6 +416,25 @@ A `RayBatch3D` holds thousands of rays, which `world:raycastBatch` casts on the 
 
 A query allocates nothing once the lists it fills have grown, and a ray without end reaches only as far as the bodies of the world. A query of a box asks the broad phase alone, so it costs the least, while a sphere and a shape test the real shapes of the bodies they meet. Every point of a query lies within a thousand kilometers of the origin, far past any world that the single precision of the simulation keeps steady, and a value past it raises a sentence instead of reaching the simulation.
 
+## Senses of agents
+
+Physics knows what blocks a line, so the eyes and ears of agents live here. A [`Sight3D`](../lua-api/physics3d.md#sight3d) on a body finds the bodies near its eye with the broad phase, keeps those inside its cone and range, and casts one ray to each, which a wall in between stops. A [`Hearing3D`](../lua-api/physics3d.md#hearing3d) measures each noise of [`world:reportNoise`](../lua-api/physics3d.md#worldreportnoiseposition-options) at its ear, which fades over the range of the noise and can lose strength behind walls. Both act in a step hook after the simulation advanced, so they see the bodies where the step left them, and they spread their work over the job system of the world. What they find goes into an [`ai` perception](../core/ai.md#perception), whose events run as `world:step` returns.
+
+```lua
+local physics3d = require('haylen.physics3d')
+
+local world = physics3d.newWorld()
+local turret = world:addBody({type = 'static', shape = physics3d.newCylinder(1, 0.5), position = {0, 0.5, 0}})
+local sight = physics3d.newSight(turret, {angle = math.pi, range = 30, eye = {0, 0.5, 0}})
+
+sight.perception:on('perceived', function(record)
+    print('Target at ' .. tostring(record.position))
+end)
+world:step(1 / 60)
+```
+
+In C++, `physics3d::Senses3D` holds the senses of one world, and each `Sight3D` and `Hearing3D` joins it with the options of its body. Without a job system the sights look one after another on the frame thread.
+
 ## Smooth drawing between fixed steps
 
 A world steps at the fixed rate of the app, and the screen refreshes at its own rate, so a body drawn where it is jumps a little when frames and steps do not line up. A world made with `interpolate` keeps the transforms of the last two steps of every body that moves, and `body:renderTransform` and `world:readTransforms` with `interpolated` give each body between them by how far the frame is into the next step.
