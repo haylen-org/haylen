@@ -669,7 +669,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
         float& first = view.lights.extras[index][2];
         switch (light.type) {
         case RenderWorld3D::LightType::Directional:
-            first = planner.addSun(view.shadows, *view.world, view.camera, view.inverseViewProjection, light);
+            first = planner.addSun(view.shadows, *view.world, view.camera, view.viewProjection, view.inverseViewProjection, light);
             break;
         case RenderWorld3D::LightType::Spot:
             first = planner.addSpot(view.shadows, *view.world, light);

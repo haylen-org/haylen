@@ -59,8 +59,8 @@ void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera) const noexcept {
     plan.block.atlasTexel = {1.0F / static_cast<float>(atlasWidth), 1.0F / static_cast<float>(atlasHeight), 0.0F, 0.0F};
 }
 
-// The cascades split the view from its near plane to the shadow distance, or to its far plane when that comes first, and a view whose near plane lies past the shadow distance takes no cascade. Each cascade is covered by the sphere around its part of the view, whose size stays the same as the camera turns, and whose center moves by whole texels, so the edges of the shadows hold still. Its depth reaches back to the nearest caster in front of it, so what lies between the light and the view still casts.
-float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& inverseViewProjection, const RenderWorld3D::LightOptions& light) const {
+// The cascades split the view from its near plane to the shadow distance, or to its far plane when that comes first, and a view whose near plane lies past the shadow distance takes no cascade. Each cascade covers its part of the view where what the view holds lies, inside the square of the sphere around that part, whose size stays the same as the camera turns: each side shrinks by whole steps to the rectangle where the part of the view and the footprints of what lies in it meet, and the rectangle moves by whole texels, so the edges of the shadows hold still. Its depth reaches back to the nearest caster in front of it, so what lies between the light and the view still casts, wherever it stands.
+float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& inverseViewProjection, const RenderWorld3D::LightOptions& light) const {
     const float nearDistance = camera.nearPlane;
     const float farDistance = std::min(camera.farPlane, light.shadowDistance);
     if (plan.sun || farDistance <= nearDistance) {
@@ -72,6 +72,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     const math::Vec3 eye = camera.position;
     const math::Vec3 forward = camera.getForward();
     const math::Mat4 lightView = lookFrom({}, light.direction);
+    measureFootprints(plan, world, camera, viewProjection, lightView);
     const auto [nearDepth, farDepth] = math::Mat4::getDepthEnds(depth.depthRange, depth.reversedDepth);
     const float middleDepth = (nearDepth + farDepth) * 0.5F;
 
@@ -109,11 +110,36 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
             radius = std::max(radius, math::Vec3::distance(point, center));
         }
 
-        // The center moves in the plane of the light by whole texels of the cascade.
-        const float texel = radius * 2.0F / static_cast<float>(cascadeSize);
-        math::Vec3 placed = lightView.apply(center);
-        placed.x = std::floor(placed.x / texel) * texel;
-        placed.y = std::floor(placed.y / texel) * texel;
+        // The part of the view and the footprints of what lies in it meet in a rectangle across the light, which a part of the view that holds nothing keeps whole.
+        const math::Vec3 middle = lightView.apply(center);
+        Footprint part{.left = kFar, .right = -kFar, .bottom = kFar, .top = -kFar, .nearest = 0.0F, .farthest = 0.0F};
+        for (const math::Vec3 point : points) {
+            const math::Vec3 local = lightView.apply(point);
+            part = {.left = std::min(part.left, local.x), .right = std::max(part.right, local.x), .bottom = std::min(part.bottom, local.y), .top = std::max(part.top, local.y), .nearest = 0.0F, .farthest = 0.0F};
+        }
+
+        Footprint held{.left = part.right, .right = part.left, .bottom = part.top, .top = part.bottom, .nearest = 0.0F, .farthest = 0.0F};
+        for (const Footprint& footprint : plan.footprints) {
+            if (footprint.farthest >= start && footprint.nearest <= end) {
+                held = {.left = std::min(held.left, footprint.left), .right = std::max(held.right, footprint.right), .bottom = std::min(held.bottom, footprint.bottom), .top = std::max(held.top, footprint.top), .nearest = 0.0F, .farthest = 0.0F};
+            }
+        }
+
+        Footprint fit{.left = std::max(part.left, held.left), .right = std::min(part.right, held.right), .bottom = std::max(part.bottom, held.bottom), .top = std::min(part.top, held.top), .nearest = 0.0F, .farthest = 0.0F};
+        if (fit.right <= fit.left || fit.top <= fit.bottom) {
+            fit = part;
+        }
+
+        // Each side takes a step of the square of the sphere and two texels to spare, and its first texel lies on the grid of its texels.
+        const auto size = static_cast<float>(cascadeSize);
+        const float width = fitSide((fit.right - fit.left) * (1.0F + 2.0F / size), radius * 2.0F);
+        const float height = fitSide((fit.top - fit.bottom) * (1.0F + 2.0F / size), radius * 2.0F);
+        const float texelWidth = width / size;
+        const float texelHeight = height / size;
+        const float left = std::floor(fit.left / texelWidth) * texelWidth;
+        const float bottom = std::floor(fit.bottom / texelHeight) * texelHeight;
+        const float texel = std::max(texelWidth, texelHeight);
+        const math::Vec3 placed{left + width * 0.5F, bottom + height * 0.5F, middle.z};
 
         // The nearest point of a caster before the cascade, in the space of the light, whose z grows toward the light.
         float nearest = placed.z + radius;
@@ -125,13 +151,14 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
 
             const math::Sphere& bounds = instances.bounds[place];
             const math::Vec3 local = lightView.apply(bounds.center);
-            const float reach = radius + bounds.radius;
-            if (std::abs(local.x - placed.x) < reach && std::abs(local.y - placed.y) < reach && local.z - bounds.radius < placed.z + radius) {
+            const bool withinWidth = std::abs(local.x - placed.x) < width * 0.5F + bounds.radius;
+            const bool withinHeight = std::abs(local.y - placed.y) < height * 0.5F + bounds.radius;
+            if (withinWidth && withinHeight && local.z - bounds.radius < placed.z + radius) {
                 nearest = std::max(nearest, local.z + bounds.radius);
             }
         }
 
-        const math::Mat4 projection = math::Mat4::orthographic({.left = placed.x - radius, .right = placed.x + radius, .bottom = placed.y - radius, .top = placed.y + radius, .nearPlane = -nearest, .farPlane = radius - placed.z, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
+        const math::Mat4 projection = math::Mat4::orthographic({.left = left, .right = left + width, .bottom = bottom, .top = bottom + height, .nearPlane = -nearest, .farPlane = radius - placed.z, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
         const std::size_t index = first + cascade;
         finishTile(plan, index, projection * lightView, getCascadePixels(cascade), {texel, 0.0F, light.shadowBias, light.shadowNormalBias});
         collectCasters(plan.tiles[index], world, math::Frustum::fromMatrix(plan.tiles[index].viewProjection, depth.depthRange));
@@ -144,6 +171,43 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     plan.block.forward[3] = static_cast<float>(cascades);
     plan.block.fade = {farDistance, 1.0F / (farDistance * kDistanceFade), 1.0F / kCascadeBlend, 0.0F};
     return static_cast<float>(first + 1);
+}
+
+// A side of a cascade takes the smallest step that holds it, a step being the most it takes over a power of the fourth root of 2, so a side that changes a little keeps its size.
+float ShadowPlanner3D::fitSide(float side, float most) noexcept {
+    if (side >= most) {
+        return most;
+    }
+
+    const float steps = std::ceil(std::log2(std::max(side, most * 1e-4F) / most) * kFitSteps);
+    return most * std::exp2(steps / kFitSteps);
+}
+
+// The footprint of every instance that the view sees: the box of its mesh where its transform places it, in the space of the sun, and its sphere along the camera.
+void ShadowPlanner3D::measureFootprints(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& lightView) const {
+    const RenderWorld3D::Instances instances = world.getInstances();
+    const math::Frustum frustum = math::Frustum::fromMatrix(viewProjection, depth.depthRange);
+    const math::Vec3 eye = camera.position;
+    const math::Vec3 forward = camera.getForward();
+    plan.footprints.clear();
+    for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
+        const math::Sphere& bounds = instances.bounds[place];
+        if (instances.visible[place] == 0 || frustum.classify(bounds) == math::Frustum::Containment::Outside) {
+            continue;
+        }
+
+        const math::Box& box = instances.meshes[place].getBox();
+        const math::Mat4 placement = lightView * instances.transforms[place];
+        const float distance = math::Vec3::dot(bounds.center - eye, forward);
+        Footprint footprint{.left = kFar, .right = -kFar, .bottom = kFar, .top = -kFar, .nearest = distance - bounds.radius, .farthest = distance + bounds.radius};
+        for (int corner = 0; corner < 8; ++corner) {
+            const math::Vec3 point{(corner & 1) != 0 ? box.max.x : box.min.x, (corner & 2) != 0 ? box.max.y : box.min.y, (corner & 4) != 0 ? box.max.z : box.min.z};
+            const math::Vec3 local = placement.apply(point);
+            footprint = {.left = std::min(footprint.left, local.x), .right = std::max(footprint.right, local.x), .bottom = std::min(footprint.bottom, local.y), .top = std::max(footprint.top, local.y), .nearest = footprint.nearest, .farthest = footprint.farthest};
+        }
+
+        plan.footprints.push_back(footprint);
+    }
 }
 
 // A spot light sees its cone through a perspective as wide as its cone.

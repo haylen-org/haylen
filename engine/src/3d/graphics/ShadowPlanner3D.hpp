@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -54,9 +55,20 @@ class ShadowPlanner3D final {
         std::vector<Caster> casters;
     };
 
-    // The shadows of one view, whose tiles keep their lists of casters for the views of later frames.
+    // What an instance that the view holds covers in the space of the sun: the rectangle across the light, and the depths along the camera between which it lies.
+    struct Footprint {
+        float left = 0.0F;
+        float right = 0.0F;
+        float bottom = 0.0F;
+        float top = 0.0F;
+        float nearest = 0.0F;
+        float farthest = 0.0F;
+    };
+
+    // The shadows of one view, whose tiles keep their lists of casters, and the footprints of what it holds, for the views of later frames.
     struct Plan {
         std::array<Tile, kMaxTiles> tiles;
+        std::vector<Footprint> footprints;
         std::size_t tileCount = 0;
         std::size_t spotCount = 0;
         bool sun = false;
@@ -80,7 +92,7 @@ class ShadowPlanner3D final {
     void begin(Plan& plan, const Camera3D& camera) const noexcept;
 
     // Plans the cascades of a directional light, the tile of a spot light or the six tiles of a point light, and returns the first tile it takes plus 1, which the lights block of the view keeps, or 0 when the plan has no room left for it: the plan takes one directional light and `kMaxSpots` tiles of spot and point lights.
-    [[nodiscard]] float addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& inverseViewProjection, const RenderWorld3D::LightOptions& light) const;
+    [[nodiscard]] float addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& inverseViewProjection, const RenderWorld3D::LightOptions& light) const;
     [[nodiscard]] float addSpot(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) const;
     [[nodiscard]] float addPoint(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) const;
 
@@ -95,6 +107,12 @@ class ShadowPlanner3D final {
     // The margin of texels of the lookups inside a tile, which keeps the tent filter of a point, which reaches 2.5 texels and a bilinear texel past them, from reading a neighbor.
     static constexpr float kRectMargin = 3.5F;
 
+    // The steps that the sides of a cascade take as they shrink to fit what the view holds, four to each halving, so a side changes only when what the view holds changes by a step.
+    static constexpr float kFitSteps = 4.0F;
+
+    // The start of a rectangle that grows to hold points, farther than any point.
+    static constexpr float kFar = std::numeric_limits<float>::max();
+
     // The near plane of a spot or point light, as a share of its range.
     static constexpr float kSpotNear = 0.001F;
 
@@ -103,6 +121,8 @@ class ShadowPlanner3D final {
 
     [[nodiscard]] static math::Mat4 lookFrom(math::Vec3 eye, math::Vec3 direction);
     [[nodiscard]] static math::Vec3 unproject(const math::Mat4& inverseViewProjection, float x, float y, float depth) noexcept;
+    [[nodiscard]] static float fitSide(float side, float most) noexcept;
+    void measureFootprints(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& lightView) const;
     [[nodiscard]] static std::uint64_t makeKey(std::uint32_t bits, const Mesh3D& mesh, const Material3D& material) noexcept;
 
     [[nodiscard]] math::Rect getCascadePixels(std::size_t cascade) const noexcept;

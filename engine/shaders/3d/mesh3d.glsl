@@ -195,11 +195,14 @@ float fade_with_distance(float distance, float range) {
 }
 
 #ifdef HAYLEN_SHADOWS
-// The reach of the tent filter of the shadows around a point, in texels.
-const float kShadowReach = 2.5;
+// The share of a texel that the lookups of the shadows move along the normal of a surface edge on to the light, times the normal bias of the light.
+const float kShadowOffset = 0.5;
 
-// Nine lookups of the hardware comparison of depths, each the bilinear blend of four texels, weighted into a tent five texels wide around the point, so the edge of a shadow fades over its texels as a penumbra instead of showing them.
-float filter_shadow(vec2 point, float depth) {
+// The steepest plane that the lookups of the shadows follow, as the tangent of its angle to the light, about 84 degrees, past which a surface takes almost no light and the depth of its plane would run away.
+const float kMaxShadowSlope = 10.0;
+
+// Nine lookups of the hardware comparison of depths, each the bilinear blend of four texels, weighted into a tent five texels wide around the point, so the edge of a shadow fades over its texels as a penumbra instead of showing them. Each lookup compares the depth that the plane of the surface has at its own place, from the depth at the point and the slope of the plane, so a surface at any angle to the light never shadows itself inside the tent.
+float filter_shadow(vec2 point, float depth, vec2 slope) {
     vec2 size = 1.0 / shadow_atlas_texel.xy;
     vec2 texels = point * size;
     vec2 base = floor(texels + 0.5);
@@ -213,23 +216,45 @@ float filter_shadow(vec2 point, float depth) {
     for (int y = 0; y < 3; ++y) {
         for (int x = 0; x < 3; ++x) {
             vec2 place = base + vec2(offsets_x[x], offsets_y[y]) * shadow_atlas_texel.xy;
-            lit += weights_x[x] * weights_y[y] * texture(sampler2DShadow(shadow_atlas, shadow_sampler), vec3(place, depth));
+            float plane = depth + dot(slope, place - point);
+            lit += weights_x[x] * weights_y[y] * texture(sampler2DShadow(shadow_atlas, shadow_sampler), vec3(place, plane));
         }
     }
     return lit / 144.0;
 }
 
-// The share of the light of one tile that reaches the point, from 0 in shadow to 1 in light. The point moves toward the light by the depth bias of the light and along the normal of its surface by its normal bias times the reach of the filter, both in texels of the tile, and the move along the normal grows with the sine of the angle between the surface and the light, as the depths under the filter spread with it, so a surface at any angle never shadows itself.
+// The place of a point of the world in the atlas, with its depth.
+vec3 project_shadow(int tile, vec3 point) {
+    vec4 clip = shadow_matrices[tile] * vec4(point, 1.0);
+    return clip.xyz / clip.w;
+}
+
+// The share of the light of one tile that reaches the point, from 0 in shadow to 1 in light. The point moves toward the light by the depth bias of the light, in texels of the tile, and the depth of the plane of its surface around it comes from two points of the plane a texel away, so every lookup of the filter compares the depth of the surface at its own place. A share of a texel along the normal, which grows with the angle between the surface and the light, moves only the place of the lookups, for a curved surface whose plane leaves it inside the filter, and keeps the depth where it is, so the shadow keeps its length.
 float sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float distance) {
     vec4 info = shadow_tiles[tile];
     float texel = info.y > 0.5 ? info.x * distance : info.x;
     float facing = clamp(dot(surface_normal, l), 0.0, 1.0);
-    float slope = sqrt(1.0 - facing * facing);
-    vec3 moved = p + l * (info.z * texel) + surface_normal * (info.w * texel * kShadowReach * slope);
-    vec4 clip = shadow_matrices[tile] * vec4(moved, 1.0);
-    vec3 coordinate = clip.xyz / clip.w;
+    float angle = sqrt(1.0 - facing * facing);
+    vec3 receiver = p + l * (info.z * texel);
+    vec3 coordinate = project_shadow(tile, receiver);
+
+    vec3 side = abs(surface_normal.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 first = normalize(cross(surface_normal, side)) * texel;
+    vec3 second = cross(surface_normal, first);
+    vec3 one = project_shadow(tile, receiver + first) - coordinate;
+    vec3 two = project_shadow(tile, receiver + second) - coordinate;
+    float determinant = one.x * two.y - two.x * one.y;
+    vec2 slope = abs(determinant) > 1e-12 ? vec2(one.z * two.y - two.z * one.y, one.x * two.z - two.x * one.z) / determinant : vec2(0.0);
+    slope *= min(1.0, kMaxShadowSlope * facing / max(angle, 1e-4));
+
+    // A texel of the tile holds the depth of its middle, which the plane leaves by its slope over half a texel and the blend of four texels by a whole one, so the depth moves toward the light by that much.
+    float toward = project_shadow(tile, receiver + l * texel).z - coordinate.z;
+    float spread = sign(toward) * dot(abs(slope), shadow_atlas_texel.xy);
+
+    vec2 place = project_shadow(tile, receiver + surface_normal * (info.w * texel * kShadowOffset * angle)).xy;
     vec4 rect = shadow_rects[tile];
-    return filter_shadow(clamp(coordinate.xy, rect.xy, rect.zw), coordinate.z);
+    vec2 clamped = clamp(place, rect.xy, rect.zw);
+    return filter_shadow(clamped, coordinate.z + spread + dot(slope, clamped - coordinate.xy), slope);
 }
 
 // The share of the light of the sun that reaches the point, from the cascade that holds its distance along the camera, blended into the next cascade near its far end and faded to full light near the end of the shadows.

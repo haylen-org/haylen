@@ -223,6 +223,38 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         EXPECT_NEAR(actual.b, expected.b, kTolerance) << "at " << x << ", " << y;
     }
 
+    // The side of the images of the shadows under a grazing sun, and the height of the wall that casts them.
+    static constexpr int kGrazingSide = 512;
+    static constexpr float kWallHeight = 10.0F;
+
+    // The places of the edge across the wall, by the distance along the light from the foot of the wall to where the ground takes half of its light.
+    [[nodiscard]] static std::vector<math::Vec2> findShadowEdge(const graphics::Image& image, const graphics3d::Camera3D& camera, math::Vec3 along, math::Vec3 across, float wallTurn, float length) {
+        const math::Rect destination{0.0F, 0.0F, static_cast<float>(kGrazingSide), static_cast<float>(kGrazingSide)};
+        // clang-format off
+        const auto lightAt = [&](math::Vec3 point) {
+            const math::Vec3 pixel = camera.project(point, destination);
+            return image.getPixel(static_cast<int>(pixel.x), static_cast<int>(pixel.y)).getLinear().g;
+        };
+        // clang-format on
+        std::vector<math::Vec2> edge;
+        for (int step = -12; step <= 12; ++step) {
+            const float side = static_cast<float>(step) * 0.5F;
+            const math::Vec3 base = across * side - along * (side * std::tan(wallTurn));
+            const float lit = lightAt(base + along * (length + 15.0F));
+            float found = length + 15.0F;
+            for (float distance = length - 12.0F; distance < length + 15.0F; distance += 0.05F) {
+                if (lightAt(base + along * distance) > lit * 0.5F) {
+                    found = distance;
+                    break;
+                }
+            }
+
+            edge.push_back({side, found});
+        }
+
+        return edge;
+    }
+
     std::unique_ptr<test::LoggedErrors> errors;
     std::unique_ptr<test::OffscreenSurface> surface;
     std::unique_ptr<test::EngineFixture> fixture;
@@ -617,6 +649,47 @@ TEST_P(GpuRenderer3DTest, FadesTheSaturatedLightOfASurfaceAcrossItsTerminator) {
         camera.toneMapping = curve;
         const auto mapped = countPlateau(readScene());
         EXPECT_LT(mapped, plateau / 4) << core::EnumNames<graphics3d::Camera3D::ToneMapping>::name(curve) << " keeps a plateau of " << mapped << " pixels, and the clipped light one of " << plateau;
+    }
+}
+
+// A wall 10 meters tall casts the shadow of a sun 14.5 degrees above the horizon into the farthest cascade of a camera about 140 meters away, from a height of 50 meters as a view over a town takes it. Its top edge throws the far edge of the shadow onto the ground, which the test finds along the light at each place across the wall, where the ground takes half of its light.
+TEST_P(GpuRenderer3DTest, EndsTheShadowOfAWallUnderAGrazingSunWhereItsTopEdgeThrowsIt) {
+    // A sun of 14.5 degrees, as the town of the showcase has it, whose light crosses a wall that stands across it, or turned from across it by the angle.
+    const math::Vec3 travel = math::Vec3{0.8F, -0.25F, -0.55F}.getNormalized();
+    const math::Vec3 along = math::Vec3{travel.x, 0.0F, travel.z}.getNormalized();
+    const math::Vec3 across{-along.z, 0.0F, along.x};
+    const float length = kWallHeight / std::tan(std::asin(-travel.y));
+    for (const float wallTurn : {0.0F, 0.5F}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        target = fixture->engine().getGraphics().createRenderTarget(kGrazingSide, kGrazingSide);
+        graphics3d::MeshData3D floorData;
+        floorData.positions = {{-200.0F, 0.0F, 200.0F}, {200.0F, 0.0F, 200.0F}, {200.0F, 0.0F, -200.0F}, {-200.0F, 0.0F, -200.0F}};
+        floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+        floorData.indices = {0, 1, 2, 0, 2, 3};
+        addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+
+        // The wall is thin, so its top throws the edge from the foot of the wall along the light, and a turned wall throws an edge that runs diagonal to the texels of the light.
+        const float turn = std::atan2(-across.z, across.x) - wallTurn;
+        addLit(makeCube(1.0F), math::Mat4::compose({0.0F, kWallHeight * 0.5F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), turn), {16.0F / std::cos(wallTurn), kWallHeight, 0.1F}));
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = travel, .castsShadows = true, .shadowCascades = 4, .shadowDistance = 170.0F}));
+        camera.position = {90.0F, 50.0F, 100.0F};
+        camera.lookAt({20.0F, 0.0F, -15.0F});
+        const std::vector<math::Vec2> edge = findShadowEdge(readScene(), camera, along, across, wallTurn, length);
+
+        // The edge of a straight wall is the straight line that the top of the wall throws, at the length that the height of the sun gives it, within the texels of the farthest cascade stretched along the ground by the low sun.
+        float sum = 0.0F;
+        for (const math::Vec2 point : edge) {
+            sum += point.y - length;
+        }
+
+        const float mean = sum / static_cast<float>(edge.size());
+        float worst = 0.0F;
+        for (const math::Vec2 point : edge) {
+            worst = std::max(worst, std::abs(point.y - length - mean));
+        }
+
+        EXPECT_NEAR(mean, 0.0F, 0.75F) << "The shadow of a wall turned by " << wallTurn << " radians ends " << mean << " meters from where its top throws it.";
+        EXPECT_LT(worst, 0.5F) << "The edge of the shadow of a wall turned by " << wallTurn << " radians strays " << worst << " meters from a straight line.";
     }
 }
 
