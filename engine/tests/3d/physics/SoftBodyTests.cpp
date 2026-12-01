@@ -20,6 +20,7 @@
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/math/Box.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -116,7 +117,6 @@ TEST_F(SoftBody3DTest, FillsABalloonWithItsPressure) {
     addFloor(world);
     SoftBodyShape3D::Settings sphere = SoftBodyShape3D::Settings::sphere({.radius = 0.5F, .rings = 8, .segments = 16});
     sphere.stretchCompliance = 1.0e-3F;
-    sphere.bendCompliance = 1.0e-2F;
     const std::shared_ptr<const SoftBodyShape3D> shape = make(sphere);
     const SoftBody3D balloon = world.addSoftBody({.shape = shape, .position = {-2.0F, 1.0F, 0.0F}, .pressure = 2000.0F});
     SoftBody3D limp = world.addSoftBody({.shape = shape, .position = {2.0F, 1.0F, 0.0F}});
@@ -128,6 +128,25 @@ TEST_F(SoftBody3DTest, FillsABalloonWithItsPressure) {
     limp.setPressure(2000.0F);
     EXPECT_FLOAT_EQ(limp.getPressure(), 2000.0F);
     EXPECT_TRUE(limp.isAwake());
+}
+
+// A ball of 20 kilograms whose pressure holds it round lands on a floor with friction, settles and falls asleep, where edges that cannot give would shake under the pressure and crawl along the floor.
+TEST_F(SoftBody3DTest, RestsAPressurizedBallStillOnAFloorWithFriction) {
+    World world({}, backend);
+    addFloor(world);
+    SoftBodyShape3D::Settings sphere = SoftBodyShape3D::Settings::sphere({.radius = 0.5F, .rings = 8, .segments = 16});
+    sphere.mass = 20.0F;
+    const SoftBody3D ball = world.addSoftBody({.shape = make(sphere), .position = {0.0F, 0.6F, 0.0F}, .pressure = 267.0F});
+
+    run(world, 600);
+    const math::Box settled = ball.getBounds();
+    EXPECT_FALSE(ball.isAwake());
+    EXPECT_GT(settled.max.y - settled.min.y, 0.85F);
+    EXPECT_LT(std::abs(settled.getCenter().x), 0.5F);
+    EXPECT_LT(std::abs(settled.getCenter().z), 0.5F);
+
+    run(world, 120);
+    EXPECT_EQ(ball.getBounds().getCenter(), settled.getCenter());
 }
 
 TEST_F(SoftBody3DTest, CatchesARigidBodyOnAClothPinnedAtItsCorners) {

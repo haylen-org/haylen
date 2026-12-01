@@ -267,6 +267,9 @@ SoftBodyShape3D::Settings SoftBodyShape3D::Settings::sphere(const Sphere& sphere
     const std::uint32_t bottom = 1 + rings * segments;
     const auto at = [segments](std::uint32_t ring, std::uint32_t segment) { return 1 + ring * segments + segment % segments; };
     Settings settings;
+    settings.stretchCompliance = kSphereCompliance;
+    settings.shearCompliance = kSphereCompliance;
+    settings.bend = Bend::None;
     settings.vertices.reserve(static_cast<std::size_t>(bottom) + 1);
     settings.vertices.push_back({0.0F, sphere.radius, 0.0F});
     for (std::uint32_t ring = 0; ring < rings; ++ring) {

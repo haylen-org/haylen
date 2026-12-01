@@ -1154,10 +1154,10 @@ local jelly = physics3d.newSoftBox({size = {0.6, 0.6, 0.6}, resolution = 5, volu
 
 ### physics3d.newSoftSphere(options)
 
-Makes a closed sphere of `rings` rings of `segments` vertices between its two poles, which the `pressure` of its soft body fills like a balloon. Its `radius` is `0.5`, its `rings` `12`, from 1 to 1024, and its `segments` `24`, from 3 to 1024, unless the options say otherwise.
+Makes a closed sphere of `rings` rings of `segments` vertices between its two poles, which the `pressure` of its soft body fills like a balloon. Its `radius` is `0.5`, its `rings` `12`, from 1 to 1024, and its `segments` `24`, from 3 to 1024, unless the options say otherwise. Its `stretchCompliance` and `shearCompliance` are `0.0001` and its `bend` is `'none'`, so the pressure comes to rest against edges that give a little, as the [guide](../3d/physics.md#pressure) explains.
 
 ```lua
-local balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.4, stretchCompliance = 0.0005}), position = {0, 2, 0}, pressure = 2000})
+local ball = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.5, rings = 8, segments = 16, mass = 20}), position = {0, 2, 0}, pressure = 267})
 ```
 
 ### physics3d.newSoftBodyShape(options)

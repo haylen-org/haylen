@@ -380,6 +380,20 @@ The faces of a template give an edge along each of their sides, which keeps two 
 
 The solver runs `iterations` passes over the constraints in each collision step of the world, so more passes hold a cloth stiffer and cost more. A long cloth or rope that hangs from its pinned vertices stretches under its own weight when the solver runs out of passes, and a tether solves that at almost no cost: it keeps each vertex within its rest distance of the nearest pinned vertex, so the cloth never hangs longer than it is. A pinned cloth takes geodesic tethers, along its edges, and a pinned rope straight ones.
 
+### Pressure
+
+The pressure of a closed surface, such as the sphere of `physics3d.newSoftSphere`, is the amount of gas inside times the gas constant and the temperature, in pascals times cubic meters, so the push on each face is the pressure divided by the volume. The solver adds that push to the speed of every vertex in each pass, before the edges pull the surface back, so the surface comes to rest only where its edges can give a little and the push is small for the mass of each vertex. A ball whose edges give `0.0001` meters per newton and have no bends, the template of `physics3d.newSoftSphere`, rests and falls asleep on a floor, while edges that cannot give, or a push far larger than the weight of the ball, keep its vertices shaking, and the friction of each vertex on the floor turns that shaking into a slow crawl.
+
+The push on each vertex grows with the pressure and shrinks with the mass, about `pressure * 3 / (radius * mass)` meters per second squared for a sphere. A ball rests at the default 5 passes while that push stays near ten times gravity or less, such as a ball of 20 kilograms and a radius of half a meter at a pressure of 267, which holds it round, and more `iterations` let a lighter ball take a higher pressure. A light balloon of 1 kilogram and half a meter keeps shaking at any pressure that holds it round within the passes that a frame affords, so a ball that rests on the ground takes a heavier mass.
+
+```lua
+local ball = world:addSoftBody({
+    shape = physics3d.newSoftSphere({radius = 0.5, rings = 8, segments = 16, mass = 20}),
+    position = {0, 1, 0},
+    pressure = 267,
+})
+```
+
 ### Pinned and attached vertices
 
 A pinned vertex keeps its place against every force, so a curtain hangs from its rail. The app moves pinned vertices with `softBody:moveVertices`, which gives each the velocity that takes it to its target in the time, as a kinematic body moves, so the cloth around it follows smoothly. A vertex attached to a body with `softBody:attach` follows that body in every step, such as a flag on the pole of a moving ship or a rope tied to a crate that a crane lifts. The body drags the soft body and feels none of its pull, so a rope that must pull its body back is a chain of bodies and joints instead.

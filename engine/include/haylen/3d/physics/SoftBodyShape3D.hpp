@@ -110,7 +110,7 @@ class SoftBodyShape3D {
         std::vector<math::Mat4> inverseBinds{};
         std::vector<SkinnedVertex> skinned{};
 
-        // The settings of a cloth, a rope, a soft box and a balloon. A cloth or a rope with a pinned vertex takes a tether, geodesic for a cloth and straight for a rope, and a rope bends through an edge across each two links.
+        // The settings of a cloth, a rope, a soft box and a balloon. A cloth or a rope with a pinned vertex takes a tether, geodesic for a cloth and straight for a rope, and a rope bends through an edge across each two links. A soft box has no bends, and a balloon has no bends and edges whose stretch and shear give 0.0001 meters per newton, so its pressure comes to rest against them.
         [[nodiscard]] static Settings cloth(const Cloth& cloth);
         [[nodiscard]] static Settings rope(const Rope& rope);
         [[nodiscard]] static Settings box(const Box& box);
@@ -169,6 +169,9 @@ class SoftBodyShape3D {
     // The fewest vertices along a side of a cloth, a box or a sphere, and the most, which keep a template within `kMaxVertices`.
     static constexpr int kMinSide = 2;
     static constexpr int kMaxSide = 1024;
+
+    // The pressure of a balloon pushes every vertex out in each step, so its edges give this much and it has no bends, which lets the pressure settle against the edges instead of shaking a surface that cannot give.
+    static constexpr float kSphereCompliance = 1.0e-4F;
 
     static void requireSide(std::string_view what, int value, int least);
     static void requireVertex(std::string_view what, std::uint32_t vertex, std::size_t count);
