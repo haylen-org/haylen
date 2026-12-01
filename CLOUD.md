@@ -8,10 +8,10 @@
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
-| 🟢 | 🟣 Scaleway | haylen-mac-1, a Mac mini M4-M, since 2026-11-30 23:36, kept until 2026-12-05 23:13 at the owner's go | About €12 (estimate) | Inside the cloud Mac share | 🟢 |
+| 🟢 | 🟣 Scaleway | haylen-mac-1, a Mac mini M4-M, since 2026-11-30 23:36, kept until 2026-12-05 about 23:00 at the owner's go, deleted by the coordinator | About €14 (estimate) | Inside the cloud Mac share | 🟢 |
 | 🟡 | ⚙️ CI | The full matrix on main `db15676c1` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-01 18:05 UTC
+Last updated: 2026-12-01 22:50 UTC
 
 ## 🏃 Running Now
 
@@ -25,7 +25,7 @@ Last updated: 2026-12-01 18:05 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-mac-1 | 🍎 macOS 27 with Xcode 27 | M4-M (M4 10 cores, 32 GB, 1 TB) | Hourly, 24-hour minimum | fr-par-1 | 2026-11-30 23:36 | 2026-12-05 23:13, deleted by the scheduled deletion | The Apple checks of the streams: simulator tests, captures and tvOS | About €0.29 | About €12 (estimate) |
+| 🟢 | haylen-mac-1 | 🍎 macOS 27 with Xcode 27 | M4-M (M4 10 cores, 32 GB, 1 TB) | Hourly, 24-hour minimum | fr-par-1 | 2026-11-30 23:36 | 2026-12-05 about 23:00, deleted by the coordinator, since its scheduled deletion is off | The Apple checks of the streams: builds, captures, Metal GPU tests and the sanitizers of main, which passed | About €0.29 | About €14 (estimate) |
 
 ### 🔷 Azure
 
