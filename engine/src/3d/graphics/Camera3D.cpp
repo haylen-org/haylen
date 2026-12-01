@@ -167,6 +167,12 @@ void Camera3D::checkLogarithmicDepth() const {
     }
 }
 
+void Camera3D::checkEffects() const {
+    if (!effects.empty() && obliquePlane) {
+        throw std::invalid_argument("A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.");
+    }
+}
+
 float Camera3D::getAppliedExposure() const {
     if (physical) {
         return math::Photometry::exposure(physical->getEv100());

@@ -161,7 +161,7 @@ class RenderBenchmark final {
         std::printf("%-44.*s %9s %9s %7zu %9zu %11.1f %9.1f %11.2f\n", static_cast<int>(name.size()), name.data(), gpu.formatFrameTime().c_str(), gpu.formatGpuTime().c_str(), drawCalls, instances, static_cast<double>(uploaded) / kFrames / 1024.0, static_cast<double>(Allocations::count) / kFrames, static_cast<double>(Allocations::total) / kFrames / 1024.0);
     }
 
-    // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost, and then with 1000 lamps over the boxes, of which the view takes the strongest that its clusters hand to each surface.
+    // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost, then with the ambient occlusion of the view, which adds the G-buffer and its two passes, and then with 1000 lamps over the boxes, of which the view takes the strongest that its clusters hand to each surface.
     static void measureViews3D(core::Engine& engine, BenchmarkGpu& gpu) {
         graphics3d::MeshData3D data;
         const std::array<math::Vec3, 6> normals{{{1.0F, 0.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}}};
@@ -206,6 +206,15 @@ class RenderBenchmark final {
             });
             // clang-format on
         }
+
+        graphics3d::Camera3D occluded = camera;
+        occluded.samples = samples;
+        occluded.effects = {"ambientOcclusion"};
+        // clang-format off
+        measure(engine, gpu, std::format("3D view, 768 lit boxes with occlusion, {} samples", samples), [world, occluded](core::Engine& current) {
+            current.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, occluded);
+        });
+        // clang-format on
 
         for (int index = 0; index < 1000; ++index) {
             const math::Vec3 place{static_cast<float>(index % 40) * 1.3F - 26.0F, 1.6F, -static_cast<float>(index / 40) * 1.3F + 4.0F};

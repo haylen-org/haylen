@@ -185,6 +185,18 @@ local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), samples = 8})
 camera.samples = nil
 ```
 
+## Effects
+
+The `effects` of a camera name the effects of the screen that its views run on their surfaces before they light themselves, in order, such as `ambientOcclusion`, which the [rendering guide](rendering.md#effects-of-the-screen) explains. A camera with effects cannot take an `obliquePlane`, whose plane bends the depth that the effects read distances from.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), effects = {'ambientOcclusion'}})
+camera.effects = {}
+```
+
 ## Jitter
 
 The `jitter` moves the whole view by a part of a pixel, right and down. An antialiasing that gathers samples over frames changes it every frame, so each frame samples other points of the pixels. It never changes where the methods of the camera place points.

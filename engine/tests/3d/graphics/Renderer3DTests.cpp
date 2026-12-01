@@ -22,7 +22,9 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/Counters.hpp"
@@ -37,9 +39,33 @@
 
 namespace haylen::graphics3d {
 
-// Draws render worlds through cameras on the null device: the passes of a view and of its image on its destination, culling, the lights of a view, the order of the draws, what reaches the GPU, the convention of depth of each device and the frames that repeat.
+// Draws render worlds through cameras on the null device: the passes of a view and of its image on its destination, culling, the lights of a view, the order of the draws, what reaches the GPU, the effects of the views, the convention of depth of each device and the frames that repeat.
 class Renderer3DTest : public ::testing::Test {
   protected:
+    // An effect that keeps what each run handed it and tells the view that it wrote the occlusion image when it says so, without drawing.
+    class RecordingEffect final : public ViewEffect3D {
+      public:
+        explicit RecordingEffect(bool occludes) : writes(occludes) {}
+
+        bool render(const Surfaces& surfaces) override {
+            ++runs;
+            width = surfaces.width;
+            height = surfaces.height;
+            view = surfaces.view;
+            reconstruction = surfaces.reconstruction;
+            images = surfaces.depth.isValid() && surfaces.normals.isValid() && surfaces.occlusion.isValid();
+            return writes;
+        }
+
+        bool writes = false;
+        int runs = 0;
+        int width = 0;
+        int height = 0;
+        std::size_t view = 0;
+        Reconstruction reconstruction;
+        bool images = false;
+    };
+
     void SetUp() override {
         MeshData3D data;
         data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
@@ -570,6 +596,113 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     });
     // clang-format on
     EXPECT_EQ(drawn, empty);
+}
+
+// A camera that names effects draws its opaque and masked surfaces into a G-buffer of one sample before its view, without the blended ones, the effects run in the order it names them with the images and the numbers of the view, and the lit surfaces read the occlusion image only once an effect wrote it.
+TEST_F(Renderer3DTest, RunsTheEffectsOfACameraOnTheSurfacesOfItsGBuffer) {
+    const auto first = std::make_shared<RecordingEffect>(false);
+    const auto second = std::make_shared<RecordingEffect>(true);
+    const core::Connection firstConnection = getRenderer().addEffect("first", first);
+    const core::Connection secondConnection = getRenderer().addEffect("second", second);
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Mask})));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend})));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient}));
+    camera.effects = {"first", "second"};
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 4U);
+    EXPECT_EQ(frame.passes[0].draws, 2);
+    EXPECT_EQ(frame.passes[1].draws, 3);
+    EXPECT_EQ(first->runs, 1);
+    EXPECT_EQ(second->runs, 1);
+    EXPECT_TRUE(second->images);
+    EXPECT_EQ(second->view, 0U);
+    EXPECT_EQ(second->width, first->width);
+    EXPECT_GT(second->width, 0);
+    EXPECT_FLOAT_EQ(second->reconstruction.size[0], static_cast<float>(second->width));
+    EXPECT_FLOAT_EQ(second->reconstruction.size[1], static_cast<float>(second->height));
+    EXPECT_EQ(getRenderer().getStats().effects, 2U);
+
+    // A camera without effects draws no G-buffer.
+    camera.effects.clear();
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
+    EXPECT_EQ(second->runs, 1);
+}
+
+// A camera that names an effect nobody added cannot draw, an effect whose owner ended leaves its name to the next one, and a blocked effect stays out of the views while its connection lasts.
+TEST_F(Renderer3DTest, RunsOnlyTheConnectedEffectsThatItsCameraNames) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto effect = std::make_shared<RecordingEffect>(true);
+    camera.effects = {"missing"};
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "No effect of 3D views has the name \"missing\". Add the effect with \"addEffect\" before a camera names it.");
+
+    std::optional<core::LifetimeSource> owner{std::in_place};
+    static_cast<void>(getRenderer().addEffect("missing", effect, owner->getLifetime()));
+    EXPECT_THROW(static_cast<void>(getRenderer().addEffect("missing", effect)), std::invalid_argument);
+    refusal.clear();
+    fixture.frames(1);
+    EXPECT_TRUE(refusal.empty());
+    EXPECT_EQ(effect->runs, 1);
+
+    owner.reset();
+    fixture.frames(1);
+    EXPECT_FALSE(refusal.empty());
+
+    core::Connection connection = getRenderer().addEffect("missing", effect);
+    connection.setBlocked(true);
+    refusal.clear();
+    fixture.frames(1);
+    EXPECT_TRUE(refusal.empty());
+    EXPECT_EQ(effect->runs, 1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
+    EXPECT_THROW(static_cast<void>(getRenderer().addEffect("", effect)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(getRenderer().addEffect("empty", nullptr)), std::invalid_argument);
+}
+
+// The built-in ambient occlusion measures the view at half its size and blurs it into the occlusion image in two passes after the G-buffer, and a frame that repeats it allocates no more than an empty frame.
+TEST_F(Renderer3DTest, RunsTheAmbientOcclusionInAFrameThatRepeatsWithoutAllocating) {
+    for (int index = 0; index < 10; ++index) {
+        static_cast<void>(addAt({static_cast<float>(index) * 0.3F - 1.5F, 0.0F, 0.0F}, Material3D::create()));
+    }
+
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Hemisphere}));
+    camera.effects = {"ambientOcclusion"};
+    Camera3D side = camera;
+    side.viewport = {0.75F, 0.0F, 0.25F, 0.25F};
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine&) {
+        getRenderer().render(world, camera);
+        getRenderer().render(world, side, {.order = 1});
+    });
+    // clang-format on
+    EXPECT_EQ(drawn, empty);
+    EXPECT_EQ(getRenderer().getStats().effects, 2U);
+
+    // Each view draws its G-buffer, two passes of occlusion, its samples and their resolve, and the screen draws both.
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 11U);
 }
 
 } // namespace haylen::graphics3d

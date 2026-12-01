@@ -153,6 +153,43 @@ A material reads its colors through `haylen_base`, so the same source shades spr
 
 The library keeps the names that start with `haylen_`, the names `uv` and `color`, and the outputs `frag_color`, `frag_emission`, `frag_surface` and `frag_info`. The compiler rejects a uniform or texture that repeats a name of the program. The shaders of the engine in `engine/shaders` include the same library, so a material draws exactly where the program of the engine would.
 
+The file `haylen/view3d.glsl` holds what the programs of the [effects of 3D views](../3d/rendering.md#effects-of-the-screen) read the G-buffer of a view with. A program pastes it into its fragment stage with `@include_block haylen_view3d`, and passes on the four rows of `ViewEffect3D::Reconstruction`, which it takes in a uniform block of its own: the size, the projection, the offsets and the depth. Every pixel it names is a point of the framebuffer, as `gl_FragCoord` gives it, so the functions read and place the pixels alike on every graphics API.
+
+| Name | Kind | Meaning |
+| --- | --- | --- |
+| `haylen_fold_normal(vec3 n)` | `vec2` | A normal of length 1 folded onto an octahedron and that onto a square from 0 to 1, as the image of normals of the G-buffer keeps it in its red and green channels. |
+| `haylen_unfold_normal(vec2 folded)` | `vec3` | The normal of the world that the red and green channels of the image of normals hold. |
+| `haylen_view_distance(float depth, vec4 size, vec4 offsets, vec4 numbers)` | `float` | The distance along the camera of the point whose depth the depth image holds, in meters in front of the camera, through the projection of the view or through its logarithmic depth. |
+| `haylen_view_position(vec2 pixel, float depth, vec4 size, vec4 projection, vec4 offsets, vec4 numbers)` | `vec3` | The point in the space of the camera that the pixel shows at the depth, with the camera looking along negative `z`. |
+| `haylen_view_pixel(vec3 point, vec4 size, vec4 projection, vec4 offsets)` | `vec2` | The pixel of the framebuffer where a point in the space of the camera lands. |
+
+```glsl
+@include haylen/view3d.glsl
+
+@fs haze_fs
+layout(binding=0) uniform haze_params {
+    vec4 view_size;
+    vec4 view_projection;
+    vec4 view_offsets;
+    vec4 view_depth;
+};
+@sample_type depth_image depth
+@sampler_type depth_sampler nonfiltering
+layout(binding=0) uniform texture2D depth_image;
+layout(binding=0) uniform sampler depth_sampler;
+
+out vec4 frag_color;
+
+@include_block haylen_view3d
+
+void main() {
+    float depth = texelFetch(sampler2D(depth_image, depth_sampler), ivec2(gl_FragCoord.xy), 0).r;
+    float distance = haylen_view_distance(depth, view_size, view_offsets, view_depth);
+    frag_color = vec4(1.0 - exp(-distance * 0.02));
+}
+@end
+```
+
 ## Sprite data
 
 Each sprite of a [sprite batch](../lua-api/graphics2d.md#batches-of-several-textures) carries four numbers of its own, its `data`. A material reads them as `haylen_data` in the `batch` programs. So sprites that share one material and one draw call still sway, glow or tint on their own, instead of each one taking a draw call with its own uniform values. The other programs read zeros, so the same source shades every kind of draw. A batch draws with the `batch` programs when it has several textures, or data and a material.

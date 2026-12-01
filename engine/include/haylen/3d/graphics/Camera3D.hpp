@@ -4,8 +4,10 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Color.hpp"
@@ -164,6 +166,9 @@ class Camera3D final {
     // The eyes of a stereo camera, outside a headset.
     std::optional<Stereo> stereo{};
 
+    // The names of the effects of the screen that the view runs on its surfaces, in order, such as `ambientOcclusion`, each of which a renderer or a plugin added to the 3D renderer.
+    std::vector<std::string> effects{};
+
     // Turns the camera to look at the point with its up axis as close to `up` as it can. Throws `std::invalid_argument` for a point at the position of the camera or an up axis along the view.
     void lookAt(math::Vec3 target, math::Vec3 up = math::Vec3::up());
 
@@ -214,6 +219,9 @@ class Camera3D final {
 
     // Throws `std::invalid_argument` for a camera with logarithmic depth whose near plane is not a finite number above 0, whose far plane does not lie past it, or that has an oblique plane, which takes the depth that logarithmic depth replaces.
     void checkLogarithmicDepth() const;
+
+    // Throws `std::invalid_argument` for a camera with effects and an oblique plane, whose depth does not keep the distance that the effects read from it.
+    void checkEffects() const;
     static void checkPart(const math::Rect& value);
 
   private:

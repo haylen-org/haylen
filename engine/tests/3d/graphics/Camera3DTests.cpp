@@ -237,6 +237,19 @@ TEST_F(Camera3DTest, RefusesLogarithmicDepthWithoutAFarPlanePastTheNearOneOrWith
     EXPECT_EQ(refusal([&] { camera.checkLogarithmicDepth(); }), "A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.");
 }
 
+// A camera with effects refuses an oblique plane, which bends the depth that the effects read distances from, and takes either alone.
+TEST_F(Camera3DTest, RefusesEffectsWithAnObliquePlane) {
+    Camera3D camera = facingOrigin();
+    camera.effects = {"ambientOcclusion"};
+    EXPECT_NO_THROW(camera.checkEffects());
+
+    camera.obliquePlane = math::Plane{{0.0F, 0.0F, -1.0F}, 2.0F};
+    EXPECT_EQ(refusal([&] { camera.checkEffects(); }), "A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.");
+
+    camera.effects.clear();
+    EXPECT_NO_THROW(camera.checkEffects());
+}
+
 // The corners of the screen land on the corners of the view wherever the eye stands in front of it, so the view follows the head, and the camera faces the screen whatever its rotation.
 TEST_F(Camera3DTest, LooksThroughAScreenFromWhereTheEyeStands) {
     Camera3D camera;

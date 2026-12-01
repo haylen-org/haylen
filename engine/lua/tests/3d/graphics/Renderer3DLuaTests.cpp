@@ -51,6 +51,32 @@ TEST_F(Renderer3DLuaTest, DrawsWorldsThroughCamerasInTheRenderHook) {
     EXPECT_EQ(getStats().culled, 2U);
 }
 
+// A camera names the effects of its view, the built-in ambient occlusion among them, an ambient occlusion with options of its own joins under a name of its own and leaves with its owner, and its options take their checks.
+TEST_F(Renderer3DLuaTest, RunsTheEffectsThatTheCameraNames) {
+    fixture.runLua("world:addLight({type = 'ambient'}) camera.effects = {'ambientOcclusion'}");
+    EXPECT_EQ(lua("return table.concat(camera.effects, ',')"), "ambientOcclusion");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(getStats().effects, 1U);
+
+    // clang-format off
+    fixture.runLua(R"(
+        owner = {}
+        wide = graphics3d.newAmbientOcclusion({radius = 2, intensity = 0.5})
+        connection = graphics3d.addEffect('wide', wide, {owner = owner})
+        camera.effects = {'ambientOcclusion', 'wide'}
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return string.format('%.2f %.2f %.2f', wide.radius, wide.intensity, wide.bias)"), "2.00 0.50 0.05");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(getStats().effects, 2U);
+
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    EXPECT_NE(render("graphics3d.render(world, camera)").find("No effect of 3D views has the name \"wide\"."), std::string::npos);
+    EXPECT_NE(lua("wide.radius = 0").find("The radius of ambient occlusion must be a number of meters above 0."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newAmbientOcclusion({radiuss = 1})").find("Unknown option \"radiuss\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addEffect('ambientOcclusion', wide)").find("Another effect of 3D views already has the name \"ambientOcclusion\"."), std::string::npos);
+}
+
 TEST_F(Renderer3DLuaTest, AnswersWithClearSentencesForWrongCalls) {
     EXPECT_NE(render("graphics3d.render(world, camera, {orderr = 1})").find("Unknown option \"orderr\"."), std::string::npos);
     EXPECT_NE(render("graphics3d.render(camera, world)").find("haylen.RenderWorld3D"), std::string::npos);

@@ -67,6 +67,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/animation/Skin3DBinding.cpp
   src/3d/animation/Track3DBinding.cpp
   src/3d/gltf/GltfBinding.cpp
+  src/3d/graphics/AmbientOcclusion3DBinding.cpp
   src/3d/graphics/Camera3DBinding.cpp
   src/3d/graphics/Graphics3DBinding.cpp
   src/3d/graphics/Material3DBinding.cpp

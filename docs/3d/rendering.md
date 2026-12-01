@@ -154,6 +154,44 @@ camera.samples = 8
 local minimap = graphics3d.newCamera({position = m.vec3(0, 40, 0), samples = 1})
 ```
 
+## Effects of the screen
+
+An effect of the screen is a step that a view runs on what it sees before its surfaces light themselves, such as ambient occlusion. A camera names its effects in `effects`, in the order they run. A view whose camera names effects first draws its opaque and masked surfaces once more, one sample each, into a thin G-buffer: a depth image and an image of their normals, folded onto an octahedron in two channels, with their roughness. Blended surfaces stay out of it. Each effect then reads the G-buffer and may write the occlusion image of the view, one channel at the size of the view, and the ambient and hemisphere lights of every lit surface of the view take the share of their light that the image gives its pixel. A view whose camera names no effect draws no G-buffer and costs nothing more.
+
+The renderer offers the effects by name. It offers the built-in ambient occlusion as `ambientOcclusion`, and an app or a plugin adds more with `addEffect`, the same way, so an effect of a plugin reads the same G-buffer and writes the same occlusion image as the built-in one. An effect added with an owner leaves with it, and a camera that names an effect that nobody added raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` A camera with an `obliquePlane` cannot take effects, since the oblique plane bends the depth that the effects read distances from. A device that samples no depth image of the format of the views takes no effects either, which the error of the camera says.
+
+Ambient occlusion darkens the ambient and hemisphere light in creases, corners and the gaps between objects, where the surfaces around a point hide much of the sky above it. At half the size of the view, each pixel places 12 points through the hemisphere above its surface, within the `radius` in meters, turned by an angle of its own, and counts those that lie behind what the view sees, counting only surfaces within the radius, so a wall far behind an object never darkens it. A point that lands outside the view hides nothing, so the edges of the view darken no more than its middle. A second pass at the size of the view blurs the result over 16 pixels of half the size, each weighted by how near it lies and by how near its depth lies to the depth of the pixel, so the darkening of one surface never bleeds onto the surface behind it. The `intensity` scales the darkening, and the `bias`, a share of the radius, keeps flat surfaces from darkening themselves.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), effects = {'ambientOcclusion'}})
+local wide = graphics3d.newAmbientOcclusion({radius = 2, intensity = 0.8})
+graphics3d.addEffect('wideOcclusion', wide)
+local overview = graphics3d.newCamera({position = m.vec3(0, 30, 30), effects = {'wideOcclusion'}})
+```
+
+A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`, whose `render` receives the G-buffer, the matrices of the view, the numbers that place its pixels and its occlusion image, and draws its passes through the frame composer. Its programs read the G-buffer with the functions of `haylen/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth.
+
+```cpp
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
+
+class Haze final : public haylen::graphics3d::ViewEffect3D {
+  public:
+    bool render(const Surfaces& surfaces) override {
+        // Draw passes that read surfaces.depth and surfaces.normals through surfaces.composer.
+        return false;
+    }
+};
+
+void HazePlugin::start(haylen::core::Engine& engine) {
+    haylen::graphics3d::Renderer3D& renderer = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    connection = renderer.addEffect("haze", std::make_shared<Haze>());
+}
+```
+
 ## Depth
 
 Each view has a depth image of its own, with the samples of its color. A view clears its depth and draws its opaque and masked surfaces with the depth test, so near surfaces hide far ones whatever order they were added in.
@@ -168,7 +206,7 @@ Each draw binds the block of its instance, the block of the lights of its view, 
 
 ## What a frame costs
 
-The views of a frame skip what their cameras cannot see, sort their draws and choose their lights on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their lists of draws and lights and their buffers, and the pipelines live with the programs once a view made them. Only the frame thread records the passes and the draws.
+The views of a frame skip what their cameras cannot see, sort their draws and choose their lights on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their G-buffers, their lists of draws and lights and their buffers, the effects keep their images for each view, and the pipelines live with the programs once a view made them. The thin G-buffer draws the opaque and masked surfaces once more, and ambient occlusion adds a pass at a quarter of the pixels of the view and one at all of them, while the lit surfaces of a view without effects read no occlusion image at all, through programs of their own. Only the frame thread records the passes and the draws.
 
 ## From C++
 
@@ -184,4 +222,4 @@ void MyScene::render(haylen::core::Engine& engine) {
 }
 ```
 
-The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::getStats` returns the views, passes, draw calls, instances, culled instances, lights taken and cut, shadow tiles, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::kMaxViewLights` holds the most lights of one view.
+The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::addEffect` adds an effect of the screen under a name with an optional `core::Lifetime` of its owner and returns its `core::Connection`, whose blocking keeps the views from running the effect. The function `Renderer3D::getStats` returns the views, passes, draw calls, effects run, instances, culled instances, lights taken and cut, shadow tiles, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::kMaxViewLights` holds the most lights of one view.

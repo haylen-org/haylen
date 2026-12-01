@@ -897,6 +897,64 @@ TEST_P(GpuRenderer3DTest, EndsAViewWithLogarithmicDepthAtTheFarPlaneOfItsCamera)
     expectColor(readScene(), 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
+// The ambient occlusion of a view darkens the ambient light of a floor and a wall where they meet and leaves it as it was a meter and more away from the crease, and the surfaces take it with and without logarithmic depth alike.
+TEST_P(GpuRenderer3DTest, DarkensTheAmbientLightInTheCreaseOfAFloorAndAWall) {
+    constexpr int kSide = 256;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const graphics3d::Mesh3D square = makeWall(true);
+    addLit(square, math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
+    addLit(square, math::Mat4::compose({0.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    camera.position = {0.0F, 1.0F, 3.0F};
+    camera.lookAt({0.0F, -1.0F, -2.0F});
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const int crease = static_cast<int>(camera.project({0.0F, -1.0F, -2.0F}, destination).y);
+
+    for (const bool logarithmic : {false, true}) {
+        camera.logarithmicDepth = logarithmic;
+        camera.effects.clear();
+        const graphics::Image plain = readScene();
+        camera.effects = {"ambientOcclusion"};
+        const graphics::Image occluded = readScene();
+
+        float darkest = 1.0F;
+        for (int y = std::max(0, crease - 4); y <= std::min(kSide - 1, crease + 4); ++y) {
+            for (int x = kSide / 4; x < kSide * 3 / 4; ++x) {
+                darkest = std::min(darkest, readLight(occluded, x, y) / std::max(readLight(plain, x, y), 1e-4F));
+            }
+        }
+
+        EXPECT_LT(darkest, 0.8F) << "with logarithmic depth " << logarithmic;
+        for (int y = 0; y < kSide; ++y) {
+            if (std::abs(y - crease) < 48) {
+                continue;
+            }
+
+            for (int x = 0; x < kSide; ++x) {
+                EXPECT_NEAR(readLight(occluded, x, y), readLight(plain, x, y), kLightTolerance) << "at " << x << ", " << y << " with logarithmic depth " << logarithmic;
+            }
+        }
+    }
+}
+
+// A floor that fills the view under a steep camera hides none of its own ambient light, up to the pixels at the edges of the view, whose samples that land outside the view hide nothing instead of reading the depth at the edge.
+TEST_P(GpuRenderer3DTest, LeavesAFloorUnoccludedToTheEdgesOfTheView) {
+    addLit(makeWall(true), math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    camera.position = {0.0F, 1.0F, 3.0F};
+    camera.lookAt({0.0F, -1.0F, 1.0F});
+    const graphics::Image plain = readScene();
+    camera.effects = {"ambientOcclusion"};
+    const graphics::Image occluded = readScene();
+
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            ASSERT_GT(readLight(plain, x, y), 0.1F) << "The floor does not fill the view at " << x << ", " << y << ".";
+            EXPECT_NEAR(readLight(occluded, x, y), readLight(plain, x, y), kLightTolerance) << "at " << x << ", " << y;
+        }
+    }
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer3DTest);
 
