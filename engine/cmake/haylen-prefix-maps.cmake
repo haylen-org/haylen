@@ -1,0 +1,11 @@
+# The maps of the folder of the toolchain, whose headers every compile includes, for the engine and for the apps that `haylen_add_app` builds. The Android NDK lies in the folder of the Android SDK of the person, which it names as `ndk/`. Emscripten builds its system libraries with its own sources named under `/emsdk/emscripten`, so the folder that holds Emscripten, its sysroot and the headers of its Clang takes `/emsdk`, and the source map of a page names every file of Emscripten the same way. Other toolchains lie in folders of the system, such as `/usr` or the folder of Xcode.
+function(haylen_toolchain_prefix_maps variable)
+  set(maps "")
+  if(ANDROID)
+    list(APPEND maps "-ffile-prefix-map=${CMAKE_ANDROID_NDK}/=ndk/")
+  elseif(EMSCRIPTEN)
+    get_filename_component(emscripten_folder "${EMSCRIPTEN_ROOT_PATH}/.." ABSOLUTE)
+    list(APPEND maps "-ffile-prefix-map=${emscripten_folder}/=/emsdk/")
+  endif()
+  set(${variable} "${maps}" PARENT_SCOPE)
+endfunction()

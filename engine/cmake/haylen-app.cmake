@@ -2,6 +2,8 @@
 # The tooling prepares the content that an app ships, the staged package of a Debug build or the protected release of a Release build with the bootstrap that the content tool writes for it, and the function places that content where the runtime of each platform reads it.
 # Xcode builds the apps of every Apple platform from the projects of the tooling, so the function builds only plain macOS executables there, such as those of CMake projects that consume the engine.
 
+include("${CMAKE_CURRENT_LIST_DIR}/haylen-prefix-maps.cmake")
+
 # The system frameworks that the engine needs on each Apple platform. The runtime links them, and the Apple SDK publishes them in haylen-apple.json, from which the Xcode projects of apps link them.
 # Every Apple platform plays its frames from a display link of QuartzCore, and on macOS miniaudio links CoreAudio and AudioToolbox instead of opening them while it runs.
 # Every Apple platform finds the fonts of the system through CoreText, Mac Catalyst reads the battery of the Mac from the power sources of IOKit, every Apple platform decodes videos with AVFoundation and CoreMedia, and SDL reads the keyboard layouts of macOS through Carbon and its controllers through IOKit, GameController, CoreHaptics and ForceFeedback.
@@ -246,9 +248,10 @@ function(haylen_add_app target)
   target_link_libraries(${target} PRIVATE ${libraries})
   # A Lua app may compile no source, so the language of the engine links it.
   set_target_properties(${target} PROPERTIES LINKER_LANGUAGE CXX)
-  # The app names the folders of the machine that builds it by fixed names, as the engine does: the headers of an installed SDK, which `HAYLEN_SDK_DIR` names, as `sdk/`, the files of the engine that it compiles as `engine/`, its project and the folder of its sources, which `HAYLEN_APP_SOURCE_DIR` names for a project that the tooling generates, as `app/`, its build tree as `build/` and the folder of each compile as `.`. A later map wins, so the files of the engine inside the SDK take `engine/`. MSVC has no such option.
+  # The app names the folders of the machine that builds it by fixed names, as the engine does: the toolchain as `haylen-prefix-maps.cmake` names it, the headers of an installed SDK, which `HAYLEN_SDK_DIR` names, as `sdk/`, the files of the engine that it compiles as `engine/`, its project and the folder of its sources, which `HAYLEN_APP_SOURCE_DIR` names for a project that the tooling generates, as `app/`, its build tree as `build/` and the folder of each compile as `.`. A later map wins, so the files of the engine inside the SDK take `engine/`. MSVC has no such option.
   if(NOT MSVC)
-    set(app_maps "-fdebug-prefix-map=${CMAKE_BINARY_DIR}=.")
+    haylen_toolchain_prefix_maps(app_maps)
+    list(APPEND app_maps "-fdebug-prefix-map=${CMAKE_BINARY_DIR}=.")
     if(HAYLEN_SDK_DIR)
       list(APPEND app_maps "-ffile-prefix-map=${HAYLEN_SDK_DIR}/=sdk/")
     endif()
