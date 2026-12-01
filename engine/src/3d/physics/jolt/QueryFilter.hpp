@@ -10,7 +10,7 @@
 
 namespace haylen::physics3d::jolt {
 
-// The filter of a query of a world, which finds the bodies whose category shares a bit with the mask of the query, as `CollisionFilter::canFind` says, and sensors only when the query asks for them.
+// The filter of a query of a world, which finds the bodies whose category shares a bit with the mask of the query, as `CollisionFilter::canFind` says, sensors only when the query asks for them, and never a soft body.
 class QueryFilter final : public JPH::ObjectLayerFilter {
   public:
     QueryFilter(const Layers& bodyLayers, std::uint32_t queryMask, bool findSensors) noexcept : layers(bodyLayers), filter{.mask = queryMask}, sensors(findSensors) {}

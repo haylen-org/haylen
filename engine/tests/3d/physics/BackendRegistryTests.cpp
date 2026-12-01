@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -13,6 +14,8 @@
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/BackendRegistry.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/3d/physics/SoftBody3D.hpp"
+#include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 
 namespace haylen::physics3d {
@@ -44,6 +47,9 @@ class BackendRegistryTest : public ::testing::Test {
 
       protected:
         [[nodiscard]] std::shared_ptr<const CollisionShape3D> buildShape(const CollisionShape3D::Settings&) const override {
+            throw std::logic_error("The recording backend makes no shapes.");
+        }
+        [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> buildSoftBodyShape(const SoftBodyShape3D::Settings&) const override {
             throw std::logic_error("The recording backend makes no shapes.");
         }
 
@@ -169,6 +175,69 @@ class BackendRegistryTest : public ::testing::Test {
             }
             void setChildTransform(BodyId, std::size_t, const Body::Transform&) override {
                 throw std::logic_error(kNoBodies);
+            }
+            [[nodiscard]] std::optional<SoftBodyId> addSoftBody(const SoftBody3D::Options&) override {
+                throw std::logic_error(kNoBodies);
+            }
+            void destroySoftBody(SoftBodyId) override {
+                throw std::logic_error(kNoBodies);
+            }
+            [[nodiscard]] bool isSoftBodyValid(SoftBodyId) const noexcept override {
+                return false;
+            }
+            [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> getSoftBodyShape(SoftBodyId) const override {
+                throw std::logic_error(kNoBodies);
+            }
+            [[nodiscard]] math::Box getSoftBodyBounds(SoftBodyId) const override {
+                throw std::logic_error(kNoBodies);
+            }
+            [[nodiscard]] bool isSoftBodyAwake(SoftBodyId) const override {
+                throw std::logic_error(kNoBodies);
+            }
+            void setSoftBodyAwake(SoftBodyId, bool) override {
+                throw std::logic_error(kNoBodies);
+            }
+            [[nodiscard]] int getSoftBodyIterations(SoftBodyId) const override {
+                throw std::logic_error(kNoBodies);
+            }
+            void setSoftBodyIterations(SoftBodyId, int) override {
+                throw std::logic_error(kNoBodies);
+            }
+            [[nodiscard]] float getSoftBodyValue(SoftBodyId, SoftBody3D::Value) const override {
+                throw std::logic_error(kNoBodies);
+            }
+            void setSoftBodyValue(SoftBodyId, SoftBody3D::Value, float) override {
+                throw std::logic_error(kNoBodies);
+            }
+            [[nodiscard]] CollisionFilter getSoftBodyFilter(SoftBodyId) const override {
+                throw std::logic_error(kNoBodies);
+            }
+            void setSoftBodyFilter(SoftBodyId, const CollisionFilter&) override {
+                throw std::logic_error(kNoBodies);
+            }
+            void readSoftBodyVertices(SoftBodyId, SoftBody3D::VertexData, std::span<float>) const override {
+                throw std::logic_error(kNoBodies);
+            }
+            void writeSoftBodyVelocities(SoftBodyId, std::span<const float>) override {
+                throw std::logic_error(kNoBodies);
+            }
+            [[nodiscard]] bool isSoftBodyVertexPinned(SoftBodyId, std::uint32_t) const override {
+                throw std::logic_error(kNoBodies);
+            }
+            void setSoftBodyVertexPinned(SoftBodyId, std::uint32_t, bool) override {
+                throw std::logic_error(kNoBodies);
+            }
+            void moveSoftBodyVertex(SoftBodyId, std::uint32_t, math::Vec3, float) override {
+                throw std::logic_error(kNoBodies);
+            }
+            void blowSoftBody(SoftBodyId, math::Vec3, float, bool, float) override {
+                throw std::logic_error(kNoBodies);
+            }
+            void skinSoftBody(SoftBodyId, std::span<const math::Mat4>, bool) override {
+                throw std::logic_error(kNoBodies);
+            }
+            void collectSoftBodies(const math::Box&, std::uint32_t, std::vector<SoftBodyId>& ids) const override {
+                ids.clear();
             }
             void collectActiveBodies(std::vector<BodyId>& ids) const override {
                 ids.clear();

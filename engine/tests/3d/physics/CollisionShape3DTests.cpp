@@ -13,6 +13,7 @@
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Math.hpp"
@@ -35,6 +36,9 @@ class CollisionShape3DTest : public ::testing::Test {
 
       protected:
         [[nodiscard]] std::shared_ptr<const CollisionShape3D> buildShape(const CollisionShape3D::Settings&) const override {
+            return nullptr;
+        }
+        [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> buildSoftBodyShape(const SoftBodyShape3D::Settings&) const override {
             return nullptr;
         }
     };

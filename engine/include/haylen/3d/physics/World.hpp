@@ -23,6 +23,7 @@
 #include "haylen/3d/physics/SensorEvent3D.hpp"
 #include "haylen/3d/physics/ShapeHit3D.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -79,6 +80,12 @@ class World final {
 
     // Makes a joint between the first body and the second one, or the world without a second, with the options that `Joint::Options` describes. Throws `std::invalid_argument` with a sentence that names the option for a value that is not finite or out of its range, for bodies of another world, for one body twice, for a path, a gear, a rack and pinion or a pulley without a second body, and for the joints of a gear or a rack and pinion that are not live hinges or sliders of this world.
     Joint addJoint(Joint::Type type, const Body& first, const std::optional<Body>& second, const Joint::Options& options = {});
+
+    // Makes a soft body of a template of the backend of the world. Throws `std::invalid_argument` as `SoftBody3D::Options::validate` does, and `std::length_error` when the world holds `maxBodies` bodies already, rigid and soft together.
+    SoftBody3D addSoftBody(const SoftBody3D::Options& options);
+
+    // Fills `softBodies` with the soft bodies whose bounds overlap the box and whose category the mask takes, which helpers such as wind act on. It clears the list first and allocates nothing once it grew.
+    void querySoftBodies(const math::Box& box, std::vector<SoftBody3D>& softBodies, std::uint32_t mask = ~std::uint32_t{0});
 
     // The joints that the last step broke.
     [[nodiscard]] const std::vector<JointBreak>& getJointBreaks() const noexcept {
@@ -258,6 +265,7 @@ class World final {
     friend class TrackedVehicle3D;
     friend class WheeledVehicle3D;
     friend class Joint;
+    friend class SoftBody3D;
 
     // The limits that break a joint, which the world checks after every step.
     struct BreakLimits {
@@ -291,6 +299,14 @@ class World final {
       private:
         std::vector<std::shared_ptr<Hook>>& entries;
         std::size_t base;
+    };
+
+    // A vertex of a soft body that follows a point of a body, in the space of the body.
+    struct SoftAttachment {
+        Simulation::SoftBodyId softBody = 0;
+        std::uint32_t vertex = 0;
+        Simulation::BodyId body = 0;
+        math::Vec3 local{};
     };
 
     // The transforms a body had after the last two steps it moved in, at the slot of the body.
@@ -352,6 +368,14 @@ class World final {
     // A teleport puts a body where the world did not see it move, so it draws there at once.
     void forgetMotion(Simulation::BodyId id);
 
+    // The soft body leaves the simulation with its attachments.
+    void destroySoftBody(Simulation::SoftBodyId id);
+    void attachSoftVertex(Simulation::SoftBodyId softBody, std::uint32_t vertex, const Body& body);
+    void detachSoftVertex(Simulation::SoftBodyId softBody, std::uint32_t vertex);
+
+    // Moves each attached vertex to where its body carries its point by the end of the step, and lets go of the vertices whose body or soft body is gone, which stay pinned where they are.
+    void moveAttachedVertices(float deltaSeconds);
+
     void destroyJoint(Simulation::JointId id);
     [[nodiscard]] BreakLimits getBreakLimits(Simulation::JointId id) const;
     void setBreakLimits(Simulation::JointId id, const BreakLimits& limits);
@@ -392,6 +416,9 @@ class World final {
     std::uint64_t motionStep = 0;
     std::vector<std::uint32_t> destroyedBodies;
     std::vector<Breakable> breakables;
+    std::vector<SoftAttachment> softAttachments;
+    std::vector<Simulation::SoftBodyId> softBodyIds;
+    std::vector<float> softVertices;
     std::vector<JointBreak> jointBreaks;
     mutable std::vector<Simulation::BodyId> transformIds;
 

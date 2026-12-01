@@ -7,6 +7,7 @@
 #include "haylen/3d/physics/BackendRegistry.hpp"
 #include "haylen/3d/physics/CollisionCategories.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/core/Connection.hpp"
@@ -69,6 +70,11 @@ class Physics3DPlugin final : public Plugin {
     // Makes a shape with the selected backend on the task pool, which suits meshes, hulls and heightfields, and hands the shape or the sentence of its failure to the completion on the frame thread.
     using ShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const physics3d::CollisionShape3D>>)>;
     void createShapeAsync(physics3d::CollisionShape3D::Settings settings, ShapeCompletion completion) const;
+
+    // Makes a template of soft bodies with the selected backend, at once or on the task pool, which suits a large cloth, and hands the template or the sentence of its failure to the completion on the frame thread. Throws as `physics3d::Backend::createSoftBodyShape` does.
+    [[nodiscard]] std::shared_ptr<const physics3d::SoftBodyShape3D> createSoftBodyShape(const physics3d::SoftBodyShape3D::Settings& settings) const;
+    using SoftBodyShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const physics3d::SoftBodyShape3D>>)>;
+    void createSoftBodyShapeAsync(physics3d::SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const;
 
   private:
     core::Engine* running = nullptr;

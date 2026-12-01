@@ -69,6 +69,7 @@ void World::destroy() noexcept {
     key = 0;
     hooks.clear();
     breakables.clear();
+    softAttachments.clear();
     jointBreaks.clear();
     listeners.clear();
     contactBegins.clear();
@@ -100,6 +101,87 @@ Body World::addBody(const Body::Options& options) {
     resolved.rotation = options.rotation.getNormalized();
     resolved.enhancedInternalEdgeRemoval = options.enhancedInternalEdgeRemoval.value_or(settings.enhancedInternalEdgeRemoval);
     return adoptBody(simulated.addBody(resolved));
+}
+
+SoftBody3D World::addSoftBody(const SoftBody3D::Options& options) {
+    Simulation& simulated = changeSimulation();
+    options.validate(getBackendName());
+
+    SoftBody3D::Options resolved = options;
+    resolved.rotation = options.rotation.getNormalized();
+    const std::optional<Simulation::SoftBodyId> id = simulated.addSoftBody(resolved);
+    if (!id) {
+        throw std::length_error("The 3D physics world holds \"maxBodies\" bodies already, rigid and soft together. Raise \"maxBodies\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world, or destroy bodies it no longer needs.");
+    }
+
+    return {this, key, *id};
+}
+
+void World::querySoftBodies(const math::Box& box, std::vector<SoftBody3D>& softBodies, std::uint32_t mask) {
+    getSimulation().collectSoftBodies(box, mask, softBodyIds);
+    softBodies.clear();
+    for (const Simulation::SoftBodyId id : softBodyIds) {
+        softBodies.emplace_back(this, key, id);
+    }
+}
+
+void World::destroySoftBody(Simulation::SoftBodyId id) {
+    changeSimulation().destroySoftBody(id);
+    std::erase_if(softAttachments, [id](const SoftAttachment& each) { return each.softBody == id; });
+}
+
+// The vertex attaches where it stands now, in the space of the body.
+void World::attachSoftVertex(Simulation::SoftBodyId softBody, std::uint32_t vertex, const Body& body) {
+    Simulation& simulated = changeSimulation();
+    const std::size_t count = simulated.getSoftBodyShape(softBody)->getVertexCount();
+    softVertices.resize(count * 3);
+    simulated.readSoftBodyVertices(softBody, SoftBody3D::VertexData::Position, softVertices);
+
+    const math::Vec3 point{softVertices[vertex * 3], softVertices[vertex * 3 + 1], softVertices[vertex * 3 + 2]};
+    const Body::Transform transform = simulated.getBodyTransform(body.getId());
+    const math::Vec3 local = transform.rotation.getInverse().rotate(point - transform.position);
+    detachSoftVertex(softBody, vertex);
+    simulated.setSoftBodyVertexPinned(softBody, vertex, true);
+    softAttachments.push_back({.softBody = softBody, .vertex = vertex, .body = body.getId(), .local = local});
+}
+
+void World::detachSoftVertex(Simulation::SoftBodyId softBody, std::uint32_t vertex) {
+    const auto found = std::ranges::find_if(softAttachments, [softBody, vertex](const SoftAttachment& each) { return each.softBody == softBody && each.vertex == vertex; });
+    if (found == softAttachments.end()) {
+        return;
+    }
+
+    softAttachments.erase(found);
+    simulation->setSoftBodyVertexPinned(softBody, vertex, true);
+}
+
+// The body moves its point at its velocity through the step, so the vertex reaches the point where the body carries it by the end of the step.
+void World::moveAttachedVertices(float deltaSeconds) {
+    if (deltaSeconds <= 0.0F) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < softAttachments.size();) {
+        const SoftAttachment& attachment = softAttachments[index];
+        if (!simulation->isSoftBodyValid(attachment.softBody)) {
+            softAttachments[index] = softAttachments.back();
+            softAttachments.pop_back();
+            continue;
+        }
+
+        if (!simulation->isBodyValid(attachment.body)) {
+            simulation->setSoftBodyVertexPinned(attachment.softBody, attachment.vertex, true);
+            softAttachments[index] = softAttachments.back();
+            softAttachments.pop_back();
+            continue;
+        }
+
+        const Body::Transform transform = simulation->getBodyTransform(attachment.body);
+        const math::Vec3 point = transform.position + transform.rotation.rotate(attachment.local);
+        const math::Vec3 velocity = simulation->getVelocityAt(attachment.body, point);
+        simulation->moveSoftBodyVertex(attachment.softBody, attachment.vertex, point + velocity * deltaSeconds, deltaSeconds);
+        ++index;
+    }
 }
 
 Body World::adoptBody(std::optional<Simulation::BodyId> id) {
@@ -159,6 +241,7 @@ void World::step(float deltaSeconds) {
         return;
     }
 
+    moveAttachedVertices(deltaSeconds);
     const Simulation::StepReport report = changeSimulation().step(deltaSeconds);
     lastStep = deltaSeconds;
     reportLimits(report);

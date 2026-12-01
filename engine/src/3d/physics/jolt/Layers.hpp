@@ -14,13 +14,14 @@
 
 namespace haylen::physics3d::jolt {
 
-// The layers of the bodies of a world. The object layer of a body of Jolt is the index of its collision filter and its part of the broad phase in a table, which grows as bodies take filters it does not hold yet, so every filter of 32 categories, 32 bits of mask and a group fits. The broad phase keeps bodies that never move, bodies that move and sensors apart, so bodies that never move never test each other and a sensor never tests another. Only the thread that steps the world adds to the table, between steps, so the threads of a step read it without a lock.
+// The layers of the bodies of a world. The object layer of a body of Jolt is the index of its collision filter and its part of the broad phase in a table, which grows as bodies take filters it does not hold yet, so every filter of 32 categories, 32 bits of mask and a group fits. The broad phase keeps bodies that never move, bodies that move, sensors and soft bodies apart, so bodies that never move never test each other, a sensor never tests another, and soft bodies meet only the rigid bodies that are not sensors. Only the thread that steps the world adds to the table, between steps, so the threads of a step read it without a lock.
 class Layers final {
   public:
     enum class Part : std::uint8_t {
         Static,
         Moving,
         Sensor,
+        Soft,
     };
 
     Layers();
@@ -49,7 +50,7 @@ class Layers final {
     }
 
   private:
-    static constexpr JPH::uint kParts = 3;
+    static constexpr JPH::uint kParts = 4;
 
     struct Entry {
         CollisionFilter filter;
@@ -68,7 +69,7 @@ class Layers final {
         const Layers& layers;
     };
 
-    // A body that moves meets every part, a sensor meets what never moves and what moves, and a body that never moves meets only what moves.
+    // A body that moves meets every part, a sensor and a soft body meet what never moves and what moves, and a body that never moves meets only what moves.
     class BroadPhaseFilter final : public JPH::ObjectVsBroadPhaseLayerFilter {
       public:
         explicit BroadPhaseFilter(const Layers& owner) noexcept : layers(owner) {}

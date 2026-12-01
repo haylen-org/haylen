@@ -1,0 +1,290 @@
+#include "haylen/3d/physics/SoftBody3D.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <format>
+#include <stdexcept>
+
+#include "3d/physics/WorldSlots.hpp"
+#include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/3d/physics/World.hpp"
+
+namespace haylen::physics3d {
+
+void SoftBody3D::Options::validate(std::string_view backend) const {
+    if (shape == nullptr) {
+        throw std::invalid_argument("A 3D soft body needs a template, the option \"shape\".");
+    }
+
+    if (shape->getBackendName() != backend) {
+        throw std::invalid_argument(std::format("The template of a 3D soft body was made by the 3D physics backend \"{}\", and the world takes only templates of its own backend \"{}\".", shape->getBackendName(), backend));
+    }
+
+    if (!position.isFinite()) {
+        throw std::invalid_argument("The position of a 3D soft body must be a vector of three finite numbers.");
+    }
+
+    const float length = rotation.getLength();
+    if (!std::isfinite(length) || std::abs(length - 1.0F) > 1.0e-3F) {
+        throw std::invalid_argument("The rotation of a 3D soft body must be a rotation, a quaternion of length one.");
+    }
+
+    if (iterations < 1 || iterations > kMaxIterations) {
+        throw std::invalid_argument(std::format("The iterations of a 3D soft body take 1 to {}.", kMaxIterations));
+    }
+
+    const std::array<float, 6> amounts{pressure, linearDamping, maxLinearSpeed, friction, restitution, vertexRadius};
+    if (!std::ranges::all_of(amounts, [](float each) { return std::isfinite(each) && each >= 0.0F; }) || !std::isfinite(gravityScale)) {
+        throw std::invalid_argument("The pressure, linear damping, max linear speed, friction, restitution and vertex radius of a 3D soft body must be finite numbers of zero or more, and its gravity scale a finite number.");
+    }
+}
+
+World& SoftBody3D::checkedWorld() const {
+    if (world == nullptr || !WorldSlots::isLive(key)) {
+        throw std::logic_error("The 3D physics world of the soft body was destroyed.");
+    }
+
+    if (!world->getSimulation().isSoftBodyValid(id)) {
+        throw std::logic_error("The 3D soft body was destroyed.");
+    }
+
+    return *world;
+}
+
+bool SoftBody3D::isValid() const noexcept {
+    return world != nullptr && WorldSlots::isLive(key) && world->simulation->isSoftBodyValid(id);
+}
+
+void SoftBody3D::destroy() {
+    if (!isValid()) {
+        return;
+    }
+
+    world->destroySoftBody(id);
+}
+
+std::shared_ptr<const SoftBodyShape3D> SoftBody3D::getShape() const {
+    return checkedWorld().getSimulation().getSoftBodyShape(id);
+}
+
+std::size_t SoftBody3D::getVertexCount() const {
+    return getShape()->getVertexCount();
+}
+
+math::Box SoftBody3D::getBounds() const {
+    return checkedWorld().getSimulation().getSoftBodyBounds(id);
+}
+
+bool SoftBody3D::isAwake() const {
+    return checkedWorld().getSimulation().isSoftBodyAwake(id);
+}
+
+void SoftBody3D::setAwake(bool value) {
+    checkedWorld().changeSimulation().setSoftBodyAwake(id, value);
+}
+
+int SoftBody3D::getIterations() const {
+    return checkedWorld().getSimulation().getSoftBodyIterations(id);
+}
+
+void SoftBody3D::setIterations(int value) {
+    World& owner = checkedWorld();
+    if (value < 1 || value > kMaxIterations) {
+        throw std::invalid_argument(std::format("The iterations of a 3D soft body take 1 to {}.", kMaxIterations));
+    }
+
+    owner.changeSimulation().setSoftBodyIterations(id, value);
+}
+
+float SoftBody3D::getValue(Value which) const {
+    return checkedWorld().getSimulation().getSoftBodyValue(id, which);
+}
+
+// Every number of a soft body is zero or more, but the gravity scale, which turns gravity around below zero.
+void SoftBody3D::setValue(Value which, std::string_view name, float value) {
+    World& owner = checkedWorld();
+    const bool signedValue = which == Value::GravityScale;
+    if (!std::isfinite(value) || (!signedValue && value < 0.0F)) {
+        throw std::invalid_argument(std::format("The {} of a 3D soft body must be a finite number{}.", name, signedValue ? "" : " of zero or more"));
+    }
+
+    owner.changeSimulation().setSoftBodyValue(id, which, value);
+}
+
+float SoftBody3D::getPressure() const {
+    return getValue(Value::Pressure);
+}
+
+void SoftBody3D::setPressure(float value) {
+    setValue(Value::Pressure, "pressure", value);
+}
+
+float SoftBody3D::getLinearDamping() const {
+    return getValue(Value::LinearDamping);
+}
+
+void SoftBody3D::setLinearDamping(float value) {
+    setValue(Value::LinearDamping, "linear damping", value);
+}
+
+float SoftBody3D::getMaxLinearSpeed() const {
+    return getValue(Value::MaxLinearSpeed);
+}
+
+void SoftBody3D::setMaxLinearSpeed(float value) {
+    setValue(Value::MaxLinearSpeed, "max linear speed", value);
+}
+
+float SoftBody3D::getGravityScale() const {
+    return getValue(Value::GravityScale);
+}
+
+void SoftBody3D::setGravityScale(float value) {
+    setValue(Value::GravityScale, "gravity scale", value);
+}
+
+float SoftBody3D::getFriction() const {
+    return getValue(Value::Friction);
+}
+
+void SoftBody3D::setFriction(float value) {
+    setValue(Value::Friction, "friction", value);
+}
+
+float SoftBody3D::getRestitution() const {
+    return getValue(Value::Restitution);
+}
+
+void SoftBody3D::setRestitution(float value) {
+    setValue(Value::Restitution, "restitution", value);
+}
+
+float SoftBody3D::getVertexRadius() const {
+    return getValue(Value::VertexRadius);
+}
+
+void SoftBody3D::setVertexRadius(float value) {
+    setValue(Value::VertexRadius, "vertex radius", value);
+}
+
+float SoftBody3D::getVolume() const {
+    return getValue(Value::Volume);
+}
+
+CollisionFilter SoftBody3D::getFilter() const {
+    return checkedWorld().getSimulation().getSoftBodyFilter(id);
+}
+
+void SoftBody3D::setFilter(const CollisionFilter& value) {
+    checkedWorld().changeSimulation().setSoftBodyFilter(id, value);
+}
+
+void SoftBody3D::requireVertex(std::uint32_t vertex) const {
+    const std::size_t count = getVertexCount();
+    if (vertex >= count) {
+        throw std::out_of_range(std::format("The 3D soft body has {} vertices, and the call names a vertex past the last one.", count));
+    }
+}
+
+void SoftBody3D::requireValues(std::size_t count) const {
+    const std::size_t needed = getVertexCount() * 3;
+    if (count < needed) {
+        throw std::invalid_argument(std::format("The vertices of the 3D soft body take {} floats, three for each vertex, and the values hold {}.", needed, count));
+    }
+}
+
+void SoftBody3D::readVertices(VertexData which, std::span<float> values) const {
+    const World& owner = checkedWorld();
+    requireValues(values.size());
+    owner.getSimulation().readSoftBodyVertices(id, which, values);
+}
+
+void SoftBody3D::writeVelocities(std::span<const float> values) {
+    World& owner = checkedWorld();
+    requireValues(values.size());
+    const std::span<const float> used = values.first(getVertexCount() * 3);
+    if (!std::ranges::all_of(used, [](float each) { return std::isfinite(each); })) {
+        throw std::invalid_argument("The velocities of the vertices of a 3D soft body must be finite numbers.");
+    }
+
+    owner.changeSimulation().writeSoftBodyVelocities(id, used);
+}
+
+bool SoftBody3D::isPinned(std::uint32_t vertex) const {
+    const World& owner = checkedWorld();
+    requireVertex(vertex);
+    return owner.getSimulation().isSoftBodyVertexPinned(id, vertex);
+}
+
+// A vertex that stops being pinned also stops following its body.
+void SoftBody3D::setPinned(std::uint32_t vertex, bool value) {
+    World& owner = checkedWorld();
+    requireVertex(vertex);
+    if (!value) {
+        owner.detachSoftVertex(id, vertex);
+    }
+
+    owner.changeSimulation().setSoftBodyVertexPinned(id, vertex, value);
+}
+
+void SoftBody3D::moveVertices(std::span<const std::uint32_t> vertices, std::span<const float> targets, float seconds) {
+    World& owner = checkedWorld();
+    if (!std::isfinite(seconds) || seconds <= 0.0F) {
+        throw std::invalid_argument("A 3D soft body moves its pinned vertices over a time above zero.");
+    }
+
+    if (targets.size() < vertices.size() * 3 || !std::ranges::all_of(targets.first(vertices.size() * 3), [](float each) { return std::isfinite(each); })) {
+        throw std::invalid_argument("The targets of the pinned vertices of a 3D soft body take three finite numbers for each vertex.");
+    }
+
+    Simulation& simulation = owner.changeSimulation();
+    for (const std::uint32_t vertex : vertices) {
+        requireVertex(vertex);
+        if (!simulation.isSoftBodyVertexPinned(id, vertex)) {
+            throw std::invalid_argument("Only a pinned vertex of a 3D soft body moves to a target. Pin each vertex before it moves.");
+        }
+    }
+
+    for (std::size_t index = 0; index < vertices.size(); ++index) {
+        const math::Vec3 target{targets[index * 3], targets[index * 3 + 1], targets[index * 3 + 2]};
+        simulation.moveSoftBodyVertex(id, vertices[index], target, seconds);
+    }
+}
+
+void SoftBody3D::attach(std::uint32_t vertex, const Body& body) {
+    World& owner = checkedWorld();
+    requireVertex(vertex);
+    if (body.getWorldKey() != key || !owner.getSimulation().isBodyValid(body.getId())) {
+        throw std::invalid_argument("A vertex of a 3D soft body attaches to a live body of its own world.");
+    }
+
+    owner.attachSoftVertex(id, vertex, body);
+}
+
+void SoftBody3D::detach(std::uint32_t vertex) {
+    World& owner = checkedWorld();
+    requireVertex(vertex);
+    owner.detachSoftVertex(id, vertex);
+}
+
+void SoftBody3D::applyWind(math::Vec3 air, float drag, bool acceleration, float deltaSeconds) {
+    World& owner = checkedWorld();
+    if (!air.isFinite() || !std::isfinite(drag) || drag < 0.0F || !std::isfinite(deltaSeconds) || deltaSeconds < 0.0F) {
+        throw std::invalid_argument("The wind on a 3D soft body takes a finite air velocity and a drag and a time of zero or more.");
+    }
+
+    owner.changeSimulation().blowSoftBody(id, air, drag, acceleration, deltaSeconds);
+}
+
+void SoftBody3D::skin(std::span<const math::Mat4> joints, bool hard) {
+    World& owner = checkedWorld();
+    const std::size_t expected = getShape()->getJointCount();
+    if (joints.size() != expected) {
+        throw std::invalid_argument(std::format("The template of the 3D soft body skins its vertices to {} joints, and the skin received {} matrices.", expected, joints.size()));
+    }
+
+    owner.changeSimulation().skinSoftBody(id, joints, hard);
+}
+
+} // namespace haylen::physics3d

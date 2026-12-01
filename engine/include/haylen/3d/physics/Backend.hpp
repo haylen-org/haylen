@@ -5,6 +5,7 @@
 
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 
 namespace haylen::core {
@@ -30,9 +31,13 @@ class Backend {
     // Checks the settings and makes a shape that the worlds of this backend share. A backend makes shapes on any thread, since a shape belongs to no world, so heavy shapes such as meshes build on the task pool. Throws `std::invalid_argument` as `CollisionShape3D::Settings::validate` does, and with a sentence that says what to change when the backend cannot hold the shape, such as a mesh too large for it.
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> createShape(const CollisionShape3D::Settings& settings) const;
 
+    // Checks the settings and makes a template of soft bodies that the worlds of this backend share, on any thread as a shape is made, so a large cloth builds on the task pool. Throws `std::invalid_argument` as `SoftBodyShape3D::Settings::validate` does.
+    [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> createSoftBodyShape(const SoftBodyShape3D::Settings& settings) const;
+
   protected:
     // Makes a shape from settings that `createShape` checked, on any thread.
     [[nodiscard]] virtual std::shared_ptr<const CollisionShape3D> buildShape(const CollisionShape3D::Settings& settings) const = 0;
+    [[nodiscard]] virtual std::shared_ptr<const SoftBodyShape3D> buildSoftBodyShape(const SoftBodyShape3D::Settings& settings) const = 0;
 };
 
 } // namespace haylen::physics3d

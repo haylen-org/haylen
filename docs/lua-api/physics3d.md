@@ -39,6 +39,12 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.newConvexHullAsync(points, options)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newMeshAsync(positions, indices)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newHeightFieldAsync(heights, sampleCount, options)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.newCloth(options)`](#physics3dnewclothoptions) | A [`SoftBodyShape3D`](#softbodyshape3d) | [SoftBodyShape3D](#softbodyshape3d) |
+| [`physics3d.newRope(options)`](#physics3dnewropeoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
+| [`physics3d.newSoftBox(options)`](#physics3dnewsoftboxoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
+| [`physics3d.newSoftSphere(options)`](#physics3dnewsoftsphereoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
+| [`physics3d.newSoftBodyShape(options)`](#physics3dnewsoftbodyshapeoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
+| [`physics3d.newSoftBodyShapeAsync(options)`](#physics3dnewsoftbodyshapeasyncoptions) | A promise of a `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 
 ## PhysicsWorld3D
 
@@ -165,8 +171,9 @@ Returns a table that tells what the world holds and what its last step cost.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `bodies` | integer | The bodies of the world. |
-| `activeBodies` | integer | The bodies that are awake. |
+| `bodies` | integer | The rigid bodies of the world. |
+| `softBodies` | integer | The soft bodies of the world. |
+| `activeBodies` | integer | The rigid and soft bodies that are awake. |
 | `stepThreads` | integer | The threads that the last step ran on, or 0 before the first step. |
 | `stepMilliseconds` | number | The milliseconds that the last step took. |
 | `temporaryMemoryPeak` | integer | The most bytes of the temporary memory that any step used. |
@@ -561,7 +568,7 @@ Makes a force field of the world. The table `options` is required, and an unknow
 - A `'radial'` field pulls toward its center, like a magnet or the gravity of a small planet, and pushes away with a negative strength.
 - A `'directional'` field pushes along `direction`, like an area of other gravity or a jet of air.
 - A `'vortex'` field swirls around `direction`, counterclockwise as seen from where it points.
-- A `'wind'` field is air that moves along `direction` at the speed `strength` and drags each body toward its velocity by the share `airDrag` of the difference each second.
+- A `'wind'` field is air that moves along `direction` at the speed `strength` and drags each body toward its velocity by the share `airDrag` of the difference each second, and drags each [soft body](#softbody3d) whose bounds have their center inside as [`softBody:applyWind`](#softbodyapplywindair-drag-seconds-options) does. The other kinds act on rigid bodies alone.
 - A `'buoyancy'` field is water, whose surface is the top face of its box. It floats each body by the volume it has under the surface, with the density of the water against that of the body, so a body lighter than the water floats and a heavier one sinks.
 
 | Option | Type | Default | Meaning |
@@ -1069,6 +1076,214 @@ Stops the boat at once and leaves its body to the world. Destroying a destroyed 
 | `body` | Body3D | read | The hull. |
 | `water` | ForceField3D | read | The water it floats on. |
 | `valid` | boolean | read | Whether the boat and its world live. |
+
+## SoftBodyShape3D
+
+A `SoftBodyShape3D`, named `haylen.SoftBodyShape3D` in messages, is the template of soft bodies: the vertices of a cloth, a rope or a soft volume at rest, the faces that collide and catch the pressure and the wind, and the constraints that hold the vertices together. A template never changes, so many soft bodies of any world share one. The [guide](../3d/physics.md#soft-bodies) explains how soft bodies move. Vertices count from one, like a Lua array.
+
+Every maker takes these keys beside its own, and an unknown key raises `Unknown option "<key>".`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mass` | number | `1` | The mass of the template in kilograms, which spreads over the vertices that are not pinned. |
+| `stretchCompliance` | number | `0` | How much the edges of the faces and of the list `edges` give under a force, in meters per newton, so `0` holds them rigid. |
+| `shearCompliance` | number | `0` | How much the edge across each quad of two faces gives. |
+| `bend` | string | `'distance'` | How the faces resist folding along the edges they share: `'none'`, `'distance'`, through an edge across each pair of faces, or `'dihedral'`, through the angle between them, which costs the most and holds faces that start bent. |
+| `bendCompliance` | number | `0` | How much the bend of the faces and the bend edges give. |
+| `volumeCompliance` | number | `0` | How much the tetrahedra give, which keep the volume of a solid. |
+| `tether` | string | `'none'`, `'geodesic'` for a pinned cloth, `'straight'` for a pinned rope | A tether keeps each vertex within its rest distance of the nearest pinned vertex, `'straight'` in a line or `'geodesic'` along the edges, so a long cloth or rope never stretches under its own weight. A tether without a pinned vertex raises `A tether of a 3D soft body holds its vertices to its pinned vertices, so it needs a pinned vertex.`. |
+| `tetherStretch` | number | `1` | How much longer than at rest a tether lets a vertex go, 1 or more. |
+
+A negative compliance or a mass that is not above zero raises a sentence that names the value.
+
+### physics3d.newCloth(options)
+
+Makes a cloth of `columns` by `rows` vertices that spans `width` meters along `x` and `height` along `y`, centered on the origin and facing positive `z`. Its vertices go row by row from the top left corner, so the top row holds the first `columns` vertices.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width`, `height` | number | `1`, `1` | The size of the cloth in meters. |
+| `columns`, `rows` | integer | `11`, `11` | The vertices along each side, from 2 to 1024. |
+| `pin` | string | `'none'` | The vertices that hold the cloth: `'none'`, `'topEdge'`, `'topCorners'`, `'corners'` or `'leftEdge'`. |
+
+```lua
+local flag = physics3d.newCloth({width = 2, height = 1.2, columns = 21, rows = 13, pin = 'leftEdge', bendCompliance = 0.001})
+```
+
+### physics3d.newRope(options)
+
+Makes a rope from `start` to `end` in `segments` links, whose vertices go from the start to the end. An edge across each two links holds its bend.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `start`, `end` | Vec3 | `{0, 0, 0}`, `{0, -1, 0}` | The two ends of the rope in its own space. Lua names the key `end` as `['end']`. |
+| `segments` | integer | `10` | The links of the rope, from 1 to 1024. |
+| `pinStart`, `pinEnd` | boolean | `true`, `false` | Whether each end is pinned. |
+
+```lua
+local rope = physics3d.newRope({start = {0, 0, 0}, ['end'] = {0, -3, 0}, segments = 24})
+```
+
+### physics3d.newSoftBox(options)
+
+Makes a soft box of `size` meters, `{1, 1, 1}` by default, filled with tetrahedra between `resolution` vertices along each side, from 2 to 1024, `4` by default.
+
+```lua
+local jelly = physics3d.newSoftBox({size = {0.6, 0.6, 0.6}, resolution = 5, volumeCompliance = 0.0001})
+```
+
+### physics3d.newSoftSphere(options)
+
+Makes a closed sphere of `rings` rings of `segments` vertices between its two poles, which the `pressure` of its soft body fills like a balloon. Its `radius` is `0.5`, its `rings` `12`, from 1 to 1024, and its `segments` `24`, from 3 to 1024, unless the options say otherwise.
+
+```lua
+local balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.4, stretchCompliance = 0.0005}), position = {0, 2, 0}, pressure = 2000})
+```
+
+### physics3d.newSoftBodyShape(options)
+
+Makes a template of a mesh of the app, such as the cloth of a model.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `vertices` | list of Vec3 or FloatBuffer | required | The vertices at rest, or three numbers for each vertex. |
+| `faces` | list | none | Three vertices for each face, whose corners run counter-clockwise on their front, outward on a closed surface. |
+| `edges`, `bendEdges` | list | none | Two vertices for each edge beside those the faces give, which take `stretchCompliance`, or `bendCompliance` for a bend edge. |
+| `tetrahedra` | list | none | Four vertices for each tetrahedron, which keeps the volume of a solid. |
+| `pinned` | list | none | The pinned vertices, which no force moves and the app moves itself. |
+| `inverseBinds` | list of numbers or FloatBuffer | none | Sixteen numbers for each joint of a skin, column by column, which take the skinned vertices from the space of the soft body into the space of the joint. |
+| `skinned` | list | none | The skinned vertices, tables `{vertex, joints, weights, maxDistance, backStopDistance, backStopRadius}` that follow up to four joints by their weights and move away from their skinned place by at most `maxDistance` meters, `0` by default, which holds them there. A back stop keeps a vertex out of a sphere of `backStopRadius` meters, `40` by default, that starts `backStopDistance` meters behind its skinned place, against the normal of its faces, which approximates the body under the cloth. |
+
+- Vertices that are not finite raise `The vertices of a 3D soft body must have finite coordinates.`.
+- Faces, edges or tetrahedra whose count does not fit raise `The faces of a 3D soft body take three vertices each.`, `The edges of a 3D soft body take two vertices each.` and `The tetrahedra of a 3D soft body take four vertices each.`.
+- A face, an edge or a tetrahedron that names a vertex past the last one, names one vertex twice or joins two vertices at the same place raises a sentence that says so, such as `The faces of a 3D soft body join different vertices, and one of them names a vertex twice.`, and a tetrahedron that lies flat raises `The tetrahedra of a 3D soft body hold a volume, and one of them lies flat.`.
+- A skinned vertex without a weight above zero, or with a weight that names a joint without an inverse bind, raises a sentence that says what it takes.
+
+```lua
+local sail = physics3d.newSoftBodyShape({vertices = positions, faces = indices, pinned = {1, 2, 3}, bend = 'dihedral'})
+```
+
+### physics3d.newSoftBodyShapeAsync(options)
+
+Makes the template of `physics3d.newSoftBodyShape` on the task pool, which suits a large cloth, and returns a promise that resolves with the template or rejects with the sentence of what is wrong.
+
+```lua
+local shape = physics3d.newSoftBodyShapeAsync({vertices = positions, faces = indices, pinned = mast}):await()
+```
+
+### SoftBodyShape3D members
+
+| Member | Type | Meaning |
+| --- | --- | --- |
+| `vertexCount` | integer | The vertices of the template. |
+| `jointCount` | integer | The joints that its skinned vertices follow, as many as its inverse binds. |
+| `backend` | string | The backend that made the template. |
+| `shape:faces()` | list | The faces as three vertices each, counted from one, which a mesh that draws the soft body takes as its indices. |
+| `shape:pinned()` | list | The pinned vertices of the template. |
+
+## SoftBody3D
+
+A `SoftBody3D`, named `haylen.SoftBody3D` in messages, is a cloth, a rope or a soft volume of a world, whose vertices the world moves in every step. Its vertices collide with the rigid bodies of the world and push them, while the queries of the world, sensors and virtual characters find rigid bodies alone. The [guide](../3d/physics.md#soft-bodies) explains how they move. Every member but `valid` and `destroy` raises `The 3D soft body was destroyed.` once it is gone, and `The 3D physics world of the soft body was destroyed.` once its world is gone. A vertex past the last one raises `The 3D soft body has <count> vertices, and the call names a vertex past the last one.`.
+
+### world:addSoftBody(options)
+
+Makes a soft body of a template. An unknown key raises `Unknown option "<key>".`, and a world that holds `maxBodies` bodies, rigid and soft together, raises a sentence that says to raise `maxBodies`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | SoftBodyShape3D | required | The template. A missing one raises `A 3D soft body needs a template, the option "shape".`. |
+| `position`, `rotation` | Vec3, Quat | the origin, no turn | Where the template goes in the world. |
+| `iterations` | integer | `5` | The passes of the solver over the constraints in each collision step, from 1 to 255. More passes hold a cloth stiffer. |
+| `pressure` | number | `0` | The pressure that fills a closed surface, in pascals times cubic meters. |
+| `linearDamping` | number | `0.1` | The share of its speed that each vertex loses each second. |
+| `maxLinearSpeed` | number | `500` | The fastest a vertex moves, in meters per second. |
+| `gravityScale` | number | `1` | How much gravity pulls it. |
+| `friction`, `restitution` | number | `0.2`, `0` | How its vertices slide on and bounce off what they touch. |
+| `vertexRadius` | number | `0` | How far its vertices keep from what they collide with, in meters. |
+| `sleepEnabled` | boolean | `true` | Whether it sleeps once its vertices rest. |
+| `doubleSided` | boolean | `false` | Whether it collides with both sides of its faces. |
+| `category`, `mask`, `group` | as for bodies | as for bodies | Its collision filter, as the options of the same names of `world:addBody` give it. |
+
+```lua
+local flag = world:addSoftBody({shape = physics3d.newCloth({pin = 'leftEdge'}), position = {0, 3, 0}})
+```
+
+### softBody:readPositions(buffer, first)
+
+Copies the position of every vertex in the world into the `FloatBuffer` `buffer`, three floats for each vertex in order, from the position `first`, 1 unless the call names another, which updates the mesh that draws the soft body in one call. The methods `softBody:readVelocities(buffer, first)` and `softBody:readNormals(buffer, first)` copy the velocities and the normals, where a normal is the average of the faces around the vertex by their areas. A buffer without three floats for each vertex raises `The vertices of the 3D soft body take <count> floats, three for each vertex, and the values hold <count>.`.
+
+```lua
+local positions = collections.newFloatBuffer(flag.vertexCount * 3)
+
+function scene:draw()
+    flag:readPositions(positions)
+end
+```
+
+### softBody:writeVelocities(buffer, first)
+
+Gives every vertex that is not pinned the velocity of the buffer, three floats for each vertex, and wakes the soft body.
+
+### softBody:isPinned(vertex)
+
+Tells whether the vertex is pinned. A pinned vertex keeps its place against every force until the app moves it.
+
+### softBody:setPinned(vertex, pinned)
+
+Pins the vertex where it stands, or lets it go, so it takes its share of the mass again and stops following its body.
+
+### softBody:moveVertices(vertices, targets, seconds)
+
+Moves each pinned vertex of the list `vertices` to its target, a `Vec3` of the list `targets` or three numbers of a `FloatBuffer` for each vertex, over the seconds, so it pulls the vertices around it as it goes, and keeps it at that velocity until it moves again, as a kinematic body does. A vertex that is not pinned raises `Only a pinned vertex of a 3D soft body moves to a target. Pin each vertex before it moves.`.
+
+```lua
+curtain:moveVertices({1, 2}, {{-1, 2, 0}, {-0.8, 2, 0}}, 0.5)
+```
+
+### softBody:attach(vertex, body)
+
+Pins the vertex to the body where the vertex stands in the body now, so the vertex follows the body in every step, such as a flag on a moving pole or a rope tied to a crate. The body drags the soft body and feels none of its pull. The attachment ends with the body, and the vertex stays pinned where it was. A body of another world raises `A vertex of a 3D soft body attaches to a live body of its own world.`.
+
+```lua
+rope:attach(1, crane.hook)
+```
+
+### softBody:detach(vertex)
+
+Ends the attachment of the vertex, which stays pinned where it is.
+
+### softBody:skin(matrices, hard)
+
+Moves the skinned vertices of the template to where the joints carry them, from the matrices of the joints in the world, a `FloatBuffer` of sixteen numbers for each joint, column by column, or a list of `Mat4` values, one for each inverse bind. Cloth then follows the character it is skinned to and simulates within the distance each vertex allows. With `hard` set to `true`, every skinned vertex goes to its skinned place, as the first skin of a soft body always does, which suits a teleport. A count of matrices other than the joints of the template raises `The template of the 3D soft body skins its vertices to <count> joints, and the skin received <count> matrices.`.
+
+```lua
+function scene:fixedUpdate(seconds)
+    self.cape:skin(self.jointMatrices)
+    self.world:step(seconds)
+end
+```
+
+### softBody:applyWind(air, drag, seconds, options)
+
+Drags each face of the awake soft body toward the velocity `air` for the next step of `seconds`, by the part of its area that faces the air: by the share `drag` of the difference each second, or, with `{acceleration = false}`, as a force of `drag` newtons for each square meter and each meter per second of the difference. A wind field calls it before every step for the soft bodies inside it.
+
+### softBody:destroy()
+
+Takes the soft body out of its world. Destroying a destroyed soft body does nothing.
+
+### SoftBody3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `shape` | SoftBodyShape3D | read | The template. |
+| `vertexCount` | integer | read | The vertices. |
+| `bounds` | Box | read | The box that holds every vertex in the world. |
+| `awake` | boolean | read and write | Whether it moves in the next step. |
+| `iterations` | integer | read and write | The passes of the solver. |
+| `pressure`, `linearDamping`, `maxLinearSpeed`, `gravityScale`, `friction`, `restitution`, `vertexRadius` | number | read and write | The options of the same names. A value below zero, or a gravity scale that is not finite, raises a sentence that names it. |
+| `volume` | number | read | The volume that a closed surface holds, in cubic meters. |
+| `category`, `mask`, `group` | integer | read and write | Its collision filter. |
+| `valid` | boolean | read | Whether the soft body and its world live. |
 
 ## GltfPhysics3D
 

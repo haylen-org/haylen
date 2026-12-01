@@ -19,11 +19,14 @@
 #include "haylen/3d/physics/ContactPoint3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
+#include "haylen/3d/physics/SoftBody3D.hpp"
+#include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/physics/TrackedVehicleMotion3D.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/math/Box.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere.hpp"
@@ -39,6 +42,9 @@ class Simulation {
 
     // The id of a joint names its slot and the generation of the slot, as the id of a body does.
     using JointId = std::uint32_t;
+
+    // The id of a soft body names its slot and the generation of the slot, as the id of a body does.
+    using SoftBodyId = std::uint32_t;
 
     // The limits that a step ran into, whose contacts or temporary data the step left out, which the world reports once each.
     struct StepReport {
@@ -238,6 +244,41 @@ class Simulation {
 
     // Makes the motion of a tracked vehicle of options that the vehicle checked on the chassis, as `createWheeledVehicle` does.
     [[nodiscard]] virtual std::unique_ptr<TrackedVehicleMotion3D> createTrackedVehicle(BodyId chassis, const TrackedVehicle3D::Options& options) = 0;
+
+    // Makes a soft body of options that the world checked and returns its id, or nothing when the world holds `maxBodies` bodies already. A soft body never reaches the queries, the events or the contact handler of the simulation.
+    [[nodiscard]] virtual std::optional<SoftBodyId> addSoftBody(const SoftBody3D::Options& options) = 0;
+    virtual void destroySoftBody(SoftBodyId id) = 0;
+    [[nodiscard]] virtual bool isSoftBodyValid(SoftBodyId id) const noexcept = 0;
+    [[nodiscard]] virtual std::shared_ptr<const SoftBodyShape3D> getSoftBodyShape(SoftBodyId id) const = 0;
+    [[nodiscard]] virtual math::Box getSoftBodyBounds(SoftBodyId id) const = 0;
+    [[nodiscard]] virtual bool isSoftBodyAwake(SoftBodyId id) const = 0;
+    virtual void setSoftBodyAwake(SoftBodyId id, bool value) = 0;
+    [[nodiscard]] virtual int getSoftBodyIterations(SoftBodyId id) const = 0;
+    virtual void setSoftBodyIterations(SoftBodyId id, int value) = 0;
+    [[nodiscard]] virtual float getSoftBodyValue(SoftBodyId id, SoftBody3D::Value which) const = 0;
+    virtual void setSoftBodyValue(SoftBodyId id, SoftBody3D::Value which, float value) = 0;
+    [[nodiscard]] virtual CollisionFilter getSoftBodyFilter(SoftBodyId id) const = 0;
+    virtual void setSoftBodyFilter(SoftBodyId id, const CollisionFilter& value) = 0;
+
+    // Copies three floats of each vertex into values that the world checked to hold them, and gives the vertices their velocities.
+    virtual void readSoftBodyVertices(SoftBodyId id, SoftBody3D::VertexData which, std::span<float> values) const = 0;
+    virtual void writeSoftBodyVelocities(SoftBodyId id, std::span<const float> values) = 0;
+
+    // A vertex that the world checked. A pinned vertex stops, and one that stops being pinned takes its share of the mass of the template.
+    [[nodiscard]] virtual bool isSoftBodyVertexPinned(SoftBodyId id, std::uint32_t vertex) const = 0;
+    virtual void setSoftBodyVertexPinned(SoftBodyId id, std::uint32_t vertex, bool value) = 0;
+
+    // Gives a pinned vertex the velocity that takes it to the target in the seconds.
+    virtual void moveSoftBodyVertex(SoftBodyId id, std::uint32_t vertex, math::Vec3 target, float seconds) = 0;
+
+    // Drags the faces of an awake soft body toward the velocity of the air for the next step of the time, each by the part of its area that faces the air: by the share `drag` of the difference each second as an acceleration, or as a force of `drag` newtons for each square meter and each meter per second of the difference.
+    virtual void blowSoftBody(SoftBodyId id, math::Vec3 air, float drag, bool acceleration, float deltaSeconds) = 0;
+
+    // Skins the vertices of the soft body by the matrices of the joints in the world, as many as the template has joints.
+    virtual void skinSoftBody(SoftBodyId id, std::span<const math::Mat4> matrices, bool hard) = 0;
+
+    // Fills `ids` with the soft bodies whose bounds overlap the box and whose category the mask takes.
+    virtual void collectSoftBodies(const math::Box& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const = 0;
 
     // Fills `ids` with the bodies that are awake, in the storage it holds, so a world that keeps the vector allocates nothing once it grew.
     virtual void collectActiveBodies(std::vector<BodyId>& ids) const = 0;

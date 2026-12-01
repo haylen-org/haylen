@@ -41,6 +41,15 @@ void Physics3DPlugin::createShapeAsync(physics3d::CollisionShape3D::Settings set
     running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createShape(settings); }, std::move(completion));
 }
 
+std::shared_ptr<const physics3d::SoftBodyShape3D> Physics3DPlugin::createSoftBodyShape(const physics3d::SoftBodyShape3D::Settings& settings) const {
+    return backends.getSelected().createSoftBodyShape(settings);
+}
+
+void Physics3DPlugin::createSoftBodyShapeAsync(physics3d::SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const {
+    const physics3d::Backend& backend = backends.getSelected();
+    running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createSoftBodyShape(settings); }, std::move(completion));
+}
+
 bool Physics3DPlugin::isAnimating() const {
     return worlds.any([](const physics3d::World& world) { return !world.isDestroyed() && world.getStats().activeBodies > 0; });
 }

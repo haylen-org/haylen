@@ -3,7 +3,8 @@
 namespace haylen::physics3d::jolt {
 
 bool QueryFilter::ShouldCollide(JPH::ObjectLayer layer) const {
-    if (!sensors && layers.getPart(layer) == Layers::Part::Sensor) {
+    const Layers::Part part = layers.getPart(layer);
+    if (part == Layers::Part::Soft || (!sensors && part == Layers::Part::Sensor)) {
         return false;
     }
 

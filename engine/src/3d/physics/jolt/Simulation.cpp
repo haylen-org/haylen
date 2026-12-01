@@ -54,7 +54,7 @@ void Simulation::configure(const WorldSettings& settings) {
 }
 
 Simulation::StepReport Simulation::step(float deltaSeconds) {
-    const bool parallel = system.GetNumActiveBodies(JPH::EBodyType::RigidBody) >= kParallelBodies;
+    const bool parallel = system.GetNumActiveBodies(JPH::EBodyType::RigidBody) >= kParallelBodies || softBodies.countActiveVertices() >= kParallelSoftVertices;
     jobs->setParallel(parallel);
     stepThreads = jobs->GetMaxConcurrency();
 
@@ -83,7 +83,8 @@ void Simulation::setContactHandler(ContactHandler* handler) {
 
 WorldStats Simulation::getStats() const {
     return {
-        .bodies = static_cast<int>(system.GetNumBodies()),
+        .bodies = static_cast<int>(system.GetNumBodies() - softBodies.getCount()),
+        .softBodies = static_cast<int>(softBodies.getCount()),
         .activeBodies = static_cast<int>(system.GetNumActiveBodies(JPH::EBodyType::RigidBody) + system.GetNumActiveBodies(JPH::EBodyType::SoftBody)),
         .stepThreads = stepThreads,
         .stepMilliseconds = stepMilliseconds,
@@ -743,6 +744,90 @@ void Simulation::setChildTransform(BodyId id, std::size_t index, const Body::Tra
     const JPH::Vec3 previousCenter = record.compound->GetCenterOfMass();
     record.compound->ModifyShape(static_cast<JPH::uint>(index), Converter::toJolt(value.position), Converter::toJolt(value.rotation));
     changeCompound(id, previousCenter);
+}
+
+std::optional<Simulation::SoftBodyId> Simulation::addSoftBody(const SoftBody3D::Options& options) {
+    return softBodies.add(options);
+}
+
+void Simulation::destroySoftBody(SoftBodyId id) {
+    softBodies.destroy(id);
+}
+
+bool Simulation::isSoftBodyValid(SoftBodyId id) const noexcept {
+    return softBodies.isValid(id);
+}
+
+std::shared_ptr<const physics3d::SoftBodyShape3D> Simulation::getSoftBodyShape(SoftBodyId id) const {
+    return softBodies.getShape(id);
+}
+
+math::Box Simulation::getSoftBodyBounds(SoftBodyId id) const {
+    return softBodies.getBounds(id);
+}
+
+bool Simulation::isSoftBodyAwake(SoftBodyId id) const {
+    return softBodies.isAwake(id);
+}
+
+void Simulation::setSoftBodyAwake(SoftBodyId id, bool value) {
+    softBodies.setAwake(id, value);
+}
+
+int Simulation::getSoftBodyIterations(SoftBodyId id) const {
+    return softBodies.getIterations(id);
+}
+
+void Simulation::setSoftBodyIterations(SoftBodyId id, int value) {
+    softBodies.setIterations(id, value);
+}
+
+float Simulation::getSoftBodyValue(SoftBodyId id, SoftBody3D::Value which) const {
+    return softBodies.getValue(id, which);
+}
+
+void Simulation::setSoftBodyValue(SoftBodyId id, SoftBody3D::Value which, float value) {
+    softBodies.setValue(id, which, value);
+}
+
+CollisionFilter Simulation::getSoftBodyFilter(SoftBodyId id) const {
+    return softBodies.getFilter(id);
+}
+
+void Simulation::setSoftBodyFilter(SoftBodyId id, const CollisionFilter& value) {
+    softBodies.setFilter(id, value);
+}
+
+void Simulation::readSoftBodyVertices(SoftBodyId id, SoftBody3D::VertexData which, std::span<float> values) const {
+    softBodies.readVertices(id, which, values);
+}
+
+void Simulation::writeSoftBodyVelocities(SoftBodyId id, std::span<const float> values) {
+    softBodies.writeVelocities(id, values);
+}
+
+bool Simulation::isSoftBodyVertexPinned(SoftBodyId id, std::uint32_t vertex) const {
+    return softBodies.isPinned(id, vertex);
+}
+
+void Simulation::setSoftBodyVertexPinned(SoftBodyId id, std::uint32_t vertex, bool value) {
+    softBodies.setPinned(id, vertex, value);
+}
+
+void Simulation::moveSoftBodyVertex(SoftBodyId id, std::uint32_t vertex, math::Vec3 target, float seconds) {
+    softBodies.moveVertex(id, vertex, target, seconds);
+}
+
+void Simulation::blowSoftBody(SoftBodyId id, math::Vec3 air, float drag, bool acceleration, float deltaSeconds) {
+    softBodies.blow(id, air, drag, acceleration, deltaSeconds);
+}
+
+void Simulation::skinSoftBody(SoftBodyId id, std::span<const math::Mat4> matrices, bool hard) {
+    softBodies.skin(id, matrices, hard);
+}
+
+void Simulation::collectSoftBodies(const math::Box& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const {
+    softBodies.collect(box, mask, ids);
 }
 
 void Simulation::collectActiveBodies(std::vector<BodyId>& ids) const {

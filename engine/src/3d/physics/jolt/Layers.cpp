@@ -31,7 +31,8 @@ bool Layers::BroadPhaseFilter::ShouldCollide(JPH::ObjectLayer layer, JPH::BroadP
     case Part::Static:
         return other == Part::Moving;
     case Part::Sensor:
-        return other != Part::Sensor;
+    case Part::Soft:
+        return other == Part::Static || other == Part::Moving;
     case Part::Moving:
         break;
     }

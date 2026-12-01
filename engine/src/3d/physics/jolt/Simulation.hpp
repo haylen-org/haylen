@@ -15,6 +15,7 @@
 #include "3d/physics/jolt/Joints.hpp"
 #include "3d/physics/jolt/Layers.hpp"
 #include "3d/physics/jolt/Queries3D.hpp"
+#include "3d/physics/jolt/SoftBodies3D.hpp"
 #include "3d/physics/jolt/StartVelocities3D.hpp"
 #include "3d/physics/jolt/StepAllocator.hpp"
 #include "3d/physics/jolt/StepJobs.hpp"
@@ -30,8 +31,9 @@ namespace haylen::physics3d::jolt {
 // The simulation of a world by a physics system of Jolt. Every body may change its type, so each one keeps the motion of a moving body, and the id of a body is the id of Jolt with its sequence.
 class Simulation final : public physics3d::Simulation {
   public:
-    // A world steps on its threads only while this many bodies are awake, because below it waking the workers costs more than they save.
+    // A world steps on its threads only while this many rigid bodies or the vertices of this many soft bodies are awake, because below it waking the workers costs more than they save.
     static constexpr JPH::uint kParallelBodies = 1000;
+    static constexpr std::size_t kParallelSoftVertices = 1000;
 
     Simulation(const WorldSettings& settings, core::JobSystem* jobSystem);
     ~Simulation() override;
@@ -82,6 +84,28 @@ class Simulation final : public physics3d::Simulation {
     std::size_t addChild(BodyId id, const physics3d::CollisionShape3D::Child& child) override;
     void removeChild(BodyId id, std::size_t index) override;
     void setChildTransform(BodyId id, std::size_t index, const Body::Transform& value) override;
+    [[nodiscard]] std::optional<SoftBodyId> addSoftBody(const SoftBody3D::Options& options) override;
+    void destroySoftBody(SoftBodyId id) override;
+    [[nodiscard]] bool isSoftBodyValid(SoftBodyId id) const noexcept override;
+    [[nodiscard]] std::shared_ptr<const physics3d::SoftBodyShape3D> getSoftBodyShape(SoftBodyId id) const override;
+    [[nodiscard]] math::Box getSoftBodyBounds(SoftBodyId id) const override;
+    [[nodiscard]] bool isSoftBodyAwake(SoftBodyId id) const override;
+    void setSoftBodyAwake(SoftBodyId id, bool value) override;
+    [[nodiscard]] int getSoftBodyIterations(SoftBodyId id) const override;
+    void setSoftBodyIterations(SoftBodyId id, int value) override;
+    [[nodiscard]] float getSoftBodyValue(SoftBodyId id, SoftBody3D::Value which) const override;
+    void setSoftBodyValue(SoftBodyId id, SoftBody3D::Value which, float value) override;
+    [[nodiscard]] CollisionFilter getSoftBodyFilter(SoftBodyId id) const override;
+    void setSoftBodyFilter(SoftBodyId id, const CollisionFilter& value) override;
+    void readSoftBodyVertices(SoftBodyId id, SoftBody3D::VertexData which, std::span<float> values) const override;
+    void writeSoftBodyVelocities(SoftBodyId id, std::span<const float> values) override;
+    [[nodiscard]] bool isSoftBodyVertexPinned(SoftBodyId id, std::uint32_t vertex) const override;
+    void setSoftBodyVertexPinned(SoftBodyId id, std::uint32_t vertex, bool value) override;
+    void moveSoftBodyVertex(SoftBodyId id, std::uint32_t vertex, math::Vec3 target, float seconds) override;
+    void blowSoftBody(SoftBodyId id, math::Vec3 air, float drag, bool acceleration, float deltaSeconds) override;
+    void skinSoftBody(SoftBodyId id, std::span<const math::Mat4> matrices, bool hard) override;
+    void collectSoftBodies(const math::Box& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const override;
+
     void collectActiveBodies(std::vector<BodyId>& ids) const override;
     [[nodiscard]] std::unique_ptr<CharacterMotion3D> createCharacter(const Character3D::Options& options) override;
     [[nodiscard]] std::unique_ptr<RigidCharacterMotion3D> createRigidCharacter(const RigidCharacter3D::Options& options) override;
@@ -196,6 +220,7 @@ class Simulation final : public physics3d::Simulation {
     ContactRecorder3D recorder;
     Joints joints{system, contacts};
     Queries3D queries{system, layers};
+    SoftBodies3D softBodies{system, layers, allocator};
 
     // The characters of the world, which block each other.
     JPH::CharacterVsCharacterCollisionSimple characters;

@@ -1,0 +1,169 @@
+--- a/Jolt/Physics/SoftBody/SoftBodyMotionProperties.h
++++ b/Jolt/Physics/SoftBody/SoftBodyMotionProperties.h
+@@ -329,6 +329,8 @@
+ 	Array<RodState>						mRodStates;									///< Current state of all rods in the simulation
+ 	Array<CollidingShape>				mCollidingShapes;							///< List of colliding shapes retrieved during the last update
+ 	Array<CollidingSensor>				mCollidingSensors;							///< List of colliding sensors retrieved during the last update
++	Array<CollidingShape>				mSpareCollidingShapes;						///< Colliding shapes of earlier updates, whose lists of leaf shapes keep their memory for the next update
++	Array<CollidingSensor>				mSpareCollidingSensors;						///< Colliding sensors of earlier updates, whose lists of leaf shapes keep their memory for the next update
+ 	Array<SkinState>					mSkinState;									///< List of skinned positions (1-on-1 with mVertices but only those that are used by the skinning constraints are filled in)
+ 	RMat44								mSkinStateTransform = RMat44::sIdentity();	///< The matrix that transforms mSkinState to world space
+ 	AABox								mLocalBounds;								///< Bounding box of all vertices
+--- a/Jolt/Physics/SoftBody/SoftBodyMotionProperties.cpp
++++ b/Jolt/Physics/SoftBody/SoftBodyMotionProperties.cpp
+@@ -123,7 +123,7 @@
+ 
+ 	struct Collector : public CollideShapeBodyCollector
+ 	{
+-									Collector(const SoftBodyUpdateContext &inContext, const PhysicsSystem &inSystem, const BodyLockInterface &inBodyLockInterface, const AABox &inLocalBounds, const AABox &inWorldBounds, SimShapeFilterWrapper &inShapeFilter, Array<CollidingShape> &ioHits, Array<CollidingSensor> &ioSensors) :
++									Collector(const SoftBodyUpdateContext &inContext, const PhysicsSystem &inSystem, const BodyLockInterface &inBodyLockInterface, const AABox &inLocalBounds, const AABox &inWorldBounds, SimShapeFilterWrapper &inShapeFilter, Array<CollidingShape> &ioHits, Array<CollidingSensor> &ioSensors, Array<CollidingShape> &ioSpareHits, Array<CollidingSensor> &ioSpareSensors) :
+ 										mContext(inContext),
+ 										mInverseTransform(inContext.mCenterOfMassTransform.InversedRotationTranslation()),
+ 										mLocalBounds(inLocalBounds),
+@@ -133,7 +133,9 @@
+ 										mCombineRestitution(inSystem.GetCombineRestitution()),
+ 										mShapeFilter(inShapeFilter),
+ 										mHits(ioHits),
+-										mSensors(ioSensors)
++										mSensors(ioSensors),
++										mSpareHits(ioSpareHits),
++										mSpareSensors(ioSpareSensors)
+ 		{
+ 		}
+ 
+@@ -173,35 +175,57 @@
+ 					// Calculate transform of this body relative to the soft body
+ 					Mat44 com = (mInverseTransform * body.GetCenterOfMassTransform()).ToMat44();
+ 
+-					// Collect leaf shapes
++					// Collect leaf shapes into the list of an entry of an earlier update, which keeps its memory, so an update allocates nothing once the lists grew
+ 					mShapeFilter.SetBody2(&body);
+ 					struct LeafShapeCollector : public TransformedShapeCollector
+ 					{
++						explicit			LeafShapeCollector(Array<LeafShape> &ioHits) : mHits(ioHits) { }
++
+ 						virtual void		AddHit(const TransformedShape &inResult) override
+ 						{
+ 							mHits.emplace_back(Mat44::sRotationTranslation(inResult.mShapeRotation, Vec3(inResult.mShapePositionCOM)), inResult.GetShapeScale(), inResult.mShape);
+ 						}
+ 
+-						Array<LeafShape>	mHits;
++						Array<LeafShape> &	mHits;
+ 					};
+-					LeafShapeCollector collector;
+-					body.GetShape()->CollectTransformedShapes(mLocalBounds, com.GetTranslation(), com.GetQuaternion(), Vec3::sOne(), SubShapeIDCreator(), collector, mShapeFilter.GetFilter());
+-					if (collector.mHits.empty())
+-						return;
+ 
+ 					if (settings.mIsSensor)
+ 					{
+ 						CollidingSensor cs;
++						if (!mSpareSensors.empty())
++						{
++							cs = std::move(mSpareSensors.back());
++							mSpareSensors.pop_back();
++						}
++						LeafShapeCollector collector(cs.mShapes);
++						body.GetShape()->CollectTransformedShapes(mLocalBounds, com.GetTranslation(), com.GetQuaternion(), Vec3::sOne(), SubShapeIDCreator(), collector, mShapeFilter.GetFilter());
++						if (cs.mShapes.empty())
++						{
++							mSpareSensors.push_back(std::move(cs));
++							return;
++						}
++
+ 						cs.mCenterOfMassTransform = com;
+-						cs.mShapes = std::move(collector.mHits);
+ 						cs.mBodyID = inResult;
+-						mSensors.push_back(cs);
++						mSensors.push_back(std::move(cs));
+ 					}
+ 					else
+ 					{
+ 						CollidingShape cs;
++						if (!mSpareHits.empty())
++						{
++							cs = std::move(mSpareHits.back());
++							mSpareHits.pop_back();
++						}
++						LeafShapeCollector collector(cs.mShapes);
++						body.GetShape()->CollectTransformedShapes(mLocalBounds, com.GetTranslation(), com.GetQuaternion(), Vec3::sOne(), SubShapeIDCreator(), collector, mShapeFilter.GetFilter());
++						if (cs.mShapes.empty())
++						{
++							mSpareHits.push_back(std::move(cs));
++							return;
++						}
++
+ 						cs.mCenterOfMassTransform = com;
+-						cs.mShapes = std::move(collector.mHits);
+ 						cs.mBodyID = inResult;
+ 						cs.mMotionType = body.GetMotionType();
+ 						cs.mUpdateVelocities = false;
+@@ -216,7 +240,7 @@
+ 							cs.mOriginalLinearVelocity = cs.mLinearVelocity = mInverseTransform.Multiply3x3(mp->GetLinearVelocity());
+ 							cs.mOriginalAngularVelocity = cs.mAngularVelocity = mInverseTransform.Multiply3x3(mp->GetAngularVelocity());
+ 						}
+-						mHits.push_back(cs);
++						mHits.push_back(std::move(cs));
+ 					}
+ 				}
+ 			}
+@@ -233,6 +257,8 @@
+ 		SimShapeFilterWrapper &		mShapeFilter;
+ 		Array<CollidingShape> &		mHits;
+ 		Array<CollidingSensor> &	mSensors;
++		Array<CollidingShape> &		mSpareHits;
++		Array<CollidingSensor> &	mSpareSensors;
+ 	};
+ 
+ 	// Calculate local bounding box
+@@ -246,7 +272,7 @@
+ 	// Create shape filter
+ 	SimShapeFilterWrapper shape_filter(inContext.mSimShapeFilter, inContext.mBody);
+ 
+-	Collector collector(inContext, inSystem, inBodyLockInterface, local_bounds, world_bounds, shape_filter, mCollidingShapes, mCollidingSensors);
++	Collector collector(inContext, inSystem, inBodyLockInterface, local_bounds, world_bounds, shape_filter, mCollidingShapes, mCollidingSensors, mSpareCollidingShapes, mSpareCollidingSensors);
+ 	ObjectLayer layer = inContext.mBody->GetObjectLayer();
+ 	DefaultBroadPhaseLayerFilter broadphase_layer_filter = inSystem.GetDefaultBroadPhaseLayerFilter(layer);
+ 	DefaultObjectLayerFilter object_layer_filter = inSystem.GetDefaultLayerFilter(layer);
+@@ -929,7 +955,17 @@
+ 		if (cs.mUpdateVelocities)
+ 			inBodyInterface.AddLinearAndAngularVelocity(cs.mBodyID, inContext.mCenterOfMassTransform.Multiply3x3(cs.mLinearVelocity - cs.mOriginalLinearVelocity), inContext.mCenterOfMassTransform.Multiply3x3(cs.mAngularVelocity - cs.mOriginalAngularVelocity));
+ 
+-	// Clear colliding shapes/sensors to avoid hanging on to references to shapes
++	// Clear colliding shapes/sensors to avoid hanging on to references to shapes, and keep their lists of leaf shapes with their memory for the next update
++	for (CollidingShape &cs : mCollidingShapes)
++	{
++		cs.mShapes.clear();
++		mSpareCollidingShapes.push_back(std::move(cs));
++	}
++	for (CollidingSensor &cs : mCollidingSensors)
++	{
++		cs.mShapes.clear();
++		mSpareCollidingSensors.push_back(std::move(cs));
++	}
+ 	mCollidingShapes.clear();
+ 	mCollidingSensors.clear();
+ }
+--- a/Jolt/Physics/PhysicsSystem.h
++++ b/Jolt/Physics/PhysicsSystem.h
+@@ -363,6 +363,9 @@
+ 	/// The soft body contact listener
+ 	SoftBodyContactListener *	mSoftBodyContactListener = nullptr;
+ 
++	/// The active soft bodies that the last update prepared, which keeps its memory for the next update
++	BodyIDVector				mActiveSoftBodies;
++
+ 	/// The shape filter that is used to filter out sub shapes during simulation
+ 	const SimShapeFilter *		mSimShapeFilter = nullptr;
+ 
+--- a/Jolt/Physics/PhysicsSystem.cpp
++++ b/Jolt/Physics/PhysicsSystem.cpp
+@@ -2674,7 +2674,7 @@
+ 	#endif
+ 
+ 		// Get the active soft bodies
+-		BodyIDVector active_bodies;
++		BodyIDVector &active_bodies = mActiveSoftBodies;
+ 		mBodyManager.GetActiveBodies(EBodyType::SoftBody, active_bodies);
+ 
+ 		// Quit if there are no active soft bodies

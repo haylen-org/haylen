@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -16,7 +17,7 @@ namespace haylen::physics3d {
 
 class World;
 
-// An area of a 3D world that acts on the awake dynamic bodies inside it before every step, in C++ without a call for each body: radial fields pull toward their center, like a magnet or the gravity of a small planet, or push away with a negative strength, directional fields push one way, like an area of other gravity or a jet of air, vortex fields swirl around their axis, wind fields drag bodies toward the velocity of their air, and buoyancy fields are water that floats bodies by the volume they have under its surface. A field never wakes a body, so bodies that rest in it fall asleep, and changing the field wakes the bodies inside it. The field acts every step of its world until it is destroyed, so it must go before its world.
+// An area of a 3D world that acts on the awake dynamic bodies inside it before every step, in C++ without a call for each body: radial fields pull toward their center, like a magnet or the gravity of a small planet, or push away with a negative strength, directional fields push one way, like an area of other gravity or a jet of air, vortex fields swirl around their axis, wind fields drag bodies toward the velocity of their air and push the faces of soft bodies by the area they show it, and buoyancy fields are water that floats bodies by the volume they have under its surface. A field never wakes a body, so bodies that rest in it fall asleep, and changing the field wakes the bodies inside it. The field acts every step of its world until it is destroyed, so it must go before its world.
 class ForceField3D final {
   public:
     enum class Kind : std::uint8_t {
@@ -34,7 +35,7 @@ class ForceField3D final {
         InverseSquare,
     };
 
-    // The area is a sphere of `radius` around the position when the radius is positive, and otherwise a box of `size` turned by the rotation. The strength is an acceleration in meters per second squared, the same for every body, or a force in newtons when `acceleration` is false, which pushes light bodies further. A body is inside when its center of mass is, except in water, which floats every body whose bounds reach it. Radial fields pull toward the center with a positive strength, directional fields push along `direction`, and vortex fields turn counterclockwise around `direction` as seen from where it points. Wind is air that moves along `direction` at the speed of `strength` and drags each body toward its velocity by the share `airDrag` of the difference each second, as an acceleration, or as a force for each kilogram per second when `acceleration` is false. A field that replaces gravity cancels the gravity of the world for the bodies inside it, as an area of other gravity does. Drags slow the bodies inside by that share of their speed each second. Water floats bodies with its `density` in kilograms per cubic meter, has its surface on the top face of its box as the rotation turns it, slows the bodies in it by its drags, which suit about 0.5 and 0.01, and flows at `flow`.
+    // The area is a sphere of `radius` around the position when the radius is positive, and otherwise a box of `size` turned by the rotation. The strength is an acceleration in meters per second squared, the same for every body, or a force in newtons when `acceleration` is false, which pushes light bodies further. A body is inside when its center of mass is, except in water, which floats every body whose bounds reach it. Radial fields pull toward the center with a positive strength, directional fields push along `direction`, and vortex fields turn counterclockwise around `direction` as seen from where it points. Wind is air that moves along `direction` at the speed of `strength` and drags each body toward its velocity by the share `airDrag` of the difference each second, as an acceleration, or as a force for each kilogram per second when `acceleration` is false, and drags each soft body whose bounds have their center inside as `SoftBody3D::applyWind` does. The other kinds act on rigid bodies alone. A field that replaces gravity cancels the gravity of the world for the bodies inside it, as an area of other gravity does. Drags slow the bodies inside by that share of their speed each second. Water floats bodies with its `density` in kilograms per cubic meter, has its surface on the top face of its box as the rotation turns it, slows the bodies in it by its drags, which suit about 0.5 and 0.01, and flows at `flow`.
     struct Options {
         Kind kind = Kind::Radial;
         math::Vec3 position{};
@@ -91,7 +92,7 @@ class ForceField3D final {
         return world;
     }
 
-    // The bodies that the last step acted on.
+    // The rigid and soft bodies that the last step acted on.
     [[nodiscard]] std::size_t getBodyCount() const noexcept {
         return bodyCount;
     }
@@ -105,6 +106,7 @@ class ForceField3D final {
     [[nodiscard]] math::Vec3 getPush(const Body& body, math::Vec3 center) const;
     void update(float deltaSeconds);
     void actOn(Body& body, float deltaSeconds);
+    void blow(float deltaSeconds);
     void wake();
 
     World& world;
@@ -112,8 +114,9 @@ class ForceField3D final {
     std::uint64_t hook = 0;
     std::size_t bodyCount = 0;
 
-    // The bodies near the area, which every step reuses.
+    // The bodies and soft bodies near the area, which every step reuses.
     std::vector<Body> nearby;
+    std::vector<SoftBody3D> nearbySoft;
 };
 
 } // namespace haylen::physics3d

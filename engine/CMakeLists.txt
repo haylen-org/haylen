@@ -298,6 +298,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/Senses3D.cpp
   src/3d/physics/ShapeCast3D.cpp
   src/3d/physics/Sight3D.cpp
+  src/3d/physics/SoftBody3D.cpp
+  src/3d/physics/SoftBodyShape3D.cpp
   src/3d/physics/TrackedVehicle3D.cpp
   src/3d/physics/VehicleGearbox3D.cpp
   src/3d/physics/VehicleHelper3D.cpp
@@ -325,6 +327,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/jolt/ShapeCastListCollector3D.cpp
   src/3d/physics/jolt/ShapeListCollector3D.cpp
   src/3d/physics/jolt/Simulation.cpp
+  src/3d/physics/jolt/SoftBodies3D.cpp
+  src/3d/physics/jolt/SoftBodyShape3D.cpp
   src/3d/physics/jolt/StartVelocities3D.cpp
   src/3d/physics/jolt/StateHasher.cpp
   src/3d/physics/jolt/StepAllocator.cpp

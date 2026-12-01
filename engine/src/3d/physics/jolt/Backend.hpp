@@ -19,6 +19,7 @@ class Backend final : public physics3d::Backend {
 
   protected:
     [[nodiscard]] std::shared_ptr<const physics3d::CollisionShape3D> buildShape(const physics3d::CollisionShape3D::Settings& settings) const override;
+    [[nodiscard]] std::shared_ptr<const physics3d::SoftBodyShape3D> buildSoftBodyShape(const physics3d::SoftBodyShape3D::Settings& settings) const override;
 };
 
 } // namespace haylen::physics3d::jolt

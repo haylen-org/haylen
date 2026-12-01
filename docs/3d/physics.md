@@ -1,6 +1,6 @@
 # 🪨 3D physics
 
-This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies and characters move, what a world reports about contacts, sensors and sleep, how the app finds bodies with rays and shapes, how bodies draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
+This guide explains how 3D physics works in Haylen: what a world is, how it steps, how it uses threads and memory, what its limits do, how a world shows that two runs match, which shapes bodies collide with, how bodies, characters, vehicles and soft bodies move, what a world reports about contacts, sensors and sleep, how the app finds bodies with rays and shapes, how bodies draw smoothly, how to solve the common problems of 3D physics, and how a plugin puts another physics engine behind the same API. The [reference of `haylen.physics3d`](../lua-api/physics3d.md) lists every function, option and property.
 
 ## Worlds
 
@@ -18,7 +18,7 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
-A world belongs to its owner, such as the scene that made it, and ends with it, so a world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone. Its bodies, joints, characters and vehicles end with it, so their `valid` turns `false`, and destroying one of them afterward does nothing.
+A world belongs to its owner, such as the scene that made it, and ends with it, so a world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone. Its bodies, joints, characters, vehicles and soft bodies end with it, so their `valid` turns `false`, and destroying one of them afterward does nothing.
 
 An app makes as many worlds as it needs, such as one for the level and one for a preview of an object that turns in a menu. Worlds never touch each other.
 
@@ -360,6 +360,42 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
+## Soft bodies
+
+A soft body is a cloth, a rope or a soft volume whose vertices move on their own, held together by constraints, such as a flag that waves, a rope that swings, a curtain that a character pushes aside or a jelly that wobbles. The world moves its vertices in every step on the threads of the step, and they collide with the rigid bodies of the world and push them, so a ball sinks into a trampoline and a crate rests on a hammock.
+
+A soft body starts from a template, a [`SoftBodyShape3D`](../lua-api/physics3d.md#softbodyshape3d), which holds the vertices at rest, the faces and the constraints and never changes, so many soft bodies share one, as many bodies share a shape. The makers `physics3d.newCloth`, `physics3d.newRope`, `physics3d.newSoftBox` and `physics3d.newSoftSphere` make the common templates, and `physics3d.newSoftBodyShape` takes the vertices and faces of a mesh of the app, such as the cape of a model, on the task pool with its asynchronous form.
+
+```lua
+local flag = world:addSoftBody({
+    shape = physics3d.newCloth({width = 2, height = 1.2, columns = 21, rows = 13, pin = 'leftEdge'}),
+    position = {0, 4, 0},
+})
+local wind = world:addForceField({kind = 'wind', position = {0, 4, 0}, size = {10, 6, 10}, strength = 6, direction = {0, 0, 1}})
+```
+
+### Constraints and stiffness
+
+The faces of a template give an edge along each of their sides, which keeps two vertices at their rest distance, an edge across each quad of two faces, which resists shear, and a bend between each two faces, which resists folding. The compliance of each kind is how much it gives under a force, in meters per newton, so `0` holds it as rigid as the solver can and a larger value makes it stretchier. A bend of `'distance'` costs little and suits cloth that starts flat, and `'dihedral'` holds the angle between the faces, which suits a mesh that starts bent, such as a hat. Tetrahedra keep the volume of a solid, which a soft box fills itself with, and the pressure of a soft body fills a closed surface like a balloon.
+
+The solver runs `iterations` passes over the constraints in each collision step of the world, so more passes hold a cloth stiffer and cost more. A long cloth or rope that hangs from its pinned vertices stretches under its own weight when the solver runs out of passes, and a tether solves that at almost no cost: it keeps each vertex within its rest distance of the nearest pinned vertex, so the cloth never hangs longer than it is. A pinned cloth takes geodesic tethers, along its edges, and a pinned rope straight ones.
+
+### Pinned and attached vertices
+
+A pinned vertex keeps its place against every force, so a curtain hangs from its rail. The app moves pinned vertices with `softBody:moveVertices`, which gives each the velocity that takes it to its target in the time, as a kinematic body moves, so the cloth around it follows smoothly. A vertex attached to a body with `softBody:attach` follows that body in every step, such as a flag on the pole of a moving ship or a rope tied to a crate that a crane lifts. The body drags the soft body and feels none of its pull, so a rope that must pull its body back is a chain of bodies and joints instead.
+
+### Cloth on characters
+
+Cloth on a character follows the skeleton through a skin: the template names the joints that each skinned vertex follows, with their inverse binds, as the skin of a glTF model does, and `softBody:skin` takes the matrices of the joints in the world before every step. Each skinned vertex moves within its `maxDistance` of where the skin puts it, so a vertex of 0 stays on the body, such as the shoulders of a cape, and the hem swings freely. A back stop keeps a vertex out of the body under the cloth without a collision shape for every limb.
+
+### Drawing a soft body
+
+The mesh that draws a soft body takes its indices from `shape:faces()` once, and its positions and normals from `softBody:readPositions` and `softBody:readNormals`, which copy every vertex into a float buffer in one call, so a cloth of thousands of vertices updates without a call of Lua for each vertex.
+
+### What soft bodies meet
+
+Soft bodies collide with the rigid bodies whose filters they meet, static, kinematic and dynamic, and never with each other. The queries of the world, sensors and virtual characters find rigid bodies alone, so a ray aims through a curtain and a trigger ignores the flag in its area. Wind fields push soft bodies, while the other force fields and water act on rigid bodies alone.
+
 ## Physics of glTF files
 
 A glTF file can carry its physics: which nodes are bodies, the shapes they collide with, their materials, the triggers and the joints between them. A modeling tool writes them with the extensions `KHR_physics_rigid_bodies` and `KHR_implicit_shapes`, and `world:addGltf(document)` adds them to a world as a [`GltfPhysics3D`](../lua-api/physics3d.md#gltfphysics3d), where the nodes of a scene of the document stand. Haylen reads the drafts of both extensions as the Khronos Group published them on 20 January 2026. glTF 2.1 makes those shapes a part of the core of the format, and Haylen reads them there once glTF 2.1 is released.
@@ -554,7 +590,7 @@ The engine builds common objects on the step hooks of a world. Each helper runs 
 
 ### Gravity, water and wind
 
-A field that replaces gravity cancels the gravity of the world for the bodies inside it, so a ship on a small planet falls toward its center, and a room of other gravity pulls sideways. A field of water floats each body by the volume it has under the surface and the density of the water against the density of the body, so a crate of wood floats with half of it under the surface and a stone sinks. Wind moves its air at its own speed and drags each body toward that speed, so a light body drifts with the wind while it blows. Fields act only on bodies that are awake and never wake a body, so a pile that rests in a field of gravity falls asleep and costs nothing, and a change of the field wakes the bodies inside it.
+A field that replaces gravity cancels the gravity of the world for the bodies inside it, so a ship on a small planet falls toward its center, and a room of other gravity pulls sideways. A field of water floats each body by the volume it has under the surface and the density of the water against the density of the body, so a crate of wood floats with half of it under the surface and a stone sinks. Wind moves its air at its own speed and drags each body toward that speed, so a light body drifts with the wind while it blows. Wind also pushes every face of a soft body by the area it shows the air, so a flag waves and a sail fills while a cloth edge-on to the wind barely moves. Fields act only on bodies that are awake and never wake a body, so a pile that rests in a field of gravity falls asleep and costs nothing, and a change of the field wakes the bodies inside it.
 
 ```lua
 local sea = world:addForceField({kind = 'buoyancy', position = {0, -5, 0}, size = {200, 10, 200}, linearDrag = 0.5, angularDrag = 0.05, flow = {0.5, 0, 0}})

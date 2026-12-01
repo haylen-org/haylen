@@ -7,4 +7,9 @@ std::shared_ptr<const CollisionShape3D> Backend::createShape(const CollisionShap
     return buildShape(settings);
 }
 
+std::shared_ptr<const SoftBodyShape3D> Backend::createSoftBodyShape(const SoftBodyShape3D::Settings& settings) const {
+    settings.validate();
+    return buildSoftBodyShape(settings);
+}
+
 } // namespace haylen::physics3d

@@ -205,6 +205,25 @@ void ForceField3D::update(float deltaSeconds) {
             actOn(body, deltaSeconds);
         }
     }
+
+    if (options.kind == Kind::Wind) {
+        blow(deltaSeconds);
+    }
+}
+
+// A soft body catches the wind while the center of its bounds lies in the area, faded by its distance from the center of the field.
+void ForceField3D::blow(float deltaSeconds) {
+    world.querySoftBodies(getBounds(), nearbySoft, options.mask);
+    const math::Vec3 air = options.rotation.rotate(options.direction.getNormalized()) * options.strength;
+    for (SoftBody3D& softBody : nearbySoft) {
+        const math::Vec3 center = softBody.getBounds().getCenter();
+        if (!softBody.isAwake() || !contains(center)) {
+            continue;
+        }
+
+        softBody.applyWind(air, options.airDrag * fade((center - options.position).getLength()), options.acceleration, deltaSeconds);
+        ++bodyCount;
+    }
 }
 
 void ForceField3D::wake() {
@@ -213,6 +232,15 @@ void ForceField3D::wake() {
         if (body.getType() == Body::Type::Dynamic) {
             body.setAwake(true);
         }
+    }
+
+    if (options.kind != Kind::Wind) {
+        return;
+    }
+
+    world.querySoftBodies(getBounds(), nearbySoft, options.mask);
+    for (SoftBody3D& softBody : nearbySoft) {
+        softBody.setAwake(true);
     }
 }
 
