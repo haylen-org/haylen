@@ -1,9 +1,14 @@
 name: Caches
-description: Saves into the bucket "haylen-ci" the caches of the dependencies and the tools that the action "build-environment" of the job found missing in a run of the default branch, so it runs as the last step of the job that saves them, once everything before it succeeded.
+description: Saves into the bucket "haylen-ci" the sources of the dependencies that the CMake trees of the job used and the bucket lacks, with the list of those sources, and the caches of the tools and the dependencies that the action "build-environment" of the job found missing and that the job saves, so it runs as the last step of every job that builds, once everything before it succeeded.
 
 runs:
   using: composite
   steps:
+    - name: Save the sources of the dependencies
+      if: env.SCCACHE_ENDPOINT != ''
+      shell: bash
+      run: python "${{ github.action_path }}/sources.py" save
+
     - name: Save the caches
       if: env.SCCACHE_ENDPOINT != ''
       shell: bash

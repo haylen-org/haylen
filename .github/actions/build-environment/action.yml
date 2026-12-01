@@ -5,11 +5,8 @@ inputs:
   packages:
     description: The Linux packages that the job installs.
     default: ""
-  save-sources:
-    description: Whether the job saves the sources of the dependencies that its builds fetch, which one job of each system does with the action "caches" at its end while the others read them.
-    default: "false"
   save-tools:
-    description: The tools whose caches the job saves, from "sccache", "shader-compiler", "xcodegen", "emscripten" and "gradle", one job for each tool and system, which saves them with the action "caches" at its end while the other jobs that use them only read them.
+    description: The tools whose caches the job saves, from "sccache", "shader-compiler", "xcodegen", "emscripten" and "gradle", one job for each tool and system, which saves them in any run of the repository with the action "caches" at its end while the other jobs that use them only read them.
     default: ""
   gradle:
     description: The name of the Android dependencies that the Gradle builds of the job download, such as "android-sdk", for a job that builds with Gradle. The job restores them with the pinned Gradle before it builds and, in the runs of the default branch, saves them with the action "caches" at its end when the bucket lacks them.
@@ -127,7 +124,7 @@ runs:
         esac
         echo "name=$compilers" >> "$GITHUB_OUTPUT"
 
-    # The bucket "haylen-ci" keeps one layer under each prefix: the objects of sccache under "sccache/", the sources of the dependencies, their prebuilt packages and the Android dependencies of Gradle under "dependencies/" and the tools that the builds download under "tools/". Each cache is an archive whose key ends with everything its contents depend on, so a new pin or compiler makes its own and no cache hides a failure. One job of each cache saves it in the runs of the default branch, through the action "caches" at its end, once the job succeeded with a key that the bucket does not hold yet. A pull request from a fork gets no secrets, so it downloads and builds them itself.
+    # The bucket "haylen-ci" keeps one layer under each prefix: the objects of sccache under "sccache/", the sources of the dependencies, their prebuilt packages and the Android dependencies of Gradle under "dependencies/" and the tools that the builds download under "tools/". Every cache is named after what its contents depend on, so a new pin or compiler makes its own and no cache hides a failure. The sources of the dependencies are one archive for each package, named after the identity that CPM gives its pin, and every job of any run of the repository saves those that the bucket lacks, as it saves CPM, so a pin that a branch adds downloads once. The one job of each tool saves the tool in any run of the repository too, since its key is its pin, while a cache that a job builds or that holds many pins at once, the prebuilt packages and the Android dependencies of Gradle, is saved only in the runs of the default branch. The action "caches" saves them at the end of the job, once it succeeded. A pull request from a fork gets no secrets, so it downloads and builds them itself.
     - name: Restore the caches
       if: env.SCCACHE_ENDPOINT != ''
       shell: bash
@@ -136,34 +133,46 @@ runs:
         system="${{ runner.os }}-${{ runner.arch }}"
         pins="${{ hashFiles('engine/cmake/haylen-dependencies.cmake', 'engine/cmake/patches/**') }}"
         default_branch="${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}"
-        saving() {
-          if [ "$default_branch" = "true" ] && [ "$1" = "true" ]; then
+        # A tool that its key pins is saved by its job in any run of the repository.
+        downloads() {
+          if [ "$1" = "true" ]; then
             echo "missing"
           else
             echo "never"
           fi
         }
-        bash "$caches" restore "dependencies/sources-${{ runner.os }}-$pins" "$(saving "${{ inputs.save-sources }}")" .cache/cpm
+        # A cache that the job builds, or that holds many pins at once, is saved only in the runs of the default branch.
+        builds() {
+          if [ "$default_branch" = "true" ]; then
+            echo "missing"
+          else
+            echo "never"
+          fi
+        }
+        # CPM downloads its own script first, which "cpm.cmake" pins with its SHA-256, and CMake skips that download only for a file of that hash, so any job that lacks it saves it.
+        bash "$caches" restore "tools/cpm-${{ hashFiles('engine/cmake/cpm.cmake') }}" missing .cache/cpm/cpm
+        # The identities that CPM gives the pins follow the version of CPM too, so the lists of the sources follow "cpm.cmake" with the pins.
+        python "${{ github.action_path }}/../caches/sources.py" restore "${{ runner.os }}" "${{ hashFiles('engine/cmake/cpm.cmake', 'engine/cmake/haylen-dependencies.cmake', 'engine/cmake/patches/**') }}"
         if [ -n "${{ inputs.dependencies }}" ]; then
           packages="dependencies/packages-${{ inputs.dependencies }}-$system-${{ steps.compilers.outputs.name }}-$pins"
           # The pin and the options of the Android NDK live in "android_ndk.py", so only the packages of a job that builds with the NDK follow that file.
           if [ "${{ inputs.ndk }}" = "true" ]; then
             packages="$packages-ndk-${{ hashFiles('tools/haylen/toolchains/android_ndk.py') }}"
           fi
-          bash "$caches" restore "$packages" "$(saving true)" .cache/packages
+          bash "$caches" restore "$packages" "$(builds)" .cache/packages
         fi
-        bash "$caches" restore "tools/sccache-$system-${{ inputs.sccache-version }}" "$(saving "${{ contains(inputs.save-tools, 'sccache') }}")" ".tools/sccache-*"
-        bash "$caches" restore "tools/shader-compiler-$system-${{ hashFiles('engine/cmake/haylen-shader-compiler.json', 'engine/cmake/haylen-shader-compiler.cmake') }}" "$(saving "${{ contains(inputs.save-tools, 'shader-compiler') }}")" ".tools/haylen-shaderc-*"
+        bash "$caches" restore "tools/sccache-$system-${{ inputs.sccache-version }}" "$(downloads "${{ contains(inputs.save-tools, 'sccache') }}")" ".tools/sccache-*"
+        bash "$caches" restore "tools/shader-compiler-$system-${{ hashFiles('engine/cmake/haylen-shader-compiler.json', 'engine/cmake/haylen-shader-compiler.cmake') }}" "$(downloads "${{ contains(inputs.save-tools, 'shader-compiler') }}")" ".tools/haylen-shaderc-*"
         if [ "${{ inputs.xcodegen }}" = "true" ]; then
-          bash "$caches" restore "tools/xcodegen-$system-${{ hashFiles('tools/haylen/toolchains/xcodegen.py') }}" "$(saving "${{ contains(inputs.save-tools, 'xcodegen') }}")" ".tools/xcodegen-*"
+          bash "$caches" restore "tools/xcodegen-$system-${{ hashFiles('tools/haylen/toolchains/xcodegen.py') }}" "$(downloads "${{ contains(inputs.save-tools, 'xcodegen') }}")" ".tools/xcodegen-*"
         fi
         if [ "${{ inputs.emscripten }}" = "true" ]; then
-          bash "$caches" restore "tools/emscripten-$system-${{ steps.machine.outputs.emscripten }}" "$(saving "${{ contains(inputs.save-tools, 'emscripten') }}")" .tools/emsdk .cache/emscripten/ports
+          bash "$caches" restore "tools/emscripten-$system-${{ steps.machine.outputs.emscripten }}" "$(downloads "${{ contains(inputs.save-tools, 'emscripten') }}")" .tools/emsdk .cache/emscripten/ports
         fi
         # The Android dependencies of a job are the artifacts and the metadata that Gradle downloaded from the Maven repositories, whose versions the build scripts of the engine, its templates and the plugins pin. Gradle never copies the artifacts of a local repository there, such as the Android libraries of the engine SDK.
         if [ -n "${{ inputs.gradle }}" ]; then
-          bash "$caches" restore "tools/gradle-$system-${{ hashFiles('tools/haylen/toolchains/gradle.py') }}" "$(saving "${{ contains(inputs.save-tools, 'gradle') }}")" ".tools/gradle-*"
-          bash "$caches" restore "dependencies/gradle-${{ inputs.gradle }}-$system-${{ hashFiles('**/*.gradle.kts', '**/plugin.json', 'tools/haylen/toolchains/gradle.py') }}" "$(saving true)" .cache/gradle/caches/modules-2/files-2.1 ".cache/gradle/caches/modules-2/metadata-*"
+          bash "$caches" restore "tools/gradle-$system-${{ hashFiles('tools/haylen/toolchains/gradle.py') }}" "$(downloads "${{ contains(inputs.save-tools, 'gradle') }}")" ".tools/gradle-*"
+          bash "$caches" restore "dependencies/gradle-${{ inputs.gradle }}-$system-${{ hashFiles('**/*.gradle.kts', '**/plugin.json', 'tools/haylen/toolchains/gradle.py') }}" "$(builds)" .cache/gradle/caches/modules-2/files-2.1 ".cache/gradle/caches/modules-2/metadata-*"
         fi
 
     # Apple builds of the engine precompile the shaders of the renderer with the Metal toolchain, a component of Xcode that a runner image may lack.

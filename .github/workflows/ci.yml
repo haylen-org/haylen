@@ -225,7 +225,6 @@ jobs:
         with:
           dependencies: tests-${{ matrix.system }}
           packages: ${{ env.LINUX_PACKAGES }} ${{ env.MESA_PACKAGES }}
-          save-sources: "true"
           save-tools: sccache shader-compiler
       - name: Install the Direct3D debug layer
         if: runner.os == 'Windows'
@@ -501,6 +500,7 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --config Release
       - uses: ./.github/actions/compiler-cache
         if: always()
+      - uses: ./.github/actions/caches
 
   windows-apps:
     if: github.event_name == 'workflow_dispatch'
@@ -531,6 +531,7 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --config Release
       - uses: ./.github/actions/compiler-cache
         if: always()
+      - uses: ./.github/actions/caches
 
   # The checks of the pages in two shards, and the start of the protected web release of the test project in the first, in the headless Chrome of the runner, on WebGL2, since headless Chrome on Linux cannot present a WebGPU canvas. The Apple job checks the start on WebGPU.
   web:
@@ -570,6 +571,7 @@ jobs:
           if-no-files-found: ignore
       - uses: ./.github/actions/compiler-cache
         if: always()
+      - uses: ./.github/actions/caches
 
   # The signed protected release of the starter app and the starter C++ app, whose C++ code Gradle compiles for every ABI against the Android SDK of the run.
   android:
@@ -642,6 +644,7 @@ jobs:
           if-no-files-found: ignore
       - uses: ./.github/actions/compiler-cache
         if: always()
+      - uses: ./.github/actions/caches
 
   # The UI tests of the Mac on the runner of the job, which nobody else uses, so their clicks and keys reach only the apps they test: the text input of the test project and the start of Tiny Island as a macOS and as a Mac Catalyst app, and the quit of Tiny Island on macOS.
   apple-mac-ui:
@@ -685,6 +688,7 @@ jobs:
           if-no-files-found: ignore
       - uses: ./.github/actions/compiler-cache
         if: always()
+      - uses: ./.github/actions/caches
 
   # The joined Apple SDK, the starter apps for the iOS simulator against it, the quit of the starter app on macOS and Mac Catalyst, and the start of the protected web release of the test project on WebGPU, which Chrome draws through Metal.
   apple:
