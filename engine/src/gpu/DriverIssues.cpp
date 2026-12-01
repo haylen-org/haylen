@@ -6,7 +6,7 @@
 
 namespace haylen::gpu {
 
-const std::array<DriverIssues::Entry, 12> DriverIssues::kEntries{{
+const std::array<DriverIssues::Entry, 13> DriverIssues::kEntries{{
     {
         .api = Device::Api::Vulkan,
         .issue = Issue::AvoidApi,
@@ -68,6 +68,12 @@ const std::array<DriverIssues::Entry, 12> DriverIssues::kEntries{{
         .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)",
         .version = "SwiftShader 4.0.0",
         .reason = "The OpenGL ES translator of the Android emulator on SwiftShader 4.0.0.1 lands the draws of a pass into a layer after the first of a depth texture of an array in another layer, for every depth format, so the depth drawn into the third layer of an array of three reads in the second one and the third one keeps none, which the x86_64 images of Android 17 showed on a Linux host, so a pass draws depth only into the first layer there.",
+    },
+    {
+        .api = Device::Api::OpenGlEs,
+        .issue = Issue::NoMultisampledTextures,
+        .renderer = "Android Emulator OpenGL ES Translator (ANGLE",
+        .reason = "The OpenGL ES 3.1 of the Android emulator over ANGLE refuses \"GL_TEXTURE_2D_MULTISAMPLE\" in \"glGetInternalformativ\" with \"GL_INVALID_ENUM\" for every color format, although OpenGL ES 3.1 brings multisampled textures, which the arm64 images of Android 37 showed on a macOS host, so programs read no samples one by one there.",
     },
     {
         .api = Device::Api::OpenGlEs,

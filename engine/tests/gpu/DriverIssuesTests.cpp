@@ -23,6 +23,13 @@ TEST(DriverIssuesTest, KeepsFloatFilteringFromTheOpenGlEsOfXclipseGpus) {
     EXPECT_FALSE(DriverIssues::find({.api = Device::Api::OpenGlEs, .renderer = "Adreno (TM) 830"}, Issue::NoFloatFiltering).has_value());
 }
 
+// Only the OpenGL ES of the Android emulator over ANGLE, which refuses the multisampled textures it names, reads no samples one by one, while the emulator over SwiftShader and the ANGLE of phones keep them where they have them.
+TEST(DriverIssuesTest, ReadsNoSamplesOnlyOnTheAndroidEmulatorOverAngle) {
+    EXPECT_TRUE(DriverIssues::find({.api = Device::Api::OpenGlEs, .renderer = "Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver-5.0.0))"}, Issue::NoMultisampledTextures).has_value());
+    EXPECT_FALSE(DriverIssues::find({.api = Device::Api::OpenGlEs, .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)"}, Issue::NoMultisampledTextures).has_value());
+    EXPECT_FALSE(DriverIssues::find({.api = Device::Api::OpenGlEs, .renderer = "ANGLE (Samsung Xclipse 530) on Vulkan 1.3.231"}, Issue::NoMultisampledTextures).has_value());
+}
+
 // Only the OpenGL ES driver r19p0 of the Mali-G72, whose passes the GPU dropped with a reset of the context, flushes after each pass.
 TEST(DriverIssuesTest, FlushesEachPassOnlyOnTheMaliG72DriverThatDroppedPasses) {
     const DriverIssues::Driver seen{.api = Device::Api::OpenGlEs, .renderer = "Mali-G72", .version = "OpenGL ES 3.2 v1.r19p0-01rel0.###other-sha0123456789ABCDEF0###"};

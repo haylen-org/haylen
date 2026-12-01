@@ -253,6 +253,8 @@ class Device final : public gpu::Device {
     bool noFloatFiltering = false;
     // Whether samplers filter anisotropically where the context can, which the driver issues turn off for a driver whose anisotropic filtering ignores the slopes of a lookup.
     bool anisotropic = true;
+    // Whether programs read the samples of multisampled images, which the context brings from OpenGL 4.3 and OpenGL ES 3.1 on and the driver issues turn off for a driver that refuses them.
+    bool multisampledTextures = false;
     // Whether each pass ends with a flush, which the driver issues ask of a driver that drops passes otherwise.
     bool flushEachPass = false;
     // Whether textures of 32-bit float depth take a stencil plane, which the driver issues ask of a driver whose lookups read 32-bit float depth in other places than its draws write it.

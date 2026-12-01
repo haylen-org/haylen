@@ -38,6 +38,8 @@ class DriverIssues final {
         MakeFloatDepthWithStencil,
         // A pass draws no depth into a layer after the first of a depth stencil image, since the draws of the driver into such a layer land in another one.
         NoDepthLayers,
+        // Programs read no samples of multisampled images one by one, since the driver refuses the multisampled textures that it names.
+        NoMultisampledTextures,
     };
 
     // A driver as its graphics API describes it: the name of its GPU, its version text and its version number, which is 0 where the API gives none.
@@ -64,7 +66,7 @@ class DriverIssues final {
         std::string_view reason;
     };
 
-    static const std::array<Entry, 12> kEntries;
+    static const std::array<Entry, 13> kEntries;
 
     // Mesa numbers its Vulkan drivers with 10 bits for the minor version and 12 bits for the patch, so larger parts saturate there.
     [[nodiscard]] static constexpr std::uint64_t makeMesaVersion(std::uint64_t major, std::uint64_t minor, std::uint64_t patch) noexcept {
