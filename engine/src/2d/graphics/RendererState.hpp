@@ -1,6 +1,5 @@
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -332,13 +331,6 @@ struct RendererState {
     // Returns the pipeline of a material for the program it replaces, which lives with the material's shader, and the program with its bind slots.
     [[nodiscard]] gpu::Device::Pipeline getMaterialPipeline(MaterialResource& material, Program program, std::uint8_t blend, graphics::PassTarget target, const graphics::PassLayout& layout);
     [[nodiscard]] const graphics::ShaderResource::Compiled& getMaterialProgram(MaterialResource& material, Program program, graphics::PassTarget target);
-
-    // Makes room for the needed number of items in a buffer that every frame clears and fills again, growing it to at least twice its capacity, so a frame that draws a little more than every frame before grows it once. A range insert or a resize of the standard library may grow a buffer that a frame cleared to the exact size of that frame alone, and then again for every frame that draws a little more.
-    template <typename T> static void reserveFor(std::vector<T>& values, std::size_t needed) {
-        if (needed > values.capacity()) {
-            values.reserve(std::max(needed, values.capacity() * 2));
-        }
-    }
 
     // Grows a stream buffer to hold at least the needed number of elements.
     void ensureBuffer(gpu::Device::Buffer& buffer, std::size_t& capacity, std::size_t needed, std::size_t elementSize, bool isIndexBuffer);

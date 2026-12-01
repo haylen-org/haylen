@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -35,6 +36,9 @@ class ShadowMap final {
         float alongStart = 0.0F;
         float alongSpan = 1.0F;
     };
+
+    // Returns how many edges an occluder adds, one for every pair of points that follow each other and one more that closes a closed occluder.
+    [[nodiscard]] static std::size_t getSegmentCount(const Occluder& occluder) noexcept;
 
     // Adds the edges of an occluder in world coordinates.
     static void appendSegments(const Occluder& occluder, std::vector<Segment>& segments);

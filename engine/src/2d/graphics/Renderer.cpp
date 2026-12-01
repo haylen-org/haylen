@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/graphics/FrameStorage.hpp"
 #include "2d/graphics/FrameSubmitter.hpp"
 #include "2d/graphics/PathTessellation.hpp"
 #include "2d/graphics/PolygonMesh.hpp"
@@ -236,8 +237,8 @@ void Renderer::beginCapture(const graphics::RenderTarget& target, math::Color cl
 
     requireBlendedColor(target);
     finishCanvas();
-    state->openCaptures.push_back(state->captures.size());
-    state->captures.push_back({.target = target, .clear = clear});
+    FrameStorage::append(state->openCaptures, state->captures.size());
+    FrameStorage::append(state->captures, {.target = target, .clear = clear});
 }
 
 void Renderer::endCapture() {
@@ -344,7 +345,7 @@ template <typename SpriteAt, typename PartsAt, typename DataAt> void Renderer::a
         item.count = static_cast<std::uint32_t>(count * stride);
     }
 
-    RendererState::reserveFor(state->instances, state->instances.size() + count * stride);
+    FrameStorage::reserveFor(state->instances, state->instances.size() + count * stride);
     state->instances.resize(state->instances.size() + count * stride);
 
     // Large batches convert their instances on the worker pool while the frame thread takes its own share.
@@ -451,6 +452,7 @@ void Renderer::drawNineSlice(const NineSlice& slice, const math::Rect& area, mat
     const graphics::TextureResource& resource = *slice.texture.getResource();
     std::vector<GpuInstance>& quads = state->scratchInstances;
     quads.clear();
+    FrameStorage::reserveFor(quads, patches.size());
     for (const NineSlice::Patch& patch : patches) {
         quads.push_back(GpuInstance::make(resource, {.position = patch.area.getMin(), .size = patch.area.getSize(), .source = patch.source, .pivot = {}, .color = color}));
     }
@@ -555,6 +557,7 @@ void Renderer::addMesh(const graphics::Texture& texture, std::span<const MeshVer
     const bool flipped = used.getResource()->flipped;
     std::vector<GpuVertex>& packed = state->scratchVertices;
     packed.clear();
+    FrameStorage::reserveFor(packed, vertices.size());
     for (const MeshVertex& vertex : vertices) {
         const math::Vec2 position = transform != nullptr ? transform->apply(vertex.position) : vertex.position;
         packed.push_back({{position.x, position.y}, {vertex.uv.x, flipped ? 1.0F - vertex.uv.y : vertex.uv.y}, vertex.color.toRgba8()});
@@ -609,7 +612,7 @@ void Renderer::drawImageBlend(const ImageBlend& blend, const DrawOrder& order) {
     DrawItem& item = state->addItem(Program::ImageBlend, order, blend.from.getResource().get(), blend.area.getBottom());
     item.first = static_cast<std::uint32_t>(state->blends.size());
     item.count = 1;
-    state->blends.push_back({.blend = blend, .origin = blend.area.getMin(), .rows = {blend.area.width, 0.0F}, .columns = {0.0F, blend.area.height}});
+    FrameStorage::append(state->blends, {.blend = blend, .origin = blend.area.getMin(), .rows = {blend.area.width, 0.0F}, .columns = {0.0F, blend.area.height}});
 }
 
 void Renderer::drawLight(const lighting2d::Light& light) {
@@ -627,7 +630,7 @@ void Renderer::drawLight(const lighting2d::Light& light) {
         state->retain(light.texture);
     }
 
-    state->lights.push_back({.light = light});
+    FrameStorage::append(state->lights, {.light = light});
     ++state->stats.lights;
 }
 
@@ -637,6 +640,7 @@ void Renderer::drawOccluder(const lighting2d::Occluder& occluder) {
     }
 
     occluder.validate();
+    FrameStorage::reserveFor(state->segments, state->segments.size() + lighting2d::ShadowMap::getSegmentCount(occluder));
     lighting2d::ShadowMap::appendSegments(occluder, state->segments);
     ++state->stats.occluders;
 }
@@ -674,11 +678,12 @@ void Renderer::drawMetaballs(std::span<const math::Vec2> points, float radius, c
     const graphics::TextureResource& kernel = *state->metaball.getResource();
     const auto first = static_cast<std::uint32_t>(state->splats.size());
 
+    FrameStorage::reserveFor(state->splats, state->splats.size() + points.size());
     for (const math::Vec2 point : points) {
         state->splats.push_back(GpuInstance::make(kernel, {.position = point, .size = {reach * 2.0F, reach * 2.0F}}));
     }
 
-    state->metaballs.push_back({.first = first, .count = static_cast<std::uint32_t>(points.size()), .area = area, .style = style});
+    FrameStorage::append(state->metaballs, {.first = first, .count = static_cast<std::uint32_t>(points.size()), .area = area, .style = style});
 }
 
 void Renderer::drawRect(const math::Rect& rect, math::Color color, const DrawOrder& order) {
@@ -802,6 +807,7 @@ void Renderer::drawPoints(std::span<const math::Vec2> points, float radius, std:
     const float margin = state->getPixelSize();
     std::vector<GpuInstance>& dots = state->scratchInstances;
     dots.clear();
+    FrameStorage::reserveFor(dots, points.size());
     for (std::size_t index = 0; index < points.size(); ++index) {
         const Shape dot{.bounds = math::Rect::fromCenter(points[index], {radius * 2.0F, radius * 2.0F}), .radii = {radius, radius, radius, radius}, .color = colors[colors.size() == 1 ? 0 : index]};
         dots.push_back(GpuInstance::makeShape(dot, margin, false));
@@ -821,7 +827,9 @@ void Renderer::drawPolygon(std::span<const std::vector<math::Vec2>> shape, math:
     std::vector<std::uint32_t>& counts = state->polygonCounts;
     points.clear();
     counts.clear();
+    FrameStorage::reserveFor(counts, shape.size());
     for (const std::vector<math::Vec2>& outline : shape) {
+        FrameStorage::reserveFor(points, points.size() + outline.size());
         points.insert(points.end(), outline.begin(), outline.end());
         counts.push_back(static_cast<std::uint32_t>(outline.size()));
     }
@@ -916,11 +924,15 @@ void Renderer::openGroup(GroupScope scope) {
     scope.fadeMarkStart = state->savedFadeMarks.size();
     scope.layerOffsetStart = state->savedLayerOffsets.size();
     scope.layerOffset = state->layerOffset;
+    FrameStorage::reserveFor(state->savedClips, state->savedClips.size() + state->clipStack.size());
     state->savedClips.insert(state->savedClips.end(), state->clipStack.begin(), state->clipStack.end());
+    FrameStorage::reserveFor(state->savedFadeEdges, state->savedFadeEdges.size() + state->openFadeEdges.size());
     state->savedFadeEdges.insert(state->savedFadeEdges.end(), state->openFadeEdges.begin(), state->openFadeEdges.end());
+    FrameStorage::reserveFor(state->savedFadeMarks, state->savedFadeMarks.size() + state->fadeMarks.size());
     state->savedFadeMarks.insert(state->savedFadeMarks.end(), state->fadeMarks.begin(), state->fadeMarks.end());
+    FrameStorage::reserveFor(state->savedLayerOffsets, state->savedLayerOffsets.size() + state->layerOffsets.size());
     state->savedLayerOffsets.insert(state->savedLayerOffsets.end(), state->layerOffsets.begin(), state->layerOffsets.end());
-    state->groups.push_back(std::move(scope));
+    FrameStorage::append(state->groups, std::move(scope));
     state->openCanvas(std::move(next));
 }
 
@@ -1001,7 +1013,7 @@ void Renderer::composite(const GroupScope& scope, const graphics::Texture& image
     DrawItem& item = state->addItem(backdrop ? Program::Backdrop : Program::ImageBlend, order, image.getResource().get(), bottom);
     item.first = static_cast<std::uint32_t>(state->blends.size());
     item.count = 1;
-    state->blends.push_back({.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten});
+    FrameStorage::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten});
 }
 
 void Renderer::beginGroup(const GroupOptions& options) {
@@ -1105,6 +1117,7 @@ void Renderer::runOverlays() {
     }
 
     std::vector<std::shared_ptr<const CanvasOverlay>>& overlays = state->overlaySnapshot;
+    FrameStorage::reserveFor(overlays, state->overlays.size());
     for (const auto& entry : state->overlays) {
         overlays.push_back(entry.second);
     }
@@ -1227,10 +1240,10 @@ void Renderer::pushClip(const math::Rect& rect) {
 
     // Draws clipped to the same rectangle one after the other share its index, so they can share a draw call.
     if (state->clips.empty() || !(state->clips.back() == clip)) {
-        state->clips.push_back(clip);
+        FrameStorage::append(state->clips, clip);
     }
 
-    state->clipStack.push_back(static_cast<std::uint32_t>(state->clips.size()));
+    FrameStorage::append(state->clipStack, static_cast<std::uint32_t>(state->clips.size()));
 }
 
 void Renderer::popClip() {
@@ -1252,7 +1265,7 @@ void Renderer::popFade() {
 
 void Renderer::pushLayerOffset(int offset) {
     (void)state->getCanvas();
-    state->layerOffsets.push_back(state->layerOffset);
+    FrameStorage::append(state->layerOffsets, state->layerOffset);
     state->layerOffset += offset;
 }
 
@@ -1323,7 +1336,7 @@ void Renderer::present(const graphics::RenderTarget& target, int surface, math::
         throw std::invalid_argument("A presentation needs a valid render target and a surface beyond the window.");
     }
 
-    state->presentations.push_back({.target = target, .surface = surface, .size = size, .clear = clear});
+    FrameStorage::append(state->presentations, {.target = target, .surface = surface, .size = size, .clear = clear});
 }
 
 // A failure on the way, such as a group left open that cannot close, still drops what the frame drew, so the next frame starts clean.

@@ -3,16 +3,21 @@
 #include <cmath>
 #include <cstring>
 
+#include "2d/graphics/FrameStorage.hpp"
+
 namespace haylen::graphics2d {
 
 void MaterialResource::pack(std::vector<std::uint8_t>& bytes) const {
     using Type = graphics::Shader::UniformType;
     const std::vector<graphics::Shader::Block>& blocks = shader.getBlocks();
     const std::size_t first = bytes.size();
-
+    std::size_t packed = first;
     for (const graphics::Shader::Block& block : blocks) {
-        bytes.resize(bytes.size() + block.size, 0);
+        packed += block.size;
     }
+
+    FrameStorage::reserveFor(bytes, packed);
+    bytes.resize(packed, 0);
 
     for (const graphics::Shader::Uniform& uniform : shader.getUniforms()) {
         const auto found = values.find(uniform.name);

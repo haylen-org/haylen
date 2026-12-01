@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "2d/graphics/FrameStorage.hpp"
+
 namespace haylen::graphics2d {
 
 void StrokeBuilder::validate(std::span<const math::Vec2> points, const Stroke& stroke) {
@@ -96,7 +98,7 @@ void StrokeBuilder::build(std::span<const math::Vec2> points, const Stroke& stro
     if (closed) {
         Node end = nodes.front();
         end.distance = total;
-        nodes.push_back(end);
+        FrameStorage::append(nodes, end);
     }
 
     buildDashes(stroke.dashes, stroke.dashOffset);
@@ -105,6 +107,7 @@ void StrokeBuilder::build(std::span<const math::Vec2> points, const Stroke& stro
 // Points that repeat the point before them leave no segment and are dropped, and so is the last point of a closed stroke that returns to the first.
 void StrokeBuilder::collect(std::span<const math::Vec2> points, const Stroke& stroke) {
     nodes.clear();
+    FrameStorage::reserveFor(nodes, points.size());
     for (std::size_t index = 0; index < points.size(); ++index) {
         Node node{points[index], (stroke.widths.empty() ? stroke.width : stroke.widths[index]) * 0.5F, stroke.colors.empty() ? stroke.color : stroke.colors[index], 0.0F};
         if (!nodes.empty()) {
@@ -161,7 +164,7 @@ void StrokeBuilder::buildDashes(std::span<const float> pattern, float offset) {
         }
 
         dash.clear();
-        dash.push_back(interpolate(nodes[cursor - 1], nodes[cursor], start));
+        FrameStorage::append(dash, interpolate(nodes[cursor - 1], nodes[cursor], start));
         std::size_t last = cursor;
         for (; last + 1 < nodes.size() && nodes[last].distance < end; ++last) {
             if (nodes[last].distance > start) {
@@ -175,7 +178,7 @@ void StrokeBuilder::buildDashes(std::span<const float> pattern, float offset) {
         if (dash.size() == 1) {
             Node tip = dash.front();
             tip.position += (nodes[cursor].position - nodes[cursor - 1].position).getNormalized() * (pixel * 1e-3F);
-            dash.push_back(tip);
+            FrameStorage::append(dash, tip);
         }
 
         buildPath(dash, false);
@@ -188,7 +191,7 @@ void StrokeBuilder::extendDash(const Node& node) {
         return;
     }
 
-    dash.push_back(node);
+    FrameStorage::append(dash, node);
 }
 
 // A closed path starts with the last section of the join at its first point and ends with that whole join, so its run closes on itself.
@@ -232,7 +235,7 @@ void StrokeBuilder::addJoin(const Node& previous, const Node& node, const Node& 
     if (std::fabs(math::Vec2::cross(incoming, outgoing)) <= 1e-5F && math::Vec2::dot(incoming, outgoing) > 0.0F) {
         section.left = before;
         section.right = -before;
-        joint.push_back(section);
+        FrameStorage::append(joint, section);
         return;
     }
 
@@ -243,7 +246,7 @@ void StrokeBuilder::addJoin(const Node& previous, const Node& node, const Node& 
     if (join == Stroke::Join::Miter && miter <= miterLimit) {
         section.left = miterDirection * miter;
         section.right = -miterDirection * miter;
-        joint.push_back(section);
+        FrameStorage::append(joint, section);
         return;
     }
 
@@ -261,7 +264,7 @@ void StrokeBuilder::addJoin(const Node& previous, const Node& node, const Node& 
         const math::Vec2 outer = join == Stroke::Join::Round ? from.rotated(angle * share) : (step == 0 ? from : to);
         section.left = leftInner ? innerOffset : outer;
         section.right = leftInner ? outer : innerOffset;
-        joint.push_back(section);
+        FrameStorage::append(joint, section);
     }
 }
 
@@ -357,6 +360,7 @@ void StrokeBuilder::emit(const Section& section) {
     const math::Vec2 leftCore = section.center + section.left * core;
     const math::Vec2 rightCore = section.center + section.right * core;
     const math::Vec2 rightOuter = section.center + section.right * outer;
+    FrameStorage::reserveFor(vertices, vertices.size() + 4);
     vertices.push_back({{leftOuter.x, leftOuter.y}, {u, top}, clear});
     vertices.push_back({{leftCore.x, leftCore.y}, {u, top}, solid});
     vertices.push_back({{rightCore.x, rightCore.y}, {u, bottom}, solid});
@@ -364,6 +368,7 @@ void StrokeBuilder::emit(const Section& section) {
 
     if (continues) {
         const std::uint32_t previous = base - 4U;
+        FrameStorage::reserveFor(indices, indices.size() + 18);
         for (std::uint32_t lane = 0; lane < 3U; ++lane) {
             indices.insert(indices.end(), {previous + lane, previous + lane + 1U, base + lane + 1U, previous + lane, base + lane + 1U, base + lane});
         }

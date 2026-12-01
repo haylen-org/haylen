@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 
+#include "2d/graphics/FrameStorage.hpp"
 #include "graphics/TextureResource.hpp"
 #include "haylen/text/Font.hpp"
 
@@ -33,7 +34,7 @@ void TextPainter::add(Program requested, const graphics::Texture& texture, const
     const Program program = requested == Program::Text && instance.isPlainGlyph() ? Program::PlainText : requested;
     if (batchCount == 0 || batches[batchCount - 1].program != program || batches[batchCount - 1].texture != texture) {
         if (batchCount == batches.size()) {
-            batches.emplace_back();
+            FrameStorage::append(batches, {});
         }
 
         Batch& next = batches[batchCount++];
@@ -42,13 +43,13 @@ void TextPainter::add(Program requested, const graphics::Texture& texture, const
         next.instances.clear();
     }
 
-    batches[batchCount - 1].instances.push_back(instance);
+    FrameStorage::append(batches[batchCount - 1].instances, instance);
 }
 
 // A glyph with a gradient takes the record of its gradient right after its own.
 void TextPainter::addGradientGlyph(const graphics::Texture& page, const GpuInstance& glyph, const GpuInstance& gradient) {
     add(Program::GradientText, page, glyph);
-    batches[batchCount - 1].instances.push_back(gradient);
+    FrameStorage::append(batches[batchCount - 1].instances, gradient);
 }
 
 // A gradient runs across the box of the line of the glyph, or across the block for a glyph outside every line, and reaches 0 and 1 at the corners furthest along its direction. The position along it is linear in the point of the layout, so it is linear in the point of the canvas too, through the inverse of the scale and the rotation that place the block.

@@ -7,6 +7,7 @@
 #include <numeric>
 #include <optional>
 
+#include "2d/graphics/FrameStorage.hpp"
 #include "2d/graphics/MaterialResource.hpp"
 #include "2d/graphics/RendererState.hpp"
 #include "2d/graphics/StaticBatchResource.hpp"
@@ -285,7 +286,7 @@ void FrameSubmitter::castShadows() {
             LightDraw& draw = state.lights[index];
             if (draw.light.shadows) {
                 draw.shadowRow = static_cast<int>(casts.size());
-                casts.emplace_back(&draw, &canvas);
+                FrameStorage::append(casts, {&draw, &canvas});
             }
         }
     }
@@ -300,6 +301,7 @@ void FrameSubmitter::castShadows() {
         state.shadowImage = state.getGpu().makeImage({.width = lighting2d::ShadowMap::kRowTexels, .height = state.shadowRows, .format = gpu::Device::PixelFormat::R32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-shadow-atlas"});
     }
 
+    FrameStorage::reserveFor(state.shadowTexels, rows * lighting2d::ShadowMap::kRowTexels);
     state.shadowTexels.assign(rows * lighting2d::ShadowMap::kRowTexels, lighting2d::ShadowMap::kClear);
     // clang-format off
     state.jobs.parallelFor(0, casts.size(), 1, [&](std::size_t begin, std::size_t end) {
@@ -326,7 +328,9 @@ void FrameSubmitter::buildCommands() {
     bool inOrder = true;
 
     for (Canvas& canvas : state.canvases) {
-        order.resize(canvas.itemEnd - canvas.itemBegin);
+        const std::size_t drawn = canvas.itemEnd - canvas.itemBegin;
+        FrameStorage::reserveFor(order, drawn);
+        order.resize(drawn);
         std::iota(order.begin(), order.end(), static_cast<std::uint32_t>(canvas.itemBegin));
         // clang-format off
         std::sort(order.begin(), order.end(), [&](std::uint32_t lhs, std::uint32_t rhs) {
@@ -379,13 +383,13 @@ void FrameSubmitter::append(const DrawItem& item) {
     if (item.program == Program::Mesh) {
         command.first = static_cast<std::uint32_t>(state.uploadIndices.size());
         const auto first = state.indices.begin() + static_cast<std::ptrdiff_t>(item.first);
-        RendererState::reserveFor(state.uploadIndices, state.uploadIndices.size() + item.count);
+        FrameStorage::reserveFor(state.uploadIndices, state.uploadIndices.size() + item.count);
         state.uploadIndices.insert(state.uploadIndices.end(), first, first + static_cast<std::ptrdiff_t>(item.count));
     } else if (item.program == Program::ImageBlend || item.program == Program::Backdrop || item.program == Program::Metaball || item.program == Program::Glass) {
         command.first = item.first;
     } else if (item.batch == nullptr) {
         command.first = static_cast<std::uint32_t>(instanceCursor);
-        state.placements.emplace_back(item.first, item.count);
+        FrameStorage::append(state.placements, {item.first, item.count});
         instanceCursor += item.count;
     }
 
@@ -402,7 +406,7 @@ void FrameSubmitter::append(const DrawItem& item) {
         }
     }
 
-    state.commands.push_back(command);
+    FrameStorage::append(state.commands, command);
 }
 
 // The splats of metaball fields and the shapes of glass follow the instances of the draws in the same buffer.
@@ -412,7 +416,7 @@ void FrameSubmitter::upload() {
 
     const std::vector<GpuInstance>* source = &state.instances;
     if (!identity) {
-        RendererState::reserveFor(state.upload, instanceCursor);
+        FrameStorage::reserveFor(state.upload, instanceCursor);
         state.upload.resize(instanceCursor);
         std::size_t cursor = 0;
         for (const auto& [first, count] : state.placements) {
@@ -438,6 +442,7 @@ void FrameSubmitter::upload() {
     writeBuffer(state.indexBuffer, state.indexCapacity, std::as_bytes(std::span(state.uploadIndices)), sizeof(std::uint32_t), true);
 
     // Every light takes the slot of its index, so the canvases draw their own ranges of the buffer.
+    FrameStorage::reserveFor(state.lightInstances, state.lights.size());
     state.lightInstances.resize(state.lights.size());
 
     for (const Canvas& canvas : state.canvases) {
@@ -745,7 +750,7 @@ void FrameSubmitter::drawCanvases(std::size_t capture, graphics::PassTarget pass
     ordered.clear();
     for (const Canvas& canvas : state.canvases) {
         if (canvas.kind != Canvas::Kind::Target && canvas.capture == capture) {
-            ordered.push_back(&canvas);
+            FrameStorage::append(ordered, &canvas);
         }
     }
 

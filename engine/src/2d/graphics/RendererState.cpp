@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/graphics/FrameStorage.hpp"
 #include "2d/graphics/MaterialResource.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/ImageInfo.hpp"
@@ -245,14 +246,14 @@ void RendererState::keep(const graphics::Texture& texture) {
     graphics::TextureResource& resource = *texture.getResource();
     if (resource.retainEpoch != epoch) {
         resource.retainEpoch = epoch;
-        retained.push_back(texture.getResource());
+        FrameStorage::append(retained, texture.getResource());
     }
 }
 
 void RendererState::retain(const std::shared_ptr<StaticBatchResource>& batch) {
     if (batch->retainEpoch != epoch) {
         batch->retainEpoch = epoch;
-        retainedBatches.push_back(batch);
+        FrameStorage::append(retainedBatches, batch);
     }
 }
 
@@ -279,7 +280,7 @@ void RendererState::openCanvas(Canvas next) {
         next.losesSamples = captures[next.capture - 1].target.getResource()->losesSamples();
     }
 
-    canvases.push_back(std::move(next));
+    FrameStorage::append(canvases, std::move(next));
     clipStack.clear();
     clearFades();
     layerOffsets.clear();
@@ -320,7 +321,7 @@ void RendererState::closeCanvas() {
 void RendererState::closeCapture() {
     closeCanvas();
     captures[openCaptures.back()].canvasEnd = canvases.size();
-    closedCaptures.push_back(openCaptures.back());
+    FrameStorage::append(closedCaptures, openCaptures.back());
     openCaptures.pop_back();
 }
 
@@ -380,7 +381,7 @@ void RendererState::pushFade(const math::Rect& rect, const Renderer::Fade& value
         throw std::invalid_argument("A fade needs a length of zero or more and strengths from 0 to 1.");
     }
 
-    fadeMarks.push_back(static_cast<std::uint32_t>(openFadeEdges.size()));
+    FrameStorage::append(fadeMarks, static_cast<std::uint32_t>(openFadeEdges.size()));
     fadeClip.reset();
 
     if (value.length <= 0.0F) {
@@ -392,7 +393,7 @@ void RendererState::pushFade(const math::Rect& rect, const Renderer::Fade& value
         const float rate = strengths[side] / value.length;
         if (rate > 0.0F) {
             const auto& [inward, start] = sides[side];
-            openFadeEdges.push_back({.slope = inward * rate, .offset = 1.0F - strengths[side] - start * rate});
+            FrameStorage::append(openFadeEdges, {.slope = inward * rate, .offset = 1.0F - strengths[side] - start * rate});
         }
     }
 }
@@ -425,6 +426,7 @@ std::uint32_t RendererState::getFade(std::uint32_t clip) {
 
     const auto begin = static_cast<std::uint32_t>(fadeEdges.size());
     const math::Rect* area = clip == 0 ? nullptr : &clips[clip - 1U];
+    FrameStorage::reserveFor(fadeEdges, begin + openFadeEdges.size());
     for (const FadeEdge& edge : openFadeEdges) {
         if (area == nullptr || reachesInto(edge, *area)) {
             fadeEdges.push_back(edge);
@@ -442,7 +444,7 @@ std::uint32_t RendererState::getFade(std::uint32_t clip) {
     if (count == 0 || repeats) {
         fadeEdges.resize(begin);
     } else {
-        fades.emplace_back(begin, count);
+        FrameStorage::append(fades, {begin, count});
     }
 
     fade = count == 0 ? 0U : static_cast<std::uint32_t>(fades.size());
@@ -522,13 +524,15 @@ std::uint32_t RendererState::pushShade(Shade shade, const Material& material) {
     if (shade.material != nullptr) {
         if (shade.material->retainEpoch != epoch) {
             shade.material->retainEpoch = epoch;
-            retainedMaterials.push_back(material.getResource());
+            FrameStorage::append(retainedMaterials, material.getResource());
         }
 
         shade.uniformBegin = static_cast<std::uint32_t>(uniformBytes.size());
         shade.material->pack(uniformBytes);
+        const std::vector<graphics::Shader::TextureSlot>& slots = shade.material->shader.getTextures();
         shade.textureBegin = static_cast<std::uint32_t>(shadeTextures.size());
-        for (const graphics::Shader::TextureSlot& slot : shade.material->shader.getTextures()) {
+        FrameStorage::reserveFor(shadeTextures, shadeTextures.size() + slots.size());
+        for (const graphics::Shader::TextureSlot& slot : slots) {
             const graphics::Texture texture = shade.material->getTextureAt(slot.slot);
             const graphics::Texture& bound = texture.isValid() ? texture : device.getWhiteTexture(slot.type);
             keep(bound);
@@ -536,7 +540,7 @@ std::uint32_t RendererState::pushShade(Shade shade, const Material& material) {
         }
     }
 
-    shades.push_back(shade);
+    FrameStorage::append(shades, shade);
     return static_cast<std::uint32_t>(shades.size() - 1);
 }
 
@@ -648,8 +652,7 @@ DrawItem& RendererState::addItem(Program program, const DrawOrder& order, graphi
     current.distorted = current.distorted || distorts;
     current.backdrop = current.backdrop || program == Program::Backdrop;
     current.glass = current.glass || program == Program::Glass;
-    items.push_back(item);
-    return items.back();
+    return FrameStorage::append(items, item);
 }
 
 void RendererState::addInstances(Program program, const DrawOrder& order, const graphics::Texture& texture, std::span<const GpuInstance> data, float standingY) {
@@ -657,7 +660,7 @@ void RendererState::addInstances(Program program, const DrawOrder& order, const 
     DrawItem& item = addItem(program, order, texture.getResource().get(), standingY);
     item.first = static_cast<std::uint32_t>(instances.size());
     item.count = static_cast<std::uint32_t>(data.size());
-    reserveFor(instances, instances.size() + data.size());
+    FrameStorage::reserveFor(instances, instances.size() + data.size());
     instances.insert(instances.end(), data.begin(), data.end());
     if (item.distortion) {
         scaleCoverage(std::span(instances).subspan(item.first), program, order.distortion);
@@ -695,8 +698,8 @@ void RendererState::addGlass(const Shape& shape, const Glass& glass, const DrawO
     DrawItem& item = addItem(Program::Glass, order, white.getResource().get(), lowest);
     item.first = static_cast<std::uint32_t>(glasses.size());
     item.count = 1;
-    glasses.push_back({.glass = glass, .instance = static_cast<std::uint32_t>(glassInstances.size()), .corners = corners, .blurPixels = glass.blur * pixels, .refractionPixels = glass.refraction * pixels});
-    glassInstances.push_back(packed);
+    FrameStorage::append(glasses, {.glass = glass, .instance = static_cast<std::uint32_t>(glassInstances.size()), .corners = corners, .blurPixels = glass.blur * pixels, .refractionPixels = glass.refraction * pixels});
+    FrameStorage::append(glassInstances, packed);
 }
 
 void RendererState::scaleCoverage(std::span<GpuInstance> data, Program program, float distortion) noexcept {
@@ -727,12 +730,13 @@ void RendererState::addMesh(const graphics::Texture& texture, std::span<const Gp
     const auto base = static_cast<std::uint32_t>(vertices.size());
     item.first = static_cast<std::uint32_t>(indices.size());
     item.count = static_cast<std::uint32_t>(meshIndices.size());
-    reserveFor(vertices, vertices.size() + meshVertices.size());
+    FrameStorage::reserveFor(vertices, vertices.size() + meshVertices.size());
     vertices.insert(vertices.end(), meshVertices.begin(), meshVertices.end());
     if (item.distortion) {
         scaleCoverage(std::span(vertices).subspan(base), order.distortion);
     }
 
+    FrameStorage::reserveFor(indices, indices.size() + meshIndices.size());
     for (const std::uint32_t index : meshIndices) {
         indices.push_back(base + index);
     }
@@ -744,6 +748,7 @@ void RendererState::addTintedMesh(const graphics::Texture& texture, std::span<co
     const float alpha = std::clamp(tint.a, 0.0F, 1.0F);
     std::vector<GpuVertex>& packed = scratchVertices;
     packed.clear();
+    FrameStorage::reserveFor(packed, meshVertices.size());
     for (const GpuVertex& vertex : meshVertices) {
         const math::Vec2 position = transform.apply({vertex.position[0], vertex.position[1]});
         const auto coverage = static_cast<std::uint32_t>(std::lround(static_cast<float>(vertex.color >> 24U) * alpha));

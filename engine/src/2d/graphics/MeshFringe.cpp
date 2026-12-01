@@ -4,6 +4,7 @@
 #include <bit>
 #include <cmath>
 
+#include "2d/graphics/FrameStorage.hpp"
 #include "2d/graphics/PolygonMesh.hpp"
 
 namespace haylen::graphics2d {
@@ -23,10 +24,12 @@ math::Vec2 MeshFringe::positionOf(const GpuVertex& vertex) noexcept {
 }
 
 void MeshFringe::build(std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, float pixel) {
-    vertices.assign(meshVertices.begin(), meshVertices.end());
-    indices.assign(meshIndices.begin(), meshIndices.end());
     collectEdges(meshVertices, meshIndices);
     findOutline();
+    FrameStorage::reserveFor(vertices, meshVertices.size() + outline.size() * 2);
+    vertices.assign(meshVertices.begin(), meshVertices.end());
+    FrameStorage::reserveFor(indices, meshIndices.size() + outline.size() * 6);
+    indices.assign(meshIndices.begin(), meshIndices.end());
     placeCorners(pixel * 0.5F);
     addFringe(meshVertices);
 }
@@ -52,7 +55,7 @@ void MeshFringe::collectEdges(std::span<const GpuVertex> meshVertices, std::span
             const std::array<std::uint32_t, 2> start = keyOf(meshVertices[points[side]]);
             const std::array<std::uint32_t, 2> end = keyOf(meshVertices[points[next]]);
             const std::array<std::uint32_t, 4> key = start < end ? std::array{start[0], start[1], end[0], end[1]} : std::array{end[0], end[1], start[0], start[1]};
-            edges.push_back({.key = key, .from = points[side], .to = points[next], .normal = normal});
+            FrameStorage::append(edges, {.key = key, .from = points[side], .to = points[next], .normal = normal});
         }
     }
 }
@@ -68,7 +71,7 @@ void MeshFringe::findOutline() {
         }
 
         if (end - start == 1) {
-            outline.push_back(edges[start]);
+            FrameStorage::append(outline, edges[start]);
         }
 
         start = end;
@@ -78,6 +81,7 @@ void MeshFringe::findOutline() {
 // Each place on the outline moves where the lines of the edges that meet there meet once each moves half a pixel along its normal.
 void MeshFringe::placeCorners(float half) {
     corners.clear();
+    FrameStorage::reserveFor(corners, outline.size() * 2);
     for (const Edge& edge : outline) {
         corners.push_back({.key = keyOf(vertices[edge.from]), .normal = edge.normal});
         corners.push_back({.key = keyOf(vertices[edge.to]), .normal = edge.normal});

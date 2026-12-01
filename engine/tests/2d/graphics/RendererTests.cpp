@@ -821,7 +821,7 @@ TEST(RendererTest, DrawsMetaballsFromManyPoints) {
     fixture.frames(1);
 }
 
-// A frame that draws a little more than every frame before, such as a text whose numbers grow a digit, grows the buffers of the frame once with room to spare, so the frames after it that each draw a little more allocate no more than frames that repeat.
+// A frame that draws a little more than every frame before, such as a text whose numbers grow a digit, grows the buffers of the frame once with room to spare, so the frames after it that each draw a little more allocate no more than frames that repeat. The draw starts at a size whose next frames outgrow the room that the growth of a standard library leaves, so only the growth of the renderer keeps them from allocating.
 TEST(RendererTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
     test::EngineFixture fixture;
     std::vector<MeshVertex> vertices;
@@ -833,7 +833,7 @@ TEST(RendererTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
         indices.insert(indices.end(), {base, base + 1U, base + 2U, base, base + 2U, base + 3U});
     }
 
-    std::size_t quads = 64;
+    std::size_t quads = 20;
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&vertices, &indices, &quads](core::Engine& engine) {
         Renderer& renderer = engine.getRenderer2D();
@@ -856,7 +856,7 @@ TEST(RendererTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
     ++quads;
     fixture.frames(1);
     EXPECT_EQ(measure(1), repeating);
-    EXPECT_EQ(quads, 81U);
+    EXPECT_EQ(quads, 37U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

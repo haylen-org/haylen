@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "2d/graphics/FrameStorage.hpp"
+
 namespace haylen::graphics2d {
 
 const std::array<std::pair<std::string_view, NineSlice::Fill>, 2> NineSlice::kFillNames{{{"stretch", Fill::Stretch}, {"tile", Fill::Tile}}};
@@ -93,7 +95,7 @@ void NineSlice::layout(const math::Rect& area, float borderScale, std::vector<Pa
             }
 
             if (fill == Fill::Stretch || (row != 1 && column != 1)) {
-                patches.push_back({.area = part, .source = source});
+                FrameStorage::append(patches, {.area = part, .source = source});
                 continue;
             }
 
@@ -110,6 +112,7 @@ void NineSlice::tile(const math::Rect& area, const math::Rect& source, math::Vec
     const math::Vec2 size{std::max(tileSize.x, area.width / static_cast<float>(kMaxCopies)), std::max(tileSize.y, area.height / static_cast<float>(kMaxCopies))};
     const int columns = countCopies(area.width, size.x);
     const int rows = countCopies(area.height, size.y);
+    FrameStorage::reserveFor(patches, patches.size() + static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows));
     for (int row = 0; row < rows; ++row) {
         const float top = area.y + size.y * static_cast<float>(row);
         const float height = std::min(size.y, area.getBottom() - top);
