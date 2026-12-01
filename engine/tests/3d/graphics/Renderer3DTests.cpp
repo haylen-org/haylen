@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -153,7 +154,7 @@ TEST_F(Renderer3DTest, SortsShuffledDrawsSoEachPipelineAppliesOnce) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1000);
 }
 
-// The data of every instance reaches the GPU in the first frame, and later frames send only the instances that changed.
+// The data of every instance and the lights of the view reach the GPU in the first frame, and later frames send only the instances that changed.
 TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
     const Material3D material = Material3D::create();
     std::vector<MeshInstance3D> instances;
@@ -163,7 +164,7 @@ TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
 
     renderWorldEachFrame();
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 9 * gpu::Device::kUniformBufferAlignment + Renderer3D::kInstanceBlockSize);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 9 * gpu::Device::kUniformBufferAlignment + Renderer3D::kInstanceBlockSize + Renderer3D::kLightsBlockSize);
 
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
@@ -179,8 +180,9 @@ TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
 TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional}));
-    for (int index = 0; index < 20; ++index) {
-        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = static_cast<float>(index + 1), .position = {static_cast<float>(index) * 0.2F - 2.0F, 0.0F, 0.0F}, .range = 2.0F}));
+    for (int index = 0; index < 140; ++index) {
+        const float angle = static_cast<float>(index) * 0.1F;
+        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = static_cast<float>(index + 1), .position = {std::cos(angle) * 1.5F, std::sin(angle) * 1.5F, 0.0F}, .range = 2.0F}));
     }
 
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 40.0F}, .range = 5.0F}));
@@ -190,12 +192,12 @@ TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
 
     const Renderer3D::Stats& stats = getRenderer().getStats();
     EXPECT_EQ(stats.lights, Renderer3D::kMaxViewLights);
-    EXPECT_EQ(stats.lightsCut, 21U - Renderer3D::kMaxViewLights);
+    EXPECT_EQ(stats.lightsCut, 141U - Renderer3D::kMaxViewLights);
 
     debug::Counters counters;
     fixture.engine().getFrameComposer().reportStats(counters);
     EXPECT_EQ(counters.get("lights3D"), Renderer3D::kMaxViewLights);
-    EXPECT_EQ(counters.get("lightsCut3D"), 21U - Renderer3D::kMaxViewLights);
+    EXPECT_EQ(counters.get("lightsCut3D"), 141U - Renderer3D::kMaxViewLights);
 }
 
 // Lit and unlit surfaces draw with programs of their own, and a lit mesh with normals with another one than a lit mesh without them.

@@ -66,6 +66,7 @@ set(HAYLEN_TEST_SOURCES
   3d/gltf/ReaderRulesTests.cpp
   3d/gltf/ReaderTests.cpp
   3d/graphics/Camera3DTests.cpp
+  3d/graphics/LightClusters3DTests.cpp
   3d/graphics/Material3DTests.cpp
   3d/graphics/Mesh3DTests.cpp
   3d/graphics/MeshData3DTests.cpp

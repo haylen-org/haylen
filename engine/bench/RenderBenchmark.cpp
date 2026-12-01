@@ -161,7 +161,7 @@ class RenderBenchmark final {
         std::printf("%-44.*s %9s %9s %7zu %9zu %11.1f %9.1f %11.2f\n", static_cast<int>(name.size()), name.data(), gpu.formatFrameTime().c_str(), gpu.formatGpuTime().c_str(), drawCalls, instances, static_cast<double>(uploaded) / kFrames / 1024.0, static_cast<double>(Allocations::count) / kFrames, static_cast<double>(Allocations::total) / kFrames / 1024.0);
     }
 
-    // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost.
+    // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost, and then with 1000 lamps over the boxes, of which the view takes the strongest that its clusters hand to each surface.
     static void measureViews3D(core::Engine& engine, BenchmarkGpu& gpu) {
         graphics3d::MeshData3D data;
         const std::array<math::Vec3, 6> normals{{{1.0F, 0.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}}};
@@ -206,6 +206,19 @@ class RenderBenchmark final {
             });
             // clang-format on
         }
+
+        for (int index = 0; index < 1000; ++index) {
+            const math::Vec3 place{static_cast<float>(index % 40) * 1.3F - 26.0F, 1.6F, -static_cast<float>(index / 40) * 1.3F + 4.0F};
+            const math::Color color{0.5F + 0.5F * static_cast<float>(index % 3) / 2.0F, 0.7F, 1.0F - 0.5F * static_cast<float>(index % 5) / 4.0F, 1.0F};
+            static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .color = color, .intensity = 2.0F, .position = place, .range = 3.0F}));
+        }
+
+        camera.samples = samples;
+        // clang-format off
+        measure(engine, gpu, std::format("3D view, 768 lit boxes and 1000 lamps, {} samples", samples), [world, camera](core::Engine& current) {
+            current.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        });
+        // clang-format on
     }
 
     // Ten thousand sprites in runs of one texture each, as an atlas per layer draws them, then the same sprites alternating textures, which breaks every batch.

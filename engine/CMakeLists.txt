@@ -246,6 +246,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/gltf/Reader.cpp
   src/3d/gltf/UriResolver.cpp
   src/3d/graphics/Camera3D.cpp
+  src/3d/graphics/LightClusters3D.cpp
   src/3d/graphics/Material3D.cpp
   src/3d/graphics/Mesh3D.cpp
   src/3d/graphics/MeshData3D.cpp

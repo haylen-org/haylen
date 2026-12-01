@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -63,14 +64,19 @@ struct Renderer3D::State {
         bool drawn = false;
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights, and four values of each light.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of the clusters of the lights, and four values of each light.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
+        std::array<float, 4> depthRow{};
+        std::array<float, 4> clusterTiles{};
+        std::array<float, 4> clusterSlices{};
         std::array<std::array<float, 4>, kMaxViewLights> positions{};
         std::array<std::array<float, 4>, kMaxViewLights> directions{};
         std::array<std::array<float, 4>, kMaxViewLights> colors{};
         std::array<std::array<float, 4>, kMaxViewLights> extras{};
+
+        [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
     };
 
     // A view of the frame, whose slot keeps its image, its list of draws and its list of lights for the views of later frames.
@@ -83,6 +89,8 @@ struct Renderer3D::State {
         int width = 1;
         int height = 1;
         int samples = 1;
+        math::Mat4 viewMatrix;
+        math::Mat4 projection;
         math::Mat4 viewProjection;
         math::Mat4 inverseViewProjection;
         float exposure = 1.0F;
@@ -93,6 +101,13 @@ struct Renderer3D::State {
         std::vector<Draw> draws;
         std::vector<LightCandidate> lightCandidates;
         LightsBlock lights;
+        std::vector<LightClusters3D::Light> clusterLights;
+        LightClusters3D clusters;
+        graphics::Buffer lightsBuffer;
+        std::optional<LightsBlock> writtenLights;
+        graphics::GpuObject<gpu::Device::Image> clusterTable;
+        graphics::GpuObject<gpu::Device::Image> clusterList;
+        int clusterListRows = 0;
         ShadowPlanner3D::Plan shadows;
         std::size_t instances = 0;
         std::size_t culled = 0;
@@ -134,6 +149,7 @@ struct Renderer3D::State {
     };
 
     static_assert(sizeof(InstanceBlock) == kInstanceBlockSize);
+    static_assert(sizeof(LightsBlock) == kLightsBlockSize);
 
     // The slots of the uniform blocks of the mesh program and of the output program.
     static constexpr int kViewBlock = 0;
@@ -142,6 +158,8 @@ struct Renderer3D::State {
     static constexpr int kLightsBlock = 3;
     static constexpr int kShadowsBlock = 4;
     static constexpr std::size_t kShadowSlot = 5;
+    static constexpr std::size_t kClusterTableSlot = 6;
+    static constexpr std::size_t kClusterListSlot = 7;
     static constexpr int kOutputBlock = 0;
     static constexpr int kTurnBlock = 1;
 
@@ -198,6 +216,8 @@ struct Renderer3D::State {
     void cull(View& view) const;
     void chooseLights(View& view) const;
     void planShadows(View& view, std::size_t taken) const;
+    void buildClusters(View& view, std::size_t globals, std::size_t taken) const;
+    void prepareClusters(View& view);
     void prepareShadows();
     void writeInstances(WorldBuffer& buffer, RenderWorld3D& world);
     void writeAllInstances(WorldBuffer& buffer, const RenderWorld3D& world);
@@ -634,9 +654,11 @@ void Renderer3D::State::chooseLights(View& view) const {
     });
     // clang-format on
 
+    // The lights without a position come first, and the clusters of the view list those with one.
+    const auto globals = static_cast<std::size_t>(std::ranges::count_if(view.lightCandidates.begin(), view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const LightCandidate& candidate) { return !candidate.positional; }));
     LightsBlock& block = view.lights;
     block.eye = {eye.x, eye.y, eye.z, view.exposure};
-    block.counts = {static_cast<float>(taken), 0.0F, 0.0F, 0.0F};
+    block.counts = {static_cast<float>(globals), static_cast<float>(taken - globals), 0.0F, 0.0F};
     for (std::size_t index = 0; index < taken; ++index) {
         const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
         const math::Color color = light.color.getLinear();
@@ -646,7 +668,53 @@ void Renderer3D::State::chooseLights(View& view) const {
         block.extras[index] = getLightExtra(light);
     }
 
+    buildClusters(view, globals, taken);
     planShadows(view, taken);
+}
+
+// The depth of a point along the camera is minus its z in the space of the view, the third row of the view matrix negated.
+void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size_t taken) const {
+    const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
+    view.clusterLights.clear();
+    for (std::size_t index = globals; index < taken; ++index) {
+        const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
+        view.clusterLights.push_back({.position = light.position, .range = light.range, .index = static_cast<std::uint8_t>(index)});
+    }
+
+    const bool rowsFromBottom = !device.getGpu().getCapabilities().originTopLeft;
+    view.clusters.build({.view = view.viewMatrix, .projection = view.projection, .nearPlane = view.camera.nearPlane, .width = view.width, .height = view.height, .rowsFromBottom = rowsFromBottom}, view.clusterLights);
+
+    const std::array<float, 16>& matrix = view.viewMatrix.values;
+    LightsBlock& block = view.lights;
+    block.depthRow = {-matrix[2], -matrix[6], -matrix[10], -matrix[14]};
+    block.clusterTiles = view.clusters.getTiles();
+    block.clusterSlices = view.clusters.getSlices();
+}
+
+// The images of the clusters of a view keep their size while the lists fit them, the list growing to twice its rows when they do not, and a frame whose clusters changed writes both with the dynamic images, while the lights block lies in a uniform buffer of the view that the upload writes when it changed.
+void Renderer3D::State::prepareClusters(View& view) {
+    gpu::Device& gpu = device.getGpu();
+    bool made = false;
+    if (!view.clusterTable.isValid()) {
+        view.clusterTable = device.own(gpu.makeImage({.width = LightClusters3D::kTableWidth, .height = LightClusters3D::kTableHeight, .format = gpu::Device::PixelFormat::Rgba8, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-clusters3d-table"}));
+        view.lightsBuffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d"});
+        view.writtenLights.reset();
+        made = true;
+    }
+
+    const int rows = view.clusters.getListRows();
+    if (rows > view.clusterListRows) {
+        view.clusterListRows = std::max(rows, view.clusterListRows * 2);
+        view.clusterList = device.own(gpu.makeImage({.width = LightClusters3D::kListWidth, .height = view.clusterListRows, .format = gpu::Device::PixelFormat::R8, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-clusters3d-list"}));
+        made = true;
+    }
+
+    if (!made && !view.clusters.isChanged()) {
+        return;
+    }
+
+    composer.addImageWrite({.image = view.clusterTable.get(), .region = {0, 0, LightClusters3D::kTableWidth, LightClusters3D::kTableHeight}, .pixels = view.clusters.getTable()});
+    composer.addImageWrite({.image = view.clusterList.get(), .region = {0, 0, LightClusters3D::kListWidth, rows}, .pixels = view.clusters.getList()});
 }
 
 // The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, each spot light a tile and each point light six, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
@@ -857,6 +925,8 @@ void Renderer3D::State::drawView(const View& view) {
     const ViewBlock viewBlock{.viewProjection = view.viewProjection.values};
     const bool shadowed = view.shadows.tileCount > 0;
     const gpu::Device::Buffer instanceBuffer = buffers[view.buffer].buffer.getGpuBuffer();
+    const gpu::Device::Buffer lightsBuffer = view.lightsBuffer.getGpuBuffer();
+    const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const RenderWorld3D::Instances instances = view.world->getInstances();
     gpu::Device::Pipeline applied{};
     gpu::Device::Bindings bound{};
@@ -881,12 +951,11 @@ void Renderer3D::State::drawView(const View& view) {
             continue;
         }
 
-        // The blocks of the view, its lights and the material go again with every pipeline, since a pipeline of another program loses them.
+        // The blocks of the view and the material go again with every pipeline, since a pipeline of another program loses them.
         const gpu::Device::Pipeline pipeline = getMeshPipeline(queue, bits, mesh, view.samples);
         if (pipeline != applied) {
             gpu.applyPipeline(pipeline);
             gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&viewBlock, 1)));
-            gpu.applyUniforms(kLightsBlock, std::as_bytes(std::span(&view.lights, 1)));
             if ((bits & kShadowBit) != 0) {
                 gpu.applyUniforms(kShadowsBlock, std::as_bytes(std::span(&view.shadows.block, 1)));
             }
@@ -904,6 +973,14 @@ void Renderer3D::State::drawView(const View& view) {
 
         bindings.indexBuffer = mesh.getIndexBuffer().getGpuBuffer();
         bindings.uniformBuffers[kInstanceBlock] = {.buffer = instanceBuffer, .offset = draw.place * gpu::Device::kUniformBufferAlignment};
+        bindings.uniformBuffers[kLightsBlock] = {.buffer = lightsBuffer};
+        if ((bits & kLitBit) != 0) {
+            bindings.textures[kClusterTableSlot] = view.clusterTable.get();
+            bindings.textures[kClusterListSlot] = view.clusterList.get();
+            bindings.samplers[kClusterTableSlot] = clusterSampler;
+            bindings.samplers[kClusterListSlot] = clusterSampler;
+        }
+
         const Material3D::Options& options = material.getOptions();
         const bool textured = (bits & kTextureBit) != 0;
         const bool maps = (bits & kMapsBit) != 0;
@@ -1135,6 +1212,8 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     view.width = width;
     view.height = height;
     view.samples = samples;
+    view.viewMatrix = camera.getViewMatrix();
+    view.projection = projection;
     view.viewProjection = viewProjection;
     view.inverseViewProjection = inverseViewProjection;
     view.exposure = exposure;
@@ -1209,8 +1288,12 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         current.stats.instances += current.views[index].instances;
         current.stats.culled += current.views[index].culled;
-        current.stats.lights += static_cast<std::size_t>(current.views[index].lights.counts[0]);
+        current.stats.lights += static_cast<std::size_t>(current.views[index].lights.counts[0] + current.views[index].lights.counts[1]);
         current.stats.lightsCut += current.views[index].lightsCut;
+    }
+
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
+        current.prepareClusters(current.views[index]);
     }
 
     current.prepareShadows();
@@ -1225,6 +1308,17 @@ void Renderer3D::upload(graphics::FrameComposer&) {
 
         const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
         current.writeInstances(buffer, *world);
+    }
+
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
+        State::View& view = current.views[index];
+        if (view.writtenLights == view.lights) {
+            continue;
+        }
+
+        current.device.writeBuffer(view.lightsBuffer, 0, std::as_bytes(std::span(&view.lights, 1)));
+        view.writtenLights = view.lights;
+        current.stats.uploadedBytes += sizeof(State::LightsBlock);
     }
 }
 

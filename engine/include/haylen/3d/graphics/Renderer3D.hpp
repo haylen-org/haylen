@@ -28,7 +28,7 @@ class Renderer3D final : public graphics::FrameSource {
         int order = 0;
     };
 
-    // What the last frame drew: its views, the passes and draw calls of the views and of their images on their destinations, the instances drawn and those that the cameras could not see, the lights that the views took and those they cut past `kMaxViewLights`, the tiles of the shadow atlas they drew, the changes of pipeline between draws, and the bytes of instance data sent to the GPU.
+    // What the last frame drew: its views, the passes and draw calls of the views and of their images on their destinations, the instances drawn and those that the cameras could not see, the lights that the views took and those they cut past `kMaxViewLights`, the tiles of the shadow atlas they drew, the changes of pipeline between draws, and the bytes of the instances and of the lights sent to the GPU.
     struct Stats {
         std::size_t views = 0;
         std::size_t passes = 0;
@@ -45,8 +45,11 @@ class Renderer3D final : public graphics::FrameSource {
     // The data of one instance that its programs read, at a place of the uniform buffer of its world that is a multiple of `gpu::Device::kUniformBufferAlignment`: its world matrix by columns, the matrix that turns its normals and its tint in linear light.
     static constexpr std::size_t kInstanceBlockSize = 144;
 
-    // The most lights that light the surfaces of one view.
-    static constexpr std::size_t kMaxViewLights = 16;
+    // The most lights that light the surfaces of one view, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in.
+    static constexpr std::size_t kMaxViewLights = 128;
+
+    // The data of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts and the settings of the clusters in five rows of four numbers, and four rows for each light.
+    static constexpr std::size_t kLightsBlockSize = (5 + 4 * kMaxViewLights) * 16;
 
     Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer);
     ~Renderer3D() override;

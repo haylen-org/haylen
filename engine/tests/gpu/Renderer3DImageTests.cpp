@@ -693,6 +693,40 @@ TEST_P(GpuRenderer3DTest, EndsTheShadowOfAWallUnderAGrazingSunWhereItsTopEdgeThr
     }
 }
 
+// A wall in an orthographic view takes the light of 128 small lamps, each 10 centimeters in front of the center of a pixel with a range of 20 centimeters and the intensity that gives that pixel the light of a sun of pi lux, so every lamp lights its pixel through the clusters of the view as it would alone, and the pixels between the lamps stay dark.
+TEST_P(GpuRenderer3DTest, LightsEveryPixelWithEveryLampOfItsCluster) {
+    constexpr int kSide = 256;
+    constexpr float kPixel = 0.036F;
+    constexpr float kDistance = 0.1F;
+    constexpr float kRange = 0.2F;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    addLit(makeWall(true), math::Mat4::identity());
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = kPixel * static_cast<float>(kSide);
+
+    // The window of the range at the lamp's distance holds back part of its light, which the intensity gives back.
+    const float ratio = kDistance / kRange;
+    const float window = (1.0F - ratio * ratio * ratio * ratio) * (1.0F - ratio * ratio * ratio * ratio);
+    const float intensity = math::Math::kPi * kDistance * kDistance / window;
+    const float half = kPixel * static_cast<float>(kSide) * 0.5F;
+    for (int row = 0; row < 8; ++row) {
+        for (int column = 0; column < 16; ++column) {
+            const float x = (static_cast<float>(8 + 16 * column) + 0.5F) * kPixel - half;
+            const float y = half - (static_cast<float>(16 + 32 * row) + 0.5F) * kPixel;
+            static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = intensity, .position = {x, y, kDistance}, .range = kRange}));
+        }
+    }
+
+    const graphics::Image image = readScene();
+    EXPECT_EQ(fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().lightsCut, 0U);
+    for (int row = 0; row < 8; ++row) {
+        for (int column = 0; column < 16; ++column) {
+            EXPECT_NEAR(readLight(image, 8 + 16 * column, 16 + 32 * row), 0.216F, kLightTolerance) << "under the lamp of column " << column << " and row " << row;
+            EXPECT_LT(readLight(image, 16 * column, 32 * row), 0.002F) << "between the lamps of column " << column << " and row " << row;
+        }
+    }
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer3DTest);
 

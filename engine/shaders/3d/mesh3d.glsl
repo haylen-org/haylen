@@ -65,15 +65,26 @@ layout(binding=2) uniform mesh3d_material {
     vec4 emission;
 };
 
-// The lights of the view, at most 16, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, or the linear ground color of a hemisphere times its intensity.
+// The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, the row of the view matrix that gives the depth of a point along the camera, the clusters of the lights with a position, the size of a tile in pixels, the height of the image and 1 when its rows run from the bottom, and their near distance, the scale of their slices and their far distance, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, or the linear ground color of a hemisphere times its intensity.
 layout(binding=3) uniform mesh3d_lights {
     vec4 eye;
     vec4 light_counts;
-    vec4 light_positions[16];
-    vec4 light_directions[16];
-    vec4 light_colors[16];
-    vec4 light_extras[16];
+    vec4 depth_row;
+    vec4 cluster_tiles;
+    vec4 cluster_slices;
+    vec4 light_positions[128];
+    vec4 light_directions[128];
+    vec4 light_colors[128];
+    vec4 light_extras[128];
 };
+
+#ifdef HAYLEN_LIT
+// The clusters of the lights with a position: a texel of four bytes for each cluster, the first of its lights in the list in the first three and their count in the fourth, and the list of their places in the lights block, one byte each.
+layout(binding=6) uniform texture2D cluster_table;
+layout(binding=6) uniform sampler cluster_table_sampler;
+layout(binding=7) uniform texture2D cluster_lights;
+layout(binding=7) uniform sampler cluster_lights_sampler;
+#endif
 
 #ifdef HAYLEN_UV
 layout(binding=0) uniform texture2D base_color_texture;
@@ -285,7 +296,49 @@ float sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
 }
 #endif
 
-// The light of the surface: the direct light of each light of the view, which the shadows of a light that casts them hold back, and the diffuse light of the ambient and hemisphere lights, which the occlusion darkens, since it comes from every side.
+// The direct light of a light with a position, which fades with its distance and, for a spot, toward the edge of its cone, and which the shadows of a light that casts them hold back.
+vec3 light_point(int index, vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 diffuse_color, vec3 f0, float alpha) {
+    vec4 place = light_positions[index];
+    vec3 to_light = place.xyz - p;
+    float distance = length(to_light);
+    vec3 l = to_light / max(distance, 0.0001);
+    float fade = fade_with_distance(distance, place.w);
+    vec4 extra = light_extras[index];
+    int type = int(light_directions[index].w + 0.5);
+    if (type == 2) {
+        float along = clamp((dot(-l, light_directions[index].xyz) - extra.x) * extra.y, 0.0, 1.0);
+        fade *= along * along;
+    }
+#ifdef HAYLEN_SHADOWS
+    int shadow = int(extra.z + 0.5) - 1;
+    if (shadow >= 0 && fade > 0.0) {
+        // A point light keeps the six faces of its cube in turn, and the point looks in the face of the axis along which it lies farthest from the light.
+        if (type == 1) {
+            vec3 away = abs(to_light);
+            int face = away.x >= away.y && away.x >= away.z ? (to_light.x < 0.0 ? 0 : 1) : (away.y >= away.z ? (to_light.y < 0.0 ? 2 : 3) : (to_light.z < 0.0 ? 4 : 5));
+            shadow += face;
+        }
+        fade *= sample_shadow(shadow, p, surface_normal, l, distance);
+    }
+#endif
+    return reflect_light(n, v, l, diffuse_color, f0, alpha) * (light_colors[index].rgb * fade);
+}
+
+// The cluster of the pixel at the depth, by its tile across the image, counted from the top, and its slice of depth, or -1 past the far distance of the clusters, where no light with a position reaches.
+int find_cluster(float depth) {
+    if (depth >= cluster_slices.z) {
+        return -1;
+    }
+
+    vec2 pixel = gl_FragCoord.xy;
+    float from_top = cluster_tiles.w > 0.5 ? cluster_tiles.z - pixel.y : pixel.y;
+    int column = min(int(pixel.x / cluster_tiles.x), 15);
+    int row = min(int(from_top / cluster_tiles.y), 8);
+    int slice = depth <= cluster_slices.x ? 0 : clamp(int(floor(log(depth / cluster_slices.x) * cluster_slices.y)), 0, 23);
+    return (slice * 9 + row) * 16 + column;
+}
+
+// The light of the surface: the direct light of each light without a position and of each light of the cluster of the pixel, which the shadows of a light that casts them hold back, and the diffuse light of the ambient and hemisphere lights, which the occlusion darkens, since it comes from every side.
 vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float metallic, float roughness, float occlusion) {
     vec3 diffuse_color = base * (1.0 - metallic);
     vec3 f0 = mix(vec3(0.04), base, metallic);
@@ -294,7 +347,7 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
     vec3 ambient = vec3(0.0);
     int count = int(light_counts.x + 0.5);
 
-    for (int index = 0; index < 16; ++index) {
+    for (int index = 0; index < 128; ++index) {
         if (index >= count) {
             break;
         }
@@ -313,33 +366,25 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
             direct += reflect_light(n, v, -direction.xyz, diffuse_color, f0, alpha) * (color * lit);
         } else if (type == 3) {
             ambient += color;
-        } else if (type == 4) {
+        } else {
             float sky = 0.5 - 0.5 * dot(n, direction.xyz);
             ambient += mix(light_extras[index].rgb, color, sky);
-        } else {
-            vec4 place = light_positions[index];
-            vec3 to_light = place.xyz - p;
-            float distance = length(to_light);
-            vec3 l = to_light / max(distance, 0.0001);
-            float fade = fade_with_distance(distance, place.w);
-            vec4 extra = light_extras[index];
-            if (type == 2) {
-                float along = clamp((dot(-l, direction.xyz) - extra.x) * extra.y, 0.0, 1.0);
-                fade *= along * along;
+        }
+    }
+
+    int cluster = find_cluster(dot(depth_row, vec4(p, 1.0)));
+    if (cluster >= 0) {
+        vec4 entry = texelFetch(sampler2D(cluster_table, cluster_table_sampler), ivec2(cluster % 64, cluster / 64), 0) * 255.0 + 0.5;
+        int first = int(entry.r) + int(entry.g) * 256 + int(entry.b) * 65536;
+        int lights = int(entry.a);
+        for (int index = 0; index < 128; ++index) {
+            if (index >= lights) {
+                break;
             }
-#ifdef HAYLEN_SHADOWS
-            int shadow = int(extra.z + 0.5) - 1;
-            if (shadow >= 0 && fade > 0.0) {
-                // A point light keeps the six faces of its cube in turn, and the point looks in the face of the axis along which it lies farthest from the light.
-                if (type == 1) {
-                    vec3 away = abs(to_light);
-                    int face = away.x >= away.y && away.x >= away.z ? (to_light.x < 0.0 ? 0 : 1) : (away.y >= away.z ? (to_light.y < 0.0 ? 2 : 3) : (to_light.z < 0.0 ? 4 : 5));
-                    shadow += face;
-                }
-                fade *= sample_shadow(shadow, p, surface_normal, l, distance);
-            }
-#endif
-            direct += reflect_light(n, v, l, diffuse_color, f0, alpha) * (color * fade);
+
+            int place = first + index;
+            int light = int(texelFetch(sampler2D(cluster_lights, cluster_lights_sampler), ivec2(place % 256, place / 256), 0).r * 255.0 + 0.5);
+            direct += light_point(light, n, v, p, surface_normal, diffuse_color, f0, alpha);
         }
     }
 
