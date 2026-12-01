@@ -64,7 +64,7 @@ class JobSystemTest : public ::testing::Test {
         const Json written = Json::parse(trace.toJson());
         std::string phases;
         for (const Json& event : written.at("traceEvents")) {
-            if (event.at("name") == name) {
+            if (event.at("name").get_ref<const std::string&>() == name) {
                 phases += event.at("ph").get<std::string>();
             }
         }
