@@ -385,6 +385,7 @@ TEST(Physics3DLuaTest, MakesSixDofPathAndGearJointsFromTables) {
     EXPECT_EQ(fixture.lua("return string.format('%s %s %.1f %s', six.type, six:axis('x').mode, slider.linearVelocity.x, six:axis('y').mode)"), "sixDof free 2.0 fixed");
     EXPECT_EQ(fixture.lua("return string.format('%s %.1f %.1f', rail.type, rail.fraction, cart.x)"), "path 0.5 2.5");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addJoint('sixDof', slider, nil, {axes = {w = {}}}) end) return message:match('The axes.*')"), "The axes of a 3D joint are \"x\", \"y\", \"z\", \"rotationX\", \"rotationY\" and \"rotationZ\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() six:setAxis('rotationX', {motor = {state = 'position', targetPosition = 1}}) end) return message:match('The motor.*')"), "The motor of a turning axis of a six degrees of freedom 3D joint takes no target position. Set the target rotation of the joint, which its motors of position drive toward.");
 }
 
 } // namespace haylen::lua::physics3d

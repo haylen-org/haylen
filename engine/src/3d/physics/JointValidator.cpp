@@ -103,6 +103,16 @@ void JointValidator::requireAxis(Joint::Axis axis, const Joint::AxisSettings& va
     requireSpring(value.limitSpring);
     requireNonNegative("friction of an axis", value.friction);
     requireMotor(value.motor);
+    if (turns) {
+        requireTurnMotor(value.motor);
+    }
+}
+
+// The three turns of a six degrees of freedom joint reach one rotation together, which three angles of their own cannot name, so their motors of position drive toward the target rotation of the joint.
+void JointValidator::requireTurnMotor(const Joint::Motor& value) {
+    if (value.targetPosition != 0.0F) {
+        throw std::invalid_argument("The motor of a turning axis of a six degrees of freedom 3D joint takes no target position. Set the target rotation of the joint, which its motors of position drive toward.");
+    }
 }
 
 void JointValidator::requireMotorSlot(Joint::Type type, Joint::MotorSlot slot) {

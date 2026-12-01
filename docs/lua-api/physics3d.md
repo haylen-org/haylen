@@ -1839,6 +1839,14 @@ A spring is a table `{mode, frequency, stiffness, damping}`. In the mode `'frequ
 
 A motor is a table `{state, targetVelocity, targetPosition, maxForce, maxTorque, spring}`. Its `state` is `'off'`, `'velocity'`, which drives at `targetVelocity` in meters or radians per second, or `'position'`, which drives toward `targetPosition` in meters, radians or the share of a path through its `spring`, 2 hertz with a damping of 1 unless it says otherwise. The motor drives with at most `maxForce` newtons and `maxTorque` newton meters.
 
+A swing twist joint drives its twist and its swing toward the joint's `targetRotation` and at its `targetAngularVelocity`. A six degrees of freedom joint drives each axis that moves along at the targets of its own motor, and each turning axis at the `targetVelocity` of its motor and toward the joint's `targetRotation`, because three angles of their own cannot name one rotation. The motor of a turning axis therefore takes no `targetPosition`, and one that names it raises an error.
+
+```lua
+six:setAxis('rotationY', {motor = {state = 'velocity', targetVelocity = 2}})
+six:setAxis('rotationX', {motor = {state = 'position'}})
+six.targetRotation = {0.38, 0, 0, 0.92}
+```
+
 ```lua
 wheel.motor = {state = 'velocity', targetVelocity = 12, maxTorque = 400}
 ```

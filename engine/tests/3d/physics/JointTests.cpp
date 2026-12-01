@@ -172,6 +172,39 @@ TEST_F(Joint3DTest, FreesLimitsAndFixesTheAxesOfASixDofJoint) {
     EXPECT_NEAR(hanging.getPosition().z, 0.0F, 1.0e-3F);
 }
 
+TEST_F(Joint3DTest, TurnsASixDofJointAtTheVelocityOfEachMotorAndTowardItsTargetRotation) {
+    World world({.gravity = {}}, backend);
+    Body spinner = world.addBody({.shape = crate, .angularDamping = 0.0F});
+    Joint::Options options{.axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}};
+    for (Joint::AxisSettings& axis : options.axes) {
+        axis.mode = Joint::AxisMode::Fixed;
+    }
+
+    options.axes[static_cast<std::size_t>(Joint::Axis::RotationY)] = {.motor = {.state = Joint::MotorState::Velocity, .targetVelocity = 2.0F}};
+    options.targetAngularVelocity = {0.0F, -5.0F, 0.0F};
+    const Joint spinning = world.addJoint(Joint::Type::SixDof, spinner, std::nullopt, options);
+    run(world, 60);
+    EXPECT_NEAR(spinner.getAngularVelocity().y, 2.0F, 0.02F);
+    EXPECT_NEAR(spinning.getMotor(Joint::MotorSlot::RotationY).targetVelocity, 2.0F, 1.0e-6F);
+
+    Body turner = world.addBody({.shape = crate, .position = {5.0F, 0.0F, 0.0F}, .angularDamping = 0.0F});
+    Joint::Options turning{.point = {5.0F, 0.0F, 0.0F}, .axis = {1.0F, 0.0F, 0.0F}, .normal = {0.0F, 1.0F, 0.0F}};
+    for (Joint::AxisSettings& axis : turning.axes) {
+        axis.mode = Joint::AxisMode::Fixed;
+    }
+
+    turning.axes[static_cast<std::size_t>(Joint::Axis::RotationX)] = {.motor = {.state = Joint::MotorState::Position}};
+    turning.targetRotation = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, math::Math::kPi / 4.0F);
+    Joint six = world.addJoint(Joint::Type::SixDof, turner, std::nullopt, turning);
+    run(world, 180);
+    EXPECT_NEAR(math::Quat::angleBetween(turner.getRotation(), turning.targetRotation), 0.0F, 0.02F);
+
+    const std::string refused = refusal<std::invalid_argument>([&] { six.setMotor({.state = Joint::MotorState::Position, .targetPosition = 0.5F}, Joint::MotorSlot::RotationZ); });
+    EXPECT_EQ(refused, "The motor of a turning axis of a six degrees of freedom 3D joint takes no target position. Set the target rotation of the joint, which its motors of position drive toward.");
+    EXPECT_FALSE(refusal<std::invalid_argument>([&] { six.setAxis(Joint::Axis::RotationY, {.motor = {.targetPosition = 0.5F}}); }).empty());
+    EXPECT_TRUE(refusal<std::invalid_argument>([&] { six.setMotor({.state = Joint::MotorState::Position, .targetPosition = 0.5F}, Joint::MotorSlot::X); }).empty());
+}
+
 TEST_F(Joint3DTest, MovesABodyAlongItsPathAndGearsTwoHingesTogether) {
     World world({.gravity = {}}, backend);
     const Body track = world.addBody({.type = Body::Type::Static, .shape = crate, .position = {0.0F, -5.0F, 0.0F}});

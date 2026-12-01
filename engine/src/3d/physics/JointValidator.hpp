@@ -25,6 +25,7 @@ class JointValidator final {
     static void requireRotation(std::string_view what, const math::Quat& value);
     static void requireFinite(std::string_view what, math::Vec3 value);
     static void requireAxis(Joint::Axis axis, const Joint::AxisSettings& value);
+    static void requireTurnMotor(const Joint::Motor& value);
 
     // Throws `std::logic_error` when the joint of the type has no motor in the slot.
     static void requireMotorSlot(Joint::Type type, Joint::MotorSlot slot);

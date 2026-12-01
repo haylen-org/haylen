@@ -288,6 +288,9 @@ void Joint::setMotor(const Motor& value, MotorSlot slot) {
     World& owner = checkedWorld();
     JointValidator::requireMotorSlot(owner.changeSimulation().getJointType(id), slot);
     JointValidator::requireMotor(value);
+    if (slot == MotorSlot::RotationX || slot == MotorSlot::RotationY || slot == MotorSlot::RotationZ) {
+        JointValidator::requireTurnMotor(value);
+    }
     owner.changeSimulation().setJointMotor(id, slot, value);
 }
 

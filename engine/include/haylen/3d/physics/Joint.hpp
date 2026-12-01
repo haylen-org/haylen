@@ -86,7 +86,7 @@ class Joint final {
         [[nodiscard]] friend bool operator==(const Spring&, const Spring&) noexcept = default;
     };
 
-    // A motor drives at most its force along an axis and its torque around one. Its target velocity is in meters or radians per second, and its target position in meters, radians or the share of a path from 0 to 1. A swing twist joint and the turns of a six degrees of freedom joint drive toward the target rotation and at the target angular velocity of the joint instead.
+    // A motor drives at most its force along an axis and its torque around one. Its target velocity is in meters or radians per second, and its target position in meters, radians or the share of a path from 0 to 1. A swing twist joint drives toward the target rotation and at the target angular velocity of the joint instead. The turns of a six degrees of freedom joint drive at the target velocity of each motor and toward the target rotation of the joint, so their motors take no target position.
     struct Motor {
         MotorState state = MotorState::Off;
         float targetVelocity = 0.0F;
