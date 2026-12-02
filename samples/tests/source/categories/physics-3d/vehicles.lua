@@ -52,7 +52,6 @@ function Vehicles:enter()
     }
     self.autopilot = true
     self:build()
-    self:look({pitch = math.rad(24)})
 end
 
 function Vehicles:exit()

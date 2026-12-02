@@ -64,7 +64,7 @@ function OrbitView:init(options)
     self:place()
 end
 
--- Frames the box of the world, whose middle the camera then circles.
+-- Frames the box of the world in the play area at every turn of the camera.
 function OrbitView:frame(box)
     self.bounds = box
     self.target = (box.min + box.max) * 0.5
@@ -76,32 +76,41 @@ function OrbitView:back()
     return m.vec3(math.sin(self.yaw) * level, math.sin(self.pitch), math.cos(self.yaw) * level)
 end
 
--- The distance at which every corner of the framed box lies inside the share `fill` of the view, from its place across and up the view and its depth along it.
+-- The point the camera looks at and its distance from it that frame the box at the turn of the camera, as an editor frames what is selected. On each axis of the view the two sides of the view, narrowed to the share `fill`, touch the outermost corners of the box, so the box shows centered, and the axis that needs the camera farther back sets its distance. The point lies across from the camera at the depth of the middle of the box.
 function OrbitView:fit()
     local forward = -self:back()
     local right = forward:cross(m.vec3(0, 1, 0)):normalized()
     local up = right:cross(forward)
     local tangentY = math.tan(self.eye:verticalFieldOfView(self.aspect) / 2) * OrbitView.fill
     local tangentX = tangentY * self.aspect
+
+    -- Each corner bounds where the camera may stand across and up the view for the depth it stands at.
     local box = self.bounds
-    local distance = 0
+    local lowX, highX, lowY, highY = -math.huge, math.huge, -math.huge, math.huge
     for _, x in ipairs({box.min.x, box.max.x}) do
         for _, y in ipairs({box.min.y, box.max.y}) do
             for _, z in ipairs({box.min.z, box.max.z}) do
                 local corner = m.vec3(x, y, z) - self.target
-                local depth = corner:dot(forward)
-                distance = math.max(distance, math.abs(corner:dot(right)) / tangentX - depth, math.abs(corner:dot(up)) / tangentY - depth)
+                local across, above, depth = corner:dot(right), corner:dot(up), corner:dot(forward)
+                lowX, highX = math.max(lowX, across - tangentX * depth), math.min(highX, across + tangentX * depth)
+                lowY, highY = math.max(lowY, above - tangentY * depth), math.min(highY, above + tangentY * depth)
             end
         end
     end
-    return distance
+
+    local reach = math.max((lowX - highX) / (2 * tangentX), (lowY - highY) / (2 * tangentY))
+    local pivot = self.target + right * ((lowX + highX) / 2) + up * ((lowY + highY) / 2)
+    return pivot, reach
 end
 
--- Places the camera on its circle around the target, as far as the framed box needs or at its distance, times the zoom of the person.
+-- Places the camera on its circle around the point it looks at, as far as the framed box needs or at its distance from the target, times the zoom of the person.
 function OrbitView:place()
-    local distance = (self.bounds and self:fit() or self.distance) * self.zoom
-    self.eye.position = self.target + self:back() * distance
-    self.eye:lookAt(self.target)
+    local pivot, reach = self.target, self.distance
+    if self.bounds then
+        pivot, reach = self:fit()
+    end
+    self.eye.position = pivot + self:back() * reach * self.zoom
+    self.eye:lookAt(pivot)
 end
 
 -- Turns and moves the camera from the devices over the play area `stage`, and keeps in `tapped`, `tapX` and `tapY` whether a press ended without turning it this frame, and where.

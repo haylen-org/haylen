@@ -67,7 +67,7 @@ function StretchyJoints:enter()
         self.halves[index] = {world = world, bodies = bodies, weight = weight}
     end
     self.time = 0
-    self:look({pitch = math.rad(8)})
+    self:look({pitch = math.rad(12)})
     self.checked = false
 end
 

@@ -50,7 +50,6 @@ function InternalEdges:enter()
     end
     self.crate = physics3d.newBox({0.4, 0.4, 0.4})
     self.clock = 2
-    self:look({pitch = math.rad(26)})
 end
 
 function InternalEdges:launch()

@@ -72,7 +72,7 @@ function Joints:enter()
     self:showAll(self.moving)
     self:buildShelf()
     self.clock = 0
-    self:look({pitch = math.rad(16)})
+    self:look({yaw = math.rad(-30)})
 end
 
 function Joints:setSpeed(value)

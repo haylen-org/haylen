@@ -75,7 +75,6 @@ function Water:enter()
     end
     self.time = 0
     self.worstTilt = 0
-    self:look({pitch = math.rad(32)})
 end
 
 -- The exclusion keeps the water out of the dry hold, so the surface over the hold sinks to the floor of the hold, where the water would stand if the hold had no walls.

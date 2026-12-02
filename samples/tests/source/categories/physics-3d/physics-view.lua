@@ -31,6 +31,9 @@ PhysicsView3D.halfOffset = 8
 -- The turn of the camera around the vertical at the start, none, so the two worlds of a comparison lie at the same distance and look alike.
 PhysicsView3D.yaw = 0
 
+-- The angle the camera looks down at the start, enough that floors, ramps and tracks read as surfaces.
+PhysicsView3D.pitch = math.rad(35)
+
 PhysicsView3D.problemPlate = '#F2C2362F'
 PhysicsView3D.solutionPlate = '#F2278A4F'
 
@@ -43,7 +46,7 @@ PhysicsView3D.lineRadius = 0.025
 
 function PhysicsView3D:init(entry)
     PhysicsView3D.super.init(self, entry)
-    self.orbit = OrbitView({yaw = PhysicsView3D.yaw})
+    self.orbit = OrbitView({yaw = PhysicsView3D.yaw, pitch = PhysicsView3D.pitch})
     self.shown = {}
     self.softs = {}
     self.seas = {}

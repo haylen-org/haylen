@@ -72,7 +72,6 @@ function Characters:enter()
     end
     self.jump = false
     self.clock = 0
-    self:look({pitch = math.rad(20)})
 end
 
 function Characters:exit()

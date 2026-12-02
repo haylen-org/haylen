@@ -28,7 +28,6 @@ function Units:enter()
         self:show(crate, {offset = offset, scale = 1 / unit, color = 'hot'})
         self.halves[index] = {world = world, crate = crate, unit = unit, clock = 0, fall = nil, landed = nil}
     end
-    self:look({pitch = math.rad(14)})
 end
 
 -- A crate lands once its bottom reaches a tenth of its size above the floor, and starts over a second later.

@@ -39,7 +39,6 @@ function Tunneling:enter()
     end
     self.ball = physics3d.newSphere(0.1)
     self.clock = 0
-    self:look({pitch = math.rad(28)})
 end
 
 function Tunneling:fire()

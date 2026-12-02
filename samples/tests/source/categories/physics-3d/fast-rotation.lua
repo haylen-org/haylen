@@ -38,7 +38,7 @@ function FastRotation:enter()
         self:show(rotor, {offset = offset, color = 'hot'})
         self.halves[index] = {world = world, rotor = rotor, hinge = hinge}
     end
-    self:look({pitch = math.rad(10)})
+    self:look({pitch = math.rad(12)})
 end
 
 function FastRotation:setSpeed(speed)

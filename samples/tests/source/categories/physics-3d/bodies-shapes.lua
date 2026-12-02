@@ -59,10 +59,10 @@ function BodiesShapes:enter()
     self.paddle = self.world:addBody({type = 'kinematic', shape = physics3d.newBox({3, 0.2, 1}), position = {4, 2, 0}, angularVelocity = {0, 0, 1.5}})
     self:showAll(self.statics)
     self:show(self.paddle, {color = 'hot'})
-    self:look({pitch = math.rad(20)})
     self.bodies = {}
     self.next = 0
     self.clock = 0
+    self:look({yaw = math.rad(-30)})
 end
 
 -- Drops a body of the kind above the ramp, and takes the oldest body out once the world holds the most this test keeps.

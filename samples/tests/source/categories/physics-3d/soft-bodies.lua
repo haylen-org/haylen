@@ -55,7 +55,7 @@ function SoftBodies:enter()
         end
         self.halves[index] = half
     end
-    self:look({pitch = math.rad(14)})
+    self:look({pitch = math.rad(20)})
     self.time = 0
     self.still = m.quat()
     self.checked = false

@@ -34,7 +34,7 @@ function GltfPhysics:enter()
         self.inside = self.inside - 1
     end, {owner = self})
     self:addFile()
-    self:look({pitch = math.rad(20)})
+    self:look({yaw = math.rad(-30)})
 end
 
 -- The time after which every run checks that the pendulum swung from its start at a sixth of a turn through the bottom of its swing.

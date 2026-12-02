@@ -56,7 +56,7 @@ function Ragdolls:enter()
     self.strength = 1
     self.ballShape = physics3d.newSphere(0.15)
     self:build()
-    self:look({yaw = math.rad(-30), pitch = math.rad(14)})
+    self:look({yaw = math.rad(-30)})
 end
 
 function Ragdolls:build()

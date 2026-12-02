@@ -31,7 +31,6 @@ function MovingPlatforms:enter()
     end
     self.still = m.quat()
     self.time = 0
-    self:look({pitch = math.rad(20)})
 end
 
 -- Puts two crates on the platform where it is.

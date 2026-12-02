@@ -23,7 +23,6 @@ function Stacks:enter()
         hint = 'Both stacks hold ten crates and a crate on top. The left world solves with two passes and a top crate fifty times heavier, the right one with ten passes and a top crate of the same mass. The status shows how far each stack drifted.',
         controls = {ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end}},
     }
-    self:look({pitch = math.rad(16)})
     self:build()
 end
 

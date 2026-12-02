@@ -59,7 +59,7 @@ function Queries:enter()
     local unit = self:meshOf(physics3d.newSphere(1))
     self.stop = self:addMesh(unit, {r = 0.79, g = 0.63, b = 1, a = 0.55})
     self.probe = self:addMesh(unit, {r = 0.95, g = 0.7, b = 0.23, a = 0.3})
-    self:look({yaw = math.rad(-20), pitch = math.rad(18)})
+    self:look({yaw = math.rad(-20)})
 end
 
 -- The body that the ray hits draws in the color of the ray, and the bodies inside the sphere in the color of the sphere.

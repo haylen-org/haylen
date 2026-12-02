@@ -45,7 +45,6 @@ function SlopesSteps:enter()
         self.halves[index] = half
     end
     self.clock = 0
-    self:look({pitch = math.rad(18)})
 end
 
 -- The walkers move for four seconds, wait two on the slope, move again and start over after nine seconds.
