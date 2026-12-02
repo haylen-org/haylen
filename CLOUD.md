@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | batch31 (on-demand) | US$42.00 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| ⚪ | 🔶 AWS EC2 | None | US$42.00 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟢 | 🟣 Scaleway | haylen-mac-1, a Mac mini M4-M, since 2026-11-30 23:36, kept until 2026-12-05 about 23:00 at the owner's go, deleted by the coordinator | About €14 (estimate) | Inside the cloud Mac share | 🟢 |
 | 🟡 | ⚙️ CI | The full matrix on main `db15676c1` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-02 04:50 UTC
+Last updated: 2026-12-02 12:15 UTC
 
 ## 🏃 Running Now
 
@@ -19,13 +19,13 @@ Last updated: 2026-12-02 04:50 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | batch31 | 🐧 Linux | c8i.16xlarge (64 vCPU, 128 GB) | on-demand | us-east-1 | 2026-12-02 04:12 | 2026-12-02 10:45, terminated by its timer, extended once for the 3D line | The physics group rebased as stream/physics3d-10, its 35 commits each alone with clang, the head with GCC, both sanitizers, the fuzzers, the headless test project, format and pytest, 6 jobs at once, and the 3D line of stream/graphics3d-9, its new commits alone, GCC, both sanitizers, Vulkan, OpenGL, WebGL2 and WebGPU on 4 cores | US$3.00 | US$1.50 (estimate) |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-mac-1 | 🍎 macOS 27 with Xcode 27 | M4-M (M4 10 cores, 32 GB, 1 TB) | Hourly, 24-hour minimum | fr-par-1 | 2026-11-30 23:36 | 2026-12-05 about 23:00, deleted by the coordinator, since its scheduled deletion is off | The Apple checks of the streams: builds, captures, Metal GPU tests and the sanitizers of main, which passed | About €0.29 | About €14 (estimate) |
+| 🟢 | haylen-mac-1 | 🍎 macOS 27 with Xcode 27 | M4-M (M4 10 cores, 32 GB, 1 TB) | Hourly, 24-hour minimum | fr-par-1 | 2026-11-30 23:36 | 2026-12-05 about 23:00, deleted by the coordinator, since its scheduled deletion is off | Two self-hosted runners of the repository for the macOS builds of the runs started by hand, and the Apple checks of the streams | About €0.29 | About €25 (estimate) |
 
 ### 🔷 Azure
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-02 04:12 | batch31 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.16xlarge on-demand, root disk grown from 120 to 400 GB | About 390 min | US$19.50 (estimate) | ✅ the physics landing series, its 21 commits each alone with clang, GCC, both sanitizers, the fuzzers, the headless test project, format and pytest, ✅ the 3D line, its 8 newest commits alone, GCC, both sanitizers, Vulkan, OpenGL, WebGL2 and WebGPU three times on 4 cores without the hang that the commit before the fix showed, after first rounds lost to a missing lld in the image, an old pin of the shader compiler and a full disk | Shared server of sccache | ✅ terminated by its timer, its group and key deleted, no instance, volume, group or key left |
 | 🟢 | 2026-12-01 16:32 | batch30 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web | c8i.4xlarge on-demand | 87 min | US$1.23 (estimate) | The WebGL2 checks of the 3D renderer in each browser and graphics backend, whose results the renderer stream reads | 6.7 % | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-01 10:54 | batch29 | 🔶 AWS EC2 | 🐧 Linux | c8i.4xlarge on-demand | 361 min | US$5.10 (estimate) | ✅ the job system fix alone, 10000 runs of its test under load without a failure, then its crowded load run until its timer | Shared server of sccache | ✅ terminated by its timer, no volume, group or key left |
 | 🟠 | 2026-12-01 10:14 | batch28 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand | 342 min | US$8.55 (estimate) | ❌ the 3D physics line stopped on a silent trap of the checks of Jolt, fixed in the line, where every rule that Jolt checks is enforced and a failed check is logged | 10.3 % | ✅ terminated, no volume, group or key left |
