@@ -169,7 +169,8 @@ jobs:
       fail-fast: false
       matrix:
         slice: [ios-simulator, tvos-simulator]
-    runs-on: xcode-27
+    # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds of the runs started by hand while it exists, and without it they run on the image "xcode-27".
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/apple-slice
@@ -183,7 +184,7 @@ jobs:
       fail-fast: false
       matrix:
         slice: [macos, catalyst, ios, tvos, visionos, visionos-simulator]
-    runs-on: xcode-27
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/apple-slice
@@ -194,7 +195,7 @@ jobs:
   macos-sdk:
     if: github.event_name == 'workflow_dispatch'
     name: macOS SDK
-    runs-on: xcode-27
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -218,7 +219,7 @@ jobs:
       fail-fast: false
       matrix:
         system: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["Linux", "macOS", "Windows"]' || '["Linux", "macOS"]') }}
-    runs-on: ${{ fromJSON('{"Linux":"ubuntu-latest","macOS":"xcode-27","Windows":"windows-latest"}')[matrix.system] }}
+    runs-on: ${{ matrix.system == 'macOS' && (github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27') || fromJSON('{"Linux":"ubuntu-latest","Windows":"windows-latest"}')[matrix.system] }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
