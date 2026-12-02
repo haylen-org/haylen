@@ -559,7 +559,7 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 
 #### Physics 3D (P3D)
 
-Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF files, the common problems of 3D physics next to their solutions, soft bodies, ragdolls and water. Each test draws its worlds from the side in 2D, the x of a body to the right and its y up, through the base `side-view.lua`, and the tests that drive a character or a vehicle take the keyboard, gamepads, remotes and touch controls, or move by themselves without input. The tests are in `source/categories/physics3d/`, with the glTF file of `P3D-006` in `content/physics3d/`.
+Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF files, the common problems of 3D physics next to their solutions, soft bodies, ragdolls and water. Each test draws its worlds from the side in 2D, the x of a body to the right and its y up, through the base `side-view.lua`, and the tests that drive a character or a vehicle take the keyboard, gamepads, remotes and touch controls, or move by themselves without input. The tests are in `source/categories/physics-3d/`, with the glTF file of `P3D-006` in `content/physics-3d/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |

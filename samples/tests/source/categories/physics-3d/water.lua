@@ -4,7 +4,7 @@ local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local graphics2d = require('haylen.graphics2d')
 
-local SideView = require('categories.physics3d.side-view')
+local SideView = require('categories.physics-3d.side-view')
 
 local Water = haylen.class('Water3D', SideView)
 

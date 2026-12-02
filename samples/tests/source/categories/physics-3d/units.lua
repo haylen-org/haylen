@@ -2,7 +2,7 @@
 local haylen = require('haylen')
 local physics3d = require('haylen.physics3d')
 
-local SideView = require('categories.physics3d.side-view')
+local SideView = require('categories.physics-3d.side-view')
 
 local Units = haylen.class('Units3D', SideView)
 

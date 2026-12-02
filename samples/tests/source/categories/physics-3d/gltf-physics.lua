@@ -1,16 +1,16 @@
--- The physics of a glTF file added to a world: the file `physics3d/playground.gltf` describes static colliders, crates and a bouncy ball with their materials, a pendulum on a joint and a trigger zone with the extensions `KHR_physics_rigid_bodies` and `KHR_implicit_shapes`, and the world makes their bodies, joint and sensor where the nodes stand.
+-- The physics of a glTF file added to a world: the file `physics-3d/playground.gltf` describes static colliders, crates and a bouncy ball with their materials, a pendulum on a joint and a trigger zone with the extensions `KHR_physics_rigid_bodies` and `KHR_implicit_shapes`, and the world makes their bodies, joint and sensor where the nodes stand.
 local gltf = require('haylen.gltf')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
-local SideView = require('categories.physics3d.side-view')
+local SideView = require('categories.physics-3d.side-view')
 
 local GltfPhysics = haylen.class('GltfPhysicsFile3D', SideView)
 
 GltfPhysics.code = [[
-local document = gltf.read('physics3d/playground.gltf')
+local document = gltf.read('physics-3d/playground.gltf')
 local physics = world:addGltf(document)
 local zone = physics:body(document.nodes[13])
 world:on('sensorBegin', function(sensor, visitor) print(visitor.data) end)]]
@@ -24,7 +24,7 @@ function GltfPhysics:enter()
         },
         focus = 'again',
     }
-    self.document = gltf.read('physics3d/playground.gltf')
+    self.document = gltf.read('physics-3d/playground.gltf')
     self.world = physics3d.newWorld({owner = self})
     self.inside = 0
     self.world:on('sensorBegin', function()

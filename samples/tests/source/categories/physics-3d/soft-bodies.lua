@@ -5,7 +5,7 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 
-local SideView = require('categories.physics3d.side-view')
+local SideView = require('categories.physics-3d.side-view')
 
 local SoftBodies = haylen.class('SoftBodies3D', SideView)
 
