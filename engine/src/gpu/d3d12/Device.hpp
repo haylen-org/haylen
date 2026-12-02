@@ -328,7 +328,7 @@ class Device final : public gpu::Device {
     std::uint64_t idleValue = 0;
     Microsoft::WRL::ComPtr<ID3D12InfoQueue> infoQueue;
     std::unique_ptr<direct3d::DebugMessages> messages;
-    std::shared_ptr<direct3d::ShaderCompiler> compiler;
+    std::unique_ptr<direct3d::ShaderCompiler> compiler;
     std::string adapterName;
     Capabilities capabilities;
     bool dred = false;

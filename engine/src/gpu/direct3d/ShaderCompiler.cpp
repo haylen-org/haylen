@@ -68,7 +68,7 @@ ComPtr<ID3DBlob> ShaderCompiler::compile(const Device::StageCode& stage, std::st
 
     // A prepared compilation that waits behind others in the queue compiles here, so the frame waits only for its own program.
     const bool waits = prepared.has_value() && !queue.withdraw(prepared->ticket);
-    Result result = waits ? prepared->result.get() : run(key);
+    Result result = waits ? prepared->result.get() : run(library, flags, key);
     if (result.code == nullptr) {
         throw std::runtime_error(std::format("The shader \"{}\" does not compile for Direct3D: {}", label, result.error));
     }
@@ -76,7 +76,7 @@ ComPtr<ID3DBlob> ShaderCompiler::compile(const Device::StageCode& stage, std::st
     return std::move(result.code);
 }
 
-ShaderCompiler::Result ShaderCompiler::run(const std::string& key) const {
+ShaderCompiler::Result ShaderCompiler::run(const Library& functions, UINT options, const std::string& key) {
     const std::size_t entryStart = key.find('\0') + 1;
     const std::size_t sourceStart = key.find('\0', entryStart) + 1;
     const char* profile = key.c_str();
@@ -85,7 +85,7 @@ ShaderCompiler::Result ShaderCompiler::run(const std::string& key) const {
 
     Result result;
     ComPtr<ID3DBlob> errors;
-    const HRESULT status = library.compile(source, key.size() - sourceStart, nullptr, nullptr, nullptr, entry, profile, flags, 0, result.code.GetAddressOf(), errors.GetAddressOf());
+    const HRESULT status = functions.compile(source, key.size() - sourceStart, nullptr, nullptr, nullptr, entry, profile, options, 0, result.code.GetAddressOf(), errors.GetAddressOf());
     if (SUCCEEDED(status)) {
         return result;
     }
@@ -100,7 +100,7 @@ void ShaderCompiler::prepare(const Device::ProgramDesc& desc) {
     start(desc.fragment);
 }
 
-// A compilation holds the compiler only while it runs, so the device that lets the compiler go drops the compilations that wait.
+// The library outlives every compiler, so a compilation that runs while its compiler goes away finishes on its thread without keeping the compiler, and the queue of the compiler drops the ones that wait.
 void ShaderCompiler::start(const Device::StageCode& stage) {
     if (!stage.bytecode.empty() || stage.source.empty()) {
         return;
@@ -115,9 +115,8 @@ void ShaderCompiler::start(const Device::StageCode& stage) {
         }
 
         // clang-format off
-        *task = std::packaged_task<Result()>([weak = weak_from_this(), key] {
-            const std::shared_ptr<ShaderCompiler> compiler = weak.lock();
-            return compiler != nullptr ? compiler->run(key) : Result{};
+        *task = std::packaged_task<Result()>([&functions = library, options = flags, key] {
+            return run(functions, options, key);
         });
         // clang-format on
         const std::uint64_t ticket = queue.post([task] { (*task)(); });

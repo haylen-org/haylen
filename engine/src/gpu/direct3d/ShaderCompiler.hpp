@@ -21,7 +21,7 @@
 namespace haylen::gpu::direct3d {
 
 // Compiles the HLSL of shader packages into the bytecode of shader model 5.0, which Direct3D 11 and 12 both run, through `D3DCompile` of the system library `d3dcompiler_47.dll`, which the first compiler of the process loads and nothing unloads, since its bytecode and the threads that compile with it may outlive every compiler. Programs prepared ahead compile on the threads of its `CompileQueue`, and the frame thread takes their bytecode when it makes the program, waiting only for a compilation of that program that runs and compiling one that did not start itself. Every method may run on any thread.
-class ShaderCompiler final : public std::enable_shared_from_this<ShaderCompiler> {
+class ShaderCompiler final {
   public:
     // Loads the compiler, which keeps debug information in the bytecode for GPU debuggers when `debug` is on. Throws `std::runtime_error` when the system lacks it.
     explicit ShaderCompiler(bool debug);
@@ -32,7 +32,7 @@ class ShaderCompiler final : public std::enable_shared_from_this<ShaderCompiler>
     // The bytecode of a stage, which the stage brings itself or the compiler makes from its source. Throws `std::runtime_error` with the messages of the compiler when the source does not compile.
     [[nodiscard]] Microsoft::WRL::ComPtr<ID3DBlob> compile(const Device::StageCode& stage, std::string_view label);
 
-    // Starts compiling both stages of the program on the threads of the compiler, unless they compile already. A compilation that did not start when the compiler goes away never runs.
+    // Starts compiling both stages of the program on the threads of the compiler, unless they compile already. A compilation holds only the library and the flags, never the compiler, so the compilations that did not start when the compiler goes away never run.
     void prepare(const Device::ProgramDesc& desc);
 
   private:
@@ -48,7 +48,6 @@ class ShaderCompiler final : public std::enable_shared_from_this<ShaderCompiler>
     };
 
     [[nodiscard]] static std::string makeKey(const Device::StageCode& stage);
-    [[nodiscard]] Result run(const std::string& key) const;
     void start(const Device::StageCode& stage);
 
     using CreateBlob = HRESULT(WINAPI*)(SIZE_T, ID3DBlob**);
@@ -60,6 +59,7 @@ class ShaderCompiler final : public std::enable_shared_from_this<ShaderCompiler>
     };
 
     [[nodiscard]] static const Library& getLibrary();
+    [[nodiscard]] static Result run(const Library& functions, UINT options, const std::string& key);
     [[nodiscard]] static const Library* loadLibrary();
 
     const Library& library;

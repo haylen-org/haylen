@@ -281,7 +281,7 @@ class Device final : public gpu::Device {
     Microsoft::WRL::ComPtr<ID3DUserDefinedAnnotation> annotation;
     Microsoft::WRL::ComPtr<ID3D11InfoQueue> infoQueue;
     std::unique_ptr<direct3d::DebugMessages> messages;
-    std::shared_ptr<direct3d::ShaderCompiler> compiler;
+    std::unique_ptr<direct3d::ShaderCompiler> compiler;
     std::string adapterName;
     Capabilities capabilities;
     bool lost = false;
