@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | 🔶 AWS EC2 | None | US$42.00 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | batch31 (on-demand) | US$42.00 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟢 | 🟣 Scaleway | haylen-mac-1, a Mac mini M4-M, since 2026-11-30 23:36, kept until 2026-12-05 about 23:00 at the owner's go, deleted by the coordinator | About €14 (estimate) | Inside the cloud Mac share | 🟢 |
 | 🟡 | ⚙️ CI | The full matrix on main `db15676c1` | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-01 22:50 UTC
+Last updated: 2026-12-02 04:20 UTC
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-01 22:50 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | batch31 | 🐧 Linux | c8i.16xlarge (64 vCPU, 128 GB) | on-demand | us-east-1 | 2026-12-02 04:12 | 2026-12-02 09:12, terminated by its timer | The physics group of stream/physics3d-9: its 35 commits each alone with clang, the head with GCC, both sanitizers, the fuzzers and the headless test project, 6 jobs at once | US$3.00 | starting |
 
 ### 🟣 Scaleway
 
