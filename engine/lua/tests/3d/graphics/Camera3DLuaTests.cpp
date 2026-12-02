@@ -3,6 +3,7 @@
 #include <string>
 
 #include "support/LuaFixture.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -57,6 +58,44 @@ TEST_F(Camera3DLuaTest, TakesTheToneMappingOfItsView) {
     fixture.runLua("camera.toneMapping = 'none'");
     EXPECT_EQ(lua("return camera.toneMapping"), "none");
     EXPECT_NE(lua("camera.toneMapping = 'filmic'").find("unknown value 'filmic'"), std::string::npos);
+}
+
+// A camera takes the look of AgX, the white point of Reinhard and a grading of its colors, whose defaults change nothing, and refuses values it cannot use.
+TEST_F(Camera3DLuaTest, GradesTheColorsOfItsView) {
+    fixture.runLua("camera = graphics3d.newCamera({toneMapping = 'reinhard', whitePoint = 6, agxLook = 'punchy'})");
+    EXPECT_EQ(lua("return camera.toneMapping .. ' ' .. camera.whitePoint .. ' ' .. camera.agxLook"), "reinhard 6.0 punchy");
+    EXPECT_EQ(lua("local g = camera.grading return f(g.temperature, g.tint, g.saturation, g.contrast, g.brightness, g.gamma.y, g.gain.z)"), "6504.00 0.00 1.00 1.00 1.00 1.00 1.00");
+
+    fixture.runLua("camera.grading = {temperature = 3200, saturation = 0.5, lift = m.vec3(0.1, 0, 0)}");
+    EXPECT_EQ(lua("local g = camera.grading return f(g.temperature, g.saturation, g.lift.x, g.contrast)"), "3200.00 0.50 0.10 1.00");
+
+    fixture.runLua("camera.grading = nil");
+    EXPECT_EQ(lua("return f(camera.grading.temperature, camera.grading.saturation)"), "6504.00 1.00");
+    EXPECT_NE(lua("camera.grading = {temperature = 900}").find("The temperature of the grading of a camera must be from 1667 to 25000 kelvin."), std::string::npos);
+    EXPECT_NE(lua("camera.grading = {vibrance = 1}").find("Unknown option \"vibrance\"."), std::string::npos);
+    EXPECT_NE(lua("camera.whitePoint = 0.5").find("The white point of a camera must be a finite number of 1 or more."), std::string::npos);
+    EXPECT_NE(lua("camera.agxLook = 'sepia'").find("unknown value 'sepia'"), std::string::npos);
+}
+
+// A camera adapts its exposure with the defaults of an automatic exposure for what its table leaves out, keeps the exposure of its camera without one, and refuses speeds and stops it cannot use.
+TEST_F(Camera3DLuaTest, AdaptsItsExposureWhenItAsksForIt) {
+    EXPECT_EQ(lua("return tostring(graphics3d.newCamera().autoExposure)"), "nil");
+    fixture.runLua("camera = graphics3d.newCamera({autoExposure = {compensation = 0.5, speedDown = 2}})");
+    EXPECT_EQ(lua("local a = camera.autoExposure return f(a.minStops, a.maxStops, a.compensation, a.speedUp, a.speedDown)"), "-4.00 4.00 0.50 3.00 2.00");
+
+    fixture.runLua("camera.autoExposure = nil");
+    EXPECT_EQ(lua("return tostring(camera.autoExposure)"), "nil");
+    EXPECT_NE(lua("camera.autoExposure = {speedUp = 0}").find("The speeds of the automatic exposure of a camera must be finite numbers of stops each second above 0."), std::string::npos);
+    EXPECT_NE(lua("camera.autoExposure = {key = 1}").find("Unknown option \"key\"."), std::string::npos);
+}
+
+// A color table of the asset type `colorLut` is a volume texture that the grading takes with its strength, while a flat texture or a strength outside 0 to 1 raises its sentence.
+TEST_F(Camera3DLuaTest, GradesThroughAColorTable) {
+    fixture.package().setFile("content/looks/invert.cube", test::TestFiles::bytes("LUT_3D_SIZE 2\n1 1 1\n0 1 1\n1 0 1\n0 0 1\n1 1 0\n0 1 0\n1 0 0\n0 0 0\n"));
+    fixture.runLua("assets = require('haylen.assets') look = assets.load('looks/invert.cube') camera = graphics3d.newCamera({grading = {lut = look, lutStrength = 0.5}})");
+    EXPECT_EQ(lua("return look.kind .. ' ' .. look.width .. ' ' .. look.depth .. ' ' .. look.format .. ' ' .. camera.grading.lutStrength .. ' ' .. tostring(camera.grading.lut ~= nil)"), "volume 2 2 rgba16Float 0.5 true");
+    EXPECT_NE(lua("camera.grading = {lut = require('haylen.graphics').newTexture(2, 2)}").find("The color table of the grading of a camera must be a volume texture"), std::string::npos);
+    EXPECT_NE(lua("camera.grading = {lut = look, lutStrength = 2}").find("The strength of the color table of the grading of a camera must be from 0 to 1."), std::string::npos);
 }
 
 // A camera spreads its depth by the logarithm of the distance only when it asks for it.

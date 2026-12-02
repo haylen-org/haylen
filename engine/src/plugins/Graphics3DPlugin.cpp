@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FrameClock.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 
 namespace haylen::plugins {
@@ -20,6 +21,15 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     }
 
     renderer.reset();
+}
+
+// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt.
+void Graphics3DPlugin::beginFrame(core::Engine& engine, float) {
+    renderer->setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
+}
+
+bool Graphics3DPlugin::isAnimating() const {
+    return renderer && renderer->isAdapting();
 }
 
 graphics3d::Renderer3D& Graphics3DPlugin::getRenderer() const {

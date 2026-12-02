@@ -159,6 +159,12 @@ struct Renderer3D::State {
         bool logarithmicDepth = false;
         float exposure = 1.0F;
         graphics::RenderTarget target;
+
+        // The images of the automatic exposure of the view: the logarithm of its luminance at 64, 16 and 4 texels on a side and their average in one texel, and its exposure in stops of this frame and of the frame before, which swap every frame. A slot whose images are new takes its exposure at once.
+        bool adapts = false;
+        std::array<graphics::RenderTarget, 4> luminance;
+        std::array<graphics::RenderTarget, 2> adapted;
+        std::size_t adaptedIndex = 0;
         graphics::GpuObject<gpu::Device::Image> sampleDepth;
         bool weighted = false;
         bool transientDepth = false;
@@ -211,10 +217,29 @@ struct Renderer3D::State {
     };
 
     // The blocks of the output program: the settings of its fragment stage, with the area that the view covers in pixels of the destination, and the turn of the pass in clip space of its vertex stage. The resolve program takes the turn block too, and the settings of its fragment stage hold the count of samples in their first number.
+    // The block of the output program, whose rows `output3d.glsl` describes.
     struct OutputBlock {
         std::array<float, 4> settings{};
         std::array<float, 4> area{};
+        std::array<float, 4> gradeRed{};
+        std::array<float, 4> gradeGreen{};
+        std::array<float, 4> gradeBlue{};
+        std::array<float, 4> lift{};
+        std::array<float, 4> inverseGamma{};
+        std::array<float, 4> gain{};
+        std::array<float, 4> lookSlope{};
+        std::array<float, 4> lookPower{};
+        std::array<float, 4> lut{};
     };
+
+    // The slope, the power and the saturation of each look of AgX, as the looks of Blender give them.
+    struct AgxLookValues {
+        math::Vec3 slope;
+        math::Vec3 power;
+        float saturation = 1.0F;
+    };
+
+    static constexpr std::array<AgxLookValues, 3> kAgxLooks{{{{1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F}, 1.0F}, {{1.0F, 1.0F, 1.0F}, {1.35F, 1.35F, 1.35F}, 1.4F}, {{1.0F, 0.9F, 0.5F}, {0.8F, 0.8F, 0.8F}, 0.8F}}};
 
     struct TurnBlock {
         std::array<float, 4> turn{};
@@ -223,6 +248,19 @@ struct Renderer3D::State {
     struct ResolveBlock {
         std::array<float, 4> settings{};
     };
+
+    // The blocks of the passes of the automatic exposure, whose numbers `exposure3d.glsl` describes.
+    struct LuminanceBlock {
+        std::array<float, 4> settings{};
+    };
+
+    struct AdaptBlock {
+        std::array<float, 4> settings{};
+        std::array<float, 4> target{};
+    };
+
+    // The sides of the images of the luminance of a view, each 4 times smaller than the one before.
+    static constexpr std::array<int, 4> kLuminanceSides{64, 16, 4, 1};
 
     static_assert(sizeof(InstanceBlock) == kInstanceBlockSize);
     static_assert(sizeof(LightsBlock) == kLightsBlockSize);
@@ -267,7 +305,13 @@ struct Renderer3D::State {
     static constexpr std::uint64_t kSurfaceKey = 1ULL << 40U;
 
     // The variants of the output program, by the tone mapping of the camera.
-    static constexpr std::array<std::string_view, 4> kOutputPrograms{"output3d_agx", "output3d_aces", "output3d_neutral", "output3d"};
+    // The output programs by the curve of the camera, in the order of `Camera3D::ToneMapping`, for a view without a color table and an automatic exposure, with a table, with an automatic exposure and with both.
+    static constexpr std::array<std::array<std::string_view, 6>, 4> kOutputPrograms{{
+        {"output3d_agx", "output3d_aces", "output3d_reinhard", "output3d_cineon", "output3d_neutral", "output3d"},
+        {"output3d_agx_lut", "output3d_aces_lut", "output3d_reinhard_lut", "output3d_cineon_lut", "output3d_neutral_lut", "output3d_lut"},
+        {"output3d_agx_auto", "output3d_aces_auto", "output3d_reinhard_auto", "output3d_cineon_auto", "output3d_neutral_auto", "output3d_auto"},
+        {"output3d_agx_lut_auto", "output3d_aces_lut_auto", "output3d_reinhard_lut_auto", "output3d_cineon_lut_auto", "output3d_neutral_lut_auto", "output3d_lut_auto"},
+    }};
 
     // The vertex inputs of the mesh program, by the attributes of meshes they read.
     static constexpr std::array<std::pair<MeshData3D::Semantic, std::string_view>, 5> kInputs{{{MeshData3D::Semantic::Position, "position"}, {MeshData3D::Semantic::Normal, "normal"}, {MeshData3D::Semantic::Tangent, "tangent"}, {MeshData3D::Semantic::Uv0, "uv0"}, {MeshData3D::Semantic::Color, "color"}}};
@@ -333,9 +377,14 @@ struct Renderer3D::State {
     [[nodiscard]] bool drawsSamples(int samples) const noexcept;
     [[nodiscard]] bool weighsSamples(int samples) const noexcept;
     void resolveView(const View& view);
+    void adaptExposure(View& view);
+    [[nodiscard]] bool canAdapt(const Camera3D& camera);
+    void drawExposurePass(const graphics::RenderTarget& target, std::string_view program, const gpu::Device::Bindings& bindings, std::span<const std::byte> block);
+    [[nodiscard]] gpu::Device::Pipeline getExposurePipeline(std::string_view program);
     [[nodiscard]] gpu::Device::Pipeline getResolvePipeline();
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(std::uint32_t bits, const Mesh3D& mesh);
-    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping, gpu::Device::ColorMask channels);
+    [[nodiscard]] static OutputBlock makeOutputBlock(const View& view, float rowsFromBottom);
+    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping, bool table, bool adapts, gpu::Device::ColorMask channels);
 
     graphics::Device& device;
     core::JobSystem& jobs;
@@ -356,6 +405,12 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> outputShader;
     std::optional<graphics::Shader> casterShader;
     std::optional<graphics::Shader> resolveShader;
+    std::optional<graphics::Shader> exposureShader;
+    float frameSeconds = 0.0F;
+    bool exposureWarned = false;
+
+    // Whether a view of the last frame adapted its exposure.
+    bool adapting = false;
     graphics::GpuObject<gpu::Device::Image> ltcMatrices;
     graphics::GpuObject<gpu::Device::Image> ltcAmplitudes;
     gpu::Device::Sampler ltcSampler{};
@@ -692,9 +747,11 @@ void Renderer3D::State::loadShaders() {
     meshShader = graphics::Shader::parse(core::EmbeddedFiles::getMesh3DShader());
     outputShader = graphics::Shader::parse(core::EmbeddedFiles::getOutput3DShader());
     casterShader = graphics::Shader::parse(core::EmbeddedFiles::getShadow3DShader());
+    exposureShader = graphics::Shader::parse(core::EmbeddedFiles::getExposure3DShader());
     meshShader->prepare(device);
     outputShader->prepare(device);
     casterShader->prepare(device);
+    exposureShader->prepare(device);
     if (device.getGpu().getCapabilities().multisampledTextures) {
         resolveShader = graphics::Shader::parse(core::EmbeddedFiles::getResolve3DShader());
         resolveShader->prepare(device);
@@ -1557,6 +1614,9 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.logarithmicDepth = camera.logarithmicDepth;
     placeDepth(view);
     view.exposure = camera.getAppliedExposure();
+    Camera3D::checkWhitePoint(camera.whitePoint);
+    camera.grading.check();
+    view.adapts = canAdapt(camera);
     findEffects(view, camera);
     ++stats.views;
     return viewCount++;
@@ -1565,6 +1625,98 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
 // An eye of a stereo camera sees through the camera moved to the eye, which ranks its lights and plans its shadows from there, with the projection of the eye for the whole area, so an eye that covers half the area squeezes the view into its half as a display of stereo halves takes it.
 Renderer3D::State::Sight Renderer3D::State::seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth) {
     return {.camera = &camera, .position = camera.getEyePosition(eye), .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, size, depth.depthRange, depth.reversedDepth), .area = area};
+}
+
+// A view adapts its exposure where its image holds half floats and the device draws into images of one channel of half floats, and keeps the exposure of its camera elsewhere, which the log says once.
+bool Renderer3D::State::canAdapt(const Camera3D& camera) {
+    if (!camera.autoExposure) {
+        return false;
+    }
+
+    camera.autoExposure->check();
+    const bool able = colorFormat == gpu::Device::PixelFormat::Rgba16Float && device.getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::R16Float).render;
+    if (!able && !exposureWarned) {
+        exposureWarned = true;
+        core::Log::warning("This device draws 3D views without the images of half floats that an automatic exposure measures, so their cameras keep their own exposure.");
+    }
+
+    return able;
+}
+
+// The light of the view goes into the logarithms of its luminance, which shrink to their average in one texel, and the exposure of the frame before moves toward the one that takes that average to middle gray, by the speeds of the camera over the time of the frame.
+void Renderer3D::State::adaptExposure(View& view) {
+    const Camera3D::AutoExposure& settings = *view.camera.autoExposure;
+    const bool fresh = !view.adapted[0].isValid();
+    if (fresh) {
+        for (std::size_t index = 0; index < kLuminanceSides.size(); ++index) {
+            view.luminance[index] = device.createRenderTarget(kLuminanceSides[index], kLuminanceSides[index], {.filter = graphics::Texture::Filter::Nearest}, {.colors = {gpu::Device::PixelFormat::R16Float}});
+        }
+
+        for (graphics::RenderTarget& image : view.adapted) {
+            image = device.createRenderTarget(1, 1, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {gpu::Device::PixelFormat::R16Float}});
+        }
+    }
+
+    const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    gpu::Device::Bindings measure;
+    measure.textures[0] = view.target.getTexture().getResource()->getImage();
+    measure.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear});
+    const float lookup = 1.0F / static_cast<float>(4 * kLuminanceSides[0]);
+    const LuminanceBlock luminance{.settings = {lookup, lookup, 0.0F, 0.0F}};
+    drawExposurePass(view.luminance[0], "exposure3d_luminance", measure, std::as_bytes(std::span(&luminance, 1)));
+
+    for (std::size_t index = 1; index < kLuminanceSides.size(); ++index) {
+        gpu::Device::Bindings reduce;
+        reduce.textures[0] = view.luminance[index - 1].getTexture().getResource()->getImage();
+        reduce.samplers[0] = nearest;
+        drawExposurePass(view.luminance[index], "exposure3d_reduce", reduce, {});
+    }
+
+    const std::size_t next = view.adaptedIndex ^ 1U;
+    gpu::Device::Bindings adapt;
+    adapt.textures[0] = view.luminance.back().getTexture().getResource()->getImage();
+    adapt.textures[1] = view.adapted[view.adaptedIndex].getTexture().getResource()->getImage();
+    adapt.samplers[0] = nearest;
+    const float middleGray = std::log2(0.18F);
+    const AdaptBlock block{.settings = {settings.speedUp * frameSeconds, settings.speedDown * frameSeconds, settings.minStops, settings.maxStops}, .target = {middleGray + settings.compensation, fresh ? 1.0F : 0.0F, 0.0F, 0.0F}};
+    drawExposurePass(view.adapted[next], "exposure3d_adapt", adapt, std::as_bytes(std::span(&block, 1)));
+    view.adaptedIndex = next;
+}
+
+void Renderer3D::State::drawExposurePass(const graphics::RenderTarget& target, std::string_view program, const gpu::Device::Bindings& bindings, std::span<const std::byte> block) {
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::ColorAttachment color{.image = target.getTexture().getResource()->getImage(), .load = gpu::Device::Load::DontCare};
+    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-exposure3d-pass"});
+    ++stats.passes;
+
+    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(target.getWidth()), static_cast<float>(target.getHeight())};
+    gpu.applyViewport(pixels);
+    gpu.applyScissor(pixels);
+    gpu.applyPipeline(getExposurePipeline(program));
+    gpu.applyBindings(bindings);
+
+    const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    if (!block.empty()) {
+        gpu.applyUniforms(kOutputBlock, block);
+    }
+
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+    composer.endPass();
+}
+
+// The three programs of the exposure keep one pipeline each, which draws into one channel of half floats.
+gpu::Device::Pipeline Renderer3D::State::getExposurePipeline(std::string_view program) {
+    const std::uint64_t key = program == "exposure3d_luminance" ? 0U : program == "exposure3d_reduce" ? 1U : 2U;
+    if (const gpu::Device::Pipeline found = exposureShader->findPipeline(key); found.isValid()) {
+        return found;
+    }
+
+    const gpu::Device::ColorTarget color{.format = gpu::Device::PixelFormat::R16Float};
+    const graphics::Shader::Program& made = exposureShader->getProgram(device, program);
+    graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-exposure3d"}));
+    return exposureShader->keepPipeline(key, std::move(pipeline));
 }
 
 void Renderer3D::State::resolveView(const View& view) {
@@ -1603,10 +1755,43 @@ gpu::Device::Pipeline Renderer3D::State::getResolvePipeline() {
     return resolveShader->keepPipeline(0, std::move(made));
 }
 
-// The pipelines of the output live with the output program, one for each tone mapping, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
-gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping, gpu::Device::ColorMask channels) {
+// A camera whose grading changes nothing keeps its colors out of the grading of the output, and the base look of AgX out of its look.
+Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& view, float rowsFromBottom) {
+    const Camera3D& camera = view.camera;
+    const Camera3D::Grading& grading = camera.grading;
+    const bool graded = !grading.isNeutral();
+    const AgxLookValues& look = kAgxLooks[static_cast<std::size_t>(camera.agxLook)];
+
+    OutputBlock block{.settings = {rowsFromBottom, static_cast<float>(view.lines), static_cast<float>(view.parity), graded ? 1.0F : 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}};
+    block.gradeBlue[3] = camera.whitePoint;
+    block.lookSlope = {look.slope.x, look.slope.y, look.slope.z, look.saturation};
+    block.lookPower = {look.power.x, look.power.y, look.power.z, camera.agxLook == Camera3D::AgxLook::Base ? 0.0F : 1.0F};
+    if (!graded) {
+        return block;
+    }
+
+    const math::Mat3 light = grading.getLightMatrix();
+    const math::Vec3 red = light.getRow(0);
+    const math::Vec3 green = light.getRow(1);
+    const math::Vec3 blue = light.getRow(2);
+    block.gradeRed = {red.x, red.y, red.z, grading.contrast};
+    block.gradeGreen = {green.x, green.y, green.z, grading.brightness};
+    block.gradeBlue = {blue.x, blue.y, blue.z, camera.whitePoint};
+    block.lift = {grading.lift.x, grading.lift.y, grading.lift.z, 0.0F};
+    block.inverseGamma = {1.0F / grading.gamma.x, 1.0F / grading.gamma.y, 1.0F / grading.gamma.z, 0.0F};
+    block.gain = {grading.gain.x, grading.gain.y, grading.gain.z, 0.0F};
+    if (grading.lut.isValid()) {
+        const auto steps = static_cast<float>(grading.lut.getWidth());
+        block.lut = {(steps - 1.0F) / steps, 0.5F / steps, grading.lutStrength, 0.0F};
+    }
+
+    return block;
+}
+
+// The pipelines of the output live with the output program, one for each tone mapping, color table and automatic exposure, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
+gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping, bool table, bool adapts, gpu::Device::ColorMask channels) {
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(toneMapping) << 24U) | (static_cast<std::uint64_t>(channels) << 32U);
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(toneMapping) << 24U) | (static_cast<std::uint64_t>(channels) << 32U) | (table ? 1ULL << 40U : 0U) | (adapts ? 1ULL << 41U : 0U);
     if (const gpu::Device::Pipeline found = outputShader->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -1619,7 +1804,9 @@ gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::Frame
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
 
-    const graphics::Shader::Program& program = outputShader->getProgram(device, kOutputPrograms[static_cast<std::size_t>(toneMapping)]);
+    const std::size_t curve = static_cast<std::size_t>(toneMapping);
+    const std::size_t kind = (table ? 1U : 0U) + (adapts ? 2U : 0U);
+    const graphics::Shader::Program& program = outputShader->getProgram(device, kOutputPrograms[kind][curve]);
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-output3d"}));
     return outputShader->keepPipeline(key, std::move(made));
 }
@@ -1853,6 +2040,17 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     state->drawSurfaces(view);
     state->runEffects(view);
     state->drawView(view);
+    if (view.adapts) {
+        state->adaptExposure(view);
+    }
+}
+
+void Renderer3D::setFrameSeconds(float seconds) noexcept {
+    state->frameSeconds = seconds;
+}
+
+bool Renderer3D::isAdapting() const noexcept {
+    return state->adapting;
 }
 
 // The image of the view covers its area of the destination, inside its scissor, replacing what lies there when the view clears to its color and over it otherwise.
@@ -1867,17 +2065,28 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     gpu::Device& gpu = current.device.getGpu();
     gpu.applyViewport(view.area);
     gpu.applyScissor(clip);
-    gpu.applyPipeline(current.getOutputPipeline(pass, view.camera.clear != Camera3D::Clear::Color, view.camera.toneMapping, view.channels));
+    const graphics::Texture& table = view.camera.grading.lut;
+    gpu.applyPipeline(current.getOutputPipeline(pass, view.camera.clear != Camera3D::Clear::Color, view.camera.toneMapping, table.isValid(), view.adapts, view.channels));
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.target.getTexture().getResource()->getImage();
     bindings.samplers[0] = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    if (table.isValid()) {
+        bindings.textures[1] = table.getResource()->getImage();
+        bindings.samplers[1] = table.getResource()->getSampler();
+    }
+
+    if (view.adapts) {
+        bindings.textures[2] = view.adapted[view.adaptedIndex].getTexture().getResource()->getImage();
+        bindings.samplers[2] = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    }
+
     gpu.applyBindings(bindings);
 
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(State::kIdentity, gpu.getPassTurns());
     const State::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
     const float rowsFromBottom = gpu.getCapabilities().originTopLeft ? 0.0F : 1.0F;
-    const State::OutputBlock output{.settings = {rowsFromBottom, static_cast<float>(view.lines), static_cast<float>(view.parity), 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}};
+    const State::OutputBlock output = State::makeOutputBlock(view, rowsFromBottom);
     gpu.applyUniforms(State::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(State::kOutputBlock, std::as_bytes(std::span(&output, 1)));
     gpu.draw(0, 3, 1);
@@ -1888,7 +2097,9 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
 void Renderer3D::endFrame() noexcept {
     State& current = *state;
     current.drawing = false;
+    current.adapting = false;
     for (std::size_t index = 0; index < current.viewCount; ++index) {
+        current.adapting = current.adapting || current.views[index].adapts;
         current.views[index].world.reset();
         current.views[index].effects.clear();
     }

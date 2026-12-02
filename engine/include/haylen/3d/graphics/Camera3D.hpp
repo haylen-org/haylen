@@ -10,7 +10,9 @@
 #include <vector>
 
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Plane.hpp"
@@ -61,12 +63,21 @@ class Camera3D final {
         None,
     };
 
-    // How the light of the view, which knows no top, reaches the colors of the screen: the curve of AgX, which rolls bright light off toward white and keeps the hues of dim light, the filmic curve of ACES, which gives more contrast and warmer highlights, a neutral curve that keeps the colors of base colors under a light of 1 and compresses only what lies above, or none, which clips the light at 1 and keeps exact colors, as an unlit view that must match the colors of an app does.
+    // How the light of the view, which knows no top, reaches the colors of the screen: the curve of AgX, which rolls bright light off toward white and keeps the hues of dim light, the filmic curve of ACES, which gives more contrast and warmer highlights, the extended curve of Reinhard, which compresses each channel so the white point reaches white, a soft curve that rolls bright colors toward white, the filmic curve of Cineon, with deep shadows and soft highlights, a neutral curve that keeps the colors of base colors under a light of 1 and compresses only what lies above, or none, which clips the light at 1 and keeps exact colors, as an unlit view that must match the colors of an app does.
     enum class ToneMapping : std::uint8_t {
         Agx,
         Aces,
+        Reinhard,
+        Cineon,
         Neutral,
         None,
+    };
+
+    // The look of the curve of AgX: its base, punchy with more contrast and saturation, or golden with warm highlights and calmer colors.
+    enum class AgxLook : std::uint8_t {
+        Base,
+        Punchy,
+        Golden,
     };
 
     // The edges of a frustum projection as angles from the direction the camera looks along, negative to the left and below.
@@ -102,6 +113,51 @@ class Camera3D final {
         static constexpr float kRightAngleTolerance = 1e-3F;
 
         // Throws `std::invalid_argument` for corners that are not finite or do not form a rectangle.
+        void check() const;
+    };
+
+    // The grading of the colors of the view around its curve, whose defaults change nothing. Before the curve, in the light of the view: the white balance, which gives the light of the color temperature in kelvin, from 1667 to 25000, the color of light of 6504 kelvin, close to the white of sRGB, as the white balance of a camera does, with a tint from -1, toward green, to 1, toward magenta, then the turn of every hue in radians around the gray axis, the saturation around the gray of the same luminance and the contrast as a factor of the stops away from middle gray. After the curve, in the colors of the screen: the brightness as a factor, the lift that raises the darks, the gamma of the middle tones and the gain of the lights, each for red, green and blue, and last a color table, a volume texture that the asset `colorLut` reads from a `.cube` or `.3dl` file or a strip of tiles, mixed in by its strength from 0 to 1.
+    struct Grading {
+        // The color temperature in kelvin that changes nothing.
+        static constexpr float kNeutralTemperature = 6504.0F;
+        static constexpr float kMinTemperature = 1667.0F;
+        static constexpr float kMaxTemperature = 25000.0F;
+
+        float temperature = kNeutralTemperature;
+        float tint = 0.0F;
+        float hue = 0.0F;
+        float saturation = 1.0F;
+        float contrast = 1.0F;
+        float brightness = 1.0F;
+        math::Vec3 lift{};
+        math::Vec3 gamma{1.0F, 1.0F, 1.0F};
+        math::Vec3 gain{1.0F, 1.0F, 1.0F};
+        graphics::Texture lut{};
+        float lutStrength = 1.0F;
+
+        [[nodiscard]] bool isNeutral() const noexcept;
+
+        // The matrix that takes the white balance, the hue and the saturation in one step, on linear light with the primaries of sRGB.
+        [[nodiscard]] math::Mat3 getLightMatrix() const;
+
+        // Throws `std::invalid_argument` for a temperature outside its range, a tint outside -1 to 1, a saturation, brightness or gain below 0, a contrast or gamma not above 0, a value that is not finite, a color table that is no volume texture with as many slices as its side, or a strength of the table outside 0 to 1.
+        void check() const;
+
+      private:
+        // The chromaticity of a light of the color temperature on the locus of Planck, with the tint moving it toward green.
+        [[nodiscard]] static math::Vec2 getWhite(float kelvin, float shift) noexcept;
+        [[nodiscard]] static math::Mat3 getAdaptation(math::Vec2 from, math::Vec2 to);
+    };
+
+    // The automatic exposure of the view, which measures the average light of the image of the view, without the exposure that this grants, and moves the exposure frame by frame toward the one that takes that light to middle gray, offset by the compensation in stops. It moves at most `speedUp` stops each second toward a brighter image and `speedDown` toward a darker one, the way an eye adapts, and stays within `minStops` and `maxStops` of the exposure of the camera, which still sets the light that the view draws in.
+    struct AutoExposure {
+        float minStops = -4.0F;
+        float maxStops = 4.0F;
+        float compensation = 0.0F;
+        float speedUp = 3.0F;
+        float speedDown = 1.0F;
+
+        // Throws `std::invalid_argument` for stops that are not finite or whose least lies above their most, or speeds that are not finite numbers above 0.
         void check() const;
     };
 
@@ -141,6 +197,14 @@ class Camera3D final {
     // The factor that light takes on its way to the screen when no physical camera gives one, and the curve that then takes it to the colors of the screen.
     float exposure = 1.0F;
     ToneMapping toneMapping = ToneMapping::Agx;
+    AgxLook agxLook = AgxLook::Base;
+
+    std::optional<AutoExposure> autoExposure{};
+
+    // The light that the curve of Reinhard takes to white, as a factor of the white of the screen.
+    float whitePoint = 4.0F;
+
+    Grading grading{};
 
     // A plane of the world that replaces the near plane, so nothing in front of the camera and behind the plane draws, such as the world behind a mirror or a portal. The plane faces away from the camera, which lies behind it.
     std::optional<math::Plane> obliquePlane{};
@@ -213,6 +277,7 @@ class Camera3D final {
     static void checkFieldOfView(float value);
     static void checkOrthographicSize(float value);
     static void checkExposure(float value);
+    static void checkWhitePoint(float value);
 
     // Throws `std::invalid_argument` for samples other than 1, 2, 4 or 8.
     static void checkSamples(int value);
@@ -299,7 +364,21 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::StereoLayout> {
 template <> struct EnumNames<haylen::graphics3d::Camera3D::ToneMapping> {
     using Value = haylen::graphics3d::Camera3D::ToneMapping;
 
-    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"agx", Value::Agx}, {"aces", Value::Aces}, {"neutral", Value::Neutral}, {"none", Value::None}}};
+    static constexpr std::array<std::pair<std::string_view, Value>, 6> kNames{{{"agx", Value::Agx}, {"aces", Value::Aces}, {"reinhard", Value::Reinhard}, {"cineon", Value::Cineon}, {"neutral", Value::Neutral}, {"none", Value::None}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::graphics3d::Camera3D::AgxLook> {
+    using Value = haylen::graphics3d::Camera3D::AgxLook;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"base", Value::Base}, {"punchy", Value::Punchy}, {"golden", Value::Golden}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);

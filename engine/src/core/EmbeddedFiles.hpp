@@ -32,12 +32,13 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getBackdropShader();
     [[nodiscard]] static std::span<const std::uint8_t> getGlassShader();
 
-    // The shader packages of the programs of 3D: the meshes, their shadows, the output of a view onto its destination, the resolve of the samples of a view by their weights and the ambient occlusion of a view.
+    // The shader packages of the programs of 3D: the meshes, their shadows, the output of a view onto its destination, the resolve of the samples of a view by their weights, the ambient occlusion of a view and its automatic exposure.
     [[nodiscard]] static std::span<const std::uint8_t> getMesh3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getShadow3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getOutput3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getResolve3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getOcclusion3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getExposure3DShader();
 
     // The table of the linearly transformed cosines of the reflection of GGX that rectangle lights read, which `haylen_art.ltc_tables` fits.
     [[nodiscard]] static std::span<const std::uint8_t> getLtcTable();

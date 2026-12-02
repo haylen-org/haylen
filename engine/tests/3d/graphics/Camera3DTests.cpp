@@ -5,7 +5,9 @@
 #include <string>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Photometry.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -322,6 +324,52 @@ TEST_F(Camera3DTest, MeetsTheEyesOfAScreenProjectionAtTheScreen) {
         expectDevice(deviceOf(projection, view, camera.screen.upperLeft), {-1.0F, 1.0F});
         expectDevice(deviceOf(projection, view, camera.screen.lowerRight), {1.0F, -1.0F});
     }
+}
+
+// A grading whose values change nothing keeps every color, a white balance at a color temperature takes the white of that light to gray, a turn of the hue by a third of a circle takes red to green, and no saturation takes a color to the gray of its luminance.
+TEST_F(Camera3DTest, GradesTheLightByItsWhiteBalanceHueAndSaturation) {
+    Camera3D::Grading grading;
+    EXPECT_TRUE(grading.isNeutral());
+    EXPECT_TRUE(math::Mat3::approximately(grading.getLightMatrix(), math::Mat3::identity(), 1e-4F));
+
+    // The light of a lamp of 3200 kelvin is orange in sRGB, and the balance for 3200 kelvin gives it the color of the light of 6504 kelvin, which lies close to the white of sRGB.
+    grading.temperature = 3200.0F;
+    EXPECT_FALSE(grading.isNeutral());
+    const math::Vec3 lamp = grading.getLightMatrix() * math::Vec3{1.0F, 0.5167F, 0.1942F};
+    EXPECT_NEAR(lamp.x / lamp.y, 1.0596F, kTolerance);
+    EXPECT_NEAR(lamp.z / lamp.y, 1.0525F, kTolerance);
+
+    Camera3D::Grading turned;
+    turned.hue = 2.0F * math::Math::kPi / 3.0F;
+    const math::Vec3 red = turned.getLightMatrix() * math::Vec3{1.0F, 0.0F, 0.0F};
+    EXPECT_NEAR(red.x, 0.0F, kTolerance);
+    EXPECT_NEAR(red.y, 1.0F, kTolerance);
+    EXPECT_NEAR(red.z, 0.0F, kTolerance);
+
+    Camera3D::Grading gray;
+    gray.saturation = 0.0F;
+    const math::Vec3 flat = gray.getLightMatrix() * math::Vec3{1.0F, 0.0F, 0.0F};
+    EXPECT_NEAR(flat.x, 0.2126F, kTolerance);
+    EXPECT_NEAR(flat.y, 0.2126F, kTolerance);
+    EXPECT_NEAR(flat.z, 0.2126F, kTolerance);
+}
+
+// Values that a grading cannot use, and a white point below the white of the screen, raise sentences that name what is wrong.
+TEST_F(Camera3DTest, RefusesGradingsItCannotUse) {
+    Camera3D::Grading grading;
+    grading.temperature = 1000.0F;
+    EXPECT_NE(refusal([&] { grading.check(); }).find("1667 to 25000 kelvin"), std::string::npos);
+
+    grading = {};
+    grading.gamma = {1.0F, 0.0F, 1.0F};
+    EXPECT_NE(refusal([&] { grading.check(); }).find("its gamma above 0"), std::string::npos);
+
+    grading = {};
+    grading.contrast = 0.0F;
+    EXPECT_NE(refusal([&] { grading.check(); }).find("its contrast a finite number above 0"), std::string::npos);
+    EXPECT_NE(refusal([] { Camera3D::checkWhitePoint(0.5F); }).find("white point"), std::string::npos);
+    EXPECT_NE(refusal([] { Camera3D::AutoExposure{.minStops = 2.0F, .maxStops = 1.0F}.check(); }).find("the least at most the most"), std::string::npos);
+    EXPECT_NE(refusal([] { Camera3D::AutoExposure{.speedDown = 0.0F}.check(); }).find("stops each second above 0"), std::string::npos);
 }
 
 } // namespace haylen::graphics3d

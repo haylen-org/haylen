@@ -15,6 +15,10 @@ class Graphics3DPlugin final : public Plugin {
     }
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
+    void beginFrame(core::Engine& engine, float deltaSeconds) override;
+
+    // A view that adapts its exposure keeps moving it, so an app that redraws on change keeps drawing while one does.
+    [[nodiscard]] bool isAnimating() const override;
 
     // Throws `std::logic_error` before the plugin starts and after it stops.
     [[nodiscard]] graphics3d::Renderer3D& getRenderer() const;

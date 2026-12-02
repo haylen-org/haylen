@@ -3,15 +3,19 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "gpu/DeviceFactory.hpp"
 #include "gpu/support/GpuFixture.hpp"
@@ -27,6 +31,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/ColorLut.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -51,6 +56,25 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
 
     // The difference in linear light that a lit pixel may take from the light that the metallic and roughness model of glTF gives it.
     static constexpr float kLightTolerance = 0.012F;
+
+    // A glow of an sRGB color at a strength, with the colors of the screen that the reference curves of AgX and ACES give its light, from the definitions of the curves with the exact primaries of Rec. 2020 in double precision.
+    struct ReferenceGlow {
+        std::uint32_t color = 0;
+        float strength = 1.0F;
+        std::uint32_t agx = 0;
+        std::uint32_t aces = 0;
+    };
+
+    // Gray from middle gray to 16 times white, and the primaries at 4 times white, beyond what a display of sRGB shows.
+    static constexpr std::array<ReferenceGlow, 7> kReferenceGlows{{
+        {.color = 0xFFFFFFFFU, .strength = 0.18F, .agx = 0x808080FFU, .aces = 0x5B5B5BFFU},
+        {.color = 0xFFFFFFFFU, .strength = 1.0F, .agx = 0xCACACAFFU, .aces = 0xCECECEFFU},
+        {.color = 0xFFFFFFFFU, .strength = 4.0F, .agx = 0xEFEFEFFFU, .aces = 0xF5F5F5FFU},
+        {.color = 0xFFFFFFFFU, .strength = 16.0F, .agx = 0xFEFEFEFFU, .aces = 0xFEFEFEFFU},
+        {.color = 0xFF0000FFU, .strength = 4.0F, .agx = 0xFFA48EFFU, .aces = 0xFF6D36FFU},
+        {.color = 0x00FF00FFU, .strength = 4.0F, .agx = 0xC9F0ADFFU, .aces = 0xD3F6A2FFU},
+        {.color = 0x0000FFFFU, .strength = 4.0F, .agx = 0x83A8FFFFU, .aces = 0x5E0FFAFFU},
+    }};
 
     // The base color of the lit surfaces, an sRGB gray of 0.5, which is about 0.214 in linear light, so no lit pixel reaches the top of the range.
     static constexpr math::Color kGray{.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F};
@@ -218,6 +242,22 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         }
 
         return std::move(*image);
+    }
+
+    // A volume texture of a color table of 17 steps that inverts every color, as the asset `colorLut` makes it.
+    [[nodiscard]] graphics::Texture makeInvertingTable() {
+        constexpr int kSteps = 17;
+        const graphics::ColorLut identity = graphics::ColorLut::identity(kSteps);
+        std::string text = std::format("LUT_3D_SIZE {}\n", kSteps);
+        for (const math::Vec3 color : identity.getColors()) {
+            text += std::format("{} {} {}\n", 1.0F - color.x, 1.0F - color.y, 1.0F - color.z);
+        }
+
+        const std::vector<std::uint8_t> bytes(text.begin(), text.end());
+        const std::vector<std::byte> texels = graphics::ColorLut::parseCube(bytes, "invert.cube").toHalfTexels();
+        const std::array<std::span<const std::byte>, 1> levels{std::span<const std::byte>(texels)};
+        const graphics::Device::TextureData data{.type = Device::TextureType::Volume, .width = kSteps, .height = kSteps, .depth = kSteps, .format = Device::PixelFormat::Rgba16Float, .levels = levels};
+        return fixture->engine().getGraphics().createTexture(data, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     }
 
     static void expectColor(const graphics::Image& image, int x, int y, math::Color expected) {
@@ -626,7 +666,7 @@ TEST_P(GpuRenderer3DTest, KeepsSurfacesNearALampFreeOfTheBordersOfItsCube) {
     }
 }
 
-// A red sphere that the sun lights to 8 times white, side on to the camera, clips most of its lit half to one flat red without tone mapping, a plateau of one brightness that ends in a hard edge just before its terminator, while each curve of the camera keeps the brightness changing across the lit half, from a paler middle to the red near the terminator, so the plateau shrinks to a few pixels at most.
+// A red sphere that the sun lights to 8 times white, side on to the camera, clips most of its lit half to one flat red without tone mapping, a plateau of one brightness that ends in a hard edge just before its terminator, while each curve of the camera keeps the brightness changing across the lit half, from a paler middle to the red near the terminator, so the plateau shrinks to a few pixels at most. The curve of Reinhard reaches white at its white point and clips the light above it, so the camera takes a white point above the brightest light of the sphere, about 12 times white.
 TEST_P(GpuRenderer3DTest, FadesTheSaturatedLightOfASurfaceAcrossItsTerminator) {
     constexpr int kSide = 256;
     target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
@@ -649,7 +689,8 @@ TEST_P(GpuRenderer3DTest, FadesTheSaturatedLightOfASurfaceAcrossItsTerminator) {
     const auto plateau = countPlateau(readScene());
     EXPECT_GT(plateau, kSide / 16);
 
-    for (const graphics3d::Camera3D::ToneMapping curve : {graphics3d::Camera3D::ToneMapping::Agx, graphics3d::Camera3D::ToneMapping::Aces, graphics3d::Camera3D::ToneMapping::Neutral}) {
+    camera.whitePoint = 16.0F;
+    for (const graphics3d::Camera3D::ToneMapping curve : {graphics3d::Camera3D::ToneMapping::Agx, graphics3d::Camera3D::ToneMapping::Aces, graphics3d::Camera3D::ToneMapping::Reinhard, graphics3d::Camera3D::ToneMapping::Cineon, graphics3d::Camera3D::ToneMapping::Neutral}) {
         camera.toneMapping = curve;
         const auto mapped = countPlateau(readScene());
         EXPECT_LT(mapped, plateau / 4) << core::EnumNames<graphics3d::Camera3D::ToneMapping>::name(curve) << " keeps a plateau of " << mapped << " pixels, and the clipped light one of " << plateau;
@@ -770,15 +811,92 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
-// A black wall that only gives off light, an orange of sRGB (255, 172, 89) at a strength of 1.05 with no light around it, reaches AgX once decoded into linear light and once exposed: the curve gives (209, 166, 124) at an exposure of 1 and (231, 196, 158) at 2, which a second decoding of the color or a second exposure would move far off.
+// A black wall that only gives off light, an orange of sRGB (255, 172, 89) at a strength of 1.05 with no light around it, reaches AgX once decoded into linear light and once exposed: the curve gives (208, 168, 126) at an exposure of 1 and (230, 197, 160) at 2, which a second decoding of the color or a second exposure would move far off.
 TEST_P(GpuRenderer3DTest, TakesTheEmissionOfASurfaceThroughAgxOnce) {
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFAC59FFU), .emissiveStrength = 1.05F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}}));
     camera.toneMapping = graphics3d::Camera3D::ToneMapping::Agx;
-    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xD1A67CFFU));
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xD0A87EFFU));
 
     camera.exposure = 2.0F;
-    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xE7C49EFFU));
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xE6C5A0FFU));
+}
+
+// The light of a view of half floats reaches the colors of the screen that the reference curves of AgX and ACES give it, for gray from middle gray to 16 times white and for the primaries at 4 times white, so neither curve clips a channel that its definition keeps or shifts a hue that its definition holds.
+TEST_P(GpuRenderer3DTest, TakesHdrLightToTheReferenceColorsOfAgxAndAces) {
+    if (fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat() != Device::PixelFormat::Rgba16Float) {
+        GTEST_SKIP() << "This device draws 3D views without images of half floats, so their light never goes above white.";
+    }
+
+    for (const ReferenceGlow& glow : kReferenceGlows) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(glow.color), .emissiveStrength = glow.strength});
+        static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}}));
+        camera.toneMapping = graphics3d::Camera3D::ToneMapping::Agx;
+        expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(glow.agx));
+        camera.toneMapping = graphics3d::Camera3D::ToneMapping::Aces;
+        expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(glow.aces));
+    }
+}
+
+// The light of an orange glow, 1.05 times its color, takes the colors that the extended curve of Reinhard with a white point of 4 on each channel and the curve of Cineon give it, and twice that light takes brighter ones. The looks of AgX change its colors, a grading without saturation takes the clipped light to the gray of its luminance, and the brightness of a grading scales the colors of the screen.
+TEST_P(GpuRenderer3DTest, TakesTheLightOfAViewThroughEveryCurveLookAndGrading) {
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFAC59FFU), .emissiveStrength = 1.05F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}}));
+    camera.toneMapping = graphics3d::Camera3D::ToneMapping::Reinhard;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xC39757FFU));
+    camera.toneMapping = graphics3d::Camera3D::ToneMapping::Cineon;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xD9B562FFU));
+    camera.exposure = 2.0F;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xEAD38CFFU));
+    camera.toneMapping = graphics3d::Camera3D::ToneMapping::Reinhard;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xE3BA74FFU));
+
+    camera.exposure = 1.0F;
+    camera.toneMapping = graphics3d::Camera3D::ToneMapping::Agx;
+    const graphics::Image based = readScene();
+    expectColor(based, kSize / 2, kSize / 2, math::Color::fromHex(0xD0A87EFFU));
+    const math::Color base = based.getPixel(kSize / 2, kSize / 2);
+    camera.agxLook = graphics3d::Camera3D::AgxLook::Punchy;
+    const math::Color punchy = readScene().getPixel(kSize / 2, kSize / 2);
+    EXPECT_GT(punchy.r - punchy.b, base.r - base.b) << "The punchy look of AgX keeps the saturation of the base.";
+    camera.agxLook = graphics3d::Camera3D::AgxLook::Base;
+
+    camera.toneMapping = graphics3d::Camera3D::ToneMapping::None;
+    camera.grading.saturation = 0.0F;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xC2C2C2FFU));
+    camera.grading = {};
+    camera.grading.brightness = 0.5F;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x7F582EFFU));
+
+    // A color table that inverts every color, read between its steps, inverts the colors of the screen, and half its strength meets them at gray.
+    camera.grading = {};
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xFFB05BFFU));
+    camera.grading.lut = makeInvertingTable();
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x004FA4FFU));
+    camera.grading.lutStrength = 0.5F;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x808080FFU));
+}
+
+// A camera that adapts its exposure takes a dim gray wall to middle gray at once in the first frame of its view, then follows a wall twice as bright only by the speed of its adaptation, and stops at the most stops of its range for a wall too dark to reach middle gray.
+TEST_P(GpuRenderer3DTest, AdaptsTheExposureOfAViewTowardMiddleGray) {
+    const Device::Capabilities& able = fixture->engine().getGraphics().getGpu().getCapabilities();
+    if (fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat() != Device::PixelFormat::Rgba16Float || !able.getFormat(Device::PixelFormat::R16Float).render) {
+        GTEST_SKIP() << "This device draws 3D views without images of half floats, which an automatic exposure measures.";
+    }
+
+    const graphics3d::Material3D dim = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x404040FFU)});
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = makeWall(false), .materials = {dim}});
+    camera.autoExposure = graphics3d::Camera3D::AutoExposure{.speedUp = 0.01F, .speedDown = 0.01F};
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x767676FFU));
+
+    world->setMaterials(wall, {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x5A5A5AFFU)})});
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xA2A2A2FFU));
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x020202FFU)})}}));
+    camera.autoExposure = graphics3d::Camera3D::AutoExposure{.maxStops = 4.0F, .speedUp = 1000.0F};
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x191919FFU));
 }
 
 // A white masked wall, turned so its cut runs across the pixels, whose alpha falls from 1 to 0 across its middle: with one sample each pixel is in or out, and with several the pixels on the cut take the share of the samples the surface covers over the black clear color, while the pixels away from the cut stay white or black.

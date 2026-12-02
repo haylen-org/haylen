@@ -12,12 +12,14 @@
 
 namespace haylen::lua::modules {
 
-// The fonts of the text plugin, bitmap and grid fonts among them, reach Lua as the fonts they are.
+// The fonts of the text plugin, bitmap and grid fonts among them, reach Lua as the fonts they are, and a color table as the volume texture it is.
 AssetsModule::AssetsModule() {
     // clang-format off
-    registerPusher("texture", [](lua_State* L, const std::shared_ptr<void>& asset) {
-        Stack::push(L, haylen::graphics::Texture(std::static_pointer_cast<haylen::graphics::TextureResource>(asset)));
-    });
+    for (const char* type : {"texture", "colorLut"}) {
+        registerPusher(type, [](lua_State* L, const std::shared_ptr<void>& asset) {
+            Stack::push(L, haylen::graphics::Texture(std::static_pointer_cast<haylen::graphics::TextureResource>(asset)));
+        });
+    }
     registerPusher("image", [](lua_State* L, const std::shared_ptr<void>& asset) {
         Userdata::emplace<haylen::graphics::Image>(L, std::static_pointer_cast<haylen::graphics::Image>(asset));
     });

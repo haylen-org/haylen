@@ -165,6 +165,7 @@ set(HAYLEN_TEST_SOURCES
   gpu/SurfaceTurnTests.cpp
   graphics/FrameComposerTests.cpp
   graphics/GradientTests.cpp
+  graphics/ColorLutTests.cpp
   graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp
   graphics/ImagePaletteTests.cpp
@@ -481,6 +482,12 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-placeholder-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-placeholder-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-placeholder-fuzzer)
+
+  add_executable(haylen-color-lut-fuzzer fuzz/ColorLutFuzzer.cpp)
+  set_target_properties(haylen-color-lut-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_link_libraries(haylen-color-lut-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-color-lut-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-color-lut-fuzzer)
 
   add_executable(haylen-image-fuzzer fuzz/ImageFuzzer.cpp)
   set_target_properties(haylen-image-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

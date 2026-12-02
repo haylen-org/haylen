@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <stdexcept>
 
+#include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Photometry.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -35,6 +36,96 @@ void Camera3D::Screen::check() const {
 void Camera3D::Stereo::check() const {
     if (!(std::isfinite(eyeSeparation) && eyeSeparation > 0.0F && std::isfinite(convergence) && convergence > 0.0F)) {
         throw std::invalid_argument("The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.");
+    }
+}
+
+bool Camera3D::Grading::isNeutral() const noexcept {
+    const Grading neutral;
+    return temperature == neutral.temperature && tint == neutral.tint && hue == neutral.hue && saturation == neutral.saturation && contrast == neutral.contrast && brightness == neutral.brightness && lift == neutral.lift && gamma == neutral.gamma && gain == neutral.gain && !lut.isValid();
+}
+
+// The white balance adapts the light through the cone responses of Bradford, the hue turns every color around the gray axis, and the saturation moves each color toward or away from the gray of its luminance in Rec. 709.
+math::Mat3 Camera3D::Grading::getLightMatrix() const {
+    check();
+    const math::Mat3 balance = getAdaptation(getWhite(temperature, tint), getWhite(kNeutralTemperature, 0.0F));
+
+    const float cosine = std::cos(hue);
+    const float sine = std::sin(hue);
+    const float third = 1.0F / 3.0F;
+    const float root = std::sqrt(third);
+    const float same = cosine + (1.0F - cosine) * third;
+    const float ahead = (1.0F - cosine) * third - root * sine;
+    const float behind = (1.0F - cosine) * third + root * sine;
+    const math::Mat3 turn = math::Mat3::fromColumns({same, behind, ahead}, {ahead, same, behind}, {behind, ahead, same});
+
+    const math::Vec3 luma{0.2126F, 0.7152F, 0.0722F};
+    const float away = 1.0F - saturation;
+    const math::Mat3 saturate = math::Mat3::fromColumns({away * luma.x + saturation, away * luma.x, away * luma.x}, {away * luma.y, away * luma.y + saturation, away * luma.y}, {away * luma.z, away * luma.z, away * luma.z + saturation});
+    return saturate * turn * balance;
+}
+
+void Camera3D::Grading::check() const {
+    if (!(temperature >= kMinTemperature && temperature <= kMaxTemperature)) {
+        throw std::invalid_argument("The temperature of the grading of a camera must be from 1667 to 25000 kelvin.");
+    }
+
+    if (!(tint >= -1.0F && tint <= 1.0F) || !std::isfinite(hue)) {
+        throw std::invalid_argument("The tint of the grading of a camera must be from -1 to 1, and its hue a finite number of radians.");
+    }
+
+    if (!(std::isfinite(saturation) && saturation >= 0.0F && std::isfinite(brightness) && brightness >= 0.0F && std::isfinite(contrast) && contrast > 0.0F)) {
+        throw std::invalid_argument("The saturation and the brightness of the grading of a camera must be finite numbers of 0 or more, and its contrast a finite number above 0.");
+    }
+
+    const bool finite = lift.isFinite() && gamma.isFinite() && gain.isFinite();
+    if (!finite || gamma.x <= 0.0F || gamma.y <= 0.0F || gamma.z <= 0.0F || gain.x < 0.0F || gain.y < 0.0F || gain.z < 0.0F) {
+        throw std::invalid_argument("The lift of the grading of a camera must be finite, its gamma above 0 and its gain 0 or more on each channel.");
+    }
+
+    if (!(lutStrength >= 0.0F && lutStrength <= 1.0F)) {
+        throw std::invalid_argument("The strength of the color table of the grading of a camera must be from 0 to 1.");
+    }
+
+    const bool cube = lut.isValid() && lut.getType() == gpu::Device::TextureType::Volume && lut.getWidth() == lut.getHeight() && lut.getWidth() == lut.getDepth();
+    if (lut.isValid() && !cube) {
+        throw std::invalid_argument("The color table of the grading of a camera must be a volume texture with as many slices as its side, as the asset \"colorLut\" makes it.");
+    }
+}
+
+// The locus of Planck through the cubic fit of Kim and others, with the tint moving the white along the y of its chromaticity, where more green asks the balance for more magenta.
+math::Vec2 Camera3D::Grading::getWhite(float kelvin, float shift) noexcept {
+    const double t = kelvin;
+    const double x = t <= 4000.0 ? -0.2661239e9 / (t * t * t) - 0.2343589e6 / (t * t) + 0.8776956e3 / t + 0.179910 : -3.0258469e9 / (t * t * t) + 2.1070379e6 / (t * t) + 0.2226347e3 / t + 0.240390;
+    double y = 0.0;
+    if (t <= 2222.0) {
+        y = -1.1063814 * x * x * x - 1.34811020 * x * x + 2.18555832 * x - 0.20219683;
+    } else if (t <= 4000.0) {
+        y = -0.9549476 * x * x * x - 1.37418593 * x * x + 2.09137015 * x - 0.16748867;
+    } else {
+        y = 3.0817580 * x * x * x - 5.87338670 * x * x + 3.75112997 * x - 0.37001483;
+    }
+
+    return {static_cast<float>(x), static_cast<float>(y + 0.05 * shift)};
+}
+
+// The matrix that takes linear light with the primaries of sRGB under the white `from` to the same light under the white `to`, through the cone responses of Bradford.
+math::Mat3 Camera3D::Grading::getAdaptation(math::Vec2 from, math::Vec2 to) {
+    const math::Mat3 bradford = math::Mat3::fromColumns({0.8951F, -0.7502F, 0.0389F}, {0.2664F, 1.7135F, -0.0685F}, {-0.1614F, 0.0367F, 1.0296F});
+    const math::Vec3 source = bradford * math::Vec3{from.x / from.y, 1.0F, (1.0F - from.x - from.y) / from.y};
+    const math::Vec3 target = bradford * math::Vec3{to.x / to.y, 1.0F, (1.0F - to.x - to.y) / to.y};
+    const math::Mat3 scale = math::Mat3::scaling({target.x / source.x, target.y / source.y, target.z / source.z});
+
+    const math::Mat3 toXyz = math::Mat3::fromColumns(math::ColorSpace::toXyz({1.0F, 0.0F, 0.0F, 1.0F}, math::ColorSpace::Kind::Srgb), math::ColorSpace::toXyz({0.0F, 1.0F, 0.0F, 1.0F}, math::ColorSpace::Kind::Srgb), math::ColorSpace::toXyz({0.0F, 0.0F, 1.0F, 1.0F}, math::ColorSpace::Kind::Srgb));
+    return toXyz.getInverse() * bradford.getInverse() * scale * bradford * toXyz;
+}
+
+void Camera3D::AutoExposure::check() const {
+    if (!(std::isfinite(minStops) && std::isfinite(maxStops) && std::isfinite(compensation) && minStops <= maxStops)) {
+        throw std::invalid_argument("The stops of the automatic exposure of a camera must be finite numbers, with the least at most the most.");
+    }
+
+    if (!(std::isfinite(speedUp) && speedUp > 0.0F && std::isfinite(speedDown) && speedDown > 0.0F)) {
+        throw std::invalid_argument("The speeds of the automatic exposure of a camera must be finite numbers of stops each second above 0.");
     }
 }
 
@@ -252,6 +343,12 @@ void Camera3D::checkFieldOfView(float value) {
 void Camera3D::checkOrthographicSize(float value) {
     if (!(std::isfinite(value) && value > 0.0F)) {
         throw std::invalid_argument("The orthographic size of a camera must be a finite number of meters above 0.");
+    }
+}
+
+void Camera3D::checkWhitePoint(float value) {
+    if (!(std::isfinite(value) && value >= 1.0F)) {
+        throw std::invalid_argument("The white point of a camera must be a finite number of 1 or more.");
     }
 }
 

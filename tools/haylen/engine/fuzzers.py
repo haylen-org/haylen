@@ -15,6 +15,7 @@ class Fuzzers:
         "haylen-messagepack-fuzzer",
         "haylen-placeholder-fuzzer",
         "haylen-image-fuzzer",
+        "haylen-color-lut-fuzzer",
         "haylen-vector-image-fuzzer",
         "haylen-navmesh-fuzzer",
         "haylen-ogg-fuzzer",

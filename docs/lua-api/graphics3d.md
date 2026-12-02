@@ -38,7 +38,11 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `logarithmicDepth` | boolean | `false` | Whether the depth of the view grows with the logarithm of the distance from `nearPlane` to a finite `farPlane`, as the [guide](../3d/cameras.md#depth) explains. A view with a far plane that does not lie past a near plane above 0 raises `A camera with logarithmic depth needs a near plane above 0 meters and a finite far plane past it, where its view ends.`, and one with an `obliquePlane` raises `A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.` |
 | `physical` | table or `nil` | `nil` | A physical camera with `focalLength`, `sensor`, `aperture`, `shutterTime` and `iso`, whose defaults and meaning the [guide](../3d/cameras.md#physical-cameras) lists, and which gives the field of view and the exposure. `nil` takes `fieldOfView` and `exposure` back. |
 | `exposure` | number | `1` | The factor that light takes on its way to the screen without a physical camera, above 0. |
-| `toneMapping` | string | `'agx'` | The curve that takes the light of the view to the colors of the screen, `'agx'`, `'aces'`, `'neutral'` or `'none'`, which clips the light at 1 and keeps exact colors, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. Another name raises `unknown value '<name>'`. |
+| `autoExposure` | table or `nil` | `nil` | The automatic exposure of the view, with `minStops`, `-4`, and `maxStops`, `4`, the range around `exposure` that it stays in, `compensation`, `0`, the stops it adds to middle gray, and `speedUp`, `3`, and `speedDown`, `1`, the stops each second it moves toward a brighter and a darker image, as [automatic exposure](../3d/rendering.md#automatic-exposure) describes. A table takes the defaults for what it leaves out, and `nil` turns it off. |
+| `toneMapping` | string | `'agx'` | The curve that takes the light of the view to the colors of the screen, `'agx'`, `'aces'`, `'reinhard'`, `'cineon'`, `'neutral'` or `'none'`, which clips the light at 1 and keeps exact colors, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. Another name raises `unknown value '<name>'`. |
+| `agxLook` | string | `'base'` | The look of `'agx'`: `'base'`, `'punchy'` with more contrast and saturation, or `'golden'` with warm highlights and calmer colors. |
+| `whitePoint` | number | `4` | The light that `'reinhard'` takes to white, 1 or more. |
+| `grading` | table | changes nothing | The grading of the colors of the view, with `temperature`, `tint`, `hue`, `saturation`, `contrast`, `brightness`, `lift`, `gamma`, `gain`, `lut`, a color table of the asset type `colorLut`, and `lutStrength`, as [color grading](../3d/rendering.md#color-grading) describes. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `obliquePlane` | `Plane` or `nil` | `nil` | A plane of the world that replaces the near plane, which faces away from the camera. |
 | `viewport` | `Rect` | `{x = 0, y = 0, width = 1, height = 1}` | The part of the destination the view covers, from 0 to 1 on each axis. |
 | `scissor` | `Rect` or `nil` | `nil` | The part of the destination outside which the view draws nothing, the viewport when `nil`. |
@@ -68,6 +72,15 @@ A value that a check refuses raises its sentence:
 - `The exposure of a camera must be a finite number above 0.`
 - `The viewport and the scissor of a camera must be parts of its destination, from 0 to 1 on each axis, with a width and a height above 0.`
 - `The focal length, the sensor, the aperture, the shutter time and the ISO of a physical camera must be finite numbers above 0.`
+- `The white point of a camera must be a finite number of 1 or more.`
+- `The stops of the automatic exposure of a camera must be finite numbers, with the least at most the most.`
+- `The speeds of the automatic exposure of a camera must be finite numbers of stops each second above 0.`
+- `The temperature of the grading of a camera must be from 1667 to 25000 kelvin.`
+- `The tint of the grading of a camera must be from -1 to 1, and its hue a finite number of radians.`
+- `The saturation and the brightness of the grading of a camera must be finite numbers of 0 or more, and its contrast a finite number above 0.`
+- `The lift of the grading of a camera must be finite, its gamma above 0 and its gain 0 or more on each channel.`
+- `The strength of the color table of the grading of a camera must be from 0 to 1.`
+- `The color table of the grading of a camera must be a volume texture with as many slices as its side, as the asset "colorLut" makes it.`
 
 ```lua
 local m = require('haylen.math')

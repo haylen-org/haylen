@@ -77,6 +77,10 @@ class Renderer3D final : public graphics::FrameSource {
     // Adds an effect that views run on their surfaces when their cameras name it, under a name that no connected effect holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from running the effect. The renderer offers `AmbientOcclusion3D` with its default options as `ambientOcclusion`. Throws `std::invalid_argument` for an empty name, no effect or a name that a connected effect holds.
     core::Connection addEffect(std::string name, std::shared_ptr<ViewEffect3D> effect, core::Lifetime owner = {});
 
+    // The time of the frame in seconds, which the automatic exposure of the views moves by, and whether a view of the frame adapts its exposure, which keeps an app that redraws on change drawing. The 3D plugin hands the renderer the real time of every frame.
+    void setFrameSeconds(float seconds) noexcept;
+    [[nodiscard]] bool isAdapting() const noexcept;
+
     [[nodiscard]] const Stats& getStats() const noexcept;
     void reportStats(debug::Counters& counters) const override;
 

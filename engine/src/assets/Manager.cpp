@@ -17,6 +17,7 @@
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/debug/TraceSpan.hpp"
+#include "haylen/graphics/ColorLut.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -252,6 +253,23 @@ Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphi
         },
         .finalize = [](std::shared_ptr<void> decoded, const Request&) { return decoded; },
     });
+    // A table of colors that grades the colors of a screen, from a `.cube` or `.3dl` file or a strip of tiles in an image, which becomes a volume texture of half floats that blends between its steps.
+    registerType({
+        .name = "colorLut",
+        .extensions = {".cube", ".3dl"},
+        .normalize = [](const core::Json& options) {
+            core::JsonValidator::requireKnownOptions(options, {}, "color table options");
+            return core::Json::object();
+        },
+        .decode = [](Request& request) -> std::shared_ptr<void> {
+            return std::make_shared<graphics::ColorLut>(decodeColorLut(request));
+        },
+        .finalize = [this](std::shared_ptr<void> decoded, const Request& request) -> std::shared_ptr<void> {
+            const graphics::Texture texture = makeColorLutTexture(*std::static_pointer_cast<graphics::ColorLut>(decoded));
+            device.setTextureLabel(texture, request.path);
+            return texture.getResource();
+        },
+    });
     registerType({
         .name = "font",
         .extensions = {".ttf", ".otf", ".ttc"},
@@ -328,6 +346,27 @@ void Manager::registerEvents(core::TypeRegistry& types) {
 Manager::~Manager() {
     const std::scoped_lock lock(publisher->mutex);
     publisher->events = nullptr;
+}
+
+graphics::ColorLut Manager::decodeColorLut(const Request& request) {
+    const std::string extension = lowercase(io::Path::extension(request.path));
+    if (extension == ".cube") {
+        return graphics::ColorLut::parseCube(request.bytes, request.path);
+    }
+
+    if (extension == ".3dl") {
+        return graphics::ColorLut::parse3dl(request.bytes, request.path);
+    }
+
+    return graphics::ColorLut::fromStrip(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path), request.path);
+}
+
+graphics::Texture Manager::makeColorLutTexture(const graphics::ColorLut& lut) const {
+    const std::vector<std::byte> texels = lut.toHalfTexels();
+    const std::array<std::span<const std::byte>, 1> levels{std::span<const std::byte>(texels)};
+    const int side = lut.getSize();
+    const graphics::Device::TextureData data{.type = gpu::Device::TextureType::Volume, .width = side, .height = side, .depth = side, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels};
+    return device.createTexture(data, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
 }
 
 void Manager::registerType(Type type) {

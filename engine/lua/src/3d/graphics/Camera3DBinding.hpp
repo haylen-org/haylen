@@ -29,11 +29,13 @@ class Camera3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 25> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "toneMapping", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "jitter", "samples", "screen", "stereo", "effects", "target"};
+    static constexpr std::array<std::string_view, 29> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "toneMapping", "agxLook", "whitePoint", "grading", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "jitter", "samples", "screen", "stereo", "effects", "target"};
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};
     static constexpr std::array<std::string_view, 4> kStereoFields{"eyeSeparation", "convergence", "layout", "swapEyes"};
+    static constexpr std::array<std::string_view, 5> kAutoExposureFields{"minStops", "maxStops", "compensation", "speedUp", "speedDown"};
+    static constexpr std::array<std::string_view, 11> kGradingFields{"temperature", "tint", "hue", "saturation", "contrast", "brightness", "lift", "gamma", "gain", "lut", "lutStrength"};
 
     // Reads the destination at the index, or the visible design area of the screen when the call names none.
     [[nodiscard]] static haylen::math::Rect readDestination(lua_State* L, int index);
@@ -46,6 +48,10 @@ class Camera3DBinding final {
     static int setScreen(lua_State* L);
     static int getStereo(lua_State* L);
     static int setStereo(lua_State* L);
+    static int getAutoExposure(lua_State* L);
+    static int setAutoExposure(lua_State* L);
+    static int getGrading(lua_State* L);
+    static int setGrading(lua_State* L);
     static int eyeProjectionMatrix(lua_State* L);
     static int getScissor(lua_State* L);
     static int setScissor(lua_State* L);

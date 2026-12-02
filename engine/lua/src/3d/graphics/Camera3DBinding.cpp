@@ -197,6 +197,110 @@ int Camera3DBinding::setStereo(lua_State* L) {
     return 0;
 }
 
+int Camera3DBinding::getAutoExposure(lua_State* L) {
+    const std::optional<Camera3D::AutoExposure>& adapting = lua::Userdata::check<Camera3D>(L, 1).autoExposure;
+    if (!adapting) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, static_cast<int>(kAutoExposureFields.size()));
+    lua::Stack::push(L, adapting->minStops);
+    lua_setfield(L, -2, "minStops");
+    lua::Stack::push(L, adapting->maxStops);
+    lua_setfield(L, -2, "maxStops");
+    lua::Stack::push(L, adapting->compensation);
+    lua_setfield(L, -2, "compensation");
+    lua::Stack::push(L, adapting->speedUp);
+    lua_setfield(L, -2, "speedUp");
+    lua::Stack::push(L, adapting->speedDown);
+    lua_setfield(L, -2, "speedDown");
+    return 1;
+}
+
+// A table turns the automatic exposure on with the defaults of an automatic exposure for what it leaves out, and `nil` turns it off.
+int Camera3DBinding::setAutoExposure(lua_State* L) {
+    Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    if (lua_isnil(L, 3)) {
+        camera.autoExposure.reset();
+        return 0;
+    }
+
+    luaL_checktype(L, 3, LUA_TTABLE);
+    lua::Table::checkFields(L, 3, {kAutoExposureFields});
+    Camera3D::AutoExposure adapting;
+    lua::Table::readField(L, 3, "minStops", adapting.minStops);
+    lua::Table::readField(L, 3, "maxStops", adapting.maxStops);
+    lua::Table::readField(L, 3, "compensation", adapting.compensation);
+    lua::Table::readField(L, 3, "speedUp", adapting.speedUp);
+    lua::Table::readField(L, 3, "speedDown", adapting.speedDown);
+    adapting.check();
+    camera.autoExposure = adapting;
+    return 0;
+}
+
+int Camera3DBinding::getGrading(lua_State* L) {
+    const Camera3D::Grading& grading = lua::Userdata::check<Camera3D>(L, 1).grading;
+    lua_createtable(L, 0, static_cast<int>(kGradingFields.size()));
+    lua::Stack::push(L, grading.temperature);
+    lua_setfield(L, -2, "temperature");
+    lua::Stack::push(L, grading.tint);
+    lua_setfield(L, -2, "tint");
+    lua::Stack::push(L, grading.hue);
+    lua_setfield(L, -2, "hue");
+    lua::Stack::push(L, grading.saturation);
+    lua_setfield(L, -2, "saturation");
+    lua::Stack::push(L, grading.contrast);
+    lua_setfield(L, -2, "contrast");
+    lua::Stack::push(L, grading.brightness);
+    lua_setfield(L, -2, "brightness");
+    lua::Stack::push(L, grading.lift);
+    lua_setfield(L, -2, "lift");
+    lua::Stack::push(L, grading.gamma);
+    lua_setfield(L, -2, "gamma");
+    lua::Stack::push(L, grading.gain);
+    lua_setfield(L, -2, "gain");
+    if (grading.lut.isValid()) {
+        lua::Stack::push(L, grading.lut);
+        lua_setfield(L, -2, "lut");
+    }
+
+    lua::Stack::push(L, grading.lutStrength);
+    lua_setfield(L, -2, "lutStrength");
+    return 1;
+}
+
+// A table grades the colors with the defaults of a grading for what it leaves out, which change nothing, and `nil` takes every default back.
+int Camera3DBinding::setGrading(lua_State* L) {
+    Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    if (lua_isnil(L, 3)) {
+        camera.grading = {};
+        return 0;
+    }
+
+    luaL_checktype(L, 3, LUA_TTABLE);
+    lua::Table::checkFields(L, 3, {kGradingFields});
+    Camera3D::Grading grading;
+    lua::Table::readField(L, 3, "temperature", grading.temperature);
+    lua::Table::readField(L, 3, "tint", grading.tint);
+    lua::Table::readField(L, 3, "hue", grading.hue);
+    lua::Table::readField(L, 3, "saturation", grading.saturation);
+    lua::Table::readField(L, 3, "contrast", grading.contrast);
+    lua::Table::readField(L, 3, "brightness", grading.brightness);
+    lua::Table::readField(L, 3, "lift", grading.lift);
+    lua::Table::readField(L, 3, "gamma", grading.gamma);
+    lua::Table::readField(L, 3, "gain", grading.gain);
+    lua_getfield(L, 3, "lut");
+    if (!lua_isnil(L, -1)) {
+        grading.lut = lua::Stack::read<haylen::graphics::Texture>(L, -1);
+    }
+    lua_pop(L, 1);
+    lua::Table::readField(L, 3, "lutStrength", grading.lutStrength);
+    grading.check();
+    camera.grading = grading;
+    return 0;
+}
+
 // Takes the eye and the size of the view in pixels and gives the projection of the eye with the range and direction of depth of the GPU device that draws the app.
 int Camera3DBinding::eyeProjectionMatrix(lua_State* L) {
     const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
@@ -285,7 +389,7 @@ int Camera3DBinding::ray(lua_State* L) {
 }
 
 void Camera3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Camera3D>(L).field<&Camera3D::position>("position").field<&Camera3D::rotation>("rotation").field<&Camera3D::projection>("projection").checkedField<&Camera3D::fieldOfView, &Camera3D::checkFieldOfView>("fieldOfView").field<&Camera3D::fovAxis>("fovAxis").checkedField<&Camera3D::orthographicSize, &Camera3D::checkOrthographicSize>("orthographicSize").property("edges", &getEdges, &lua::Binding::native<&setEdges>).field<&Camera3D::nearPlane>("nearPlane").field<&Camera3D::farPlane>("farPlane").field<&Camera3D::logarithmicDepth>("logarithmicDepth").property("physical", &getPhysical, &lua::Binding::native<&setPhysical>).checkedField<&Camera3D::exposure, &Camera3D::checkExposure>("exposure").field<&Camera3D::toneMapping>("toneMapping").field<&Camera3D::obliquePlane>("obliquePlane").checkedField<&Camera3D::viewport, &Camera3D::checkPart>("viewport").property("scissor", &getScissor, &lua::Binding::native<&setScissor>).field<&Camera3D::layers>("layers").field<&Camera3D::clear>("clear").field<&Camera3D::clearColor>("clearColor").field<&Camera3D::jitter>("jitter").property("samples", &getSamples, &lua::Binding::native<&setSamples>).property("screen", &getScreen, &lua::Binding::native<&setScreen>).property("stereo", &getStereo, &lua::Binding::native<&setStereo>).field<&Camera3D::effects>("effects").property("forward", &lua::Binding::method<&Camera3D::getForward>).property("right", &lua::Binding::method<&Camera3D::getRight>).property("up", &lua::Binding::method<&Camera3D::getUp>).property("worldMatrix", &lua::Binding::method<&Camera3D::getWorldMatrix>).property("viewMatrix", &lua::Binding::method<&Camera3D::getViewMatrix>).method<&Camera3D::getVerticalFieldOfView>("verticalFieldOfView").method<&Camera3D::getAppliedExposure>("appliedExposure").method<&Camera3D::getEyePosition>("eyePosition").method<&Camera3D::getEyeViewMatrix>("eyeViewMatrix").function("eyeProjectionMatrix", &lua::Binding::native<&eyeProjectionMatrix>).function("lookAt", &lua::Binding::native<&lookAt>).function("projectionMatrix", &lua::Binding::native<&projectionMatrix>).function("viewArea", &lua::Binding::native<&viewArea>).function("project", &lua::Binding::native<&project>).function("unproject", &lua::Binding::native<&unproject>).function("ray", &lua::Binding::native<&ray>).install();
+    lua::ClassBuilder<Camera3D>(L).field<&Camera3D::position>("position").field<&Camera3D::rotation>("rotation").field<&Camera3D::projection>("projection").checkedField<&Camera3D::fieldOfView, &Camera3D::checkFieldOfView>("fieldOfView").field<&Camera3D::fovAxis>("fovAxis").checkedField<&Camera3D::orthographicSize, &Camera3D::checkOrthographicSize>("orthographicSize").property("edges", &getEdges, &lua::Binding::native<&setEdges>).field<&Camera3D::nearPlane>("nearPlane").field<&Camera3D::farPlane>("farPlane").field<&Camera3D::logarithmicDepth>("logarithmicDepth").property("physical", &getPhysical, &lua::Binding::native<&setPhysical>).checkedField<&Camera3D::exposure, &Camera3D::checkExposure>("exposure").property("autoExposure", &getAutoExposure, &lua::Binding::native<&setAutoExposure>).field<&Camera3D::toneMapping>("toneMapping").field<&Camera3D::agxLook>("agxLook").checkedField<&Camera3D::whitePoint, &Camera3D::checkWhitePoint>("whitePoint").property("grading", &getGrading, &lua::Binding::native<&setGrading>).field<&Camera3D::obliquePlane>("obliquePlane").checkedField<&Camera3D::viewport, &Camera3D::checkPart>("viewport").property("scissor", &getScissor, &lua::Binding::native<&setScissor>).field<&Camera3D::layers>("layers").field<&Camera3D::clear>("clear").field<&Camera3D::clearColor>("clearColor").field<&Camera3D::jitter>("jitter").property("samples", &getSamples, &lua::Binding::native<&setSamples>).property("screen", &getScreen, &lua::Binding::native<&setScreen>).property("stereo", &getStereo, &lua::Binding::native<&setStereo>).field<&Camera3D::effects>("effects").property("forward", &lua::Binding::method<&Camera3D::getForward>).property("right", &lua::Binding::method<&Camera3D::getRight>).property("up", &lua::Binding::method<&Camera3D::getUp>).property("worldMatrix", &lua::Binding::method<&Camera3D::getWorldMatrix>).property("viewMatrix", &lua::Binding::method<&Camera3D::getViewMatrix>).method<&Camera3D::getVerticalFieldOfView>("verticalFieldOfView").method<&Camera3D::getAppliedExposure>("appliedExposure").method<&Camera3D::getEyePosition>("eyePosition").method<&Camera3D::getEyeViewMatrix>("eyeViewMatrix").function("eyeProjectionMatrix", &lua::Binding::native<&eyeProjectionMatrix>).function("lookAt", &lua::Binding::native<&lookAt>).function("projectionMatrix", &lua::Binding::native<&projectionMatrix>).function("viewArea", &lua::Binding::native<&viewArea>).function("project", &lua::Binding::native<&project>).function("unproject", &lua::Binding::native<&unproject>).function("ray", &lua::Binding::native<&ray>).install();
 }
 
 } // namespace haylen::lua::graphics3d

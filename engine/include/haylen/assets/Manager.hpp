@@ -37,8 +37,9 @@ class JobSystem;
 } // namespace haylen::core
 
 namespace haylen::graphics {
+class ColorLut;
 class Device;
-}
+} // namespace haylen::graphics
 
 namespace haylen::assets {
 
@@ -231,6 +232,10 @@ class Manager final {
 
   private:
     static constexpr double kDefaultUploadBudget = 0.004;
+
+    // The table of a color table asset by the extension of its file: a `.cube` file, a `.3dl` file, or an image that holds a strip of tiles.
+    [[nodiscard]] static graphics::ColorLut decodeColorLut(const Request& request);
+    [[nodiscard]] graphics::Texture makeColorLutTexture(const graphics::ColorLut& lut) const;
 
     // A decoded asset waiting on the frame thread for its finalizer, or the error that ended its load, with the dependencies it holds in the cache until it is finalized.
     struct Upload {

@@ -13,7 +13,7 @@ local shapes = require('categories.graphics-3d.shapes')
 local Lights = haylen.class('Lights', Test)
 
 local kShows = {{id = 'all', text = 'All lights'}, {id = 'sun', text = 'Sun'}, {id = 'sky', text = 'Sky'}, {id = 'lamp', text = 'Lamp'}, {id = 'spot', text = 'Spot'}}
-local kCurves = {{id = 'agx', text = 'AgX'}, {id = 'aces', text = 'ACES'}, {id = 'neutral', text = 'Neutral'}, {id = 'none', text = 'None'}}
+local kCurves = {{id = 'agx', text = 'AgX'}, {id = 'aces', text = 'ACES'}, {id = 'reinhard', text = 'Reinhard'}, {id = 'cineon', text = 'Cineon'}, {id = 'neutral', text = 'Neutral'}, {id = 'none', text = 'None'}}
 
 local kCode = [[
 world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -2, -1)})

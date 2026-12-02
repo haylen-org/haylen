@@ -113,18 +113,59 @@ Every color of an app is in sRGB, the colors that a person picks. A view turns t
 
 The image of a view holds half floats where the device draws, blends and filters them, so light above 1 survives until the output, and holds sRGB bytes elsewhere, where the GPU turns the light into sRGB and back as it writes and reads, and the light stops at 1 before the output.
 
+## Automatic exposure
+
+A camera with an `autoExposure` adapts its exposure to its scene, the way an eye adapts as it walks from the sun into a cellar. Every frame, the view measures the average light of its image in stops, the base 2 logarithm of the luminance of each pixel averaged over the view, and moves its exposure toward the one that takes that average to middle gray, a linear light of 0.18, plus the `compensation` of the camera in stops. It moves at most `speedUp` stops each second toward a brighter image and `speedDown` stops each second toward a darker one, in the real time of the frame, so a paused game still adapts, and it stays within `minStops` and `maxStops` of the `exposure` of the camera, or of its physical exposure. The first frame of a view takes its exposure at once.
+
+The exposure of the camera still sets the light that the view draws in, which the image holds in half floats, up to 65504. A scene lit in physical units, such as a sun of 100000 lux, takes a physical camera or an `exposure` that brings its light into that range, and the automatic exposure adapts around it. The view measures its light and moves its exposure on the GPU, in four small passes after it draws, so nothing waits for the GPU. A device that draws 3D views without half floats, as the [view images](#light-and-color) say, keeps the exposure of the camera and says so once in the log. An app that redraws only on change keeps drawing while a view adapts.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({autoExposure = {minStops = -3, maxStops = 5, compensation = 0.5}})
+```
+
 ## Tone mapping
 
 Light has no top, while a screen shows colors from black to white. The tone mapping of a camera is the curve that takes the light of its view, after the exposure, to the colors of the screen, as the last step of the view before its image covers the destination. Without a curve, every light above 1 clips to the same flat color, so a surface lit far above white loses its shading and ends in a hard edge where its light falls below 1 near its terminator. A curve rolls bright light off toward white, so the shading of such a surface fades across it.
 
 The `toneMapping` of a camera picks the curve:
 
-- `'agx'`, the default, keeps the hues of dim and middle light and rolls bright light smoothly toward white, so a bright colored light turns paler rather than more saturated, as film and the eye see it.
+- `'agx'`, the default, keeps the hues of dim and middle light and rolls bright light smoothly toward white, so a bright colored light turns paler rather than more saturated, as film and the eye see it. Its `agxLook` grades it further: `'base'` as it is, `'punchy'` with more contrast and saturation, and `'golden'` with warm highlights and calmer colors.
 - `'aces'` gives more contrast and warmer, more saturated highlights, the look of many films and games.
+- `'reinhard'` compresses each channel of the light so that the `whitePoint` of the camera, 4 by default, reaches white, a soft and even curve that rolls bright colors toward white. It clips the light above the white point, so the white point is the brightest light that the view keeps.
+- `'cineon'` follows the curve of a film print, with deep shadows and soft highlights.
 - `'neutral'` keeps every base color under a light of 1 as it is and compresses only the light above, for products and catalogs whose colors must match their samples.
 - `'none'` clips the light at 1 and keeps exact colors, for an unlit view whose colors and background must match the colors of the app around it.
 
 The clear color of a view lies behind its surfaces in the same light, so the curve takes it too, and a camera whose background must match the color of the app around it takes `'none'`. The canvases of 2D and the UI never go through a curve, so they keep their exact colors over and under the views.
+
+## Color grading
+
+The `grading` of a camera changes the colors of its view around its curve, and its defaults change nothing, so a camera without a grading keeps its colors exactly. Before the curve, it works on the light of the view:
+
+- `temperature`, in kelvin from 1667 to 25000, is the white balance of a camera: it gives the light of that color temperature the color of light of 6504 kelvin, close to the white of sRGB. A scene under warm lamps of 3200 kelvin takes `temperature = 3200` to look neutral, and a lower temperature than the light of the scene makes the view warmer.
+- `tint`, from -1 to 1, moves the balance from green to magenta.
+- `hue` turns every color around the gray axis, in radians.
+- `saturation` scales how far each color lies from the gray of its luminance, 0 for gray and above 1 for stronger colors.
+- `contrast` scales how many stops each light lies from middle gray, so a value above 1 deepens the darks and lifts the lights.
+
+After the curve, it works on the colors of the screen, which a person sees:
+
+- `brightness` scales the colors.
+- `lift` raises the darks, `gamma` bends the middle tones and `gain` scales the lights, each a `Vec3` for red, green and blue, as the wheels of a grading tool do.
+- `lut` is a color table, the last step, which takes every color of the screen to the color that a grading tool chose for it and blends between its steps. The asset type `colorLut` reads it from a `.cube` file of Adobe or DaVinci Resolve, a `.3dl` file of Autodesk or a strip of tiles in an image, as the [assets reference](../lua-api/assets.md) describes, and `lutStrength`, from 0 to 1, mixes it with the colors before it. A grading tool makes such a table from a capture of the view with a neutral table, so the look of a film or a game transfers to the app at once.
+
+```lua
+local assets = require('haylen.assets')
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({toneMapping = 'agx', agxLook = 'punchy'})
+camera.grading = {temperature = 5200, saturation = 1.1, contrast = 1.05, lift = m.vec3(0.02, 0.01, 0.03)}
+local film = graphics3d.newCamera({grading = {lut = assets.load('looks/film.cube'), lutStrength = 0.8}})
+local soft = graphics3d.newCamera({toneMapping = 'reinhard', whitePoint = 6})
+```
 
 ```lua
 local m = require('haylen.math')

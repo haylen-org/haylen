@@ -366,6 +366,7 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-007` | Logarithmic depth | Pairs of panels half a meter apart from 50 meters to 50 kilometers away, seen from a camera whose near plane lies a centimeter in front of it, whose depth spreads by the logarithm of the distance or runs as standard depth. |  |
 | `G3D-008` | Ambient occlusion | A corner of a room with boxes, a stack and spheres on its floor under the sky, whose ambient light darkens in the creases, under the spheres and between the boxes with the ambient occlusion of the camera, at three radii, or stays flat without it. |  |
 | `G3D-009` | Rectangle lights | A glowing panel that swings above a floor of three strips, rough, polished and in between, and a copper sphere, whose highlights keep the shape of the panel on the polished strip and soften into a broad glow on the rough one, with the panel wide, square or a narrow tube. |  |
+| `G3D-010` | Tone mapping and grading | Glowing panels from a quarter of white to 32 times white next to colored spheres under a sun, through each curve of tone mapping and look of AgX, through gradings of a warm lamp, a cool shade, a bleached look and a film look, and with a manual or an automatic exposure. |  |
 
 ### Gameplay
 
