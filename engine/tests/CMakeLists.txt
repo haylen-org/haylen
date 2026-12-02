@@ -150,6 +150,7 @@ set(HAYLEN_TEST_SOURCES
   core/TweenTests.cpp
   core/TypeRegistryTests.cpp
   core/VariantTests.cpp
+  core/WindowShapeTests.cpp
   debug/ConsoleTests.cpp
   debug/CountersTests.cpp
   debug/ProfilerTests.cpp

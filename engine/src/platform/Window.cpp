@@ -109,4 +109,8 @@ void Window::setKeepScreenOn(bool value, std::function<void(SystemAnswer answer)
     applyKeepScreenOn(value, answerTo(std::move(callback)));
 }
 
+void Window::lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback) {
+    applyOrientationLock(value, answerTo(std::move(callback)));
+}
+
 } // namespace haylen::platform

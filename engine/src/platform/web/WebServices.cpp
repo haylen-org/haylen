@@ -95,10 +95,6 @@ EM_JS(int, haylen_js_orientation, (), {
     return Module.haylenRuntime.page.orientation();
 });
 
-EM_JS(void, haylen_js_lock_orientation, (int value), {
-    Module.haylenRuntime.page.lockOrientation(value);
-});
-
 EM_JS(char*, haylen_js_system_info, (), {
     return stringToNewUTF8(Module.haylenRuntime.page.systemInfo());
 });
@@ -230,9 +226,9 @@ Orientation WebServices::getOrientation() {
     return static_cast<Orientation>(haylen_js_orientation());
 }
 
-// Browsers lock the screen orientation only where the Screen Orientation API allows it, which usually means a fullscreen page on a phone.
-void WebServices::lockOrientation(Orientation value) {
-    haylen_js_lock_orientation(static_cast<int>(value));
+// Browsers lock the screen orientation only where the Screen Orientation API allows it, which usually means a fullscreen page on a phone, and the page answers once the browser settled the lock.
+void WebServices::lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback) {
+    WebPage::lockOrientation(value, std::move(callback));
 }
 
 // The status bar of a phone belongs to the browser, which shows it above the page.

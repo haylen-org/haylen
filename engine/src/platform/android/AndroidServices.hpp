@@ -39,7 +39,7 @@ class AndroidServices final : public port::PlatformService, public port::Display
 
     [[nodiscard]] math::Insets getSafeAreaInsets() override;
     [[nodiscard]] Orientation getOrientation() override;
-    void lockOrientation(Orientation value) override;
+    void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback) override;
     void setStatusBar(Window::StatusBar value) override;
     [[nodiscard]] float getStatusBarHeight() override;
     void setSystemGestures(Window::SystemGestures value) override;

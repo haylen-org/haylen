@@ -162,8 +162,8 @@ class Window {
     // Returns `Landscape` or `Portrait`. Desktop windows always count as landscape.
     [[nodiscard]] virtual Orientation getOrientation() const = 0;
 
-    // Keeps the screen in the given orientations where the platform lets an app choose, and does nothing elsewhere.
-    virtual void lockOrientation(Orientation value) = 0;
+    // Keeps the screen in the given orientations, or lets it turn freely again with `Any`, and answers like `setFullscreen`: with `Granted` once the window turned to an orientation of the lock, which iPhones and Android do, and at once for `Any`, and with `Unsupported` and the sentence that says why where the system keeps the orientation of the window itself, as iPadOS does for the windows that it turns and resizes, where the window does not turn, as on desktops, Mac Catalyst, TVs and headsets, and where a browser refuses the lock, which it does outside a fullscreen page.
+    void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
 
     // The fold of a foldable or dual-screen device across the window where the platform reports one, which Android does through Jetpack WindowManager and browsers through the Viewport Segments and Device Posture APIs, and none elsewhere.
     [[nodiscard]] virtual std::optional<Fold> getFold() const = 0;
@@ -238,11 +238,12 @@ class Window {
     virtual void requestEveryScreen(std::function<void(SystemAnswer answer)> callback) = 0;
 
   protected:
-    // What `setFullscreen`, `enterFullscreen`, `setMouseMode` and `setKeepScreenOn` do on the platform, which always receive a callback.
+    // What `setFullscreen`, `enterFullscreen`, `setMouseMode`, `setKeepScreenOn` and `lockOrientation` do on the platform, which always receive a callback.
     virtual void applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) = 0;
+    virtual void applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) = 0;
 
   private:
     [[nodiscard]] static std::function<void(SystemAnswer answer)> answerTo(std::function<void(SystemAnswer answer)> callback);

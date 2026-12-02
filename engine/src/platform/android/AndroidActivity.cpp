@@ -13,6 +13,8 @@ std::vector<math::Rect>& AndroidActivity::cutouts = *new std::vector<math::Rect>
 std::atomic<bool> AndroidActivity::framePresented = false;
 std::atomic<float> AndroidActivity::splashFadeOut = 0.0F;
 std::atomic<bool> AndroidActivity::television = false;
+std::atomic<bool> AndroidActivity::windowShapeFree = false;
+std::atomic<bool> AndroidActivity::windowFillingScreen = true;
 std::atomic<float> AndroidActivity::density = 1.0F;
 std::atomic<float> AndroidActivity::statusBarHeight = 0.0F;
 std::atomic<Orientation> AndroidActivity::orientation = Orientation::Landscape;
@@ -91,6 +93,19 @@ void AndroidActivity::setOrientation(Orientation value) noexcept {
 
 Orientation AndroidActivity::getOrientation() noexcept {
     return orientation.load(std::memory_order_acquire);
+}
+
+void AndroidActivity::setWindowShape(bool free, bool filling) noexcept {
+    windowShapeFree.store(free, std::memory_order_release);
+    windowFillingScreen.store(filling, std::memory_order_release);
+}
+
+bool AndroidActivity::isWindowShapeFree() noexcept {
+    return windowShapeFree.load(std::memory_order_acquire);
+}
+
+bool AndroidActivity::isWindowFillingScreen() noexcept {
+    return windowFillingScreen.load(std::memory_order_acquire);
 }
 
 void AndroidActivity::setTelevision(bool value) noexcept {

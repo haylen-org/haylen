@@ -46,27 +46,22 @@ class ApplePropertyListsTest:
         assert info["CADisableMinimumFrameDurationOnPhone"] is True
         assert info["UIApplicationSceneManifest"] == {"UIApplicationSupportsMultipleScenes": True}
 
-    def test_a_landscape_app_launches_in_landscape(self, apple):
-        # The system picks the orientation that an app launches in from this list, so a landscape app held upright opens in landscape without turning.
+    def test_an_iphone_app_launches_in_the_orientations_of_haylen_json(self, apple):
+        # The system picks the orientation that an iPhone app launches in from this list, so a landscape app held upright opens in landscape without turning.
         landscape = ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
         for info in (self.info(apple, {"orientation": "landscape"}), self.info(apple, {})):
             assert info["UISupportedInterfaceOrientations"] == landscape
-            assert info["UISupportedInterfaceOrientations~ipad"] == landscape
+        assert self.info(apple, {"orientation": "portrait"})["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait"]
+        assert self.info(apple, {"orientation": "any"})["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait", *landscape]
 
-    def test_a_portrait_app_launches_in_portrait(self, apple):
-        info = self.info(apple, {"orientation": "portrait"})
-        assert info["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait"]
-        assert info["UISupportedInterfaceOrientations~ipad"] == ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"]
-
-    def test_an_app_of_any_orientation_lists_every_orientation(self, apple):
-        info = self.info(apple, {"orientation": "any"})
-        assert info["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
-        assert info["UISupportedInterfaceOrientations~ipad"] == [
-            "UIInterfaceOrientationPortrait",
-            "UIInterfaceOrientationPortraitUpsideDown",
-            "UIInterfaceOrientationLandscapeLeft",
-            "UIInterfaceOrientationLandscapeRight",
-        ]
+    def test_an_ipad_app_declares_every_orientation_and_runs_in_every_window(self, apple):
+        # An iPad turns and resizes the window of every app whatever it lists, so its apps declare every orientation, as the App Store requires, and ask for no full screen, which iPadOS no longer honors.
+        every = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+        for orientation in ("landscape", "portrait", "any"):
+            info = self.info(apple, {"orientation": orientation})
+            assert info["UISupportedInterfaceOrientations~ipad"] == every
+            assert not any(key.startswith("UIRequiresFullScreen") for key in info)
+            assert self.info(apple, {"orientation": orientation, "platforms": {"ios": {"devices": ["ipad"]}}})["UISupportedInterfaceOrientations"] == every
 
     def test_a_mac_app_that_hides_from_the_dock_is_an_agent(self, apple):
         assert self.info(apple, {"window": {"showInTaskbar": False}}, "macos")["LSUIElement"] is True

@@ -31,6 +31,9 @@ jmethodID JavaBridge::editMethod = nullptr;
 jmethodID JavaBridge::finishMethod = nullptr;
 jclass JavaBridge::activityClass = nullptr;
 jmethodID JavaBridge::lockOrientationMethod = nullptr;
+jclass JavaBridge::turnScreenClass = nullptr;
+jmethodID JavaBridge::showTurnScreenMethod = nullptr;
+jmethodID JavaBridge::hideTurnScreenMethod = nullptr;
 jmethodID JavaBridge::setStatusBarMethod = nullptr;
 jmethodID JavaBridge::setSystemGesturesMethod = nullptr;
 jmethodID JavaBridge::keepScreenOnMethod = nullptr;
@@ -75,7 +78,8 @@ jint JavaBridge::load(JavaVM* vm) {
     backgroundAudioClass = findClass(*env, "dev/haylen/HaylenBackgroundAudio");
     networkClass = findClass(*env, "dev/haylen/HaylenNetwork");
     outputsClass = findClass(*env, "dev/haylen/HaylenOutputs");
-    if (byteArrayClass == nullptr || bridgeClass == nullptr || pluginsClass == nullptr || textInputClass == nullptr || activityClass == nullptr || screensClass == nullptr || accessibilityClass == nullptr || backgroundAudioClass == nullptr || networkClass == nullptr || outputsClass == nullptr) {
+    turnScreenClass = findClass(*env, "dev/haylen/HaylenTurnScreen");
+    if (byteArrayClass == nullptr || bridgeClass == nullptr || pluginsClass == nullptr || textInputClass == nullptr || activityClass == nullptr || screensClass == nullptr || accessibilityClass == nullptr || backgroundAudioClass == nullptr || networkClass == nullptr || outputsClass == nullptr || turnScreenClass == nullptr) {
         return JNI_ERR;
     }
 
@@ -106,9 +110,11 @@ jint JavaBridge::load(JavaVM* vm) {
     localNetworkAllowedMethod = findMethod(*env, networkClass, "isLocalNetworkAllowed", "()Z");
     openOutputMethod = findMethod(*env, outputsClass, "open", "(II[B)V");
     closeOutputMethod = findMethod(*env, outputsClass, "close", "(I)V");
+    showTurnScreenMethod = findMethod(*env, turnScreenClass, "show", "(IIIII)V");
+    hideTurnScreenMethod = findMethod(*env, turnScreenClass, "hide", "()V");
     const jmethodID idsMethod = findMethod(*env, pluginsClass, "ids", "()[B");
 
-    for (const jmethodID method : {dispatchMethod, cancelMethod, setAppRunningMethod, reportErrorMethod, editMethod, finishMethod, lockOrientationMethod, setStatusBarMethod, setSystemGesturesMethod, keepScreenOnMethod, captureBackMethod, systemInfoMethod, rumbleGamepadMethod, setClipboardMethod, clipboardMethod, networkRequirementMethod, developmentServerMethod, launchArgumentsMethod, openScreenMethod, cancelScreenMethod, updateAccessibilityMethod, announceMethod, backgroundAudioDeclaredMethod, setBackgroundAudioMethod, localNetworkAllowedMethod, openOutputMethod, closeOutputMethod, idsMethod}) {
+    for (const jmethodID method : {dispatchMethod, cancelMethod, setAppRunningMethod, reportErrorMethod, editMethod, finishMethod, lockOrientationMethod, setStatusBarMethod, setSystemGesturesMethod, keepScreenOnMethod, captureBackMethod, systemInfoMethod, rumbleGamepadMethod, setClipboardMethod, clipboardMethod, networkRequirementMethod, developmentServerMethod, launchArgumentsMethod, openScreenMethod, cancelScreenMethod, updateAccessibilityMethod, announceMethod, backgroundAudioDeclaredMethod, setBackgroundAudioMethod, localNetworkAllowedMethod, openOutputMethod, closeOutputMethod, showTurnScreenMethod, hideTurnScreenMethod, idsMethod}) {
         if (method == nullptr) {
             return JNI_ERR;
         }
@@ -206,6 +212,18 @@ void JavaBridge::finishText() {
 void JavaBridge::lockOrientation(int value) {
     JNIEnv& env = getEnv();
     env.CallStaticVoidMethod(activityClass, lockOrientationMethod, static_cast<jint>(value));
+    clearException(env);
+}
+
+void JavaBridge::showTurnScreen(int orientation, const std::array<std::int32_t, 4>& colors) {
+    JNIEnv& env = getEnv();
+    env.CallStaticVoidMethod(turnScreenClass, showTurnScreenMethod, static_cast<jint>(orientation), colors[0], colors[1], colors[2], colors[3]);
+    clearException(env);
+}
+
+void JavaBridge::hideTurnScreen() {
+    JNIEnv& env = getEnv();
+    env.CallStaticVoidMethod(turnScreenClass, hideTurnScreenMethod);
     clearException(env);
 }
 

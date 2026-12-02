@@ -107,6 +107,7 @@ struct EngineState {
     bool fullscreen = false;
     math::Vec2 windowPosition;
     platform::Orientation orientation = platform::Orientation::Landscape;
+    bool turnScreenShown = false;
     math::Rect safeRect;
     math::Insets reservedInsets;
     std::optional<platform::SafeAreaSimulation> safeAreaSimulation;

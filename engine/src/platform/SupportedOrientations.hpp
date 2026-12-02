@@ -6,7 +6,7 @@
 
 namespace haylen::platform {
 
-// The orientations that an iPhone or iPad app allows, as the bits of `UIInterfaceOrientationMask`, which its application delegate and the view controller of its window both answer UIKit with, so UIKit never lays the window out in an orientation the app refuses. Before the app locks the orientation they are those of `haylen.json`, and afterwards those of the lock. The Info.plist lists the orientations of `haylen.json`, which the app launches in.
+// The orientations that an iPhone or iPad app allows, as the bits of `UIInterfaceOrientationMask`, which its application delegate and the view controller of its window both answer UIKit with, so UIKit never lays the window out in an orientation the app refuses. Before the app locks the orientation they are those of `haylen.json` on an iPhone and every orientation on an iPad, as the Info.plist lists them, and afterwards those of the lock.
 class SupportedOrientations final {
   public:
     static constexpr std::uint32_t kPortrait = 1U << 1U;

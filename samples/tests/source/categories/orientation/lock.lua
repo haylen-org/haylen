@@ -1,4 +1,4 @@
--- The function `window.lockOrientation` keeps the screen in portrait or landscape, or lets it turn again with `any`, and each platform applies it its own way.
+-- The function `window.lockOrientation` keeps the screen in portrait or landscape, or lets it turn again with `any`, and each platform applies it its own way or says why it keeps the orientation of the window.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local tween = require('haylen.tween')
@@ -12,15 +12,16 @@ local areas = require('categories.safe-area.areas')
 local Lock = haylen.class('Lock', Test)
 
 Lock.code = [[
-window.lockOrientation('portrait')  -- Or "landscape" and "any", which lets the screen turn.
 window.setFullscreen(true)  -- Browsers usually lock only a fullscreen page.
-print(window.orientation())]]
+local _, refusal = window.lockOrientation('portrait'):await()  -- Or "landscape" and "any", which lets the screen turn.
+print(refusal or window.orientation())]]
 
 Lock.platforms = {
-    {'Android', 'Locks the activity with "setRequestedOrientation".'},
-    {'iPhone and iPad', 'Asks UIKit for the new orientations and turns the screen at once.'},
+    {'Android', 'Locks the activity with "setRequestedOrientation" on a phone, and refuses the lock on a large screen, whose windows Android turns and resizes.'},
+    {'iPhone', 'Asks UIKit for the new orientations and turns the screen at once.'},
+    {'iPad', 'Refuses the lock, since iPadOS turns and resizes the window of every app, and the app fits into every window.'},
     {'Browsers', 'The Screen Orientation API, which usually works only for a fullscreen page on a phone.'},
-    {'Desktop, Mac Catalyst and TVs', 'Ignore it, since their screens do not turn.'},
+    {'Desktop, Mac Catalyst, TVs and Apple Vision Pro', 'Refuse it, since their windows do not turn.'},
 }
 -- The angle the phone of the preview turns to for each lock, where "any" leans it between the two.
 Lock.angles = {portrait = 0, landscape = -math.pi / 2, any = -math.pi / 4}
@@ -28,6 +29,7 @@ Lock.angles = {portrait = 0, landscape = -math.pi / 2, any = -math.pi / 4}
 function Lock:init(entry)
     Lock.super.init(self, entry)
     self.lock = 'landscape'
+    self.answer = 'No lock asked yet.'
     self.fullscreen = window.fullscreen()
     self.phone = {angle = Lock.angles.landscape}
 end
@@ -43,7 +45,11 @@ function Lock:enter()
                 ui.sectionTitle{text = 'Lock'},
                 ui.segmentedControl{id = 'lock', items = {{id = 'portrait', text = 'Portrait'}, {id = 'landscape', text = 'Landscape'}, {id = 'any', text = 'Any'}}, selected = self.lock, onChange = function(event)
                     self.lock = event.value
-                    window.lockOrientation(event.value)
+                    self.answer = 'The system has not answered yet.'
+                    self:spawn(function()
+                        local _, refusal = window.lockOrientation(event.value):await()
+                        self.answer = refusal or 'The system took the lock.'
+                    end)
                     tween.to(self.phone, 0.45, {angle = Lock.angles[event.value]}, {ease = 'backOut', owner = self, overwrite = true})
                 end},
                 ui.toggle{id = 'fullscreen', text = 'Fullscreen', checked = self.fullscreen, onChange = function(event)
@@ -65,7 +71,7 @@ end
 
 function Lock:update(dt)
     Lock.super.update(self, dt)
-    self:status(string.format('The lock is "%s" and the screen shows in %s.', self.lock, window.orientation()))
+    self:status(string.format('The lock is "%s" and the screen shows in %s. %s', self.lock, window.orientation(), self.answer))
 end
 
 -- The preview holds a phone turned the way the lock keeps it, with a padlock that closes for portrait and landscape and opens for any.

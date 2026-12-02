@@ -7,7 +7,7 @@ from haylen.platforms.apple.ios_devices import IosDevices
 
 
 class InfoPlistKeys:
-    """The keys that the engine gives the Info.plist of an app from `haylen.json`: on iPhones and iPads the orientations of `orientation` for each device of "platforms.ios.devices", which the system launches the app in, the refresh rates above 60 hertz that iPhones allow only with `CADisableMinimumFrameDurationOnPhone` and the status bar the app launches with, on macOS whether the app shows in the Dock, and on macOS and Mac Catalyst the category of the Mac App Store and the Finder from `category`, which an app without one leaves out."""
+    """The keys that the engine gives the Info.plist of an app from `haylen.json`: on iPhones the orientations of `orientation`, which the system launches the app in, and on iPads every orientation, for each device of "platforms.ios.devices", the refresh rates above 60 hertz that iPhones allow only with `CADisableMinimumFrameDurationOnPhone` and the status bar the app launches with, on macOS whether the app shows in the Dock, and on macOS and Mac Catalyst the category of the Mac App Store and the Finder from `category`, which an app without one leaves out."""
 
     # The keys of the template that hold their values: the identity and versions of the app from `haylen.json`, the scenes that the engine runs in, the launch screen, which the App Store requires from iOS 27, the application class of macOS and the oldest system version, which "minimumSystemVersion" settles. The other keys of the template are defaults that the plugins and the app replace.
     FIXED = frozenset(
@@ -27,11 +27,8 @@ class InfoPlistKeys:
     )
     LANDSCAPE = ("UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight")
     PHONE_ORIENTATIONS: ClassVar[dict[str, tuple[str, ...]]] = {"landscape": LANDSCAPE, "portrait": ("UIInterfaceOrientationPortrait",), "any": ("UIInterfaceOrientationPortrait", *LANDSCAPE)}
-    PAD_ORIENTATIONS: ClassVar[dict[str, tuple[str, ...]]] = {
-        "landscape": LANDSCAPE,
-        "portrait": ("UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"),
-        "any": ("UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", *LANDSCAPE),
-    }
+    # An iPad turns and resizes the window of every app, so its apps declare every orientation, and the engine fits an app of one orientation into a window of the other shape.
+    PAD_ORIENTATIONS = ("UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", *LANDSCAPE)
     STATUS_BAR_STYLES: ClassVar[dict[str, str]] = {"auto": "UIStatusBarStyleDefault", "light": "UIStatusBarStyleLightContent", "dark": "UIStatusBarStyleDarkContent"}
     CATEGORIES: ClassVar[dict[AppCategory, str]] = {
         AppCategory.GAME: "public.app-category.games",
@@ -65,9 +62,9 @@ class InfoPlistKeys:
             if IosDevices.IPHONE in devices:
                 keys["UISupportedInterfaceOrientations"] = list(InfoPlistKeys.PHONE_ORIENTATIONS[orientation])
                 if IosDevices.IPAD in devices:
-                    keys["UISupportedInterfaceOrientations~ipad"] = list(InfoPlistKeys.PAD_ORIENTATIONS[orientation])
+                    keys["UISupportedInterfaceOrientations~ipad"] = list(InfoPlistKeys.PAD_ORIENTATIONS)
             else:
-                keys["UISupportedInterfaceOrientations"] = list(InfoPlistKeys.PAD_ORIENTATIONS[orientation])
+                keys["UISupportedInterfaceOrientations"] = list(InfoPlistKeys.PAD_ORIENTATIONS)
             keys["CADisableMinimumFrameDurationOnPhone"] = True
             keys["UIStatusBarHidden"] = status_bar == "hidden"
             if status_bar != "hidden":

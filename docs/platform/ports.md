@@ -46,7 +46,7 @@ The folder holds a `port.cmake`, which describes the port with one call of `hayl
 
 ```cmake
 haylen_port(
-  CONTRACT 22
+  CONTRACT 23
   PLATFORM console
   SYSTEM_API posix
   THREADS ON
@@ -117,7 +117,7 @@ A port with `SDK ON` installs the SDK of its platform like any other platform, w
 ```json
 {
   "platform": "console",
-  "contract": 20,
+  "contract": 23,
   "capabilities": ["dynamicLibraries"],
   "hostTools": ["port-shaders"],
   "appFunction": "console_add_app",
@@ -196,11 +196,12 @@ Every platform, of the engine or of a port, registers the services of the capabi
 | `PlatformService` | The name of the platform, starting and stopping the following of the system, the package that ships with the app, the folder of user data, committing it, the system info and whether the device has a pointer. | Required. |
 | `DisplayService` | The displays of the device, the display of the window, the displays that a browser hides until the person lets the page see every screen, the request for them and the frame of the window. | Required. |
 | `DesktopService` | A desktop of windows: the style, background, frame, passthrough and drag of the window, following it and its native handles for native libraries. | A window that fills its screen, with null native handles. |
-| `ScreenService` | The safe area, the orientation, the status bar, the gestures of the system, a fold and cutouts. | A landscape screen, safe everywhere, without a status bar, gestures, fold or cutouts. |
+| `ScreenService` | The safe area, the orientation and its lock with the answer of the system, the status bar, the gestures of the system, a fold and cutouts. | A landscape screen, safe everywhere, whose window does not turn, so a lock answers `Unsupported`, without a status bar, gestures, fold or cutouts. |
 | `WindowSizeService` | The size that the app asks for a window without a desktop to place it on, such as a window of visionOS in the space around the person. | A window that fills its screen and keeps its size, unless a `DesktopService` places it. |
 | `BridgeService` | The native parts of plugins in the language of the platform, their calls, their screens and the failures that stopped the app. | Calls and screens that fail with the code `noHandler`. |
 | `NetworkService` | Why the platform blocked a connection and what the project lacks for network access. | Nothing to explain. |
 | `LinkService` | The links of a platform that starts a new process of the app for every link. | No process forwards a link. |
+| `TurnScreenService` | A platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS and the large screens of Android do: whether the system leaves the shape of the window free now, whether the window fills its screen, and the screen that asks the person to turn the device, which the engine shows while such a window fills its screen in the shape of the other orientation than the one of the app, whose design it fits into a window of that shape. | Windows that take the orientations of the app, as the windows of phones do. |
 | `BackgroundAudioService` | Whether the app declared to the system that it plays audio in the background, and running its frames there while it plays. | Every app plays in the background, with frames that keep running there. |
 | `AccessibilityService` | The screen reader. | A tree that nobody wants. |
 | `VideoService` | The decoder of video files. | No decoder, so a video fails with the sentence of the video system. |

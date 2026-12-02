@@ -134,9 +134,6 @@ class HeadlessHost final : public Host {
     [[nodiscard]] Orientation getOrientation() const override {
         return windowSize.y > windowSize.x ? Orientation::Portrait : Orientation::Landscape;
     }
-    void lockOrientation(Orientation value) override {
-        orientationLock = value;
-    }
 
     // The headless screen has no fold until a test gives it one, as a foldable device reports it.
     void getCutouts(std::vector<math::Rect>& cutouts) const override {
@@ -340,6 +337,20 @@ class HeadlessHost final : public Host {
     }
     [[nodiscard]] bool isAppCovered() const override {
         return nativeViews.isAppCovered();
+    }
+
+    // The headless window takes the orientations of the app, as the window of a phone does, until a test gives it the free shape of an iPad window, which fills its screen until the test says otherwise.
+    [[nodiscard]] bool isWindowShapeFree() const override {
+        return windowShapeFree;
+    }
+    [[nodiscard]] bool isWindowFillingScreen() const override {
+        return windowFillingScreen;
+    }
+    void showTurnScreen(const port::TurnScreenService::Request& value) override {
+        turnScreen = value;
+    }
+    void hideTurnScreen() override {
+        turnScreen.reset();
     }
     [[nodiscard]] std::vector<std::string> getNativePlugins() const override {
         return nativePlugins;
@@ -697,6 +708,17 @@ class HeadlessHost final : public Host {
     [[nodiscard]] Orientation getOrientationLock() const noexcept {
         return orientationLock;
     }
+    void setWindowShapeFree(bool value) noexcept {
+        windowShapeFree = value;
+    }
+    void setWindowFillingScreen(bool value) noexcept {
+        windowFillingScreen = value;
+    }
+
+    // What the turn screen shows while the engine covers the window with it.
+    [[nodiscard]] const std::optional<port::TurnScreenService::Request>& getTurnScreen() const noexcept {
+        return turnScreen;
+    }
     [[nodiscard]] int getPersistCount() const noexcept {
         return persistCount;
     }
@@ -763,6 +785,14 @@ class HeadlessHost final : public Host {
     void applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) override {
         if (windowAnswer.state == SystemAnswer::State::Granted) {
             screenKeptOn = value;
+        }
+
+        callback(windowAnswer);
+    }
+
+    void applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) override {
+        if (windowAnswer.state == SystemAnswer::State::Granted) {
+            orientationLock = value;
         }
 
         callback(windowAnswer);
@@ -847,6 +877,9 @@ class HeadlessHost final : public Host {
     std::string clipboard;
     Cursor cursor = Cursor::Default;
     Orientation orientationLock = Orientation::Any;
+    bool windowShapeFree = false;
+    bool windowFillingScreen = true;
+    std::optional<port::TurnScreenService::Request> turnScreen;
     int persistCount = 0;
     std::string userDataRefusal;
     bool fullscreen = false;

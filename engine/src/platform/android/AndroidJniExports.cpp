@@ -104,6 +104,10 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeOrientation(JNIEnv*,
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidActivity::setOrientation(portrait == JNI_TRUE ? haylen::platform::Orientation::Portrait : haylen::platform::Orientation::Landscape); });
 }
 
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenTurnScreen_nativeWindowShape(JNIEnv*, jclass, jboolean free, jboolean filling) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidActivity::setWindowShape(free == JNI_TRUE, filling == JNI_TRUE); });
+}
+
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenEditText_nativeTextEdited(JNIEnv* env, jclass, jlong field, jlong revision, jbyteArray text, jint selectionStart, jint selectionEnd, jint compositionStart, jint compositionEnd) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidTextInput::receiveEdit(*env, field, revision, text, selectionStart, selectionEnd, compositionStart, compositionEnd); });
 }

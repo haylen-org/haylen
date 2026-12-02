@@ -55,6 +55,11 @@
     static void close(int);
 }
 
+-keep class dev.haylen.HaylenTurnScreen {
+    static void show(int, int, int, int, int);
+    static void hide();
+}
+
 -keep class dev.haylen.HaylenBackgroundAudio {
     static boolean isDeclared();
     static void setEnabled(boolean);

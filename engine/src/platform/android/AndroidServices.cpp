@@ -23,6 +23,7 @@
 #include "platform/android/AndroidFonts.hpp"
 #include "platform/android/AndroidGamepads.hpp"
 #include "platform/android/AndroidMouseWheel.hpp"
+#include "platform/android/AndroidTurnScreen.hpp"
 #include "platform/android/AndroidVideoDecoder.hpp"
 #include "platform/android/JavaBridge.hpp"
 #include "varn/http/HttpClientFailureNote.h"
@@ -31,7 +32,7 @@ namespace haylen::platform {
 
 port::Services AndroidServices::create() {
     const auto services = std::make_shared<AndroidServices>();
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .network = services, .backgroundAudio = services, .accessibility = services, .video = services, .fonts = services};
+    return {.platform = services, .displays = services, .screen = services, .bridge = services, .network = services, .backgroundAudio = services, .turnScreen = std::make_shared<AndroidTurnScreen>(), .accessibility = services, .video = services, .fonts = services};
 }
 
 std::string_view AndroidServices::getName() const noexcept {
@@ -128,8 +129,20 @@ Orientation AndroidServices::getOrientation() {
     return AndroidActivity::getOrientation();
 }
 
-void AndroidServices::lockOrientation(Orientation value) {
+// The activity takes the orientation that the app asks for, except on a large screen where Android turns and resizes the window whatever the app asks, and the screen of a TV stays in landscape.
+void AndroidServices::lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback) {
+    if (AndroidActivity::isTelevision()) {
+        callback({.state = SystemAnswer::State::Unsupported, .message = "The screen of a TV stays in landscape, so it takes no lock of its orientation."});
+        return;
+    }
+
+    if (value != Orientation::Any && AndroidActivity::isWindowShapeFree()) {
+        callback({.state = SystemAnswer::State::Unsupported, .message = "Android turns and resizes the window of an app on a large screen with the device and the person, so it ignores a lock of its orientation."});
+        return;
+    }
+
     JavaBridge::lockOrientation(static_cast<int>(value));
+    callback({.state = SystemAnswer::State::Granted});
 }
 
 void AndroidServices::setStatusBar(Window::StatusBar value) {

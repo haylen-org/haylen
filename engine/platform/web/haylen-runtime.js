@@ -1193,8 +1193,8 @@ class HaylenPageLink {
         this.callPage("requestEveryScreen", [id]);
     }
 
-    lockOrientation(value) {
-        this.callPage("lockOrientation", [value]);
+    lockOrientation(id, value) {
+        this.callPage("lockOrientation", [id, value]);
     }
 
     declareOrientation(value) {

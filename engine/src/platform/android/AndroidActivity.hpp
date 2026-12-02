@@ -58,6 +58,11 @@ class AndroidActivity final {
     static void setCutouts(std::span<const std::int32_t> edges);
     static void getCutouts(std::vector<math::Rect>& value);
 
+    // Whether Android leaves the shape of the window free, as it does on a large screen for an app that targets API level 36 or later and is no game, and whether the window fills the display, which `HaylenTurnScreen` reports whenever the layout or the configuration of the activity changes.
+    static void setWindowShape(bool free, bool filling) noexcept;
+    [[nodiscard]] static bool isWindowShapeFree() noexcept;
+    [[nodiscard]] static bool isWindowFillingScreen() noexcept;
+
     // A TV has no touch screen, so the player drives the app with a remote or a gamepad.
     static void setTelevision(bool value) noexcept;
     [[nodiscard]] static bool isTelevision() noexcept;
@@ -78,6 +83,8 @@ class AndroidActivity final {
     static std::atomic<bool> framePresented;
     static std::atomic<float> splashFadeOut;
     static std::atomic<bool> television;
+    static std::atomic<bool> windowShapeFree;
+    static std::atomic<bool> windowFillingScreen;
     static std::atomic<float> density;
     static std::atomic<float> statusBarHeight;
     static std::atomic<Orientation> orientation;

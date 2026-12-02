@@ -1,0 +1,62 @@
+# 🔄 Orientation
+
+This guide explains how an app keeps its orientation on phones, tablets and the other platforms. It covers the `orientation` of `haylen.json`, the systems that turn and resize the window of every app on a tablet, how the engine keeps the design of an app of one orientation whole in every window, the turn screen, and what a lock of the orientation answers on each platform. The reference of [`haylen.window`](../lua-api/window.md#orientation-and-status-bar) lists the functions, and the reference of [`haylen.json`](../reference/haylen-json.md#design-orientation-and-timing) lists the key.
+
+## The orientation of an app
+
+The key `orientation` of `haylen.json` is `"landscape"`, `"portrait"` or `"any"`. A game made for a wide screen takes `"landscape"`, an app made for one hand takes `"portrait"`, and an app whose layout follows the shape of its window takes `"any"`. The design of an app of `"any"` turns with the window, so its UI lays out again like a native app.
+
+```json
+{
+    "orientation": "landscape",
+    "design": {"width": 1920, "height": 1080, "scaling": "expand"}
+}
+```
+
+A phone keeps the window in the orientation of the app. The `Info.plist` of an iPhone app lists the orientations of `orientation`, and the manifest of an Android app asks for them, so the system turns the screen for the app and opens it in its orientation.
+
+## Tablets turn and resize every window
+
+A tablet is different. iPadOS turns and resizes the window of every app with the device and the person, whatever orientations the app lists, and it shows apps side by side and in windows that the person resizes. Android does the same on a large screen, a display whose smallest width is 600 density-independent pixels or more, for every app that targets API level 36 or later, except a game, which the `category` of `haylen.json` marks with `"game"`. So a window of a landscape app can be tall, and only the person decides its shape.
+
+The engine follows the official rule of both systems. The `Info.plist` of an iPad lists every orientation, as the App Store asks of every iPad app, and asks for no full screen. The engine then keeps the design of an app of `"landscape"` or `"portrait"` whole in every window:
+
+- In a window of the shape of its orientation, the design lays out as `design.scaling` says.
+- In a window of the other shape, such as a landscape app in a tall window beside another app, the whole design fits into the window, centered, with the clear color of the app around it, so nothing stretches or leaves the window. The function `viewport.scaling()` returns `'fit'` while it does.
+- In a window that fills the screen in the other shape, the platform covers the app with its turn screen: the symbol of a tablet in the orientation of the app and the caption `Turn your device to landscape.` or `Turn your device to portrait.`, over the background of the splash, with black or white text, whichever reads better. Screen readers read the screen, and the touches and the pointer stay on it. The app runs under it, laid out as it fits, and takes its shape once the person turns the device or makes the window smaller.
+
+An app of `"any"` lays out in every window as its shape asks, so the engine never fits it or covers it.
+
+The engine reads the shape of the window from the system. On an iPad it compares the window with its screen. On Android the activity reports whether the system leaves the shape free, from its API level, the API level that the app targets, the smallest width of the display and the category of the app, and whether the window fills the display, from the metrics of Jetpack WindowManager. A foldable device that opens its large screen changes both at once.
+
+## Locking the orientation
+
+The function `window.lockOrientation` asks the system to keep the window in an orientation while the app runs, such as for a minigame played in portrait. It returns a promise, which resolves once the system turned the window, or rejects with the code `'unsupported'` and the reason where the system keeps the orientation of the window itself.
+
+```lua
+local async = require('async')
+local window = require('haylen.window')
+
+async.spawn(function()
+    local _, refusal = window.lockOrientation('portrait'):await()
+    if refusal then
+        print('The window keeps the orientation that the person gives it.')
+    end
+end)
+```
+
+| Platform | What the lock does |
+| --- | --- |
+| iPhone | UIKit turns the screen at once, and the promise resolves once it turned. |
+| iPad | iPadOS refuses it for the windows that it turns and resizes, so the promise rejects with the reason of the system. |
+| Android phone | The activity takes the orientation, and the promise resolves. |
+| Android large screen | Android ignores it for an app that is no game, so the promise rejects without asking. |
+| Android TV | The screen stays in landscape, so the promise rejects. |
+| Web | The Screen Orientation API locks a fullscreen page on a phone or a tablet, and the promise rejects where the browser refuses it. |
+| Desktops, Mac Catalyst, Apple TV and Apple Vision Pro | The window does not turn, so the promise rejects. |
+
+The lock `'any'` lets the window turn freely again, and resolves at once on iPhones, iPads and Android. A rejection logs its reason once and never stops the app.
+
+## Ports
+
+A port whose system turns and resizes the window of an app whatever orientations the app takes registers `port::TurnScreenService`, which tells whether the system leaves the shape of the window free and whether the window fills its screen, and shows and hides its turn screen. The engine treats a platform without it as one whose windows take the orientations of the app, as the [ports guide](ports.md) describes.

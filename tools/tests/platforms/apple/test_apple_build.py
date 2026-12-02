@@ -68,7 +68,7 @@ class AppleBuildTest:
         info = {
             "UIApplicationSceneManifest": {},
             "UISupportedInterfaceOrientations": list(InfoPlistKeys.PHONE_ORIENTATIONS["landscape"]),
-            "UISupportedInterfaceOrientations~ipad": list(InfoPlistKeys.PAD_ORIENTATIONS["landscape"]),
+            "UISupportedInterfaceOrientations~ipad": list(InfoPlistKeys.PAD_ORIENTATIONS),
             "CADisableMinimumFrameDurationOnPhone": True,
             "UIStatusBarHidden": True,
         }

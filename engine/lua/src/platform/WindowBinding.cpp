@@ -240,8 +240,9 @@ int WindowBinding::orientation(lua_State* L) {
 }
 
 int WindowBinding::lockOrientation(lua_State* L) {
-    lua::Runtime::getEngine(L).getWindow().lockOrientation(lua::Stack::read<haylen::platform::Orientation>(L, 1));
-    return 0;
+    const auto orientation = lua::Stack::read<haylen::platform::Orientation>(L, 1);
+    lua::Runtime::getEngine(L).getWindow().lockOrientation(orientation, awaitAnswer(L));
+    return 1;
 }
 
 // Returns the fold across the window as a table with its `bounds` in design units, its `axis`, its `state` and whether it is `separating` and `occluding`, or `nil` without one.

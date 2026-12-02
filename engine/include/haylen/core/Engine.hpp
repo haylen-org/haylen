@@ -673,6 +673,8 @@ class Engine final {
     [[nodiscard]] bool hasWindowArea() const noexcept;
     void flushUserData();
     [[nodiscard]] math::Vec2 getOrientedDesignSize(math::Vec2 framebuffer) const noexcept;
+    [[nodiscard]] bool isWindowOfOtherShape(math::Vec2 framebuffer) const;
+    void showTurnScreen(bool value);
     [[nodiscard]] math::Insets getSafeAreaInsets() const;
 
     Claim claim;

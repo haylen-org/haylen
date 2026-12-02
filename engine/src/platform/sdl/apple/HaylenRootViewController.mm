@@ -61,6 +61,12 @@ using haylen::platform::Window;
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
     return AppleOrientation::getSupported();
 }
+
+// A lock of the orientation that waits for the window to turn hears the end of every turn.
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+    [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext>) { AppleOrientation::settle(); }];
+}
 #endif
 
 @end

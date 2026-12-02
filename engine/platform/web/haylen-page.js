@@ -2677,22 +2677,32 @@ class HaylenOrientation {
         this.page.notify("onTurnDevice", { turn, orientation: HaylenOrientation.kNames[wanted] });
     }
 
-    // Browsers refuse the lock outside fullscreen pages on phones, which the turn screen then covers, so the page asks again whenever it enters fullscreen.
-    apply() {
+    // Browsers refuse the lock outside fullscreen pages on phones, which the turn screen then covers, so the page asks again whenever it enters fullscreen. It answers whether the browser took the lock, with a state of the vocabulary of `platform::SystemAnswer`.
+    async apply() {
         const orientation = screen.orientation;
         const wanted = this.wanted();
-        if (orientation && orientation.lock && wanted === 2) {
-            orientation.unlock();
-        } else if (orientation && orientation.lock) {
-            orientation.lock(HaylenOrientation.kNames[wanted]).catch(() => this.updateTurnScreen());
+        this.updateTurnScreen();
+        if (!orientation || !orientation.lock) {
+            return { state: "unsupported", message: "The browser cannot lock the orientation of the screen, since it lacks the Screen Orientation API." };
         }
 
-        this.updateTurnScreen();
+        if (wanted === 2) {
+            orientation.unlock();
+            return { state: "granted" };
+        }
+
+        try {
+            await orientation.lock(HaylenOrientation.kNames[wanted]);
+            return { state: "granted" };
+        } catch (error) {
+            this.updateTurnScreen();
+            return { state: "unsupported", message: "The browser keeps the orientation of the screen, which it locks only for a fullscreen page on a phone or a tablet: " + error.message };
+        }
     }
 
-    lock(value) {
+    lock(id, value) {
         this.locked = value;
-        this.apply();
+        this.page.gated.settle(id, () => this.apply());
     }
 
     // The engine declares the orientation of `haylen.json` once the app started, and an app that stops takes its lock with it.
@@ -3444,8 +3454,8 @@ class HaylenPage {
         return HaylenOrientation.current();
     }
 
-    lockOrientation(value) {
-        this.screenOrientation.lock(value);
+    lockOrientation(id, value) {
+        this.screenOrientation.lock(id, value);
     }
 
     declareOrientation(value) {

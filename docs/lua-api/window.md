@@ -301,18 +301,24 @@ end
 
 ### window.lockOrientation(orientation)
 
-Keeps the screen in `'landscape'` or `'portrait'`, or lets it turn freely again with `'any'`. The file `haylen.json` sets the orientations an app starts with, and this function changes them while it runs. An unknown name raises a bad argument error.
+Keeps the screen in `'landscape'` or `'portrait'`, or lets it turn freely again with `'any'`. The file `haylen.json` sets the orientations an app starts with, and this function changes them while it runs. It returns a Varn promise that resolves on a later frame, with nothing once the window turned to an orientation of the lock, or at once for `'any'`. A platform that keeps the orientation of the window itself rejects the promise with a [failure](system.md#failures) of the code `'unsupported'` and the reason, and the engine logs each reason once, so a rejection that nothing awaits never stops the app. An unknown name raises a bad argument error.
 
-- Android locks the activity.
-- iPhones and iPads lock the app and turn the screen right away.
-- Browsers lock through the Screen Orientation API, which usually works only for a fullscreen page on a phone. The page asks again whenever it enters fullscreen, and a phone or a tablet that holds the page the other way meanwhile shows the turn screen of the page until the device turns, while the app runs under it, as the [build guide](../tools/build.md#runtime-api) describes for `onTurnDevice`.
-- Desktop windows, Mac Catalyst and TVs ignore it.
+- iPhones turn the screen right away, and Android phones take the lock.
+- iPads and Android on a large screen turn and resize the window of every app with the device and the person, so they refuse the lock and the promise rejects. An app of one orientation still runs in every window, as the [orientation guide](../platform/orientation.md#tablets-turn-and-resize-every-window) describes.
+- Browsers lock through the Screen Orientation API, which usually works only for a fullscreen page on a phone or a tablet, and reject the promise elsewhere. The page asks again whenever it enters fullscreen, and a phone or a tablet that holds the page the other way meanwhile shows the turn screen of the page until the device turns, while the app runs under it, as the [build guide](../tools/build.md#runtime-api) describes for `onTurnDevice`.
+- Desktop windows, Mac Catalyst windows, TVs and Apple Vision Pro do not turn, so the promise rejects.
 
 ```lua
+local async = require('async')
 local window = require('haylen.window')
 
 -- A minigame played in portrait, and the menu back in any orientation.
-window.lockOrientation('portrait')
+async.spawn(function()
+    local _, refusal = window.lockOrientation('portrait'):await()
+    if refusal then
+        print('The minigame fits into the window as it is.')
+    end
+end)
 window.lockOrientation('any')
 ```
 

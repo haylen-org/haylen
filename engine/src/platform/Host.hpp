@@ -29,6 +29,7 @@
 #include "haylen/platform/ThermalState.hpp"
 #include "haylen/platform/VideoDecoder.hpp"
 #include "haylen/platform/Window.hpp"
+#include "haylen/port/TurnScreenService.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::io {
@@ -95,6 +96,14 @@ class Host : public Window {
 
     // Whether native UI of plugins covers the app, such as a full screen ad or a sign-in form.
     [[nodiscard]] virtual bool isAppCovered() const = 0;
+
+    // Whether the system turns and resizes the window with the device and the person whatever orientations the app takes, as iPadOS does, so the window may take the shape of the other orientation than the one of the app.
+    [[nodiscard]] virtual bool isWindowShapeFree() const = 0;
+    [[nodiscard]] virtual bool isWindowFillingScreen() const = 0;
+
+    // Covers the window with the screen that asks the person to turn the device, or removes it, as `port::TurnScreenService` describes.
+    virtual void showTurnScreen(const port::TurnScreenService::Request& value) = 0;
+    virtual void hideTurnScreen() = 0;
 
     // The ids of the plugins whose native part the platform loaded.
     [[nodiscard]] virtual std::vector<std::string> getNativePlugins() const = 0;

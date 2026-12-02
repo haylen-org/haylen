@@ -329,6 +329,8 @@ void Engine::stop() {
         attempt([this, plugin] { (*plugin)->stop(*this); });
         attempt([&current, plugin] { current.events.emit(PluginStopped{.name = (*plugin)->getName()}); });
     }
+
+    showTurnScreen(false);
 }
 
 void Engine::frame(double frameSeconds) {
@@ -1140,7 +1142,14 @@ void Engine::remapViewport() {
     const graphics::Viewport previous = current.viewport;
     current.reservedInsets = current.host.getReservedInsets();
     const math::Vec2 framebuffer = current.host.getFramebufferSize();
-    current.viewport.update(framebuffer, getOrientedDesignSize(framebuffer), current.config.scaling, getSafeAreaInsets(), current.host.getDpiScale());
+
+    // A window of the other shape than the orientation of the app shows the whole design, which neither stretches nor leaves the window, and asks the person to turn the device while it fills the screen.
+    const bool otherShape = isWindowOfOtherShape(framebuffer);
+    const graphics::Viewport::ScalingPolicy configured = current.config.scaling;
+    const bool fitting = configured == graphics::Viewport::ScalingPolicy::Fit || configured == graphics::Viewport::ScalingPolicy::PixelPerfect;
+    const graphics::Viewport::ScalingPolicy scaling = otherShape && !fitting ? graphics::Viewport::ScalingPolicy::Fit : configured;
+    current.viewport.update(framebuffer, getOrientedDesignSize(framebuffer), scaling, getSafeAreaInsets(), current.host.getDpiScale());
+    showTurnScreen(otherShape && current.host.isWindowFillingScreen());
 
     if (current.viewport.getPixelRect() != previous.getPixelRect() || current.viewport.getVisibleRect() != previous.getVisibleRect()) {
         current.input.followViewport(previous, current.viewport);
@@ -1173,6 +1182,33 @@ math::Vec2 Engine::getOrientedDesignSize(math::Vec2 framebuffer) const noexcept 
 
     const bool turned = (framebuffer.x > framebuffer.y && design.x < design.y) || (framebuffer.x < framebuffer.y && design.x > design.y);
     return turned ? math::Vec2{design.y, design.x} : design;
+}
+
+// The system of a platform such as iPadOS turns and resizes the window whatever orientations the app takes, so the window of an app of one orientation may take the shape of the other one, while a square window fits both.
+bool Engine::isWindowOfOtherShape(math::Vec2 framebuffer) const {
+    const platform::Orientation orientation = state->config.orientation;
+    if (orientation == platform::Orientation::Any || !state->host.isWindowShapeFree()) {
+        return false;
+    }
+
+    return orientation == platform::Orientation::Landscape ? framebuffer.y > framebuffer.x : framebuffer.x > framebuffer.y;
+}
+
+// The turn screen takes the background of the splash, as the launch screen and the turn screen of a web page do.
+void Engine::showTurnScreen(bool value) {
+    EngineState& current = *state;
+    if (value == current.turnScreenShown) {
+        return;
+    }
+
+    current.turnScreenShown = value;
+    if (!value) {
+        current.host.hideTurnScreen();
+        return;
+    }
+
+    const AppConfig::Splash& splash = current.config.splash;
+    current.host.showTurnScreen({.orientation = current.config.orientation, .background = splash.background, .darkBackground = splash.darkBackground});
 }
 
 void Engine::setSafeAreaSimulation(std::optional<platform::SafeAreaSimulation> value) {

@@ -59,7 +59,7 @@ print(viewport.designSize())
 
 ### viewport.scaling()
 
-Returns the name of the [scaling policy](#scaling-policies) in use: `'fit'`, `'fill'`, `'stretch'`, `'expand'`, `'pixelPerfect'`, `'fitWidth'` or `'none'`. It is `'expand'` unless the `design` section of `haylen.json` or `viewport.setScaling` picks another.
+Returns the name of the [scaling policy](#scaling-policies) in use: `'fit'`, `'fill'`, `'stretch'`, `'expand'`, `'pixelPerfect'`, `'fitWidth'` or `'none'`. It is `'expand'` unless the `design` section of `haylen.json` or `viewport.setScaling` picks another, and `'fit'` while a tablet gives an app of one orientation a window of the other shape, as [orientation on iPads](../platform/orientation.md#tablets-turn-and-resize-every-window) describes.
 
 ```lua
 local viewport = require('haylen.viewport')

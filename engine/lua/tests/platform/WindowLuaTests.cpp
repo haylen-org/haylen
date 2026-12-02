@@ -97,6 +97,34 @@ TEST(WindowLuaTest, AnswersFullscreenThePointerAndTheScreenOrSaysWhyNot) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A lock of the orientation answers on a later frame, and a system that keeps the orientation of the window itself, as iPadOS does for the windows that it turns and resizes, rejects it with its code and sentence and keeps the lock that held.
+TEST(WindowLuaTest, LocksTheOrientationOrSaysWhyNot) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        window = require('haylen.window')
+        async = require('async')
+        answers = {}
+        function remember(promise)
+            async.spawn(function()
+                local _, message, failure = promise:await()
+                answers[#answers + 1] = failure and (failure.code .. ': ' .. message) or 'done'
+            end)
+        end
+        remember(window.lockOrientation('portrait'))
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "1"; }));
+    EXPECT_EQ(fixture.host().getOrientationLock(), haylen::platform::Orientation::Portrait);
+
+    fixture.host().setWindowAnswer({.state = haylen::platform::SystemAnswer::State::Unsupported, .message = "The system keeps the orientation of the window."});
+    fixture.runLua("remember(window.lockOrientation('landscape'))");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "2"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "done | unsupported: The system keeps the orientation of the window.");
+    EXPECT_EQ(fixture.host().getOrientationLock(), haylen::platform::Orientation::Portrait);
+    EXPECT_EQ(fixture.engine().getError(), nullptr) << "A refusal that the app does not await never stops it.";
+}
+
 // A mode of the mouse that the platform refuses, such as one that keeps the pointer inside a page, rejects with its code and sentence and leaves the mode as it was.
 TEST(WindowLuaTest, PutsTheMouseInEachModeOrSaysWhyNot) {
     test::LuaFixture fixture;

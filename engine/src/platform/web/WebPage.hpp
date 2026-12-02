@@ -58,6 +58,7 @@ class WebPage final {
     static void setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback);
     static void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback);
     static void requestEveryScreen(std::function<void(SystemAnswer answer)> callback);
+    static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
     static void answerGatedCall(double id, const char* json);
 
     // The text of the last paste into the page or the last text it wrote, which a paste of the person into a field of the UI reads.

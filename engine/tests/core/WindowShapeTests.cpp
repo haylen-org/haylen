@@ -1,0 +1,90 @@
+#include <gtest/gtest.h>
+
+#include <optional>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/platform/Orientation.hpp"
+#include "haylen/port/TurnScreenService.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::core {
+
+// A system that turns and resizes the window whatever orientations the app takes, as iPadOS does, gives an app of one orientation windows of the other shape, where the engine keeps its whole design and asks the person to turn the device while the window fills the screen.
+class WindowShapeTest : public ::testing::Test {
+  protected:
+    static constexpr math::Vec2 kWide{1920.0F, 1080.0F};
+    static constexpr math::Vec2 kTall{1080.0F, 1920.0F};
+
+    void frame(math::Vec2 size) {
+        fixture.host().resize(size);
+        fixture.frames(1);
+    }
+
+    [[nodiscard]] const graphics::Viewport& viewport() {
+        return fixture.engine().getViewport();
+    }
+
+    [[nodiscard]] const std::optional<port::TurnScreenService::Request>& turnScreen() {
+        return fixture.host().getTurnScreen();
+    }
+
+    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Shapes", "identifier": "com.haylen.shapes", "orientation": "landscape", "splash": {"background": "#203040", "darkBackground": "#000000"}, "design": {"width": 1920, "height": 1080, "scaling": "expand"}})"}}};
+};
+
+TEST_F(WindowShapeTest, FitsTheWholeDesignIntoAWindowOfTheOtherShape) {
+    fixture.host().setWindowShapeFree(true);
+    fixture.host().setWindowFillingScreen(false);
+
+    frame(kTall);
+    EXPECT_EQ(viewport().getScaling(), graphics::Viewport::ScalingPolicy::Fit);
+    EXPECT_EQ(viewport().getVisibleRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
+    EXPECT_EQ(viewport().getPixelRect().width, kTall.x);
+    EXPECT_LT(viewport().getPixelRect().height, kTall.y);
+    EXPECT_FALSE(turnScreen().has_value()) << "A window that the person can resize takes the shape of the app without a turn of the device.";
+
+    frame(kWide);
+    EXPECT_EQ(viewport().getScaling(), graphics::Viewport::ScalingPolicy::Expand);
+}
+
+TEST_F(WindowShapeTest, AsksToTurnTheDeviceWhileAWindowOfTheOtherShapeFillsTheScreen) {
+    fixture.host().setWindowShapeFree(true);
+
+    frame(kTall);
+    ASSERT_TRUE(turnScreen().has_value());
+    EXPECT_EQ(turnScreen()->orientation, platform::Orientation::Landscape);
+    EXPECT_EQ(turnScreen()->background, math::Color::fromHex(0x203040FFU));
+    EXPECT_EQ(turnScreen()->darkBackground, math::Color::fromHex(0x000000FFU));
+    EXPECT_EQ(viewport().getScaling(), graphics::Viewport::ScalingPolicy::Fit) << "The app lays out under the turn screen as it shows once the window turns.";
+
+    frame(kWide);
+    EXPECT_FALSE(turnScreen().has_value());
+
+    frame(kTall);
+    ASSERT_TRUE(turnScreen().has_value());
+    fixture.restart();
+    EXPECT_FALSE(turnScreen().has_value()) << "An app that stops takes its turn screen with it.";
+    fixture.frames(1);
+    EXPECT_TRUE(turnScreen().has_value()) << "The app that starts in the window shows the turn screen again.";
+}
+
+TEST_F(WindowShapeTest, KeepsTheLayoutWhereTheWindowTakesTheOrientationOfTheApp) {
+    frame(kTall);
+    EXPECT_EQ(viewport().getScaling(), graphics::Viewport::ScalingPolicy::Expand) << "A window that takes the orientations of the app has the shape of the other one only while it turns.";
+    EXPECT_FALSE(turnScreen().has_value());
+}
+
+TEST(WindowShapeAnyTest, LaysAnAppOfAnyOrientationOutInEveryWindow) {
+    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Shapes", "identifier": "com.haylen.shapes", "orientation": "any", "design": {"width": 1920, "height": 1080, "scaling": "expand"}})"}}};
+    fixture.host().setWindowShapeFree(true);
+    fixture.host().resize({1080.0F, 1920.0F});
+    fixture.frames(1);
+
+    EXPECT_EQ(fixture.engine().getViewport().getScaling(), graphics::Viewport::ScalingPolicy::Expand);
+    EXPECT_EQ(fixture.engine().getViewport().getDesignSize(), (math::Vec2{1080.0F, 1920.0F}));
+    EXPECT_FALSE(fixture.host().getTurnScreen().has_value());
+}
+
+} // namespace haylen::core

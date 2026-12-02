@@ -115,6 +115,10 @@ EM_JS(void, haylen_js_request_every_screen, (double id), {
     Module.haylenRuntime.page.requestEveryScreen(id);
 });
 
+EM_JS(void, haylen_js_lock_orientation, (double id, int value), {
+    Module.haylenRuntime.page.lockOrientation(id, value);
+});
+
 EM_JS(char*, haylen_js_clipboard, (), {
     return stringToNewUTF8(Module.haylenRuntime.page.clipboardText());
 });
@@ -195,6 +199,10 @@ void WebPage::readClipboard(std::function<void(SystemAnswer answer, std::string 
 
 void WebPage::requestEveryScreen(std::function<void(SystemAnswer answer)> callback) {
     haylen_js_request_every_screen(awaitGatedCall(withoutText(std::move(callback))));
+}
+
+void WebPage::lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback) {
+    haylen_js_lock_orientation(awaitGatedCall(withoutText(std::move(callback))), static_cast<int>(value));
 }
 
 double WebPage::awaitGatedCall(GatedCallback callback) {

@@ -15,8 +15,7 @@ from tests.support.recorded_commands import RecordedCommands
 class IosDevicesTest:
     """The devices that an iOS app runs on, which "platforms.ios.devices" of `haylen.json` names: the device family of the Xcode project, the orientations of each device in the Info.plist, the simulator that a run takes and the Mac Catalyst app, which needs iPads."""
 
-    LANDSCAPE: ClassVar[list[str]] = ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
-    PAD_PORTRAIT: ClassVar[list[str]] = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"]
+    PAD: ClassVar[list[str]] = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
 
     @pytest.fixture
     def apple(self, tmp_path, monkeypatch) -> AppleFixture:
@@ -36,7 +35,7 @@ class IosDevicesTest:
         settings, info = IosDevicesTest.project(apple, None)
         assert settings["TARGETED_DEVICE_FAMILY"] == "1,2"
         assert info["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait"]
-        assert info["UISupportedInterfaceOrientations~ipad"] == IosDevicesTest.PAD_PORTRAIT
+        assert info["UISupportedInterfaceOrientations~ipad"] == IosDevicesTest.PAD
 
         product = apple.resolve(apple.app({}))
         assert product.primary.setting("ios", "devices") == ("iphone", "ipad")
@@ -51,10 +50,10 @@ class IosDevicesTest:
         product = apple.resolve(apple.app({"platforms": {"ios": {"devices": ["iphone"]}}}))
         assert product.primary.setting_origins()["ios"]["devices"] == {"value": ["iphone"], "origin": f"{product.app.origin} at platforms.ios.devices"}
 
-    def test_an_app_for_ipads_alone_lists_the_orientations_of_ipads_for_every_device(self, apple):
+    def test_an_app_for_ipads_alone_lists_every_orientation_for_every_device(self, apple):
         settings, info = IosDevicesTest.project(apple, ["ipad"])
         assert settings["TARGETED_DEVICE_FAMILY"] == "2"
-        assert info["UISupportedInterfaceOrientations"] == IosDevicesTest.PAD_PORTRAIT
+        assert info["UISupportedInterfaceOrientations"] == IosDevicesTest.PAD
         assert "UISupportedInterfaceOrientations~ipad" not in info
 
     def test_the_order_of_the_devices_never_changes_the_project(self, apple):

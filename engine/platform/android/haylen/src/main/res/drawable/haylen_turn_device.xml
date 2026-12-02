@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A tablet held upright, whose frame the turn screen tints with the color of its text and turns for an app of landscape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M7,2H17A2,2 0,0 1,19,4V20A2,2 0,0 1,17,22H7A2,2 0,0 1,5,20V4A2,2 0,0 1,7,2Z M6.5,3.5V20.5H17.5V3.5Z" />
+</vector>

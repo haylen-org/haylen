@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -7,6 +8,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
 
 namespace haylen::port {
@@ -22,9 +24,9 @@ class ScreenService {
     // The insets of the screen area that the UI must avoid, in framebuffer pixels.
     [[nodiscard]] virtual math::Insets getSafeAreaInsets() = 0;
 
-    // Returns `Landscape` or `Portrait`, and keeps the screen in one orientation where the platform lets the app turn it.
+    // Returns `Landscape` or `Portrait`, and keeps the screen in the orientations of a lock and answers as `Window::lockOrientation` describes, with the callback on the frame thread.
     [[nodiscard]] virtual platform::Orientation getOrientation() = 0;
-    virtual void lockOrientation(platform::Orientation value) = 0;
+    virtual void lockOrientation(platform::Orientation value, std::function<void(platform::SystemAnswer answer)> callback) = 0;
 
     // Shows or hides the status bar with its content color, and returns its height in framebuffer pixels, or 0 while none shows.
     virtual void setStatusBar(platform::Window::StatusBar value) = 0;

@@ -75,7 +75,13 @@ class Services final {
 
     [[nodiscard]] static math::Insets getSafeAreaInsets();
     [[nodiscard]] static Orientation getOrientation();
-    static void lockOrientation(Orientation value);
+    static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
+
+    // Whether the system turns and resizes the window now whatever orientations the app takes, which a platform tells through its turn screen, whether the window fills its screen, and the turn screen itself.
+    [[nodiscard]] static bool isWindowShapeFree();
+    [[nodiscard]] static bool isWindowFillingScreen();
+    static void showTurnScreen(const port::TurnScreenService::Request& value);
+    static void hideTurnScreen();
     static void setStatusBar(Window::StatusBar value);
     [[nodiscard]] static float getStatusBarHeight();
     static void setSystemGestures(Window::SystemGestures value);

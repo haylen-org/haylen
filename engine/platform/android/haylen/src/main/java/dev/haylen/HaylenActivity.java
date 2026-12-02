@@ -86,6 +86,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private HaylenAccessibilityTree accessibilityTree;
     private HaylenRequirements requirements;
     private HaylenOverlayLayer overlays;
+    private HaylenTurnScreen turnScreen;
     private HaylenTextInput textInput;
     private HaylenNetwork network;
     private HaylenFold fold;
@@ -137,11 +138,14 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         // The views over the app share the layout of its surface, above it.
         FrameLayout content = findViewById(contentViewId);
         overlays = new HaylenOverlayLayer(this, content);
+        turnScreen = new HaylenTurnScreen(this, content);
+        turnScreen.report(getResources().getConfiguration());
         textInput = new HaylenTextInput(this, content);
         HaylenTextInput.attach(textInput);
         splash.show();
         ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), this::applyInsets);
-        getWindow().getDecorView().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> excludeBackGesture());
+        getWindow().getDecorView().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> layoutChanged());
+        turnScreen.refresh();
 
         // The engine follows how long back stays down, from the start of the back gesture or press to its end, since a long hold leaves an app that another app launched. Back stays with the app while it starts, until the engine tells whether the app takes it, so a press during the splash screen reaches the app instead of leaving it before the app could say.
         backCallback = new OnBackPressedCallback(true) {
@@ -296,6 +300,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         accessibility.report();
         displays.report();
         overlays.refresh();
+        turnScreen.report(configuration);
+        turnScreen.refresh();
         HaylenPlugins.configurationChanged(configuration);
     }
 
@@ -624,6 +630,16 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     HaylenOverlayLayer overlays() {
         return overlays;
+    }
+
+    HaylenTurnScreen turnScreen() {
+        return turnScreen;
+    }
+
+    // A window that the person resizes or turns changes its layout, which moves the edges that the back gesture leaves to the app and the shape that the engine fits the app into.
+    private void layoutChanged() {
+        excludeBackGesture();
+        turnScreen.report(getResources().getConfiguration());
     }
 
     // What the project of the app holds, which the services of the engine check before they call a system API that needs it.

@@ -49,6 +49,10 @@ class JavaBridge final {
     // Takes 0 for landscape, 1 for portrait and 2 for any orientation.
     static void lockOrientation(int value);
 
+    // Covers the activity with the turn screen, with 0 for landscape or 1 for portrait and the colors of its background and text in light and dark mode as ARGB, or removes it.
+    static void showTurnScreen(int orientation, const std::array<std::int32_t, 4>& colors);
+    static void hideTurnScreen();
+
     // Takes the value of `Window::StatusBar`: 0 hides the status bar, and 1, 2 and 3 show it with the content of the theme of the system, light content or dark content.
     static void setStatusBar(int value);
 
@@ -154,6 +158,9 @@ class JavaBridge final {
     static jmethodID finishMethod;
     static jclass activityClass;
     static jmethodID lockOrientationMethod;
+    static jclass turnScreenClass;
+    static jmethodID showTurnScreenMethod;
+    static jmethodID hideTurnScreenMethod;
     static jmethodID setStatusBarMethod;
     static jmethodID setSystemGesturesMethod;
     static jmethodID keepScreenOnMethod;

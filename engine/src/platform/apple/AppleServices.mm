@@ -45,6 +45,7 @@
 #import "platform/apple/AppleSystemGestures.hpp"
 #import "platform/apple/AppleThermalState.hpp"
 #import "platform/apple/AppleTimeZone.hpp"
+#import "platform/apple/AppleTurnScreen.hpp"
 #import "platform/apple/AppleVideoDecoder.hpp"
 #import "platform/apple/AppleWindowSize.hpp"
 #import "platform/apple/CatalystWindow.hpp"
@@ -63,6 +64,12 @@ port::Services AppleServices::create() {
 #endif
 #if TARGET_OS_VISION
     registered.windowSize = std::make_shared<AppleWindowSize>();
+#endif
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+    // The system of an iPad turns and resizes the window of every app with the device and the person, whatever orientations the app takes, while an iPhone gives the window the orientations of the app.
+    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+        registered.turnScreen = std::make_shared<AppleTurnScreen>();
+    }
 #endif
     return registered;
 }
@@ -246,9 +253,12 @@ Orientation AppleServices::getOrientation() {
 #endif
 }
 
-void AppleServices::lockOrientation([[maybe_unused]] Orientation value) {
+// The window of a Mac Catalyst app, of a TV and of a headset does not turn with the device.
+void AppleServices::lockOrientation([[maybe_unused]] Orientation value, std::function<void(SystemAnswer answer)> callback) {
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    AppleOrientation::lock(value);
+    AppleOrientation::lock(value, std::move(callback));
+#else
+    callback({.state = SystemAnswer::State::Unsupported, .message = "The window of this platform does not turn, so it takes no lock of its orientation."});
 #endif
 }
 

@@ -41,7 +41,6 @@ class NativeHost : public Host {
     void requestQuit() override;
     [[nodiscard]] bool canQuit() const noexcept override;
     [[nodiscard]] Orientation getOrientation() const override;
-    void lockOrientation(Orientation value) override;
     [[nodiscard]] std::optional<Fold> getFold() const override;
     void getCutouts(std::vector<math::Rect>& cutouts) const override;
     [[nodiscard]] StatusBar getStatusBar() const noexcept override;
@@ -103,6 +102,10 @@ class NativeHost : public Host {
     void cancelPlatformCall(std::uint64_t id) override;
     [[nodiscard]] math::Insets getReservedInsets() const override;
     [[nodiscard]] bool isAppCovered() const override;
+    [[nodiscard]] bool isWindowShapeFree() const override;
+    [[nodiscard]] bool isWindowFillingScreen() const override;
+    void showTurnScreen(const port::TurnScreenService::Request& value) override;
+    void hideTurnScreen() override;
     [[nodiscard]] std::vector<std::string> getNativePlugins() const override;
     void reportError(const core::Json& report) override;
     [[nodiscard]] SystemInfo getSystemInfo() const override;
@@ -217,6 +220,7 @@ class NativeHost : public Host {
 
   protected:
     void applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) override;
+    void applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) override;
     // Platforms whose window stays on its display go fullscreen only on that display, in the mode that the system picks.
     void applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) override;
     // Finds what a fullscreen asks for among the displays of the platform. Throws `std::invalid_argument` as `enterFullscreen` describes.
