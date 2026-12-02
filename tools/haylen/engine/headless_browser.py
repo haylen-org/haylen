@@ -25,7 +25,7 @@ class HeadlessBrowser:
     EXIT_SECONDS = 30
     # The browser writes the port of its debugging protocol and the path of its target into this file of its profile once it listens on the port.
     ACTIVE_PORT = "DevToolsActivePort"
-    # The lines of the output of a browser that did not start, which its error shows.
+    # The lines of the output of a browser that did not start, or whose page failed, which the error shows.
     OUTPUT_LINES = 20
     # The flags that make WebGPU and WebGL2 draw through SwiftShader, so the pages start on a machine without a GPU for them.
     SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=swiftshader")
@@ -50,6 +50,7 @@ class HeadlessBrowser:
         self.process: subprocess.Popen | None = None
         self.profile: Path | None = None
         self.output: IO[bytes] | None = None
+        self.last_lines = ""
 
     def __enter__(self) -> int:
         """Starts the browser and returns the port of its debugging protocol once it listens on it."""
@@ -115,13 +116,19 @@ class HeadlessBrowser:
 
     def failure(self, sentence: str) -> BuildError:
         """The error of a start that failed, with the last lines of the output of the browser when it wrote any."""
+        output = self.read_last_lines()
+        if not output:
+            return BuildError(f"{sentence} It wrote no output.")
+        return BuildError(f"{sentence} The last lines of its output follow.", details=output)
+
+    def read_last_lines(self) -> str:
+        """The last lines that the browser and its helper processes wrote, once they ended, or an empty text when they wrote none."""
         self.output.seek(0)
         lines = self.output.read().decode("utf-8", errors="replace").splitlines()
-        if not lines:
-            return BuildError(f"{sentence} It wrote no output.")
-        return BuildError(f"{sentence} The last lines of its output follow.", details="\n".join(lines[-HeadlessBrowser.OUTPUT_LINES :]))
+        return "\n".join(lines[-HeadlessBrowser.OUTPUT_LINES :])
 
     def __exit__(self, *_: object) -> None:
+        """Ends the browser and keeps the last lines of its output in `last_lines`, which tell what its GPU process reported when a page failed."""
         if self.process is not None:
             self.end_process_tree(self.process)
             self.process = None
@@ -129,6 +136,7 @@ class HeadlessBrowser:
             Folders.remove(self.profile)
             self.profile = None
         if self.output is not None:
+            self.last_lines = self.read_last_lines()
             self.output.close()
             self.output = None
 

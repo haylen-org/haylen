@@ -33,22 +33,24 @@ class WebGpuTests:
         output = tree.folder / "gpu-test-output"
         report = tree.folder / "gpu-test-report.json"
         report.unlink(missing_ok=True)
-        with ServedSite(tree.folder / "bin") as site, HeadlessBrowser(self.context, HeadlessBrowser.software_gpu(), "the GPU tests of the web") as debugging:
+        browser = HeadlessBrowser(self.context, HeadlessBrowser.software_gpu(), "the GPU tests of the web")
+        with ServedSite(tree.folder / "bin") as site, browser as debugging:
             self.context.terminal.step(f'Running the GPU tests of the web on "{api}"' if api else "Running the GPU tests of the web on every device of the build")
             page = site.page("?" + urlencode({"api": api or "", "output": WebGpuTests.PAGE_OUTPUT}), "gpu-tests.html")
             self.context.process.run([Emscripten.node(), WebGpuTests.DRIVER, str(debugging), page, str(WebGpuTests.SECONDS), output, report], stream=True)
-        WebGpuTests.check(json.loads(report.read_text(encoding="utf-8")))
+        WebGpuTests.check(json.loads(report.read_text(encoding="utf-8")), browser.last_lines)
         self.context.terminal.success("The GPU tests of the web passed.")
         return {"tree": str(tree.folder), "graphicsApi": api, "output": str(output)}
 
     @staticmethod
-    def check(report: dict) -> None:
-        """Fails on the report of a page that stopped or threw, whether before or after the tests finished, or whose tests failed or did not finish in time."""
+    def check(report: dict, browser_output: str) -> None:
+        """Fails on the report of a page that stopped or threw, whether before or after the tests finished, or whose tests failed or did not finish in time, with the last lines of the output of the browser, which tell what its GPU process reported."""
         failures = report["failures"]
         status = report["status"]
+        follow = " The last lines of the output of the browser follow." if browser_output else ""
         if failures:
-            raise BuildError(f'The page of the GPU tests of the web stopped with "{failures[0]}", and its output above shows where.')
+            raise BuildError(f'The page of the GPU tests of the web stopped with "{failures[0]}", and its output above shows where.{follow}', details=browser_output)
         if status is None:
-            raise BuildError(f"The GPU tests of the web did not finish within {WebGpuTests.SECONDS} seconds, and their output above shows the last test that ran.")
+            raise BuildError(f"The GPU tests of the web did not finish within {WebGpuTests.SECONDS} seconds, and their output above shows the last test that ran.{follow}", details=browser_output)
         if status != 0:
-            raise BuildError(f"The GPU tests of the web failed with the status {status}, and their output above shows which tests failed.")
+            raise BuildError(f"The GPU tests of the web failed with the status {status}, and their output above shows which tests failed.{follow}", details=browser_output)
