@@ -35,6 +35,7 @@
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/LogListener.hpp"
 #include "support/RecordingEffect.hpp"
 #include "support/RecordingScene.hpp"
 #include "support/TestApplication.hpp"
@@ -42,6 +43,7 @@
 
 namespace haylen::core {
 
+// The results that the completions of the changes write live before the engine fixture of each test, since stopping the engine settles every change still pending, also after a test that gave up waiting for it.
 class SceneManagerTest : public ::testing::Test {
   protected:
     // Writes the scene events of the engine to a log next to the hooks of the scenes, as the event name followed by the scenes it carries.
@@ -157,6 +159,7 @@ class SceneManagerTest : public ::testing::Test {
 };
 
 TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
+    std::optional<SceneManager::Result> result;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     std::optional<SceneLoad::Deferral> first;
@@ -199,7 +202,6 @@ TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
     EXPECT_EQ(scene->getLoadProgress().message, "reading");
 
     // A deferral that goes away before it completed fails the load, so a load never waits for dropped work.
-    std::optional<SceneManager::Result> result;
     scenes.preload(std::make_shared<LoadScene>([](SceneLoad& load) { const SceneLoad::Deferral forgotten = load.defer(); }), {}, [&](const SceneManager::Result& value) { result = value; });
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(result->outcome, SceneManager::Outcome::Failed);
@@ -328,6 +330,7 @@ TEST_F(SceneManagerTest, PushesReplacesAndPopsThroughTheLifecycle) {
 
 TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     std::vector<std::string> log;
+    std::vector<SceneManager::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
@@ -338,7 +341,6 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     auto effect = std::make_shared<test::RecordingEffect>(0.5F, 0.5F);
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loading = test::RecordingScene::Load::Deferred;
-    std::vector<SceneManager::Outcome> outcomes;
     scenes.replace(game, {.transition = {.duration = 1.0F, .effect = effect}, .params = std::string("level 3"), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
     log.clear();
 
@@ -581,6 +583,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
 TEST_F(SceneManagerTest, PreloadsAssetGroupsIntoTheProgressOfTheLoad) {
     std::vector<std::string> log;
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU);
+    std::optional<SceneManager::Result> result;
     test::EngineFixture fixture({{"content/world/grass.png", std::string(image.begin(), image.end())}, {"content/world/stone.png", std::string(image.begin(), image.end())}});
     assets::Manager& assets = fixture.engine().getAssets();
     assets.defineGroup("world", {{.path = "world/"}});
@@ -602,7 +605,6 @@ TEST_F(SceneManagerTest, PreloadsAssetGroupsIntoTheProgressOfTheLoad) {
     // The assets of a group that cannot load fail the load, which names every one of them.
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
     broken->groups = {"broken"};
-    std::optional<SceneManager::Result> result;
     scenes.push(broken, {.completion = [&](const SceneManager::Result& value) { result = value; }});
     ASSERT_TRUE(fixture.frameUntil([&] { return result.has_value(); }));
     EXPECT_EQ(result->outcome, SceneManager::Outcome::Failed);
@@ -618,6 +620,7 @@ TEST_F(SceneManagerTest, PreloadsAssetGroupsIntoTheProgressOfTheLoad) {
 
 TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
     std::vector<std::string> log;
+    std::vector<SceneManager::Result> results;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
@@ -625,12 +628,11 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
     fixture.frames(1);
     const EventRecorder events(fixture.engine(), log);
     std::vector<std::string> lines;
-    const std::uint64_t listener = Log::addListener([&lines](Log::Level, std::string_view line) { lines.emplace_back(line); });
+    test::LogListener listener([&lines](Log::Level, std::string_view line) { lines.emplace_back(line); });
 
     // A load that fails while the cover plays lets the cover finish and reveals the menu again.
     auto broken = std::make_shared<test::RecordingScene>("broken", log);
     broken->loading = test::RecordingScene::Load::Failing;
-    std::vector<SceneManager::Result> results;
     scenes.push(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { results.push_back(result); }});
     log.clear();
     fixture.frames(4, 0.125);
@@ -643,7 +645,7 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
     EXPECT_EQ(menu->getState(), Scene::State::Active);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::find_if(lines.begin(), lines.end(), [](const std::string& line) { return line.find("A scene could not load: broken cannot load") != std::string::npos; }), lines.end());
-    Log::removeListener(listener);
+    listener.stop();
 
     // A load that fails during the hold brings back the menu, which waited to exit.
     auto late = std::make_shared<test::RecordingScene>("late", log);
@@ -726,6 +728,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
     }
 
     // An error handler takes the failure instead and routes the app to another scene, which comes after the reveal.
+    std::vector<SceneManager::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
@@ -734,7 +737,6 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToTheErrorHandler)
     broken->loading = test::RecordingScene::Load::Deferred;
     auto fallback = std::make_shared<test::RecordingScene>("fallback", log);
     std::vector<std::string> errors;
-    std::vector<SceneManager::Outcome> outcomes;
     // clang-format off
     scenes.replace(broken, {.transition = graphics2d::SceneTransition::fade(0.5F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .onError = [&](const core::AppError& error) {
         errors.emplace_back(error.what());
@@ -787,6 +789,7 @@ TEST_F(SceneManagerTest, LeavesTheFrameIncompleteWhileTheFirstSceneLoads) {
 
 TEST_F(SceneManagerTest, QueuesChangesInRequestOrder) {
     std::vector<std::string> log;
+    std::vector<std::string> order;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     scenes.push(std::make_shared<test::RecordingScene>("menu", log));
@@ -795,7 +798,6 @@ TEST_F(SceneManagerTest, QueuesChangesInRequestOrder) {
     auto first = std::make_shared<test::RecordingScene>("first", log);
     first->loading = test::RecordingScene::Load::Deferred;
     auto second = std::make_shared<test::RecordingScene>("second", log);
-    std::vector<std::string> order;
     scenes.replace(first, {.completion = [&](const SceneManager::Result&) { order.emplace_back("replace"); }});
     scenes.push(second, {.completion = [&](const SceneManager::Result&) { order.emplace_back("push"); }});
     scenes.pop({}, [&](const SceneManager::Result&) { order.emplace_back("pop"); });
@@ -814,6 +816,7 @@ TEST_F(SceneManagerTest, QueuesChangesInRequestOrder) {
 // A change whose hook fails ends there, so once the app recovers no step runs again and pops one scene more.
 TEST_F(SceneManagerTest, ChangesWhoseHookFailsEndWhereTheyFailed) {
     std::vector<std::string> log;
+    std::optional<SceneManager::Result> popped;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
@@ -826,7 +829,6 @@ TEST_F(SceneManagerTest, ChangesWhoseHookFailsEndWhereTheyFailed) {
     };
     // clang-format on
 
-    std::optional<SceneManager::Result> popped;
     scenes.push(menu);
     scenes.push(pause);
     fixture.frames(1);
@@ -847,11 +849,11 @@ TEST_F(SceneManagerTest, ChangesWhoseHookFailsEndWhereTheyFailed) {
 
 TEST_F(SceneManagerTest, ChangesThatCannotStartFailWithoutHoldingTheQueue) {
     std::vector<std::string> log;
+    std::optional<SceneManager::Result> rejected;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
     auto game = std::make_shared<test::RecordingScene>("game", log);
-    std::optional<SceneManager::Result> rejected;
     scenes.push(menu);
     scenes.push(menu, {.completion = [&](const SceneManager::Result& result) { rejected = result; }});
     scenes.push(game);
@@ -873,6 +875,8 @@ TEST_F(SceneManagerTest, ChangesThatCannotStartFailWithoutHoldingTheQueue) {
 
 TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     std::vector<std::string> log;
+    std::vector<SceneManager::Outcome> preloads;
+    std::vector<SceneManager::Outcome> others;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     auto menu = std::make_shared<test::RecordingScene>("menu", log);
@@ -882,7 +886,6 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     // The game loads while the menu runs, without any change.
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loading = test::RecordingScene::Load::Deferred;
-    std::vector<SceneManager::Outcome> preloads;
     scenes.preload(game, std::string("save 2"), [&](const SceneManager::Result& result) { preloads.push_back(result.outcome); });
     EXPECT_EQ(game->getState(), Scene::State::Loading);
     EXPECT_FALSE(scenes.isTransitioning());
@@ -919,7 +922,6 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
     spare->loading = test::RecordingScene::Load::Deferred;
     auto other = std::make_shared<test::RecordingScene>("other", log);
     other->loading = test::RecordingScene::Load::Deferred;
-    std::vector<SceneManager::Outcome> others;
     scenes.preload(spare, {}, [&](const SceneManager::Result& result) { preloads.push_back(result.outcome); });
     scenes.preload(other, {}, [&](const SceneManager::Result& result) { others.push_back(result.outcome); });
     scenes.cancelPreload(*spare);
@@ -942,12 +944,12 @@ TEST_F(SceneManagerTest, PreloadsScenesInTheBackground) {
 }
 
 TEST_F(SceneManagerTest, SettlesPreloadsWhoseSceneFailsToUnload) {
+    std::vector<SceneManager::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     std::optional<SceneLoad::Deferral> deferral;
     auto broken = std::make_shared<LoadScene>([&](SceneLoad& context) { deferral.emplace(context.defer()); });
     broken->unloadFailure = "the unload broke";
-    std::vector<SceneManager::Outcome> outcomes;
     scenes.preload(broken, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); });
     EXPECT_THROW(scenes.cancelPreload(*broken), core::AppError);
     EXPECT_EQ(outcomes, std::vector<SceneManager::Outcome>{SceneManager::Outcome::Dropped});
@@ -1250,6 +1252,7 @@ TEST_F(SceneManagerTest, CustomEffectsChooseWhereTheyCoverTheScreen) {
 
 TEST_F(SceneManagerTest, PopsToLevelsAndListsTheStack) {
     std::vector<std::string> log;
+    std::vector<SceneManager::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     auto root = std::make_shared<test::RecordingScene>("root", log);
@@ -1276,7 +1279,6 @@ TEST_F(SceneManagerTest, PopsToLevelsAndListsTheStack) {
 
     // A pop that changes nothing ends without hooks.
     log.clear();
-    std::vector<SceneManager::Outcome> outcomes;
     scenes.popTo(5, {}, [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); });
     scenes.popToRoot();
     fixture.frames(1);
@@ -1475,6 +1477,7 @@ TEST_F(SceneManagerTest, ScenesThatFailToLeaveStillUnloadAndRaiseTheFirstFailure
 
 TEST_F(SceneManagerTest, ASceneThatClearsTheStackWhileItRendersEndsTheTransition) {
     std::vector<std::string> log;
+    std::vector<SceneManager::Outcome> outcomes;
     test::EngineFixture fixture;
     SceneManager& scenes = fixture.engine().getScenes();
     bool clearing = false;
@@ -1490,7 +1493,6 @@ TEST_F(SceneManagerTest, ASceneThatClearsTheStackWhileItRendersEndsTheTransition
 
     // The effect would draw after the scene in the frame of the cover, when the change is already gone.
     auto effect = std::make_shared<test::RecordingEffect>(0.5F, 0.5F);
-    std::vector<SceneManager::Outcome> outcomes;
     scenes.replace(std::make_shared<test::RecordingScene>("game", log), {.transition = {.duration = 1.0F, .effect = effect}, .completion = [&outcomes](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }});
     clearing = true;
     fixture.frames(1, 0.25);

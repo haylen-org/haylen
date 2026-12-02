@@ -29,6 +29,7 @@
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/DrawingScene.hpp"
+#include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
@@ -143,9 +144,9 @@ TEST_F(ErrorScreenTest, ShowsNoExcerptOfAFileThatCannotBeRead) {
     auto files = std::make_shared<haylen::io::MemoryPackage>("app", std::map<std::string, std::vector<std::uint8_t>>{{"source/broken.lua", test::TestFiles::bytes("error('boom')\n")}});
     haylen::core::Engine engine(host, std::make_shared<UnreadablePackage>(files, "source/broken.lua"), haylen::core::AppConfig{}, std::make_unique<test::TestApplication>(nullptr));
     std::vector<std::string> lines;
-    const std::uint64_t listener = haylen::core::Log::addListener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
+    test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
     const haylen::core::ErrorScreen screen(engine, raiseAt("source/broken.lua", 1, "boom"), true);
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
 
     // The screen explains an error that already happened, so a file it cannot read only costs it the excerpt.
     EXPECT_TRUE(screen.getExcerpt().empty());
@@ -156,10 +157,10 @@ TEST_F(ErrorScreenTest, ShowsNoExcerptOfAFileThatCannotBeRead) {
 
 TEST_F(ErrorScreenTest, ReportsTheWholeErrorAsPlainText) {
     std::vector<std::string> logged;
-    const std::uint64_t listener = haylen::core::Log::addListener([&logged](haylen::core::Log::Level, std::string_view line) { logged.emplace_back(line); });
+    test::LogListener listener([&logged](haylen::core::Log::Level, std::string_view line) { logged.emplace_back(line); });
     test::LuaFixture fixture = startFailingApp();
     fixture.frames(1);
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
 
     ASSERT_NE(fixture.engine().getError(), nullptr);
     const haylen::core::ErrorScreen screen(fixture.engine(), *fixture.engine().getError(), true);

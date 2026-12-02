@@ -32,6 +32,7 @@
 #include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -115,12 +116,14 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
 
         std::string failure;
         bool done = false;
+        // The read ends with this call, so a read that the wait gave up on never writes into it later.
+        const core::LifetimeSource reading;
         // clang-format off
         fixture->engine().getGraphics().readTarget(target, [&](std::optional<graphics::Image> read, const std::string& error) {
             image = std::move(read);
             failure = error;
             done = true;
-        });
+        }, reading.getLifetime());
         // clang-format on
         ASSERT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the scene \"" << name << "\" never finished.";
         ASSERT_TRUE(image.has_value()) << failure;

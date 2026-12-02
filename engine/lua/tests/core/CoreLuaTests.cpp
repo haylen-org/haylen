@@ -10,6 +10,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/platform/Event.hpp"
+#include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 
@@ -157,7 +158,7 @@ TEST(CoreLuaTest, ReportsTheFixedStepClock) {
 TEST(CoreLuaTest, WritesLogsAtTheCurrentLevel) {
     test::LuaFixture fixture;
     std::vector<std::pair<haylen::core::Log::Level, std::string>> lines;
-    const std::uint64_t listener = haylen::core::Log::addListener([&lines](haylen::core::Log::Level level, std::string_view line) { lines.emplace_back(level, std::string(line)); });
+    test::LogListener listener([&lines](haylen::core::Log::Level level, std::string_view line) { lines.emplace_back(level, std::string(line)); });
     fixture.runLua("log = require('haylen.log')");
     EXPECT_EQ(fixture.lua("return log.level()"), "info");
 
@@ -170,7 +171,7 @@ TEST(CoreLuaTest, WritesLogsAtTheCurrentLevel) {
     fixture.runLua("log.setLevel('error') log.warning('dropped')");
     EXPECT_EQ(fixture.lua("return log.level()"), "error");
 
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
     haylen::core::Log::setLevel(haylen::core::Log::Level::Info);
     ASSERT_EQ(lines.size(), 4U);
     EXPECT_EQ(lines[0].first, haylen::core::Log::Level::Info);

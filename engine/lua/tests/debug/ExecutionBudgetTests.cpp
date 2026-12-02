@@ -21,6 +21,7 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "support/DebugClient.hpp"
 #include "support/EventLoop.hpp"
+#include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -122,7 +123,7 @@ require('haylen.scene').push({update = function() while true do end end})
     runUntilCancelled();
 
     std::vector<std::string> lines;
-    const std::uint64_t listener = haylen::core::Log::addListener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
+    test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
     std::string raised;
     try {
         const haylen::core::TypeDescriptor* ping = fixture->engine().getTypes().findEvent("ping");
@@ -131,7 +132,7 @@ require('haylen.scene').push({update = function() while true do end end})
     } catch (const std::exception& failure) {
         raised = failure.what();
     }
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
 
     EXPECT_TRUE(std::ranges::none_of(lines, [](const std::string& line) { return line.find("The waiting coroutine ran.") != std::string::npos; })) << ::testing::PrintToString(lines);
     EXPECT_NE(raised.find("ran for more than 100 ms in \"update\""), std::string::npos) << raised;
@@ -162,9 +163,9 @@ TEST_F(ExecutionBudgetTest, KeepsWhatFinalizersDo) {
     EXPECT_EQ(fixture->lua("local marker = {__gc = true} setmetatable({}, marker) return tostring(marker.__gc)"), "true");
 
     std::vector<std::string> lines;
-    const std::uint64_t listener = haylen::core::Log::addListener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
+    test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
     fixture->lua("setmetatable({}, {__gc = function() error('broken finalizer') end}) collectgarbage()");
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
     EXPECT_TRUE(std::ranges::any_of(lines, [](const std::string& line) { return line.find("broken finalizer") != std::string::npos; })) << ::testing::PrintToString(lines);
     EXPECT_FALSE(fixture->engine().isCancelled());
 }
@@ -240,9 +241,9 @@ TEST_F(ExecutionBudgetTest, LetsTheStopOfAnAppWhoseMemoryRanOutRun) {
     ASSERT_EQ(error().getCode(), haylen::core::AppError::Code::Memory);
 
     std::vector<std::string> lines;
-    const std::uint64_t listener = haylen::core::Log::addListener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
+    test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
     fixture.reset();
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
     EXPECT_TRUE(std::ranges::any_of(lines, [](const std::string& line) { return line.find("Unloaded with 2000 texts.") != std::string::npos; })) << ::testing::PrintToString(lines);
 }
 

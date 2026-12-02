@@ -33,6 +33,7 @@
 #include "runtime/WeakReference.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EnumNamesCheck.hpp"
+#include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 
@@ -143,7 +144,7 @@ TEST(WarningsTest, WritesTheWarningsOfLuaToTheLog) {
     test::LuaFixture fixture;
     std::vector<std::string> lines;
     // clang-format off
-    const std::uint64_t listener = haylen::core::Log::addListener([&lines](haylen::core::Log::Level level, std::string_view line) {
+    test::LogListener listener([&lines](haylen::core::Log::Level level, std::string_view line) {
         if (level == haylen::core::Log::Level::Warning) {
             lines.emplace_back(line);
         }
@@ -158,7 +159,7 @@ TEST(WarningsTest, WritesTheWarningsOfLuaToTheLog) {
         warn('Shown ', 'in pieces.')
     )");
     // clang-format on
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
 
     ASSERT_EQ(lines.size(), 2U);
     EXPECT_NE(lines[0].find("Lua warning: error in __gc (test:2: The finalizer failed.)"), std::string::npos) << lines[0];

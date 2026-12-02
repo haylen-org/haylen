@@ -36,6 +36,7 @@
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/LogListener.hpp"
 
 namespace haylen::graphics3d {
 
@@ -347,7 +348,7 @@ TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepth) {
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
     std::vector<std::string> warnings;
     // clang-format off
-    const std::uint64_t listener = core::Log::addListener([&warnings](core::Log::Level level, std::string_view line) {
+    test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
         if (level == core::Log::Level::Warning) {
             warnings.emplace_back(line);
         }
@@ -368,7 +369,7 @@ TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepth) {
     }));
     // clang-format on
     fixture.frames(3);
-    core::Log::removeListener(listener);
+    listener.stop();
 
     const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
     EXPECT_EQ(device.getLastFrame().passes.size(), 3U);
@@ -519,7 +520,7 @@ TEST(Renderer3DDeviceTest, WeighsTheSamplesOfViewsWhereTheDeviceReadsThem) {
         test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
         std::vector<std::string> notes;
         // clang-format off
-        const std::uint64_t listener = core::Log::addListener([&notes](core::Log::Level, std::string_view line) {
+        test::LogListener listener([&notes](core::Log::Level, std::string_view line) {
             notes.emplace_back(line);
         });
         // clang-format on
@@ -537,7 +538,7 @@ TEST(Renderer3DDeviceTest, WeighsTheSamplesOfViewsWhereTheDeviceReadsThem) {
         }));
         // clang-format on
         fixture.frames(3);
-        core::Log::removeListener(listener);
+        listener.stop();
 
         const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
         const gpu::NullDevice::FrameRecord& frame = device.getLastFrame();

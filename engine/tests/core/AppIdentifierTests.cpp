@@ -15,6 +15,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/headless/HeadlessHost.hpp"
+#include "support/LogListener.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
 #include "support/TestFiles.hpp"
@@ -121,7 +122,7 @@ TEST_F(AppIdentifierTest, AScreenThatBelongsToNoAppKeepsNoFiles) {
     const test::TemporaryDirectory directory;
     std::vector<std::string> lines;
     // clang-format off
-    const std::uint64_t listener = Log::addListener([&lines](Log::Level level, std::string_view line) {
+    test::LogListener listener([&lines](Log::Level level, std::string_view line) {
         if (level != Log::Level::Info && level != Log::Level::Debug) {
             lines.emplace_back(line);
         }
@@ -133,7 +134,7 @@ TEST_F(AppIdentifierTest, AScreenThatBelongsToNoAppKeepsNoFiles) {
         engine.start();
         EXPECT_FALSE(engine.getStorage().isAvailable());
     }
-    Log::removeListener(listener);
+    listener.stop();
 
     EXPECT_TRUE(lines.empty()) << lines.front();
     EXPECT_FALSE(std::filesystem::exists(directory.getPath() / "data"));

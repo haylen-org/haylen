@@ -25,6 +25,7 @@
 #include "haylen/platform/Event.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/ContentAppFixture.hpp"
+#include "support/LogListener.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
@@ -259,7 +260,7 @@ TEST_F(ContentManagerTest, LogsAPrefetchThatFailsWhileNothingAwaitsItAndKeepsThe
 
     std::vector<std::string> lines;
     // clang-format off
-    const std::uint64_t listener = haylen::core::Log::addListener([&lines](haylen::core::Log::Level level, std::string_view line) {
+    test::LogListener listener([&lines](haylen::core::Log::Level level, std::string_view line) {
         if (level == haylen::core::Log::Level::Warning && line.find("ahead of time") != std::string_view::npos) {
             lines.emplace_back(line);
         }
@@ -273,7 +274,7 @@ TEST_F(ContentManagerTest, LogsAPrefetchThatFailsWhileNothingAwaitsItAndKeepsThe
         engine->frame(1.0 / 60.0);
     }
 
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
     ASSERT_TRUE(logged);
     ASSERT_EQ(lines.size(), 1U);
     EXPECT_NE(lines.front().find("The asset \"levels/forest.json\" did not reach the device ahead of time: "), std::string::npos) << lines.front();

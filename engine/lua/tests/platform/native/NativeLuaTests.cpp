@@ -16,6 +16,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
+#include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestPaths.hpp"
 
@@ -315,13 +316,13 @@ TEST_F(NativeLuaTest, GivesLibrariesTheInterfaceOfTheEngine) {
 TEST_F(NativeLuaTest, RefusesEventsAndHandlersWithoutNames) {
     std::vector<std::string> lines;
     // clang-format off
-    const std::uint64_t listener = haylen::core::Log::addListener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
+    test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
     // clang-format on
     const HaylenNativeApi& api = haylen::platform::NativeApi::get();
     api.emit(nullptr, "{}", nullptr, 0, 0);
     api.emit("", "{}", nullptr, 0, 0);
     api.registerHandler(nullptr, [](void*, std::uint64_t, const char*, const char*, const HaylenNativeBuffer*, std::size_t) {}, nullptr, nullptr);
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
     ASSERT_EQ(lines.size(), 3U);
     EXPECT_NE(lines[0].find("Haylen could not finish \"emit\". An event needs a name."), std::string::npos);
     EXPECT_NE(lines[2].find("A native library registered a handler without a method name."), std::string::npos);

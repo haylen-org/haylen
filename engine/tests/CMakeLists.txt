@@ -306,6 +306,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/AllocationTracker.cpp
   support/AudioFiles.cpp
   support/ContentParsers.cpp
+  support/ConsoleRequests.cpp
   support/ContentServer.cpp
   support/CountingPackage.cpp
   support/DamagedFonts.cpp
@@ -313,6 +314,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/FontCollection.cpp
   support/EngineFixture.cpp
   support/EventLog.cpp
+  support/LogListener.cpp
   support/EventLoop.cpp
   support/FakeVideoDecoder.cpp
   support/GltfFiles.cpp

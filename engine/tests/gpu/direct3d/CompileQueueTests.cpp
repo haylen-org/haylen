@@ -24,20 +24,20 @@ class CompileQueueTest : public ::testing::Test {
 
 TEST_F(CompileQueueTest, RunsEveryJobItIsGiven) {
     CompileQueue queue(2);
-    std::atomic<int> ran = 0;
-    std::promise<void> done;
+    auto ran = std::make_shared<std::atomic<int>>(0);
+    auto done = std::make_shared<std::promise<void>>();
     constexpr int kJobs = 8;
     for (int index = 0; index < kJobs; ++index) {
         // clang-format off
-        queue.post([&ran, &done] {
-            if (++ran == kJobs) {
-                done.set_value();
+        queue.post([ran, done] {
+            if (++*ran == kJobs) {
+                done->set_value();
             }
         });
         // clang-format on
     }
 
-    EXPECT_EQ(done.get_future().wait_for(std::chrono::seconds(10)), std::future_status::ready);
+    EXPECT_EQ(done->get_future().wait_for(std::chrono::seconds(10)), std::future_status::ready);
 }
 
 // A compilation that runs while the app quits never holds the quit up, and the ones that did not start never run.
@@ -71,9 +71,9 @@ TEST_F(CompileQueueTest, GoesAwayWithoutWaitingForTheJobThatRuns) {
 // A job queued while the only free thread is about to take another one starts a thread of its own, so it never waits for a long compilation that runs.
 TEST_F(CompileQueueTest, StartsAThreadWhenTheJobsOutnumberTheFreeThreads) {
     CompileQueue queue(2);
-    std::promise<void> warmed;
-    queue.post([&warmed] { warmed.set_value(); });
-    ASSERT_EQ(warmed.get_future().wait_for(std::chrono::seconds(10)), std::future_status::ready);
+    auto warmed = std::make_shared<std::promise<void>>();
+    queue.post([warmed] { warmed->set_value(); });
+    ASSERT_EQ(warmed->get_future().wait_for(std::chrono::seconds(10)), std::future_status::ready);
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
     auto release = std::make_shared<std::promise<void>>();
@@ -117,10 +117,10 @@ TEST_F(CompileQueueTest, WithdrawsOnlyTheJobsThatDidNotStart) {
     EXPECT_TRUE(queue.withdraw(queued));
     EXPECT_FALSE(queue.withdraw(queued));
 
-    std::promise<void> after;
-    queue.post([&after] { after.set_value(); });
+    auto after = std::make_shared<std::promise<void>>();
+    queue.post([after] { after->set_value(); });
     release->set_value();
-    EXPECT_EQ(after.get_future().wait_for(std::chrono::seconds(10)), std::future_status::ready);
+    EXPECT_EQ(after->get_future().wait_for(std::chrono::seconds(10)), std::future_status::ready);
     EXPECT_FALSE(*waiting);
 }
 

@@ -15,6 +15,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/StoragePlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::storage {
@@ -367,7 +368,7 @@ TEST(StoragePluginTest, StartsWithDefaultPreferencesWhenTheFileIsDamaged) {
     std::vector<std::string> warnings;
     std::mutex logMutex;
     // clang-format off
-    const std::uint64_t listener = haylen::core::Log::addListener([&](haylen::core::Log::Level level, std::string_view line) {
+    test::LogListener listener([&](haylen::core::Log::Level level, std::string_view line) {
         const std::scoped_lock lock(logMutex);
         if (level == haylen::core::Log::Level::Warning) {
             warnings.emplace_back(line);
@@ -375,7 +376,7 @@ TEST(StoragePluginTest, StartsWithDefaultPreferencesWhenTheFileIsDamaged) {
     });
     // clang-format on
     fixture.restart();
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
 
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::StoragePlugin>().getPreferences().getValues(), haylen::core::Json::object());
@@ -391,7 +392,7 @@ TEST(StoragePluginTest, LogsPreferencesThatCannotBeSaved) {
     std::vector<std::string> errors;
     std::mutex logMutex;
     // clang-format off
-    const std::uint64_t listener = haylen::core::Log::addListener([&](haylen::core::Log::Level level, std::string_view line) {
+    test::LogListener listener([&](haylen::core::Log::Level level, std::string_view line) {
         const std::scoped_lock lock(logMutex);
         if (level == haylen::core::Log::Level::Error) {
             errors.emplace_back(line);
@@ -400,7 +401,7 @@ TEST(StoragePluginTest, LogsPreferencesThatCannotBeSaved) {
     // clang-format on
     fixture.runLua("require('haylen.preferences').set('volume', 0.5)");
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
 
     EXPECT_TRUE(std::ranges::any_of(errors, [](const std::string& line) { return line.find("The preferences could not be saved: The storage file \"preferences.json\" could not be written.") != std::string::npos; }));
     EXPECT_TRUE(fixture.engine().getPlugin<haylen::plugins::StoragePlugin>().getPreferences().isDirty());

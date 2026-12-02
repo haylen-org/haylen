@@ -6,7 +6,7 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/debug/Console.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
-#include "platform/ConsoleRelay.hpp"
+#include "support/ConsoleRequests.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::debug {
@@ -48,8 +48,9 @@ TEST(ConsoleLuaTest, RunsLinesFromOutsideOnlyInDevelopmentOrWhenTheAppTurnsItOn)
 
         std::string answer;
         haylen::core::Json commands;
-        haylen::platform::ConsoleRelay::submit("help", [&answer](const haylen::debug::Console::Result& result) { answer = result.output; });
-        haylen::platform::ConsoleRelay::requestCommands([&commands](const haylen::core::Json& list) { commands = list; });
+        test::ConsoleRequests requests;
+        requests.submit("help", [&answer](const haylen::debug::Console::Result& result) { answer = result.output; });
+        requests.requestCommands([&commands](const haylen::core::Json& list) { commands = list; });
         fixture.frames(1);
         EXPECT_EQ(answer, "The console is off outside development runs. Set \"debug.console\" to true in \"haylen.json\" to turn it on.");
         EXPECT_EQ(commands, haylen::core::Json::array());
@@ -61,8 +62,9 @@ TEST(ConsoleLuaTest, RunsLinesFromOutsideOnlyInDevelopmentOrWhenTheAppTurnsItOn)
         test::LuaFixture fixture({{"haylen.json", R"({"name": "Console", "identifier": "com.haylen.console", "debug": {"console": true}})"}});
         std::string answer;
         haylen::core::Json commands;
-        haylen::platform::ConsoleRelay::submit("pause true", [&answer](const haylen::debug::Console::Result& result) { answer = result.output; });
-        haylen::platform::ConsoleRelay::requestCommands([&commands](const haylen::core::Json& list) { commands = list; });
+        test::ConsoleRequests requests;
+        requests.submit("pause true", [&answer](const haylen::debug::Console::Result& result) { answer = result.output; });
+        requests.requestCommands([&commands](const haylen::core::Json& list) { commands = list; });
         fixture.frames(1);
         EXPECT_EQ(answer, "The app is paused.");
         EXPECT_TRUE(fixture.engine().isPaused());

@@ -201,9 +201,10 @@ TEST_F(JobSystemTest, RunReportsExceptions) {
 }
 
 TEST_F(JobSystemTest, PostAndPostIoRunInBackground) {
+    // The count outlives the job system, which waits for the jobs that run as it goes.
+    std::atomic<int> count{0};
     JobSystem jobs([](const std::string& message) { FAIL() << message; });
 
-    std::atomic<int> count{0};
     jobs.schedule([&] { ++count; });
     jobs.schedule([&] { ++count; }, {.pool = JobSystem::Pool::Io});
     jobs.postToFrame([&] { ++count; });

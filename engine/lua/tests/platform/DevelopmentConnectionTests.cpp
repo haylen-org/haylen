@@ -26,6 +26,7 @@
 #include "platform/headless/HeadlessHost.hpp"
 #include "platform/headless/HeadlessPlayer.hpp"
 #include "support/EventLoop.hpp"
+#include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 
@@ -142,7 +143,7 @@ TEST(DevelopmentConnectionTest, AppliesPushedFilesAndRefusesPathsOutsideThePacka
     std::vector<std::string> lines;
     std::mutex linesMutex;
     // clang-format off
-    const std::uint64_t listener = haylen::core::Log::addListener([&](haylen::core::Log::Level, std::string_view line) {
+    test::LogListener listener([&](haylen::core::Log::Level, std::string_view line) {
         const std::scoped_lock lock(linesMutex);
         lines.emplace_back(line);
     });
@@ -174,7 +175,7 @@ TEST(DevelopmentConnectionTest, AppliesPushedFilesAndRefusesPathsOutsideThePacka
     // The restart that the server asks for restarts the app, which tells the server why.
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().isRestartRequested(); }));
     ASSERT_TRUE(fixture.frameUntil([&] { return std::ranges::any_of(server.getMessages(), [](const haylen::core::Json& message) { return message.at("type") == "report" && message.value("restarted", false); }); }));
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
     const std::scoped_lock lock(linesMutex);
     EXPECT_TRUE(std::ranges::any_of(lines, [](const std::string& line) { return line.find("The development server sent the path \"../secret.lua\", which is not a file of the package, so it was refused.") != std::string::npos; }));
     EXPECT_EQ(std::ranges::count_if(lines, [](const std::string& line) { return line.find("The development server sent a message that this engine does not know.") != std::string::npos; }), 4);

@@ -17,6 +17,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -59,7 +60,8 @@ class ModuleReloadTest : public ::testing::Test {
     // Saves the files, removes the removed ones and returns the report of the batch that applied both.
     haylen::core::Json applyAndReport(const std::map<std::string, std::string>& files, const std::vector<std::string>& removed = {}) {
         haylen::core::Json report;
-        const haylen::core::Connection connection = fixture->engine().getPlugin<haylen::plugins::HotReloadPlugin>().reloaded.connect([&report](const haylen::plugins::HotReloadPlugin::Report& value) { report = value.toJson(); });
+        const haylen::core::LifetimeSource reporting;
+        const haylen::core::Connection connection = fixture->engine().getPlugin<haylen::plugins::HotReloadPlugin>().reloaded.connect([&report](const haylen::plugins::HotReloadPlugin::Report& value) { report = value.toJson(); }, {.owner = reporting.getLifetime()});
         std::vector<std::string> paths;
         for (const auto& [path, source] : files) {
             fixture->package().setFile(path, test::TestFiles::bytes(source));

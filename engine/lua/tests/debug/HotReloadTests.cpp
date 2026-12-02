@@ -34,6 +34,7 @@
 #include "haylen/text/Font.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/FontCollection.hpp"
+#include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
@@ -117,7 +118,7 @@ TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
     std::vector<std::string> log;
     std::mutex logMutex;
     // clang-format off
-    const std::uint64_t listener = haylen::core::Log::addListener([&](haylen::core::Log::Level, std::string_view line) {
+    test::LogListener listener([&](haylen::core::Log::Level, std::string_view line) {
         const std::scoped_lock lock(logMutex);
         log.emplace_back(line);
     });
@@ -152,7 +153,7 @@ TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
     directory.write("hot/source/main.lua", "-- edited");
     touch(directory.getPath() / "hot/source/main.lua", 5);
     EXPECT_TRUE(watched.runUntil([&] { return engine.isRestartRequested(); }));
-    haylen::core::Log::removeListener(listener);
+    listener.stop();
 }
 
 TEST_F(HotReloadPluginTest, ReloadsTheLuaOfAPluginInPlace) {

@@ -25,6 +25,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -201,12 +202,14 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         std::optional<graphics::Image> image;
         std::string failure;
         bool done = false;
+        // The read ends with this call, so a read that the wait gave up on never writes into it later.
+        const core::LifetimeSource reading;
         // clang-format off
         fixture->engine().getGraphics().readTarget(target, [&](std::optional<graphics::Image> read, const std::string& error) {
             image = std::move(read);
             failure = error;
             done = true;
-        });
+        }, reading.getLifetime());
         // clang-format on
         EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the scene never finished.";
         if (!image) {
@@ -753,10 +756,11 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     // clang-format on
     fixture->frames(2);
     std::optional<graphics::Image> apart;
+    const core::LifetimeSource reading;
     // clang-format off
     fixture->engine().getGraphics().readTarget(target, [&apart](std::optional<graphics::Image> read, const std::string&) {
         apart = std::move(read);
-    });
+    }, reading.getLifetime());
     // clang-format on
     ASSERT_TRUE(fixture->frameUntil([&apart] { return apart.has_value(); }));
     expectColor(*apart, kSize / 2, kSize / 2, {0.0F, 1.0F, 0.0F, 1.0F});
