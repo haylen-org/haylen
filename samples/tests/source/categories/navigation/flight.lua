@@ -1,12 +1,15 @@
--- A bird and a fish in a navigation volume seen from the side: the bird flies over the ridge and around the floating rock and never dives into the pond, and the fish swims only in the water, with the cells of the volume on request.
-local graphics2d = require('haylen.graphics2d')
+-- A bird and a fish in a navigation volume shown in 3D: the bird flies over the ridge and around the floating rock and never dives into the pond, and the fish swims only in the water, with the cells of the volume on request. The volume is thin across the view, so a tap or the right trigger picks a goal on its middle plane.
+local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
+local input = require('haylen.input')
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 local profiler = require('haylen.debug')
 local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
+local OrbitView = require('harness.orbit-view')
+local shapes = require('categories.graphics-3d.shapes')
 
 local Flight = haylen.class('Flight', AlgorithmTest)
 
@@ -18,33 +21,38 @@ local space = navigation3d.buildVolume(world, {cellSize = 0.5, agentRadius = 0.5
 local bird = space:newFilter({excluded = {'water'}})
 local path = space:findPath(from, to, {filter = bird})]]
 
--- The world in meters, which the side view draws at 20 pixels a meter with the ground at the middle of the bottom edge.
-local kScale = 20
-local kGround = 400
-local kBoxes = {
+-- The world in meters: the ground, two walls of the ridge, the tall rock, the floating rock, the pond and the bounds of the volume.
+Flight.boxes = {
     {center = {0, -0.5, 0}, half = {40, 0.5, 3}},
     {center = {-35, 7, 0}, half = {1, 7, 3}},
     {center = {-7, 7, 0}, half = {1, 7, 3}},
     {center = {6, 15, 0}, half = {2, 15, 3}},
     {center = {21, 20, 0}, half = {5, 2, 3}},
 }
-local kPond = {-34, -8, 10}
-local kBounds = {{-38, 0, -1.5}, {38, 36, 1.5}}
+Flight.pond = {-34, -8, 10}
+Flight.bounds = {{-38, 0, -1.5}, {38, 36, 1.5}}
 
-local function toScreen(point)
-    return point.x * kScale, kGround - point.y * kScale
-end
+-- The colors of the rocks, the water, the cells of the volume and the agents in sRGB.
+Flight.colors = {
+    rock = {r = 0.49, g = 0.53, b = 0.64, a = 1},
+    water = {r = 0.18, g = 0.7, b = 0.77, a = 0.55},
+    cell = {r = 0.95, g = 0.97, b = 1, a = 0.12},
+    waterCell = {r = 0.18, g = 0.53, b = 0.96, a = 0.3},
+    bird = {r = 1, g = 0.79, b = 0.24, a = 1},
+    fish = {r = 1, g = 0.54, b = 0.36, a = 1},
+    goal = {r = 0.12, g = 0.11, b = 0.2, a = 1},
+}
 
-local function toWorld(x, y)
-    return m.vec3(x / kScale, (kGround - y) / kScale, 0)
-end
+-- The radius of the line of a path and of an agent.
+Flight.pathRadius = 0.18
+Flight.agentRadius = 0.6
 
 function Flight:enter()
     self:frame{
-        hint = 'Point where the bird and the fish go. The bird keeps out of the pond and the fish keeps in it, so the fish swims only to goals in or near the water.',
+        hint = 'Tap where the bird and the fish go, or aim with the right stick and press the right trigger. The bird keeps out of the pond and the fish keeps in it, so the fish swims only to goals in or near the water. Drag to turn the view, and use the wheel, a pinch, Z or X to move it.',
         code = Flight.code,
         controls = {
-            ui.checkbox{id = 'cells', text = 'Show the cells', checked = false, onChange = function(event) self.showCells = event.checked end},
+            ui.checkbox{id = 'cells', text = 'Show the cells', checked = false, onChange = function(event) self:showCells(event.checked) end},
             ui.checkbox{id = 'smooth', text = 'Smooth paths', checked = true, onChange = function(event)
                 self.smooth = event.checked
                 self:plan(self.goal)
@@ -52,22 +60,110 @@ function Flight:enter()
         },
         focus = 'cells',
     }
-    self.showCells = false
+    local actions = {}
+    for _, action in ipairs(AlgorithmTest.actions) do
+        actions[#actions + 1] = action
+    end
+    for _, list in ipairs({require('harness.pointer').actions, OrbitView.actions({stick = false, triggers = false})}) do
+        for _, action in ipairs(list) do
+            actions[#actions + 1] = action
+        end
+    end
+    self:loadActions({actions = actions})
     self.smooth = true
     local geometry = navigation3d.newGeometry()
-    for _, box in ipairs(kBoxes) do
+    for _, box in ipairs(Flight.boxes) do
         geometry:addBox(m.obb(box.center, nil, box.half))
     end
-    geometry:addVolume({m.vec3(kPond[1], 0, -3), m.vec3(kPond[1], 0, 3), m.vec3(kPond[2], 0, 3), m.vec3(kPond[2], 0, -3)}, 0, kPond[3], {area = 'water'})
+    local pond = Flight.pond
+    geometry:addVolume({m.vec3(pond[1], 0, -3), m.vec3(pond[1], 0, 3), m.vec3(pond[2], 0, 3), m.vec3(pond[2], 0, -3)}, 0, pond[3], {area = 'water'})
     profiler.beginScope('bake')
-    self.space = navigation3d.buildVolume(geometry, {cellSize = 0.5, agentRadius = 0.5, bounds = m.box(kBounds[1], kBounds[2])})
+    self.space = navigation3d.buildVolume(geometry, {cellSize = 0.5, agentRadius = 0.5, bounds = m.box(Flight.bounds[1], Flight.bounds[2])})
     profiler.endScope()
     self.birdFilter = self.space:newFilter({excluded = {'water'}})
     self.fishFilter = self.space:newFilter({excluded = {'open'}})
-    self.bird = {position = m.vec3(-26, 24, 0), path = nil, corner = 1, speed = 9, color = '#FFFFC93C'}
-    self.fish = {position = m.vec3(-24, 4, 0), path = nil, corner = 1, speed = 5, color = '#FFFF8A5C'}
-    self.cells = self.space:cells()
+    self.bird = {position = m.vec3(-26, 24, 0), path = nil, corner = 1, speed = 9, color = Flight.colors.bird}
+    self.fish = {position = m.vec3(-24, 4, 0), path = nil, corner = 1, speed = 5, color = Flight.colors.fish}
+    self:showWorld()
     self:plan(m.vec3(30, 6, 0))
+end
+
+-- The material of a color of `Flight.colors`, blended when the color is see-through.
+function Flight.material(color)
+    return graphics3d.newMaterial({baseColor = color, roughness = 0.7, alphaMode = color.a < 1 and 'blend' or 'opaque'})
+end
+
+-- The rocks, the pond, the agents with a line for each path and the goal, in the render world of the orbit view.
+function Flight:showWorld()
+    self.orbit = OrbitView({bounds = m.box(Flight.bounds[1], Flight.bounds[2]), yaw = math.rad(-12), pitch = math.rad(14), shadowDistance = 120})
+    local world = self.orbit.world
+    self.box = shapes.box(1)
+    local rock = Flight.material(Flight.colors.rock)
+    for _, box in ipairs(Flight.boxes) do
+        world:add({mesh = self.box, materials = {rock}, transform = m.compose(box.center, nil, {box.half[1] * 2, box.half[2] * 2, box.half[3] * 2})})
+    end
+    local pond = Flight.pond
+    world:add({mesh = self.box, materials = {Flight.material(Flight.colors.water)}, transform = m.compose({(pond[1] + pond[2]) / 2, pond[3] / 2, 0}, nil, {pond[2] - pond[1], pond[3], 6}), castsShadows = false})
+    local ball = shapes.sphere(Flight.agentRadius)
+    for _, agent in ipairs({self.bird, self.fish}) do
+        local material = Flight.material(agent.color)
+        agent.instance = world:add({mesh = ball, materials = {material}})
+        agent.links = {}
+        agent.material = material
+    end
+    self.goalMarker = world:add({mesh = ball, materials = {Flight.material(Flight.colors.goal)}})
+end
+
+-- Shows the cells of the volume as faint boxes in one mesh, made the first time they show.
+function Flight:showCells(shown)
+    if shown and not self.cells then
+        self.cells = self:cellMesh()
+    end
+    if self.cells then
+        self.cells.visible = shown
+    end
+end
+
+function Flight:cellMesh()
+    local cells = self.space:cells()
+    local open, water = {}, {}
+    for index = 0, #cells // 7 - 1 do
+        local base = index * 7
+        local list = cells[base + 7] == 2 and water or open
+        list[#list + 1] = {cells[base + 1], cells[base + 2], cells[base + 3], cells[base + 4], cells[base + 5], cells[base + 6]}
+    end
+    local positions, indices, submeshes = {}, {}, {}
+    for slot, list in ipairs({open, water}) do
+        local first = #indices + 1
+        for _, cell in ipairs(list) do
+            Flight.addBox(positions, indices, cell)
+        end
+        submeshes[slot] = {firstIndex = first, indexCount = #indices - first + 1, material = slot}
+    end
+    local mesh = graphics3d.newMesh({positions = positions, indices = indices, submeshes = submeshes, generateNormals = 0.5, indexType = 'uint32'})
+    return self.orbit.world:add({mesh = mesh, materials = {Flight.material(Flight.colors.cell), Flight.material(Flight.colors.waterCell)}, castsShadows = false})
+end
+
+-- Adds the twelve triangles of the box from the corner `{minX, minY, minZ, maxX, maxY, maxZ}`, slightly inside it so the faces of two cells never meet.
+function Flight.addBox(positions, indices, cell)
+    local inset = 0.04
+    local low = m.vec3(cell[1] + inset, cell[2] + inset, cell[3] + inset)
+    local high = m.vec3(cell[4] - inset, cell[5] - inset, cell[6] - inset)
+    for _, face in ipairs(shapes.faces) do
+        local base = #positions
+        local n, u, v = face.normal, face.u, face.v
+        for corner, sign in ipairs({{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) do
+            local point = {}
+            for axis = 1, 3 do
+                local along = n[axis] + u[axis] * sign[1] + v[axis] * sign[2]
+                point[axis] = along > 0 and ({high.x, high.y, high.z})[axis] or ({low.x, low.y, low.z})[axis]
+            end
+            positions[base + corner] = m.vec3(point[1], point[2], point[3])
+        end
+        for _, index in ipairs({1, 2, 3, 1, 3, 4}) do
+            indices[#indices + 1] = base + index
+        end
+    end
 end
 
 -- Both agents search the volume for the goal, each with the filter of its element.
@@ -101,11 +197,15 @@ end
 
 function Flight:update(dt)
     Flight.super.update(self, dt)
-    if self.pointer.pressed then
-        self:plan(toWorld(self.pointer.worldX, self.pointer.worldY))
+    self.orbit:update(dt, self.stage)
+    if self.orbit.tapped then
+        self:pick(self.orbit.tapX, self.orbit.tapY)
+    elseif self.pointer.pressed and self.pointer.source == 'gamepad' then
+        self:pick(self.pointer.x, self.pointer.y)
     end
     self:move(self.bird, dt)
     self:move(self.fish, dt)
+    self:place()
 
     local bird, fish = self.bird.path, self.fish.path
     local birdText = bird and string.format('The bird flies %.1f m over %d corners', bird.length, #bird.points) or 'The goal is out of reach of the bird'
@@ -113,46 +213,63 @@ function Flight:update(dt)
     self:status(string.format('%s, %s. %d cells, baked in %s, paths in %s.', birdText, fishText, self.space.cellCount, AlgorithmTest.milliseconds(self:timing('bake')), AlgorithmTest.milliseconds(self:timing('paths'))))
 end
 
--- The sky, the rock and the pond, the cells of the volume as faint squares, then the paths and the agents.
-function Flight:draw(area)
-    graphics2d.drawShape({-790, -450, 1580, 900}, {radius = 18, color = '#FF9ED8F0', layer = -2})
-    local pondLeft, pondTop = toScreen(m.vec3(kPond[1], kPond[3], 0))
-    local pondRight, pondBottom = toScreen(m.vec3(kPond[2], 0, 0))
-    graphics2d.drawShape({pondLeft, pondTop, pondRight - pondLeft, pondBottom - pondTop}, {color = '#C02FB3C4', layer = 1})
-    for _, box in ipairs(kBoxes) do
-        local left, top = toScreen(m.vec3(box.center[1] - box.half[1], box.center[2] + box.half[2], 0))
-        graphics2d.drawShape({left, top, box.half[1] * 2 * kScale, box.half[2] * 2 * kScale}, {radius = 6, color = '#FF7C86A3', borderWidth = 4, borderColor = '#FF1E1B33', layer = 2})
+-- The goal is where the ray under the point of the screen crosses the middle plane of the volume, unless it runs along the plane.
+function Flight:pick(x, y)
+    local ray = self.orbit:ray(x, y)
+    if math.abs(ray.direction.z) < 1.0e-4 then
+        return
     end
-
-    if self.showCells then
-        local cells = self.cells
-        for index = 0, #cells // 7 - 1 do
-            local base = index * 7
-            local left, top = cells[base + 1] * kScale, kGround - cells[base + 5] * kScale
-            local right, bottom = cells[base + 4] * kScale, kGround - cells[base + 2] * kScale
-            graphics2d.drawRectOutline({left, top, right - left, bottom - top}, 1, cells[base + 7] == 2 and '#802F86F6' or '#60FFFFFF', {layer = 3})
-        end
+    local distance = -ray.origin.z / ray.direction.z
+    if distance > 0 then
+        self:plan(ray.origin + ray.direction * distance)
     end
+end
 
+-- Moves each agent to its place and stretches a line along each leg of the path it has left, and marks the goal.
+function Flight:place()
+    local world = self.orbit.world
     for _, agent in ipairs({self.bird, self.fish}) do
+        agent.instance.transform = m.compose(agent.position)
+        local points = {agent.position}
         if agent.path then
-            local points = {}
-            local x, y = toScreen(agent.position)
-            points[1], points[2] = x, y
             for corner = agent.corner, #agent.path.points do
-                x, y = toScreen(agent.path.points[corner])
-                points[#points + 1], points[#points + 2] = x, y
-            end
-            if #points >= 4 then
-                graphics2d.drawStroke(points, {width = 4, color = agent.color, join = 'round', cap = 'round', dashes = {14, 8}, layer = 4})
+                points[#points + 1] = agent.path.points[corner]
             end
         end
-        local x, y = toScreen(agent.position)
-        graphics2d.drawCircle(x, y, 13, '#FF1E1B33', {layer = 5})
-        graphics2d.drawCircle(x, y, 10, agent.color, {layer = 5})
+        for leg = 1, math.max(#points - 1, #agent.links) do
+            local link = agent.links[leg]
+            if not link then
+                link = world:add({mesh = self.box, materials = {agent.material}, castsShadows = false})
+                agent.links[leg] = link
+            end
+            if leg < #points then
+                Flight.stretch(link, points[leg], points[leg + 1])
+            else
+                link.visible = false
+            end
+        end
     end
-    local goalX, goalY = toScreen(self.goal)
-    graphics2d.drawRing(goalX, goalY, 14, 4, '#FF1E1B33', {layer = 5})
+    self.goalMarker.transform = m.compose(self.goal, nil, {0.7, 0.7, 0.7})
+end
+
+-- Turns and stretches a box along a leg of a path.
+function Flight.stretch(link, from, to)
+    local span = to - from
+    local length = span:length()
+    if length < 1.0e-3 then
+        link.visible = false
+        return
+    end
+    link.visible = true
+    local direction = span / length
+    local up = math.abs(direction.y) > 0.9 and m.vec3(1, 0, 0) or m.vec3(0, 1, 0)
+    local width = Flight.pathRadius * 2
+    link.transform = m.compose((from + to) * 0.5, m.lookRotation(direction, up), {width, width, length})
+end
+
+-- The volume draws through the camera over the play area, and the pointer of the gamepad over it.
+function Flight:render()
+    self.orbit:render(self.stage)
 end
 
 return Flight

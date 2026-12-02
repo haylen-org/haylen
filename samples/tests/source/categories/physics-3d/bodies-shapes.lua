@@ -4,9 +4,9 @@ local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local BodiesShapes = haylen.class('BodiesShapes3D', SideView)
+local BodiesShapes = haylen.class('BodiesShapes3D', PhysicsView3D)
 
 BodiesShapes.code = [[
 local crate = world:addBody({shape = physics3d.newBox({0.7, 0.7, 0.7}, {density = 600}),
@@ -57,6 +57,9 @@ function BodiesShapes:enter()
         self.world:addBody({type = 'static', shape = physics3d.newBox({0.2, 3, 4}), position = {9.5, 1.5, 0}}),
     }
     self.paddle = self.world:addBody({type = 'kinematic', shape = physics3d.newBox({3, 0.2, 1}), position = {4, 2, 0}, angularVelocity = {0, 0, 1.5}})
+    self:showAll(self.statics)
+    self:show(self.paddle, {color = 'hot'})
+    self:look({pitch = math.rad(20)})
     self.bodies = {}
     self.next = 0
     self.clock = 0
@@ -65,10 +68,14 @@ end
 -- Drops a body of the kind above the ramp, and takes the oldest body out once the world holds the most this test keeps.
 function BodiesShapes:drop(kind)
     if #self.bodies >= BodiesShapes.maxBodies then
-        table.remove(self.bodies, 1):destroy()
+        local oldest = table.remove(self.bodies, 1)
+        self:forget(oldest)
+        oldest:destroy()
     end
     local x = -5 + (#self.bodies % 5) * 0.4
-    self.bodies[#self.bodies + 1] = self.world:addBody({shape = self.shapes[kind], position = {x, 6.5, 0}, restitution = self.restitution, angularVelocity = {0, 0, 0.5}})
+    local body = self.world:addBody({shape = self.shapes[kind], position = {x, 6.5, 0}, restitution = self.restitution, angularVelocity = {0, 0, 0.5}})
+    self.bodies[#self.bodies + 1] = body
+    self:show(body, {shape = self.shapes[kind], color = BodiesShapes.paint})
 end
 
 function BodiesShapes:fixedUpdate(step)
@@ -86,12 +93,9 @@ function BodiesShapes:update(dt)
     self:status(string.format('The world holds %d bodies, and %d of them are awake.', self.world.bodyCount, self.world.activeBodyCount))
 end
 
-function BodiesShapes:draw()
-    self:drawBodies(self.statics, 0)
-    self:drawBody(self.paddle, SideView.colors.hot, 0)
-    self:drawBodies(self.bodies, 0, function(body)
-        return body.awake and SideView.colors.body or SideView.colors.resting
-    end)
+-- A body that sleeps draws darker than one that moves.
+function BodiesShapes.paint(body)
+    return body.awake and 'body' or 'resting'
 end
 
 return BodiesShapes

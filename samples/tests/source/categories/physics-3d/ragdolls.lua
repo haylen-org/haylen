@@ -1,12 +1,13 @@
 -- Two figures of the same skeleton held at the hips, as a stand holds a puppet, and pushed by the same ball: on the left a limp ragdoll, which folds over the stand, on the right a ragdoll whose motors follow a standing pose by the strength of the slider, so it bends with the hit and finds its pose again. A figure of one leg free on the floor would topple whatever its motors hold, since motors turn its parts against each other and keep no balance.
 local animation3d = require('haylen.animation3d')
 local haylen = require('haylen')
+local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local Ragdolls = haylen.class('Ragdolls3D', SideView)
+local Ragdolls = haylen.class('Ragdolls3D', PhysicsView3D)
 
 Ragdolls.code = [[
 local ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts, position = {0, 0, 0}})
@@ -20,6 +21,9 @@ Ragdolls.interval = 4
 -- The time after a start at which every run checks that the driven figure stands and the limp one folded.
 Ragdolls.checkTime = 1.5
 
+-- The figures are small, so the halves stand close together.
+Ragdolls.halfOffset = 2.5
+
 function Ragdolls:enter()
     self:frame{
         code = Ragdolls.code,
@@ -30,7 +34,6 @@ function Ragdolls:enter()
         },
         focus = 'strength',
     }
-    self.scale = 120
     self.skeleton = animation3d.newSkeleton({
         {name = 'pelvis', position = {0, 0.95, 0}},
         {name = 'spine', parent = 1, position = {0, 0.2, 0}},
@@ -51,7 +54,9 @@ function Ragdolls:enter()
         {bone = 'arm', shape = limb, position = {0, 0.22, 0}, swingLimit = 1.4},
     }
     self.strength = 1
+    self.ballShape = physics3d.newSphere(0.15)
     self:build()
+    self:look({yaw = math.rad(-30), pitch = math.rad(14)})
 end
 
 function Ragdolls:build()
@@ -60,6 +65,7 @@ function Ragdolls:build()
             half.world:destroy()
         end
     end
+    self:clear()
     self.halves = {}
     for index = 1, 2 do
         local world = physics3d.newWorld({owner = self})
@@ -70,12 +76,14 @@ function Ragdolls:build()
             ragdoll:driveToPose(self.pose)
             ragdoll.motorStrength = self.strength
         end
-        local ball = world:addBody({shape = physics3d.newSphere(0.15), position = {-2.5, 1.5, 0}, linearVelocity = {8, 0, 0}, gravityScale = 0, mass = 6})
-        local bodies = {floor, ball}
+        local ball = world:addBody({shape = self.ballShape, position = {-2.5, 1.5, 0}, linearVelocity = {8, 0, 0}, gravityScale = 0, mass = 6})
+        local offset = (index - 1.5) * 2 * self.halfOffset
+        self:show(floor, {offset = offset})
+        self:show(ball, {shape = self.ballShape, offset = offset, color = 'hot'})
         for part = 1, ragdoll.partCount do
-            bodies[#bodies + 1] = ragdoll:body(part)
+            self:show(ragdoll:body(part), {offset = offset})
         end
-        self.halves[index] = {world = world, ragdoll = ragdoll, ball = ball, bodies = bodies, offset = (index - 1.5) * 2 * SideView.halfOffset}
+        self.halves[index] = {world = world, ragdoll = ragdoll, ball = ball}
     end
     self.clock = 0
     self.checked = false
@@ -110,12 +118,7 @@ function Ragdolls:update(dt)
 end
 
 function Ragdolls:draw()
-    self:compare('Limp', 'Motors that follow a pose', -320)
-    for _, half in ipairs(self.halves) do
-        self:drawBodies(half.bodies, half.offset, function(body)
-            return body == half.ball and SideView.colors.hot or (body.type == 'static' and SideView.colors.static or SideView.colors.body)
-        end)
-    end
+    self:compare('Limp', 'Motors that follow a pose', 2.35)
 end
 
 return Ragdolls

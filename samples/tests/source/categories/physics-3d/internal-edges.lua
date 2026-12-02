@@ -1,10 +1,11 @@
 -- Crates that slide over a flat floor made of a mesh of many triangles: on the left they catch on the edges between the triangles and hop, on the right `enhancedInternalEdgeRemoval` leaves out the contacts with those edges, so they slide smoothly.
 local haylen = require('haylen')
+local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local InternalEdges = haylen.class('InternalEdges3D', SideView)
+local InternalEdges = haylen.class('InternalEdges3D', PhysicsView3D)
 
 InternalEdges.code = [[
 local floor = physics3d.newMesh(positions, indices)  -- A flat floor of many triangles.
@@ -43,17 +44,24 @@ function InternalEdges:enter()
     for index, removal in ipairs({false, true}) do
         local world = physics3d.newWorld({owner = self, enhancedInternalEdgeRemoval = removal})
         local ground = world:addBody({type = 'static', shape = floor})
-        self.halves[index] = {world = world, ground = ground, crates = {}, highest = 0, offset = (index - 1.5) * 2 * SideView.halfOffset}
+        local offset = (index - 1.5) * 2 * PhysicsView3D.halfOffset
+        self:show(ground, {shape = floor, offset = offset})
+        self.halves[index] = {world = world, ground = ground, crates = {}, highest = 0, offset = offset}
     end
+    self.crate = physics3d.newBox({0.4, 0.4, 0.4})
     self.clock = 2
+    self:look({pitch = math.rad(26)})
 end
 
 function InternalEdges:launch()
     for _, half in ipairs(self.halves) do
         for _, crate in ipairs(half.crates) do
+            self:forget(crate)
             crate:destroy()
         end
-        half.crates = {half.world:addBody({shape = physics3d.newBox({0.4, 0.4, 0.4}), position = {-4, 0.2, 0}, linearVelocity = {3.5, 0, 0}, friction = 0.05})}
+        local crate = half.world:addBody({shape = self.crate, position = {-4, 0.2, 0}, linearVelocity = {3.5, 0, 0}, friction = 0.05})
+        half.crates = {crate}
+        self:show(crate, {shape = self.crate, offset = half.offset, color = 'hot'})
     end
 end
 
@@ -77,11 +85,7 @@ function InternalEdges:update(dt)
 end
 
 function InternalEdges:draw()
-    self:compare('Edges inside the mesh', 'Enhanced internal edge removal', -320)
-    for _, half in ipairs(self.halves) do
-        self:ground(half.offset, 0, InternalEdges.cells * InternalEdges.cell)
-        self:drawBodies(half.crates, half.offset)
-    end
+    self:compare('Edges inside the mesh', 'Enhanced internal edge removal', 1.6)
 end
 
 return InternalEdges

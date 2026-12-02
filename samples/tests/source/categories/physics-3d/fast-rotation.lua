@@ -1,11 +1,12 @@
 -- Rotors that a hinge motor drives at sixteen turns a second: on the left the default `maxAngularSpeed` of a body, seven and a half turns a second, holds the rotor back, on the right a body whose `maxAngularSpeed` the app raised reaches the speed of its motor.
 local haylen = require('haylen')
+local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local FastRotation = haylen.class('FastRotation3D', SideView)
+local FastRotation = haylen.class('FastRotation3D', PhysicsView3D)
 
 FastRotation.code = [[
 -- A body turns no faster than its max angular speed, 15 pi radians a second by default.
@@ -33,8 +34,11 @@ function FastRotation:enter()
         end
         local rotor = world:addBody(options)
         local hinge = world:addJoint('hinge', rotor, nil, {point = {0, 3, 0}, axis = {0, 0, 1}, normal = {1, 0, 0}, motor = {state = 'velocity', targetVelocity = 100, maxTorque = 5000}})
-        self.halves[index] = {world = world, rotor = rotor, hinge = hinge, offset = (index - 1.5) * 2 * SideView.halfOffset}
+        local offset = (index - 1.5) * 2 * PhysicsView3D.halfOffset
+        self:show(rotor, {offset = offset, color = 'hot'})
+        self.halves[index] = {world = world, rotor = rotor, hinge = hinge}
     end
+    self:look({pitch = math.rad(10)})
 end
 
 function FastRotation:setSpeed(speed)
@@ -55,10 +59,7 @@ function FastRotation:update(dt)
 end
 
 function FastRotation:draw()
-    self:compare('The default max angular speed', 'A raised max angular speed', -320)
-    for _, half in ipairs(self.halves) do
-        self:drawBody(half.rotor, SideView.colors.hot, half.offset)
-    end
+    self:compare('The default max angular speed', 'A raised max angular speed', 5.2)
 end
 
 return FastRotation

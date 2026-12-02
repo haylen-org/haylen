@@ -1,13 +1,12 @@
 -- The queries of a world over a pile of bodies and a sensor: a ray that finds the first body it meets with the point and normal of the hit, a ball cast along a path that stops where it first touches, and a sphere that lists every body it overlaps, with or without sensors.
-local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local Queries = haylen.class('Queries3D', SideView)
+local Queries = haylen.class('Queries3D', PhysicsView3D)
 
 Queries.code = [[
 local hit = world:raycast(m.ray3d(eye, direction, 20))
@@ -49,6 +48,26 @@ function Queries:enter()
     end
     self.bodies[#self.bodies + 1] = self.world:addBody({shape = physics3d.newSphere(0.5), position = {3, 0.5, 0}})
     self.clock = 0
+    self.inside = {}
+    self:showAll(self.statics)
+    self:show(self.zone, {color = function(body) return self.inside[body] and 'hot' or 'water' end})
+    self:showAll(self.bodies, {color = function(body) return self:paint(body) end})
+    -- The ray, the normal of its hit, the path of the ball cast with the ball where it stops, and the sphere of the query, which the test moves in every frame.
+    self.ray = self:showLine(m.vec3(0, 0, 0), m.vec3(1, 0, 0), 'good')
+    self.normal = self:showLine(m.vec3(0, 0, 0), m.vec3(1, 0, 0), 'bad')
+    self.path = self:showLine(m.vec3(0, 0, 0), m.vec3(1, 0, 0), 'soft')
+    local unit = self:meshOf(physics3d.newSphere(1))
+    self.stop = self:addMesh(unit, {r = 0.79, g = 0.63, b = 1, a = 0.55})
+    self.probe = self:addMesh(unit, {r = 0.95, g = 0.7, b = 0.23, a = 0.3})
+    self:look({yaw = math.rad(-20), pitch = math.rad(18)})
+end
+
+-- The body that the ray hits draws in the color of the ray, and the bodies inside the sphere in the color of the sphere.
+function Queries:paint(body)
+    if self.hit and self.hit.body == body then
+        return 'good'
+    end
+    return self.inside[body] and 'hot' or 'body'
 end
 
 function Queries:fixedUpdate(step)
@@ -63,48 +82,30 @@ function Queries:update(dt)
     self.cast = self.world:castShape(self.ball, Queries.castStart, Queries.castMotion)
     self.center = m.vec3(math.sin(self.clock * 0.5) * 7, 1.2, 0)
     self.world:querySphere(m.sphere(self.center, self.radius), self.filter, self.found)
+    self.inside = {}
+    for _, body in ipairs(self.found) do
+        self.inside[body] = true
+    end
+    self:placeQueries(direction)
     local hitText = self.hit and string.format('The ray hits a body %.2f m away.', self.hit.distance) or 'The ray hits nothing.'
     self:status(string.format('%s The sphere overlaps %d bodies.', hitText, #self.found))
 end
 
-function Queries:draw()
-    local inside = {}
-    for _, body in ipairs(self.found) do
-        inside[body] = true
-    end
-    self:drawBodies(self.statics, 0)
-    self:drawBody(self.zone, inside[self.zone] and SideView.colors.hot or SideView.colors.water, 0)
-    self:drawBodies(self.bodies, 0, function(body)
-        if self.hit and self.hit.body == body then
-            return SideView.colors.good
-        end
-        return inside[body] and SideView.colors.hot or SideView.colors.body
-    end)
-
-    local scale = self.scale or SideView.scale
-    local eyeX, eyeY = self:project(m.vec3(Queries.eye[1], Queries.eye[2], 0), 0)
+-- The ray runs from its eye to its hit, or for its whole length, the normal leaves the hit, the path of the cast ends where the ball stops and the sphere of the query takes its radius.
+function Queries:placeQueries(direction)
+    local eye = m.vec3(Queries.eye[1], Queries.eye[2], 0)
     if self.hit then
-        local x, y = self:project(self.hit.point, 0)
-        graphics2d.drawLine(eyeX, eyeY, x, y, 3, SideView.colors.good, {layer = 4})
-        local normal = self.hit.normal
-        graphics2d.drawLine(x, y, x + normal.x * scale * 0.8, y - normal.y * scale * 0.8, 3, SideView.colors.bad, {layer = 4})
-        graphics2d.drawCircle(x, y, 6, SideView.colors.good, {layer = 4})
+        self:placeRod(self.ray, eye, self.hit.point, PhysicsView3D.lineRadius)
+        self:placeRod(self.normal, self.hit.point, self.hit.point + self.hit.normal * 0.8, PhysicsView3D.lineRadius)
     else
-        local direction = m.vec3(math.cos(self.angle), math.sin(self.angle), 0)
-        local x, y = self:project(m.vec3(Queries.eye[1], Queries.eye[2], 0) + direction * 20, 0)
-        graphics2d.drawLine(eyeX, eyeY, x, y, 3, SideView.colors.good, {layer = 4})
+        self:placeRod(self.ray, eye, eye + direction * 20, PhysicsView3D.lineRadius)
+        self.normal.visible = false
     end
-
     local start = m.vec3(Queries.castStart[1], Queries.castStart[2], 0)
-    local motion = m.vec3(Queries.castMotion[1], Queries.castMotion[2], 0)
-    local fraction = self.cast and self.cast.fraction or 1
-    local startX, startY = self:project(start, 0)
-    local stopX, stopY = self:project(start + motion * fraction, 0)
-    graphics2d.drawStroke({startX, startY, stopX, stopY}, {width = 2, color = SideView.colors.soft, dashes = {10, 8}, layer = 4})
-    graphics2d.drawRing(stopX, stopY, 0.4 * scale, 3, SideView.colors.soft, {layer = 4})
-
-    local centerX, centerY = self:project(self.center, 0)
-    graphics2d.drawRing(centerX, centerY, self.radius * scale, 3, SideView.colors.hot, {layer = 4})
+    local stop = start + m.vec3(Queries.castMotion[1], Queries.castMotion[2], 0) * (self.cast and self.cast.fraction or 1)
+    self:placeRod(self.path, start, stop, PhysicsView3D.lineRadius)
+    self.stop.transform = m.compose(stop, nil, {0.4, 0.4, 0.4})
+    self.probe.transform = m.compose(self.center, nil, {self.radius, self.radius, self.radius})
 end
 
 return Queries

@@ -1,10 +1,11 @@
 -- The same crate dropped in two worlds: on the left the scene was built in centimeters, so the crate is a hundred units wide and falls from five hundred units, ten times slower than a real crate, while on the right it is one meter wide and falls from five meters, as a real crate does, because every distance of 3D physics is in meters.
 local haylen = require('haylen')
+local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local Units = haylen.class('Units3D', SideView)
+local Units = haylen.class('Units3D', PhysicsView3D)
 
 Units.code = [[
 -- Distances are in meters, so a crate one meter wide falls as a real crate does.
@@ -19,10 +20,15 @@ function Units:enter()
     self.halves = {}
     for index, unit in ipairs({100, 1}) do
         local world = physics3d.newWorld({owner = self})
-        world:addBody({type = 'static', shape = physics3d.newBox({8 * unit, 0.2 * unit, 4 * unit}), position = {0, -0.1 * unit, 0}})
+        local floor = world:addBody({type = 'static', shape = physics3d.newBox({8 * unit, 0.2 * unit, 4 * unit}), position = {0, -0.1 * unit, 0}})
         local crate = world:addBody({shape = physics3d.newBox({unit, unit, unit}), position = {0, 5 * unit, 0}})
-        self.halves[index] = {world = world, crate = crate, unit = unit, clock = 0, fall = nil, landed = nil, offset = (index - 1.5) * 2 * SideView.halfOffset}
+        -- Each half draws its world at a scale that shows its crate at the same size.
+        local offset = (index - 1.5) * 2 * PhysicsView3D.halfOffset
+        self:show(floor, {offset = offset, scale = 1 / unit})
+        self:show(crate, {offset = offset, scale = 1 / unit, color = 'hot'})
+        self.halves[index] = {world = world, crate = crate, unit = unit, clock = 0, fall = nil, landed = nil}
     end
+    self:look({pitch = math.rad(14)})
 end
 
 -- A crate lands once its bottom reaches a tenth of its size above the floor, and starts over a second later.
@@ -50,15 +56,8 @@ function Units:update(dt)
     self:status(string.format('The crate in centimeters fell for %s. The crate in meters fell for %s.', left.fall and string.format('%.2f s', left.fall) or 'a while yet', right.fall and string.format('%.2f s', right.fall) or 'a while yet'))
 end
 
--- Each half draws its world at a scale that shows its crate at the same size.
 function Units:draw()
-    self:compare('Built in centimeters', 'Built in meters', -320)
-    for _, half in ipairs(self.halves) do
-        self.scale = SideView.scale / half.unit
-        self:ground(half.offset, 0, 8 * half.unit)
-        self:drawBody(half.crate, SideView.colors.hot, half.offset)
-    end
-    self.scale = nil
+    self:compare('Built in centimeters', 'Built in meters', 6.5)
 end
 
 return Units

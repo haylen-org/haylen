@@ -1,11 +1,12 @@
 -- The joints of 3D physics side by side: a windmill that a hinge motor spins, a piston that a slider motor drives to its targets, a chain of point joints, a weight on a soft distance spring, and a shelf on a fixed joint that breaks under a heavy ball.
 local haylen = require('haylen')
+local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local Joints = haylen.class('Joints3D', SideView)
+local Joints = haylen.class('Joints3D', PhysicsView3D)
 
 Joints.code = [[
 local hinge = world:addJoint('hinge', mill, nil, {point = {-7, 4, 0}, axis = {0, 0, 1}})
@@ -28,7 +29,6 @@ function Joints:enter()
         },
         focus = 'speed',
     }
-    self.scale = 60
     self.world = physics3d.newWorld({owner = self})
     local world = self.world
     self.statics = {world:addBody({type = 'static', shape = physics3d.newBox({30, 0.2, 4}), position = {0, -0.1, 0}})}
@@ -66,8 +66,13 @@ function Joints:enter()
     world:on('jointBreak', function()
         self.broken = self.broken + 1
     end, {owner = self})
+    self:showAll(self.statics)
+    self:show(self.mill, {color = 'hot'})
+    self:show(self.piston, {color = 'good'})
+    self:showAll(self.moving)
     self:buildShelf()
     self.clock = 0
+    self:look({pitch = math.rad(16)})
 end
 
 function Joints:setSpeed(value)
@@ -77,17 +82,24 @@ end
 -- Makes the shelf again on the side of its post, glued by a fixed joint that a heavy enough load breaks.
 function Joints:buildShelf()
     if self.shelf then
+        self:forget(self.shelf)
         self.shelf:destroy()
     end
     self.shelf = self.world:addBody({shape = physics3d.newBox({2.4, 0.2, 1}), position = {9.35, 2.6, 0}})
+    self:show(self.shelf, {color = 'soft'})
     self.world:addJoint('fixed', self.shelfPost, self.shelf, {breakForce = 4000})
 end
 
 function Joints:dropBall()
     if #self.balls >= 6 then
-        table.remove(self.balls, 1):destroy()
+        local oldest = table.remove(self.balls, 1)
+        self:forget(oldest)
+        oldest:destroy()
     end
-    self.balls[#self.balls + 1] = self.world:addBody({shape = physics3d.newSphere(0.35, {density = 8000}), position = {9.8, 7, 0}})
+    self.ball = self.ball or physics3d.newSphere(0.35, {density = 8000})
+    local ball = self.world:addBody({shape = self.ball, position = {9.8, 7, 0}})
+    self.balls[#self.balls + 1] = ball
+    self:show(ball, {shape = self.ball, color = 'bad'})
 end
 
 function Joints:fixedUpdate(step)
@@ -105,15 +117,5 @@ function Joints:update(dt)
     self:status(string.format('The windmill stands at %.0f degrees, the piston at %.2f m, the spring is %.2f m long, and %d shelves broke.', math.deg(self.hinge.angle), self.slider.position, self.spring.length, self.broken))
 end
 
-function Joints:draw()
-    self:drawBodies(self.statics, 0)
-    self:drawBody(self.mill, SideView.colors.hot, 0)
-    self:drawBody(self.piston, SideView.colors.good, 0)
-    self:drawBodies(self.moving, 0)
-    self:drawBody(self.shelf, SideView.colors.soft, 0)
-    self:drawBodies(self.balls, 0, function()
-        return SideView.colors.bad
-    end)
-end
 
 return Joints

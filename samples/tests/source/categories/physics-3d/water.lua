@@ -2,20 +2,16 @@
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
-local graphics2d = require('haylen.graphics2d')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local Water = haylen.class('Water3D', SideView)
+local Water = haylen.class('Water3D', PhysicsView3D)
 
 Water.code = [[
 local sea = world:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {12, 4, 6},
     waves = {{direction = {1, 0}, wavelength = 6, amplitude = 0.3, steepness = 0.6}},
     exclusions = {{body = boat, position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}}})
 local surface, normal = sea:surface(camera.position)]]
-
--- The points of the line of the surface that each side draws, from one end of its water to the other.
-Water.samples = 60
 
 -- The time after which the cargo has settled in its hold, from which the test keeps the lowest and highest each cargo floats over its floor in every update, and the time from which every run checks, until the test ends, that both boats ride upright, the open hold floats its cargo off its floor and the dry hold keeps its cargo on it. A check reads extremes of at least `leastSamples` updates, so a range never stands for one moment.
 Water.settleTime = 1
@@ -42,16 +38,14 @@ Water.parts = {
 -- The hold between the tanks, from the floor up past the water line, which the exclusion of the right side keeps dry.
 Water.hold = {position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}
 
--- The view cuts the boat open along its length, so it draws the floor and the tanks and leaves out the side walls, which would hide the hold.
-Water.drawnParts = 3
+-- The seas are nine meters wide, so the halves stand that far apart and more.
+Water.halfOffset = 5.5
 
 function Water:enter()
     self:frame{
         code = Water.code,
-        hint = 'The line on each side is the surface of its water, which fills the open hold on the left and stays out of the dry hold on the right. The status shows the lowest and highest each cargo floated over the floor of its hold and the most that the boats tilted, the values that the checks read.',
+        hint = 'The water fills the open hold on the left and stays out of the dry hold on the right. The status shows the lowest and highest each cargo floated over the floor of its hold and the most that the boats tilted, the values that the checks read. Drag to look into the holds from above, and use the wheel or a pinch to move closer.',
     }
-    self.scale = 60
-    self.lift = 0
     self.halves = {}
     local waves = {{direction = {1, 0}, wavelength = 8, amplitude = 0.15, steepness = 0.3}, {direction = {-1, 0.3}, wavelength = 2.5, amplitude = 0.04}}
     local children = {}
@@ -71,11 +65,34 @@ function Water:enter()
             options.exclusions = {{body = boat, position = Water.hold.position, size = Water.hold.size}}
         end
         local sea = world:addForceField(options)
-        world:addBody({type = 'static', shape = physics3d.newBox({9, 0.2, 6}), position = {0, -4.1, 0}})
-        self.halves[index] = {world = world, sea = sea, boat = boat, cargo = cargo, bodies = {light, heavy}, offset = (index - 1.5) * 2 * SideView.halfOffset, lowestFloat = math.huge, highestFloat = -math.huge, farthest = 0, samples = 0}
+        local bed = world:addBody({type = 'static', shape = physics3d.newBox({9, 0.2, 6}), position = {0, -4.1, 0}})
+        local half = {world = world, sea = sea, boat = boat, cargo = cargo, offset = (index - 1.5) * 2 * self.halfOffset, lowestFloat = math.huge, highestFloat = -math.huge, farthest = 0, samples = 0}
+        self:showAll({bed, light, heavy}, {offset = half.offset})
+        self:show(boat, {shape = hull, offset = half.offset})
+        self:show(cargo, {offset = half.offset, color = 'hot'})
+        self:showWater(sea, {offset = half.offset, x = -4.5, z = -3, width = 9, depth = 6, columns = 64, rows = 33, carve = index == 2 and function(positions) self:dryHold(half, positions) end or nil})
+        self.halves[index] = half
     end
     self.time = 0
     self.worstTilt = 0
+    self:look({pitch = math.rad(32)})
+end
+
+-- The exclusion keeps the water out of the dry hold, so the surface over the hold sinks to the floor of the hold, where the water would stand if the hold had no walls.
+function Water:dryHold(half, positions)
+    local boat = half.boat
+    local turn = boat.rotation
+    local back = turn:inverse()
+    local hold, size = Water.hold.position, Water.hold.size
+    local center = half.sea.position
+    for at = 1, #positions, 3 do
+        local point = m.vec3(positions[at] + center.x, positions[at + 1] + center.y + half.sea.size.y * 0.5, positions[at + 2] + center.z)
+        local inside = back:rotate(point - boat.position)
+        if math.abs(inside.x - hold[1]) <= size[1] / 2 and math.abs(inside.z - hold[3]) <= size[3] / 2 and inside.y > hold[2] - size[2] / 2 then
+            local floor = boat.position + turn:rotate(m.vec3(inside.x, hold[2] - size[2] / 2, inside.z))
+            positions[at + 1] = floor.y - center.y - half.sea.size.y * 0.5
+        end
+    end
 end
 
 function Water:fixedUpdate(step)
@@ -150,47 +167,8 @@ function Water:cargoHeight(half)
     return (half.cargo.position - floorTop):dot(up) - 0.15
 end
 
--- The surface draws as a line through the points of the water at its time, with the water under it.
-function Water:drawWater(half)
-    local points = {}
-    for sample = 0, Water.samples do
-        local x = -4.5 + 9 * sample / Water.samples
-        local point = half.sea:surface(m.vec3(x, 0, 0))
-        local screenX, screenY = self:project(point, half.offset)
-        points[#points + 1] = {screenX, screenY}
-    end
-    local deep = self.lift - (-4) * self.scale
-    local outline = {}
-    for _, point in ipairs(points) do
-        outline[#outline + 1] = point
-    end
-    outline[#outline + 1] = {points[#points][1], deep}
-    outline[#outline + 1] = {points[1][1], deep}
-    graphics2d.drawPolygon(outline, SideView.colors.water, {layer = 4})
-    graphics2d.drawPolyline(points, 3, '#FF8FD0FF', false, {layer = 5})
-end
-
--- The boat and its cargo draw over the water, so the water shows in the open hold around the cargo, and the dry hold draws as air over the water.
 function Water:draw()
-    self:compare('Water in the hold', 'An exclusion keeps the hold dry', -320)
-    for index, half in ipairs(self.halves) do
-        self:drawBodies(half.bodies, half.offset)
-        self:drawWater(half)
-        if index == 2 then
-            local position, size = Water.hold.position, Water.hold.size
-            local min = m.vec3(position[1] - size[1] / 2, position[2] - size[2] / 2, position[3] - size[3] / 2)
-            local max = m.vec3(position[1] + size[1] / 2, position[2] + size[2] / 2, position[3] + size[3] / 2)
-            self:drawBox(half.boat, min, max, SideView.colors.air, half.offset, 6)
-        end
-        for part = 1, Water.drawnParts do
-            local box = Water.parts[part]
-            local min = m.vec3(box.position[1] - box.size[1] / 2, box.position[2] - box.size[2] / 2, box.position[3] - box.size[3] / 2)
-            local max = m.vec3(box.position[1] + box.size[1] / 2, box.position[2] + box.size[2] / 2, box.position[3] + box.size[3] / 2)
-            self:drawBox(half.boat, min, max, SideView.colors.body, half.offset, 8)
-        end
-        local corner = m.vec3(Water.cargoHalf, Water.cargoHalf, Water.cargoHalf)
-        self:drawBox(half.cargo, -corner, corner, SideView.colors.hot, half.offset, 8)
-    end
+    self:compare('Water in the hold', 'An exclusion keeps the hold dry', 1.6)
 end
 
 return Water

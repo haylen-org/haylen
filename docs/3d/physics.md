@@ -643,7 +643,7 @@ A grabber pulls the point of a body it took toward its target with a soft spring
 
 ## Common problems and their solutions
 
-Each problem below has a test of the test project that shows it next to its solution, in the category `Physics 3D`, whose code each section names. The tests draw their worlds from the side in 2D.
+Each problem below has a test of the test project that shows it next to its solution, in the category `Physics 3D`, whose code each section names. The tests show their worlds in 3D through the 3D renderer, with a camera that the person turns and moves, and the test reads where each body is in every frame and moves its mesh there, since the renderer knows no physics.
 
 ### Fast bodies pass through thin walls
 

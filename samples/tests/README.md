@@ -480,7 +480,7 @@ Agents that fly and swim through the open space of a world, and guards that see 
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
-| `NAV-001` | Flying and swimming | A bird and a fish find their way through a navigation volume, the bird over a ridge and under a floating rock, the fish only through the water, seen from the side. |  |
+| `NAV-001` | Flying and swimming | A bird and a fish find their way through a navigation volume, the bird over a ridge and under a floating rock, the fish only through the water, in 3D. |  |
 | `NAV-002` | Sight and hearing | Guards that see the thief in their cones past the walls, hear the noise of a run, search where they lost it and forget it in time. |  |
 
 #### Physics (PHY)
@@ -559,7 +559,7 @@ Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, 
 
 #### Physics 3D (P3D)
 
-Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF files, the common problems of 3D physics next to their solutions, soft bodies, ragdolls and water. Each test draws its worlds from the side in 2D, the x of a body to the right and its y up, through the base `side-view.lua`, and the tests that drive a character or a vehicle take the keyboard, gamepads, remotes and touch controls, or move by themselves without input. The tests are in `source/categories/physics-3d/`, with the glTF file of `P3D-006` in `content/physics-3d/`.
+Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF files, the common problems of 3D physics next to their solutions, soft bodies, ragdolls and water. Each test shows its worlds in 3D through the 3D renderer, through the base `physics-view.lua`, which draws each body, soft body, wheel and sea as a mesh of its shape under a sky light and a sun with shadows, seen by a camera in perspective that starts straight on and frames the whole scene in the play area of any shape, which the person turns by dragging or with the right stick and moves closer with the wheel, a pinch, Z and X or the triggers, and the tests that drive a character or a vehicle take the keyboard, gamepads, remotes and touch controls, or move by themselves without input. The tests are in `source/categories/physics-3d/`, with the glTF file of `P3D-006` in `content/physics-3d/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |

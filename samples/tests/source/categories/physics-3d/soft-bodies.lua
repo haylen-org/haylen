@@ -1,13 +1,12 @@
--- Soft bodies seen from the side: two long curtains that face the view and hang from their rails, solved in one pass each step, the left one without tethers, which stretches under its own weight past the line of its length, and the right one with tethers, which keeps its length, and below them a jelly box and a balloon that land on the floor and a rope tied to a crane that swings it.
+-- Soft bodies in 3D: two long curtains that face the camera and hang from their rails, solved in one pass each step, the left one without tethers, which stretches under its own weight past the line of its length, and the right one with tethers, which keeps its length, and below them a jelly box and a balloon that land on the floor and a rope tied to a crane that swings it.
 local collections = require('haylen.collections')
-local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local SoftBodies = haylen.class('SoftBodies3D', SideView)
+local SoftBodies = haylen.class('SoftBodies3D', PhysicsView3D)
 
 SoftBodies.code = [[
 local curtain = world:addSoftBody({shape = physics3d.newCloth({width = 2, height = 4,
@@ -23,19 +22,25 @@ SoftBodies.checkTime = 1.5
 SoftBodies.rail = 10
 SoftBodies.length = 4
 
+-- The floors are twelve meters wide, so the halves stand that far apart and more.
+SoftBodies.halfOffset = 7
+
 function SoftBodies:enter()
     self:frame{
         code = SoftBodies.code,
-        hint = 'The curtains face the view, and the dashed line under each one marks its length at rest. The status shows how much longer than at rest each curtain hangs, the volume of the balloon and whether it sleeps once it comes to rest.',
+        hint = 'The curtains face the camera, and the green line under each one marks its length at rest. The status shows how much longer than at rest each curtain hangs, the volume of the balloon and whether it sleeps once it comes to rest. Drag to turn the view and use the wheel or a pinch to move it.',
     }
-    self.scale = 60
-    self.lift = 340
     self.halves = {}
     for index, tether in ipairs({'none', 'geodesic'}) do
         local world = physics3d.newWorld({owner = self})
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({12, 1, 4}), position = {0, -0.5, 0}})
         local curtain = world:addSoftBody({shape = physics3d.newCloth({width = 2, height = SoftBodies.length, columns = 9, rows = 33, pin = 'topEdge', tether = tether, stretchCompliance = 0.001}), position = {-3, SoftBodies.rail - SoftBodies.length / 2, 0}, iterations = 1, linearDamping = 0.5})
-        local half = {world = world, statics = {floor}, curtain = curtain, positions = collections.newFloatBuffer(curtain.vertexCount * 3), offset = (index - 1.5) * 2 * SideView.halfOffset}
+        local half = {world = world, statics = {floor}, curtain = curtain, positions = collections.newFloatBuffer(curtain.vertexCount * 3), offset = (index - 1.5) * 2 * self.halfOffset}
+        self:show(floor, {offset = half.offset})
+        self:showSoft(curtain, {offset = half.offset})
+        -- The rail holds the curtain, and the line under it marks the length of the curtain at rest.
+        self:showLine(m.vec3(-4.2, SoftBodies.rail, 0), m.vec3(-1.8, SoftBodies.rail, 0), 'static', half.offset)
+        self:showLine(m.vec3(-4.3, SoftBodies.rail - SoftBodies.length, 0), m.vec3(-1.7, SoftBodies.rail - SoftBodies.length, 0), 'good', half.offset)
         if index == 2 then
             half.jelly = world:addSoftBody({shape = physics3d.newSoftBox({size = {0.8, 0.8, 0.8}, resolution = 4, volumeCompliance = 0.0001}), position = {0, 3, 0}})
             half.balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.5, rings = 8, segments = 16, mass = 20}), position = {2, 1.5, 0}, pressure = 267})
@@ -43,13 +48,14 @@ function SoftBodies:enter()
             half.rope = world:addSoftBody({shape = physics3d.newRope({start = {4, 5.9, 0}, ['end'] = {4, 3.9, 0}, segments = 12, pinStart = false}), vertexRadius = 0.05})
             half.rope:attach(1, half.crane)
             half.statics[#half.statics + 1] = half.crane
-            half.buffers = {}
+            self:show(half.crane, {offset = half.offset, color = 'hot'})
             for _, body in ipairs({half.jelly, half.balloon, half.rope}) do
-                half.buffers[body] = collections.newFloatBuffer(body.vertexCount * 3)
+                self:showSoft(body, {offset = half.offset})
             end
         end
         self.halves[index] = half
     end
+    self:look({pitch = math.rad(14)})
     self.time = 0
     self.still = m.quat()
     self.checked = false
@@ -93,18 +99,7 @@ function SoftBodies:update(dt)
 end
 
 function SoftBodies:draw()
-    self:compare('No tethers', 'Tethers, a jelly, a balloon and a rope', -320)
-    for _, half in ipairs(self.halves) do
-        self:drawBodies(half.statics, half.offset)
-        self:drawSoft(half.curtain, half.positions, half.offset, SideView.colors.soft)
-        local x, y = self:project(m.vec3(-4.3, SoftBodies.rail - SoftBodies.length, 0), half.offset)
-        graphics2d.drawStroke({x, y, x + 2.6 * self.scale, y}, {width = 2, color = SideView.colors.good, dashes = {8, 6}, layer = 4})
-        if half.jelly then
-            for body, buffer in pairs(half.buffers) do
-                self:drawSoft(body, buffer, half.offset, SideView.colors.soft)
-            end
-        end
-    end
+    self:compare('No tethers', 'Tethers, a jelly, a balloon and a rope', 10.8)
 end
 
 return SoftBodies

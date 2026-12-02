@@ -5,9 +5,9 @@ local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local GltfPhysics = haylen.class('GltfPhysicsFile3D', SideView)
+local GltfPhysics = haylen.class('GltfPhysicsFile3D', PhysicsView3D)
 
 GltfPhysics.code = [[
 local document = gltf.read('physics-3d/playground.gltf')
@@ -34,6 +34,7 @@ function GltfPhysics:enter()
         self.inside = self.inside - 1
     end, {owner = self})
     self:addFile()
+    self:look({pitch = math.rad(20)})
 end
 
 -- The time after which every run checks that the pendulum swung from its start at a sixth of a turn through the bottom of its swing.
@@ -44,6 +45,7 @@ function GltfPhysics:addFile()
     if self.physics then
         self.physics:destroy()
     end
+    self:clear()
     self.inside = 0
     self.physics = self.world:addGltf(self.document)
     self.pendulum = self.physics:body(self.document.nodes[10])
@@ -55,7 +57,16 @@ function GltfPhysics:addFile()
         if entry.body.sensor then
             self.zone = entry.body
         end
+        self:show(entry.body, {color = function(body) return self:paint(body) end, castsShadows = not entry.body.sensor})
     end
+end
+
+-- The zone draws as water until a body enters it, and what does not move draws darker than what moves.
+function GltfPhysics:paint(body)
+    if body.sensor then
+        return self.inside > 0 and 'hot' or 'water'
+    end
+    return body.type == 'static' and 'static' or 'body'
 end
 
 function GltfPhysics:fixedUpdate(step)
@@ -78,17 +89,5 @@ function GltfPhysics:update(dt)
     end
 end
 
-function GltfPhysics:draw()
-    for _, entry in ipairs(self.physics.bodies) do
-        local body = entry.body
-        local color = SideView.colors.body
-        if body.sensor then
-            color = self.inside > 0 and SideView.colors.hot or SideView.colors.water
-        elseif body.type == 'static' then
-            color = SideView.colors.static
-        end
-        self:drawBody(body, color, 0)
-    end
-end
 
 return GltfPhysics

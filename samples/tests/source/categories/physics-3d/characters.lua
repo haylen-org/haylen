@@ -5,9 +5,9 @@ local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
-local SideView = require('categories.physics-3d.side-view')
+local PhysicsView3D = require('categories.physics-3d.physics-view')
 
-local Characters = haylen.class('Characters3D', SideView)
+local Characters = haylen.class('Characters3D', PhysicsView3D)
 
 Characters.code = [[
 local feet = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
@@ -26,23 +26,22 @@ Characters.speed = 3
 Characters.jumpSpeed = 5
 Characters.start = {-6, 0, 0}
 Characters.liftSpeed = 1
+Characters.halfOffset = 9
 
 function Characters:enter()
     self:frame{
         code = Characters.code,
-        hint = 'Walk with A and D, the arrows or the left stick and jump with Space, K or the south button. R or the west button starts over. Without input both walk the course by themselves.',
+        hint = 'Walk with A and D, the arrows or the left stick and jump with Space, K or the south button. R or the west button starts over. Without input both walk the course by themselves. Drag or use the right stick to turn the view, and the wheel, a pinch, Z and X or the triggers to move it.',
         controls = {
             ui.checkbox{id = 'autopilot', text = 'Walk without input', checked = true, onChange = function(event) self.autopilot = event.checked end},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:place() end},
         },
-        play = true,
+        actions = Characters.actions,
         overlay = {
             ui.touchStick{action = 'move', radius = 110, mode = 'floating', touchOnly = true, anchor = 'bottomLeft', anchorTo = 'parent', margin = {0, 0, 24, 24}, width = 360, height = 300},
             ui.touchButton{action = 'jump', text = 'Jump', size = 150, touchOnly = true, anchor = 'bottomRight', anchorTo = 'parent', margin = {0, 24, 24, 0}},
         },
     }
-    self:loadActions({actions = Characters.actions})
-    self.scale = 50
     self.autopilot = true
     local standing = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
     self.halves = {}
@@ -59,16 +58,21 @@ function Characters:enter()
         end
         local lift = world:addBody({type = 'kinematic', shape = physics3d.newBox({1.6, 0.2, 2}), position = {3.2, 0.8, 0}})
         local crate = world:addBody({shape = physics3d.newBox({0.8, 0.8, 0.8}, {density = 150}), position = {6, 0.4, 0}, friction = 0.4})
-        local half = {world = world, statics = statics, lift = lift, crate = crate, offset = (index - 1.5) * 2 * SideView.halfOffset}
+        local half = {world = world, statics = statics, lift = lift, crate = crate, offset = (index - 1.5) * 2 * self.halfOffset}
         if index == 1 then
             half.character = world:addCharacter({shape = standing, position = Characters.start, stepHeight = 0.35, maxSlopeAngle = math.rad(45)})
         else
             half.character = world:addRigidCharacter({shape = standing, position = Characters.start, maxSlopeAngle = math.rad(45)})
         end
+        self:showAll(statics, {offset = half.offset})
+        self:show(lift, {offset = half.offset, color = 'good'})
+        self:show(crate, {offset = half.offset})
+        self:show(half.character, {shape = standing, offset = half.offset, color = 'hot'})
         self.halves[index] = half
     end
     self.jump = false
     self.clock = 0
+    self:look({pitch = math.rad(20)})
 end
 
 function Characters:exit()
@@ -131,16 +135,7 @@ function Characters:fixedUpdate(step)
 end
 
 function Characters:draw()
-    self:compare('Character3D', 'RigidCharacter3D', -320)
-    for _, half in ipairs(self.halves) do
-        self:drawBodies(half.statics, half.offset)
-        self:drawBody(half.lift, SideView.colors.good, half.offset)
-        self:drawBody(half.crate, SideView.colors.body, half.offset)
-        local body = half.character.body
-        if body then
-            self:drawBody(body, SideView.colors.hot, half.offset)
-        end
-    end
+    self:compare('Character3D', 'RigidCharacter3D', 6.6)
 end
 
 return Characters
