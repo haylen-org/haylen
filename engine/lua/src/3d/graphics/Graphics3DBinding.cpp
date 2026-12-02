@@ -38,6 +38,11 @@ haylen::graphics3d::Renderer3D::ViewOptions Graphics3DBinding::readViewOptions(l
     return options;
 }
 
+int Graphics3DBinding::colorFormat(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat());
+    return 1;
+}
+
 int Graphics3DBinding::render(lua_State* L) {
     const std::shared_ptr<haylen::graphics3d::RenderWorld3D>& world = lua::Userdata::checkShared<haylen::graphics3d::RenderWorld3D>(L, 1);
     const haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 2);
@@ -78,7 +83,7 @@ int Graphics3DBinding::addEffect(lua_State* L) {
 
 int Graphics3DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"addEffect", &lua::Binding::native<&addEffect>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {nullptr, nullptr},
+        {"addEffect", &lua::Binding::native<&addEffect>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

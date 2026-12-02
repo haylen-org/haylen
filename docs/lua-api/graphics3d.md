@@ -17,6 +17,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
 | [`graphics3d.newRenderWorld()`](#graphics3dnewrenderworld) | An empty render world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
+| [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
 | [`graphics3d.newAmbientOcclusion(options)`](#graphics3dnewambientocclusionoptions) | A new ambient occlusion | [AmbientOcclusion3D](#ambientocclusion3d) |
 | [`graphics3d.addEffect(name, effect, options)`](#graphics3daddeffectname-effect-options) | A `Connection` | [Effects](#effects) |
 
@@ -50,7 +51,8 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `clear` | string | `'color'` | `'color'`, `'depth'` or `'none'`, what the view holds before it draws. |
 | `clearColor` | `Color` | black | The color that `'color'` clears to. |
 | `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down. |
-| `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of the 3D views. Leave the samples of the camera unset for the count the device draws, <count>.` |
+| `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` |
+| `colorFormat` | string or `nil` | `nil` | The format of the image that the view draws its light into: `'rgba16Float'`, half floats with alpha, `'rg11B10Float'`, packed floats without alpha at half the memory, so the view covers what lies under it, or `'rgba8Srgb'`, 8 bits that keep the light compressed as `x / (1 + x)`, where opaque surfaces take the colors of floats while translucent surfaces and the edges that samples smooth mix the compressed light, so a translucent surface over bright light comes out darker, as the [rendering guide](../3d/rendering.md#color-formats) measures. `nil` takes the format of [`graphics3d.colorFormat`](#graphics3dcolorformat). Another format raises `A camera draws its light into "rgba16Float", "rg11B10Float" or "rgba8Srgb", not into "<format>".`, and a format the device does not draw, blend and filter raises `This device draws no 3D views into "<format>". Leave the color format of the camera unset for the format the device draws, "<format>".` when the camera draws. |
 | `screen` | table | a screen of 1.6 by 0.9 meters around the origin that faces positive `z` | The corners `lowerLeft`, `lowerRight` and `upperLeft` of the rectangle of a `'screen'` projection, in meters. A table that leaves a corner out keeps its place. Corners that do not form a rectangle raise `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` |
 | `effects` | table | `{}` | The names of the effects of the screen that the view runs on its surfaces, in order, such as `'ambientOcclusion'`, as the [rendering guide](../3d/rendering.md#effects-of-the-screen) explains. A name that no effect holds raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` when the camera draws, and a camera with effects and an `obliquePlane` raises `A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.` |
 | `stereo` | table or `nil` | `nil` | The eyes of a stereo camera, `eyeSeparation`, `0.064`, and `convergence`, `2`, in meters, the `layout` that `graphics3d.render` lays them out by on the display, `'sideBySide'`, `'topAndBottom'`, `'anaglyph'`, `'parallaxBarrier'` or `'interlacedLines'`, `'sideBySide'` by default, and `swapEyes`, `false`, which gives the right eye the place of the left one, whose meaning the [guide](../3d/cameras.md#stereo) explains. A table that leaves a field out takes its default, and `nil` makes the camera see with one eye. A value that is not above 0 raises `The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.` |
@@ -604,6 +606,18 @@ scene.push({
         graphics2d.drawText(nil, 'Score 10', 16, 16)
     end,
 })
+```
+
+### graphics3d.colorFormat()
+
+Returns the format that the views of cameras without a `colorFormat` draw their light into on this device: `'rgba16Float'` where the device draws, blends and filters half floats, and `'rgba8Srgb'` elsewhere, where a view keeps its light compressed in 8 bits, as the [rendering guide](../3d/rendering.md#color-formats) explains.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+if graphics3d.colorFormat() == 'rgba8Srgb' then
+    print('This device draws no light above white.')
+end
 ```
 
 ## Effects

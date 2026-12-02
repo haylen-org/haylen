@@ -507,6 +507,82 @@ TEST_F(Renderer3DTest, DrawsWithTheSamplesOfTheCameraWhereTheDeviceDrawsThem) {
     EXPECT_EQ(errors[0], "The samples of a camera must be 1, 2, 4 or 8.");
 }
 
+// A camera draws its light into half floats, packed floats or 8 bits, and a view of 8 bits clears to its clear color compressed as its light, a white of 1 to a half, while a format for anything but light raises.
+TEST_F(Renderer3DTest, DrawsTheLightOfAViewIntoTheColorFormatOfItsCamera) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    std::vector<std::string> errors;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            errors.emplace_back(error.what());
+        }
+    });
+    // clang-format on
+    for (const gpu::Device::PixelFormat format : {gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::Rg11B10Float}) {
+        camera.colorFormat = format;
+        fixture.frames(1);
+        EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+    }
+
+    camera.clearColor = math::Color::white();
+    fixture.frames(1);
+    EXPECT_FLOAT_EQ(getGpu().getLastFrame().passes[0].clear.r, 1.0F);
+
+    camera.colorFormat = gpu::Device::PixelFormat::Rgba8Srgb;
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+    EXPECT_FLOAT_EQ(getGpu().getLastFrame().passes[0].clear.r, 0.5F);
+    EXPECT_FLOAT_EQ(getGpu().getLastFrame().passes[0].clear.a, 1.0F);
+
+    camera.colorFormat = gpu::Device::PixelFormat::R8;
+    fixture.frames(1);
+    ASSERT_EQ(errors.size(), 1U);
+    EXPECT_EQ(errors[0], "A camera draws its light into \"rgba16Float\", \"rg11B10Float\" or \"rgba8Srgb\", not into \"r8\".");
+}
+
+// A device that blends no half floats draws the views of cameras without a color format into 8 bits, which the log says once, and a camera that asks for half floats there raises.
+TEST(Renderer3DDeviceTest, DrawsViewsIntoEightBitsWhereTheDeviceBlendsNoHalfFloats) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).blend = false;
+        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+    };
+    // clang-format on
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    std::vector<std::string> notes;
+    // clang-format off
+    test::LogListener listener([&notes](core::Log::Level, std::string_view line) {
+        notes.emplace_back(line);
+    });
+    // clang-format on
+
+    const auto world = std::make_shared<RenderWorld3D>();
+    Camera3D plain;
+    Camera3D floats;
+    floats.colorFormat = gpu::Device::PixelFormat::Rgba16Float;
+    std::vector<std::string> errors;
+    // clang-format off
+    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        Renderer3D& renderer = engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+        renderer.render(world, plain);
+        try {
+            renderer.render(world, floats);
+        } catch (const std::invalid_argument& error) {
+            errors.emplace_back(error.what());
+        }
+    }));
+    // clang-format on
+    fixture.frames(2);
+    listener.stop();
+
+    EXPECT_EQ(std::ranges::count_if(notes, [](const std::string& line) { return line.find("so 3D views keep their light in 8 bits") != std::string::npos; }), 1);
+    ASSERT_EQ(errors.size(), 2U);
+    EXPECT_EQ(errors[0], "This device draws no 3D views into \"rgba16Float\". Leave the color format of the camera unset for the format the device draws, \"rgba8Srgb\".");
+}
+
 // The samples of a view resolve through a pass of their own that weighs them where the device reads them one by one, and through the end of the pass of the view elsewhere, which the log says once.
 TEST(Renderer3DDeviceTest, WeighsTheSamplesOfViewsWhereTheDeviceReadsThem) {
     for (const bool reads : {true, false}) {

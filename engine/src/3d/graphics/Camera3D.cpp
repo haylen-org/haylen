@@ -2,7 +2,9 @@
 
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Mat3.hpp"
@@ -242,6 +244,17 @@ void Camera3D::checkSamples(int value) {
     if (value != 1 && value != 2 && value != 4 && value != 8) {
         throw std::invalid_argument("The samples of a camera must be 1, 2, 4 or 8.");
     }
+}
+
+void Camera3D::checkColorFormat(gpu::Device::PixelFormat value) {
+    if (std::ranges::find(kColorFormats, value) == kColorFormats.end()) {
+        throw std::invalid_argument(std::format("A camera draws its light into \"rgba16Float\", \"rg11B10Float\" or \"rgba8Srgb\", not into \"{}\".", getColorFormatName(value)));
+    }
+}
+
+std::string_view Camera3D::getColorFormatName(gpu::Device::PixelFormat value) noexcept {
+    const auto found = std::ranges::find(gpu::Device::kPixelFormatNames, value, &std::pair<std::string_view, gpu::Device::PixelFormat>::second);
+    return found->first;
 }
 
 void Camera3D::checkLogarithmicDepth() const {

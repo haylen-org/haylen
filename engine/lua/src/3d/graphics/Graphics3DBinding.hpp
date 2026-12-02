@@ -26,6 +26,9 @@ class Graphics3DBinding final {
 
     // Offers an effect to the cameras of 3D views under a name with `addEffect(name, effect, {owner})`, which returns the connection that removes it. The effect ends with its owner, and without one it takes the default owner.
     static int addEffect(lua_State* L);
+
+    // Returns the format that the views of cameras without a color format draw their light into on this device with `colorFormat()`, `rgba16Float`, or `rgba8Srgb` where the device draws, blends or filters no half floats.
+    static int colorFormat(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics3d

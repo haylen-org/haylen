@@ -77,7 +77,7 @@ layout(binding=2) uniform mesh3d_material {
     vec4 emission;
 };
 
-// The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the clusters of the lights with a position, the size of a tile in pixels, the height of the image and 1 when its rows run from the bottom, and their near distance, the scale of their slices and their far distance, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, or the linear ground color of a hemisphere times its intensity.
+// The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the clusters of the lights with a position, the size of a tile in pixels, the height of the image and 1 when its rows run from the bottom, and their near distance, the scale of their slices and their far distance, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, or the linear ground color of a hemisphere times its intensity.
 layout(binding=3) uniform mesh3d_lights {
     vec4 eye;
     vec4 light_counts;
@@ -163,7 +163,6 @@ flat in vec4 instance_tint;
 out vec4 frag_color;
 
 @include_block haylen_view3d
-
 // Only values past the linear segment take the curve, whose base is positive there, so the power takes a base that cannot be negative.
 vec3 decode_srgb(vec3 encoded) {
     vec3 low = encoded / 12.92;
@@ -609,8 +608,14 @@ void main() {
     if (material_settings.z < 0.5 && material_settings.w < 0.5) {
         result.a = 1.0;
     }
+    // A view of 8 bits keeps its light compressed as x / (1 + x), which its output expands, so light above white survives the bytes of its image.
+    vec3 shown = result.rgb * eye.w;
+    if (light_counts.z > 0.5) {
+        shown = shown / (1.0 + shown);
+    }
+
     // Blended surfaces and the cut edges of masked ones draw premultiplied by their alpha, and opaque ones keep an alpha of 1.
-    frag_color = vec4(result.rgb * eye.w * result.a, result.a);
+    frag_color = vec4(shown * result.a, result.a);
 #endif
 }
 @end

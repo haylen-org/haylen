@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat3.hpp"
@@ -224,6 +225,9 @@ class Camera3D final {
     // The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of its surfaces, or none for the count that the renderer picks for the device.
     std::optional<int> samples{};
 
+    // The format of the image that the view draws its light into: half floats with alpha, packed floats without alpha at half the memory, so the view covers what lies under it, or 8 bits of sRGB, which keep the light compressed as x / (1 + x) on each channel, so light far above white survives, while translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light and come out darker over bright light than in floats. None takes half floats where the device draws, blends and filters them, and 8 bits elsewhere.
+    std::optional<gpu::Device::PixelFormat> colorFormat{};
+
     // The screen of a screen projection, which also turns the camera to face it, so its rotation does not count.
     Screen screen{};
 
@@ -281,6 +285,15 @@ class Camera3D final {
 
     // Throws `std::invalid_argument` for samples other than 1, 2, 4 or 8.
     static void checkSamples(int value);
+
+    // The formats that a view draws its light into: half floats, packed floats and 8 bits of sRGB.
+    static constexpr std::array<gpu::Device::PixelFormat, 3> kColorFormats{gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::Rg11B10Float, gpu::Device::PixelFormat::Rgba8Srgb};
+
+    // Throws `std::invalid_argument` for a format other than those of `kColorFormats`.
+    static void checkColorFormat(gpu::Device::PixelFormat value);
+
+    // The name of a pixel format as scripts write it, such as `rgba16Float`.
+    [[nodiscard]] static std::string_view getColorFormatName(gpu::Device::PixelFormat value) noexcept;
 
     // Throws `std::invalid_argument` for a camera with logarithmic depth whose near plane is not a finite number above 0, whose far plane does not lie past it, or that has an oblique plane, which takes the depth that logarithmic depth replaces.
     void checkLogarithmicDepth() const;

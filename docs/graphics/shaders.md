@@ -190,6 +190,30 @@ void main() {
 @end
 ```
 
+The file `haylen/tone3d.glsl` holds the curves that take the linear light of a 3D view to the linear colors of a display of sRGB, and the expansion of the light of a view of 8 bits, the same functions that the output of a view runs, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. A program pastes them into its fragment stage with `@include_block haylen_tone3d`.
+
+| Name | Kind | Meaning |
+| --- | --- | --- |
+| `haylen_grade_light(vec3 light, vec4 red, vec4 green, vec4 blue)` | `vec3` | The light through the rows of a matrix, such as the white balance, hue and saturation of a grading, and then through the contrast in the fourth number of `red`, as stops around middle gray. |
+| `haylen_agx(vec3 light, vec4 look_slope, vec4 look_power)` | `vec3` | AgX, with the slope, the power and, in the fourth number of the slope, the saturation of a look, which applies when the fourth number of the power is 1. |
+| `haylen_aces(vec3 light)` | `vec3` | The fit of the reference transforms of ACES for a display of sRGB. |
+| `haylen_reinhard(vec3 light, float white)` | `vec3` | The extended curve of Reinhard on each channel, which reaches 1 at the white point. |
+| `haylen_cineon(vec3 light)` | `vec3` | The filmic curve of Cineon, back in linear light. |
+| `haylen_neutral(vec3 light)` | `vec3` | The neutral curve, which keeps light below 0.76 and compresses the light above it. |
+| `haylen_expand_light(vec3 compressed)` | `vec3` | The light that a view of 8 bits keeps compressed as `x / (1 + x)`, expanded back. |
+
+```glsl
+@include haylen/tone3d.glsl
+
+@fs filmic_fs
+@include_block haylen_tone3d
+
+vec3 shown(vec3 light) {
+    return haylen_aces(light * 2.0);
+}
+@end
+```
+
 ## Sprite data
 
 Each sprite of a [sprite batch](../lua-api/graphics2d.md#batches-of-several-textures) carries four numbers of its own, its `data`. A material reads them as `haylen_data` in the `batch` programs. So sprites that share one material and one draw call still sway, glow or tint on their own, instead of each one taking a draw call with its own uniform values. The other programs read zeros, so the same source shades every kind of draw. A batch draws with the `batch` programs when it has several textures, or data and a material.

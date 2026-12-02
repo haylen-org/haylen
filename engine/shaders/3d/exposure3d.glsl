@@ -1,13 +1,16 @@
 // The passes of the automatic exposure of a 3D view. The luminance pass takes the light of the view into a small image of the base 2 logarithm of its luminance, each texel the average of 16 lookups across its part of the view, the reduce pass averages 4 by 4 texels of such an image into one, until one texel holds the average light of the view in stops, and the adapt pass moves the exposure of the view, in stops, from its value of the frame before toward the one that takes that light to middle gray.
 @include ../screen.glsl
+@include haylen/tone3d.glsl
 
 @fs exposure3d_luminance_fs
-// The settings: the distance between the lookups of a texel in the coordinates of the view, a quarter of the part of the view that each texel covers, on each axis.
+// The settings: the distance between the lookups of a texel in the coordinates of the view, a quarter of the part of the view that each texel covers, on each axis, and 1 in the third number for a view of 8 bits, whose image holds its light compressed.
 layout(binding=0) uniform exposure3d_luminance_params {
     vec4 settings;
 };
 layout(binding=0) uniform texture2D view_texture;
 layout(binding=0) uniform sampler view_sampler;
+
+@include_block haylen_tone3d
 
 in vec2 uv;
 out vec4 frag_color;
@@ -19,6 +22,9 @@ void main() {
         for (int x = 0; x < 4; ++x) {
             vec2 point = uv + (vec2(float(x), float(y)) - 1.5) * step;
             vec3 light = texture(sampler2D(view_texture, view_sampler), point).rgb;
+            if (settings.z > 0.5) {
+                light = haylen_expand_light(light);
+            }
             total += log2(max(dot(light, vec3(0.2126, 0.7152, 0.0722)), 0.0001));
         }
     }

@@ -66,7 +66,7 @@ class Renderer3D final : public graphics::FrameSource {
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options);
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera);
 
-    // The range and direction of depth that the views draw with, and the formats of their color and depth images: half floats where the device draws, blends and filters them and sRGB bytes elsewhere, and floats for depth where the device draws them.
+    // The range and direction of depth that the views draw with, and the formats of their color and depth images: for the views of cameras without a color format, half floats where the device draws, blends and filters them and sRGB bytes elsewhere, and floats for depth where the device draws them.
     [[nodiscard]] const DepthConvention3D& getDepthConvention() const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getColorFormat() const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getDepthFormat() const noexcept;

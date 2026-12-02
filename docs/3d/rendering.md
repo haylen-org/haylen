@@ -111,7 +111,20 @@ The normals of a mesh tell each point which way it faces, and the renderer turns
 
 Every color of an app is in sRGB, the colors that a person picks. A view turns them into linear light, the light the GPU mixes correctly, and draws into an image of its own in that light. The base color of a material, the tint of an instance, the colors of a light and a base color texture of bytes go through that step, and the colors of the vertices of a mesh are linear already, as glTF gives them. Then the view multiplies its light by the exposure of its camera, and its image covers its area of the destination through the tone mapping of the camera, turned back into sRGB. A blended surface therefore mixes in linear light, which keeps the mix from turning dark.
 
-The image of a view holds half floats where the device draws, blends and filters them, so light above 1 survives until the output, and holds sRGB bytes elsewhere, where the GPU turns the light into sRGB and back as it writes and reads, and the light stops at 1 before the output.
+## Color formats
+
+The image of a view holds its light in the `colorFormat` of its camera. Half floats, `rgba16Float`, keep light far above white with its alpha until the output. Packed floats, `rg11B10Float`, keep the same range in half the memory and bandwidth, with a little less precision and no alpha, so the view covers what lies under it. A camera without a format takes half floats where the device draws, blends and filters them, which [`graphics3d.colorFormat`](../lua-api/graphics3d.md#graphics3dcolorformat) tells.
+
+A device without them, such as an old phone with OpenGL ES 3.0, draws its views into 8 bits of sRGB, `rgba8Srgb`, and an app may pick that format for a view too. Bytes hold nothing above 1, so each surface writes its light `x` compressed as `x / (1 + x)` on each channel, and the output expands it back before the grading and the curve. Light up to 256 times white survives, and an opaque surface takes the same colors as in floats, within 3 levels of 255 through every curve, with every look, grading and the automatic exposure. The clear color is compressed the same way. The log says once when the device leaves the views no other format.
+
+The cost is in what mixes light. A translucent surface blends with what lies behind it, and the samples of a pixel average at its edges, in the compressed values instead of in light, which darkens bright light behind them. A translucent black surface with an alpha of 0.5 over light `x` leaves `x / (2 + x)` instead of `x / 2`: a third less over white, and less still over brighter light, such as `0.67` instead of `2` over light 4 times white. This compression of the light is the usual way to keep light above white in 8 bits, and over light no brighter than the surface the difference stays small.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local minimap = graphics3d.newCamera({colorFormat = 'rg11B10Float'})
+local cheap = graphics3d.newCamera({colorFormat = 'rgba8Srgb', toneMapping = 'aces'})
+```
 
 ## Automatic exposure
 

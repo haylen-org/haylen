@@ -135,6 +135,12 @@ TEST_F(Camera3DLuaTest, TakesTheSamplesOfItsViewOrLeavesThemToTheDevice) {
     EXPECT_NE(fixture.lua("graphics3d.newCamera({samples = 3})").find("The samples of a camera must be 1, 2, 4 or 8."), std::string::npos);
 }
 
+// A camera names the format its view draws its light into, or leaves it to the device, whose format the module tells, and refuses a format for anything but light.
+TEST_F(Camera3DLuaTest, TakesTheColorFormatOfItsViewOrLeavesItToTheDevice) {
+    EXPECT_EQ(fixture.lua("local camera = graphics3d.newCamera({colorFormat = 'rg11B10Float'}) local before = camera.colorFormat camera.colorFormat = nil return before .. ' ' .. tostring(camera.colorFormat) .. ' ' .. graphics3d.colorFormat()"), "rg11B10Float nil rgba16Float");
+    EXPECT_NE(fixture.lua("graphics3d.newCamera({colorFormat = 'r8'})").find("A camera draws its light into \"rgba16Float\", \"rg11B10Float\" or \"rgba8Srgb\", not into \"r8\"."), std::string::npos);
+}
+
 TEST_F(Camera3DLuaTest, LooksThroughScreensAndWithTwoEyes) {
     fixture.runLua("camera = graphics3d.newCamera({projection = 'screen', position = m.vec3(0.2, 0, 2), screen = {lowerLeft = m.vec3(-1, -0.5, 0), lowerRight = m.vec3(1, -0.5, 0), upperLeft = m.vec3(-1, 0.5, 0)}, stereo = {eyeSeparation = 0.1}})");
     EXPECT_EQ(lua("return f(camera.screen.lowerRight.x, camera.forward.z, camera.stereo.eyeSeparation, camera.stereo.convergence)"), "1.00 -1.00 0.10 2.00");

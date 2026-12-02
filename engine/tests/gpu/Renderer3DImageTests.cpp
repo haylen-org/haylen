@@ -822,21 +822,62 @@ TEST_P(GpuRenderer3DTest, TakesTheEmissionOfASurfaceThroughAgxOnce) {
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xE6C5A0FFU));
 }
 
-// The light of a view of half floats reaches the colors of the screen that the reference curves of AgX and ACES give it, for gray from middle gray to 16 times white and for the primaries at 4 times white, so neither curve clips a channel that its definition keeps or shifts a hue that its definition holds.
-TEST_P(GpuRenderer3DTest, TakesHdrLightToTheReferenceColorsOfAgxAndAces) {
-    if (fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat() != Device::PixelFormat::Rgba16Float) {
-        GTEST_SKIP() << "This device draws 3D views without images of half floats, so their light never goes above white.";
+// The light of a view reaches the colors of the screen that the reference curves of AgX and ACES give it, for gray from middle gray to 16 times white and for the primaries at 4 times white, in every color format that the device draws, so neither curve clips a channel that its definition keeps or shifts a hue that its definition holds, also where a view of 8 bits keeps its light compressed. Through every curve, an opaque surface and the clear color of a view of 8 bits take the colors of a view of the format of the device within 3 levels of 255.
+TEST_P(GpuRenderer3DTest, TakesTheLightOfEveryColorFormatToTheReferenceColorsOfAgxAndAces) {
+    const Device::Capabilities& able = fixture->engine().getGraphics().getGpu().getCapabilities();
+    for (const Device::PixelFormat format : graphics3d::Camera3D::kColorFormats) {
+        const Device::FormatSupport& support = able.getFormat(format);
+        if (!support.render || !support.blend || !support.filter) {
+            continue;
+        }
+
+        camera.colorFormat = format;
+        for (const ReferenceGlow& glow : kReferenceGlows) {
+            world = std::make_shared<graphics3d::RenderWorld3D>();
+            const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(glow.color), .emissiveStrength = glow.strength});
+            static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}}));
+            camera.toneMapping = graphics3d::Camera3D::ToneMapping::Agx;
+            expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(glow.agx));
+            camera.toneMapping = graphics3d::Camera3D::ToneMapping::Aces;
+            expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(glow.aces));
+        }
     }
 
-    for (const ReferenceGlow& glow : kReferenceGlows) {
+    constexpr std::array<graphics3d::Camera3D::ToneMapping, 6> kCurves{graphics3d::Camera3D::ToneMapping::Agx, graphics3d::Camera3D::ToneMapping::Aces, graphics3d::Camera3D::ToneMapping::Reinhard, graphics3d::Camera3D::ToneMapping::Cineon, graphics3d::Camera3D::ToneMapping::Neutral, graphics3d::Camera3D::ToneMapping::None};
+    for (const graphics3d::Camera3D::ToneMapping curve : kCurves) {
+        camera.toneMapping = curve;
+        for (const ReferenceGlow& glow : kReferenceGlows) {
+            world = std::make_shared<graphics3d::RenderWorld3D>();
+            const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(glow.color), .emissiveStrength = glow.strength});
+            static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}}));
+            camera.colorFormat.reset();
+            const math::Color floats = readScene().getPixel(kSize / 2, kSize / 2);
+            camera.colorFormat = Device::PixelFormat::Rgba8Srgb;
+            expectColor(readScene(), kSize / 2, kSize / 2, floats);
+        }
+
         world = std::make_shared<graphics3d::RenderWorld3D>();
-        const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(glow.color), .emissiveStrength = glow.strength});
-        static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}}));
-        camera.toneMapping = graphics3d::Camera3D::ToneMapping::Agx;
-        expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(glow.agx));
-        camera.toneMapping = graphics3d::Camera3D::ToneMapping::Aces;
-        expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(glow.aces));
+        camera.clearColor = math::Color::fromHex(0x3366CCFFU);
+        camera.colorFormat.reset();
+        const math::Color floats = readScene().getPixel(kSize / 2, kSize / 2);
+        camera.colorFormat = Device::PixelFormat::Rgba8Srgb;
+        expectColor(readScene(), kSize / 2, kSize / 2, floats);
     }
+}
+
+// A translucent black surface with an alpha of 0.5 over a glow of white leaves half its light in a view of floats, which shows as the sRGB of 0.5, while a view of 8 bits mixes the light compressed as x / (1 + x) and leaves x / (2 + x), a third of white, as the rendering guide states.
+TEST_P(GpuRenderer3DTest, MixesTranslucentSurfacesInTheCompressedLightOfAViewOfEightBits) {
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::white(), .emissiveStrength = 1.0F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}}));
+    const graphics3d::Material3D shade = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 0.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {shade}, .transform = math::Mat4::compose({0.0F, 0.0F, 0.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.toneMapping = graphics3d::Camera3D::ToneMapping::None;
+    if (fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat() != Device::PixelFormat::Rgba8Srgb) {
+        expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({0.5F, 0.5F, 0.5F, 1.0F}));
+    }
+
+    camera.colorFormat = Device::PixelFormat::Rgba8Srgb;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({1.0F / 3.0F, 1.0F / 3.0F, 1.0F / 3.0F, 1.0F}));
 }
 
 // The light of an orange glow, 1.05 times its color, takes the colors that the extended curve of Reinhard with a white point of 4 on each channel and the curve of Cineon give it, and twice that light takes brighter ones. The looks of AgX change its colors, a grading without saturation takes the clipped light to the gray of its luminance, and the brightness of a grading scales the colors of the screen.

@@ -67,7 +67,7 @@ struct Renderer3D::State {
         bool drawn = false;
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the settings of the clusters of the lights, and four values of each light.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the settings of the clusters of the lights, and four values of each light. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
@@ -150,6 +150,8 @@ struct Renderer3D::State {
         int width = 1;
         int height = 1;
         int samples = 1;
+        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+        bool compresses = false;
         math::Mat4 viewMatrix;
         math::Mat4 projection;
         math::Mat4 viewProjection;
@@ -159,6 +161,7 @@ struct Renderer3D::State {
         bool logarithmicDepth = false;
         float exposure = 1.0F;
         graphics::RenderTarget target;
+        gpu::Device::PixelFormat targetFormat = gpu::Device::PixelFormat::Rgba16Float;
 
         // The images of the automatic exposure of the view: the logarithm of its luminance at 64, 16 and 4 texels on a side and their average in one texel, and its exposure in stops of this frame and of the frame before, which swap every frame. A slot whose images are new takes its exposure at once.
         bool adapts = false;
@@ -350,7 +353,7 @@ struct Renderer3D::State {
     void loadShaders();
     void loadLtcTable();
     [[nodiscard]] math::Rect getDestination(std::size_t destination) const;
-    [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples);
+    [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples, gpu::Device::PixelFormat format);
     [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth);
     void claimBuffer(View& view);
     void prepareTarget(View& view);
@@ -372,16 +375,20 @@ struct Renderer3D::State {
     [[nodiscard]] ViewEffect3D::Reconstruction makeReconstruction(const View& view) const noexcept;
     void drawView(const View& view);
     [[nodiscard]] std::size_t fillVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh, std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers>& layouts, std::array<gpu::Device::VertexAttribute, kInputs.size()>& attributes) const;
-    [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh, int samples);
+    [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh, int samples, gpu::Device::PixelFormat format);
     [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(std::uint32_t bits, const Mesh3D& mesh);
-    [[nodiscard]] bool drawsSamples(int samples) const noexcept;
-    [[nodiscard]] bool weighsSamples(int samples) const noexcept;
+    [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
+    [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
+    [[nodiscard]] bool drawsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
+    [[nodiscard]] int getDefaultSamples(gpu::Device::PixelFormat format) const noexcept;
+    [[nodiscard]] bool weighsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
     void resolveView(const View& view);
     void adaptExposure(View& view);
     [[nodiscard]] bool canAdapt(const Camera3D& camera);
+    [[nodiscard]] static math::Color getClearLight(const View& view) noexcept;
     void drawExposurePass(const graphics::RenderTarget& target, std::string_view program, const gpu::Device::Bindings& bindings, std::span<const std::byte> block);
     [[nodiscard]] gpu::Device::Pipeline getExposurePipeline(std::string_view program);
-    [[nodiscard]] gpu::Device::Pipeline getResolvePipeline();
+    [[nodiscard]] gpu::Device::Pipeline getResolvePipeline(gpu::Device::PixelFormat format);
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(std::uint32_t bits, const Mesh3D& mesh);
     [[nodiscard]] static OutputBlock makeOutputBlock(const View& view, float rowsFromBottom);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping, bool table, bool adapts, gpu::Device::ColorMask channels);
@@ -408,6 +415,7 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> exposureShader;
     float frameSeconds = 0.0F;
     bool exposureWarned = false;
+    bool eightBitsNoted = false;
 
     // Whether a view of the last frame adapted its exposure.
     bool adapting = false;
@@ -428,11 +436,6 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
-    const gpu::Device::FormatSupport& half = capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float);
-    if (half.render && half.blend && half.filter) {
-        colorFormat = gpu::Device::PixelFormat::Rgba16Float;
-    }
-
     if (!capabilities.getFormat(gpu::Device::PixelFormat::Depth32Float).render) {
         depthFormat = gpu::Device::PixelFormat::Depth24Stencil8;
     }
@@ -441,12 +444,11 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
         occlusionFormat = gpu::Device::PixelFormat::R8;
     }
 
-    for (const int samples : {4, 2}) {
-        if (drawsSamples(samples)) {
-            defaultSamples = samples;
-            break;
-        }
+    if (drawsLight(gpu::Device::PixelFormat::Rgba16Float)) {
+        colorFormat = gpu::Device::PixelFormat::Rgba16Float;
     }
+
+    defaultSamples = getDefaultSamples(colorFormat);
 
     // The shadow atlas takes the first depth format that the device draws into, samples and blends the comparisons of, for soft edges, or else the first that it draws into and samples.
     constexpr std::array<gpu::Device::PixelFormat, 3> kShadowFormats{gpu::Device::PixelFormat::Depth32Float, gpu::Device::PixelFormat::Depth24Stencil8, gpu::Device::PixelFormat::Depth16};
@@ -806,25 +808,56 @@ void Renderer3D::State::claimBuffer(View& view) {
     buffers.push_back({.world = view.world, .buffer = {}, .capacity = 0, .drawn = true});
 }
 
-bool Renderer3D::State::drawsSamples(int samples) const noexcept {
+// A view draws its light into a format that the device draws into, blends and filters, since its output reads the image between its pixels.
+bool Renderer3D::State::drawsLight(gpu::Device::PixelFormat format) const noexcept {
+    const gpu::Device::FormatSupport& support = device.getGpu().getCapabilities().getFormat(format);
+    return support.render && support.blend && support.filter;
+}
+
+// A camera that names no color format takes the one of the device, and one that names a format the device does not draw into raises.
+gpu::Device::PixelFormat Renderer3D::State::chooseFormat(const Camera3D& camera) const {
+    if (!camera.colorFormat) {
+        return colorFormat;
+    }
+
+    Camera3D::checkColorFormat(*camera.colorFormat);
+    if (!drawsLight(*camera.colorFormat)) {
+        throw std::invalid_argument(std::format("This device draws no 3D views into \"{}\". Leave the color format of the camera unset for the format the device draws, \"{}\".", Camera3D::getColorFormatName(*camera.colorFormat), Camera3D::getColorFormatName(colorFormat)));
+    }
+
+    return *camera.colorFormat;
+}
+
+bool Renderer3D::State::drawsSamples(int samples, gpu::Device::PixelFormat format) const noexcept {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     const auto bit = static_cast<std::uint8_t>(samples);
-    return (capabilities.getFormat(colorFormat).sampleCounts & bit) != 0 && (capabilities.getFormat(depthFormat).sampleCounts & bit) != 0;
+    return (capabilities.getFormat(format).sampleCounts & bit) != 0 && (capabilities.getFormat(depthFormat).sampleCounts & bit) != 0;
+}
+
+// A view takes 4 samples where the device draws them in its format and its depth, or else 2, or else 1.
+int Renderer3D::State::getDefaultSamples(gpu::Device::PixelFormat format) const noexcept {
+    for (const int samples : {4, 2}) {
+        if (drawsSamples(samples, format)) {
+            return samples;
+        }
+    }
+
+    return 1;
 }
 
 // The samples of a view resolve by their weights where the device reads them one by one in the color format of the views, and by the plain average of the hardware elsewhere, as on WebGL2 and OpenGL ES 3.0.
-bool Renderer3D::State::weighsSamples(int samples) const noexcept {
+bool Renderer3D::State::weighsSamples(int samples, gpu::Device::PixelFormat format) const noexcept {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    return capabilities.multisampledTextures && (capabilities.getFormat(colorFormat).sampledCounts & static_cast<unsigned>(samples)) != 0;
+    return capabilities.multisampledTextures && (capabilities.getFormat(format).sampledCounts & static_cast<unsigned>(samples)) != 0;
 }
 
 // The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too.
 void Renderer3D::State::prepareTarget(View& view) {
     const bool cleared = view.camera.clear != Camera3D::Clear::None;
-    const bool weighted = view.samples > 1 && weighsSamples(view.samples);
+    const bool weighted = view.samples > 1 && weighsSamples(view.samples, view.format);
     const bool memoryless = view.samples > 1 && !weighted && cleared;
     const bool transientDepth = weighted && cleared;
-    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.target.getOptions().memoryless == memoryless && view.weighted == weighted && view.transientDepth == transientDepth;
+    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.targetFormat == view.format && view.target.getOptions().memoryless == memoryless && view.weighted == weighted && view.transientDepth == transientDepth;
     if (kept) {
         return;
     }
@@ -836,13 +869,14 @@ void Renderer3D::State::prepareTarget(View& view) {
 
     view.weighted = weighted;
     view.transientDepth = transientDepth;
+    view.targetFormat = view.format;
     if (!weighted) {
         view.sampleDepth = {};
-        view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {colorFormat}, .depthFormat = depthFormat, .samples = view.samples, .memoryless = memoryless});
+        view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {view.format}, .depthFormat = depthFormat, .samples = view.samples, .memoryless = memoryless});
         return;
     }
 
-    view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {colorFormat}, .samples = view.samples});
+    view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {view.format}, .samples = view.samples});
     view.sampleDepth = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"}));
 }
 
@@ -969,7 +1003,7 @@ void Renderer3D::State::chooseLights(View& view) const {
     const auto globals = static_cast<std::size_t>(std::ranges::count_if(view.lightCandidates.begin(), view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const LightCandidate& candidate) { return !candidate.positional; }));
     LightsBlock& block = view.lights;
     block.eye = {eye.x, eye.y, eye.z, view.exposure};
-    block.counts = {static_cast<float>(globals), static_cast<float>(taken - globals), 0.0F, 0.0F};
+    block.counts = {static_cast<float>(globals), static_cast<float>(taken - globals), view.compresses ? 1.0F : 0.0F, 0.0F};
     for (std::size_t index = 0; index < taken; ++index) {
         const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
         const math::Color color = light.color.getLinear();
@@ -1344,11 +1378,21 @@ ViewEffect3D::Reconstruction Renderer3D::State::makeReconstruction(const View& v
     return reconstruction;
 }
 
+// The clear color of a view in linear light, premultiplied, which a view of 8 bits keeps compressed as its surfaces keep their light.
+math::Color Renderer3D::State::getClearLight(const View& view) noexcept {
+    math::Color light = view.camera.clearColor.getLinear();
+    if (view.compresses) {
+        light = {light.r / (1.0F + light.r), light.g / (1.0F + light.g), light.b / (1.0F + light.b), light.a};
+    }
+
+    return light.getPremultiplied();
+}
+
 // Draws the sorted draws of a view into its image, applying a pipeline, the bindings and the material block only when they change.
 void Renderer3D::State::drawView(const View& view) {
     gpu::Device& gpu = device.getGpu();
     const Camera3D::Clear clear = view.camera.clear;
-    const math::Color background = clear == Camera3D::Clear::Color ? view.camera.clearColor.getLinear().getPremultiplied() : math::Color::transparent();
+    const math::Color background = clear == Camera3D::Clear::Color ? getClearLight(view) : math::Color::transparent();
     gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(0), .load = clear == Camera3D::Clear::None ? gpu::Device::Load::Keep : gpu::Device::Load::Clear, .clear = background};
     if (view.samples > 1 && !view.weighted) {
         color.store = view.target.getOptions().memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
@@ -1394,7 +1438,7 @@ void Renderer3D::State::drawView(const View& view) {
         }
 
         // The blocks of the view and the material go again with every pipeline, since a pipeline of another program loses them.
-        const gpu::Device::Pipeline pipeline = getMeshPipeline(queue, bits, mesh, view.samples);
+        const gpu::Device::Pipeline pipeline = getMeshPipeline(queue, bits, mesh, view.samples, view.format);
         if (pipeline != applied) {
             gpu.applyPipeline(pipeline);
             gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
@@ -1490,8 +1534,8 @@ std::size_t Renderer3D::State::fillVertexInputs(const graphics::Shader& shader, 
 }
 
 // The pipelines of the meshes live with the mesh program, one for each queue, each set of pipeline bits and each count of samples, since the bits name the layout of the vertices that the attributes of a mesh give.
-gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh, int samples) {
-    const std::uint64_t key = bits | (static_cast<std::uint64_t>(queue) << 19U) | (static_cast<std::uint64_t>(samples) << 21U);
+gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint32_t bits, const Mesh3D& mesh, int samples, gpu::Device::PixelFormat format) {
+    const std::uint64_t key = bits | (static_cast<std::uint64_t>(queue) << 19U) | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U);
     if (const gpu::Device::Pipeline found = meshShader->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -1506,7 +1550,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(Queue queue, std::uint3
     // A masked surface with several samples covers the samples that its alpha gives and blends over what they hold by the alpha that is left, which only the pixels on its cut edge keep.
     using Factor = gpu::Device::BlendFactor;
     const bool coverage = queue == Queue::Mask && samples > 1;
-    gpu::Device::ColorTarget color{.format = colorFormat};
+    gpu::Device::ColorTarget color{.format = format};
     if (queue == Queue::Blend || coverage) {
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
@@ -1588,7 +1632,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(std::uint32_t bits, c
 
 // The samples of the view resolve into its image of one sample through a pass that weighs each sample by 1 / (1 + luma), which equals the average of the samples tone mapped by x / (1 + luma) and mapped back by x / (1 - luma), so a very bright sample on an edge does not wash the dark samples of its pixel out, while a pixel of one light keeps it.
 // A view takes the slot of the next view of the frame with what it draws through and where it lands, inside the scissor of its camera, and returns its slot.
-std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples) {
+std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples, gpu::Device::PixelFormat format) {
     loadShaders();
     if (viewCount == views.size()) {
         views.emplace_back();
@@ -1607,6 +1651,12 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.width = sight.width;
     view.height = sight.height;
     view.samples = samples;
+    view.format = format;
+    view.compresses = format == gpu::Device::PixelFormat::Rgba8Srgb;
+    if (view.compresses && !camera.colorFormat && !eightBitsNoted) {
+        eightBitsNoted = true;
+        core::Log::info("This device draws, blends or filters no images of half floats, so 3D views keep their light in 8 bits, compressed as x / (1 + x): translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light, so a translucent surface over bright light comes out darker than in floats.");
+    }
     view.viewMatrix = sight.viewMatrix;
     view.projection = sight.projection;
     view.viewProjection = sight.projection * sight.viewMatrix;
@@ -1627,17 +1677,17 @@ Renderer3D::State::Sight Renderer3D::State::seeEye(const Camera3D& camera, Camer
     return {.camera = &camera, .position = camera.getEyePosition(eye), .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, size, depth.depthRange, depth.reversedDepth), .area = area};
 }
 
-// A view adapts its exposure where its image holds half floats and the device draws into images of one channel of half floats, and keeps the exposure of its camera elsewhere, which the log says once.
+// A view adapts its exposure where the device draws into images of one channel of half floats, and keeps the exposure of its camera elsewhere, which the log says once.
 bool Renderer3D::State::canAdapt(const Camera3D& camera) {
     if (!camera.autoExposure) {
         return false;
     }
 
     camera.autoExposure->check();
-    const bool able = colorFormat == gpu::Device::PixelFormat::Rgba16Float && device.getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::R16Float).render;
+    const bool able = device.getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::R16Float).render;
     if (!able && !exposureWarned) {
         exposureWarned = true;
-        core::Log::warning("This device draws 3D views without the images of half floats that an automatic exposure measures, so their cameras keep their own exposure.");
+        core::Log::warning("This device draws into no images of one channel of half floats, which an automatic exposure measures, so 3D views keep the exposure of their cameras.");
     }
 
     return able;
@@ -1662,7 +1712,7 @@ void Renderer3D::State::adaptExposure(View& view) {
     measure.textures[0] = view.target.getTexture().getResource()->getImage();
     measure.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear});
     const float lookup = 1.0F / static_cast<float>(4 * kLuminanceSides[0]);
-    const LuminanceBlock luminance{.settings = {lookup, lookup, 0.0F, 0.0F}};
+    const LuminanceBlock luminance{.settings = {lookup, lookup, view.compresses ? 1.0F : 0.0F, 0.0F}};
     drawExposurePass(view.luminance[0], "exposure3d_luminance", measure, std::as_bytes(std::span(&luminance, 1)));
 
     for (std::size_t index = 1; index < kLuminanceSides.size(); ++index) {
@@ -1728,7 +1778,7 @@ void Renderer3D::State::resolveView(const View& view) {
     const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    gpu.applyPipeline(getResolvePipeline());
+    gpu.applyPipeline(getResolvePipeline(view.format));
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.target.getColorAttachment(0);
@@ -1744,15 +1794,16 @@ void Renderer3D::State::resolveView(const View& view) {
     composer.endPass();
 }
 
-gpu::Device::Pipeline Renderer3D::State::getResolvePipeline() {
-    if (const gpu::Device::Pipeline found = resolveShader->findPipeline(0); found.isValid()) {
+gpu::Device::Pipeline Renderer3D::State::getResolvePipeline(gpu::Device::PixelFormat format) {
+    const auto key = static_cast<std::uint64_t>(format);
+    if (const gpu::Device::Pipeline found = resolveShader->findPipeline(key); found.isValid()) {
         return found;
     }
 
-    const gpu::Device::ColorTarget color{.format = colorFormat};
+    const gpu::Device::ColorTarget color{.format = format};
     const graphics::Shader::Program& program = resolveShader->getProgram(device, "resolve3d");
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-resolve3d"}));
-    return resolveShader->keepPipeline(0, std::move(made));
+    return resolveShader->keepPipeline(key, std::move(made));
 }
 
 // A camera whose grading changes nothing keeps its colors out of the grading of the output, and the base look of AgX out of its look.
@@ -1766,6 +1817,7 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     block.gradeBlue[3] = camera.whitePoint;
     block.lookSlope = {look.slope.x, look.slope.y, look.slope.z, look.saturation};
     block.lookPower = {look.power.x, look.power.y, look.power.z, camera.agxLook == Camera3D::AgxLook::Base ? 0.0F : 1.0F};
+    block.lut[3] = view.compresses ? 1.0F : 0.0F;
     if (!graded) {
         return block;
     }
@@ -1782,7 +1834,7 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     block.gain = {grading.gain.x, grading.gain.y, grading.gain.z, 0.0F};
     if (grading.lut.isValid()) {
         const auto steps = static_cast<float>(grading.lut.getWidth());
-        block.lut = {(steps - 1.0F) / steps, 0.5F / steps, grading.lutStrength, 0.0F};
+        block.lut = {(steps - 1.0F) / steps, 0.5F / steps, grading.lutStrength, block.lut[3]};
     }
 
     return block;
@@ -1850,17 +1902,19 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     camera.checkLogarithmicDepth();
     camera.checkEffects();
     current.checkEffects(camera);
-    const int samples = camera.samples.value_or(current.defaultSamples);
+    const gpu::Device::PixelFormat format = current.chooseFormat(camera);
+    const int fitting = current.getDefaultSamples(format);
+    const int samples = camera.samples.value_or(fitting);
     Camera3D::checkSamples(samples);
-    if (!current.drawsSamples(samples)) {
-        throw std::invalid_argument(std::format("This device draws no {} samples in the formats of the 3D views. Leave the samples of the camera unset for the count the device draws, {}.", samples, current.defaultSamples));
+    if (!current.drawsSamples(samples, format)) {
+        throw std::invalid_argument(std::format("This device draws no {} samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, {}.", samples, fitting));
     }
 
     const math::Vec2 size{std::max(1.0F, std::round(area.width)), std::max(1.0F, std::round(area.height))};
     if (!camera.stereo) {
         const math::Mat4 projection = camera.getProjectionMatrix(size, current.depth.depthRange, current.depth.reversedDepth);
         const State::Sight sight{.camera = &camera, .position = camera.position, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getViewMatrix(), .projection = projection, .area = area};
-        current.composer.addEntry(*this, current.addView(world, sight, destination, samples), options.order);
+        current.composer.addEntry(*this, current.addView(world, sight, destination, samples, format), options.order);
         return;
     }
 
@@ -1894,8 +1948,8 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         break;
     }
 
-    current.composer.addEntry(*this, current.addView(world, first, destination, samples), options.order);
-    current.composer.addEntry(*this, current.addView(world, second, destination, samples), options.order);
+    current.composer.addEntry(*this, current.addView(world, first, destination, samples, format), options.order);
+    current.composer.addEntry(*this, current.addView(world, second, destination, samples, format), options.order);
 }
 
 void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera) {

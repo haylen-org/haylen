@@ -29,7 +29,7 @@ class Camera3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 29> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "toneMapping", "agxLook", "whitePoint", "grading", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "jitter", "samples", "screen", "stereo", "effects", "target"};
+    static constexpr std::array<std::string_view, 30> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "toneMapping", "agxLook", "whitePoint", "grading", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "jitter", "samples", "colorFormat", "screen", "stereo", "effects", "target"};
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};
@@ -57,6 +57,8 @@ class Camera3DBinding final {
     static int setScissor(lua_State* L);
     static int getSamples(lua_State* L);
     static int setSamples(lua_State* L);
+    static int getColorFormat(lua_State* L);
+    static int setColorFormat(lua_State* L);
     static int lookAt(lua_State* L);
     static int projectionMatrix(lua_State* L);
     static int viewArea(lua_State* L);
