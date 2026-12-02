@@ -3,6 +3,9 @@
 # The command "restore <key> <save> <path>..." extracts the archive of the key when the bucket holds it, through a file of the temporary folder of the runner. The value <save> is "missing" when the job saves the cache that the bucket lacks, which goes into the list that "save" uploads once the job succeeded, and "never" otherwise.
 set -euo pipefail
 
+# The configuration next to the script makes "aws s3 cp" read an object, or a part of it, again when its body stops arriving.
+AWS_CONFIG_FILE="$(dirname "${BASH_SOURCE[0]}")/aws-cli.config"
+export AWS_CONFIG_FILE
 export AWS_DEFAULT_REGION="$SCCACHE_REGION"
 # The S3 API of R2 checks the checksums that a request asks for, and the AWS CLI asks for them only where the API requires them.
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
@@ -17,20 +20,24 @@ object() {
 restore() {
   local key=$1 save=$2
   shift 2
-  local answer
-  if answer=$(aws s3api head-object --bucket "$SCCACHE_BUCKET" --key "$(object "$key")" --endpoint-url "$SCCACHE_ENDPOINT" 2>&1); then
-    local start=$SECONDS archive="$RUNNER_TEMP/haylen-cache.tar"
+  local start=$SECONDS answer
+  if answer=$(aws s3api head-object --bucket "$SCCACHE_BUCKET" --key "$(object "$key")" --query ContentLength --output text --endpoint-url "$SCCACHE_ENDPOINT" 2>&1); then
+    local size=$answer download="$RUNNER_TEMP/haylen-cache.tar.zst" archive="$RUNNER_TEMP/haylen-cache.tar"
+    if ! answer=$(aws s3 cp "s3://$SCCACHE_BUCKET/$(object "$key")" "$download" --endpoint-url "$SCCACHE_ENDPOINT" --only-show-errors 2>&1); then
+      echo "::error::The bucket \"$SCCACHE_BUCKET\" did not complete the command \"aws s3 cp\" for the cache \"$key\" of $size bytes after $((SECONDS - start)) seconds: $answer"
+      exit 1
+    fi
     # The tar of macOS stops reading at the end marker of an archive, before the padding that follows it, so a pipe from zstd into tar could close while zstd still writes. So zstd decompresses into a file, which tar reads.
-    aws s3 cp "s3://$SCCACHE_BUCKET/$(object "$key")" - --endpoint-url "$SCCACHE_ENDPOINT" --only-show-errors | zstd -d -q -f -o "$archive"
+    zstd -d -q -f --rm "$download" -o "$archive"
     tar -xf - < "$archive"
     rm "$archive"
-    echo "Restored the cache \"$key\" in $((SECONDS - start)) seconds."
+    echo "Restored the cache \"$key\" of $size bytes in $((SECONDS - start)) seconds."
     return
   fi
 
   # Only a missing object is a miss, and any other answer of the bucket, such as a refused token, stops the job.
   if [[ "$answer" != *"(404)"* ]]; then
-    echo "::error::The bucket \"$SCCACHE_BUCKET\" did not answer for the cache \"$key\": $answer"
+    echo "::error::The bucket \"$SCCACHE_BUCKET\" did not complete the command \"aws s3api head-object\" for the cache \"$key\" after $((SECONDS - start)) seconds: $answer"
     exit 1
   fi
   echo "The bucket holds no cache \"$key\" yet."
@@ -63,7 +70,7 @@ save() {
     elif [[ "$answer" == *"PreconditionFailed"* ]]; then
       echo "Another job saved the cache \"$key\" first, so the bucket keeps that copy."
     else
-      echo "::error::The bucket \"$SCCACHE_BUCKET\" did not store the cache \"$key\": $answer"
+      echo "::error::The bucket \"$SCCACHE_BUCKET\" did not complete the command \"aws s3api put-object\" for the cache \"$key\" of $(wc -c < "$archive" | tr -d ' ') bytes after $((SECONDS - start)) seconds: $answer"
       exit 1
     fi
     rm "$archive"

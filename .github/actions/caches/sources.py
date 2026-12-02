@@ -9,6 +9,7 @@ import tempfile
 import time
 from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -26,45 +27,58 @@ class DependencySources:
     # The folders of the workspace that hold no CMake tree, which the search for the caches of the trees skips.
     SKIPPED = (".git", ".cache", ".tools")
 
+    class BucketError(Exception):
+        """A command of the AWS CLI that the bucket did not complete, whose message names the object, its size, how long the command ran and the answer of the bucket."""
+
+    @dataclass(frozen=True)
+    class Object:
+        """An object of the bucket: the time it was stored and its size in bytes."""
+
+        stored: str
+        size: int
+
     class Bucket:
-        """The bucket of the compiler cache, which the AWS CLI of the runner reaches through its S3 API with the token of the job."""
+        """The bucket of the compiler cache, which the AWS CLI of the runner reaches through its S3 API with the token of the job and the configuration "aws-cli.config" next to the script."""
 
         def __init__(self, name: str, endpoint: str, region: str) -> None:
             self.name = name
             self.endpoint = endpoint
             # The S3 API of R2 checks the checksums that a request asks for, and the AWS CLI asks for them only where the API requires them.
-            self.environment = {**os.environ, "AWS_DEFAULT_REGION": region, "AWS_REQUEST_CHECKSUM_CALCULATION": "when_required", "AWS_RESPONSE_CHECKSUM_VALIDATION": "when_required"}
+            self.environment = {
+                **os.environ,
+                "AWS_CONFIG_FILE": str(Path(__file__).with_name("aws-cli.config")),
+                "AWS_DEFAULT_REGION": region,
+                "AWS_REQUEST_CHECKSUM_CALCULATION": "when_required",
+                "AWS_RESPONSE_CHECKSUM_VALIDATION": "when_required",
+            }
 
-        def list(self, prefix: str) -> dict[str, str]:
-            """Maps the key of every object under the prefix to the time it was stored."""
-            answer = self.run(["s3api", "list-objects-v2", "--bucket", self.name, "--prefix", prefix, "--output", "json"])
-            listing = json.loads(answer) if answer.strip() else {}
-            return {item["Key"]: item["LastModified"] for item in listing.get("Contents", [])}
+        def list(self, prefix: str) -> dict[str, DependencySources.Object]:
+            """Maps the key of every object under the prefix to the object."""
+            result = self.run(["s3api", "list-objects-v2", "--bucket", self.name, "--prefix", prefix, "--output", "json"], f'the objects under "{prefix}"')
+            listing = json.loads(result.stdout) if result.stdout.strip() else {}
+            return {item["Key"]: DependencySources.Object(item["LastModified"], item["Size"]) for item in listing.get("Contents", [])}
 
-        def download(self, key: str, path: Path) -> None:
-            # One request of the whole object, since R2 refuses the ranged requests of "aws s3 cp" for an object of no bytes.
-            self.run(["s3api", "get-object", "--bucket", self.name, "--key", key, str(path)])
+        def download(self, key: str, size: int, path: Path) -> None:
+            # The classic transfer client, which the configuration names, reads the object again when its body stops arriving.
+            self.run(["s3", "cp", f"s3://{self.name}/{key}", str(path), "--only-show-errors"], f'the object "{key}" of {size} bytes')
 
         def create(self, path: Path, key: str) -> bool:
             """Stores the file under a key that the bucket does not hold, and tells whether it did, since the bucket refuses the write once another job stored the key first."""
-            result = self.call(["s3api", "put-object", "--bucket", self.name, "--key", key, "--body", str(path), "--if-none-match", "*"])
-            if result.returncode != 0 and "PreconditionFailed" in result.stderr:
-                return False
-            self.check(result)
-            return True
+            arguments = ["s3api", "put-object", "--bucket", self.name, "--key", key, "--body", str(path), "--if-none-match", "*"]
+            result = self.run(arguments, f'the object "{key}" of {path.stat().st_size} bytes', "PreconditionFailed")
+            return result.returncode == 0
 
-        def run(self, arguments: list[str]) -> str:
-            result = self.call(arguments)
-            self.check(result)
-            return result.stdout
-
-        def call(self, arguments: list[str]) -> subprocess.CompletedProcess[str]:
+        def run(self, arguments: list[str], subject: str, refusal: str | None = None) -> subprocess.CompletedProcess[str]:
+            """Runs a command of the AWS CLI and fails with what it was about, how long it ran and the answer of the bucket, unless the bucket answered with the refusal that the caller expects."""
             command = ["aws", *arguments, "--endpoint-url", self.endpoint]
-            return subprocess.run(command, env=self.environment, capture_output=True, text=True, check=False)
-
-        def check(self, result: subprocess.CompletedProcess[str]) -> None:
-            if result.returncode != 0:
-                sys.exit(f'::error::The bucket "{self.name}" did not answer the command "aws {result.args[1]} {result.args[2]}": {result.stderr.strip()}')
+            start = time.monotonic()
+            result = subprocess.run(command, env=self.environment, capture_output=True, text=True, check=False)
+            seconds = time.monotonic() - start
+            if result.returncode == 0 or (refusal is not None and refusal in result.stderr):
+                return result
+            raise DependencySources.BucketError(
+                f'The bucket "{self.name}" did not complete the command "aws {arguments[0]} {arguments[1]}" for {subject} after {seconds:.0f} seconds: {result.stderr.strip()}'
+            )
 
     def __init__(self, bucket: DependencySources.Bucket, cache: Path, workspace: Path, temporary: Path) -> None:
         self.bucket = bucket
@@ -78,12 +92,17 @@ class DependencySources:
         bucket = DependencySources.Bucket(os.environ["SCCACHE_BUCKET"], os.environ["SCCACHE_ENDPOINT"], os.environ["SCCACHE_REGION"])
         sources = DependencySources(bucket, Path(os.environ["CPM_SOURCE_CACHE"]), Path(os.environ["GITHUB_WORKSPACE"]), Path(os.environ["RUNNER_TEMP"]))
         command = sys.argv[1:]
-        if len(command) == 3 and command[0] == "restore":
-            sources.restore(command[1], command[2])
-        elif command == ["save"]:
-            sources.save()
-        else:
-            sys.exit('Run the script with "restore <system> <pins>" or with "save".')
+        # Each line reaches the log of the job as it is printed, so its time tells when its transfer ended.
+        sys.stdout.reconfigure(line_buffering=True)
+        try:
+            if len(command) == 3 and command[0] == "restore":
+                sources.restore(command[1], command[2])
+            elif command == ["save"]:
+                sources.save()
+            else:
+                sys.exit('Run the script with "restore <system> <pins>" or with "save".')
+        except DependencySources.BucketError as failure:
+            sys.exit(f"::error::{failure}")
 
     @staticmethod
     def prefix(system: str) -> str:
@@ -106,7 +125,7 @@ class DependencySources:
     def restore(self, system: str, pins: str) -> None:
         objects = self.bucket.list(DependencySources.prefix(system))
         lists = DependencySources.lists(objects, system, pins)
-        wanted = sorted({line for key in lists for line in self.read_list(key)})
+        wanted = sorted({line for key in lists for line in self.read_list(key, objects[key].size)})
 
         present = [source for source in wanted if DependencySources.package_key(system, source) in objects]
         for source in sorted(set(wanted) - set(present)):
@@ -114,19 +133,30 @@ class DependencySources:
         # The folders are named one after the other, since the short folders of the sources of one package must differ, and then filled side by side.
         folders = [self.folder(source) for source in present]
         with ThreadPoolExecutor(DependencySources.TRANSFERS) as pool:
-            list(pool.map(self.restore_source, [system] * len(present), present, folders))
+            transfers = [pool.submit(self.restore_source, system, source, folder, objects[DependencySources.package_key(system, source)].size) for source, folder in zip(present, folders, strict=True)]
+        errors = [error for transfer in transfers if (error := transfer.exception()) is not None]
+
+        # Every source that did not restore is named before the job stops, and an error that is no failure of the bucket stops it with its trace.
+        failures = [error for error in errors if isinstance(error, DependencySources.BucketError)]
+        for failure in failures:
+            print(f"::error::{failure}")
+        unexpected = [error for error in errors if not isinstance(error, DependencySources.BucketError)]
+        if unexpected:
+            raise unexpected[0]
+        if failures:
+            sys.exit(f"::error::{len(failures)} of the {len(present)} sources did not restore from the bucket.")
 
         print(f"Restored {len(present)} of the {len(wanted)} sources that the lists of the bucket name.")
         self.state.write_text(json.dumps({"system": system, "pins": pins, "restored": present}), encoding="utf-8")
 
-    def read_list(self, key: str) -> list[str]:
+    def read_list(self, key: str, size: int) -> list[str]:
         with tempfile.TemporaryDirectory(dir=self.temporary) as temporary:
             path = Path(temporary) / "list.txt"
-            self.bucket.download(key, path)
+            self.bucket.download(key, size, path)
             return path.read_text(encoding="utf-8").splitlines()
 
     @staticmethod
-    def lists(objects: dict[str, str], system: str, pins: str) -> list[str]:
+    def lists(objects: dict[str, DependencySources.Object], system: str, pins: str) -> list[str]:
         """The keys of the lists of sources that a job of the pins restores: the lists of the pins, or the lists of the newest pins of the system that the bucket holds."""
         folder = f"{DependencySources.prefix(system)}lists/"
         every = [key for key in objects if key.startswith(folder)]
@@ -137,7 +167,7 @@ class DependencySources:
             print("The bucket holds no list of sources of the system yet, so the job downloads every source.")
             return []
 
-        newest = max(every, key=lambda key: objects[key])
+        newest = max(every, key=lambda key: objects[key].stored)
         newest_pins = newest.removeprefix(folder).split("/")[0]
         print(f'The bucket holds no list of sources of the pins "{pins}" yet, so the job restores the sources of the newest pins "{newest_pins}" and downloads those that changed.')
         return [key for key in every if key.startswith(f"{folder}{newest_pins}/")]
@@ -155,14 +185,14 @@ class DependencySources:
         (folders / f"{pin[:length]}.hash").write_text(pin, encoding="utf-8")
         return folders / pin[:length]
 
-    def restore_source(self, system: str, source: str, folder: Path) -> None:
+    def restore_source(self, system: str, source: str, folder: Path, size: int) -> None:
         start = time.monotonic()
         with tempfile.TemporaryDirectory(dir=self.temporary) as temporary:
             archive = Path(temporary) / "source.tar.zst"
-            self.bucket.download(DependencySources.package_key(system, source), archive)
+            self.bucket.download(DependencySources.package_key(system, source), size, archive)
             with tarfile.open(archive, "r:zst") as contents:
                 contents.extractall(folder, filter="data")
-        print(f'Restored the source "{source}" in {time.monotonic() - start:.0f} seconds.')
+        print(f'Restored the source "{source}" of {size} bytes in {time.monotonic() - start:.0f} seconds.')
 
     def save(self) -> None:
         state = json.loads(self.state.read_text(encoding="utf-8"))

@@ -2,6 +2,7 @@ import importlib.util
 import re
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -19,17 +20,21 @@ class CiCachesTest:
     SDL = "1b01ffc455d944b7"
 
     class Bucket:
-        """A bucket in memory that records the keys that the jobs create and, as the bucket of the compiler cache does, refuses to replace a key it holds. The keys of "hidden" stay out of its listings, as a key that another job stores after a job listed the bucket."""
+        """A bucket in memory that records the keys that the jobs create and, as the bucket of the compiler cache does, refuses to replace a key it holds. The keys of "hidden" stay out of its listings, as a key that another job stores after a job listed the bucket, and a read of a key of "failing" raises the error of "failure"."""
 
         def __init__(self) -> None:
             self.objects: dict[str, tuple[bytes, str]] = {}
             self.uploads: list[str] = []
             self.hidden: set[str] = set()
+            self.failing: set[str] = set()
+            self.failure: type[Exception] = RuntimeError
 
-        def list(self, prefix: str) -> dict[str, str]:
-            return {key: stored for key, (_, stored) in self.objects.items() if key.startswith(prefix) and key not in self.hidden}
+        def list(self, prefix: str) -> dict[str, SimpleNamespace]:
+            return {key: SimpleNamespace(stored=stored, size=len(data)) for key, (data, stored) in self.objects.items() if key.startswith(prefix) and key not in self.hidden}
 
-        def download(self, key: str, path: Path) -> None:
+        def download(self, key: str, size: int, path: Path) -> None:
+            if key in self.failing:
+                raise self.failure(f'The bucket did not send the object "{key}" of {size} bytes.')
             path.write_bytes(self.objects[key][0])
 
         def create(self, path: Path, key: str) -> bool:
@@ -38,6 +43,18 @@ class CiCachesTest:
             self.uploads.append(key)
             self.objects[key] = (path.read_bytes(), f"2026-11-30T00:00:{len(self.uploads):02d}+00:00")
             return True
+
+    class AwsCli:
+        """Stands for the AWS CLI of the runner: it records each command with its environment and answers it with the exit status and the error output it was given."""
+
+        def __init__(self, status: int = 0, error: str = "") -> None:
+            self.status = status
+            self.error = error
+            self.commands: list[tuple[list[str], dict[str, str]]] = []
+
+        def __call__(self, command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+            self.commands.append((command, options["env"]))
+            return subprocess.CompletedProcess(command, self.status, "", self.error)
 
     @staticmethod
     def sources_class() -> type:
@@ -228,8 +245,61 @@ class CiCachesTest:
         assert downloaded == ["harfbuzz"]
         assert len(uploads) == 2
 
-    def test_the_bucket_reads_each_object_in_one_request(self):
-        sources = (CiCachesTest.ACTIONS / "caches" / "sources.py").read_text(encoding="utf-8")
+    def test_the_bucket_reads_through_the_client_that_reads_a_stalled_body_again(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+        aws = CiCachesTest.AwsCli()
+        monkeypatch.setattr(subprocess, "run", aws)
+        bucket = CiCachesTest.sources_class().Bucket("haylen-ci", "https://bucket.example", "auto")
+        bucket.download("dependencies/sources/Linux/packages/volk/origin-0427.tar.zst", 76873, tmp_path / "source.tar.zst")
+        command, environment = aws.commands[0]
+        configuration = Path(environment["AWS_CONFIG_FILE"])
+        caches = (CiCachesTest.ACTIONS / "caches" / "caches.sh").read_text(encoding="utf-8")
 
-        assert '"s3api", "get-object"' in sources
-        assert '"s3", "cp"' not in sources
+        assert command[:3] == ["aws", "s3", "cp"]
+        assert configuration == CiCachesTest.ACTIONS / "caches" / "aws-cli.config"
+        assert "preferred_transfer_client = classic" in configuration.read_text(encoding="utf-8")
+        assert 'AWS_CONFIG_FILE="$(dirname "${BASH_SOURCE[0]}")/aws-cli.config"' in caches
+        assert "s3api get-object" not in caches
+
+    def test_a_read_that_fails_names_the_object_its_size_and_the_time(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+        stalled = 'aws: [ERROR]: Read timeout on endpoint URL: "None"'
+        monkeypatch.setattr(subprocess, "run", CiCachesTest.AwsCli(1, stalled))
+        sources = CiCachesTest.sources_class()
+        bucket = sources.Bucket("haylen-ci", "https://bucket.example", "auto")
+
+        with pytest.raises(sources.BucketError) as failure:
+            bucket.download("dependencies/sources/Linux/packages/llhttp/origin-34bd.tar.zst", 77412, tmp_path / "source.tar.zst")
+
+        assert re.fullmatch(
+            r'The bucket "haylen-ci" did not complete the command "aws s3 cp" for the object "dependencies/sources/Linux/packages/llhttp/origin-34bd\.tar\.zst" of 77412 bytes after \d+ seconds: aws: \[ERROR\]: Read timeout on endpoint URL: "None"',
+            str(failure.value),
+        )
+
+    def test_a_write_of_a_key_that_another_job_stored_first_is_no_failure(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+        refused = "An error occurred (PreconditionFailed) when calling the PutObject operation: At least one of the pre-conditions you specified did not hold"
+        monkeypatch.setattr(subprocess, "run", CiCachesTest.AwsCli(254, refused))
+        archive = tmp_path / "source.tar.zst"
+        archive.write_bytes(b"source")
+
+        created = CiCachesTest.sources_class().Bucket("haylen-ci", "https://bucket.example", "auto").create(archive, "dependencies/sources/Linux/packages/volk/origin-0427.tar.zst")
+
+        assert created is False
+
+    def test_a_restore_names_every_source_that_did_not_arrive(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+        bucket = CiCachesTest.Bucket()
+        packages = [("harfbuzz", "origin", CiCachesTest.HARFBUZZ), ("sdl3", "key", CiCachesTest.SDL), ("lua", "key", "5dba9aaabd2c7745")]
+        CiCachesTest.job(tmp_path / "first", bucket, "pins", packages)
+        sources = CiCachesTest.sources_class()
+        bucket.failure = sources.BucketError
+        bucket.failing = {f"dependencies/sources/Linux/packages/harfbuzz/origin-{CiCachesTest.HARFBUZZ}.tar.zst", f"dependencies/sources/Linux/packages/sdl3/key-{CiCachesTest.SDL}.tar.zst"}
+        (tmp_path / "second").mkdir()
+        capsys.readouterr()
+
+        with pytest.raises(SystemExit) as stop:
+            sources(bucket, tmp_path / "second" / "cpm", tmp_path / "second", tmp_path / "second").restore("Linux", "pins")
+        log = capsys.readouterr().out
+
+        assert str(stop.value) == "::error::2 of the 3 sources did not restore from the bucket."
+        assert sorted(line for line in log.splitlines() if line.startswith("::error::")) == sorted(
+            f'::error::The bucket did not send the object "{key}" of {len(bucket.objects[key][0])} bytes.' for key in bucket.failing
+        )
+        assert 'Restored the source "lua/key-5dba9aaabd2c7745" of ' in log
