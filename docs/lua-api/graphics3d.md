@@ -253,7 +253,7 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`. An unknow
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `positions` | list of `Vec3` or bytes | none | The positions of the vertices, which every mesh needs. Bytes hold three 32-bit floats for each vertex. |
+| `positions` | list of `Vec3` or bytes | none | The positions of the vertices, which every mesh needs. Bytes hold three 32-bit floats for each vertex, and a [`FloatBuffer`](collections.md#floatbuffer) passes as bytes, such as the triangles of a collision shape or the grid of the sea. |
 | `normals` | list of `Vec3` or bytes | none | The normals of the vertices. |
 | `tangents` | list of `Vec4` or bytes | none | The tangents of the vertices with the handedness of the bitangent in `w`. |
 | `uv0` | list of `Vec2` or bytes | none | The first texture coordinates. |

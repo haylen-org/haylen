@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "core/FloatBufferBinding.hpp"
+#include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "runtime/Owners.hpp"
@@ -660,7 +662,12 @@ std::string_view TypeConverter::readBytes(lua_State* L, int index) {
         return {reinterpret_cast<const char*>(view->data()), view->size()};
     }
 
-    throw std::invalid_argument(std::string("Bytes come as a string or a data view that was not released, not as a ") + luaL_typename(L, index) + ".");
+    if (const haylen::core::FloatBuffer* buffer = Userdata::test<haylen::core::FloatBuffer>(L, index)) {
+        const std::span<const float> values = buffer->getValues();
+        return {reinterpret_cast<const char*>(values.data()), values.size_bytes()};
+    }
+
+    throw std::invalid_argument(std::string("Bytes come as a string, a float buffer or a data view that was not released, not as a ") + luaL_typename(L, index) + ".");
 }
 
 haylen::graphics::Texture::Options TypeConverter::readTextureOptions(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields) {

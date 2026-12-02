@@ -314,6 +314,7 @@ A float buffer holds a fixed number of numbers in memory that C++ reads and writ
 - Positions count from `1`, like a Lua list.
 - Every access checks the positions. A position outside the buffer raises `Float buffer positions <first> to <last> fall outside its size of <size>.`. A position that is not an integer counts as position `0`.
 - The buffer stores 32-bit floats, as the GPU uses them, so a value reads back as the nearest 32-bit float.
+- Every function that takes bytes takes a float buffer too, as four bytes for each float in place, such as the positions of a mesh of [`graphics3d.newMesh`](graphics3d.md#graphics3dnewmeshoptions).
 
 ### collections.newFloatBuffer(size, value)
 

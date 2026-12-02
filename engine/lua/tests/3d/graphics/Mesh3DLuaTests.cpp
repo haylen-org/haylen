@@ -52,6 +52,7 @@ TEST_F(Mesh3DLuaTest, MakesAMeshFromBytes) {
     // clang-format on
 
     EXPECT_EQ(lua("return fromBytes.vertexCount .. ' ' .. fromBytes.indexCount .. ' ' .. fromBytes.indexType"), "3 3 uint16");
+    EXPECT_EQ(lua("local buffer = require('haylen.collections').newFloatBuffer(9) buffer:set(1, 0, 0, 0, 1, 0, 0, 0, 1, 0) return graphics3d.newMesh({positions = buffer}).vertexCount"), "3");
     EXPECT_EQ(lua("return fromVertices.vertexCount .. ' ' .. fromVertices.layout .. ' ' .. table.concat(fromVertices.attributes, ' ')"), "3 separatePositions position uv0");
 }
 

@@ -303,7 +303,7 @@ TEST(PlatformLuaTest, SharesDataViewsWithNativeCodeWithoutCopies) {
     // A released view never crosses, plain JSON of the app never holds one, and bytes come only as strings and live views.
     EXPECT_NE(fixture.lua("local released = dataview.new(1) released:release() platform.call('camera.show', {frame = released})").find("A data view that was released cannot cross the platform bridge."), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen.storage').writeJson('view.json', {view})").find("cannot be converted to JSON"), std::string::npos);
-    EXPECT_NE(fixture.lua("graphics.newTexture(1, 1, {dynamic = true}):update({})").find("Bytes come as a string or a data view that was not released, not as a table."), std::string::npos);
+    EXPECT_NE(fixture.lua("graphics.newTexture(1, 1, {dynamic = true}):update({})").find("Bytes come as a string, a float buffer or a data view that was not released, not as a table."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

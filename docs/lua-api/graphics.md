@@ -293,7 +293,7 @@ print(texture == assets.texture('sprites/knight/run.png', {filter = 'linear'}))
 
 ### texture:update(pixels, options)
 
-Replaces the pixels of a texture made with `dynamic = true`. The value `pixels` holds every pixel of the texture as raw RGBA bytes, four per pixel, row by row from the top, and its length is `width * height * 4`. It is a string or a [data view](platform.md#data-views), whose memory the upload reads in place, such as a frame that a plugin fills. Any other value raises `Bytes come as a string or a data view that was not released, not as a <type>.`. The texture keeps its size, and every draw of the frame shows the new pixels.
+Replaces the pixels of a texture made with `dynamic = true`. The value `pixels` holds every pixel of the texture as raw RGBA bytes, four per pixel, row by row from the top, and its length is `width * height * 4`. It is a string, a [float buffer](collections.md#collectionsnewfloatbuffersize-value), whose floats are four bytes each, or a [data view](platform.md#data-views), whose memory the upload reads in place, such as a frame that a plugin fills. Any other value raises `Bytes come as a string, a float buffer or a data view that was not released, not as a <type>.`. The texture keeps its size, and every draw of the frame shows the new pixels.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
