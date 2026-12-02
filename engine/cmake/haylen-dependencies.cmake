@@ -491,6 +491,22 @@ if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
   )
 endif()
 
+# The WebGPU device draws through Emdawnwebgpu, the port of Dawn for Emscripten, which the web builds compile and link through its port file, pinned here to a release of Dawn instead of the release that the port of Emscripten names.
+# Destroying a buffer ends its pending mapping, and the bindings forget the record of that mapping by the address of the buffer only once the browser settles it, when the address may already belong to a later buffer that maps, which then loses the record of its own mapping. So a patch forgets the record only while it is still the one of that mapping.
+if("webGpu" IN_LIST HAYLEN_GRAPHICS_APIS)
+  set(emdawnwebgpu_patches "${CMAKE_CURRENT_LIST_DIR}/patches/emdawnwebgpu-map-records.patch")
+  set(emdawnwebgpu_hash 1e692bdbca891a4e206d100cef92e6fa3271336b4c81ad59d9df73e9a48403b7)
+  haylen_patched_package_key(emdawnwebgpu_cache_key ${emdawnwebgpu_hash} ${emdawnwebgpu_patches})
+  CPMAddPackage(
+    NAME emdawnwebgpu
+    URL "https://github.com/google/dawn/releases/download/v20261130.202036/emdawnwebgpu_pkg-v20261130.202036.zip"
+    URL_HASH SHA256=${emdawnwebgpu_hash}
+    PATCHES ${emdawnwebgpu_patches}
+    CUSTOM_CACHE_KEY ${emdawnwebgpu_cache_key}
+    DOWNLOAD_ONLY YES
+  )
+endif()
+
 if(HAYLEN_BUILD_TESTS AND (HAYLEN_DESKTOP OR HAYLEN_GPU_TESTS_ALONE))
   CPMAddPackage(
     NAME googletest

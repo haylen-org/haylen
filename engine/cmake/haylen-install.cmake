@@ -180,6 +180,13 @@ foreach(options HAYLEN_SDK_COMPILE_OPTIONS HAYLEN_SDK_LINK_OPTIONS HAYLEN_SDK_RU
     set(${options} "")
   endif()
 endforeach()
+# The port of WebGPU that the web builds compile and link through is the patched package of the build, which the SDK carries, so its users take the port file of the SDK.
+if(emdawnwebgpu_SOURCE_DIR)
+  install(DIRECTORY "${emdawnwebgpu_SOURCE_DIR}/" DESTINATION "${CMAKE_INSTALL_DATADIR}/haylen/emdawnwebgpu" COMPONENT haylen-sdk)
+  foreach(options HAYLEN_SDK_RUNTIME_COMPILE_OPTIONS HAYLEN_SDK_RUNTIME_LINK_OPTIONS)
+    string(REPLACE "${emdawnwebgpu_SOURCE_DIR}" "\${_haylen_prefix}/${CMAKE_INSTALL_DATADIR}/haylen/emdawnwebgpu" ${options} "${${options}}")
+  endforeach()
+endif()
 set(HAYLEN_SDK_ENGINE_FILE "${CMAKE_STATIC_LIBRARY_PREFIX}haylen${CMAKE_STATIC_LIBRARY_SUFFIX}")
 set(HAYLEN_SDK_RUNTIME_FILE "${CMAKE_STATIC_LIBRARY_PREFIX}haylen-runtime${CMAKE_STATIC_LIBRARY_SUFFIX}")
 set(HAYLEN_SDK_LUA_FILE "${CMAKE_STATIC_LIBRARY_PREFIX}haylen-lua${CMAKE_STATIC_LIBRARY_SUFFIX}")

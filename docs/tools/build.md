@@ -817,6 +817,10 @@ The tile cache of Detour merges the polygons of a layer and removes the vertices
 
 The Vulkan Memory Allocator keeps one empty memory block of each memory type once the last allocation in it is freed, so the next allocation does not make a block again. A block grows up to 256 MB, so after a burst of texture loads the memory stays with the app after its textures are gone, as about 200 MB did on a Galaxy A14 5G. The allocator offers no way to give that block back. The patch adds `vmaFreeEmptyBlocks`, which frees every empty block of the default pools and of the custom pools down to the minimum block count of each. The Vulkan device calls it some time after the last resource was released and when the system runs low on memory, as the [RHI guide](../graphics/rhi.md) describes.
 
+#### emdawnwebgpu-map-records.patch
+
+Emdawnwebgpu, the port of Dawn that gives the web builds the WebGPU C API, keeps a record for each mapping of a buffer under the address of the buffer, and forgets it when the mapping ends. The WebGPU of the browser lets a buffer be destroyed while its mapping is pending and then settles that mapping as aborted later. The C side has already let the buffer go by then, so a buffer made in between can take the same address, start a mapping of its own and lose its record when the aborted one settles. Its bytes then no longer read, and the page threw from `wgpuBufferGetConstMappedRange` in the test `GpuLifetimeTest.LetsGoOfReadbacksBeforeTheirCopiesRan`, which drops readbacks before their copies run. The patch forgets the record of a mapping that ends only while it is still the record that this mapping made.
+
 ### Choices that need no patch
 
 - The Android runtime asks EGL for the newest OpenGL ES version that the device declares in `ro.opengles.version`. The emulator creates a context of exactly the version an app asks for, while every context reports the newest version of the device. So a context of an older version would report features, such as the limits of OpenGL ES 3.1, that it rejects.
@@ -848,7 +852,7 @@ The link options of a web runtime come from `haylen_link_runtime_platform` and f
 - Memory growth and a stack of 1 MB.
 - IDBFS for user data.
 - The scripts of the [runtime API](#runtime-api), which `--pre-js` links into the runtime script.
-- The `emdawnwebgpu` port for WebGPU, and WebGL 2 alone through `-sMIN_WEBGL_VERSION=2` and `-sMAX_WEBGL_VERSION=2`, which the GPU devices of `haylen-gpu` hand on.
+- The `emdawnwebgpu` port for WebGPU, the package of the release of Dawn that `engine/cmake/haylen-dependencies.cmake` pins, with [its patch](#emdawnwebgpu-map-recordspatch), which the web SDK installs and names to its users by its port file, and WebGL 2 alone through `-sMIN_WEBGL_VERSION=2` and `-sMAX_WEBGL_VERSION=2`, which the GPU devices of `haylen-gpu` hand on.
 
 The engine target adds the native exceptions and the native `longjmp` of WebAssembly, `-fwasm-exceptions` and `-sSUPPORT_LONGJMP=wasm`. Varn compiles Lua as C++, so Lua errors unwind as exceptions and yields jump back to their resume. Every current browser runs both without help from JavaScript.
 

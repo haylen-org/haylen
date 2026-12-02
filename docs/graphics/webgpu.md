@@ -10,7 +10,7 @@ Web builds compile the WebGPU device and the [WebGL2 device](opengl.md). The pag
 http://localhost:8080/?graphicsApi=webGl2
 ```
 
-The device draws through the WebGPU C API of the port of Dawn for Emscripten, which the web build compiles against with `--use-port=emdawnwebgpu`. That port calls the WebGPU of the browser, so the page runs on the GPU process of the browser.
+The device draws through the WebGPU C API of Emdawnwebgpu, the port of Dawn for Emscripten, which the web build compiles against through the port file of the pinned and patched package, as the [build guide](../tools/build.md#emdawnwebgpu-map-recordspatch) describes. That port calls the WebGPU of the browser, so the page runs on the GPU process of the browser.
 
 ## Starting the device
 

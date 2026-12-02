@@ -1,0 +1,24 @@
+--- a/webgpu/src/library_webgpu.js
++++ b/webgpu/src/library_webgpu.js
+@@ -1117,7 +1117,8 @@ var LibraryWebGPU = {
+   emwgpuBufferMapAsync__sig: 'vpjjpp',
+   emwgpuBufferMapAsync: (bufferPtr, futureId, mode, offset, size) => {
+     var buffer = WebGPU.getJsObject(bufferPtr);
+-    WebGPU.Internals.bufferOnUnmaps[bufferPtr] = [];
++    var onUnmap = [];
++    WebGPU.Internals.bufferOnUnmaps[bufferPtr] = onUnmap;
+ 
+     {{{ gpu.convertSentinelToUndefined('size', '*') }}}
+ 
+@@ -1139,7 +1140,10 @@ var LibraryWebGPU = {
+           0;
+         {{{ gpu.makeCheck('status') }}}
+         _emwgpuOnMapAsyncCompleted(futureId, status, {{{ gpu.passAsPointer('messagePtr') }}});
+-        delete WebGPU.Internals.bufferOnUnmaps[bufferPtr];
++        // A destroy that ended the mapping already freed this record, and the address may now be that of a later buffer whose own mapping keeps its record.
++        if (WebGPU.Internals.bufferOnUnmaps[bufferPtr] === onUnmap) {
++          delete WebGPU.Internals.bufferOnUnmaps[bufferPtr];
++        }
+       });
+     }));
+   },
