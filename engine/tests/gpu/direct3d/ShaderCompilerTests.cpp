@@ -18,8 +18,8 @@ namespace haylen::gpu::direct3d {
 
 class ShaderCompilerTest : public ::testing::Test {
   protected:
-    // The iterations of the unrolled loop of a stage that takes the compiler a noticeable time.
-    static constexpr int kUnrolled = 1024;
+    // The iterations of the unrolled loop of a stage that takes the compiler about two seconds, within the 1024 iterations that the compiler unrolls at most.
+    static constexpr int kUnrolled = 1000;
 
     // A stage that differs from every other index, so each one compiles on its own.
     [[nodiscard]] static std::string makeSlowSource(int index) {
