@@ -1349,6 +1349,11 @@ void Device::waitForDisplay() {
     }
 }
 
+// The device waits for its frames in flight on its fence as it opens a frame.
+bool Device::canTakeFrame() const noexcept {
+    return true;
+}
+
 // The driver gives back only what no object of the context holds, so the context lets go of every bound object first, and the next draws bind their state again.
 void Device::trim() {
     if (passOpen) {

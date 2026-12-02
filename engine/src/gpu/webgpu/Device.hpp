@@ -98,6 +98,7 @@ class Device final : public gpu::Device {
 
     void commit() override;
     void waitForDisplay() override;
+    [[nodiscard]] bool canTakeFrame() const noexcept override;
 
     // The animation frames of the browser pace the page, which the platform plays the frames at.
     [[nodiscard]] bool paceWindow(int framesPerSecond, std::function<void()> due) override;
@@ -121,6 +122,9 @@ class Device final : public gpu::Device {
   private:
     // WebGPU copies between buffers from offsets that are multiples of this many bytes.
     static constexpr std::uint32_t kCopyAlignment = 4;
+
+    // The frames that the GPU may still run when the platform plays the next one, as on the other devices.
+    static constexpr std::uint64_t kFramesInFlight = 2;
 
     static constexpr std::string_view kMissingCaptureTool = "Browsers give a page no capture tool for WebGPU, so the engine cannot capture its frames. Capture them on a desktop, where RenderDoc captures Vulkan and Direct3D and Metal captures its own.";
 
@@ -275,6 +279,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] bool isRecordingPass() const;
     void retire(Retired::Kind kind, void* handle) noexcept;
     void releaseRetired() noexcept;
+    void countFinishedWork();
+    static void receiveFinishedWork(WGPUQueueWorkDoneStatus status, WGPUStringView message, void* first, void* second);
     void releaseImage(ImageRecord& image) noexcept;
 
     std::unique_ptr<Connection> connection;
@@ -291,6 +297,13 @@ class Device final : public gpu::Device {
     UploadRing uniformRing;
     UploadRing uploads;
     std::unique_ptr<FrameTimer> timer;
+    std::uint64_t submittedFrames = 0;
+    const std::uintptr_t generation = ++lastGeneration;
+
+    // The page runs one WebGPU device of the engine at a time, and the callbacks of the queue count the frames whose work it finished for the device of their generation alone, since a callback may run after its device went away.
+    static std::uintptr_t lastGeneration;
+    static std::uintptr_t countedGeneration;
+    static std::uint64_t finishedFrames;
     BindGroupCache imageGroups;
     MipmapGenerator mipmaps;
 

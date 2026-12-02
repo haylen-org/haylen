@@ -903,6 +903,9 @@ class Device {
     // Waits until every surface that the frames since the last wait presented can take another frame, which the platform calls between frames, outside a pass and after the readbacks that it started for the frame it committed, before it reads the input of the next one, so that input reaches the screen as soon as the displays allow. A frame that presented nothing leaves nothing to wait for.
     virtual void waitForDisplay() = 0;
 
+    // Whether the GPU can take another frame without the device waiting for its frames in flight. A device that waits for them as it opens a frame or in `waitForDisplay` answers `true`. A device whose thread may never wait, such as the one of WebGPU in a page, answers `false` while the GPU still runs as many frames as it keeps in flight, and the platform then plays no frame until it answers `true`, so the GPU never falls behind by more frames than that.
+    [[nodiscard]] virtual bool canTakeFrame() const noexcept = 0;
+
     // Where the graphics API paces the window itself, such as through a display link of the layer of the window, calls `due` on the frame thread whenever the window can take another frame, at the frames per second or at every refresh for 0, and returns `true`, so the platform plays a frame at each call. Returns `false` where the platform paces the frames itself. An empty `due` stops the pacing, as for a window that shows nothing, and the platform paces the frames itself until it asks again.
     [[nodiscard]] virtual bool paceWindow(int framesPerSecond, std::function<void()> due) = 0;
 

@@ -134,6 +134,9 @@ class Player final {
     // The GPU device of the running app, which the platform layer tells when the surface of its window changes, or null while no app runs. It runs on the frame thread.
     [[nodiscard]] static gpu::Device* getGpuDevice() noexcept;
 
+    // Whether the GPU of the running app can take another frame, or `true` while no app runs. A platform layer whose frame thread may never wait, such as the one of a web page, plays no frame of the refresh while it answers `false`, so the next frame that plays takes the time of the refreshes it skipped. It runs on the frame thread.
+    [[nodiscard]] static bool canTakeFrame() noexcept;
+
     // Whether the last frame of the running app drew and presented, whose present then paced the frame thread. A frame that draws nothing, such as one of an app that redraws on change while nothing changed, leaves the pace to the platform layer. It runs on the frame thread.
     [[nodiscard]] static bool isDrawing() noexcept;
 

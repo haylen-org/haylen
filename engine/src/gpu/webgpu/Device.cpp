@@ -15,8 +15,13 @@
 #include "gpu/webgpu/Conversion.hpp"
 #include "gpu/webgpu/ImageReadback.hpp"
 #include "haylen/gpu/ContractError.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::webgpu {
+
+std::uintptr_t Device::lastGeneration = 0;
+std::uintptr_t Device::countedGeneration = 0;
+std::uint64_t Device::finishedFrames = 0;
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions&) {
     return std::make_unique<Device>(Connection::take(), surface);
@@ -26,6 +31,9 @@ Device::Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& 
     if (connection->hasFeature(WGPUFeatureName_TimestampQuery)) {
         timer = std::make_unique<FrameTimer>(device);
     }
+
+    countedGeneration = generation;
+    finishedFrames = 0;
 
     if (surface) {
         attachSurface(*surface);
@@ -1351,6 +1359,7 @@ void Device::commit() {
         wgpuCommandEncoderRelease(encoder);
         encoder = nullptr;
         encoderGroups = 0;
+        countFinishedWork();
 
         if (timer) {
             timer->submitted();
@@ -1383,6 +1392,32 @@ void Device::waitForDisplay() {
     if (pass != nullptr || skipping) {
         throw ContractError(ContractError::Rule::PassOrder);
     }
+}
+
+// A page may never wait for the GPU, so the device counts the frames whose work the queue finished and takes no frame while the GPU still runs as many as it keeps in flight. A lost device finishes no more work, and the platform then replaces it.
+bool Device::canTakeFrame() const noexcept {
+    return isLost() || submittedFrames - finishedFrames < kFramesInFlight;
+}
+
+void Device::countFinishedWork() {
+    ++submittedFrames;
+
+    WGPUQueueWorkDoneCallbackInfo callback = WGPU_QUEUE_WORK_DONE_CALLBACK_INFO_INIT;
+    callback.mode = WGPUCallbackMode_AllowSpontaneous;
+    callback.callback = &Device::receiveFinishedWork;
+    callback.userdata1 = reinterpret_cast<void*>(generation);
+    static_cast<void>(wgpuQueueOnSubmittedWorkDone(queue, callback));
+}
+
+// Work that ends with an error or with the device has left the GPU too.
+void Device::receiveFinishedWork(WGPUQueueWorkDoneStatus, WGPUStringView, void* first, void*) {
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        if (reinterpret_cast<std::uintptr_t>(first) == countedGeneration) {
+            ++finishedFrames;
+        }
+    });
+    // clang-format on
 }
 
 void Device::resizeSurface(const Surface::Size& size) {

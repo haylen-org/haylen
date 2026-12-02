@@ -46,7 +46,7 @@ The folder holds a `port.cmake`, which describes the port with one call of `hayl
 
 ```cmake
 haylen_port(
-  CONTRACT 21
+  CONTRACT 22
   PLATFORM console
   SYSTEM_API posix
   THREADS ON
@@ -181,7 +181,7 @@ The runtime of a port does what every platform layer does, as the [architecture 
 
 1. **A window** derived from `port::Host`, which the engine wraps in its own native host, so the development session, the style of the window, the share of the text input between the editors and the plain keyboard and every other part that the engine holds of a host stay the same on every platform.
 2. **The services** of the platform, a `port::Services`, which the runtime installs once with `port::Player::installServices` before anything else of the engine runs.
-3. **A runtime** that holds the entry point of the process. It installs the services, calls `port::Player::create` with the command line and its window, opens the window for the APIs of `port::Player::getGraphicsApis` until a device starts, calls `port::Player::initialize`, then `port::Player::frame` once a frame, hands events of the system to `port::Player::handleEvent`, replaces a device that `isLost` reports and calls `port::Player::cleanup` when the app ends. A port maps the lifecycle of its system onto the events of the engine: a suspend of the console is `Event::Type::Suspended` and its resume `Event::Type::Resumed`, which move the app between the states that the [lifecycle guide](../core/lifecycle.md) describes.
+3. **A runtime** that holds the entry point of the process. It installs the services, calls `port::Player::create` with the command line and its window, opens the window for the APIs of `port::Player::getGraphicsApis` until a device starts, calls `port::Player::initialize`, then `port::Player::frame` once a frame while the `canTakeFrame` of `port::Player::getGpuDevice` answers `true`, hands events of the system to `port::Player::handleEvent`, replaces a device that `isLost` reports and calls `port::Player::cleanup` when the app ends. A port maps the lifecycle of its system onto the events of the engine: a suspend of the console is `Event::Type::Suspended` and its resume `Event::Type::Resumed`, which move the app between the states that the [lifecycle guide](../core/lifecycle.md) describes.
 
 The runtime reaches the system of the console through its SDK, or through SDL 3 where the maker of the console provides its port of SDL to licensed developers. A runtime on SDL can start from the SDL platform layer of the engine, `engine/src/platform/sdl/`, as a copy in the private repository that it moves onto the public API, and keep its own changes there.
 
@@ -267,7 +267,7 @@ std::unique_ptr<gpu::Device> PortDevice::create(const std::optional<gpu::Surface
 } // namespace haylen::port
 ```
 
-The device implements the whole contract of `gpu::Device` and reports `Api::Port` from `getApi` and `Language::Port` from `getLanguage`. Its runtime hands it the window in a surface of the kind `Surface::Kind::Port`, whose `window` and `display` hold whatever native handles the device reads. The factory prefers the API `port` to every other API of the build, and the [RHI guide](../graphics/rhi.md) lists what each part of the contract asks of a device. A device can start as the checking device of `port::GpuDevices::createChecking`, which reports the API it is given, so the runtime of a port runs apps before its device draws, as the test port does.
+The device implements the whole contract of `gpu::Device`, waits for its frames in flight or answers `canTakeFrame` with `false` while the GPU runs as many as it keeps, and reports `Api::Port` from `getApi` and `Language::Port` from `getLanguage`. Its runtime hands it the window in a surface of the kind `Surface::Kind::Port`, whose `window` and `display` hold whatever native handles the device reads. The factory prefers the API `port` to every other API of the build, and the [RHI guide](../graphics/rhi.md) lists what each part of the contract asks of a device. A device can start as the checking device of `port::GpuDevices::createChecking`, which reports the API it is given, so the runtime of a port runs apps before its device draws, as the test port does.
 
 ### Why the API and the language are reserved values
 

@@ -200,6 +200,10 @@ void OffscreenSwapchain::waitForDisplay() {
     device->waitForDisplay();
 }
 
+bool OffscreenSwapchain::canTakeFrame() const noexcept {
+    return device->canTakeFrame();
+}
+
 void OffscreenSwapchain::resizeSurface(const gpu::Surface::Size& size) {
     device->resizeSurface(size);
 }

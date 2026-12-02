@@ -1509,6 +1509,11 @@ void Device::waitForDisplay() {
     waitForFrame((frameIndex - 2) % kFramesInFlight);
 }
 
+// The device waits for its frames in flight on their fences in `waitForDisplay`, and on WebGL2 the browser orders the frames of the page.
+bool Device::canTakeFrame() const noexcept {
+    return true;
+}
+
 void Device::checkLost() {
     if (context->lost) {
         return;

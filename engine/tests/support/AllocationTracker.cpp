@@ -21,12 +21,24 @@
 #include <intrin.h>
 #endif
 
+#if defined(__EMSCRIPTEN__)
+// The stack of an error names its last 10 frames in V8, which the frames of the C++ library fill before the function of the port of WebGPU that allocates through it, such as the event that the port keeps for a callback of the queue, so the tracker reads deeper stacks.
+// clang-format off
+EM_JS(void, haylen_js_deepen_stacks, (), {
+    Error.stackTraceLimit = 64;
+});
+// clang-format on
+#endif
+
 namespace haylen::test {
 
 thread_local AllocationTracker* AllocationTracker::active = nullptr;
 const void* volatile AllocationTracker::kept = nullptr;
 
 AllocationTracker::AllocationTracker() noexcept : previous(active) {
+#if defined(__EMSCRIPTEN__)
+    haylen_js_deepen_stacks();
+#endif
     active = this;
 }
 
@@ -57,7 +69,8 @@ void AllocationTracker::keep(const void* block) noexcept {
 bool AllocationTracker::isSystemGraphics(const void* caller) noexcept {
 #if defined(__EMSCRIPTEN__)
     static_cast<void>(caller);
-    std::array<char, kStackBytes> stack{};
+    // The stack is too long for the stack of the program, and the web runs the tests on one thread.
+    static std::array<char, kStackBytes> stack{};
     emscripten_get_callstack(EM_LOG_JS_STACK, stack.data(), static_cast<int>(stack.size()));
     const std::string_view frames(stack.data());
     for (std::size_t found = frames.find("wgpu"); found != std::string_view::npos; found = frames.find("wgpu", found + 1)) {

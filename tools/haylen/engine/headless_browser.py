@@ -27,6 +27,8 @@ class HeadlessBrowser:
     ACTIVE_PORT = "DevToolsActivePort"
     # The lines of the output of a browser that did not start, or whose page failed, which the error shows.
     OUTPUT_LINES = 20
+    # The flags that keep the browser from downloading and running what Chrome fetches in the background, such as the models of its optimization guide, whose inference takes the processor from the pages under check and opens a WebGPU device of its own.
+    NO_BACKGROUND_WORK = ("--disable-background-networking", "--disable-component-update", "--disable-features=OptimizationHints,OptimizationGuideModelDownloading")
     # The flags that make WebGPU and WebGL2 draw through SwiftShader, so the pages start on a machine without a GPU for them.
     SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=swiftshader")
     # The flag that makes the SwiftShader that ships with Chrome the Vulkan driver of its compositor and of WebGPU.
@@ -64,6 +66,7 @@ class HeadlessBrowser:
             "--remote-debugging-port=0",
             f"--user-data-dir={self.profile}",
             "--no-first-run",
+            *HeadlessBrowser.NO_BACKGROUND_WORK,
             *self.arguments,
             "about:blank",
         ]

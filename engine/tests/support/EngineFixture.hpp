@@ -57,6 +57,7 @@ class EngineFixture {
     // Replaces the engine with a new one that runs the package on the same host with the application of the fixture, the way the runtime restarts an app, so what the host keeps outlives the app.
     void restart();
 
+    // The fixture plays frames the way the platform does, which plays none while the GPU still runs as many frames as the device keeps in flight.
     void frames(int count, double seconds = 1.0 / 60.0);
     bool frameUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = std::chrono::seconds(10));
 
@@ -65,8 +66,13 @@ class EngineFixture {
     EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Application> application, Options options, ApplicationMaker maker);
 
   private:
+    // The time that the GPU may take to finish a frame before a test fails.
+    static constexpr std::chrono::seconds kGpuTimeout{10};
+
     void launch(std::unique_ptr<core::Application> application);
     void stop();
+    [[nodiscard]] bool canTakeFrame() const;
+    void waitUntilTheGpuTakesAFrame() const;
 
     TemporaryDirectory directory;
     platform::HeadlessHost headlessHost;

@@ -1,7 +1,10 @@
 #include "support/EngineFixture.hpp"
 
+#include <format>
 #include <stdexcept>
 
+#include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "io/OverlayPackage.hpp"
@@ -83,6 +86,7 @@ void EngineFixture::restart() {
 
 void EngineFixture::frames(int count, double seconds) {
     for (int frame = 0; frame < count; ++frame) {
+        waitUntilTheGpuTakesAFrame();
         runningEngine->frame(seconds);
     }
 }
@@ -94,11 +98,29 @@ bool EngineFixture::frameUntil(const std::function<bool()>& condition, std::chro
             return false;
         }
 
-        runningEngine->frame(1.0 / 60.0);
+        if (canTakeFrame()) {
+            runningEngine->frame(1.0 / 60.0);
+        }
+
         EventLoop::yield();
     }
 
     return true;
+}
+
+bool EngineFixture::canTakeFrame() const {
+    return runningEngine->getGraphics().getGpu().canTakeFrame();
+}
+
+void EngineFixture::waitUntilTheGpuTakesAFrame() const {
+    const auto deadline = std::chrono::steady_clock::now() + kGpuTimeout;
+    while (!canTakeFrame()) {
+        if (std::chrono::steady_clock::now() > deadline) {
+            throw std::runtime_error(std::format("The GPU did not finish its frames in flight within {} seconds.", kGpuTimeout.count()));
+        }
+
+        EventLoop::yield();
+    }
 }
 
 } // namespace haylen::test

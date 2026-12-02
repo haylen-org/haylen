@@ -28,7 +28,7 @@ Queue writes carry buffers and images to the GPU in the order of the frames, so 
 
 The device draws into the canvas of the page, in the format that the browser prefers for it. A window with multisampling draws into a multisampled texture that resolves into the canvas, and the depth and stencil of the frames stay between the passes of a frame, so a pass that keeps the color keeps them too.
 
-The browser presents the canvas when the frame returns to its event loop, at the pace of the display, so frames never run without vertical sync on WebGPU. A transparent app configures the canvas with premultiplied alpha, and the page shows through the transparent pixels. Configuring the canvas at a new size sets the size of its drawing buffer, and the attachments of the frames follow it.
+A page may never wait for the GPU, so the device counts the frames whose work its queue finished through `wgpuQueueOnSubmittedWorkDone` and answers `canTakeFrame()` with `false` while two frames are still on the GPU, and the platform plays no frame until the GPU catches up, as [frames in flight](rhi.md#frames-in-flight-and-lifetimes) describes. The browser presents the canvas when the frame returns to its event loop, at the pace of the display, so frames never run without vertical sync on WebGPU. A transparent app configures the canvas with premultiplied alpha, and the page shows through the transparent pixels. Configuring the canvas at a new size sets the size of its drawing buffer, and the attachments of the frames follow it.
 
 ## Shaders
 

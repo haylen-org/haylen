@@ -141,6 +141,7 @@ class NullDevice final : public Device {
 
     void commit() override;
     void waitForDisplay() override;
+    [[nodiscard]] bool canTakeFrame() const noexcept override;
 
     // The headless host plays its frames itself, so the device paces nothing.
     [[nodiscard]] bool paceWindow(int framesPerSecond, std::function<void()> due) override;

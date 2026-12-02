@@ -360,7 +360,8 @@ SDL_AppResult Runtime::iterate() {
     }
 
     const std::uint64_t now = SDL_GetTicksNS();
-    if (!frameRate.takeFrame(static_cast<double>(now) / 1.0e9)) {
+    // A refresh plays no frame while the GPU still runs as many frames as the device keeps in flight, which only a device whose thread may never wait for them, such as WebGPU, reports.
+    if (!Player::canTakeFrame() || !frameRate.takeFrame(static_cast<double>(now) / 1.0e9)) {
 #if defined(__linux__)
         if (waylandPacer != nullptr) {
             waylandPacer->skipFrame();

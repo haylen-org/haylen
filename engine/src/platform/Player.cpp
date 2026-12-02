@@ -465,6 +465,11 @@ gpu::Device* Player::getGpuDevice() noexcept {
 }
 
 // The back button leaves the app from its root screen, which on the Apple TV means the system takes the press, and goes back inside the app everywhere else. A launched app leaves to the app that launched it instead.
+bool Player::canTakeFrame() noexcept {
+    const gpu::Device* device = getGpuDevice();
+    return device == nullptr || device->canTakeFrame();
+}
+
 bool Player::isDrawing() noexcept {
     const std::unique_ptr<Player>& current = getProcess().current;
     return current != nullptr && current->engine != nullptr && current->engine->isDrawing();

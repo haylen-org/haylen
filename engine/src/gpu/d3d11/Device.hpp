@@ -101,6 +101,7 @@ class Device final : public gpu::Device {
 
     void commit() override;
     void waitForDisplay() override;
+    [[nodiscard]] bool canTakeFrame() const noexcept override;
 
     // DXGI paces the swapchains through their frame latency waitable objects, which the wait for the display waits on, so the platform plays the frames itself.
     [[nodiscard]] bool paceWindow(int framesPerSecond, std::function<void()> due) override;

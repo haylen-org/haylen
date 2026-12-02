@@ -87,6 +87,20 @@ class HeadlessBrowserTest:
         assert failure.value.message == "The headless browser of the test ended with the code 1 before it listened for its driver. The last lines of its output follow."
         assert failure.value.details == "Missing X server or $DISPLAY"
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
+    def test_starts_chrome_without_the_work_it_downloads_in_the_background(self, tmp_path):
+        # A fresh profile downloads the models of the optimization guide within minutes and runs them on the processor, which slowed the GPU tests of the web on SwiftShader.
+        chrome = tmp_path / "chrome"
+        seen = tmp_path / "arguments"
+        chrome.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$@" > "{seen}"\nexit 1\n', encoding="utf-8")
+        chrome.chmod(0o755)
+        context = RecordedCommands(tmp_path, {**os.environ, "HAYLEN_CHROME": str(chrome)}).context
+
+        with pytest.raises(BuildError), HeadlessBrowser(context, [], "the test"):
+            pass
+        arguments = seen.read_text(encoding="utf-8").splitlines()
+        assert {"--disable-background-networking", "--disable-component-update", "--disable-features=OptimizationHints,OptimizationGuideModelDownloading"} <= set(arguments)
+
     def test_composites_through_the_vulkan_of_swiftshader_only_on_linux(self, monkeypatch):
         # Chrome on Linux has no shared image for the swapchain of a WebGPU canvas while ANGLE runs on SwiftShader, so it takes the device of a page that presents WebGPU away.
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))

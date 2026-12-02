@@ -102,6 +102,7 @@ class Device final : public gpu::Device {
 
     void commit() override;
     void waitForDisplay() override;
+    [[nodiscard]] bool canTakeFrame() const noexcept override;
 
     // OpenGL has no clock of the display that calls the app, so the platform plays the frames itself.
     [[nodiscard]] bool paceWindow(int framesPerSecond, std::function<void()> due) override;

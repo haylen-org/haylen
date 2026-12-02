@@ -34,7 +34,7 @@ class AllocationTracker final {
 
   private:
     // The bytes of the stack of an allocation that the web reads to see whether the WebGPU of the browser asked for it.
-    static constexpr std::size_t kStackBytes = 16384;
+    static constexpr std::size_t kStackBytes = 65536;
 
     // Whether the code at the address belongs to the GPU driver of the system or to the validation layer of its graphics API, which allocate for every command buffer that a device records, beyond what the engine can change.
     [[nodiscard]] static bool isSystemGraphics(const void* caller) noexcept;

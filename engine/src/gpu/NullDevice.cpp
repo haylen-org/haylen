@@ -840,6 +840,11 @@ void NullDevice::waitForDisplay() {
     }
 }
 
+// The null device runs no frame on a GPU.
+bool NullDevice::canTakeFrame() const noexcept {
+    return true;
+}
+
 void NullDevice::resizeSurface(const Surface::Size& size) {
     requireNoPass();
     checkSize(size);

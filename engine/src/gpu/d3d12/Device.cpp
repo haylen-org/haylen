@@ -1723,6 +1723,11 @@ void Device::waitForDisplay() {
     }
 }
 
+// The device waits for its frames in flight on its fence as it opens a frame.
+bool Device::canTakeFrame() const noexcept {
+    return true;
+}
+
 // A list that fails to close holds commands that the GPU cannot run, so the device stops as lost instead of submitting it.
 void Device::submit(ID3D12GraphicsCommandList& list) {
     const HRESULT closed = list.Close();

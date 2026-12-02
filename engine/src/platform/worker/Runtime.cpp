@@ -216,7 +216,8 @@ void Runtime::frame() {
     }
 
     const double milliseconds = emscripten_get_now();
-    if (!frameRate.takeFrame(milliseconds / 1000.0)) {
+    // A refresh plays no frame while the GPU still runs as many frames as the device keeps in flight, which only a device whose thread may never wait for them, such as WebGPU, reports.
+    if (!Player::canTakeFrame() || !frameRate.takeFrame(milliseconds / 1000.0)) {
         return;
     }
 

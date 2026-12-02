@@ -1760,6 +1760,11 @@ void Device::waitForDisplay() {
     native->inputTime = CACurrentMediaTime();
 }
 
+// The device waits for its frames in flight on its semaphore as it opens a frame.
+bool Device::canTakeFrame() const noexcept {
+    return true;
+}
+
 // The objects that wait for frames go once the GPU finished those frames, and all of them once every committed frame finished between frames, since no command buffer records them then.
 void Device::trim() {
     if (native->passOpen) {

@@ -558,6 +558,11 @@ void Device::waitForDisplay() {
     }
 }
 
+// The device waits for its frames in flight on their fences as it opens a frame.
+bool Device::canTakeFrame() const noexcept {
+    return true;
+}
+
 // The age of the input is the one of the window, whose frames the input of the app reaches.
 std::optional<double> Device::getInputAge() const noexcept {
     const std::unique_ptr<SurfaceChain>& window = chains.front();
