@@ -569,7 +569,7 @@ Makes a force field of the world. The table `options` is required, and an unknow
 - A `'directional'` field pushes along `direction`, like an area of other gravity or a jet of air.
 - A `'vortex'` field swirls around `direction`, counterclockwise as seen from where it points.
 - A `'wind'` field is air that moves along `direction` at the speed `strength` and drags each body toward its velocity by the share `airDrag` of the difference each second, and drags each [soft body](#softbody3d) whose bounds have their center inside as [`softBody:applyWind`](#softbodyapplywindair-drag-seconds-options) does. The other kinds act on rigid bodies alone.
-- A `'buoyancy'` field is water, whose surface is the top face of its box, which its `waves` move. It floats each body by the volume it has under the surface over its center of mass, with the density of the water against that of the body, so a body lighter than the water floats and a heavier one sinks, and carries it along the velocity of the water there.
+- A `'buoyancy'` field is water, whose surface is the top face of its box, which its `waves` move. It floats each body by the volume it has under the plane that fits the surface over the footprint of the body, through the point over its center of mass, with the density of the water against that of the body, so a body lighter than the water floats and a heavier one sinks, and carries it along the velocity of the water there.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

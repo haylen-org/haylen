@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -12,6 +13,7 @@
 #include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
+#include "haylen/math/Math.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::physics3d {
@@ -74,6 +76,26 @@ TEST_F(Water3DTest, BobsAFloatingCrateOnTheWaves) {
     EXPECT_NEAR(surface.velocity.y, sample.velocity.y, 1.0e-4F);
     EXPECT_TRUE(water.contains({3.0F, sample.height - 0.01F, -2.0F}));
     EXPECT_FALSE(water.contains({3.0F, sample.height + 0.01F, -2.0F}));
+}
+
+// A plank of four meters spans two waves of two meters, so it rides their average and stays level, where the slope of the water under its center alone would tip it by up to 17 degrees.
+TEST_F(Water3DTest, LevelsAPlankOverWavesShorterThanItself) {
+    World world({}, backend);
+    const Body plank = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {4.0F, 0.2F, 1.0F}}, .density = 500.0F}), .position = {0.0F, 0.0F, 0.0F}, .sleepEnabled = false});
+    ForceField3D::Options options = sea();
+    options.waves = math::GerstnerWaves3D({{.direction = {1.0F, 0.0F}, .wavelength = 2.0F, .amplitude = 0.1F}});
+    ForceField3D water(world, options);
+
+    float lowestUp = 1.0F;
+    float deepest = 0.0F;
+    for (int step = 0; step < 600; ++step) {
+        world.step(kStep);
+        lowestUp = std::min(lowestUp, plank.getRotation().rotate({0.0F, 1.0F, 0.0F}).y);
+        deepest = std::max(deepest, std::abs(plank.getPosition().y));
+    }
+
+    EXPECT_GT(lowestUp, std::cos(math::Math::radians(4.0F)));
+    EXPECT_LT(deepest, 0.3F);
 }
 
 // A river runs faster in its middle than along its banks, which a flow map of three rows gives it.

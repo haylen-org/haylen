@@ -165,6 +165,35 @@ bool ForceField3D::isExcluded(const Body& body, math::Vec3 center) const {
     return false;
 }
 
+// The surface at the center and at the four ends of the footprint of the body along the axes of the box gives the plane through the mean height, tilted by the slope from end to end, and the mean velocity of the water there.
+ForceField3D::Surface ForceField3D::getSurfaceUnder(const Body& body, math::Vec3 center) const {
+    const math::Box bounds = body.getBounds();
+    const math::Vec3 half = (bounds.max - bounds.min) * 0.5F;
+    const math::Vec3 up = options.rotation.rotate({0.0F, 1.0F, 0.0F});
+    const math::Vec3 across = options.rotation.rotate({1.0F, 0.0F, 0.0F});
+    const math::Vec3 deep = options.rotation.rotate({0.0F, 0.0F, 1.0F});
+    const float reachAcross = std::abs(across.x) * half.x + std::abs(across.y) * half.y + std::abs(across.z) * half.z;
+    const float reachDeep = std::abs(deep.x) * half.x + std::abs(deep.y) * half.y + std::abs(deep.z) * half.z;
+
+    const Surface middle = getSurface(center);
+    const Surface ahead = getSurface(center + across * reachAcross);
+    const Surface behind = getSurface(center - across * reachAcross);
+    const Surface right = getSurface(center + deep * reachDeep);
+    const Surface left = getSurface(center - deep * reachDeep);
+    const float heightAhead = math::Vec3::dot(ahead.point, up);
+    const float heightBehind = math::Vec3::dot(behind.point, up);
+    const float heightRight = math::Vec3::dot(right.point, up);
+    const float heightLeft = math::Vec3::dot(left.point, up);
+    const float level = (math::Vec3::dot(middle.point, up) + heightAhead + heightBehind + heightRight + heightLeft) / 5.0F;
+    const float slopeAcross = reachAcross > 0.0F ? (heightAhead - heightBehind) / (2.0F * reachAcross) : 0.0F;
+    const float slopeDeep = reachDeep > 0.0F ? (heightRight - heightLeft) / (2.0F * reachDeep) : 0.0F;
+
+    const math::Vec3 normal = (up - across * slopeAcross - deep * slopeDeep).getNormalized();
+    const math::Vec3 point = center + up * (level - math::Vec3::dot(center, up));
+    const math::Vec3 velocity = (middle.velocity + ahead.velocity + behind.velocity + right.velocity + left.velocity) / 5.0F;
+    return {.point = point, .normal = normal, .velocity = velocity};
+}
+
 void ForceField3D::setOptions(const Options& value) {
     check(value);
     wake();
@@ -250,7 +279,7 @@ void ForceField3D::actOn(Body& body, float deltaSeconds) {
             return;
         }
 
-        const Surface surface = getSurface(center);
+        const Surface surface = getSurfaceUnder(body, center);
         const float volume = body.getShape()->getVolume();
         const float bodyDensity = volume > 0.0F ? body.getMass() / volume : 0.0F;
         const float buoyancy = bodyDensity > 0.0F ? options.density / bodyDensity : 0.0F;
