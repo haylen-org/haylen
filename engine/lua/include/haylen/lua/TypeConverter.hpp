@@ -80,7 +80,7 @@ class TypeConverter final {
   public:
     static constexpr std::array<std::string_view, 28> kTextStyleFields{"size", "color", "outlineWidth", "outlineColor", "shadowOffset", "shadowColor", "shadowBlur", "gradient", "align", "maxWidth", "maxHeight", "minScale", "wrap", "balance", "lineSpacing", "lineHeight", "anchor", "rotation", "scale", "bold", "italic", "underline", "strike", "direction", "language", "pixelSnap", "ligatures", "code"};
     static constexpr std::array<std::string_view, 3> kTextGradientFields{"stops", "colors", "angle"};
-    static constexpr std::array<std::string_view, 11> kTextureOptionFields{"filter", "wrap", "wrapU", "wrapV", "wrapW", "mipmaps", "anisotropy", "lodBias", "minLod", "maxLod", "borderColor"};
+    static constexpr std::array<std::string_view, 12> kTextureOptionFields{"filter", "wrap", "wrapU", "wrapV", "wrapW", "mipmaps", "anisotropy", "lodBias", "minLod", "maxLod", "borderColor", "colorSpace"};
 
     // Option readers accept `nil` for the defaults and reject keys outside their own fields and the extra fields the caller reads from the same table.
     [[nodiscard]] static haylen::text::Style readTextStyle(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields = {});
@@ -431,6 +431,15 @@ template <> struct EnumNames<haylen::graphics::Texture::BorderColor> {
     }
     static std::string_view name(haylen::graphics::Texture::BorderColor value) {
         return haylen::graphics::Texture::borderColorName(value);
+    }
+};
+
+template <> struct EnumNames<haylen::graphics::Texture::ColorSpace> {
+    static std::optional<haylen::graphics::Texture::ColorSpace> fromName(std::string_view name) {
+        return haylen::graphics::Texture::colorSpaceFromName(name);
+    }
+    static std::string_view name(haylen::graphics::Texture::ColorSpace value) {
+        return haylen::graphics::Texture::colorSpaceName(value);
     }
 };
 

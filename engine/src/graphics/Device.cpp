@@ -19,6 +19,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
@@ -162,10 +163,16 @@ core::SerialQueue& Device::getPreparations() noexcept {
     return state->preparations;
 }
 
+// An image of Display P3 reaches the GPU as the half floats of a prepared image, which this converts on the frame thread.
 Texture Device::createTexture(const Image& image, Texture::Options options) {
+    if (options.colorSpace == Texture::ColorSpace::DisplayP3) {
+        return createTexture(TextureImage::prepare(image, options), options);
+    }
+
     validateSize(image.getWidth(), image.getHeight(), getMaxTextureSize());
     options.mipmaps = options.hasMipmaps();
     options = state->samplers.settle(options);
+    DeviceState::settleColorSpace(options, gpu::Device::PixelFormat::Rgba8);
 
     auto resource = std::make_shared<TextureResource>();
     std::size_t bytes = 0;
@@ -180,14 +187,17 @@ Texture Device::createTexture(const Image& image, Texture::Options options) {
 }
 
 // A texture takes the levels of its data from the largest down, and keeps only the first one when it keeps no mipmaps. A texture that brings its first level alone and keeps mipmaps takes them from the GPU, which generates them from that level once it reached the image.
+// A texture whose one level is its whole chain of mipmaps, such as one of a single pixel, needs no levels from the GPU.
 Texture Device::createTexture(const TextureData& data, Texture::Options options) {
     validateData(data, options);
-    if (options.mipmaps.value_or(false) && data.levels.size() == 1) {
+    const gpu::Device::ImageDesc shape{.type = data.type, .width = data.width, .height = data.height, .layers = DeviceState::getLayers(data), .format = data.format};
+    if (options.mipmaps.value_or(false) && data.levels.size() == 1 && gpu::ImageInfo::getMaxMipLevels(shape) > 1) {
         return state->createStagedTexture(data, options, false);
     }
 
     options.mipmaps = options.mipmaps.value_or(data.levels.size() > 1);
     options = state->samplers.settle(options);
+    DeviceState::settleColorSpace(options, data.format);
     const std::span<const std::span<const std::byte>> levels = *options.mipmaps ? data.levels : data.levels.first(1);
 
     std::size_t bytes = 0;
@@ -209,6 +219,23 @@ Texture Device::createTexture(const TextureData& data, Texture::Options options)
     resource->layers = layers;
     resource->mipLevels = static_cast<int>(levels.size());
     return Texture(std::move(resource));
+}
+
+// The half floats of an image of Display P3 hold colors of sRGB with every mip level they were prepared with.
+Texture Device::createTexture(const TextureImage& image, Texture::Options options) {
+    if (image.getFormat() == gpu::Device::PixelFormat::Rgba8) {
+        return createTexture(image.getImage(), options);
+    }
+
+    std::vector<std::span<const std::byte>> levels;
+    levels.reserve(image.getHalfLevels().size());
+    for (const std::vector<std::uint16_t>& level : image.getHalfLevels()) {
+        levels.push_back(std::as_bytes(std::span(level)));
+    }
+
+    options.mipmaps = options.hasMipmaps();
+    options.colorSpace = Texture::ColorSpace::Srgb;
+    return createTexture(TextureData{.width = image.getWidth(), .height = image.getHeight(), .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels}, options);
 }
 
 Texture Device::createTexture(const TextureData& shape, math::Color fill, Texture::Options options) {
@@ -360,7 +387,7 @@ void Device::validateData(const TextureData& data, Texture::Options options) con
         throw std::invalid_argument(std::format("A texture of {} by {} pixels brings from 1 to {} levels, not {}.", data.width, data.height, most, data.levels.size()));
     }
 
-    if (options.mipmaps.value_or(false) && data.levels.size() == 1 && !support.mipmaps) {
+    if (options.mipmaps.value_or(false) && data.levels.size() == 1 && most > 1 && !support.mipmaps) {
         throw std::invalid_argument(std::format("The graphics API \"{}\" of this device generates no mipmaps of the format \"{}\", so a texture of it brings each of its levels.", getApiName(), format));
     }
 
@@ -567,6 +594,37 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     }
 }
 
+// A prepared image of bytes replaces the pixels as an image does, and one of half floats takes the place of the image of a texture that keeps its pixels.
+void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
+    if (image.getFormat() == gpu::Device::PixelFormat::Rgba8) {
+        replaceTexture(texture, image.getImage());
+        return;
+    }
+
+    const std::shared_ptr<TextureResource>& resource = texture.getResource();
+    if (resource->type != gpu::Device::TextureType::Flat || resource->viewed != nullptr) {
+        throw std::invalid_argument("Only a flat texture that is no view takes the pixels of an image in place of its own.");
+    }
+
+    if (resource->dynamic) {
+        throw std::invalid_argument("A dynamic texture changes its pixels in place, so it takes no image of Display P3.");
+    }
+
+    const gpu::Device::ImageDesc shape{.width = image.getWidth(), .height = image.getHeight(), .format = gpu::Device::PixelFormat::Rgba16Float};
+    if (resource->options.hasMipmaps() && image.getHalfLevels().size() != static_cast<std::size_t>(gpu::ImageInfo::getMaxMipLevels(shape))) {
+        throw std::invalid_argument("The image of Display P3 was prepared without the mipmaps that the texture keeps. Prepare it with the options of the texture.");
+    }
+
+    const Texture made = createTexture(image, resource->options);
+    const std::shared_ptr<TextureResource>& replacement = made.getResource();
+    resource->image = std::move(replacement->image);
+    resource->format = replacement->format;
+    resource->width = replacement->width;
+    resource->height = replacement->height;
+    resource->mipLevels = replacement->mipLevels;
+    resource->tracked.setBytes(replacement->tracked.getBytes());
+}
+
 void Device::readTarget(const RenderTarget& target, ReadCallback done, core::Lifetime owner) {
     done = owner.guard(std::move(done));
     if (!target.isValid()) {
@@ -609,6 +667,7 @@ void Device::cancelCapture() noexcept {
 }
 
 Texture Device::createDynamicTexture(const Image& image, Texture::Options options) {
+    DeviceState::settleColorSpace(options, gpu::Device::PixelFormat::Rgba8);
     const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(image.getPixels())};
     return createDynamicTexture(TextureData{.width = image.getWidth(), .height = image.getHeight(), .levels = levels}, options);
 }

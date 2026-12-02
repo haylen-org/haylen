@@ -30,7 +30,7 @@ class Material3D final {
         Blend,
     };
 
-    // The metallic share runs from 0 for a dielectric, such as plastic, wood or skin, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. The roughness runs from 0 for a mirror to 1 for a matte surface. The textures follow glTF and the first texture coordinates of the mesh: the metallic and roughness texture scales the metallic share by its blue channel and the roughness by its green one, the normal texture tilts the normal of the surface in the space of its tangents, by its scale, the occlusion texture darkens the light that comes from every side by its red channel, as much as its strength says, and the emissive texture multiplies the emissive color. The emissive color is sRGB, and the surface gives off that color times its strength in candela per square meter, whatever lights it.
+    // The metallic share runs from 0 for a dielectric, such as plastic, wood or skin, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. The roughness runs from 0 for a mirror to 1 for a matte surface. The textures follow glTF and the first texture coordinates of the mesh: the base color and emissive textures hold colors and the others hold linear values, the metallic and roughness texture scales the metallic share by its blue channel and the roughness by its green one, the normal texture tilts the normal of the surface in the space of its tangents, by its scale, the occlusion texture darkens the light that comes from every side by its red channel, as much as its strength says, and the emissive texture multiplies the emissive color. The emissive color is sRGB, and the surface gives off that color times its strength in candela per square meter, whatever lights it.
     struct Options {
         Model model = Model::Lit;
         math::Color baseColor = math::Color::white();
@@ -52,7 +52,7 @@ class Material3D final {
         bool doubleSided = false;
     };
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a cutoff, a metallic share, a roughness or an occlusion strength outside 0 to 1, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0 or a texture that is not flat.
+    // Makes a material of the options. Throws `std::invalid_argument` for a cutoff, a metallic share, a roughness or an occlusion strength outside 0 to 1, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a texture that is not flat, or a metallic and roughness, normal or occlusion texture whose color space is not `Linear`.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -87,6 +87,7 @@ class Material3D final {
 
     static void check(const Options& options);
     static void checkTexture(const graphics::Texture& texture, std::string_view role);
+    static void checkData(const graphics::Texture& texture, std::string_view role);
     [[nodiscard]] static bool isFinite(math::Color color) noexcept;
 
     std::shared_ptr<State> state;

@@ -23,6 +23,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -355,9 +356,9 @@ void GraphicsBinding::pushImageTexture(lua_State* L) {
     }
 
     const haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 2, {kImageTextureFields});
-    const haylen::graphics::Image image = haylen::graphics::Image::decodeFor({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, options);
+    const haylen::graphics::TextureImage image = haylen::graphics::TextureImage::decode({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, options);
     haylen::graphics::Device& device = lua::Runtime::getEngine(L).getGraphics();
-    lua::Stack::push(L, dynamic ? device.createDynamicTexture(image, options) : device.createTexture(image, options));
+    lua::Stack::push(L, dynamic ? device.createDynamicTexture(image.getImage(), options) : device.createTexture(image, options));
 }
 
 // Replaces the pixels of a layer of a dynamic texture with `texture:update(pixels, {region, layer})`, every RGBA byte of the layer in a string or a data view, which the upload reads in place, of which only the region, a rectangle in whole pixels, changed. Without a region every pixel changed, and without a layer the first one.
@@ -581,6 +582,11 @@ int GraphicsBinding::textureMaxLod(lua_State* L) {
 
 int GraphicsBinding::textureBorderColor(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).getOptions().borderColor);
+    return 1;
+}
+
+int GraphicsBinding::textureColorSpace(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Texture>(L, 1).getColorSpace());
     return 1;
 }
 
@@ -819,6 +825,7 @@ void GraphicsBinding::install(lua_State* L) {
         .property("minLod", &textureMinLod)
         .property("maxLod", &textureMaxLod)
         .property("borderColor", &textureBorderColor)
+        .property("colorSpace", &textureColorSpace)
         .property("mipmaps", &textureMipmaps)
         .property("format", &textureFormat)
         .property("kind", &textureKind)

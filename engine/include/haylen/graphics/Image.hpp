@@ -48,9 +48,6 @@ class Image final {
     // Encodes the image as a PNG file.
     [[nodiscard]] std::vector<std::uint8_t> encodePng() const;
 
-    // Decodes an image and prepares it for a texture with the options, off the frame thread: a linear filter bleeds the colors of the image into its transparent pixels, and mipmaps are made at once.
-    [[nodiscard]] static Image decodeFor(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file = {});
-
     [[nodiscard]] int getWidth() const noexcept {
         return width;
     }

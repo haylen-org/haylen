@@ -83,6 +83,7 @@ class GraphicsBinding final {
     static int textureMinLod(lua_State* L);
     static int textureMaxLod(lua_State* L);
     static int textureBorderColor(lua_State* L);
+    static int textureColorSpace(lua_State* L);
     static int textureMipmaps(lua_State* L);
     static int textureFormat(lua_State* L);
     static int textureKind(lua_State* L);

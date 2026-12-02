@@ -47,7 +47,7 @@ TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirOptionsAsProperties) {
     fixture.runLua("material.model = 'unlit' material.metallic = 1 material.roughness = 0.2");
     EXPECT_EQ(lua("return other.model .. ' ' .. f(other.metallic, other.roughness)"), "unlit 1.00 0.20");
 
-    fixture.runLua("graphics = require('haylen.graphics') surface = graphics.newTexture(2, 2) material.normalTexture = surface material.occlusionTexture = surface material.normalScale = 0.5 material.occlusionStrength = 0.25 material.emissiveColor = {r = 1, g = 0.5, b = 0, a = 1} material.emissiveStrength = 3");
+    fixture.runLua("graphics = require('haylen.graphics') surface = graphics.newTexture(2, 2, {colorSpace = 'linear'}) material.normalTexture = surface material.occlusionTexture = surface material.normalScale = 0.5 material.occlusionStrength = 0.25 material.emissiveColor = {r = 1, g = 0.5, b = 0, a = 1} material.emissiveStrength = 3");
     EXPECT_EQ(lua("return tostring(other.normalTexture == surface) .. ' ' .. tostring(other.metallicRoughnessTexture) .. ' ' .. f(other.normalScale, other.occlusionStrength, other.emissiveColor.g, other.emissiveStrength)"), "true nil 0.50 0.25 0.50 3.00");
     fixture.runLua("material.normalTexture = nil");
     EXPECT_EQ(lua("return tostring(other.normalTexture) .. ' ' .. tostring(other.occlusionTexture == surface)"), "nil true");

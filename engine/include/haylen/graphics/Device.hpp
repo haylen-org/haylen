@@ -18,6 +18,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -77,7 +78,11 @@ class Device final {
     Device(const Device&) = delete;
     Device& operator=(const Device&) = delete;
 
+    // Creates a texture of the pixels of an image, with the mipmaps that the options keep. An image of the color space `displayP3` takes the colors that `TextureImage` gives it, converted here on the frame thread, which an image decoded on a worker thread avoids by preparing a `TextureImage` there.
     [[nodiscard]] Texture createTexture(const Image& image, Texture::Options options = {});
+
+    // Creates a texture of an image prepared for it, the bytes of an image or the half floats of an image of Display P3, which hold colors of sRGB.
+    [[nodiscard]] Texture createTexture(const TextureImage& image, Texture::Options options = {});
 
     // Creates a texture of its type from its levels in their format, which keeps mipmaps when it brings more than one level and `mipmaps` is not `false`. A texture that brings its first level alone with `mipmaps` set to `true` keeps the smaller levels that the GPU generates from it, in a format whose mipmaps the device generates. Throws `std::invalid_argument` for a format that is no format of textures, a type or a size that the device lacks, sides that hold no whole blocks, levels of another count or size, or a format that the device does not sample, filter or generate mipmaps of, with a sentence that names what is wrong and the graphics API.
     [[nodiscard]] Texture createTexture(const TextureData& data, Texture::Options options = {});
@@ -112,6 +117,9 @@ class Device final {
 
     // Replaces the pixels and size of an existing texture. Every handle to it sees the new contents from the next draw, and a dynamic texture stays dynamic.
     void replaceTexture(const Texture& texture, const Image& image);
+
+    // Replaces the image of a texture with one prepared for it, such as an asset that reloads. Throws `std::invalid_argument` as `replaceTexture` does, and for half floats in place of a dynamic texture.
+    void replaceTexture(const Texture& texture, const TextureImage& image);
 
     // Creates a texture whose pixels change in place with `updateTexture`, such as an image an app paints each frame. Its pixels reach the GPU with the next upload.
     [[nodiscard]] Texture createDynamicTexture(const Image& image, Texture::Options options = {});

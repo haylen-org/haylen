@@ -67,7 +67,7 @@ struct Renderer3D::State {
         bool drawn = false;
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the settings of the clusters of the lights, and four values of each light. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the settings of the clusters of the lights, and four values of each light. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
@@ -152,6 +152,7 @@ struct Renderer3D::State {
         int samples = 1;
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
         bool compresses = false;
+        bool unsignedLight = false;
         math::Mat4 viewMatrix;
         math::Mat4 projection;
         math::Mat4 viewProjection;
@@ -347,7 +348,6 @@ struct Renderer3D::State {
     [[nodiscard]] static InstanceBlock makeInstanceBlock(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D::LightOptions& light) noexcept;
     [[nodiscard]] static MaterialBlock makeMaterialBlock(const Material3D::Options& options, Queue queue, int samples) noexcept;
-    [[nodiscard]] static bool isEncoded(const graphics::Texture& texture) noexcept;
     void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
 
     void loadShaders();
@@ -690,13 +690,13 @@ Renderer3D::State::InstanceBlock Renderer3D::State::makeInstanceBlock(const Rend
     return {.model = model.values, .normalModel = getNormalModel(model).values, .tint = {tint.r, tint.g, tint.b, tint.a}};
 }
 
-// A texture of sRGB bytes that the sampler does not decode reaches the program as it is, and the program decodes it. A material without a normal texture takes a normal scale of 0, so the white texture in its place leaves the normal of the surface as it is.
+// A texture of sRGB values that the sampler does not decode, such as the bytes of an image or the half floats of an image of Display P3, reaches the program as it is, and the program decodes it. A material without a normal texture takes a normal scale of 0, so the white texture in its place leaves the normal of the surface as it is.
 // A masked surface of a view with several samples in each pixel turns its alpha into the share of the samples it covers, so its cut edges smooth as the edges of its triangles do.
 Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Material3D::Options& options, Queue queue, int samples) noexcept {
     const math::Color base = options.baseColor.getLinear();
     const math::Color emissive = options.emissiveColor.getLinear();
-    const float baseEncoded = isEncoded(options.baseColorTexture) ? 1.0F : 0.0F;
-    const float emissiveEncoded = isEncoded(options.emissiveTexture) ? 1.0F : 0.0F;
+    const float baseEncoded = options.baseColorTexture.isSampledEncoded() ? 1.0F : 0.0F;
+    const float emissiveEncoded = options.emissiveTexture.isSampledEncoded() ? 1.0F : 0.0F;
     const float normalScale = options.normalTexture.isValid() ? options.normalScale : 0.0F;
     const float strength = options.emissiveStrength;
     return {
@@ -705,10 +705,6 @@ Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Mate
         .surface = {options.metallic, options.roughness, normalScale, options.occlusionStrength},
         .emission = {emissive.r * strength, emissive.g * strength, emissive.b * strength, emissiveEncoded},
     };
-}
-
-bool Renderer3D::State::isEncoded(const graphics::Texture& texture) noexcept {
-    return texture.isValid() && texture.getFormat() == gpu::Device::PixelFormat::Rgba8;
 }
 
 // A material without the texture of a slot reads the white texture of the device there.
@@ -1003,7 +999,7 @@ void Renderer3D::State::chooseLights(View& view) const {
     const auto globals = static_cast<std::size_t>(std::ranges::count_if(view.lightCandidates.begin(), view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const LightCandidate& candidate) { return !candidate.positional; }));
     LightsBlock& block = view.lights;
     block.eye = {eye.x, eye.y, eye.z, view.exposure};
-    block.counts = {static_cast<float>(globals), static_cast<float>(taken - globals), view.compresses ? 1.0F : 0.0F, 0.0F};
+    block.counts = {static_cast<float>(globals), static_cast<float>(taken - globals), view.compresses ? 1.0F : 0.0F, view.unsignedLight ? 1.0F : 0.0F};
     for (std::size_t index = 0; index < taken; ++index) {
         const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
         const math::Color color = light.color.getLinear();
@@ -1653,6 +1649,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.samples = samples;
     view.format = format;
     view.compresses = format == gpu::Device::PixelFormat::Rgba8Srgb;
+    view.unsignedLight = format != gpu::Device::PixelFormat::Rgba16Float;
     if (view.compresses && !camera.colorFormat && !eightBitsNoted) {
         eightBitsNoted = true;
         core::Log::info("This device draws, blends or filters no images of half floats, so 3D views keep their light in 8 bits, compressed as x / (1 + x): translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light, so a translucent surface over bright light comes out darker than in floats.");

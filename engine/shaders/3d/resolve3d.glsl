@@ -12,7 +12,7 @@ layout(binding=0) uniform sampler samples_sampler;
 
 out vec4 frag_color;
 
-// The samples hold light premultiplied by its alpha, and the weights apply to the alpha too, which keeps the color of a pixel of one light.
+// The samples hold light premultiplied by its alpha, and the weights apply to the alpha too, which keeps the color of a pixel of one light. Light that a color outside sRGB leaves below 0 in luminance weighs as black, so no weight falls to 0 or below.
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     int count = int(settings.x);
@@ -20,7 +20,7 @@ void main() {
     float weights = 0.0;
     for (int index = 0; index < count; ++index) {
         vec4 light = texelFetch(sampler2DMS(view_samples, samples_sampler), pixel, index);
-        float weight = 1.0 / (1.0 + dot(light.rgb, vec3(0.2126, 0.7152, 0.0722)));
+        float weight = 1.0 / (1.0 + max(dot(light.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0));
         sum += light * weight;
         weights += weight;
     }

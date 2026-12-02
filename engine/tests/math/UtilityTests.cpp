@@ -24,6 +24,15 @@ TEST(HalfFloatTest, ReadsBackTheValuesItStores) {
     }
 }
 
+// The colors that a texture of Display P3 takes outside sRGB hold channels below 0, which keep their sign and their size.
+TEST(HalfFloatTest, KeepsTheSignOfNegativeValues) {
+    for (const float value : {-0.00003F, -0.25F, -1.5F, -65504.0F}) {
+        EXPECT_NEAR(HalfFloat::toFloat(HalfFloat::fromFloat(value)), value, -value / 1024.0F + 0.0000001F);
+    }
+
+    EXPECT_EQ(HalfFloat::fromFloat(-2.0F), HalfFloat::fromFloat(2.0F) | HalfFloat::kSign);
+}
+
 TEST(SpringTest, ReachesTheTargetWithoutOvershooting) {
     Spring spring(0.0F, 0.25F);
     float previous = 0.0F;

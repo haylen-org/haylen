@@ -41,6 +41,26 @@ gpu::Device::Image DeviceState::createTextureImage(const Image& image, bool mipm
     return gpu->makeImage({.width = image.getWidth(), .height = image.getHeight(), .mipLevels = mipLevels, .format = gpu::Device::PixelFormat::Rgba8, .kind = gpu::Device::ImageKind::Texture, .levels = pixels, .label = "haylen-texture"});
 }
 
+// The bytes of `Rgba8` and `Bgra8` are the pixels of images, which hold colors of sRGB, while the other formats without the curve of sRGB hold values as they are.
+void DeviceState::settleColorSpace(Texture::Options& options, gpu::Device::PixelFormat format) {
+    if (options.colorSpace == Texture::ColorSpace::DisplayP3) {
+        throw std::invalid_argument("Only a texture made from an image takes the color space \"displayP3\", which the engine brings to sRGB as it uploads the image, so a dynamic texture, a render target or texture data takes \"srgb\" or \"linear\".");
+    }
+
+    if (gpu::ImageInfo::isSrgb(format)) {
+        if (options.colorSpace == Texture::ColorSpace::Linear) {
+            const std::string_view name = std::ranges::find(gpu::Device::kPixelFormatNames, format, &std::pair<std::string_view, gpu::Device::PixelFormat>::second)->first;
+            throw std::invalid_argument(std::format("A texture in the format \"{}\" holds colors of sRGB that the GPU decodes as it samples them, so it takes the color space \"srgb\", not \"linear\".", name));
+        }
+
+        options.colorSpace = Texture::ColorSpace::Srgb;
+        return;
+    }
+
+    const bool image = format == gpu::Device::PixelFormat::Rgba8 || format == gpu::Device::PixelFormat::Bgra8;
+    options.colorSpace = options.colorSpace.value_or(image ? Texture::ColorSpace::Srgb : Texture::ColorSpace::Linear);
+}
+
 int DeviceState::getLayers(const Device::TextureData& data) noexcept {
     return data.type == gpu::Device::TextureType::Volume ? data.depth : data.layers;
 }
@@ -53,6 +73,7 @@ gpu::Device::Image DeviceState::createStagedImage(const Device::TextureData& dat
 
 // The pixels of each layer of the first level reach the image with the next upload, the way the changes of a dynamic texture do.
 Texture DeviceState::createStagedTexture(const Device::TextureData& data, Texture::Options options, bool dynamic) {
+    settleColorSpace(options, data.format);
     const bool mipmaps = options.mipmaps.value_or(false);
     options.mipmaps = mipmaps;
     options = samplers.settle(options);
@@ -133,6 +154,7 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
 }
 
 Texture DeviceState::createTargetTexture(int width, int height, gpu::Device::PixelFormat format, gpu::Device::ImageKind kind, Texture::Options options) {
+    settleColorSpace(options, format);
     auto texture = std::make_shared<TextureResource>(TextureResource::targets);
     texture->image = own(gpu->makeImage({.width = width, .height = height, .format = format, .kind = kind, .label = "haylen-render-target"}));
     texture->tracked.setBytes(getImageBytes(width, height, format));

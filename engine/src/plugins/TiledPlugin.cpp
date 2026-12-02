@@ -19,6 +19,7 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -26,7 +27,7 @@
 namespace haylen::plugins {
 
 struct TiledPlugin::DecodedImage {
-    graphics::Image image;
+    graphics::TextureImage image;
     bool keyed = false;
 };
 
@@ -75,20 +76,16 @@ void TiledPlugin::decodeImages(const tiled::Map& map, const io::Package& package
             continue;
         }
 
-        DecodedImage image{.image = graphics::Image::decode(package.readAsset(entry.path), graphics::Image::kMaxSide, entry.path), .keyed = entry.transparentColor.has_value()};
+        graphics::Image pixels = graphics::Image::decode(package.readAsset(entry.path), graphics::Image::kMaxSide, entry.path);
         if (entry.transparentColor) {
-            applyColorKey(image.image, *entry.transparentColor);
+            applyColorKey(pixels, *entry.transparentColor);
         }
 
         if (options.filter == graphics::Texture::Filter::Linear) {
-            image.image.bleed();
+            pixels.bleed();
         }
 
-        if (options.hasMipmaps()) {
-            image.image.buildMipmaps();
-        }
-
-        images.emplace(entry.path, std::move(image));
+        images.emplace(entry.path, DecodedImage{.image = graphics::TextureImage::prepare(std::move(pixels), options), .keyed = entry.transparentColor.has_value()});
     }
 }
 

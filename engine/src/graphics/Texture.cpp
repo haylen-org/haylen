@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "gpu/ImageInfo.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
@@ -9,6 +10,7 @@ namespace haylen::graphics {
 const std::array<std::pair<std::string_view, Texture::Filter>, 2> Texture::kFilterNames{{{"nearest", Filter::Nearest}, {"linear", Filter::Linear}}};
 const std::array<std::pair<std::string_view, Texture::Wrap>, 4> Texture::kWrapNames{{{"clamp", Wrap::Clamp}, {"repeat", Wrap::Repeat}, {"mirror", Wrap::Mirror}, {"border", Wrap::Border}}};
 const std::array<std::pair<std::string_view, Texture::BorderColor>, 3> Texture::kBorderColorNames{{{"transparentBlack", BorderColor::TransparentBlack}, {"opaqueBlack", BorderColor::OpaqueBlack}, {"opaqueWhite", BorderColor::OpaqueWhite}}};
+const std::array<std::pair<std::string_view, Texture::ColorSpace>, 3> Texture::kColorSpaceNames{{{"srgb", ColorSpace::Srgb}, {"displayP3", ColorSpace::DisplayP3}, {"linear", ColorSpace::Linear}}};
 
 std::optional<Texture::Filter> Texture::filterFromName(std::string_view name) noexcept {
     const auto found = std::ranges::find(kFilterNames, name, &std::pair<std::string_view, Filter>::first);
@@ -37,6 +39,15 @@ std::string_view Texture::borderColorName(BorderColor value) noexcept {
     return std::ranges::find(kBorderColorNames, value, &std::pair<std::string_view, BorderColor>::second)->first;
 }
 
+std::optional<Texture::ColorSpace> Texture::colorSpaceFromName(std::string_view name) noexcept {
+    const auto found = std::ranges::find(kColorSpaceNames, name, &std::pair<std::string_view, ColorSpace>::first);
+    return found != kColorSpaceNames.end() ? std::optional(found->second) : std::nullopt;
+}
+
+std::string_view Texture::colorSpaceName(ColorSpace value) noexcept {
+    return std::ranges::find(kColorSpaceNames, value, &std::pair<std::string_view, ColorSpace>::second)->first;
+}
+
 std::string_view Texture::typeName(gpu::Device::TextureType value) noexcept {
     return std::ranges::find(gpu::Device::kTextureTypeNames, value, &std::pair<std::string_view, gpu::Device::TextureType>::second)->first;
 }
@@ -63,6 +74,14 @@ Texture::Options Texture::getOptions() const noexcept {
 
 gpu::Device::PixelFormat Texture::getFormat() const noexcept {
     return resource ? resource->getFormat() : gpu::Device::PixelFormat::Rgba8;
+}
+
+Texture::ColorSpace Texture::getColorSpace() const noexcept {
+    return resource ? resource->getOptions().colorSpace.value_or(ColorSpace::Srgb) : ColorSpace::Srgb;
+}
+
+bool Texture::isSampledEncoded() const noexcept {
+    return resource != nullptr && getColorSpace() == ColorSpace::Srgb && !gpu::ImageInfo::isSrgb(getFormat());
 }
 
 gpu::Device::TextureType Texture::getType() const noexcept {

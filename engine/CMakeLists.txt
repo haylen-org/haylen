@@ -519,6 +519,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ShaderResource.cpp
   src/graphics/SvgDocument.cpp
   src/graphics/Texture.cpp
+  src/graphics/TextureImage.cpp
   src/graphics/TextureResource.cpp
   src/graphics/TextureUploads.cpp
   src/graphics/VectorImage.cpp

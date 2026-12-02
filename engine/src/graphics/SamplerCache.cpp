@@ -14,10 +14,11 @@ SamplerCache::~SamplerCache() {
     }
 }
 
-// A sampler asked for without mipmaps, such as the one of a render target, reads only the image itself, since the textures that keep mipmaps settle them when they are made. The options reach here checked against the device, with their anisotropy settled.
+// A sampler asked for without mipmaps, such as the one of a render target, reads only the image itself, since the textures that keep mipmaps settle them when they are made. The options reach here checked against the device, with their anisotropy settled. The color space tells what the values mean, not how they are read, so textures of every color space share their samplers.
 gpu::Device::Sampler SamplerCache::get(Texture::Options options) {
     options.mipmaps = options.mipmaps.value_or(false);
     options.anisotropy = options.anisotropy.value_or(1);
+    options.colorSpace.reset();
     const auto found = std::ranges::find(samplers, options, &std::pair<Texture::Options, gpu::Device::Sampler>::first);
     if (found != samplers.end()) {
         return found->second;

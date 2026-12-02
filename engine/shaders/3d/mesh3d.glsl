@@ -1,5 +1,6 @@
 // The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen, `HAYLEN_SHADOWS` for a lit surface of a view whose lights cast shadows, `HAYLEN_OCCLUSION` for a lit surface of a view whose effects wrote its occlusion image, `HAYLEN_LOG_DEPTH` for a view whose camera spreads its depth by the logarithm of the distance, and `HAYLEN_GBUFFER` for the thin G-buffer of a view, where an opaque or masked surface writes its normal and roughness instead of its light.
 @include haylen/view3d.glsl
+@include haylen/tone3d.glsl
 @vs mesh3d_vs
 // The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, and for logarithmic depth the two numbers that turn that depth into the depth of clip space, so the view ends at the near and far planes of its camera.
 layout(binding=0) uniform mesh3d_view {
@@ -163,11 +164,13 @@ flat in vec4 instance_tint;
 out vec4 frag_color;
 
 @include_block haylen_view3d
-// Only values past the linear segment take the curve, whose base is positive there, so the power takes a base that cannot be negative.
+@include_block haylen_gamut3d
+// The curve decodes the size of each value and keeps its sign, so the values of a texture of Display P3 below 0 decode as the mirror of those above it, and the power always takes a positive base.
 vec3 decode_srgb(vec3 encoded) {
-    vec3 low = encoded / 12.92;
-    vec3 high = pow(max((encoded + 0.055) / 1.055, vec3(0.0)), vec3(2.4));
-    return mix(high, low, vec3(lessThanEqual(encoded, vec3(0.04045))));
+    vec3 size = abs(encoded);
+    vec3 low = size / 12.92;
+    vec3 high = pow((size + 0.055) / 1.055, vec3(2.4));
+    return sign(encoded) * mix(high, low, vec3(lessThanEqual(size, vec3(0.04045))));
 }
 
 #ifdef HAYLEN_LIT
@@ -608,8 +611,11 @@ void main() {
     if (material_settings.z < 0.5 && material_settings.w < 0.5) {
         result.a = 1.0;
     }
-    // A view of 8 bits keeps its light compressed as x / (1 + x), which its output expands, so light above white survives the bytes of its image.
+    // A view whose format holds no light below 0 brings a color outside sRGB, such as one of a texture of Display P3, into its gamut with its hue kept, and a view of 8 bits keeps its light compressed as x / (1 + x), which its output expands, so light above white survives the bytes of its image.
     vec3 shown = result.rgb * eye.w;
+    if (light_counts.w > 0.5) {
+        shown = haylen_fit_gamut(shown, vec3(0.2126, 0.7152, 0.0722));
+    }
     if (light_counts.z > 0.5) {
         shown = shown / (1.0 + shown);
     }

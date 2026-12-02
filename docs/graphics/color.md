@@ -1,6 +1,6 @@
 # 🌈 Color
 
-This guide explains how the engine holds colors: the encoded colors that people pick, the linear light that lighting adds up, HDR colors brighter than white, the temperature of light, the color spaces of screens and the physical units of light. The [reference of `haylen.math`](../lua-api/math.md#color) lists every function of `Color`, `m.colorSpace` and `m.photometry`.
+This guide explains how the engine holds colors: the encoded colors that people pick, the linear light that lighting adds up, HDR colors brighter than white, the temperature of light, the color spaces of screens and of textures, and the physical units of light. The [reference of `haylen.math`](../lua-api/math.md#color) lists every function of `Color`, `m.colorSpace` and `m.photometry`.
 
 ## Encoded colors and linear light
 
@@ -54,6 +54,26 @@ local m = require('haylen.math')
 local highlight = m.color(1, 1, 1):linear() * 4
 local signal = m.colorSpace.encode(highlight, 'hdr10')
 print(string.format('%.0f nits', m.colorSpace.decodePq(signal.g))) -- 812 nits
+```
+
+## The color space of a texture
+
+Each texture says what its values mean with its `colorSpace`, an option of every texture that loads or is made:
+
+- `srgb` holds colors with the primaries of sRGB, encoded with the curve of sRGB. Most images, photos and painted art are sRGB, so a texture made from an image takes it unless its options name another one.
+- `displayP3` holds colors with the wider primaries of Display P3, encoded with the same curve, such as photos taken by many phones. Only a texture made from an image takes it. The engine moves every color to the primaries of sRGB as it uploads the image, decoding on a worker thread when the image loads as an asset, and stores the result as half floats whose curve continues below `0` and above `1`. So the colors that sRGB cannot show keep their values, and the texture takes twice the memory of a texture of bytes. From then on it holds `srgb` values, so its `colorSpace` reads `'srgb'`.
+- `linear` holds values as they are: light that adds up, and data such as the normals, the metallic share, the roughness and the occlusion of a surface. A format of floats holds `linear` values unless its options say otherwise.
+
+The 3D renderer works in linear light, so a material decodes the curve of sRGB from its base color and emissive textures as it reads them, and a format of sRGB, such as `rgba8Srgb` or `bc7Srgb`, decodes them in the sampler. The data textures of a material, the metallic and roughness, normal and occlusion textures, must be `linear`. The 3D renderer keeps a color outside sRGB in a view of half floats, and every curve of the end of the frame brings it into the screen with its hue kept. A view of packed floats or of 8 bits holds no light below `0`, so its surfaces bring such a color into sRGB before they write it, toward the gray of the same brightness.
+
+2D draws the values of every texture as they are, in the encoded colors of sRGB that its canvases hold. A texture of Display P3 shows each color that sRGB holds exactly as the same color in an image of sRGB does. A color outside sRGB reaches a canvas of 8 bits with its channels cut to the range from `0` to `1`, which shifts its hue toward the nearest color that sRGB shows, and a render target of floats keeps it.
+
+```lua
+local assets = require('haylen.assets')
+
+local photo = assets.texture('photos/sunset.jpg', {filter = 'linear', colorSpace = 'displayP3'})
+local normals = assets.texture('textures/rock-normal.png', {filter = 'linear', colorSpace = 'linear'})
+print(photo.colorSpace, photo.format, normals.colorSpace) -- srgb rgba16Float linear
 ```
 
 ## Physical light

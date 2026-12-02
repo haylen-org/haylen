@@ -41,7 +41,7 @@ vec3 encode_srgb(vec3 linear) {
 
 @include_block haylen_tone3d
 
-// The image holds light premultiplied by its alpha, which takes its curve and its encoding without its alpha and is premultiplied again. An eye of a stereo view that covers alternate columns or rows of the display leaves the lines of the other eye, which the coordinates of the area give in the turn of the display.
+// The image holds light premultiplied by its alpha, which takes its curve and its encoding without its alpha and is premultiplied again. A view of half floats keeps the colors of textures of Display P3 that sRGB cannot show, which come into its gamut with their hue kept before the grading and the curve. An eye of a stereo view that covers alternate columns or rows of the display leaves the lines of the other eye, which the coordinates of the area give in the turn of the display.
 void main() {
     if (settings.y > 0.5) {
         vec2 pixel = floor(area.xy + uv * area.zw);
@@ -53,13 +53,14 @@ void main() {
 
     vec2 point = settings.x > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv;
     vec4 light = texture(sampler2D(view_texture, view_sampler), point);
-    vec3 straight = light.a > 0.0 ? max(light.rgb / light.a, vec3(0.0)) : vec3(0.0);
+    vec3 straight = light.a > 0.0 ? light.rgb / light.a : vec3(0.0);
     if (lut.w > 0.5) {
         straight = haylen_expand_light(straight);
     }
 #ifdef HAYLEN_AUTO_EXPOSURE
     straight *= exp2(texture(sampler2D(exposure_texture, exposure_sampler), vec2(0.5)).r);
 #endif
+    straight = haylen_fit_gamut(straight, vec3(0.2126, 0.7152, 0.0722));
     bool graded = settings.w > 0.5;
     if (graded) {
         straight = haylen_grade_light(straight, grade_red, grade_green, grade_blue);

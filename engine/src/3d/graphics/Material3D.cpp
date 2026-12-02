@@ -92,6 +92,16 @@ void Material3D::check(const Options& options) {
     checkTexture(options.normalTexture, "normal");
     checkTexture(options.occlusionTexture, "occlusion");
     checkTexture(options.emissiveTexture, "emissive");
+    checkData(options.metallicRoughnessTexture, "metallic and roughness");
+    checkData(options.normalTexture, "normal");
+    checkData(options.occlusionTexture, "occlusion");
+}
+
+// The metallic share, the roughness, the normal and the occlusion are values that a surface reads as they are, so a texture of colors would bend them by the curve of sRGB.
+void Material3D::checkData(const graphics::Texture& texture, std::string_view role) {
+    if (texture.isValid() && texture.getColorSpace() != graphics::Texture::ColorSpace::Linear) {
+        throw std::invalid_argument(std::format("The {} texture of a material holds values, not colors, so it takes a texture of the color space \"linear\", such as one loaded with the option colorSpace = \"linear\", not one of \"{}\".", role, graphics::Texture::colorSpaceName(texture.getColorSpace())));
+    }
 }
 
 void Material3D::checkTexture(const graphics::Texture& texture, std::string_view role) {

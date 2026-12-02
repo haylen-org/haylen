@@ -166,6 +166,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/FrameComposerTests.cpp
   graphics/GradientTests.cpp
   graphics/ColorLutTests.cpp
+  graphics/TextureImageTests.cpp
   graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp
   graphics/ImagePaletteTests.cpp

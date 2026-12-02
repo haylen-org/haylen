@@ -2,8 +2,13 @@
 
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 
 #include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "support/EngineFixture.hpp"
 
 namespace haylen::graphics3d {
 
@@ -40,6 +45,25 @@ TEST_F(Material3DTest, RefusesSharesOutsideTheirRangeAndAColorThatIsNotFinite) {
     EXPECT_THROW(material.setOptions({.alphaCutoff = -0.5F}), std::invalid_argument);
     EXPECT_FLOAT_EQ(material.getOptions().alphaCutoff, 0.5F);
     EXPECT_EQ(material.getVersion(), 1U);
+}
+
+// The metallic and roughness, normal and occlusion textures hold values, so a texture of colors there is a mistake that the material names, while its color textures take colors.
+TEST_F(Material3DTest, TakesOnlyLinearTexturesForItsValues) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::Texture colors = device.createTexture(graphics::Image(2, 2));
+    const graphics::Texture values = device.createTexture(graphics::Image(2, 2), {.colorSpace = graphics::Texture::ColorSpace::Linear});
+
+    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.baseColorTexture = colors, .metallicRoughnessTexture = values, .normalTexture = values, .occlusionTexture = values, .emissiveTexture = colors})));
+    try {
+        static_cast<void>(Material3D::create({.normalTexture = colors}));
+        ADD_FAILURE() << "The material took a texture of colors for its normals.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string_view(error.what()), "The normal texture of a material holds values, not colors, so it takes a texture of the color space \"linear\", such as one loaded with the option colorSpace = \"linear\", not one of \"srgb\".");
+    }
+
+    EXPECT_THROW(static_cast<void>(Material3D::create({.metallicRoughnessTexture = colors})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.occlusionTexture = colors})), std::invalid_argument);
 }
 
 } // namespace haylen::graphics3d

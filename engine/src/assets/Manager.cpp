@@ -20,6 +20,7 @@
 #include "haylen/graphics/ColorLut.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/io/Package.hpp"
@@ -174,6 +175,16 @@ graphics::Texture::Options Manager::textureOptionsFromJson(const core::Json& opt
         result.borderColor = *color;
     }
 
+    if (options.contains("colorSpace")) {
+        const core::Json& value = options.at("colorSpace");
+        const std::optional<graphics::Texture::ColorSpace> space = value.is_string() ? graphics::Texture::colorSpaceFromName(value.get<std::string>()) : std::nullopt;
+        if (!space) {
+            throw std::invalid_argument("The texture option \"colorSpace\" must be \"srgb\", \"displayP3\" or \"linear\", not " + describe(value) + ".");
+        }
+
+        result.colorSpace = *space;
+    }
+
     return result;
 }
 
@@ -218,6 +229,10 @@ core::Json Manager::textureOptionsToJson(graphics::Texture::Options options) {
         json["anisotropy"] = *options.anisotropy;
     }
 
+    if (options.colorSpace) {
+        json["colorSpace"] = graphics::Texture::colorSpaceName(*options.colorSpace);
+    }
+
     return json;
 }
 
@@ -228,16 +243,16 @@ Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphi
         .extensions = {".png", ".jpg", ".jpeg", ".webp", ".tga", ".bmp", ".gif"},
         .normalize = [](const core::Json& options) { return textureOptionsToJson(textureOptionsFromJson(options)); },
         .decode = [](Request& request) -> std::shared_ptr<void> {
-            return std::make_shared<graphics::Image>(graphics::Image::decodeFor(request.bytes, textureOptionsFromJson(request.options), request.path));
+            return std::make_shared<graphics::TextureImage>(graphics::TextureImage::decode(request.bytes, textureOptionsFromJson(request.options), request.path));
         },
         .finalize = [this](std::shared_ptr<void> decoded, const Request& request) -> std::shared_ptr<void> {
-            const graphics::Image& image = *std::static_pointer_cast<graphics::Image>(decoded);
+            const graphics::TextureImage& image = *std::static_pointer_cast<graphics::TextureImage>(decoded);
             const graphics::Texture texture = device.createTexture(image, textureOptionsFromJson(request.options));
             device.setTextureLabel(texture, request.path);
             return texture.getResource();
         },
         .reload = [this](const std::shared_ptr<void>& asset, Request& request) {
-            device.replaceTexture(graphics::Texture(std::static_pointer_cast<graphics::TextureResource>(asset)), graphics::Image::decodeFor(request.bytes, textureOptionsFromJson(request.options), request.path));
+            device.replaceTexture(graphics::Texture(std::static_pointer_cast<graphics::TextureResource>(asset)), graphics::TextureImage::decode(request.bytes, textureOptionsFromJson(request.options), request.path));
         },
     });
     // An image file read into pixels on the CPU, decoded on the worker pool, which the app composes and packs before it becomes a texture.

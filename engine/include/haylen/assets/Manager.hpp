@@ -137,7 +137,7 @@ class Manager final {
 
     // Texture options travel as `{"filter": "nearest" or "linear", "wrap": "clamp", "repeat" or "mirror"}` in asset requests.
     // The keys of the options of a texture, which every asset that makes textures takes.
-    static constexpr std::array<std::string_view, 11> kTextureOptionKeys{"filter", "wrap", "wrapU", "wrapV", "wrapW", "mipmaps", "anisotropy", "lodBias", "minLod", "maxLod", "borderColor"};
+    static constexpr std::array<std::string_view, 12> kTextureOptionKeys{"filter", "wrap", "wrapU", "wrapV", "wrapW", "mipmaps", "anisotropy", "lodBias", "minLod", "maxLod", "borderColor", "colorSpace"};
 
     [[nodiscard]] static graphics::Texture::Options textureOptionsFromJson(const core::Json& options);
 

@@ -20,6 +20,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -33,7 +34,7 @@ namespace haylen::plugins {
 struct TextPlugin::DecodedFont {
     text::BitmapFont::Description description;
     std::vector<std::string> paths;
-    std::vector<graphics::Image> images;
+    std::vector<graphics::TextureImage> images;
 };
 
 // Grid options travel as `{"characters": "ABC", "cellWidth": 8, "cellHeight": 8, "spacing": [1, 1], "margin": [0, 0], "advance": 0, "lineHeight": 0, "baseline": 0}` with the texture options of the image.
@@ -109,7 +110,7 @@ void TextPlugin::start(core::Engine& engine) {
             decoded->description = text::BitmapFont::parse(request.bytes);
             for (const std::string& page : decoded->description.pages) {
                 decoded->paths.push_back(io::Path::join(io::Path::directory(request.path), page));
-                decoded->images.push_back(graphics::Image::decode(request.package->readAsset(decoded->paths.back()), graphics::Image::kMaxSide, decoded->paths.back()));
+                decoded->images.push_back(graphics::TextureImage::prepare(graphics::Image::decode(request.package->readAsset(decoded->paths.back()), graphics::Image::kMaxSide, decoded->paths.back()), assets::Manager::textureOptionsFromJson(request.options)));
             }
 
             return decoded;
@@ -133,10 +134,11 @@ void TextPlugin::start(core::Engine& engine) {
         .extensions = {},
         .normalize = &normalizeGrid,
         .decode = [](assets::Manager::Request& request) -> std::shared_ptr<void> {
-            return std::make_shared<graphics::Image>(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path));
+            const graphics::Texture::Options options = assets::Manager::textureOptionsFromJson(assets::Manager::pickTextureOptions(request.options));
+            return std::make_shared<graphics::TextureImage>(graphics::TextureImage::prepare(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path), options));
         },
         .finalize = [&manager, &device](std::shared_ptr<void> result, const assets::Manager::Request& request) -> std::shared_ptr<void> {
-            const graphics::Image& image = *std::static_pointer_cast<graphics::Image>(result);
+            const graphics::TextureImage& image = *std::static_pointer_cast<graphics::TextureImage>(result);
             const core::Json textureOptions = assets::Manager::pickTextureOptions(request.options);
             const auto resource = manager.share("texture", request.path, textureOptions, [&](const assets::Manager::Request& texture) {
                 return device.createTexture(image, assets::Manager::textureOptionsFromJson(texture.options)).getResource();

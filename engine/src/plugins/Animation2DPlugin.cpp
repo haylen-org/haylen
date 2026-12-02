@@ -11,7 +11,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -21,7 +21,7 @@ namespace haylen::plugins {
 struct Animation2DPlugin::DecodedAtlas {
     nlohmann::ordered_json document;
     std::string imagePath;
-    graphics::Image image;
+    graphics::TextureImage image;
 };
 
 struct Animation2DPlugin::DecodedSkeleton {
@@ -40,7 +40,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
             auto decoded = std::make_shared<DecodedAtlas>();
             decoded->document = nlohmann::ordered_json::parse(request.bytes.begin(), request.bytes.end());
             decoded->imagePath = io::Path::join(io::Path::directory(request.path), animation2d::SpriteAtlas::imagePath(decoded->document));
-            decoded->image = graphics::Image::decodeFor(request.package->readAsset(decoded->imagePath), assets::Manager::textureOptionsFromJson(request.options), decoded->imagePath);
+            decoded->image = graphics::TextureImage::decode(request.package->readAsset(decoded->imagePath), assets::Manager::textureOptionsFromJson(request.options), decoded->imagePath);
             return decoded;
         },
         .finalize = [&manager = engine.getAssets(), &device = engine.getGraphics()](std::shared_ptr<void> result, const assets::Manager::Request& request) -> std::shared_ptr<void> {
@@ -68,7 +68,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
                 throw std::invalid_argument(core::JsonValidator::describe(failure, atlasText, "The atlas \"" + decoded->atlasPath + "\""));
             }
             decoded->atlas.imagePath = io::Path::join(io::Path::directory(decoded->atlasPath), animation2d::SpriteAtlas::imagePath(decoded->atlas.document));
-            decoded->atlas.image = graphics::Image::decodeFor(request.package->readAsset(decoded->atlas.imagePath), assets::Manager::textureOptionsFromJson(request.options), decoded->atlas.imagePath);
+            decoded->atlas.image = graphics::TextureImage::decode(request.package->readAsset(decoded->atlas.imagePath), assets::Manager::textureOptionsFromJson(request.options), decoded->atlas.imagePath);
             return decoded;
         },
         .finalize = [&manager = engine.getAssets(), &device = engine.getGraphics()](std::shared_ptr<void> result, const assets::Manager::Request& request) -> std::shared_ptr<void> {

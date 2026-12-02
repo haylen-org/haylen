@@ -43,19 +43,19 @@ A lit material reads more textures at the first texture coordinates of its mesh,
 | `occlusionTexture` | Occlusion in red. | Darkens the light that comes from every side, the ambient and hemisphere lights, in creases and corners, by `occlusionStrength`. |
 | `emissiveTexture` | An sRGB color. | Multiplies `emissiveColor`. |
 
-The metallic and roughness, normal and occlusion textures hold linear values, as the images that tools bake for them do, and a material reads them as they are. Many tools pack occlusion, roughness and metallic share into the red, green and blue channels of one texture, and a material takes that texture as both `metallicRoughnessTexture` and `occlusionTexture`. A normal texture follows the tangents of the mesh when the mesh has them, and otherwise the directions in which its texture coordinates grow, so a mesh made with `generateTangents` matches the tool that baked the texture exactly.
+The metallic and roughness, normal and occlusion textures hold linear values, as the images that tools bake for them do, and a material reads them as they are. An image loads as colors of sRGB unless its options say otherwise, so these textures load with `colorSpace = 'linear'`, and a material refuses one of another color space with a sentence that says so. The base color and emissive textures hold colors in any color space, as the [color space of a texture](../graphics/color.md#the-color-space-of-a-texture) explains. Many tools pack occlusion, roughness and metallic share into the red, green and blue channels of one texture, and a material takes that texture as both `metallicRoughnessTexture` and `occlusionTexture`. A normal texture follows the tangents of the mesh when the mesh has them, and otherwise the directions in which its texture coordinates grow, so a mesh made with `generateTangents` matches the tool that baked the texture exactly.
 
 A lit material gives off light too: its `emissiveColor`, in sRGB, times its `emissiveStrength`, in candela per square meter, whatever lights reach it, as a screen, a lamp shade or lava does. The default emissive color is black, so a material gives off nothing until it asks.
 
 ```lua
 local assets = require('haylen.assets')
 
-local surface = assets.texture('textures/panel-surface.png', {filter = 'linear'})
+local surface = assets.texture('textures/panel-surface.png', {filter = 'linear', colorSpace = 'linear'})
 local panel = graphics3d.newMaterial({
     baseColorTexture = assets.texture('textures/panel-color.png', {filter = 'linear'}),
     metallicRoughnessTexture = surface,
     occlusionTexture = surface,
-    normalTexture = assets.texture('textures/panel-normal.png', {filter = 'linear'}),
+    normalTexture = assets.texture('textures/panel-normal.png', {filter = 'linear', colorSpace = 'linear'}),
     emissiveTexture = assets.texture('textures/panel-lights.png', {filter = 'linear'}),
     emissiveColor = {r = 1, g = 1, b = 1, a = 1},
     emissiveStrength = 4,

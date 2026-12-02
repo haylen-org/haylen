@@ -17,6 +17,7 @@ local kTiles = 4
 local kBevel = 0.18
 
 local kCode = [[
+local bumps = graphics.newTexture(normals, {colorSpace = 'linear'})
 local panel = graphics3d.newMaterial({
     baseColorTexture = color, metallicRoughnessTexture = surface,
     occlusionTexture = surface, normalTexture = bumps,
@@ -70,8 +71,8 @@ function MaterialTextures.paint()
     end
     return {
         color = graphics.newTexture(color, {filter = 'linear'}),
-        surface = graphics.newTexture(surface, {filter = 'linear'}),
-        bumps = graphics.newTexture(bumps, {filter = 'linear'}),
+        surface = graphics.newTexture(surface, {filter = 'linear', colorSpace = 'linear'}),
+        bumps = graphics.newTexture(bumps, {filter = 'linear', colorSpace = 'linear'}),
         glow = graphics.newTexture(glow, {filter = 'linear'}),
     }
 end

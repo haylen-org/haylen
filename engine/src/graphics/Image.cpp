@@ -236,19 +236,6 @@ Image Image::fromRendered(std::vector<std::uint8_t> data, int columns, int rows,
     return image;
 }
 
-Image Image::decodeFor(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file) {
-    Image image = decode(encoded, kMaxSide, file);
-    if (options.filter == Texture::Filter::Linear) {
-        image.bleed();
-    }
-
-    if (options.hasMipmaps()) {
-        image.buildMipmaps();
-    }
-
-    return image;
-}
-
 std::string Image::describe(std::string_view file) {
     return file.empty() ? std::string("The image") : "The image \"" + std::string(file) + "\"";
 }

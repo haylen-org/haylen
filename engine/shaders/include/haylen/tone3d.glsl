@@ -1,4 +1,21 @@
-// The curves that take the linear light of a 3D view to the linear colors of a display of sRGB, and the grading of the light before them, which the output of a view runs, and the expansion of the light that a view of 8 bits keeps compressed. A program pastes them into its fragment stage with `@include_block haylen_tone3d`.
+// The fit of a color of light into the gamut of a color space, which a program pastes in with `@include_block haylen_gamut3d`. A color outside the gamut has a channel below 0 there, and the fit moves it toward the gray of the same luminance, by the weights of the luminance of the space, until that channel reaches 0, so it keeps its hue and its brightness and loses only the saturation that the space cannot show. Light without luminance goes to black.
+@block haylen_gamut3d
+vec3 haylen_fit_gamut(vec3 light, vec3 weights) {
+    float lowest = min(light.r, min(light.g, light.b));
+    if (lowest >= 0.0) {
+        return light;
+    }
+
+    float luminance = dot(light, weights);
+    if (luminance <= 0.0) {
+        return vec3(0.0);
+    }
+
+    return luminance + (light - luminance) * (luminance / (luminance - lowest));
+}
+@end
+
+// The curves that take the linear light of a 3D view to the linear colors of a display of sRGB, and the grading of the light before them, which the output of a view runs, the expansion of the light that a view of 8 bits keeps compressed, and the fit of the gamut above. A program pastes them into its fragment stage with `@include_block haylen_tone3d`.
 @block haylen_tone3d
 // Takes the light through the rows of the matrix of white balance, hue and saturation of a grading, and then through its contrast, the fourth number of the first row, as stops around middle gray.
 vec3 haylen_grade_light(vec3 light, vec4 red, vec4 green, vec4 blue) {
@@ -77,6 +94,8 @@ vec3 haylen_neutral(vec3 light) {
     float toward_white = 1.0 - 1.0 / (desaturation * (peak - new_peak) + 1.0);
     return mix(color, vec3(new_peak), toward_white);
 }
+@include_block haylen_gamut3d
+
 // Turns light that a view of 8 bits keeps compressed as x / (1 + x) on each channel back into light, up to 255 times white for a channel that reached 1.
 vec3 haylen_expand_light(vec3 compressed) {
     return compressed / max(1.0 - compressed, vec3(1.0 / 256.0));

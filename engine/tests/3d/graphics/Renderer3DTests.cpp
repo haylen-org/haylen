@@ -272,7 +272,7 @@ TEST_F(Renderer3DTest, SharesOneProgramBetweenMaterialsWithDifferentTextures) {
     const Mesh3D flat = Mesh3D::create(fixture.engine().getGraphics(), data);
     data.generateTangents();
     const Mesh3D tangent = Mesh3D::create(fixture.engine().getGraphics(), data);
-    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(1, 1, math::Color::white());
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(1, 1, math::Color::white(), {.colorSpace = graphics::Texture::ColorSpace::Linear});
     const Material3D bumpy = Material3D::create({.normalTexture = texture});
     const Material3D glowing = Material3D::create({.emissiveTexture = texture});
     static_cast<void>(world->add({.mesh = flat, .materials = {bumpy}, .transform = placedAt({-1.0F, 0.0F, 0.0F})}));

@@ -104,6 +104,23 @@ TEST(GraphicsLuaTest, SamplesTexturesAsTheirOptionsSay) {
     EXPECT_EQ(fixture.lua("local c = graphics.capabilities() return c.maxAnisotropy .. ' ' .. c.maxLodBias .. ' ' .. tostring(c.borderColors)"), "16 16.0 true");
 }
 
+// A texture says what its values mean: colors of sRGB for images, values as they are in the other formats, and an image of Display P3 becomes half floats of sRGB, from its options in Lua and in the asset loader alike.
+TEST(GraphicsLuaTest, TellsTheColorSpaceOfEachTexture) {
+    const std::vector<std::uint8_t> image = test::TestFiles::pngImage(4, 4, 0xFF0000FFU);
+    test::LuaFixture fixture({{"content/images/photo.png", std::string(image.begin(), image.end())}});
+    fixture.runLua("graphics = require('haylen.graphics') assets = require('haylen.assets') png = assets.bytes('images/photo.png')");
+
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(2, 2) return t.colorSpace .. ' ' .. t.format"), "srgb rgba8");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(2, 2, {colorSpace = 'linear'}) return t.colorSpace"), "linear");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(png, {colorSpace = 'displayP3', filter = 'linear'}) return t.colorSpace .. ' ' .. t.format .. ' ' .. t.mipLevels"), "srgb rgba16Float 3");
+    EXPECT_EQ(fixture.lua("local t = assets.texture('images/photo.png', {colorSpace = 'displayP3'}) return t.colorSpace .. ' ' .. t.format"), "srgb rgba16Float");
+    EXPECT_EQ(fixture.lua("local t = assets.texture('images/photo.png', {colorSpace = 'linear'}) return t.colorSpace .. ' ' .. tostring(t == assets.texture('images/photo.png'))"), "linear false");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(1, 1, {format = 'rgba16Float', levels = {string.rep('\\0', 8)}}) return t.colorSpace"), "linear");
+    EXPECT_NE(fixture.lua("return graphics.newTexture(2, 2, {colorSpace = 'adobeRgb'})").find("adobeRgb"), std::string::npos);
+    EXPECT_NE(fixture.lua("return assets.texture('images/photo.png', {colorSpace = 'adobeRgb'})").find("The texture option \"colorSpace\" must be \"srgb\", \"displayP3\" or \"linear\", not \"adobeRgb\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("return graphics.newTexture(2, 2, {dynamic = true, colorSpace = 'displayP3'})").find("Only a texture made from an image takes the color space \"displayP3\""), std::string::npos);
+}
+
 // A texture made in a format takes the bytes of each of its levels as they are, such as the blocks of a compressed format, and refuses levels that do not fit.
 TEST(GraphicsLuaTest, CreatesTexturesFromTheLevelsOfAFormat) {
     test::LuaFixture fixture;

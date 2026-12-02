@@ -707,6 +707,8 @@ haylen::graphics::Texture::Options TypeConverter::readTextureOptions(lua_State* 
             Table::readValue(L, key, options.maxLod);
         } else if (key == "borderColor") {
             Table::readValue(L, key, options.borderColor);
+        } else if (key == "colorSpace") {
+            Table::readValue(L, key, options.colorSpace.emplace());
         }
     });
     // clang-format on

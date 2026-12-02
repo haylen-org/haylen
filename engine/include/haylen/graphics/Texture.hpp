@@ -36,6 +36,13 @@ class Texture final {
         OpaqueWhite,
     };
 
+    // The color space of the values of a texture: colors with the primaries of sRGB encoded with its curve, as the pixels of most images are, colors with the primaries of Display P3 encoded with the same curve, or values as they are, such as linear light, normals and the metallic, roughness and occlusion of a surface. An image of Display P3 reaches the GPU with its colors brought to the primaries of sRGB, as half floats whose curve continues past 0 and 1, so it keeps the colors that sRGB cannot show and holds `Srgb` values from then on.
+    enum class ColorSpace : std::uint8_t {
+        Srgb,
+        DisplayP3,
+        Linear,
+    };
+
     struct Options {
         Filter filter = Filter::Nearest;
         Wrap wrapU = Wrap::Clamp;
@@ -54,6 +61,9 @@ class Texture final {
         float maxLod = 1000.0F;
 
         BorderColor borderColor = BorderColor::TransparentBlack;
+
+        // The color space of the pixels the texture is made from. Unset, a texture in the format `Rgba8` or `Bgra8`, such as one made from an image, holds `Srgb` values, a format of sRGB, such as `Rgba8Srgb` or `Bc7Srgb`, also holds them and decodes them as it samples, and every other format holds `Linear` values. Only a texture made from an image takes `DisplayP3`, and a format of sRGB takes only `Srgb`.
+        std::optional<ColorSpace> colorSpace{};
 
         // Tells whether a texture made from an image with these options keeps mipmaps.
         [[nodiscard]] constexpr bool hasMipmaps() const noexcept {
@@ -80,6 +90,8 @@ class Texture final {
     [[nodiscard]] static std::string_view wrapName(Wrap value) noexcept;
     [[nodiscard]] static std::optional<BorderColor> borderColorFromName(std::string_view name) noexcept;
     [[nodiscard]] static std::string_view borderColorName(BorderColor value) noexcept;
+    [[nodiscard]] static std::optional<ColorSpace> colorSpaceFromName(std::string_view name) noexcept;
+    [[nodiscard]] static std::string_view colorSpaceName(ColorSpace value) noexcept;
 
     // The name of a type of texture from `gpu::Device::kTextureTypeNames`: `flat`, `array`, `volume`, `cube` or `cubeArray`.
     [[nodiscard]] static std::string_view typeName(gpu::Device::TextureType value) noexcept;
@@ -95,6 +107,12 @@ class Texture final {
 
     // The pixel format of the texture on the GPU, such as `Rgba8` for the textures of images and a compressed format for a texture made from its blocks.
     [[nodiscard]] gpu::Device::PixelFormat getFormat() const noexcept;
+
+    // The color space of the values the texture holds, `Srgb` or `Linear`, which is `Srgb` for a texture made from an image of Display P3.
+    [[nodiscard]] ColorSpace getColorSpace() const noexcept;
+
+    // Whether its samples arrive encoded with the curve of sRGB, which a renderer that works in linear light decodes: true for `Srgb` values in a format that the sampler does not decode, false for `Linear` values and for the formats of sRGB.
+    [[nodiscard]] bool isSampledEncoded() const noexcept;
 
     // The type of the texture on the GPU: flat, an array of layers, a volume of slices, a cube or an array of cubes.
     [[nodiscard]] gpu::Device::TextureType getType() const noexcept;
@@ -124,6 +142,7 @@ class Texture final {
     static const std::array<std::pair<std::string_view, Filter>, 2> kFilterNames;
     static const std::array<std::pair<std::string_view, Wrap>, 4> kWrapNames;
     static const std::array<std::pair<std::string_view, BorderColor>, 3> kBorderColorNames;
+    static const std::array<std::pair<std::string_view, ColorSpace>, 3> kColorSpaceNames;
 
     std::shared_ptr<TextureResource> resource;
 };

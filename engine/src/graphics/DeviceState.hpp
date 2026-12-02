@@ -58,6 +58,9 @@ struct DeviceState {
     // The layers of the image of texture data as the GPU device counts them: the slices of a volume, and the layers or faces of the other types.
     [[nodiscard]] static int getLayers(const Device::TextureData& data) noexcept;
 
+    // Settles the color space of the options for a texture whose pixels reach the GPU in the format as they are, from the format when the options leave it unset. Throws `std::invalid_argument` for `DisplayP3`, which only the half floats of a `TextureImage` bring, and for `Linear` in a format of sRGB.
+    static void settleColorSpace(Texture::Options& options, gpu::Device::PixelFormat format);
+
     // Returns the bytes an image of the size and pixel format holds, for the debug statistics.
     [[nodiscard]] static std::size_t getImageBytes(int width, int height, gpu::Device::PixelFormat format);
 

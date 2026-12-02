@@ -37,6 +37,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
@@ -149,7 +150,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
 
     // A texture of one color, whose values reach the program as they are.
     [[nodiscard]] graphics::Texture makeFlat(math::Color color) {
-        return fixture->engine().getGraphics().createTexture(1, 1, color);
+        return fixture->engine().getGraphics().createTexture(1, 1, color, {.colorSpace = graphics::Texture::ColorSpace::Linear});
     }
 
     void addWall(const graphics3d::Mesh3D& mesh, graphics3d::Material3D::Options options) {
@@ -878,6 +879,40 @@ TEST_P(GpuRenderer3DTest, MixesTranslucentSurfacesInTheCompressedLightOfAViewOfE
 
     camera.colorFormat = Device::PixelFormat::Rgba8Srgb;
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({1.0F / 3.0F, 1.0F / 3.0F, 1.0F / 3.0F, 1.0F}));
+}
+
+// An unlit surface of a texture of Display P3 shows each color that sRGB holds as the texture of sRGB does, and brings the pure red of Display P3, outside sRGB, toward the gray of its luminance until no channel falls below 0, in a view of floats where its light keeps the color and in views of packed floats and of 8 bits whose surfaces bring it into sRGB before they write it.
+TEST_P(GpuRenderer3DTest, ShowsTheColorsOfTexturesOfDisplayP3WithTheirHueKept) {
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const math::Color orange = math::Color::fromRgba8(230, 120, 40);
+    const math::Color wideOrange = math::Color::fromLinear(math::ColorSpace::convert(orange.getLinear(), math::ColorSpace::Kind::Srgb, math::ColorSpace::Kind::DisplayP3));
+    const graphics::Texture srgb = graphics.createTexture(graphics::Image(1, 1, orange));
+    const graphics::Texture inGamut = graphics.createTexture(graphics::Image(1, 1, wideOrange), {.colorSpace = graphics::Texture::ColorSpace::DisplayP3});
+    const graphics::Texture red = graphics.createTexture(graphics::Image(1, 1, math::Color::fromHex(0xFF0000FFU)), {.colorSpace = graphics::Texture::ColorSpace::DisplayP3});
+
+    // The fit of the shader library: the light moves toward the gray of its luminance until its lowest channel reaches 0.
+    const math::Color light = math::ColorSpace::convert({1.0F, 0.0F, 0.0F, 1.0F}, math::ColorSpace::Kind::DisplayP3, math::ColorSpace::Kind::Srgb);
+    const float luminance = math::ColorSpace::luminance(light, math::ColorSpace::Kind::Srgb);
+    const float lowest = std::min({light.r, light.g, light.b});
+    const float share = luminance / (luminance - lowest);
+    const math::Color fitted{luminance + (light.r - luminance) * share, luminance + (light.g - luminance) * share, luminance + (light.b - luminance) * share, 1.0F};
+    const math::Color expected = math::Color::fromLinear({std::min(fitted.r, 1.0F), std::min(fitted.g, 1.0F), std::min(fitted.b, 1.0F), 1.0F});
+
+    const Device::Capabilities& able = graphics.getGpu().getCapabilities();
+    for (const Device::PixelFormat format : graphics3d::Camera3D::kColorFormats) {
+        const Device::FormatSupport& support = able.getFormat(format);
+        if (!support.render || !support.blend || !support.filter) {
+            continue;
+        }
+
+        camera.colorFormat = format;
+        for (const auto& [texture, color] : {std::pair{&srgb, orange}, std::pair{&inGamut, orange}, std::pair{&red, expected}}) {
+            world = std::make_shared<graphics3d::RenderWorld3D>();
+            const graphics3d::Material3D material = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = *texture});
+            static_cast<void>(world->add({.mesh = makeWall(false), .materials = {material}}));
+            expectColor(readScene(), kSize / 2, kSize / 2, color);
+        }
+    }
 }
 
 // The light of an orange glow, 1.05 times its color, takes the colors that the extended curve of Reinhard with a white point of 4 on each channel and the curve of Cineon give it, and twice that light takes brighter ones. The looks of AgX change its colors, a grading without saturation takes the clipped light to the gray of its luminance, and the brightness of a grading scales the colors of the screen.

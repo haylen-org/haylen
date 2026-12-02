@@ -25,6 +25,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
@@ -211,7 +212,7 @@ TEST(ImageTest, BleedsColorsIntoTransparentPixelsAndHalvesByAlpha) {
 
     // Decoding for a linear texture bleeds, and decoding for mipmaps makes them.
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFF0000FFU);
-    EXPECT_EQ(graphics::Image::decodeFor(png, {.mipmaps = true}).getMipmaps().size(), 2U);
+    EXPECT_EQ(graphics::TextureImage::decode(png, {.mipmaps = true}).getImage().getMipmaps().size(), 2U);
 }
 
 // An owner hands what a renderer made to the graveyard of the device, once, when it goes, and a moved owner hands it over only from its new place, while the device destroys it at the end of the frame.
@@ -284,8 +285,64 @@ TEST(DeviceTest, KeepsMipmapsOfLinearTexturesByDefault) {
 
     // Decoding for a linear texture makes the smaller copies on the thread that decodes, and decoding for pixel art makes none.
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFF0000FFU);
-    EXPECT_EQ(graphics::Image::decodeFor(png, {.filter = kLinear}).getMipmaps().size(), 2U);
-    EXPECT_TRUE(graphics::Image::decodeFor(png, {}).getMipmaps().empty());
+    EXPECT_EQ(graphics::TextureImage::decode(png, {.filter = kLinear}).getImage().getMipmaps().size(), 2U);
+    EXPECT_TRUE(graphics::TextureImage::decode(png, {}).getImage().getMipmaps().empty());
+}
+
+// A texture holds colors of sRGB in the formats of images and of sRGB, and values as they are in the other formats, unless its options say otherwise, while an image of Display P3 becomes half floats of sRGB and only an image takes that color space.
+TEST(DeviceTest, SettlesTheColorSpaceOfEachTexture) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    using ColorSpace = graphics::Texture::ColorSpace;
+    const std::array<std::byte, 8> half{};
+    const std::array<std::span<const std::byte>, 1> halves{half};
+    const std::array<std::byte, 4> byte{};
+    const std::array<std::span<const std::byte>, 1> bytes{byte};
+
+    const graphics::Texture image = device.createTexture(graphics::Image(2, 2));
+    EXPECT_EQ(image.getColorSpace(), ColorSpace::Srgb);
+    EXPECT_TRUE(image.isSampledEncoded());
+    const graphics::Texture data = device.createTexture(graphics::Image(2, 2), {.colorSpace = ColorSpace::Linear});
+    EXPECT_EQ(data.getColorSpace(), ColorSpace::Linear);
+    EXPECT_FALSE(data.isSampledEncoded());
+    const graphics::Texture floats = device.createTexture({.width = 1, .height = 1, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = halves});
+    EXPECT_EQ(floats.getColorSpace(), ColorSpace::Linear);
+    const graphics::Texture decoding = device.createTexture({.width = 1, .height = 1, .format = gpu::Device::PixelFormat::Rgba8Srgb, .levels = bytes});
+    EXPECT_EQ(decoding.getColorSpace(), ColorSpace::Srgb);
+    EXPECT_FALSE(decoding.isSampledEncoded());
+    EXPECT_EQ(device.createRenderTarget(2, 2).getTexture().getColorSpace(), ColorSpace::Srgb);
+    EXPECT_EQ(device.createRenderTarget(2, 2, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}}).getTexture().getColorSpace(), ColorSpace::Linear);
+
+    // An image of Display P3 keeps its mipmaps as half floats, and holds colors of sRGB from then on, also after it reloads.
+    const graphics::Texture wide = device.createTexture(graphics::Image(4, 4), {.filter = graphics::Texture::Filter::Linear, .colorSpace = ColorSpace::DisplayP3});
+    EXPECT_EQ(wide.getFormat(), gpu::Device::PixelFormat::Rgba16Float);
+    EXPECT_EQ(wide.getColorSpace(), ColorSpace::Srgb);
+    EXPECT_TRUE(wide.isSampledEncoded());
+    EXPECT_EQ(wide.getMipLevels(), 3);
+    device.replaceTexture(wide, graphics::TextureImage::prepare(graphics::Image(8, 8), {.filter = graphics::Texture::Filter::Linear, .colorSpace = ColorSpace::DisplayP3}));
+    EXPECT_EQ(wide.getWidth(), 8);
+    EXPECT_EQ(wide.getFormat(), gpu::Device::PixelFormat::Rgba16Float);
+    EXPECT_EQ(wide.getMipLevels(), 4);
+    EXPECT_EQ(device.createTexture(graphics::Image(1, 1), {.filter = graphics::Texture::Filter::Linear, .colorSpace = ColorSpace::DisplayP3}).getMipLevels(), 1);
+
+    // clang-format off
+    const auto refuses = [](const auto& make, std::string_view sentence) {
+        try {
+            make();
+            ADD_FAILURE() << "The texture was made.";
+        } catch (const std::invalid_argument& error) {
+            EXPECT_NE(std::string_view(error.what()).find(sentence), std::string_view::npos) << error.what();
+        }
+    };
+    // clang-format on
+    refuses([&] { (void)device.createDynamicTexture(graphics::Image(2, 2), {.colorSpace = ColorSpace::DisplayP3}); }, "Only a texture made from an image takes the color space \"displayP3\"");
+    refuses([&] { (void)device.createRenderTarget(2, 2, {.colorSpace = ColorSpace::DisplayP3}); }, "Only a texture made from an image takes the color space \"displayP3\"");
+    refuses([&] { (void)device.createTexture({.width = 1, .height = 1, .format = gpu::Device::PixelFormat::Rgba8Srgb, .levels = bytes}, {.colorSpace = ColorSpace::Linear}); }, "A texture in the format \"rgba8Srgb\" holds colors of sRGB that the GPU decodes as it samples them, so it takes the color space \"srgb\", not \"linear\".");
+    refuses([&] { device.replaceTexture(device.createDynamicTexture(graphics::Image(2, 2)), graphics::TextureImage::prepare(graphics::Image(2, 2), {.colorSpace = ColorSpace::DisplayP3})); }, "A dynamic texture changes its pixels in place, so it takes no image of Display P3.");
+    refuses([&] { device.replaceTexture(wide, graphics::TextureImage::prepare(graphics::Image(8, 8), {.mipmaps = false, .colorSpace = ColorSpace::DisplayP3})); }, "The image of Display P3 was prepared without the mipmaps that the texture keeps. Prepare it with the options of the texture.");
+
+    // Samplers know nothing of color spaces, so textures that differ only by them share one.
+    EXPECT_EQ(image.getResource()->getSampler().id, data.getResource()->getSampler().id);
 }
 
 // A render target holds a texture for each of its colors, the samples that resolve into them, and a depth that it keeps as a texture or as an attachment alone, and the samples and the depth of a memoryless target take no memory on a device whose tiles hold them.
@@ -473,7 +530,7 @@ TEST(DeviceTest, CreatesReplacesAndReleasesResources) {
     const graphics::Texture texture = device.createTexture(graphics::Image(4, 2, math::Color::white()), {.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat});
     EXPECT_TRUE(texture.isValid());
     EXPECT_EQ(texture.getSize(), math::Vec2(4.0F, 2.0F));
-    EXPECT_EQ(texture.getOptions(), (graphics::Texture::Options{.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat, .mipmaps = true, .anisotropy = 16}));
+    EXPECT_EQ(texture.getOptions(), (graphics::Texture::Options{.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat, .mipmaps = true, .anisotropy = 16, .colorSpace = graphics::Texture::ColorSpace::Srgb}));
     EXPECT_NE(texture.getId(), 0U);
 
     device.replaceTexture(texture, graphics::Image(8, 8));

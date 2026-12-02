@@ -1,0 +1,85 @@
+#include "haylen/graphics/TextureImage.hpp"
+
+#include <array>
+#include <cstddef>
+#include <utility>
+
+#include "haylen/math/Color.hpp"
+#include "haylen/math/ColorSpace.hpp"
+#include "math/HalfFloat.hpp"
+
+namespace haylen::graphics {
+
+TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file) {
+    Image image = Image::decode(encoded, Image::kMaxSide, file);
+    if (options.filter == Texture::Filter::Linear) {
+        image.bleed();
+    }
+
+    return prepare(std::move(image), options);
+}
+
+// The mipmaps of an image of Display P3 average its encoded bytes, as those of an image of sRGB do, before each level moves to the primaries of sRGB.
+TextureImage TextureImage::prepare(Image image, Texture::Options options) {
+    if (options.hasMipmaps() && image.getMipmaps().empty()) {
+        image.buildMipmaps();
+    }
+
+    TextureImage prepared;
+    prepared.width = image.getWidth();
+    prepared.height = image.getHeight();
+    if (options.colorSpace != Texture::ColorSpace::DisplayP3) {
+        prepared.image = std::move(image);
+        return prepared;
+    }
+
+    prepared.halves.reserve(image.getMipmaps().size() + 1);
+    prepared.halves.push_back(toExtendedSrgb(image));
+    for (const Image& level : image.getMipmaps()) {
+        prepared.halves.push_back(toExtendedSrgb(level));
+    }
+
+    return prepared;
+}
+
+// Each channel decodes from the curve of sRGB, which Display P3 shares, the color moves to the primaries of sRGB, where a color that sRGB cannot show takes a channel below 0 or above 1, and the curve encodes it again, mirrored below 0. Alpha stays straight.
+std::vector<std::uint16_t> TextureImage::toExtendedSrgb(const Image& level) {
+    const std::array<float, 256>& decoded = getDecodedBytes();
+    const math::Mat3 toSrgb = getDisplayP3ToSrgb();
+    const std::span<const std::uint8_t> pixels = level.getPixels();
+    std::vector<std::uint16_t> halves(pixels.size());
+    for (std::size_t index = 0; index < pixels.size(); index += 4) {
+        const math::Vec3 light = toSrgb * math::Vec3{decoded[pixels[index]], decoded[pixels[index + 1]], decoded[pixels[index + 2]]};
+        halves[index] = math::HalfFloat::fromFloat(math::ColorSpace::encodeSrgb(light.x));
+        halves[index + 1] = math::HalfFloat::fromFloat(math::ColorSpace::encodeSrgb(light.y));
+        halves[index + 2] = math::HalfFloat::fromFloat(math::ColorSpace::encodeSrgb(light.z));
+        halves[index + 3] = math::HalfFloat::fromFloat(static_cast<float>(pixels[index + 3]) / 255.0F);
+    }
+
+    return halves;
+}
+
+// The light of every byte of the curve of sRGB, which the table keeps once for every image.
+const std::array<float, 256>& TextureImage::getDecodedBytes() {
+    static const std::array<float, 256> table = decodeBytes();
+    return table;
+}
+
+std::array<float, 256> TextureImage::decodeBytes() {
+    std::array<float, 256> values{};
+    for (std::size_t index = 0; index < values.size(); ++index) {
+        values[index] = math::ColorSpace::decodeSrgb(static_cast<float>(index) / 255.0F);
+    }
+
+    return values;
+}
+
+// The columns are the primaries of Display P3 seen in the primaries of sRGB.
+math::Mat3 TextureImage::getDisplayP3ToSrgb() noexcept {
+    const math::Color red = math::ColorSpace::convert({1.0F, 0.0F, 0.0F, 1.0F}, math::ColorSpace::Kind::DisplayP3, math::ColorSpace::Kind::Srgb);
+    const math::Color green = math::ColorSpace::convert({0.0F, 1.0F, 0.0F, 1.0F}, math::ColorSpace::Kind::DisplayP3, math::ColorSpace::Kind::Srgb);
+    const math::Color blue = math::ColorSpace::convert({0.0F, 0.0F, 1.0F, 1.0F}, math::ColorSpace::Kind::DisplayP3, math::ColorSpace::Kind::Srgb);
+    return math::Mat3::fromColumns({red.r, red.g, red.b}, {green.r, green.g, green.b}, {blue.r, blue.g, blue.b});
+}
+
+} // namespace haylen::graphics

@@ -4,6 +4,8 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
+#include <utility>
 
 #include "haylen/gpu/Device.hpp"
 
@@ -223,6 +225,11 @@ class ImageInfo final {
 
     [[nodiscard]] static constexpr bool isCompressed(Device::PixelFormat format) noexcept {
         return getBlock(format).width > 1;
+    }
+
+    // Whether the format holds colors encoded with the curve of sRGB that the GPU decodes as it samples them, which every such format tells by the end of its name.
+    [[nodiscard]] static constexpr bool isSrgb(Device::PixelFormat format) noexcept {
+        return std::ranges::find(Device::kPixelFormatNames, format, &std::pair<std::string_view, Device::PixelFormat>::second)->first.ends_with("Srgb");
     }
 
     // The bytes of one row of blocks of pixels of the width, whose last block may hold columns beyond it.

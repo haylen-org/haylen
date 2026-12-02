@@ -4,11 +4,14 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -36,10 +39,12 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
@@ -127,6 +132,20 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
         // clang-format on
         ASSERT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the scene \"" << name << "\" never finished.";
         ASSERT_TRUE(image.has_value()) << failure;
+    }
+
+    // The bytes of Display P3 of the colors of an image of sRGB, as a photo of Display P3 holds the colors that sRGB also shows.
+    [[nodiscard]] static graphics::Image toDisplayP3(const graphics::Image& image) {
+        graphics::Image wide(image.getWidth(), image.getHeight());
+        for (int y = 0; y < image.getHeight(); ++y) {
+            for (int x = 0; x < image.getWidth(); ++x) {
+                const math::Color color = image.getPixel(x, y);
+                const math::Color moved = math::ColorSpace::convert(color.getLinear(), math::ColorSpace::Kind::Srgb, math::ColorSpace::Kind::DisplayP3);
+                wide.setPixel(x, y, math::Color::fromLinear(moved).withAlpha(color.a));
+            }
+        }
+
+        return wide;
     }
 
     // The center of the cell of a sprite in a grid of four columns and two rows that fills the target.
@@ -217,6 +236,43 @@ TEST_P(GpuRenderer2DTest, DrawsAWebpTextureAsTheSamePixels) {
 
     ASSERT_TRUE(fromPixels.has_value() && fromWebp.has_value());
     EXPECT_TRUE(std::ranges::equal(fromPixels->getPixels(), fromWebp->getPixels()));
+}
+
+// A texture of Display P3 whose colors sRGB shows draws as the texture of the same colors of sRGB, within the rounding of the bytes of Display P3, although its half floats went through another format.
+TEST_P(GpuRenderer2DTest, DrawsATextureOfDisplayP3AsTheSameColorsOfSrgb) {
+    const std::array<math::Color, 4> colors{math::Color::fromRgba8(220, 60, 40), math::Color::fromRgba8(40, 160, 90), math::Color::fromRgba8(50, 90, 210), math::Color::fromRgba8(240, 200, 60)};
+    graphics::Image pixels(16, 16);
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 0; x < 16; ++x) {
+            pixels.setPixel(x, y, colors[static_cast<std::size_t>(y / 8 * 2 + x / 8)].withAlpha(y < 8 ? 1.0F : 160.0F / 255.0F));
+        }
+    }
+
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics::Texture reference = graphics.createTexture(pixels, {.filter = graphics::Texture::Filter::Nearest});
+    const graphics::Texture wide = graphics.createTexture(toDisplayP3(pixels), {.filter = graphics::Texture::Filter::Nearest, .colorSpace = graphics::Texture::ColorSpace::DisplayP3});
+    ASSERT_EQ(wide.getFormat(), Device::PixelFormat::Rgba16Float);
+    std::optional<graphics::Image> fromSrgb;
+    std::optional<graphics::Image> fromDisplayP3;
+    for (const auto& [texture, image] : {std::pair{&reference, &fromSrgb}, std::pair{&wide, &fromDisplayP3}}) {
+        // clang-format off
+        readScene("display p3", [texture](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x202020FFU)});
+            renderer.draw({.texture = *texture, .position = {64.0F, 64.0F}, .size = {96.0F, 96.0F}});
+        }, *image);
+        // clang-format on
+    }
+
+    ASSERT_TRUE(fromSrgb.has_value() && fromDisplayP3.has_value());
+    const std::span<const std::uint8_t> expected = fromSrgb->getPixels();
+    const std::span<const std::uint8_t> actual = fromDisplayP3->getPixels();
+    ASSERT_EQ(expected.size(), actual.size());
+    int largest = 0;
+    for (std::size_t index = 0; index < expected.size(); ++index) {
+        largest = std::max(largest, std::abs(static_cast<int>(expected[index]) - static_cast<int>(actual[index])));
+    }
+
+    EXPECT_LE(largest, 1);
 }
 
 // A batch of eight textures in one draw call, whose last texture takes slot 31. The Metal device binds that slot at a compact index, since the Apple TV 4K of the first generation binds only the texture indices 0 to 30.
