@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -148,6 +150,33 @@ TEST_F(CollisionShape3DTest, KeepsTheBoundsOfAShapeOffItsCenterOfMassInItsOwnSpa
     const std::shared_ptr<const CollisionShape3D> lopsided = make(CollisionShape3D::StaticCompound{.children = {{.shape = box}, {.shape = box, .position = {3.0F, 0.0F, 0.0F}}}});
     EXPECT_NEAR(lopsided->getBounds().min.x, -0.5F, 1.0e-4F);
     EXPECT_NEAR(lopsided->getBounds().max.x, 3.5F, 1.0e-4F);
+}
+
+// The triangles of a box cover its six faces and face out, and those of a compound whose center of mass lies off its origin stay in the space of the shape.
+TEST_F(CollisionShape3DTest, GivesTheTrianglesOfItsSurfaceInItsOwnSpace) {
+    const std::vector<math::Vec3> box = make(CollisionShape3D::Box{.size = {1.0F, 2.0F, 3.0F}, .convexRadius = 0.0F})->getTriangles();
+    ASSERT_EQ(box.size(), 36U);
+    float area = 0.0F;
+    for (std::size_t corner = 0; corner < box.size(); corner += 3) {
+        const math::Vec3 face = math::Vec3::cross(box[corner + 1] - box[corner], box[corner + 2] - box[corner]);
+        const math::Vec3 middle = (box[corner] + box[corner + 1] + box[corner + 2]) / 3.0F;
+        area += face.getLength() * 0.5F;
+        EXPECT_GT(math::Vec3::dot(face, middle), 0.0F);
+    }
+    EXPECT_NEAR(area, 22.0F, 1.0e-3F);
+
+    const std::shared_ptr<const CollisionShape3D> ball = make(CollisionShape3D::Sphere{.radius = 0.5F});
+    const std::shared_ptr<const CollisionShape3D> pair = backend.createShape({.geometry = CollisionShape3D::StaticCompound{.children = {{.shape = ball, .position = {2.0F, 0.0F, 0.0F}}, {.shape = ball, .position = {3.0F, 0.0F, 0.0F}}}}});
+    const std::vector<math::Vec3> corners = pair->getTriangles();
+    ASSERT_FALSE(corners.empty());
+    float lowest = corners.front().x;
+    float highest = corners.front().x;
+    for (const math::Vec3 corner : corners) {
+        lowest = std::min(lowest, corner.x);
+        highest = std::max(highest, corner.x);
+    }
+    EXPECT_NEAR(lowest, 1.5F, 0.02F);
+    EXPECT_NEAR(highest, 3.5F, 0.02F);
 }
 
 TEST_F(CollisionShape3DTest, BuildsTheConvexHullOfItsPoints) {

@@ -3,9 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "3d/gltf/GltfBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
@@ -328,6 +330,21 @@ int CollisionShape3DBinding::getCenterOfMass(lua_State* L) {
     return 1;
 }
 
+// Returns the triangles of the surface of the shape with `shape:triangles()`, as a float buffer of nine numbers for each triangle, the three corners in the space of the shape.
+int CollisionShape3DBinding::readTriangles(lua_State* L) {
+    const std::vector<haylen::math::Vec3> corners = check(L, 1)->getTriangles();
+    auto buffer = std::make_shared<haylen::core::FloatBuffer>(corners.size() * 3);
+    const std::span<float> values = buffer->getValues();
+    for (std::size_t corner = 0; corner < corners.size(); ++corner) {
+        values[corner * 3] = corners[corner].x;
+        values[corner * 3 + 1] = corners[corner].y;
+        values[corner * 3 + 2] = corners[corner].z;
+    }
+
+    lua::Userdata::emplace<haylen::core::FloatBuffer>(L, std::move(buffer));
+    return 1;
+}
+
 int CollisionShape3DBinding::getVolume(lua_State* L) {
     lua::Stack::push(L, check(L, 1)->getVolume());
     return 1;
@@ -351,7 +368,7 @@ void CollisionShape3DBinding::addFunctions(lua_State* L) {
 }
 
 void CollisionShape3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<const CollisionShape3D>(L).property("kind", &getKind).property("backend", &getBackend).property("bounds", &getBounds).property("centerOfMass", &getCenterOfMass).property("volume", &getVolume).property("mass", &getMass).property("solid", &isSolid).meta("__eq", &lua::Userdata::equal<const CollisionShape3D>).install();
+    lua::ClassBuilder<const CollisionShape3D>(L).property("kind", &getKind).property("backend", &getBackend).property("bounds", &getBounds).property("centerOfMass", &getCenterOfMass).property("volume", &getVolume).property("mass", &getMass).property("solid", &isSolid).function("triangles", &lua::Binding::native<&readTriangles>).meta("__eq", &lua::Userdata::equal<const CollisionShape3D>).install();
 }
 
 } // namespace haylen::lua::physics3d

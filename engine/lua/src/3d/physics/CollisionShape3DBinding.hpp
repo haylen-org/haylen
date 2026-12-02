@@ -74,6 +74,7 @@ class CollisionShape3DBinding final {
     static int getVolume(lua_State* L);
     static int getMass(lua_State* L);
     static int isSolid(lua_State* L);
+    static int readTriangles(lua_State* L);
 };
 
 } // namespace haylen::lua::physics3d

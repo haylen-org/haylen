@@ -195,6 +195,9 @@ class CollisionShape3D {
     // Whether a dynamic body takes the shape, which every shape with a volume does, while a mesh, a heightfield, a plane and a compound that holds one of them do not.
     [[nodiscard]] virtual bool isSolid() const noexcept = 0;
 
+    // The triangles of the surface of the shape in its own space, three corners each, whose corners run counter-clockwise seen from outside, such as for a drawing of the shape. A curved shape gives a surface of a few hundred triangles, and a plane a square of its size.
+    [[nodiscard]] virtual std::vector<math::Vec3> getTriangles() const = 0;
+
   private:
     static const std::array<std::pair<std::string_view, Kind>, 14> kKindNames;
 

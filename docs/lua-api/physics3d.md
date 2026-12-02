@@ -2092,6 +2092,17 @@ local crate = physics3d.newBox({1, 1, 1}, {density = 600})
 print(crate.kind, crate.mass, crate.bounds.max.y) -- box 600.0 0.5
 ```
 
+### shape:triangles()
+
+Returns the triangles of the surface of the shape in its own space as a new [`FloatBuffer`](collections.md#floatbuffer), nine numbers for each triangle, the `x`, `y` and `z` of its three corners, which run counter-clockwise seen from outside. A curved shape, such as a sphere or a capsule, gives a surface of a few hundred triangles, a compound gives the triangles of its children where they lie, and a plane gives a square of its size. It suits a drawing of the shape, such as a mesh of [`haylen.graphics3d`](graphics3d.md#graphics3dnewmeshoptions), which takes the buffer as its positions.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local crate = physics3d.newBox({1, 1, 1})
+local mesh = graphics3d.newMesh({positions = crate:triangles(), generateNormals = 0.5})
+```
+
 ### Shape errors
 
 | Message | Cause |

@@ -6,6 +6,7 @@
 
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
@@ -33,12 +34,16 @@ class CollisionShape3D final : public physics3d::CollisionShape3D {
     [[nodiscard]] bool isSolid() const noexcept override {
         return solid;
     }
+    [[nodiscard]] std::vector<math::Vec3> getTriangles() const override;
 
     [[nodiscard]] const JPH::Shape& getShape() const noexcept {
         return *shape;
     }
 
   private:
+    // The triangles that each call of Jolt hands over.
+    static constexpr int kTriangleBatch = 64;
+
     JPH::RefConst<JPH::Shape> shape;
     bool solid = true;
 };

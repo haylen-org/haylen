@@ -92,6 +92,7 @@ TEST(Physics3DLuaTest, MakesShapesInMetersWithTheirVolumeAndMass) {
     EXPECT_EQ(fixture.lua("return string.format('%.3f %.1f %.2f %.2f', ball.volume, crate.mass, crate.bounds.max.x, pill.bounds.max.y)"), "0.524 500.0 1.00 1.00");
     EXPECT_EQ(fixture.lua("return string.format('%.3f %.1f %.2f %s %s', hull.volume, tall.mass, low.centerOfMass.y, tostring(pair.solid), ball.backend)"), "1.000 1000.0 -0.40 true jolt");
     EXPECT_EQ(fixture.lua("return tostring(ball == ball) .. ' ' .. tostring(ball == crate)"), "true false");
+    EXPECT_EQ(fixture.lua("local corners = physics3d.newBox({1, 2, 3}, {convexRadius = 0}):triangles() return string.format('%d %.1f', #corners, math.abs(corners[1]) + math.abs(corners[2]) + math.abs(corners[3]))"), "108 3.0");
 }
 
 TEST(Physics3DLuaTest, MakesSurfacesFromBuffersMeshTreesAndHeights) {
