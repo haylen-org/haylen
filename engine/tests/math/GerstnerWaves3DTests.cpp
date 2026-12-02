@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -64,6 +67,39 @@ TEST_F(GerstnerWaves3DTest, FindsTheSurfaceOverAPointOfSharpWaves) {
 
     EXPECT_EQ(tracker.getTotal(), 0U);
     EXPECT_FLOAT_EQ(waves.getMaxHeight(), 0.8F);
+}
+
+// Each point of the grid lies where its water moved, and the normals of a flat sea point up while those of a wave lean away from its slope.
+TEST_F(GerstnerWaves3DTest, SamplesAGridOfTheSurfaceWithoutAllocating) {
+    const GerstnerWaves3D swell({{.direction = {1.0F, 0.0F}, .wavelength = 8.0F, .amplitude = 0.4F, .steepness = 0.5F}});
+    const GerstnerWaves3D::Grid grid{.origin = {-2.0F, 1.0F}, .step = {0.5F, 0.25F}, .columns = 9, .rows = 5};
+    std::vector<float> positions(grid.columns * grid.rows * 3);
+    std::vector<float> normals(positions.size());
+    {
+        const test::AllocationTracker tracker;
+        swell.sampleGrid(grid, 1.5F, positions, normals);
+        EXPECT_EQ(tracker.getTotal(), 0U);
+    }
+
+    const Vec3 moved = swell.getDisplacement({-2.0F + 0.5F * 3.0F, 1.0F + 0.25F * 2.0F}, 1.5F);
+    const std::size_t at = (2 * grid.columns + 3) * 3;
+    EXPECT_NEAR(positions[at], -2.0F + 0.5F * 3.0F + moved.x, 1.0e-5F);
+    EXPECT_NEAR(positions[at + 1], moved.y, 1.0e-5F);
+    EXPECT_NEAR(positions[at + 2], 1.0F + 0.25F * 2.0F + moved.z, 1.0e-5F);
+    float leaning = 0.0F;
+    for (std::size_t point = 0; point < grid.columns * grid.rows; ++point) {
+        const Vec3 normal{normals[point * 3], normals[point * 3 + 1], normals[point * 3 + 2]};
+        EXPECT_NEAR(normal.getLength(), 1.0F, 1.0e-4F);
+        EXPECT_GT(normal.y, 0.0F);
+        leaning = std::max(leaning, std::abs(normal.x));
+    }
+    EXPECT_GT(leaning, 0.1F);
+
+    const GerstnerWaves3D still;
+    still.sampleGrid(grid, 0.0F, positions, normals);
+    EXPECT_FLOAT_EQ(normals[at + 1], 1.0F);
+    EXPECT_THROW(still.sampleGrid({.columns = 1, .rows = 4}, 0.0F, positions, normals), std::invalid_argument);
+    EXPECT_THROW(still.sampleGrid(grid, 0.0F, std::span<float>(positions).first(3), normals), std::invalid_argument);
 }
 
 TEST_F(GerstnerWaves3DTest, RefusesWavesItCannotMove) {

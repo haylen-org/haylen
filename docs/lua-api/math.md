@@ -4401,6 +4401,29 @@ local height, normal, velocity = sea:sample(m.vec2(buoy.x, buoy.z), seconds)
 
 Returns where the water that rests at the `Vec2` `point` is at the time, as a `Vec3` of its move along `x`, its height and its move along `z`, which is how a renderer moves the vertices of the sea.
 
+### waves:sampleGrid(options)
+
+Writes a grid of the surface in one call: where the water that rests at each point of the grid is at the time, and the normal of the surface there. It returns two [`FloatBuffer`](collections.md#floatbuffer) values, the places and the normals, three numbers for each point, point after point along `x` and row after row along `z`, which a mesh of the sea takes as its positions and normals, so the crests sharpen as the water moves. The table `options` takes these keys, and an unknown key raises `Unknown option "<key>".`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `columns`, `rows` | integer from 2 to 4096 | required | The points along `x` and along `z`. |
+| `x`, `z` | number | `0` | Where the first point rests on the plane. |
+| `step` | number or Vec2 | `1` | How far apart the points rest, the same along both axes or `{x, z}`. |
+| `time` | number | `0` | The time in seconds. |
+| `positions`, `normals` | FloatBuffer | a new one | Buffers of at least three floats for each point to write into, so a grid sampled every frame allocates nothing. |
+
+A side out of range raises `The option "columns" of a grid of the sea must be a whole number from 2 to 4096.`, and the same for `rows`, and a buffer too small raises `The buffer of "positions" holds <size> floats, fewer than the <count> of the three for each point of the grid.`, and the same for `normals`.
+
+```lua
+local collections = require('haylen.collections')
+
+local places = collections.newFloatBuffer(33 * 17 * 3)
+local normals = collections.newFloatBuffer(33 * 17 * 3)
+sea:sampleGrid({columns = 33, rows = 17, x = -8, z = -4, step = 0.5, time = seconds, positions = places, normals = normals})
+surface:updateVertices({positions = places, normals = normals})
+```
+
 ### GerstnerWaves3D properties
 
 | Property | Type | Meaning |

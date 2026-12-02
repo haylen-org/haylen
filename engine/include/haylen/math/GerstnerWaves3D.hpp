@@ -28,6 +28,14 @@ class GerstnerWaves3D final {
         Vec3 velocity{};
     };
 
+    // A grid of the surface: `columns` by `rows` points of the plane at rest, the first at `origin` and the others `step` apart along `x` and `z`, row after row along `z`.
+    struct Grid {
+        Vec2 origin{};
+        Vec2 step{1.0F, 1.0F};
+        std::size_t columns = 2;
+        std::size_t rows = 2;
+    };
+
     // The most waves of a surface.
     static constexpr std::size_t kMaxWaves = 64;
 
@@ -54,6 +62,9 @@ class GerstnerWaves3D final {
     // The surface above the point of the plane at the time, found by following the water back to where it rests, within a millimeter for waves that do not fold over. Allocates nothing.
     [[nodiscard]] Sample sample(Vec2 point, float time) const noexcept;
 
+    // Writes where the water that rests at each point of the grid is at the time and the normal of the surface there, three floats each, point after point, such as the vertices of a mesh of the sea whose crests sharpen as the water moves. Allocates nothing. Throws `std::invalid_argument` for a grid of fewer than two columns or rows and for spans of fewer than three floats for each point.
+    void sampleGrid(const Grid& grid, float time, std::span<float> positions, std::span<float> normals) const;
+
   private:
     // The passes that find the water that moved over a point of the plane.
     static constexpr int kInversePasses = 6;
@@ -66,6 +77,7 @@ class GerstnerWaves3D final {
     };
 
     [[nodiscard]] float angleOf(std::size_t index, Vec2 point, float time) const noexcept;
+    [[nodiscard]] static Vec3 readPoint(std::span<const float> positions, const Grid& grid, std::size_t column, std::size_t row) noexcept;
 
     std::vector<Wave> waves;
     std::vector<Constants> constants;

@@ -1,7 +1,9 @@
 #include "haylen/math/GerstnerWaves3D.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -78,6 +80,44 @@ GerstnerWaves3D::Sample GerstnerWaves3D::sample(Vec2 point, float time) const no
 
     result.normal = Vec3{-slope.x, 1.0F - lift, -slope.z}.getNormalized();
     return result;
+}
+
+// The normal of each point comes from the points beside it, those past the edges taking the point itself, so a grid of two points a side still has a normal.
+void GerstnerWaves3D::sampleGrid(const Grid& grid, float time, std::span<float> positions, std::span<float> normals) const {
+    const std::size_t count = grid.columns * grid.rows;
+    if (grid.columns < 2 || grid.rows < 2 || positions.size() < count * 3 || normals.size() < count * 3) {
+        throw std::invalid_argument("A grid of the surface of the sea takes two columns and two rows or more, with room for three floats of the place and three of the normal of each point.");
+    }
+
+    for (std::size_t row = 0; row < grid.rows; ++row) {
+        for (std::size_t column = 0; column < grid.columns; ++column) {
+            const Vec2 rest{grid.origin.x + grid.step.x * static_cast<float>(column), grid.origin.y + grid.step.y * static_cast<float>(row)};
+            const Vec3 moved = getDisplacement(rest, time);
+            const std::size_t at = (row * grid.columns + column) * 3;
+            positions[at] = rest.x + moved.x;
+            positions[at + 1] = moved.y;
+            positions[at + 2] = rest.y + moved.z;
+        }
+    }
+
+    for (std::size_t row = 0; row < grid.rows; ++row) {
+        for (std::size_t column = 0; column < grid.columns; ++column) {
+            const Vec3 right = readPoint(positions, grid, std::min(column + 1, grid.columns - 1), row);
+            const Vec3 left = readPoint(positions, grid, column == 0 ? 0 : column - 1, row);
+            const Vec3 ahead = readPoint(positions, grid, column, std::min(row + 1, grid.rows - 1));
+            const Vec3 behind = readPoint(positions, grid, column, row == 0 ? 0 : row - 1);
+            const Vec3 normal = Vec3::cross(ahead - behind, right - left).getNormalized();
+            const std::size_t at = (row * grid.columns + column) * 3;
+            normals[at] = normal.x;
+            normals[at + 1] = normal.y;
+            normals[at + 2] = normal.z;
+        }
+    }
+}
+
+Vec3 GerstnerWaves3D::readPoint(std::span<const float> positions, const Grid& grid, std::size_t column, std::size_t row) noexcept {
+    const std::size_t at = (row * grid.columns + column) * 3;
+    return {positions[at], positions[at + 1], positions[at + 2]};
 }
 
 } // namespace haylen::math
