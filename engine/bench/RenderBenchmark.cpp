@@ -127,6 +127,10 @@ class RenderBenchmark final {
     static constexpr int kFrames = 300;
     static constexpr double kFrameSeconds = 1.0 / 60.0;
 
+    // The packings that warm the packing up before the ones that the row times.
+    static constexpr int kPackingWarmups = 5;
+    static constexpr int kPackingRuns = 30;
+
     [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {
         return {text.begin(), text.end()};
     }
@@ -274,7 +278,7 @@ class RenderBenchmark final {
         // clang-format on
     }
 
-    // Packs 400 images of 8 to 72 pixels a side, trimmed, padded and extruded, as a game packs its art when it starts.
+    // Packs 400 images of 8 to 72 pixels a side, trimmed, padded and extruded, as a game packs its art when it starts. The packing repeats after a few runs that warm it up, as the frames of the other rows do, so its time is that of the packing and not of the state that the rows before left the processor in, which a single run of a few milliseconds takes in.
     static void measurePacking() {
         animation2d::AtlasBuilder builder;
         for (int index = 0; index < 400; ++index) {
@@ -285,9 +289,18 @@ class RenderBenchmark final {
             builder.add(std::to_string(index), std::move(image));
         }
 
+        const animation2d::AtlasBuilder::Options options{.texture = {.filter = graphics::Texture::Filter::Linear}};
+        for (int run = 0; run < kPackingWarmups; ++run) {
+            static_cast<void>(builder.pack(options));
+        }
+
         const auto start = std::chrono::steady_clock::now();
-        const animation2d::AtlasBuilder::Packed packed = builder.pack({.texture = {.filter = graphics::Texture::Filter::Linear}});
-        const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        for (int run = 1; run < kPackingRuns; ++run) {
+            static_cast<void>(builder.pack(options));
+        }
+
+        const animation2d::AtlasBuilder::Packed packed = builder.pack(options);
+        const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kPackingRuns;
         std::printf("Packing 400 images into a linear atlas of %d by %d pixels: %.2f ms\n", packed.image.getWidth(), packed.image.getHeight(), milliseconds);
     }
 
