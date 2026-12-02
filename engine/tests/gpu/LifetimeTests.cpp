@@ -2,6 +2,7 @@
 
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <memory>
 #include <span>
 #include <string>
@@ -86,6 +87,32 @@ TEST_P(GpuLifetimeTest, DestroysObjectsWhileTheirFramesAreInFlight) {
     // The last frame copied the texel of frame 31.
     EXPECT_TRUE(isNear(read(target, kSize, kSize).at(4, 4), math::Color::fromRgba8(248, 128, 255, 255)));
     device().destroy(sampler);
+}
+
+// A readback that goes before its copy ran leaves the copy its memory, which the device keeps until the frame that copies finished, so the frames after it draw and read as before.
+TEST_P(GpuLifetimeTest, LetsGoOfReadbacksBeforeTheirCopiesRan) {
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Image target = makeTarget(kSize, kSize);
+    const std::array<std::byte, 16> bytes{};
+    const Device::Buffer buffer = device().makeBuffer({.data = bytes, .usage = {.copySource = true}, .label = "haylen-test-dropped-copies"});
+    const Device::Pipeline plane = device().makePipeline({.program = program("plane"), .colors = formats, .label = "haylen-test-dropped-plane"});
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::black()}}};
+    for (int frame = 0; frame < 8; ++frame) {
+        device().beginPass({.colors = colors});
+        device().applyPipeline(plane);
+        drawPlane({0.0F, 0.0F, 1.0F, 1.0F});
+        device().endPass();
+        device().commit();
+
+        std::unique_ptr<Device::Readback> image = device().readImage(target, kSize, kSize);
+        std::unique_ptr<Device::Readback> range = device().readBuffer(buffer, 0, bytes.size());
+        image.reset();
+        range.reset();
+    }
+
+    EXPECT_TRUE(isNear(read(target, kSize, kSize).at(4, 4), {0.0F, 0.0F, 1.0F, 1.0F}));
+    device().destroy(plane);
+    device().destroy(buffer);
 }
 
 // Frames that draw what the frames before them drew allocate nothing and keep every pool of the device as it was.

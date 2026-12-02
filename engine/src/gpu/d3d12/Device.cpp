@@ -1804,11 +1804,12 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
     const D3D12_RESOURCE_BARRIER toHome = makeTransition(record.resource.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, record.home, 0);
     list.ResourceBarrier(1, &toHome);
 
-    // The copy runs with the frame that the next commit submits, which signals the next fence value.
+    // The copy runs with the frame that the next commit submits, which signals the next fence value, and the device keeps the buffer until that frame finished, so a readback that goes before it reads leaves the copy its buffer.
+    retire(buffer);
     return std::make_unique<ImageReadback>(ReadbackCopy(std::move(buffer), fence, fenceValue + 1), pitch, description.format, width, height);
 }
 
-// The copy runs in the transfer list of the frame that the next commit submits, before its passes, so it reads what the committed frames left in the buffer.
+// The copy runs in the transfer list of the frame that the next commit submits, before its passes, so it reads what the committed frames left in the buffer, and the device keeps the copy until that frame finished, as it does for the copy of an image.
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
     if (passOpen) {
         throw ContractError(ContractError::Rule::Readback);
@@ -1819,6 +1820,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
     ComPtr<ID3D12Resource> copy = makeBufferResource(D3D12_HEAP_TYPE_READBACK, size, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_FLAG_NONE, "haylen-readback");
     ID3D12GraphicsCommandList4& list = getTransferList();
     list.CopyBufferRegion(copy.Get(), 0, record.resource.Get(), record.range.offset + offset, size);
+    retire(copy);
     return std::make_unique<BufferReadback>(ReadbackCopy(std::move(copy), fence, fenceValue + 1), size);
 }
 
