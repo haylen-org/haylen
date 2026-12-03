@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <map>
 #include <memory>
@@ -23,6 +25,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -46,10 +49,20 @@ namespace haylen::graphics3d {
 // Draws render worlds through cameras on the null device: the passes of a view and of its image on its destination, culling, the lights of a view, the order of the draws, what reaches the GPU, the effects of the views, the convention of depth of each device and the frames that repeat.
 class Renderer3DTest : public ::testing::Test {
   protected:
-    // An effect that keeps what each run handed it and tells the view that it wrote the occlusion image when it says so, without drawing.
+    // An effect that keeps what each run handed it and declares that it reads the motion and the light of the frame before and writes the channels and images of its outputs, without drawing.
     class RecordingEffect final : public ViewEffect3D {
       public:
-        explicit RecordingEffect(bool occludes) : writes(occludes) {}
+        explicit RecordingEffect(Outputs written, Needs read = {}) : outputs(written), needs(read) {}
+
+        [[nodiscard]] Support getSupport(Tier3D, const gpu::Device::Capabilities&) const override {
+            return support;
+        }
+        [[nodiscard]] Needs getNeeds(Tier3D, const gpu::Device::Capabilities&) const override {
+            return needs;
+        }
+        [[nodiscard]] Outputs getOutputs(Tier3D, const gpu::Device::Capabilities&) const override {
+            return outputs;
+        }
 
         bool render(const Surfaces& surfaces) override {
             ++runs;
@@ -58,16 +71,28 @@ class Renderer3DTest : public ::testing::Test {
             view = surfaces.view;
             reconstruction = surfaces.reconstruction;
             images = surfaces.depth.isValid() && surfaces.normals.isValid() && surfaces.occlusion.isValid();
-            return writes;
+            motion = surfaces.motion.isValid() && surfaces.previousDepth.isValid();
+            previousLight = surfaces.previousLight.isValid();
+            history = surfaces.history;
+            stillFrames = surfaces.stillFrames;
+            contactLights = surfaces.contactLights.size();
+            return false;
         }
 
-        bool writes = false;
+        Outputs outputs;
+        Needs needs;
+        Support support;
         int runs = 0;
         int width = 0;
         int height = 0;
         std::size_t view = 0;
         Reconstruction reconstruction;
         bool images = false;
+        bool motion = false;
+        bool previousLight = false;
+        bool history = false;
+        std::uint64_t stillFrames = 0;
+        std::size_t contactLights = 0;
     };
 
     void SetUp() override {
@@ -204,6 +229,54 @@ TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceBlockSize);
     EXPECT_TRUE(world->getChanged().empty());
+
+    // The instance that moved takes its own matrix as that of the frame before in the next frame, so it shows no motion while it holds still.
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, Renderer3D::kInstanceBlockSize);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
+}
+
+// The block of an instance holds its world matrix of the frame before, which a move leaves behind for one frame, and an instance new to a place, such as the last one that a removal moves into it, starts without motion.
+TEST_F(Renderer3DTest, KeepsTheMatrixOfTheFrameBeforeOfEachInstance) {
+    const Material3D material = Material3D::create();
+    const MeshInstance3D first = addAt({-1.0F, 0.0F, 0.0F}, material);
+    const MeshInstance3D last = addAt({1.0F, 0.0F, 0.0F}, material);
+    renderWorldEachFrame();
+    fixture.frames(1);
+    getGpu().setRecordingWrites(true);
+
+    // clang-format off
+    const auto findBlock = [&]() -> std::optional<std::array<float, 52>> {
+        for (const gpu::NullDevice::WrittenBuffer& write : getGpu().getLastBufferWrites()) {
+            if (write.bytes.size() == Renderer3D::kInstanceBlockSize && write.offset == 0) {
+                std::array<float, 52> values{};
+                std::memcpy(values.data(), write.bytes.data(), sizeof(values));
+                return values;
+            }
+        }
+        return std::nullopt;
+    };
+    // clang-format on
+    world->setTransform(first, placedAt({-1.0F, 2.0F, 0.0F}));
+    fixture.frames(1);
+    std::optional<std::array<float, 52>> block = findBlock();
+    ASSERT_TRUE(block);
+    EXPECT_FLOAT_EQ((*block)[13], 2.0F);
+    EXPECT_FLOAT_EQ((*block)[36 + 13], 0.0F);
+
+    fixture.frames(1);
+    block = findBlock();
+    ASSERT_TRUE(block);
+    EXPECT_FLOAT_EQ((*block)[36 + 13], 2.0F);
+
+    world->remove(first);
+    fixture.frames(1);
+    block = findBlock();
+    ASSERT_TRUE(block);
+    EXPECT_FLOAT_EQ((*block)[12], 1.0F);
+    EXPECT_FLOAT_EQ((*block)[36 + 12], 1.0F);
+    EXPECT_TRUE(world->contains(last));
 }
 
 // A view takes the lights that reach what it sees, at most its limit, and counts those it cuts, while a light out of sight or hidden is no light of the view.
@@ -545,6 +618,57 @@ TEST_F(Renderer3DTest, DrawsTheLightOfAViewIntoTheColorFormatOfItsCamera) {
     EXPECT_EQ(errors[0], "A camera draws its light into \"rgba16Float\", \"rg11B10Float\" or \"rgba8Srgb\", not into \"r8\".");
 }
 
+// A device whose buffers serve no storage, as WebGL2 and OpenGL ES 3.0 do, puts the renderer on the portable tier, where the ambient occlusion measures by the points of the hemisphere without a denoiser and the global illumination of the screen falls back to the light of the sky, which the log says once.
+TEST(Renderer3DDeviceTest, RunsTheEffectsOfThePortableTierWhereBuffersServeNoStorage) {
+    gpu::NullDevice* device = nullptr;
+    // clang-format off
+    const auto makeDevice = [&device] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.storageBuffers = false;
+        auto made = std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        device = made.get();
+        return made;
+    };
+    // clang-format on
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    std::vector<std::string> warnings;
+    // clang-format off
+    test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
+        if (level == core::Log::Level::Warning) {
+            warnings.emplace_back(line);
+        }
+    });
+    // clang-format on
+    Renderer3D& renderer = fixture.engine().getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+    EXPECT_EQ(renderer.getTier(), Tier3D::Portable);
+
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2};
+    const auto world = std::make_shared<RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data), .materials = {Material3D::create()}}));
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 4.0F};
+    camera.samples = 1;
+    camera.effects = {"ambientOcclusion"};
+    // clang-format off
+    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+    }));
+    // clang-format on
+    fixture.frames(1);
+
+    // The view draws its G-buffer, the points of the hemisphere, their blur into the occlusion image and its surfaces, and the screen draws it.
+    ASSERT_NE(device, nullptr);
+    EXPECT_EQ(device->getLastFrame().passes.size(), 5U);
+    EXPECT_TRUE(warnings.empty());
+
+    camera.effects = {"screenGlobalIllumination"};
+    fixture.frames(3);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_TRUE(warnings[0].ends_with("The effect of 3D views \"screenGlobalIllumination\" runs another way on this device. The portable tier of the 3D renderer traces no global illumination of the screen, so surfaces take the indirect light of the sky, the ambient and hemisphere lights, alone.")) << warnings[0];
+}
+
 // A device that blends no half floats draws the views of cameras without a color format into 8 bits, which the log says once, and a camera that asks for half floats there raises.
 TEST(Renderer3DDeviceTest, DrawsViewsIntoEightBitsWhereTheDeviceBlendsNoHalfFloats) {
     // clang-format off
@@ -680,8 +804,8 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
 
 // A camera that names effects draws its opaque and masked surfaces into a G-buffer of one sample before its view, without the blended ones, the effects run in the order it names them with the images and the numbers of the view, and the lit surfaces read the occlusion image only once an effect wrote it.
 TEST_F(Renderer3DTest, RunsTheEffectsOfACameraOnTheSurfacesOfItsGBuffer) {
-    const auto first = std::make_shared<RecordingEffect>(false);
-    const auto second = std::make_shared<RecordingEffect>(true);
+    const auto first = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{});
+    const auto second = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});
     const core::Connection firstConnection = getRenderer().addEffect("first", first);
     const core::Connection secondConnection = getRenderer().addEffect("second", second);
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
@@ -713,10 +837,40 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfACameraOnTheSurfacesOfItsGBuffer) {
     EXPECT_EQ(second->runs, 1);
 }
 
+// A view whose effects stop reading the motion after an odd count of frames draws its G-buffer into its one depth image again, and lets go of the light of the frame before that no effect reads.
+TEST_F(Renderer3DTest, DrawsItsGBufferIntoItsOneDepthImageOnceItsEffectsStopReadingTheMotion) {
+    const auto moving = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red}, ViewEffect3D::Needs{.motion = true, .previousLight = true});
+    const auto still = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});
+    const core::Connection movingConnection = getRenderer().addEffect("moving", moving);
+    const core::Connection stillConnection = getRenderer().addEffect("still", still);
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    std::vector<std::string> errors;
+    // clang-format off
+    test::LogListener listener([&errors](core::Log::Level level, std::string_view line) {
+        if (level == core::Log::Level::Error) {
+            errors.emplace_back(line);
+        }
+    });
+    // clang-format on
+    camera.effects = {"moving"};
+    renderWorldEachFrame();
+    fixture.frames(3);
+    EXPECT_TRUE(moving->motion);
+    EXPECT_TRUE(moving->previousLight);
+
+    camera.effects = {"still"};
+    fixture.frames(2);
+    EXPECT_EQ(still->runs, 2);
+    EXPECT_TRUE(still->images);
+    EXPECT_FALSE(still->motion);
+    EXPECT_FALSE(still->previousLight);
+    EXPECT_TRUE(errors.empty()) << errors.front();
+}
+
 // A camera that names an effect nobody added cannot draw, an effect whose owner ended leaves its name to the next one, and a blocked effect stays out of the views while its connection lasts.
 TEST_F(Renderer3DTest, RunsOnlyTheConnectedEffectsThatItsCameraNames) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
-    const auto effect = std::make_shared<RecordingEffect>(true);
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});
     camera.effects = {"missing"};
     std::string refusal;
     // clang-format off
@@ -752,6 +906,88 @@ TEST_F(Renderer3DTest, RunsOnlyTheConnectedEffectsThatItsCameraNames) {
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
     EXPECT_THROW(static_cast<void>(getRenderer().addEffect("", effect)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(getRenderer().addEffect("empty", nullptr)), std::invalid_argument);
+}
+
+// An effect that reads the motion and the light of the frame before gets a G-buffer that draws the motion into a second image, the depth image of the frame before and the light of the view without exposure, which the view keeps after it draws, and the history of a slot holds from the second frame on. The frames in a row that draw the same camera, instances and lights count up and start over when the camera or an instance moves.
+TEST_F(Renderer3DTest, GivesItsEffectsTheMotionAndTheLightOfTheFrameBefore) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true, .previousLight = true});
+    const core::Connection connection = getRenderer().addEffect("recording", effect);
+    const MeshInstance3D instance = addAt({0.0F, 0.0F, 0.0F}, Material3D::create());
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient}));
+    camera.effects = {"recording"};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_TRUE(effect->motion);
+    EXPECT_TRUE(effect->previousLight);
+    EXPECT_FALSE(effect->history);
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_FALSE(frame.passes.empty());
+    EXPECT_EQ(frame.passes[0].colors, 2U);
+
+    fixture.frames(1);
+    EXPECT_TRUE(effect->history);
+    fixture.frames(2);
+    EXPECT_EQ(effect->stillFrames, 3U);
+
+    camera.position = {0.0F, 0.0F, 9.0F};
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 1U);
+
+    world->setTransform(instance, placedAt({0.0F, 0.5F, 0.0F}));
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+}
+
+// The first three directional, spot and point lights of a view that ask for contact shadows reach the effects that write the channels of contact shadows, and no light reaches an effect of a view whose effects write none.
+TEST_F(Renderer3DTest, HandsTheLightsWithContactShadowsToTheEffectsThatWriteThem) {
+    using Mask = gpu::Device::ColorMask;
+    const auto contact = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = static_cast<Mask>(static_cast<std::uint8_t>(Mask::Green) | static_cast<std::uint8_t>(Mask::Blue) | static_cast<std::uint8_t>(Mask::Alpha))});
+    const auto occlusion = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = Mask::Red});
+    const core::Connection contactConnection = getRenderer().addEffect("contact", contact);
+    const core::Connection occlusionConnection = getRenderer().addEffect("occlusion", occlusion);
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    for (int index = 0; index < 4; ++index) {
+        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional, .contactShadows = true}));
+    }
+
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient, .contactShadows = true}));
+    camera.effects = {"contact"};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(contact->contactLights, 3U);
+
+    camera.effects = {"occlusion"};
+    fixture.frames(1);
+    EXPECT_EQ(occlusion->contactLights, 0U);
+}
+
+// An effect that the device cannot run stays out of the views and one that runs another way runs, and the log says each once why.
+TEST_F(Renderer3DTest, LeavesOutTheEffectsThatTheDeviceCannotRunAndSaysWhyOnce) {
+    const auto missing = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{});
+    missing->support = {.state = ViewEffect3D::Support::State::Unsupported, .reason = "It needs a device of tomorrow."};
+    const auto other = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{});
+    other->support = {.state = ViewEffect3D::Support::State::Fallback, .reason = "It takes a simpler way."};
+    const core::Connection missingConnection = getRenderer().addEffect("missing", missing);
+    const core::Connection otherConnection = getRenderer().addEffect("other", other);
+    std::vector<std::string> warnings;
+    // clang-format off
+    test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
+        if (level == core::Log::Level::Warning) {
+            warnings.emplace_back(line);
+        }
+    });
+    // clang-format on
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    camera.effects = {"missing", "other"};
+    renderWorldEachFrame();
+    fixture.frames(3);
+    EXPECT_EQ(missing->runs, 0);
+    EXPECT_EQ(other->runs, 3);
+    ASSERT_EQ(warnings.size(), 2U);
+    EXPECT_TRUE(warnings[0].ends_with("The effect of 3D views \"missing\" does not run on this device. It needs a device of tomorrow.")) << warnings[0];
+    EXPECT_TRUE(warnings[1].ends_with("The effect of 3D views \"other\" runs another way on this device. It takes a simpler way.")) << warnings[1];
 }
 
 // A camera draws through the tone mapping it names, one of the engine or a shader of the app that an owner keeps, while a name that nobody added, a blocked connection, a name of the engine and a shader that is no tone mapping are refused.
@@ -805,15 +1041,17 @@ TEST_F(Renderer3DTest, DrawsThroughTheToneMappingThatItsCameraNames) {
     }
 }
 
-// The built-in ambient occlusion measures the view at half its size and blurs it into the occlusion image in two passes after the G-buffer, and a frame that repeats it allocates no more than an empty frame.
+// The built-in effects of the screen, the ambient occlusion alone in one view and every effect with a light of contact shadows in another, run in a frame that repeats them without allocating more than an empty frame.
 TEST_F(Renderer3DTest, RunsTheAmbientOcclusionInAFrameThatRepeatsWithoutAllocating) {
     for (int index = 0; index < 10; ++index) {
         static_cast<void>(addAt({static_cast<float>(index) * 0.3F - 1.5F, 0.0F, 0.0F}, Material3D::create()));
     }
 
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Hemisphere}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional, .contactShadows = true}));
     camera.effects = {"ambientOcclusion"};
     Camera3D side = camera;
+    side.effects = {"ambientOcclusion", "contactShadows", "screenReflections", "screenGlobalIllumination"};
     side.viewport = {0.75F, 0.0F, 0.25F, 0.25F};
     // clang-format off
     const auto measure = [&](std::function<void(core::Engine&)> draw) {
@@ -830,10 +1068,7 @@ TEST_F(Renderer3DTest, RunsTheAmbientOcclusionInAFrameThatRepeatsWithoutAllocati
     });
     // clang-format on
     EXPECT_EQ(drawn, empty);
-    EXPECT_EQ(getRenderer().getStats().effects, 2U);
-
-    // Each view draws its G-buffer, two passes of occlusion, its samples and their resolve, and the screen draws both.
-    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 11U);
+    EXPECT_EQ(getRenderer().getStats().effects, 5U);
 }
 
 } // namespace haylen::graphics3d

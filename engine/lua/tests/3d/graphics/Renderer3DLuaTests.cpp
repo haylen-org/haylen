@@ -88,6 +88,35 @@ TEST_F(Renderer3DLuaTest, RunsTheEffectsThatTheCameraNames) {
     EXPECT_NE(lua("graphics3d.addEffect('ambientOcclusion', wide)").find("Another effect of 3D views already has the name \"ambientOcclusion\"."), std::string::npos);
 }
 
+// Every effect of the screen takes its options as properties and tells how it runs on the device, the renderer tells its tier, a light asks for contact shadows, and a camera runs the built-in effects by their names.
+TEST_F(Renderer3DLuaTest, MakesEveryEffectOfTheScreenWithItsOptions) {
+    // clang-format off
+    fixture.runLua(R"(
+        horizons = graphics3d.newAmbientOcclusion({method = 'horizons', history = 0.8})
+        contact = graphics3d.newContactShadows({length = 0.4, thickness = 0.05})
+        mirror = graphics3d.newScreenReflections({distance = 20, maxRoughness = 0.4})
+        bounce = graphics3d.newScreenGlobalIllumination({distance = 3, history = 0.9})
+        sun = world:addLight({type = 'directional', contactShadows = true})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return horizons.method .. ' ' .. tostring(graphics3d.newAmbientOcclusion().method) .. ' ' .. string.format('%.2f', horizons.history)"), "horizons nil 0.80");
+    EXPECT_EQ(lua("return string.format('%.2f %.2f %.2f', contact.length, contact.thickness, contact.history)"), "0.40 0.05 0.80");
+    EXPECT_EQ(lua("return string.format('%.1f %.1f %.2f %.1f', mirror.distance, mirror.thickness, mirror.maxRoughness, mirror.history)"), "20.0 0.3 0.40 0.9");
+    EXPECT_EQ(lua("return string.format('%.1f %.1f %.2f', bounce.distance, bounce.thickness, bounce.history)"), "3.0 0.3 0.90");
+    EXPECT_EQ(lua("return graphics3d.tier() .. ' ' .. horizons:support().state .. ' ' .. bounce:support().state .. ' ' .. tostring(sun.contactShadows)"), "modern supported supported true");
+
+    fixture.runLua("camera.effects = {'ambientOcclusion', 'contactShadows', 'screenReflections', 'screenGlobalIllumination'}");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(getStats().effects, 4U);
+    EXPECT_EQ(lua("return tostring(graphics3d.addEffect('mirror', mirror) ~= nil)"), "true");
+
+    EXPECT_NE(lua("horizons.method = 'rays'").find("rays"), std::string::npos);
+    EXPECT_NE(lua("contact.length = 0").find("The length of contact shadows must be a number of meters above 0."), std::string::npos);
+    EXPECT_NE(lua("mirror.maxRoughness = 2").find("The most rough surface that the reflections of the screen reach must have a roughness from 0 to 1."), std::string::npos);
+    EXPECT_NE(lua("bounce.history = 1").find("The history of a denoiser must be a share from 0 to 0.98 of the light that each frame keeps."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addEffect('camera', camera)").find("an effect of 3D views"), std::string::npos);
+}
+
 // A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.
 TEST_F(Renderer3DLuaTest, TakesTheToneMappingThatTheCameraNames) {
     // clang-format off

@@ -169,7 +169,7 @@ const math::Sphere& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {

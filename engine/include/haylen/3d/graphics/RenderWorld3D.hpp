@@ -39,7 +39,7 @@ class RenderWorld3D final {
     // The most cascades of the shadows of a directional light.
     static constexpr int kMaxShadowCascades = 4;
 
-    // A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters, and that of a rectangle light the luminance of every point of its lit side, in nits, a rectangle of its size in meters around its position that faces its direction, with its width along its width axis, whose light reaches 0 at its range from its position. A rectangle light casts no shadows. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional, spot or point light casts the shadows of the instances that cast shadows: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, a spot light through one shadow map of its cone, which then stays below a right angle, and a point light through six shadow maps, the faces of a cube around it. The biases move each point toward the light, in texels of the shadow map, and along the normal of its surface, as a share of the reach of the filter of the shadows that grows as the surface turns away from the light, so a surface never shadows itself.
+    // A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters, and that of a rectangle light the luminance of every point of its lit side, in nits, a rectangle of its size in meters around its position that faces its direction, with its width along its width axis, whose light reaches 0 at its range from its position. A rectangle light casts no shadows. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional, spot or point light casts the shadows of the instances that cast shadows: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, a spot light through one shadow map of its cone, which then stays below a right angle, and a point light through six shadow maps, the faces of a cube around it. The biases move each point toward the light, in texels of the shadow map, and along the normal of its surface, as a share of the reach of the filter of the shadows that grows as the surface turns away from the light, so a surface never shadows itself. A directional, spot or point light that asks for contact shadows takes the short shadows that the effect `contactShadows` of a view finds where surfaces meet, for the first three such lights of the view.
     struct LightOptions {
         LightType type = LightType::Directional;
         math::Color color = math::Color::white();
@@ -55,6 +55,7 @@ class RenderWorld3D final {
         float shadowDistance = 50.0F;
         float shadowBias = 1.0F;
         float shadowNormalBias = 1.0F;
+        bool contactShadows = false;
         math::Vec2 size{1.0F, 1.0F};
         math::Vec3 widthAxis{1.0F, 0.0F, 0.0F};
         bool visible = true;
@@ -71,7 +72,7 @@ class RenderWorld3D final {
         bool visible = true;
     };
 
-    // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads. A removal moves the last instance into the place it leaves.
+    // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds. A removal moves the last instance into the place it leaves.
     struct Instances {
         std::span<const Mesh3D> meshes;
         std::span<const std::vector<Material3D>> materials;
@@ -81,6 +82,8 @@ class RenderWorld3D final {
         std::span<const std::uint32_t> layers;
         std::span<const std::uint8_t> castsShadows;
         std::span<const std::uint8_t> visible;
+        std::span<const std::uint32_t> slots;
+        std::span<const std::uint32_t> generations;
     };
 
     RenderWorld3D() = default;

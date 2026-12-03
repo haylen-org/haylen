@@ -20,19 +20,16 @@ template <> struct Type<haylen::graphics3d::AmbientOcclusion3D> {
 
 namespace haylen::lua::graphics3d {
 
-// Installs the `AmbientOcclusion3D` class of `haylen.graphics3d`, an ambient occlusion with options of its own that `addEffect` offers to cameras under a name.
+// Installs the `AmbientOcclusion3D` class of `haylen.graphics3d`, an ambient occlusion with options of its own, which are its properties, that `addEffect` offers to cameras under a name.
 class AmbientOcclusion3DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates an ambient occlusion with `newAmbientOcclusion([options])`, whose options are its properties.
+    // Creates an ambient occlusion with `newAmbientOcclusion([options])`.
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 3> kFields{"radius", "intensity", "bias"};
-
-    template <auto Field> static int getOption(lua_State* L);
-    template <auto Field> static int setOption(lua_State* L);
+    static constexpr std::array<std::string_view, 5> kFields{"radius", "intensity", "bias", "method", "history"};
 };
 
 } // namespace haylen::lua::graphics3d

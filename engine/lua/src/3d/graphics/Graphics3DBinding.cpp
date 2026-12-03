@@ -9,12 +9,17 @@
 
 #include "3d/graphics/AmbientOcclusion3DBinding.hpp"
 #include "3d/graphics/Camera3DBinding.hpp"
+#include "3d/graphics/ContactShadows3DBinding.hpp"
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "3d/graphics/RenderWorld3DBinding.hpp"
+#include "3d/graphics/ScreenGlobalIllumination3DBinding.hpp"
+#include "3d/graphics/ScreenReflections3DBinding.hpp"
+#include "3d/graphics/ViewEffect3DBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -43,6 +48,11 @@ int Graphics3DBinding::colorFormat(lua_State* L) {
     return 1;
 }
 
+int Graphics3DBinding::tier(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getTier());
+    return 1;
+}
+
 int Graphics3DBinding::render(lua_State* L) {
     const std::shared_ptr<haylen::graphics3d::RenderWorld3D>& world = lua::Userdata::checkShared<haylen::graphics3d::RenderWorld3D>(L, 1);
     const haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 2);
@@ -53,10 +63,10 @@ int Graphics3DBinding::render(lua_State* L) {
 
 int Graphics3DBinding::addEffect(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
-    const std::shared_ptr<haylen::graphics3d::AmbientOcclusion3D>& effect = lua::Userdata::checkShared<haylen::graphics3d::AmbientOcclusion3D>(L, 2);
+    std::shared_ptr<haylen::graphics3d::ViewEffect3D> effect = ViewEffect3DBinding::checkEffect(L, 2);
     const int owner = pushOwner(L, 3);
     haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
-    pushConnection(L, owner, renderer.addEffect(std::move(name), effect, getLifetime(L, owner)));
+    pushConnection(L, owner, renderer.addEffect(std::move(name), std::move(effect), getLifetime(L, owner)));
     return 1;
 }
 
@@ -99,7 +109,7 @@ void Graphics3DBinding::pushConnection(lua_State* L, int owner, haylen::core::Co
 
 int Graphics3DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"addEffect", &lua::Binding::native<&addEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {nullptr, nullptr},
+        {"addEffect", &lua::Binding::native<&addEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newContactShadows", &lua::Binding::native<&ContactShadows3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"newScreenGlobalIllumination", &lua::Binding::native<&ScreenGlobalIllumination3DBinding::create>}, {"newScreenReflections", &lua::Binding::native<&ScreenReflections3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {"tier", &lua::Binding::native<&tier>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -107,6 +117,9 @@ int Graphics3DBinding::open(lua_State* L) {
 
 void Graphics3DBinding::install(lua_State* L) {
     AmbientOcclusion3DBinding::install(L);
+    ContactShadows3DBinding::install(L);
+    ScreenReflections3DBinding::install(L);
+    ScreenGlobalIllumination3DBinding::install(L);
     Camera3DBinding::install(L);
     Material3DBinding::install(L);
     Mesh3DBinding::install(L);

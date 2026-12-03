@@ -29,7 +29,7 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, float) {
 }
 
 bool Graphics3DPlugin::isAnimating() const {
-    return renderer && renderer->isAdapting();
+    return renderer && renderer->isSettling();
 }
 
 graphics3d::Renderer3D& Graphics3DPlugin::getRenderer() const {

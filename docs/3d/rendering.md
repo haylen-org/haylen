@@ -256,11 +256,38 @@ local minimap = graphics3d.newCamera({position = m.vec3(0, 40, 0), samples = 1})
 
 ## Effects of the screen
 
-An effect of the screen is a step that a view runs on what it sees before its surfaces light themselves, such as ambient occlusion. A camera names its effects in `effects`, in the order they run. A view whose camera names effects first draws its opaque and masked surfaces once more, one sample each, into a thin G-buffer: a depth image and an image of their normals, folded onto an octahedron in two channels, with their roughness. Blended surfaces stay out of it. Each effect then reads the G-buffer and may write the occlusion image of the view, one channel at the size of the view, and the ambient and hemisphere lights of every lit surface of the view take the share of their light that the image gives its pixel. A view whose camera names no effect draws no G-buffer and costs nothing more.
+An effect of the screen is a step that a view runs on what it sees before its surfaces light themselves, such as ambient occlusion, contact shadows, reflections or the light that surfaces bounce onto each other. A camera names its effects in `effects`, in the order they run. A view whose camera names effects first draws its opaque and masked surfaces once more, one sample each, into a thin G-buffer: a depth image and an image of their normals, folded onto an octahedron in two channels, with their roughness. Blended surfaces stay out of it. A view whose camera names no effect draws no G-buffer and costs nothing more.
 
-The renderer offers the effects by name. It offers the built-in ambient occlusion as `ambientOcclusion`, and an app or a plugin adds more with `addEffect`, the same way, so an effect of a plugin reads the same G-buffer and writes the same occlusion image as the built-in one. An effect added with an owner leaves with it, and a camera that names an effect that nobody added raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` A camera with an `obliquePlane` cannot take effects, since the oblique plane bends the depth that the effects read distances from. A device that samples no depth image of the format of the views takes no effects either, which the error of the camera says.
+Each effect reads the G-buffer and writes the light of the screen of the view, which every lit surface of the view then reads at its pixel:
 
-Ambient occlusion darkens the ambient and hemisphere light in creases, corners and the gaps between objects, where the surfaces around a point hide much of the sky above it. At half the size of the view, each pixel places 12 points through the hemisphere above its surface, within the `radius` in meters, turned by an angle of its own, and counts those that lie behind what the view sees, counting only surfaces within the radius, so a wall far behind an object never darkens it. A point that lands outside the view hides nothing, so the edges of the view darken no more than its middle. A second pass at the size of the view blurs the result over 16 pixels of half the size, each weighted by how near it lies and by how near its depth lies to the depth of the pixel, so the darkening of one surface never bleeds onto the surface behind it. The `intensity` scales the darkening, and the `bias`, a share of the radius, keeps flat surfaces from darkening themselves.
+- The occlusion image keeps in its red channel the share of the light of the sky, the ambient and hemisphere lights, that reaches each pixel, and in its green, blue and alpha channels the share of the direct light of each of the first three lights of the view that ask for `contactShadows`.
+- The image of reflections keeps the light that the surfaces mirror, which replaces their reflection of the sky by the share that the effect found.
+- The image of indirect light keeps the light that other surfaces bounce onto each pixel, which the surfaces add to their diffuse light, taking the light of the sky only for the share that found nothing.
+
+The lit surfaces of a view whose effects write the light of its screen read all three images at their pixel, through programs of their own, while a view without such effects keeps the programs that read none. An image that no effect of the view writes is an image of one black texel in its place, so a view with ambient occlusion alone pays two more reads of one texel that stays in the cache for each lit pixel, and no image of the size of the view.
+
+### History and motion
+
+Effects that measure each pixel with a few samples spread their samples differently in every frame and gather them over the frames. For them the G-buffer also keeps the motion of each pixel since the frame before, from the matrices of the camera and of each instance in both frames, and the view keeps the depth image of the frame before and the light it drew then. The light of the frame before is what reflections and indirect light take where their rays meet a surface, since this frame has not lit its surfaces yet.
+
+The denoiser `Denoiser3D`, which the effects of the engine and of plugins share, takes the noise out of what an effect measured. Its temporal step blends each pixel with its history, which follows the motion to where the surface lay in the frame before. The history holds only where the depth of the frame before shows the same surface there, and it is clipped to the spread of the values around the pixel, so a surface that moves leaves no trail and a surface that changes takes its new values at once. Its spatial step blurs the result over steps of 1, 2, 4 and 8 pixels across surfaces of one depth and one facing only. While a view holds still, with the same camera, instances and lights, the history keeps gathering, and the renderer keeps an app that redraws on change drawing until the history settles.
+
+### Tiers
+
+The 3D renderer runs on the modern tier on devices whose buffers serve as storage that shaders read and write, as Metal, Direct3D, Vulkan, OpenGL 4.3, OpenGL ES 3.1 and WebGPU do, and on the portable tier on WebGL2 and OpenGL ES 3.0. `graphics3d.tier()` tells which. An effect may run another way on the portable tier or on a device that lacks a format it needs, which it reports with `support()` as `fallback` with a reason, or not run at all, as `unsupported`. The log says once for each effect when it does not run as itself, and a view leaves an effect that cannot run out without an error, so a camera names the same effects on every device.
+
+| Effect | Modern tier | Portable tier |
+| --- | --- | --- |
+| `ambientOcclusion` | Horizons, with their history. | Points of the hemisphere. |
+| `contactShadows` | Rays with their history. | Rays with their history, and rays whose steps keep their places where the device draws no half floats. |
+| `screenReflections` | Rays with their history. | Rays with their history, and `unsupported` where the device draws no half floats. |
+| `screenGlobalIllumination` | Rays with their history. | `fallback`: the surfaces take the light of the sky alone. |
+
+### Ambient occlusion
+
+Ambient occlusion darkens the light of the sky in creases, corners and the gaps between objects, where the surfaces around a point hide much of the sky above it. It measures at half the size of the view, counting only surfaces within the `radius` in meters, so a wall far behind an object never darkens it. A sample that lands outside the view hides nothing, so the edges of the view darken no more than its middle. A pass at the size of the view then blurs the result over 16 pixels of half the size, each weighted by how near it lies and by how near its depth lies to the depth of the pixel, so the darkening of one surface never bleeds onto the surface behind it. The `intensity` scales the darkening.
+
+The `method` picks how it measures. `horizons` searches along two slices of the hemisphere of each pixel for the highest surface on each side within the radius, and gives the share of the sky between the horizons, weighted by the cosine, that the surface sees. Each step along a slice finds the surface where the ray of its exact place meets the plane of the surface under it, so its point lies in the plane of the slice and a flat surface raises no horizon above itself and keeps all of its light. The slices turn every frame, and the history gathers them. `hemisphere` places 12 points through the hemisphere above each surface, turned by an angle of its own for each pixel, counts those that lie behind what the view sees, and takes the `bias`, a share of the radius, which keeps flat surfaces from darkening themselves. Without a method, the effect measures by the horizons on the modern tier and by the hemisphere on the portable tier.
 
 ```lua
 local m = require('haylen.math')
@@ -272,23 +299,66 @@ graphics3d.addEffect('wideOcclusion', wide)
 local overview = graphics3d.newCamera({position = m.vec3(0, 30, 30), effects = {'wideOcclusion'}})
 ```
 
-A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`, whose `render` receives the G-buffer, the matrices of the view, the numbers that place its pixels and its occlusion image, and draws its passes through the frame composer. Its programs read the G-buffer with the functions of `haylen/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth.
+### Contact shadows
+
+Contact shadows are the short shadows where a surface meets another, such as the feet of a character on the ground, which the texels of a shadow map are too coarse for. From each pixel, the effect marches a short ray of `length` meters toward each light of the view that asks for `contactShadows`, at most three, through the depth that the view sees. A surface that the view sees in front of a step, within `thickness` meters behind it, holds back the light of that light at the pixel, fading toward the end of the ray. The lights may cast shadow maps too, and the contact shadows add the shadows that the maps miss.
+
+```lua
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -1, -0.5), castsShadows = true, contactShadows = true})
+camera.effects = {'ambientOcclusion', 'contactShadows'}
+```
+
+### Reflections of the screen
+
+The reflections of the screen show what the view sees in the surfaces that mirror it, such as a polished floor. At half the size of the view, the effect marches a ray from each surface smoother than `maxRoughness` along its reflection, spread by its roughness, through the depth that the view sees, up to `distance` meters, in 32 steps of one size on the screen that stop at the edge of the view, so a far object and a near one take as many steps. Its denoiser narrows its blur with the roughness of each surface, so a mirror keeps a sharp reflection and a rough floor a soft one. Where the ray meets a surface that faces it, it takes the light that the view drew there in the frame before. The reflection fades near the edges of the view, toward the end of the ray and toward the most rough, and where a ray finds nothing, the surface keeps reflecting the sky of its ambient and hemisphere lights, so the reflections never end at a hard line.
+
+### Global illumination of the screen
+
+The global illumination of the screen is the light that the surfaces a view sees bounce onto one another, such as the red of a wall on the floor beside it. At half the size of the view, the effect marches a ray from each surface into a direction spread over its hemisphere by the cosine, up to `distance` meters, and takes the light of the frame before where the ray meets a surface that faces it. The surfaces add what the rays found to their diffuse light and keep the light of the sky for the share of the rays that found nothing. It runs on the modern tier, and on the portable tier the surfaces take the light of the sky alone.
+
+```lua
+camera.effects = {'ambientOcclusion', 'screenReflections', 'screenGlobalIllumination'}
+local mirror = graphics3d.newScreenReflections({distance = 30, maxRoughness = 0.4})
+graphics3d.addEffect('longReflections', mirror)
+print(graphics3d.tier(), graphics3d.newScreenGlobalIllumination():support().state)
+```
+
+### Effects of plugins
+
+The renderer offers the effects by name. It offers the built-in ones as `ambientOcclusion`, `contactShadows`, `screenReflections` and `screenGlobalIllumination`, and an app or a plugin adds more with `addEffect`, the same way, so an effect of a plugin reads the same G-buffer and writes the same images as the built-in ones. An effect added with an owner leaves with it, and a camera that names an effect that nobody added raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` A camera with an `obliquePlane` cannot take effects, since the oblique plane bends the depth that the effects read distances from. A device that samples no depth image of the format of the views takes no effects either, which the error of the camera says.
+
+A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion and the light of the frame before, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. Its programs read the G-buffer with the functions of `haylen/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples.
 
 ```cpp
+#include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 
 class Haze final : public haylen::graphics3d::ViewEffect3D {
   public:
-    bool render(const Surfaces& surfaces) override {
-        // Draw passes that read surfaces.depth and surfaces.normals through surfaces.composer.
-        return false;
+    explicit Haze(haylen::graphics::Device& device) : denoiser(device, kLightFormat, {}) {}
+
+    Support getSupport(haylen::graphics3d::Tier3D, const haylen::gpu::Device::Capabilities&) const override {
+        return {};
     }
+    Needs getNeeds(haylen::graphics3d::Tier3D, const haylen::gpu::Device::Capabilities&) const override {
+        return {.motion = true};
+    }
+    Outputs getOutputs(haylen::graphics3d::Tier3D, const haylen::gpu::Device::Capabilities&) const override {
+        return {.indirect = true};
+    }
+    bool render(const Surfaces& surfaces) override {
+        // Draw passes that read surfaces.depth and surfaces.normals through surfaces.composer, denoise them and write surfaces.indirect.
+        return denoiser.isSettling(surfaces);
+    }
+
+  private:
+    haylen::graphics3d::Denoiser3D denoiser;
 };
 
 void HazePlugin::start(haylen::core::Engine& engine) {
     haylen::graphics3d::Renderer3D& renderer = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
-    connection = renderer.addEffect("haze", std::make_shared<Haze>());
+    connection = renderer.addEffect("haze", std::make_shared<Haze>(engine.getGraphics()));
 }
 ```
 

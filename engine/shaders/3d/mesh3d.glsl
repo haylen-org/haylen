@@ -1,19 +1,23 @@
-// The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen, `HAYLEN_SHADOWS` for a lit surface of a view whose lights cast shadows, `HAYLEN_OCCLUSION` for a lit surface of a view whose effects wrote its occlusion image, `HAYLEN_LOG_DEPTH` for a view whose camera spreads its depth by the logarithm of the distance, and `HAYLEN_GBUFFER` for the thin G-buffer of a view, where an opaque or masked surface writes its normal and roughness instead of its light.
+// The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen, `HAYLEN_SHADOWS` for a lit surface of a view whose lights cast shadows, `HAYLEN_OCCLUSION` for a lit surface of a view whose effects write the light of its screen, its occlusion image and its images of reflections and indirect light, `HAYLEN_LOG_DEPTH` for a view whose camera spreads its depth by the logarithm of the distance, `HAYLEN_GBUFFER` for the thin G-buffer of a view, where an opaque or masked surface writes its normal and roughness instead of its light, and `HAYLEN_MOTION` for a G-buffer that also writes how far each pixel moved since the frame before.
 @include haylen/view3d.glsl
 @include haylen/tone3d.glsl
 @vs mesh3d_vs
-// The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, and for logarithmic depth the two numbers that turn that depth into the depth of clip space, so the view ends at the near and far planes of its camera.
+// The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, so the view ends at the near and far planes of its camera, and the matrix from the world to the clip space of the frame before with the row of its depth, and the size of the view in pixels with 1 when its rows run from the bottom, which the motion of the G-buffer reads.
 layout(binding=0) uniform mesh3d_view {
     mat4 view_projection;
     vec4 view_depth_row;
     vec4 clip_depth;
+    mat4 previous_view_projection;
+    vec4 previous_depth_row;
+    vec4 view_pixels;
 };
 
-// The block of the instance, which the renderer keeps for every instance of a world in a uniform buffer and binds at the place of the instance: its world matrix, the matrix that turns its normals, and its tint in linear light.
+// The block of the instance, which the renderer keeps for every instance of a world in a uniform buffer and binds at the place of the instance: its world matrix, the matrix that turns its normals, its tint in linear light and its world matrix in the frame before.
 layout(binding=1) uniform mesh3d_instance {
     mat4 model;
     mat4 normal_model;
     vec4 tint;
+    mat4 previous_model;
 };
 
 in vec3 position;
@@ -38,6 +42,11 @@ out vec4 vertex_color;
 #endif
 #ifdef HAYLEN_LOG_DEPTH
 out float view_depth;
+#endif
+#ifdef HAYLEN_MOTION
+out vec4 previous_clip;
+out float previous_distance;
+flat out vec4 motion_pixels;
 #endif
 flat out vec4 instance_tint;
 
@@ -65,6 +74,12 @@ void main() {
 #ifdef HAYLEN_COLOR
     vertex_color = color;
 #endif
+#ifdef HAYLEN_MOTION
+    vec4 previous_world = previous_model * vec4(position, 1.0);
+    previous_clip = previous_view_projection * previous_world;
+    previous_distance = dot(previous_depth_row, previous_world);
+    motion_pixels = view_pixels;
+#endif
     instance_tint = tint;
 }
 @end
@@ -78,7 +93,7 @@ layout(binding=2) uniform mesh3d_material {
     vec4 emission;
 };
 
-// The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the clusters of the lights with a position, the size of a tile in pixels, the height of the image and 1 when its rows run from the bottom, and their near distance, the scale of their slices and their far distance, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, or the linear ground color of a hemisphere times its intensity.
+// The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the clusters of the lights with a position, the size of a tile in pixels, the height of the image and 1 when its rows run from the bottom, and their near distance, the scale of their slices and their far distance, 1 in its first number when the effects of the view write the ambient occlusion into the occlusion image, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity.
 layout(binding=3) uniform mesh3d_lights {
     vec4 eye;
     vec4 light_counts;
@@ -86,6 +101,7 @@ layout(binding=3) uniform mesh3d_lights {
     vec4 log_depth;
     vec4 cluster_tiles;
     vec4 cluster_slices;
+    vec4 screen_light;
     vec4 light_positions[128];
     vec4 light_directions[128];
     vec4 light_colors[128];
@@ -139,10 +155,13 @@ layout(binding=5) uniform texture2D shadow_atlas;
 layout(binding=5) uniform samplerShadow shadow_sampler;
 #endif
 #ifdef HAYLEN_OCCLUSION
-// The occlusion image of the view, the share of the ambient light that reaches each pixel in its red channel, which the effects of the view wrote at the size of the view.
+// The occlusion image of the view, the share of the light of the sky that reaches each pixel in its red channel and the shares of the direct light of the lights with contact shadows in the others, which the effects of the view wrote at its size.
 @sampler_type view_occlusion_sampler nonfiltering
 layout(binding=8) uniform texture2D view_occlusion;
 layout(binding=8) uniform sampler view_occlusion_sampler;
+// The images of the reflections and the indirect light of the view, light without exposure premultiplied by the share in their alpha that it replaces of the light of the sky, which read at each pixel through the sampler of the occlusion image. A view whose effects write neither of them binds an image of one black texel in its place, which every pixel reads.
+layout(binding=11) uniform texture2D view_reflections;
+layout(binding=12) uniform texture2D view_indirect;
 #endif
 #ifdef HAYLEN_COLOR
 in vec4 vertex_color;
@@ -159,9 +178,17 @@ in vec3 world_position;
 #ifdef HAYLEN_LOG_DEPTH
 in float view_depth;
 #endif
+#ifdef HAYLEN_MOTION
+in vec4 previous_clip;
+in float previous_distance;
+flat in vec4 motion_pixels;
+#endif
 flat in vec4 instance_tint;
 
-out vec4 frag_color;
+layout(location=0) out vec4 frag_color;
+#ifdef HAYLEN_MOTION
+layout(location=1) out vec4 frag_motion;
+#endif
 
 @include_block haylen_view3d
 @include_block haylen_gamut3d
@@ -425,7 +452,18 @@ vec3 light_rectangle(int index, vec3 n, vec3 v, vec3 p, vec3 diffuse_color, vec3
     return (reflected * specular + diffuse_color * diffuse) * (light_colors[index].rgb * window * window);
 }
 
-// The direct light of a point or spot light, which fades with its distance and, for a spot, toward the edge of its cone, and which the shadows of a light that casts them hold back.
+#ifdef HAYLEN_OCCLUSION
+// The occlusion image of the light of the screen at the pixel, which the lit surface reads once.
+vec4 screen_shares = vec4(1.0);
+
+// The share of the direct light of a directional, point or spot light that its contact shadows leave, from the channel of the occlusion image that its fourth extra names, or all of it for a light without them.
+float contact_share(int index) {
+    int channel = int(light_extras[index].w + 0.5);
+    return channel == 1 ? screen_shares.g : (channel == 2 ? screen_shares.b : (channel == 3 ? screen_shares.a : 1.0));
+}
+#endif
+
+// The direct light of a point or spot light, which fades with its distance and, for a spot, toward the edge of its cone, and which the shadows of a light that casts them and its contact shadows hold back.
 vec3 light_point(int index, vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 diffuse_color, vec3 f0, float alpha) {
     vec4 place = light_positions[index];
     vec3 to_light = place.xyz - p;
@@ -438,6 +476,9 @@ vec3 light_point(int index, vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 di
         float along = clamp((dot(-l, light_directions[index].xyz) - extra.x) * extra.y, 0.0, 1.0);
         fade *= along * along;
     }
+#ifdef HAYLEN_OCCLUSION
+    fade *= contact_share(index);
+#endif
 #ifdef HAYLEN_SHADOWS
     int shadow = int(extra.z + 0.5) - 1;
     if (shadow >= 0 && fade > 0.0) {
@@ -478,6 +519,9 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
     vec3 ambient = vec3(0.0);
     vec3 sky = vec3(0.0);
     int count = int(light_counts.x + 0.5);
+#ifdef HAYLEN_OCCLUSION
+    screen_shares = texelFetch(sampler2D(view_occlusion, view_occlusion_sampler), ivec2(gl_FragCoord.xy), 0);
+#endif
 
     for (int index = 0; index < 128; ++index) {
         if (index >= count) {
@@ -494,6 +538,9 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
             if (shadow >= 0) {
                 lit = sample_sun_shadow(shadow, p, surface_normal, -direction.xyz);
             }
+#endif
+#ifdef HAYLEN_OCCLUSION
+            lit *= contact_share(index);
 #endif
             direct += reflect_light(n, v, -direction.xyz, diffuse_color, f0, alpha) * (color * lit);
         } else if (type == 3) {
@@ -528,12 +575,23 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
     }
 
 #ifdef HAYLEN_OCCLUSION
-    occlusion *= texelFetch(sampler2D(view_occlusion, view_occlusion_sampler), ivec2(gl_FragCoord.xy), 0).r;
+    occlusion *= mix(1.0, screen_shares.r, screen_light.x);
 #endif
     // A sky that gives a surface facing it the illuminance E has the radiance E / pi in every direction.
+    vec3 diffuse_light = ambient * occlusion;
+    vec3 mirrored = sky / kPi * occlude_reflection(n_dot_v, roughness, occlusion);
+#ifdef HAYLEN_OCCLUSION
+    // The indirect light of the screen adds the light it found and keeps the light of the sky for the share of its rays that found nothing, and the reflections of the screen replace the reflection of the sky by the share they found. An image of one texel gives its texel to every pixel.
+    ivec2 pixel = ivec2(gl_FragCoord.xy);
+    ivec2 bounce_last = textureSize(sampler2D(view_indirect, view_occlusion_sampler), 0) - 1;
+    ivec2 found_last = textureSize(sampler2D(view_reflections, view_occlusion_sampler), 0) - 1;
+    vec4 bounced = texelFetch(sampler2D(view_indirect, view_occlusion_sampler), min(pixel, bounce_last), 0);
+    vec4 found = texelFetch(sampler2D(view_reflections, view_occlusion_sampler), min(pixel, found_last), 0);
+    diffuse_light = diffuse_light * (1.0 - bounced.a) + bounced.rgb;
+    mirrored = mirrored * (1.0 - found.a) + found.rgb;
+#endif
     vec2 sky_share = reflect_sky(n_dot_v, roughness);
-    vec3 sky_reflection = sky / kPi * (f0 * sky_share.x + sky_share.y) * occlude_reflection(n_dot_v, roughness, occlusion);
-    return direct + diffuse_color / kPi * ambient * occlusion + sky_reflection;
+    return direct + diffuse_color / kPi * diffuse_light + mirrored * (f0 * sky_share.x + sky_share.y);
 }
 #endif
 
@@ -606,6 +664,15 @@ void main() {
 #ifdef HAYLEN_GBUFFER
     // The G-buffer keeps the normal of the surface without its normal texture, and the roughness of its material.
     frag_color = vec4(haylen_fold_normal(n), surface.y, 1.0);
+#ifdef HAYLEN_MOTION
+    // The pixel where the point of the surface lay in the frame before, through the matrices of the instance and of the view in that frame, and its distance along the camera then.
+    vec2 device = previous_clip.xy / previous_clip.w;
+    if (motion_pixels.z < 0.5) {
+        device.y = -device.y;
+    }
+    vec2 previous_pixel = (device * 0.5 + 0.5) * motion_pixels.xy;
+    frag_motion = vec4(gl_FragCoord.xy - previous_pixel, previous_distance, 1.0);
+#endif
 #else
 #ifdef HAYLEN_LIT
     vec3 surface_normal = n;

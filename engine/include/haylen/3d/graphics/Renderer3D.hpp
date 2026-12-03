@@ -7,6 +7,7 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -25,7 +26,7 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
-// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh, and the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, after the effects of the screen that its camera names ran on its surfaces, with several samples in each pixel that resolve into one after the view, weighted by their brightness where the device reads them one by one, which then covers its area of the destination in the output color space of its camera through the tone mapping that its camera names. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
+// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh, and the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, after the effects of the screen that its camera names ran on its surfaces and wrote the light of its screen, with several samples in each pixel that resolve into one after the view, weighted by their brightness where the device reads them one by one, which then covers its area of the destination in the output color space of its camera through the tone mapping that its camera names. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
 class Renderer3D final : public graphics::FrameSource {
   public:
     // Views reach their destination by order, lowest first, and views and canvases with the same order in the order they began.
@@ -48,14 +49,14 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t uploadedBytes = 0;
     };
 
-    // The data of one instance that its programs read, at a place of the uniform buffer of its world that is a multiple of `gpu::Device::kUniformBufferAlignment`: its world matrix by columns, the matrix that turns its normals and its tint in linear light.
-    static constexpr std::size_t kInstanceBlockSize = 144;
+    // The data of one instance that its programs read, at a place of the uniform buffer of its world that is a multiple of `gpu::Device::kUniformBufferAlignment`: its world matrix by columns, the matrix that turns its normals, its tint in linear light and its world matrix in the frame before, which the motion of the G-buffer reads.
+    static constexpr std::size_t kInstanceBlockSize = 208;
 
     // The most lights that light the surfaces of one view, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in.
     static constexpr std::size_t kMaxViewLights = 128;
 
-    // The data of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth and the settings of the clusters in six rows of four numbers, and four rows for each light.
-    static constexpr std::size_t kLightsBlockSize = (6 + 4 * kMaxViewLights) * 16;
+    // The data of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the settings of the clusters and the shares of the light of the screen in seven rows of four numbers, and four rows for each light.
+    static constexpr std::size_t kLightsBlockSize = (7 + 4 * kMaxViewLights) * 16;
 
     Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer);
     ~Renderer3D() override;
@@ -72,18 +73,21 @@ class Renderer3D final : public graphics::FrameSource {
     [[nodiscard]] gpu::Device::PixelFormat getColorFormat() const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat getDepthFormat() const noexcept;
 
+    // The tier of the renderer on its device, which decides how some effects of the screen run.
+    [[nodiscard]] Tier3D getTier() const noexcept;
+
     // The samples of each pixel of the views of the cameras that name none: 4 where the device draws 4 samples of the formats of the views, as every graphics API of the engine does, and otherwise the most it draws below 4.
     [[nodiscard]] int getDefaultSamples() const noexcept;
 
-    // Adds an effect that views run on their surfaces when their cameras name it, under a name that no connected effect holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from running the effect. The renderer offers `AmbientOcclusion3D` with its default options as `ambientOcclusion`. Throws `std::invalid_argument` for an empty name, no effect or a name that a connected effect holds.
+    // Adds an effect that views run on their surfaces when their cameras name it, under a name that no connected effect holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from running the effect. An effect that the device cannot run leaves its images to the effects around it, and the log says once why an effect runs another way or not at all. The renderer offers `AmbientOcclusion3D` as `ambientOcclusion`, `ContactShadows3D` as `contactShadows`, `ScreenReflections3D` as `screenReflections` and `ScreenGlobalIllumination3D` as `screenGlobalIllumination`, each with its default options. Throws `std::invalid_argument` for an empty name, no effect or a name that a connected effect holds.
     core::Connection addEffect(std::string name, std::shared_ptr<ViewEffect3D> effect, core::Lifetime owner = {});
 
     // Adds a tone mapping that views take when their cameras name it, a shader compiled from a source that includes `haylen/output3d.glsl`, under a name that no connected tone mapping holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the cameras that name it from drawing. The renderer offers `agx`, `aces`, `reinhard`, `cineon`, `neutral` and `none` the same way. Throws `std::invalid_argument` for an empty name, a shader without the four programs of a tone mapping, or a name that a connected tone mapping holds.
     core::Connection addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner = {});
 
-    // The time of the frame in seconds, which the automatic exposure of the views moves by, and whether a view of the frame adapts its exposure, which keeps an app that redraws on change drawing. The 3D plugin hands the renderer the real time of every frame.
+    // The time of the frame in seconds, which the automatic exposure of the views moves by, and whether a view of the frame adapts its exposure or runs an effect whose images still change while the view holds still, which keeps an app that redraws on change drawing. The 3D plugin hands the renderer the real time of every frame.
     void setFrameSeconds(float seconds) noexcept;
-    [[nodiscard]] bool isAdapting() const noexcept;
+    [[nodiscard]] bool isSettling() const noexcept;
 
     [[nodiscard]] const Stats& getStats() const noexcept;
     void reportStats(debug::Counters& counters) const override;

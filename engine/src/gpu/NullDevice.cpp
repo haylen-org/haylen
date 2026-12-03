@@ -360,6 +360,10 @@ void NullDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const 
         writeStream(state, offset, data.size());
     }
 
+    if (recordingWrites) {
+        bufferWrites.push_back({.buffer = buffer, .offset = offset, .bytes = std::vector<std::byte>(data.begin(), data.end())});
+    }
+
     ++currentFrame.bufferWrites;
 }
 
@@ -817,6 +821,8 @@ void NullDevice::commit() {
     recordedPasses = 0;
     imagesWritten = false;
     mipmapsGenerated = false;
+    std::swap(lastBufferWrites, bufferWrites);
+    bufferWrites.clear();
     ++frame;
 }
 

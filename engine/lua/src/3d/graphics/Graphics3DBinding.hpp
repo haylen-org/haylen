@@ -9,7 +9,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds and ambient occlusions, draws worlds through cameras with `render` and offers effects and tone mappings to the views of cameras with `addEffect` and `addToneMapping`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds and the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, tells the tier of the renderer with `tier`, draws worlds through cameras with `render` and offers effects and tone mappings to the views of cameras with `addEffect` and `addToneMapping`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -24,7 +24,7 @@ class Graphics3DBinding final {
     static int render(lua_State* L);
     [[nodiscard]] static haylen::graphics3d::Renderer3D::ViewOptions readViewOptions(lua_State* L, int index);
 
-    // Offers an effect to the cameras of 3D views under a name with `addEffect(name, effect, {owner})`, which returns the connection that removes it. The effect ends with its owner, and without one it takes the default owner.
+    // Offers an effect of the screen, of any of its classes, to the cameras of 3D views under a name with `addEffect(name, effect, {owner})`, which returns the connection that removes it. The effect ends with its owner, and without one it takes the default owner.
     static int addEffect(lua_State* L);
 
     // Offers a tone mapping to the cameras of 3D views under a name with `addToneMapping(name, shader, {owner})`, which returns the connection that removes it. The tone mapping ends with its owner, and without one it takes the default owner.
@@ -32,6 +32,9 @@ class Graphics3DBinding final {
     [[nodiscard]] static int pushOwner(lua_State* L, int index);
     [[nodiscard]] static haylen::core::Lifetime getLifetime(lua_State* L, int owner);
     static void pushConnection(lua_State* L, int owner, haylen::core::Connection connection);
+
+    // Returns the tier of the 3D renderer on this device with `tier()`, `'modern'` or `'portable'`.
+    static int tier(lua_State* L);
 
     // Returns the format that the views of cameras without a color format draw their light into on this device with `colorFormat()`, `rgba16Float`, or `rgba8Srgb` where the device draws, blends or filters no half floats.
     static int colorFormat(lua_State* L);

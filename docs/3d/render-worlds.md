@@ -128,6 +128,12 @@ A light that casts shadows takes these options:
 
 The biases keep a surface from shadowing itself, which shows as stripes or dots, called shadow acne. Raise them when acne shows, and lower them when shadows start a little away from the objects that cast them. A spot light that casts shadows keeps its `outerConeAngle` below a right angle, since one shadow map covers its cone. The [rendering guide](rendering.md#shadows) explains how views draw shadows.
 
+A directional, spot or point light whose `contactShadows` is `true` also takes the contact shadows of the views whose cameras name the effect `contactShadows`: the short shadows where surfaces meet, which the texels of a shadow map are too coarse for, for the first three such lights of a view, as the [rendering guide](rendering.md#contact-shadows) explains.
+
+```lua
+local lamp = world:addLight({type = 'point', intensity = 60, position = m.vec3(0, 1.5, 0), range = 6, contactShadows = true})
+```
+
 ## Instances and their handles
 
 The function `world:add` returns a `MeshInstance3D`, whose properties read and write the world. The handle stays valid until the instance is removed. A removed instance reads `valid` as `false`, and its other properties raise an error. A later instance never takes the handle of a removed one, so a handle that an app kept by mistake never moves another object. An instance keeps its world alive, and a world takes only its own instances.

@@ -32,7 +32,9 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/Utf8.hpp"
@@ -109,6 +111,28 @@ class RenderBenchmark final {
 
   private:
     using Draw = std::function<void(core::Engine&)>;
+
+    // An effect of the screen that draws nothing and declares the channels of the occlusion image it writes, so two views of the same G-buffer differ only in the program of their lit surfaces: the plain one, or the one that reads the light of the screen.
+    class ScreenLightProbe final : public graphics3d::ViewEffect3D {
+      public:
+        explicit ScreenLightProbe(gpu::Device::ColorMask channels) : written(channels) {}
+
+        [[nodiscard]] Support getSupport(graphics3d::Tier3D, const gpu::Device::Capabilities&) const override {
+            return {};
+        }
+        [[nodiscard]] Needs getNeeds(graphics3d::Tier3D, const gpu::Device::Capabilities&) const override {
+            return {};
+        }
+        [[nodiscard]] Outputs getOutputs(graphics3d::Tier3D, const gpu::Device::Capabilities&) const override {
+            return {.occlusion = written};
+        }
+        bool render(const Surfaces&) override {
+            return false;
+        }
+
+      private:
+        gpu::Device::ColorMask written;
+    };
 
     // Runs the drawing of a measurement inside a real frame.
     class DrawingScene final : public core::Scene {
@@ -220,6 +244,8 @@ class RenderBenchmark final {
         });
         // clang-format on
 
+        measureScreenLight(engine, gpu);
+
         for (int index = 0; index < 1000; ++index) {
             const math::Vec3 place{static_cast<float>(index % 40) * 1.3F - 26.0F, 1.6F, -static_cast<float>(index / 40) * 1.3F + 4.0F};
             const math::Color color{0.5F + 0.5F * static_cast<float>(index % 3) / 2.0F, 0.7F, 1.0F - 0.5F * static_cast<float>(index % 5) / 4.0F, 1.0F};
@@ -232,6 +258,34 @@ class RenderBenchmark final {
             current.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
+    }
+
+    // A lit floor that covers the screen under a sun and a hemisphere light, with one sample in each pixel, through a view whose effect writes no light of the screen and through one whose effect writes the occlusion image, so the difference is what the lit program pays to read the light of the screen, the occlusion image and the black texels of the reflections and the indirect light, on each pixel of the screen.
+    static void measureScreenLight(core::Engine& engine, BenchmarkGpu& gpu) {
+        graphics3d::MeshData3D floorData;
+        floorData.positions = {{-60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, -60.0F}, {-60.0F, 0.0F, -60.0F}};
+        floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+        floorData.indices = {0, 1, 2, 0, 2, 3};
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), floorData), .materials = {graphics3d::Material3D::create({.roughness = 0.5F})}}));
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+
+        graphics3d::Renderer3D& renderer = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        const core::Connection plain = renderer.addEffect("benchmarkPlain", std::make_shared<ScreenLightProbe>(gpu::Device::ColorMask::None));
+        const core::Connection screen = renderer.addEffect("benchmarkScreen", std::make_shared<ScreenLightProbe>(gpu::Device::ColorMask::Red));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 3.0F, 0.0F};
+        camera.lookAt({0.0F, 0.0F, -1.0F});
+        camera.samples = 1;
+        for (const auto& [effect, name] : {std::pair{"benchmarkPlain", "3D view, lit floor, plain program"}, std::pair{"benchmarkScreen", "3D view, lit floor, light of the screen"}}) {
+            camera.effects = {effect};
+            // clang-format off
+            measure(engine, gpu, name, [world, camera](core::Engine& current) {
+                current.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            });
+            // clang-format on
+        }
     }
 
     // Ten thousand sprites in runs of one texture each, as an atlas per layer draws them, then the same sprites alternating textures, which breaks every batch.

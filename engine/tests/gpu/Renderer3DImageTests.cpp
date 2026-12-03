@@ -24,12 +24,16 @@
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
+#include "haylen/3d/graphics/ScreenReflections3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -115,6 +119,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
 
     // The world, the meshes and the engine with its device go before the surface they draw into.
     void TearDown() override {
+        methods.clear();
         world.reset();
         triangle = {};
         target = {};
@@ -212,8 +217,8 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         static_cast<void>(world->add({.mesh = mesh, .materials = {material}, .transform = math::Mat4::compose({0.0F, 0.0F, z}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
     }
 
-    // Draws the world through the camera into the target in one frame of the engine, with the 2D of `overlay` after it, and reads the target back.
-    [[nodiscard]] graphics::Image readScene(std::function<void(graphics2d::Renderer2D&)> overlay = {}) {
+    // Draws the world through the camera into the target for the frames, two unless the test lets the history of effects gather, with the 2D of `overlay` after it, and reads the target back.
+    [[nodiscard]] graphics::Image readScene(std::function<void(graphics2d::Renderer2D&)> overlay = {}, int frames = 2) {
         // clang-format off
         fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, overlay](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(target);
@@ -225,7 +230,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
             engine.getFrameComposer().endCapture();
         }));
         // clang-format on
-        fixture->frames(2);
+        fixture->frames(frames);
 
         std::optional<graphics::Image> image;
         std::string failure;
@@ -271,6 +276,17 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         EXPECT_NEAR(actual.b, expected.b, kTolerance) << "at " << x << ", " << y;
     }
 
+    // The frames that a view draws before a test reads the effects whose history gathers samples over the frames.
+    static constexpr int kSettleFrames = 24;
+
+    // Offers the ambient occlusion by each of its methods under the names `hemisphere` and `horizons`.
+    void addMethods() {
+        graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        graphics::Device& graphics = fixture->engine().getGraphics();
+        methods.push_back(renderer.addEffect("hemisphere", std::make_shared<graphics3d::AmbientOcclusion3D>(graphics, graphics3d::AmbientOcclusion3D::Options{.method = graphics3d::AmbientOcclusion3D::Method::Hemisphere})));
+        methods.push_back(renderer.addEffect("horizons", std::make_shared<graphics3d::AmbientOcclusion3D>(graphics, graphics3d::AmbientOcclusion3D::Options{.method = graphics3d::AmbientOcclusion3D::Method::Horizons})));
+    }
+
     // The side of the images of the shadows under a grazing sun, and the height of the wall that casts them.
     static constexpr int kGrazingSide = 512;
     static constexpr float kWallHeight = 10.0F;
@@ -303,6 +319,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         return edge;
     }
 
+    std::vector<core::Connection> methods;
     std::unique_ptr<test::LoggedErrors> errors;
     std::unique_ptr<test::OffscreenSurface> surface;
     std::unique_ptr<test::EngineFixture> fixture;
@@ -1156,7 +1173,7 @@ TEST_P(GpuRenderer3DTest, EndsAViewWithLogarithmicDepthAtTheFarPlaneOfItsCamera)
     expectColor(readScene(), 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
-// The ambient occlusion of a view darkens the ambient light of a floor and a wall where they meet and leaves it as it was a meter and more away from the crease, and the surfaces take it with and without logarithmic depth alike.
+// The ambient occlusion darkens the ambient light in the crease where a floor meets a wall, by the points of the hemisphere and by the horizons with their history, with standard and logarithmic depth, and leaves the light of the surfaces away from the crease as it is.
 TEST_P(GpuRenderer3DTest, DarkensTheAmbientLightInTheCreaseOfAFloorAndAWall) {
     constexpr int kSide = 256;
     target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
@@ -1168,50 +1185,183 @@ TEST_P(GpuRenderer3DTest, DarkensTheAmbientLightInTheCreaseOfAFloorAndAWall) {
     camera.lookAt({0.0F, -1.0F, -2.0F});
     const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const int crease = static_cast<int>(camera.project({0.0F, -1.0F, -2.0F}, destination).y);
+    addMethods();
 
-    for (const bool logarithmic : {false, true}) {
-        camera.logarithmicDepth = logarithmic;
-        camera.effects.clear();
-        const graphics::Image plain = readScene();
-        camera.effects = {"ambientOcclusion"};
-        const graphics::Image occluded = readScene();
+    for (const char* method : {"hemisphere", "horizons"}) {
+        for (const bool logarithmic : {false, true}) {
+            camera.logarithmicDepth = logarithmic;
+            camera.effects.clear();
+            const graphics::Image plain = readScene();
+            camera.effects = {method};
+            const graphics::Image occluded = readScene({}, kSettleFrames);
 
-        float darkest = 1.0F;
-        for (int y = std::max(0, crease - 4); y <= std::min(kSide - 1, crease + 4); ++y) {
-            for (int x = kSide / 4; x < kSide * 3 / 4; ++x) {
-                darkest = std::min(darkest, readLight(occluded, x, y) / std::max(readLight(plain, x, y), 1e-4F));
-            }
-        }
-
-        EXPECT_LT(darkest, 0.8F) << "with logarithmic depth " << logarithmic;
-        for (int y = 0; y < kSide; ++y) {
-            if (std::abs(y - crease) < 48) {
-                continue;
+            float darkest = 1.0F;
+            for (int y = std::max(0, crease - 4); y <= std::min(kSide - 1, crease + 4); ++y) {
+                for (int x = kSide / 4; x < kSide * 3 / 4; ++x) {
+                    darkest = std::min(darkest, readLight(occluded, x, y) / std::max(readLight(plain, x, y), 1e-4F));
+                }
             }
 
-            for (int x = 0; x < kSide; ++x) {
-                EXPECT_NEAR(readLight(occluded, x, y), readLight(plain, x, y), kLightTolerance) << "at " << x << ", " << y << " with logarithmic depth " << logarithmic;
+            EXPECT_LT(darkest, 0.8F) << method << " with logarithmic depth " << logarithmic;
+            for (int y = 0; y < kSide; ++y) {
+                if (std::abs(y - crease) < 48) {
+                    continue;
+                }
+
+                for (int x = 0; x < kSide; ++x) {
+                    ASSERT_NEAR(readLight(occluded, x, y), readLight(plain, x, y), kLightTolerance) << "at " << x << ", " << y << " by " << method << " with logarithmic depth " << logarithmic;
+                }
             }
         }
     }
 }
 
-// A floor that fills the view under a steep camera hides none of its own ambient light, up to the pixels at the edges of the view, whose samples that land outside the view hide nothing instead of reading the depth at the edge.
-TEST_P(GpuRenderer3DTest, LeavesAFloorUnoccludedToTheEdgesOfTheView) {
-    addLit(makeWall(true), math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
+// A floor that fills the view under a steep camera, lit from straight above by a sun with contact shadows and by the sky, keeps its light up to the pixels at the edges of the view with every effect of the screen, in half floats and in the 8 bits of a device without them, whose coarse steps of light turn even a slight darkening into a whole step: the rays and taps that land outside the view find nothing instead of reading the edge, and the horizons find the floor along each slice in the plane of the slice, so the floor raises no horizon above itself.
+TEST_P(GpuRenderer3DTest, LeavesAFloorAsItIsToTheEdgesOfTheViewWithEveryEffect) {
+    const graphics3d::Material3D polished = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 0.2F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {polished}, .transform = math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
     static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    static_cast<void>(world->addLight({.intensity = 2.0F, .direction = {0.0F, -1.0F, 0.0F}, .contactShadows = true}));
     camera.position = {0.0F, 1.0F, 3.0F};
     camera.lookAt({0.0F, -1.0F, 1.0F});
-    const graphics::Image plain = readScene();
-    camera.effects = {"ambientOcclusion"};
-    const graphics::Image occluded = readScene();
+    addMethods();
 
-    for (int y = 0; y < kSize; ++y) {
-        for (int x = 0; x < kSize; ++x) {
-            ASSERT_GT(readLight(plain, x, y), 0.1F) << "The floor does not fill the view at " << x << ", " << y << ".";
-            EXPECT_NEAR(readLight(occluded, x, y), readLight(plain, x, y), kLightTolerance) << "at " << x << ", " << y;
+    for (const std::optional<gpu::Device::PixelFormat> format : {std::optional<gpu::Device::PixelFormat>{}, std::optional(gpu::Device::PixelFormat::Rgba8Srgb)}) {
+        camera.colorFormat = format;
+        camera.effects.clear();
+        const graphics::Image plain = readScene();
+        const char* light = format ? "8 bits" : "the format of the device";
+        for (const char* effect : {"hemisphere", "horizons", "contactShadows", "screenReflections", "screenGlobalIllumination"}) {
+            camera.effects = {effect};
+            const graphics::Image affected = readScene({}, kSettleFrames);
+            for (int y = 0; y < kSize; ++y) {
+                for (int x = 0; x < kSize; ++x) {
+                    ASSERT_GT(readLight(plain, x, y), 0.1F) << "The floor does not fill the view at " << x << ", " << y << ".";
+                    ASSERT_NEAR(readLight(affected, x, y), readLight(plain, x, y), kLightTolerance) << "at " << x << ", " << y << " with " << effect << " in " << light;
+                }
+            }
         }
     }
+}
+
+// A box that moves away from where its occlusion darkened the floor leaves no trail behind: the history of the floor where the box stood holds a surface it no longer shows, which the depth of the frame before rejects, and the history around it is clipped to the light that the floor shows now, so two frames after the move the floor there is as bright as the floor without occlusion.
+TEST_P(GpuRenderer3DTest, ForgetsTheOcclusionOfABoxThatMovedAway) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    addLit(makeWall(true), math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
+    const graphics3d::Material3D gray = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F});
+    const graphics3d::MeshInstance3D box = world->add({.mesh = makeCube(0.6F), .materials = {gray}, .transform = math::Mat4::compose({-1.0F, 0.3F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    camera.position = {0.0F, 4.0F, 3.0F};
+    camera.lookAt({});
+    camera.samples = 1;
+    addMethods();
+    camera.effects = {"horizons"};
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Vec3 beside = camera.project({-0.6F, 0.0F, 0.0F}, destination);
+    const graphics::Image settled = readScene({}, kSettleFrames);
+
+    world->setTransform(box, math::Mat4::compose({1.5F, 0.3F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    const graphics::Image moved = readScene();
+    camera.effects.clear();
+    const graphics::Image plain = readScene();
+    const float open = readLight(plain, static_cast<int>(beside.x), static_cast<int>(beside.y));
+    EXPECT_LT(readLight(settled, static_cast<int>(beside.x), static_cast<int>(beside.y)), open * 0.9F);
+    EXPECT_NEAR(readLight(moved, static_cast<int>(beside.x), static_cast<int>(beside.y)), open, kLightTolerance);
+}
+
+// A box on a floor under a low sun without shadow maps holds back the light of the sun on the floor beside it where its contact shadows reach, on the side away from the sun near the side of the box that the camera sees, and leaves the floor farther away and toward the sun in full light.
+TEST_P(GpuRenderer3DTest, ShadowsTheFloorWhereABoxMeetsItWithContactShadows) {
+    constexpr int kSide = 256;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    addLit(makeWall(true), math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
+    addLit(makeCube(0.4F), math::Mat4::compose({0.0F, 0.2F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-1.0F, -0.3F, 0.0F}.getNormalized(), .contactShadows = true}));
+    camera.position = {0.0F, 3.0F, 2.0F};
+    camera.lookAt({});
+    camera.samples = 1;
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    // clang-format off
+    const auto lightAt = [&](const graphics::Image& image, math::Vec3 point) {
+        const math::Vec3 pixel = camera.project(point, destination);
+        return readLight(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y));
+    };
+    // clang-format on
+    const graphics::Image plain = readScene();
+    camera.effects = {"contactShadows"};
+    const graphics::Image shadowed = readScene({}, kSettleFrames);
+
+    EXPECT_LT(lightAt(shadowed, {-0.26F, 0.0F, 0.15F}), lightAt(plain, {-0.26F, 0.0F, 0.15F}) * 0.5F);
+    for (const math::Vec3 point : {math::Vec3{-1.2F, 0.0F, 0.0F}, math::Vec3{0.5F, 0.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 0.8F}}) {
+        EXPECT_NEAR(lightAt(shadowed, point), lightAt(plain, point), kLightTolerance) << "at " << point.x << ", " << point.z;
+    }
+}
+
+// A polished metal floor without a sky to reflect mirrors a glowing red box that stands on it with the reflections of the screen, which take the light the view drew in the frame before, and stays black where its reflection leaves the view, while on a device that draws into or filters no half floats it reflects nothing but the sky.
+TEST_P(GpuRenderer3DTest, MirrorsAGlowingBoxInAPolishedFloorWithTheReflectionsOfTheScreen) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const graphics3d::Material3D mirror = graphics3d::Material3D::create({.baseColor = math::Color::white(), .metallic = 1.0F, .roughness = 0.0F});
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {mirror}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {glow}, .transform = math::Mat4::compose({0.0F, 0.5F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.position = {0.0F, 1.0F, 2.0F};
+    camera.lookAt({0.0F, 0.0F, -1.0F});
+    camera.samples = 1;
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Vec3 mirrored = camera.project({0.0F, -0.4F, -1.6F}, destination);
+    const graphics::Image plain = readScene();
+    camera.effects = {"screenReflections"};
+    const graphics::Image reflected = readScene({}, kSettleFrames);
+
+    const math::Color plainColor = plain.getPixel(static_cast<int>(mirrored.x), static_cast<int>(mirrored.y)).getLinear();
+    const math::Color seen = reflected.getPixel(static_cast<int>(mirrored.x), static_cast<int>(mirrored.y)).getLinear();
+    EXPECT_LT(plainColor.r, 0.02F);
+
+    // A device that draws into or filters no half floats keeps no light of the frame before, so the floor reflects the sky alone, as without the effect.
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    if (graphics3d::ScreenReflections3D(graphics).getSupport(renderer.getTier(), graphics.getGpu().getCapabilities()).state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        EXPECT_NEAR(seen.r, plainColor.r, kLightTolerance);
+        return;
+    }
+
+    EXPECT_GT(seen.r, 0.5F);
+    EXPECT_LT(seen.g, 0.05F);
+    EXPECT_LT(reflected.getPixel(kSide / 2, kSide - 1).getLinear().r, 0.02F);
+}
+
+// A rough white floor beside a glowing red wall takes red light that the wall bounces onto it with the global illumination of the screen, strongest near the wall, while the floor without it stays dark, and stays as dark on a device where the effect falls back to the light of the sky.
+TEST_P(GpuRenderer3DTest, BouncesTheLightOfAGlowingWallOntoTheFloorWithTheGlobalIlluminationOfTheScreen) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.baseColor = math::Color::white(), .roughness = 1.0F});
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {white}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}, .transform = math::Mat4::compose({-1.0F, 0.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
+    camera.position = {1.0F, 2.5F, 2.5F};
+    camera.lookAt({-0.5F, 0.0F, 0.0F});
+    camera.samples = 1;
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Vec3 near = camera.project({-0.8F, 0.0F, 0.0F}, destination);
+    const graphics::Image plain = readScene();
+    camera.effects = {"screenGlobalIllumination"};
+    const graphics::Image bounced = readScene({}, kSettleFrames);
+
+    const math::Color before = plain.getPixel(static_cast<int>(near.x), static_cast<int>(near.y)).getLinear();
+    const math::Color after = bounced.getPixel(static_cast<int>(near.x), static_cast<int>(near.y)).getLinear();
+    EXPECT_LT(before.r, 0.01F);
+
+    // The portable tier and a device without half floats trace no global illumination, so the floor keeps the light of the sky alone, as without the effect.
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    if (graphics3d::ScreenGlobalIllumination3D(graphics).getSupport(renderer.getTier(), graphics.getGpu().getCapabilities()).state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        EXPECT_NEAR(after.r, before.r, kLightTolerance);
+        return;
+    }
+
+    EXPECT_GT(after.r, 0.05F);
+    EXPECT_LT(after.g, after.r * 0.2F);
 }
 
 // A floor lit by a square rectangle light takes the light that the reflection of the mesh program gathers over the square, the diffuse light of Lambert and the reflection of GGX with Fresnel, which the test sums over a grid of points of the square, within the error of the fit of the linearly transformed cosines: a rough plastic seen from above under a light of 10 nits a meter above it, and a smoother metal under one of 4 nits, whose light is its reflection alone, seen at a slant with the light where it mirrors the view, so the table is read along the right axes.

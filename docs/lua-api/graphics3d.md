@@ -19,6 +19,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
 | [`graphics3d.newAmbientOcclusion(options)`](#graphics3dnewambientocclusionoptions) | A new ambient occlusion | [AmbientOcclusion3D](#ambientocclusion3d) |
+| [`graphics3d.newContactShadows(options)`](#graphics3dnewcontactshadowsoptions) | New contact shadows | [ContactShadows3D](#contactshadows3d) |
+| [`graphics3d.newScreenReflections(options)`](#graphics3dnewscreenreflectionsoptions) | New reflections of the screen | [ScreenReflections3D](#screenreflections3d) |
+| [`graphics3d.newScreenGlobalIllumination(options)`](#graphics3dnewscreenglobalilluminationoptions) | A new global illumination of the screen | [ScreenGlobalIllumination3D](#screenglobalillumination3d) |
+| [`graphics3d.tier()`](#graphics3dtier) | A string | [Effects](#effects) |
 | [`graphics3d.addEffect(name, effect, options)`](#graphics3daddeffectname-effect-options) | A `Connection` | [Effects](#effects) |
 | [`graphics3d.addToneMapping(name, shader, options)`](#graphics3daddtonemappingname-shader-options) | A `Connection` | [Tone mappings](#tone-mappings) |
 
@@ -558,6 +562,7 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `shadowDistance` | number | `50` | The distance from the camera in meters where the shadows of a directional light end, above 0. Another value raises `The shadow distance of a light must be a finite number of meters above 0.` |
 | `shadowBias` | number | `1` | How far a point moves toward the light before it looks up its shadow, in texels, 0 or more. |
 | `shadowNormalBias` | number | `1` | How far a point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light, 0 or more. A bias below 0 raises `The shadow biases of a light must be finite numbers of texels of 0 or more.` |
+| `contactShadows` | boolean | `false` | Whether a directional, spot or point light takes the contact shadows of the views whose cameras name `contactShadows`, for the first three such lights of a view, as the [rendering guide](../3d/rendering.md#contact-shadows) explains. |
 | `outerConeAngle` | number | `math.pi / 4` | The angle from the direction of a spot light, in radians, where its light ends. Angles that do not run from 0 or more to a larger outer angle of at most `math.pi / 2` raise `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` |
 | `size` | `Vec2` | `(1, 1)` | The width and the height of a rectangle light in meters, above 0. Another value raises `The size of a light must be a finite width and height in meters above 0.` |
 | `widthAxis` | `Vec3` | `(1, 0, 0)` | The direction that the width of a rectangle light runs along, turned to cross its `direction` at a length of 1. A vector along the direction raises `The width axis of a rectangle light must be a finite vector that does not lie along its direction.` |
@@ -625,11 +630,23 @@ end
 
 ## Effects
 
-The effects of the screen run on the surfaces of a view before they light themselves, in the order that the `effects` of its camera name them, as the [rendering guide](../3d/rendering.md#effects-of-the-screen) explains. The renderer offers the built-in ambient occlusion as `'ambientOcclusion'`.
+The effects of the screen run on the surfaces of a view before they light themselves, in the order that the `effects` of its camera name them, as the [rendering guide](../3d/rendering.md#effects-of-the-screen) explains. The renderer offers the built-in ones as `'ambientOcclusion'`, `'contactShadows'`, `'screenReflections'` and `'screenGlobalIllumination'`, each with its default options. Every effect has the method `effect:support()`, which returns how it runs on this device: a table whose `state` is `'supported'`, `'fallback'` where it runs another way, or `'unsupported'` where views leave it out, and whose `reason` says why for the last two.
+
+### graphics3d.tier()
+
+Returns the tier of the 3D renderer on this device: `'modern'` where buffers serve as storage that shaders read and write, and `'portable'` on WebGL2 and OpenGL ES 3.0, as the [rendering guide](../3d/rendering.md#tiers) explains.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+if graphics3d.tier() == 'portable' then
+    print(graphics3d.newScreenGlobalIllumination():support().reason)
+end
+```
 
 ### graphics3d.addEffect(name, effect, options)
 
-Offers the effect, an `AmbientOcclusion3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the effect, an `AmbientOcclusion3D`, `ContactShadows3D`, `ScreenReflections3D` or `ScreenGlobalIllumination3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -671,19 +688,22 @@ camera.toneSettings = m.vec4(1.5, 0, 0, 0)
 
 ## AmbientOcclusion3D
 
-An ambient occlusion with options of its own, which darkens the ambient and hemisphere light where the surfaces around a point hide the sky above it. Its properties read and write, and each takes the check of the options:
+An ambient occlusion with options of its own, which darkens the ambient and hemisphere light where the surfaces around a point hide the sky above it, as the [rendering guide](../3d/rendering.md#ambient-occlusion) explains. Its properties read and write, and each takes the check of the options:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `radius` | number | `0.5` | The distance in meters within which surfaces hide one another, above 0. |
 | `intensity` | number | `1` | The strength of the darkening, 0 or more. |
-| `bias` | number | `0.05` | The share of the radius by which a surface must lie in front of a point to hide it, from 0 up to 1, which keeps flat surfaces from darkening themselves. |
+| `bias` | number | `0.05` | The share of the radius by which a surface must lie in front of a point of the hemisphere to hide it, from 0 up to 1, which keeps flat surfaces from darkening themselves. |
+| `method` | string or `nil` | `nil` | `'horizons'` or `'hemisphere'`, or `nil` for the horizons on the modern tier and the hemisphere on the portable tier. An unknown method raises an error that names it. |
+| `history` | number | `0.9` | The share of the history of the horizons that each frame keeps, from 0 to 0.98. |
 
 A value that a check refuses raises its sentence:
 
 - `The radius of ambient occlusion must be a number of meters above 0.`
 - `The intensity of ambient occlusion must be a number of 0 or more.`
 - `The bias of ambient occlusion must be a share of its radius from 0 up to 1.`
+- `The history of a denoiser must be a share from 0 to 0.98 of the light that each frame keeps.`
 
 ### graphics3d.newAmbientOcclusion(options)
 
@@ -692,7 +712,93 @@ Returns a new `AmbientOcclusion3D`, whose options are its properties. An unknown
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
-local occlusion = graphics3d.newAmbientOcclusion({radius = 0.8})
+local occlusion = graphics3d.newAmbientOcclusion({radius = 0.8, method = 'horizons'})
 occlusion.intensity = 1.2
 graphics3d.addEffect('closeOcclusion', occlusion)
+```
+
+## ContactShadows3D
+
+Contact shadows with options of their own, the short shadows where surfaces meet, which hold back the light of the first three lights of a view that ask for `contactShadows`, as the [rendering guide](../3d/rendering.md#contact-shadows) explains. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `length` | number | `0.25` | The length of the rays toward the lights in meters, above 0. |
+| `thickness` | number | `0.1` | The thickness in meters that a surface takes behind what the view sees, above 0. |
+| `history` | number | `0.8` | The share of the history of the rays that each frame keeps, from 0 to 0.98. |
+
+A value that a check refuses raises its sentence:
+
+- `The length of contact shadows must be a number of meters above 0.`
+- `The thickness of contact shadows must be a number of meters above 0.`
+- `The history of a denoiser must be a share from 0 to 0.98 of the light that each frame keeps.`
+
+### graphics3d.newContactShadows(options)
+
+Returns new `ContactShadows3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local long = graphics3d.newContactShadows({length = 0.6, thickness = 0.2})
+graphics3d.addEffect('longContact', long)
+camera.effects = {'longContact'}
+```
+
+## ScreenReflections3D
+
+Reflections of the screen with options of their own, which show what the view sees in the surfaces that mirror it, as the [rendering guide](../3d/rendering.md#reflections-of-the-screen) explains. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `distance` | number | `10` | The farthest a ray travels in meters, above 0. |
+| `thickness` | number | `0.3` | The thickness in meters that a surface takes behind what the view sees, above 0. |
+| `maxRoughness` | number | `0.6` | The roughness from which surfaces reflect only the sky, from 0 to 1. |
+| `history` | number | `0.9` | The share of the history of the rays that each frame keeps, from 0 to 0.98. |
+
+A value that a check refuses raises its sentence:
+
+- `The distance of the reflections of the screen must be a number of meters above 0.`
+- `The thickness of the reflections of the screen must be a number of meters above 0.`
+- `The most rough surface that the reflections of the screen reach must have a roughness from 0 to 1.`
+- `The history of a denoiser must be a share from 0 to 0.98 of the light that each frame keeps.`
+
+### graphics3d.newScreenReflections(options)
+
+Returns new `ScreenReflections3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local mirror = graphics3d.newScreenReflections({distance = 30, maxRoughness = 0.4})
+graphics3d.addEffect('farReflections', mirror)
+camera.effects = {'ambientOcclusion', 'farReflections'}
+```
+
+## ScreenGlobalIllumination3D
+
+A global illumination of the screen with options of its own, the light that the surfaces a view sees bounce onto one another, which runs on the modern tier and falls back to the light of the sky on the portable tier, as the [rendering guide](../3d/rendering.md#global-illumination-of-the-screen) explains. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `distance` | number | `2` | The farthest a ray travels in meters, above 0. |
+| `thickness` | number | `0.3` | The thickness in meters that a surface takes behind what the view sees, above 0. |
+| `history` | number | `0.95` | The share of the history of the rays that each frame keeps, from 0 to 0.98. |
+
+A value that a check refuses raises its sentence:
+
+- `The distance of the global illumination of the screen must be a number of meters above 0.`
+- `The thickness of the global illumination of the screen must be a number of meters above 0.`
+- `The history of a denoiser must be a share from 0 to 0.98 of the light that each frame keeps.`
+
+### graphics3d.newScreenGlobalIllumination(options)
+
+Returns a new `ScreenGlobalIllumination3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local bounce = graphics3d.newScreenGlobalIllumination({distance = 4})
+graphics3d.addEffect('wideBounce', bounce)
+camera.effects = {'ambientOcclusion', 'wideBounce'}
 ```

@@ -198,12 +198,23 @@ class NullDevice final : public Device {
         std::span<const std::byte> pixels{};
     };
 
+    // A write of `writeBuffer` in the frame that the device committed last, with its bytes, which the device keeps only while a test records writes.
+    struct WrittenBuffer {
+        Buffer buffer{};
+        std::size_t offset = 0;
+        std::vector<std::byte> bytes;
+    };
+
     void setRecordingWrites(bool value) noexcept {
         recordingWrites = value;
     }
 
     [[nodiscard]] const std::vector<WrittenRegion>& getLastWrites() const noexcept {
         return writtenRegions;
+    }
+
+    [[nodiscard]] const std::vector<WrittenBuffer>& getLastBufferWrites() const noexcept {
+        return lastBufferWrites;
     }
 
     // What the frame committed last did, and how many programs were prepared ahead of being made.
@@ -376,6 +387,8 @@ class NullDevice final : public Device {
     bool recordingWrites = false;
     std::vector<std::byte> writtenPixels;
     std::vector<WrittenRegion> writtenRegions;
+    std::vector<WrittenBuffer> bufferWrites;
+    std::vector<WrittenBuffer> lastBufferWrites;
 };
 
 } // namespace haylen::gpu

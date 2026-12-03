@@ -1,4 +1,4 @@
--- Ambient occlusion: a corner of a room with boxes, a stack and spheres on its floor under the sky, whose ambient light darkens in the creases, under the spheres and between the boxes with the built-in ambient occlusion of the camera, at three radii, or stays flat without it.
+-- Ambient occlusion: a corner of a room with boxes, a stack and spheres on its floor under the sky, whose ambient light darkens in the creases, under the spheres and between the boxes with the built-in ambient occlusion of the camera, measured by the horizons or by the points of the hemisphere, at three radii, or stays flat without it.
 local debugging = require('haylen.debug')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -14,9 +14,10 @@ local AmbientOcclusion = haylen.class('AmbientOcclusion', Test)
 
 local kModes = {{id = 'on', text = 'Occlusion on'}, {id = 'off', text = 'Occlusion off'}}
 local kRadii = {{id = '0.25', text = 'Radius 0.25 m'}, {id = '0.5', text = 'Radius 0.5 m'}, {id = '1', text = 'Radius 1 m'}}
+local kMethods = {{id = 'horizons', text = 'Horizons'}, {id = 'hemisphere', text = 'Hemisphere'}}
 
 local kCode = [[
-local occlusion = graphics3d.newAmbientOcclusion({radius = 0.5})
+local occlusion = graphics3d.newAmbientOcclusion({radius = 0.5, method = 'horizons'})
 graphics3d.addEffect('roomOcclusion', occlusion, {owner = self})
 camera.effects = {'roomOcclusion'}]]
 
@@ -41,16 +42,17 @@ function AmbientOcclusion:enter()
     end
     self.world:addLight({type = 'hemisphere', color = {r = 0.75, g = 0.82, b = 1, a = 1}, groundColor = {r = 0.4, g = 0.36, b = 0.3, a = 1}, intensity = 2.2})
     self.world:addLight({type = 'directional', color = {r = 1, g = 0.95, b = 0.85, a = 1}, intensity = 0.8, direction = m.vec3(1, -2, -1.5)})
-    self.occlusion = graphics3d.newAmbientOcclusion({radius = 0.5})
+    self.occlusion = graphics3d.newAmbientOcclusion({radius = 0.5, method = 'horizons'})
     graphics3d.addEffect('roomOcclusion', self.occlusion, {owner = self})
     self.eye = graphics3d.newCamera({position = m.vec3(1.8, 2.2, 4.2), clearColor = Test.stageColor, effects = {'roomOcclusion'}})
     self.eye:lookAt(m.vec3(-0.8, 0.5, -0.8))
     self:frame({
-        hint = 'With occlusion the creases of the room, the floor under the spheres and the gaps between the boxes darken softly, while the open floor and the walls keep their light, and no dark halo crosses from an object onto the wall behind it.',
+        hint = 'With occlusion the creases of the room, the floor under the spheres and the gaps between the boxes darken softly, while the open floor and the walls keep their light, and no dark halo crosses from an object onto the wall behind it. The horizons darken the creases most and gather over a few frames without noise.',
         code = kCode,
         controls = {
             ui.formField{label = 'Occlusion', ui.stepper{id = 'mode', items = kModes, selected = 'on', onChange = function(event) self.eye.effects = event.value == 'on' and {'roomOcclusion'} or {} end}},
             ui.formField{label = 'Radius', ui.stepper{id = 'radius', items = kRadii, selected = '0.5', onChange = function(event) self.occlusion.radius = tonumber(event.value) end}},
+            ui.formField{label = 'Method', ui.stepper{id = 'method', items = kMethods, selected = 'horizons', onChange = function(event) self.occlusion.method = event.value end}},
         },
         focus = 'mode',
     })
