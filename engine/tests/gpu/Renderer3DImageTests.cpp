@@ -889,6 +889,49 @@ TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheAntialiasingOfTheCamer
     EXPECT_GT(countPartial(filtered), kSize / 2);
     expectColor(filtered, kSize / 2, kSize / 2, math::Color::white());
     expectColor(filtered, 1, 1, math::Color::black());
+
+    camera.antialiasing = "smaa";
+    const graphics::Image morphed = readScene();
+    EXPECT_GT(countPartial(morphed), kSize / 2);
+    expectColor(morphed, kSize / 2, kSize / 2, math::Color::white());
+    expectColor(morphed, 1, 1, math::Color::black());
+}
+
+// The edge of a white wall that leans a little off the vertical draws long stairs, which subpixel morphological antialiasing turns into a ramp of partial light along each stair, while the same edge upright keeps every pixel fully lit or dark.
+TEST_P(GpuRenderer3DTest, TurnsTheStairsOfALeaningEdgeIntoARampAndKeepsAnUprightEdgeSharpWithSmaa) {
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    camera.position = {};
+    camera.lookAt({0.0F, 0.0F, -1.0F});
+    camera.samples = 1;
+    camera.antialiasing = "smaa";
+    // clang-format off
+    const auto countPartial = [](const graphics::Image& image) {
+        int partial = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float light = image.getPixel(x, y).getLinear().g;
+                partial += light > 0.02F && light < 0.98F ? 1 : 0;
+            }
+        }
+        return partial;
+    };
+    // clang-format on
+
+    // The right edge of the wall, ten meters from its middle, passes through the middle of the view.
+    // clang-format off
+    const auto placeWall = [](float angle) {
+        return math::Mat4::compose({-10.0F * std::cos(angle), -10.0F * std::sin(angle), -2.0F}, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, angle), {1.0F, 1.0F, 1.0F});
+    };
+    // clang-format on
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = makeWall(false), .materials = {white}, .transform = placeWall(0.08F)});
+    const graphics::Image leaning = readScene();
+    EXPECT_GT(countPartial(leaning), kSize / 2);
+    expectColor(leaning, 2, kSize / 2, math::Color::white());
+    expectColor(leaning, kSize - 3, kSize / 2, math::Color::black());
+
+    world->setTransform(wall, placeWall(0.0F));
+    const graphics::Image upright = readScene();
+    EXPECT_EQ(countPartial(upright), 0);
 }
 
 // A white box that slides across a black view under temporal antialiasing leaves no trail: a pixel that the box left a few pixels behind is black again, since the history is clipped to the light around each pixel, and the box itself stays white where it moves along its own motion.

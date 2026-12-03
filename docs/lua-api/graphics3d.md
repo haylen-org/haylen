@@ -28,6 +28,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.addAntialiasing(name, antialiasing, options)`](#graphics3daddantialiasingname-antialiasing-options) | A `Connection` | [Antialiasing](#antialiasing) |
 | [`graphics3d.newTemporalAntialiasing(options)`](#graphics3dnewtemporalantialiasingoptions) | A new temporal antialiasing | [TemporalAntialiasing3D](#temporalantialiasing3d) |
 | [`graphics3d.newFxaa(options)`](#graphics3dnewfxaaoptions) | A new fast approximate antialiasing | [Fxaa3D](#fxaa3d) |
+| [`graphics3d.newSmaa(options)`](#graphics3dnewsmaaoptions) | A new subpixel morphological antialiasing | [Smaa3D](#smaa3d) |
 | [`graphics3d.addPostEffect(name, effect, options)`](#graphics3daddposteffectname-effect-options) | A `Connection` | [Effects of the lens](#effects-of-the-lens) |
 | [`graphics3d.newBloom(options)`](#graphics3dnewbloomoptions) | A new bloom | [Bloom3D](#bloom3d) |
 | [`graphics3d.newLensFlares(options)`](#graphics3dnewlensflaresoptions) | New lens flares | [LensFlares3D](#lensflares3d) |
@@ -66,7 +67,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `background` | table | no image, `fit` of `'cover'` and `intensity` of `1` | The background image that `'image'` shows behind the surfaces of the view: `image`, a flat texture, `fit`, `'stretch'`, `'cover'` or `'contain'`, and `intensity`, the factor of its light, 0 or more, as the [guide](../3d/cameras.md#background-images) explains. A table takes the defaults for what it leaves out, and `nil` takes them all back. A texture of another kind raises `The background image of a camera must be a flat texture, not one of the kind "<kind>".`, and another intensity raises `The intensity of the background of a camera must be a finite number of at least 0.` |
 | `depthPrepass` | boolean | `false` | Whether the view draws the depth of its opaque surfaces before it lights them, as the [rendering guide](../3d/rendering.md#depth-prepass) explains. |
 | `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down, to which an antialiasing that gathers samples over frames adds its own. |
-| `antialiasing` | string or `nil` | `nil` | The name of the antialiasing that smooths the edges of the view after its samples resolve: `'temporal'`, `'fxaa'` or one that [`graphics3d.addAntialiasing`](#graphics3daddantialiasingname-antialiasing-options) added, as the [rendering guide](../3d/rendering.md#antialiasing) explains, or `nil` for none. A name that no antialiasing holds raises `No antialiasing of 3D views has the name "<name>". Add the antialiasing with "addAntialiasing" before a camera names it.` when the camera draws. |
+| `antialiasing` | string or `nil` | `nil` | The name of the antialiasing that smooths the edges of the view after its samples resolve: `'temporal'`, `'fxaa'`, `'smaa'` or one that [`graphics3d.addAntialiasing`](#graphics3daddantialiasingname-antialiasing-options) added, as the [rendering guide](../3d/rendering.md#antialiasing) explains, or `nil` for none. A name that no antialiasing holds raises `No antialiasing of 3D views has the name "<name>". Add the antialiasing with "addAntialiasing" before a camera names it.` when the camera draws. |
 | `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4, and 1 under an `antialiasing` that gathers samples over frames, such as `'temporal'`. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` |
 | `colorFormat` | string or `nil` | `nil` | The format of the image that the view draws its light into: `'rgba16Float'`, half floats with alpha, `'rg11B10Float'`, packed floats without alpha at half the memory, so the view covers what lies under it, or `'rgba8Srgb'`, 8 bits that keep the light compressed as `x / (1 + x)`, where opaque surfaces take the colors of floats while translucent surfaces and the edges that samples smooth mix the compressed light, so a translucent surface over bright light comes out darker, as the [rendering guide](../3d/rendering.md#color-formats) measures. `nil` takes the format of [`graphics3d.colorFormat`](#graphics3dcolorformat). Another format raises `A camera draws its light into "rgba16Float", "rg11B10Float" or "rgba8Srgb", not into "<format>".`, and a format the device does not draw, blend and filter raises `This device draws no 3D views into "<format>". Leave the color format of the camera unset for the format the device draws, "<format>".` when the camera draws. |
 | `outputColorSpace` | string | `'srgb'` | The colors that the view writes into its destination: `'srgb'`, `'displayP3'` with the wider primaries of Display P3 and the curve of sRGB, or `'linear'` without the curve, as the [rendering guide](../3d/rendering.md#output-color-space) explains. |
@@ -720,11 +721,11 @@ camera.toneSettings = m.vec4(1.5, 0, 0, 0)
 
 ## Antialiasing
 
-An antialiasing smooths the edges of a view after its samples resolve, before its light reaches its destination, as the [rendering guide](../3d/rendering.md#antialiasing) explains. The renderer offers `'temporal'`, which gathers samples over frames, and `'fxaa'`, which smooths the edges of one frame, each with its default options. Every antialiasing has the method `antialiasing:support()`, which returns how it runs on this device as `effect:support()` does.
+An antialiasing smooths the edges of a view after its samples resolve, before its light reaches its destination, as the [rendering guide](../3d/rendering.md#antialiasing) explains. The renderer offers `'temporal'`, which gathers samples over frames, `'fxaa'`, which smooths the edges of one frame, and `'smaa'`, which turns the stairs of one frame back into lines, each with its default options. Every antialiasing has the method `antialiasing:support()`, which returns how it runs on this device as `effect:support()` does.
 
 ### graphics3d.addAntialiasing(name, antialiasing, options)
 
-Offers the antialiasing, a `TemporalAntialiasing3D` or an `Fxaa3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an antialiasing of 3D views. The antialiasing leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the antialiasing, a `TemporalAntialiasing3D`, an `Fxaa3D` or a `Smaa3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an antialiasing of 3D views. The antialiasing leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -791,6 +792,35 @@ local graphics3d = require('haylen.graphics3d')
 local crisp = graphics3d.newFxaa({subpixel = 0.25})
 graphics3d.addAntialiasing('crisp', crisp)
 camera.antialiasing = 'crisp'
+```
+
+## Smaa3D
+
+A subpixel morphological antialiasing with options of its own, which turns the stairs that the edges of one frame show back into the lines they came from, as the [rendering guide](../3d/rendering.md#antialiasing) explains. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `threshold` | number | `0.1` | The change of brightness under which a pixel holds no edge, from 0 to 1. |
+| `localContrast` | number | `2` | How many times a change around a pixel may be stronger than its own before its edge goes, 1 or more. |
+| `searchSteps` | integer | `16` | The most pixels that the search follows an edge each way, from 1 to 64. |
+| `cornerRounding` | number | `0.25` | The share of the blend that the sharp corner of a shape keeps, from 0 for square corners to 1 for corners rounded as any stair. |
+
+A value that a check refuses raises its sentence:
+
+- `The threshold and the corner rounding of subpixel morphological antialiasing must be numbers from 0 to 1.`
+- `The local contrast of subpixel morphological antialiasing must be a finite number of at least 1.`
+- `The search steps of subpixel morphological antialiasing must be from 1 to 64.`
+
+### graphics3d.newSmaa(options)
+
+Returns a new `Smaa3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local sharp = graphics3d.newSmaa({threshold = 0.05, cornerRounding = 0})
+graphics3d.addAntialiasing('sharp', sharp)
+camera.antialiasing = 'sharp'
 ```
 
 ## Effects of the lens

@@ -30,6 +30,7 @@
 #include "haylen/3d/graphics/LightShafts3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
+#include "haylen/3d/graphics/Smaa3D.hpp"
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -2688,6 +2689,7 @@ Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addEffect("screenGlobalIllumination", std::make_shared<ScreenGlobalIllumination3D>(device)));
     static_cast<void>(addAntialiasing("temporal", std::make_shared<TemporalAntialiasing3D>(device)));
     static_cast<void>(addAntialiasing("fxaa", std::make_shared<Fxaa3D>(device)));
+    static_cast<void>(addAntialiasing("smaa", std::make_shared<Smaa3D>(device)));
     static_cast<void>(addPostEffect("bloom", std::make_shared<Bloom3D>(device)));
     static_cast<void>(addPostEffect("lensFlares", std::make_shared<LensFlares3D>(device)));
     static_cast<void>(addPostEffect("lightShafts", std::make_shared<LightShafts3D>(device)));

@@ -282,6 +282,7 @@ Samples smooth the edges of triangles, but not what one surface draws inside a p
 | --- | --- | --- |
 | `temporal` | Offsets the samples of the view by a different share of a pixel in every frame and gathers them in a history that follows the motion of the surfaces. | Most 3D apps, with one sample in each pixel. It smooths edges, thin lines and shimmering detail as if each pixel held many samples. |
 | `fxaa` | Finds the edges that one frame shows by the contrast of their brightness and reads the light across each edge. | Devices with little time to spare, views that hold still, and views that must not depend on the frames before. It softens the image a little and keeps the edges of details thinner than a pixel. |
+| `smaa` | Finds the stairs that the edges of one frame show, follows each edge to its ends and blends each pixel across the edge by how much of it the line through the stair covers. | Views that need sharp images without a history, such as stills, captures, user interfaces in 3D and views of text and lines. It keeps the image sharp away from edges and keeps the sharp corners of shapes, but like `fxaa` it cannot rebuild details thinner than a pixel. |
 
 Temporal antialiasing offsets the samples along the points of the sequence of Halton in bases 2 and 3, a different share of a pixel in each of 8 frames. The view draws a G-buffer with the motion of each pixel since the frame before, without the offsets, and the history follows that motion to where each surface lay, reads it through a cubic filter that keeps it sharp, and clips it to the spread of the light around the pixel, so a surface that moves or uncovers another takes its new light at once and leaves no trail. It works on light compressed by its brightest channel, so a bright highlight weighs no more than a dim pixel on an edge. Blended surfaces draw no motion, so they move with the surfaces behind them and can smear a little. The history starts over in the first frame, after the view changes its size, after `camera:cut()`, which an app calls when it cuts to another shot, and for an instance that `world:teleport` moves without motion. A camera with temporal antialiasing that names no `samples` draws one sample in each pixel, since the history gathers far more.
 
@@ -294,6 +295,19 @@ camera:cut()
 
 -- A jump of the player that leaves no smear.
 world:teleport(player, m.compose({0, 0, 40}))
+```
+
+Subpixel morphological antialiasing runs in three passes. The first marks the edges between each pixel and the pixels before it in its row and in its column, where the brightness changes past the `threshold`, and drops an edge whose change is more than `localContrast` times weaker than the strongest change around it, so a strong edge does not mark the faint stairs beside it. The second follows each edge both ways, up to `searchSteps` pixels, until it ends or another edge crosses it. The edges that cross its two ends tell a stair, which crosses its ends toward opposite sides, or a step that ends on one side, from a plain edge, which keeps its pixels as they are. The line through the stair then gives each pixel along it the share of the pixel that the other side covers. Where the edge that crosses an end goes on past the next pixel, the end is a sharp corner of a shape rather than one stair, and the blend there keeps the share `cornerRounding`. The third pass mixes each pixel with its neighbors across the edges by those shares.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+camera.antialiasing = 'smaa'
+
+-- Edges of fainter contrast and square corners.
+local sharp = graphics3d.newSmaa({threshold = 0.05, cornerRounding = 0})
+graphics3d.addAntialiasing('sharp', sharp, {owner = self})
+camera.antialiasing = 'sharp'
 ```
 
 An app that redraws on change keeps drawing while the history of a still view settles, about 50 frames with the default `feedback`. An app or a plugin adds a method of its own with [`graphics3d.addAntialiasing`](../lua-api/graphics3d.md#graphics3daddantialiasingname-antialiasing-options), or in C++ with `Renderer3D::addAntialiasing` and a class that implements `Antialiasing3D`, the interface that the built-in methods implement, which can ask the view for the motion of its surfaces and a jitter of its own.

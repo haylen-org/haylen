@@ -1,0 +1,160 @@
+#include "haylen/3d/graphics/Smaa3D.hpp"
+
+#include <array>
+#include <cmath>
+#include <format>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string_view>
+#include <vector>
+
+#include "3d/graphics/ScreenPass3D.hpp"
+#include "core/EmbeddedFiles.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Texture.hpp"
+
+namespace haylen::graphics3d {
+
+// The programs of the method and the images of the edges and of the weights that it keeps for each slot of a view.
+struct Smaa3D::State {
+    struct Images {
+        graphics::GpuObject<gpu::Device::Image> edges;
+        graphics::GpuObject<gpu::Device::Image> weights;
+        int width = 0;
+        int height = 0;
+    };
+
+    // The blocks of `smaa3d_edges` and `smaa3d_weights`, laid out under the std140 rules, whose rows `smaa3d.glsl` describes.
+    struct Block {
+        std::array<float, 4> settings{};
+    };
+
+    static constexpr std::array<std::string_view, 3> kPrograms{"smaa3d_edges", "smaa3d_weights", "smaa3d_blend"};
+    static constexpr std::size_t kLightSlot = 0;
+    static constexpr std::size_t kWeightsSlot = 1;
+
+    // The edges and the shares of the blend lie between 0 and 1, which 8 bits hold.
+    static constexpr gpu::Device::PixelFormat kFormat = gpu::Device::PixelFormat::Rgba8;
+
+    State(graphics::Device& graphics, const Options& settings);
+
+    void loadShader();
+    [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height);
+
+    graphics::Device& device;
+    std::optional<graphics::Shader> shader;
+    Options options;
+    std::vector<Images> slots;
+};
+
+Smaa3D::State::State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
+
+void Smaa3D::Options::check() const {
+    if (!(std::isfinite(threshold) && threshold >= 0.0F && threshold <= 1.0F && std::isfinite(cornerRounding) && cornerRounding >= 0.0F && cornerRounding <= 1.0F)) {
+        throw std::invalid_argument("The threshold and the corner rounding of subpixel morphological antialiasing must be numbers from 0 to 1.");
+    }
+
+    if (!(std::isfinite(localContrast) && localContrast >= 1.0F)) {
+        throw std::invalid_argument("The local contrast of subpixel morphological antialiasing must be a finite number of at least 1.");
+    }
+
+    if (searchSteps < 1 || searchSteps > kMaxSearchSteps) {
+        throw std::invalid_argument(std::format("The search steps of subpixel morphological antialiasing must be from 1 to {}.", kMaxSearchSteps));
+    }
+}
+
+void Smaa3D::State::loadShader() {
+    if (shader) {
+        return;
+    }
+
+    shader = graphics::Shader::parse(core::EmbeddedFiles::getSmaa3DShader());
+    shader->prepare(device);
+}
+
+// A slot keeps its images while the view keeps its size.
+Smaa3D::State::Images& Smaa3D::State::prepareImages(std::size_t view, int width, int height) {
+    if (view >= slots.size()) {
+        slots.resize(view + 1);
+    }
+
+    Images& images = slots[view];
+    if (images.edges.isValid() && images.width == width && images.height == height) {
+        return images;
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    images.edges = device.own(gpu.makeImage({.width = width, .height = height, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-smaa3d-edges"}));
+    images.weights = device.own(gpu.makeImage({.width = width, .height = height, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-smaa3d-weights"}));
+    images.width = width;
+    images.height = height;
+    return images;
+}
+
+Smaa3D::Smaa3D(graphics::Device& device) : Smaa3D(device, Options{}) {}
+
+Smaa3D::Smaa3D(graphics::Device& device, const Options& options) {
+    options.check();
+    state = std::make_unique<State>(device, options);
+}
+
+Smaa3D::~Smaa3D() = default;
+
+const Smaa3D::Options& Smaa3D::getOptions() const noexcept {
+    return state->options;
+}
+
+void Smaa3D::setOptions(const Options& value) {
+    value.check();
+    state->options = value;
+}
+
+Antialiasing3D::Support Smaa3D::getSupport(Tier3D, const gpu::Device::Capabilities&) const {
+    return {};
+}
+
+Antialiasing3D::Needs Smaa3D::getNeeds(Tier3D, const gpu::Device::Capabilities&) const {
+    return {};
+}
+
+math::Vec2 Smaa3D::getJitter(std::uint64_t) const {
+    return {};
+}
+
+// The edges of the light, the weights of each edge and the blend of the light by its weights each take a pass of their own, the last into the output image of the view.
+Antialiasing3D::Result Smaa3D::render(const Frame& frame) {
+    State& current = *state;
+    current.loadShader();
+    const State::Images& images = current.prepareImages(frame.view, frame.width, frame.height);
+    const Options& options = current.options;
+    const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+
+    const State::Block edging{.settings = {options.threshold, options.localContrast, frame.compresses ? 1.0F : 0.0F, 0.0F}};
+    gpu::Device::Bindings light;
+    light.textures[State::kLightSlot] = frame.light;
+    light.samplers[State::kLightSlot] = nearest;
+    const gpu::Device::Pipeline edges = ScreenPass3D::getPipeline(current.device, *current.shader, 0, State::kPrograms[0], State::kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::ColorAttachment edgesColor{.image = images.edges.get(), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, edgesColor, frame.width, frame.height, edges, light, std::as_bytes(std::span(&edging, 1)), "haylen-smaa3d-edges-pass");
+
+    const State::Block weighing{.settings = {static_cast<float>(options.searchSteps), options.cornerRounding, 0.0F, 0.0F}};
+    gpu::Device::Bindings edgeBindings;
+    edgeBindings.textures[State::kLightSlot] = images.edges.get();
+    edgeBindings.samplers[State::kLightSlot] = nearest;
+    const gpu::Device::Pipeline weights = ScreenPass3D::getPipeline(current.device, *current.shader, 1, State::kPrograms[1], State::kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::ColorAttachment weightsColor{.image = images.weights.get(), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, weightsColor, frame.width, frame.height, weights, edgeBindings, std::as_bytes(std::span(&weighing, 1)), "haylen-smaa3d-weights-pass");
+
+    gpu::Device::Bindings blending = light;
+    blending.textures[State::kWeightsSlot] = images.weights.get();
+    blending.samplers[State::kWeightsSlot] = nearest;
+    const gpu::Device::Pipeline blend = ScreenPass3D::getPipeline(current.device, *current.shader, 2, State::kPrograms[2], frame.format, gpu::Device::ColorMask::All);
+    const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, blend, blending, {}, "haylen-smaa3d-blend-pass");
+    return {.light = frame.output, .settling = false};
+}
+
+} // namespace haylen::graphics3d

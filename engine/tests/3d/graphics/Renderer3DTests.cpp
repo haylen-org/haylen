@@ -295,10 +295,13 @@ TEST_F(Renderer3DTest, SmoothsTheLightOfAViewWithTheAntialiasingOfItsCamera) {
     fixture.frames(1);
     EXPECT_TRUE(recording->history);
 
-    // The built-in methods draw a pass each, fast approximate antialiasing after the resolve of the samples of the view, and temporal antialiasing after a G-buffer for the motion it follows and a view of one sample.
+    // The built-in methods draw after the resolve of the samples of the view: fast approximate antialiasing one pass, subpixel morphological antialiasing three, for its edges, its weights and its blend, and temporal antialiasing one after a G-buffer for the motion it follows and a view of one sample.
     camera.antialiasing = "fxaa";
     fixture.frames(1);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 4U);
+    camera.antialiasing = "smaa";
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 6U);
     camera.antialiasing = "temporal";
     fixture.frames(1);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 4U);
@@ -1082,7 +1085,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     Camera3D side = camera;
     side.viewport = {0.75F, 0.0F, 0.25F, 0.25F};
     side.clear = Camera3D::Clear::Depth;
-    side.antialiasing = "fxaa";
+    side.antialiasing = "smaa";
     camera.antialiasing = "temporal";
     camera.postEffects = {"bloom", "lensFlares", "lightShafts"};
     camera.depthPrepass = true;

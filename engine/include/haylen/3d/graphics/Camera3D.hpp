@@ -240,7 +240,7 @@ class Camera3D final {
     // The offset of the view in pixels, right and down, which the antialiasing of the camera adds its own jitter to when it gathers samples over frames.
     math::Vec2 jitter{};
 
-    // The name of the antialiasing that smooths the edges of the view after its samples resolve, one that `Renderer3D::addAntialiasing` added, or empty for none. The renderer offers `temporal`, which gathers the samples of a jitter over the frames, and `fxaa`, which smooths the edges that one frame shows.
+    // The name of the antialiasing that smooths the edges of the view after its samples resolve, one that `Renderer3D::addAntialiasing` added, or empty for none. The renderer offers `temporal`, which gathers the samples of a jitter over the frames, `fxaa`, which smooths the edges that one frame shows, and `smaa`, which rebuilds the lines of the stairs that one frame shows.
     std::string antialiasing{};
 
     // The count of the cuts of the camera, which `cut` raises. A view whose camera holds another count than in the frame before starts its history over.

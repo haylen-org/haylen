@@ -37,7 +37,10 @@ void ScreenPass3D::draw(graphics::Device& device, graphics::FrameComposer& compo
 
     constexpr std::array<float, 4> kTurn{1.0F, 0.0F, 0.0F, 1.0F};
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(kTurn)));
-    gpu.applyUniforms(kSettingsBlock, settings);
+    if (!settings.empty()) {
+        gpu.applyUniforms(kSettingsBlock, settings);
+    }
+
     gpu.draw(0, 3, 1);
     composer.endPass();
 }

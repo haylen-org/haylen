@@ -264,6 +264,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/ScreenReflections3D.cpp
   src/3d/graphics/ScreenTrace3D.cpp
   src/3d/graphics/ShadowPlanner3D.cpp
+  src/3d/graphics/Smaa3D.cpp
   src/3d/graphics/TangentSpace3D.cpp
   src/3d/graphics/TemporalAntialiasing3D.cpp
   src/3d/graphics/ViewLight3D.cpp
@@ -1022,6 +1023,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/history3d.glsl" SYM
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl" SYMBOL getSky3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/taa3d.glsl" SYMBOL getTaa3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl" SYMBOL getFxaa3DShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl" SYMBOL getSmaa3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl" SYMBOL getFlare3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl" SYMBOL getShafts3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl" SYMBOL getBloom3DShader VARIANTS "bloom3d_down=" "bloom3d_down_first=HAYLEN_FIRST" "bloom3d_up=HAYLEN_UP" "bloom3d_combine=HAYLEN_COMBINE")

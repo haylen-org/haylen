@@ -10,6 +10,7 @@
 #include "3d/graphics/LightShafts3DBinding.hpp"
 #include "3d/graphics/ScreenGlobalIllumination3DBinding.hpp"
 #include "3d/graphics/ScreenReflections3DBinding.hpp"
+#include "3d/graphics/Smaa3DBinding.hpp"
 #include "3d/graphics/TemporalAntialiasing3DBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -46,6 +47,10 @@ std::shared_ptr<haylen::graphics3d::Antialiasing3D> ViewEffect3DBinding::checkAn
 
     if (lua::Userdata::test<haylen::graphics3d::Fxaa3D>(L, index) != nullptr) {
         return lua::Userdata::checkShared<haylen::graphics3d::Fxaa3D>(L, index);
+    }
+
+    if (lua::Userdata::test<haylen::graphics3d::Smaa3D>(L, index) != nullptr) {
+        return lua::Userdata::checkShared<haylen::graphics3d::Smaa3D>(L, index);
     }
 
     luaL_typeerror(L, index, "an antialiasing of 3D views");

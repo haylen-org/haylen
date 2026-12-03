@@ -14,7 +14,7 @@ class Shader;
 
 namespace haylen::graphics3d {
 
-// Draws the passes of the effects of 3D views that cover an image with one triangle of a program whose vertex stage is `screen_vs` of the shader library, whose settings take the uniform block of slot 0.
+// Draws the passes of the effects of 3D views that cover an image with one triangle of a program whose vertex stage is `screen_vs` of the shader library, whose settings, where it has any, take the uniform block of slot 0.
 class ScreenPass3D final {
   public:
     // The pipeline of a program of the shader that writes the channels of an image of the format, which the shader keeps under the index of the program, the format and the channels.

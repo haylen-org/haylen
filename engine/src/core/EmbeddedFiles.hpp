@@ -50,6 +50,7 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getSky3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getTaa3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getFxaa3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getSmaa3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getBloom3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getFlare3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getShafts3DShader();
