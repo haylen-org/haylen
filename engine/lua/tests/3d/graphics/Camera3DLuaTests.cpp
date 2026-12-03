@@ -50,14 +50,14 @@ TEST_F(Camera3DLuaTest, TakesItsOptionsAsProperties) {
     EXPECT_EQ(lua("return f(camera:verticalFieldOfView(1.5))"), "0.66");
 }
 
-// A camera takes the light of its view to the screen through AgX unless it names another curve of tone mapping or none, and refuses a curve that does not exist.
+// A camera takes the light of its view to the screen through AgX in the colors of sRGB unless it names another tone mapping or output color space, with the four settings of its tone mapping.
 TEST_F(Camera3DLuaTest, TakesTheToneMappingOfItsView) {
-    fixture.runLua("camera = graphics3d.newCamera({toneMapping = 'aces'})");
-    EXPECT_EQ(lua("return graphics3d.newCamera().toneMapping .. ' ' .. camera.toneMapping"), "agx aces");
+    fixture.runLua("camera = graphics3d.newCamera({toneMapping = 'aces', toneSettings = m.vec4(1, 2, 3, 4), outputColorSpace = 'linear'})");
+    EXPECT_EQ(lua("return graphics3d.newCamera().toneMapping .. ' ' .. camera.toneMapping .. ' ' .. camera.outputColorSpace .. ' ' .. f(camera.toneSettings.x, camera.toneSettings.w)"), "agx aces linear 1.00 4.00");
 
-    fixture.runLua("camera.toneMapping = 'none'");
-    EXPECT_EQ(lua("return camera.toneMapping"), "none");
-    EXPECT_NE(lua("camera.toneMapping = 'filmic'").find("unknown value 'filmic'"), std::string::npos);
+    fixture.runLua("camera.toneMapping = 'none' camera.outputColorSpace = 'displayP3'");
+    EXPECT_EQ(lua("return camera.toneMapping .. ' ' .. camera.outputColorSpace"), "none displayP3");
+    EXPECT_NE(lua("camera.outputColorSpace = 'rec2020'").find("unknown value 'rec2020'"), std::string::npos);
 }
 
 // A camera takes the look of AgX, the white point of Reinhard and a grading of its colors, whose defaults change nothing, and refuses values it cannot use.

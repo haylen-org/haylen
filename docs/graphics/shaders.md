@@ -89,7 +89,7 @@ haylen app shaders my-game
 haylen app shaders my-game --force
 ```
 
-A source declares exactly one `@program`, whose vertex shader is `haylen_vs`. Otherwise the command stops with `The shader <path> must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl".`. That program compiles ten times: as variants with the defines of each kind of draw, and once more of each for lit canvases.
+A source declares exactly one `@program`, whose vertex shader is `haylen_vs` for a material or `haylen_output3d_vs` for a [tone mapping of 3D](../3d/rendering.md#tone-mappings-of-an-app). Otherwise the command stops with `The shader <path> must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl" or "haylen_output3d_vs" from "haylen/output3d.glsl".`. A tone mapping compiles four times, as `output3d`, `output3d_lut` with `HAYLEN_LUT`, `output3d_auto` with `HAYLEN_AUTO_EXPOSURE` and `output3d_lut_auto` with both. A material compiles ten times: as variants with the defines of each kind of draw, and once more of each for lit canvases.
 
 | Program | Defines | Draws |
 | --- | --- | --- |
@@ -190,13 +190,15 @@ void main() {
 @end
 ```
 
-The file `haylen/tone3d.glsl` holds the curves that take the linear light of a 3D view to the linear colors of a display of sRGB, and the expansion of the light of a view of 8 bits, the same functions that the output of a view runs, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. A program pastes them into its fragment stage with `@include_block haylen_tone3d`.
+The file `haylen/tone3d.glsl` holds the curves that take the linear light of a 3D view to linear colors, the grading of the light before them, the expansion of the light of a view of 8 bits and the fit of a color into a gamut, the same functions that the output of a view runs, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. A program pastes them into its fragment stage with `@include_block haylen_tone3d`, and the fit alone with `@include_block haylen_gamut3d`. A curve returns colors from 0 to 1 that may reach a little past them, which the output of a view clamps.
 
 | Name | Kind | Meaning |
 | --- | --- | --- |
-| `haylen_grade_light(vec3 light, vec4 red, vec4 green, vec4 blue)` | `vec3` | The light through the rows of a matrix, such as the white balance, hue and saturation of a grading, and then through the contrast in the fourth number of `red`, as stops around middle gray. |
-| `haylen_agx(vec3 light, vec4 look_slope, vec4 look_power)` | `vec3` | AgX, with the slope, the power and, in the fourth number of the slope, the saturation of a look, which applies when the fourth number of the power is 1. |
-| `haylen_aces(vec3 light)` | `vec3` | The fit of the reference transforms of ACES for a display of sRGB. |
+| `haylen_grade_light(vec3 light, vec4 red, vec4 green, vec4 blue)` | `vec3` | The light through the rows of a matrix, such as the white balance, hue and saturation of a grading. |
+| `haylen_contrast(vec3 light, float contrast)` | `vec3` | Light without channels below 0 through a contrast, as a factor of its stops around middle gray. |
+| `haylen_fit_gamut(vec3 light, vec3 weights)` | `vec3` | The light moved toward the gray of its luminance, by the weights of the luminance of its space, until no channel falls below 0, so a color outside the gamut keeps its hue. |
+| `haylen_agx(vec3 light, vec4 look_slope, vec4 look_power)` | `vec3` | AgX on light with the primaries of sRGB, with the slope, the power and, in the fourth number of the slope, the saturation of a look, which applies when the fourth number of the power is 1. |
+| `haylen_aces(vec3 light)` | `vec3` | The fit of the reference transforms of ACES on light with the primaries of sRGB. |
 | `haylen_reinhard(vec3 light, float white)` | `vec3` | The extended curve of Reinhard on each channel, which reaches 1 at the white point. |
 | `haylen_cineon(vec3 light)` | `vec3` | The filmic curve of Cineon, back in linear light. |
 | `haylen_neutral(vec3 light)` | `vec3` | The neutral curve, which keeps light below 0.76 and compresses the light above it. |
@@ -213,6 +215,18 @@ vec3 shown(vec3 light) {
 }
 @end
 ```
+
+The file `haylen/output3d.glsl` holds the output of a 3D view, which every tone mapping of 3D builds on, those of the engine and those of apps, as the [rendering guide](../3d/rendering.md#tone-mappings-of-an-app) explains. A tone mapping declares its program with the vertex stage `haylen_output3d_vs`, pastes `haylen_output3d_fragment` into its fragment stage, defines `vec3 haylen_tone_map(vec3 light)` and pastes `haylen_output3d_main` after it. Besides the functions of `haylen/tone3d.glsl`, the fragment block declares these names:
+
+| Name | Kind | Meaning |
+| --- | --- | --- |
+| `tone_settings` | `vec4` | The `toneSettings` of the camera. |
+| `look_slope`, `look_power` | `vec4` | The look of AgX of the camera, as `haylen_agx` takes it. |
+| `grade_blue.a` | `float` | The `whitePoint` of the camera. |
+| `haylen_to_output(vec3 light)`, `haylen_from_output(vec3 light)` | `vec3` | Light moved from the primaries of sRGB to those of the output color space of the camera, and back. |
+| `haylen_encode_srgb(vec3 linear)` | `vec3` | Linear colors encoded with the curve of sRGB. |
+
+The file `haylen/screen.glsl` holds the vertex stage `screen_vs` of the programs that cover the viewport with one triangle, with its body in the block `haylen_screen_vertex`, which `haylen_output3d_vs` pastes in. It hands the fragment stage `uv`, from 0 at the top-left corner of the viewport to 1 at the bottom-right one.
 
 ## Sprite data
 

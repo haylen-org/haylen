@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -31,12 +32,14 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
+#include "support/MaterialShaders.hpp"
 
 namespace haylen::graphics3d {
 
@@ -749,6 +752,57 @@ TEST_F(Renderer3DTest, RunsOnlyTheConnectedEffectsThatItsCameraNames) {
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
     EXPECT_THROW(static_cast<void>(getRenderer().addEffect("", effect)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(getRenderer().addEffect("empty", nullptr)), std::invalid_argument);
+}
+
+// A camera draws through the tone mapping it names, one of the engine or a shader of the app that an owner keeps, while a name that nobody added, a blocked connection, a name of the engine and a shader that is no tone mapping are refused.
+TEST_F(Renderer3DTest, DrawsThroughTheToneMappingThatItsCameraNames) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const graphics::Shader soft = graphics::Shader::parse(test::MaterialShaders::softTone(), "soft.shader");
+    camera.toneMapping = "soft";
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "No tone mapping of 3D views has the name \"soft\". Add the tone mapping with \"addToneMapping\" before a camera names it.");
+
+    std::optional<core::LifetimeSource> owner{std::in_place};
+    core::Connection connection = getRenderer().addToneMapping("soft", soft, owner->getLifetime());
+    refusal.clear();
+    fixture.frames(1);
+    EXPECT_TRUE(refusal.empty()) << refusal;
+    EXPECT_EQ(getRenderer().getStats().views, 1U);
+
+    connection.setBlocked(true);
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "The tone mapping of 3D views \"soft\" is blocked. Unblock its connection before a camera names it.");
+
+    owner.reset();
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "No tone mapping of 3D views has the name \"soft\". Add the tone mapping with \"addToneMapping\" before a camera names it.");
+
+    // Every curve of the engine draws through the same extension point.
+    for (const char* curve : {"agx", "aces", "reinhard", "cineon", "neutral", "none"}) {
+        camera.toneMapping = curve;
+        refusal.clear();
+        fixture.frames(1);
+        EXPECT_TRUE(refusal.empty()) << curve << ": " << refusal;
+    }
+
+    EXPECT_THROW(static_cast<void>(getRenderer().addToneMapping("agx", soft)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(getRenderer().addToneMapping("", soft)), std::invalid_argument);
+    try {
+        static_cast<void>(getRenderer().addToneMapping("tint", graphics::Shader::parse(test::MaterialShaders::tint(), "tint.shader")));
+        ADD_FAILURE() << "A material became a tone mapping.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string_view(error.what()), "The shader of the tone mapping of 3D views \"tint\" holds no program \"output3d\". Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the four programs of a tone mapping.");
+    }
 }
 
 // The built-in ambient occlusion measures the view at half its size and blurs it into the occlusion image in two passes after the G-buffer, and a frame that repeats it allocates no more than an empty frame.

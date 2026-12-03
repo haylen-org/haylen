@@ -153,6 +153,52 @@ The `toneMapping` of a camera picks the curve:
 
 The clear color of a view lies behind its surfaces in the same light, so the curve takes it too, and a camera whose background must match the color of the app around it takes `'none'`. The canvases of 2D and the UI never go through a curve, so they keep their exact colors over and under the views.
 
+### Tone mappings of an app
+
+Every curve above is a tone mapping that the renderer adds under its name, and an app or a plugin adds its own the same way with [`graphics3d.addToneMapping`](../lua-api/graphics3d.md#graphics3daddtonemappingname-shader-options). A tone mapping is a shader source under `content/shaders/` that includes `haylen/output3d.glsl` of the shader library and defines one function, `vec3 haylen_tone_map(vec3 light)`, between its two blocks. The function takes light without channels below 0, after the exposure and the grading, in the primaries of the output color space of the camera, and returns linear colors of the output from 0 to 1. The output does everything else: it fits the light into the gamut of the output, clamps what the curve returns, encodes it with the curve of sRGB and runs the grading after the curve. The four numbers of `toneSettings` of the camera reach the function as `tone_settings`, and the library also offers the curves of the engine and `haylen_to_output` and `haylen_from_output`, which move light between the primaries of sRGB and those of the output for a curve that works in primaries of its own.
+
+```glsl
+// The file `content/shaders/soft-tone.glsl`.
+@include haylen/output3d.glsl
+
+@fs soft_fs
+@include_block haylen_output3d_fragment
+
+vec3 haylen_tone_map(vec3 light) {
+    return 1.0 - exp(-light * tone_settings.x);
+}
+
+@include_block haylen_output3d_main
+@end
+
+@program soft haylen_output3d_vs soft_fs
+```
+
+The command `haylen app shaders` compiles such a source into the four programs of a tone mapping, as the [shader guide](../graphics/shaders.md#compiling) explains, and the app adds it before a camera names it:
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'))
+local camera = graphics3d.newCamera({toneMapping = 'soft', toneSettings = m.vec4(1.5, 0, 0, 0)})
+```
+
+A C++ plugin adds a shader the same way through `Renderer3D::addToneMapping`, so a tone mapping of a plugin reaches every view as a curve of the engine does.
+
+## Output color space
+
+The `outputColorSpace` of a camera names the colors that its view writes into its destination. `'srgb'`, the default, writes the colors of sRGB, which the window of an app shows. `'displayP3'` writes the colors of Display P3, with its wider red and green and the same curve, for a render target that a screen of Display P3 shows or that the app saves as an image of that space, so the colors of textures of Display P3 that sRGB cannot show keep their saturation there. `'linear'` writes linear colors without the curve, for a render target of floats that later passes read as light. Each color of the view comes into the gamut of the output with its hue kept before the curve, toward the gray of the same luminance, so a color that the output cannot show loses only the saturation that it lacks.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics3d = require('haylen.graphics3d')
+
+local poster = graphics.newRenderTarget(2048, 2048)
+local camera = graphics3d.newCamera({outputColorSpace = 'displayP3'})
+```
+
 ## Color grading
 
 The `grading` of a camera changes the colors of its view around its curve, and its defaults change nothing, so a camera without a grading keeps its colors exactly. Before the curve, it works on the light of the view:

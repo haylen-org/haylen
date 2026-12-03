@@ -20,6 +20,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
 | [`graphics3d.newAmbientOcclusion(options)`](#graphics3dnewambientocclusionoptions) | A new ambient occlusion | [AmbientOcclusion3D](#ambientocclusion3d) |
 | [`graphics3d.addEffect(name, effect, options)`](#graphics3daddeffectname-effect-options) | A `Connection` | [Effects](#effects) |
+| [`graphics3d.addToneMapping(name, shader, options)`](#graphics3daddtonemappingname-shader-options) | A `Connection` | [Tone mappings](#tone-mappings) |
 
 ## Camera3D
 
@@ -40,7 +41,8 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `physical` | table or `nil` | `nil` | A physical camera with `focalLength`, `sensor`, `aperture`, `shutterTime` and `iso`, whose defaults and meaning the [guide](../3d/cameras.md#physical-cameras) lists, and which gives the field of view and the exposure. `nil` takes `fieldOfView` and `exposure` back. |
 | `exposure` | number | `1` | The factor that light takes on its way to the screen without a physical camera, above 0. |
 | `autoExposure` | table or `nil` | `nil` | The automatic exposure of the view, with `minStops`, `-4`, and `maxStops`, `4`, the range around `exposure` that it stays in, `compensation`, `0`, the stops it adds to middle gray, and `speedUp`, `3`, and `speedDown`, `1`, the stops each second it moves toward a brighter and a darker image, as [automatic exposure](../3d/rendering.md#automatic-exposure) describes. A table takes the defaults for what it leaves out, and `nil` turns it off. |
-| `toneMapping` | string | `'agx'` | The curve that takes the light of the view to the colors of the screen, `'agx'`, `'aces'`, `'reinhard'`, `'cineon'`, `'neutral'` or `'none'`, which clips the light at 1 and keeps exact colors, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. Another name raises `unknown value '<name>'`. |
+| `toneMapping` | string | `'agx'` | The name of the tone mapping that takes the light of the view to the colors of the screen: `'agx'`, `'aces'`, `'reinhard'`, `'cineon'`, `'neutral'` or `'none'`, which clips the light at 1 and keeps exact colors, as the [rendering guide](../3d/rendering.md#tone-mapping) explains, or one that [`graphics3d.addToneMapping`](#graphics3daddtonemappingname-shader-options) added. |
+| `toneSettings` | `Vec4` | `(0, 0, 0, 0)` | Four numbers that the tone mapping of the view reads as `tone_settings`, such as the settings of a tone mapping of the app. |
 | `agxLook` | string | `'base'` | The look of `'agx'`: `'base'`, `'punchy'` with more contrast and saturation, or `'golden'` with warm highlights and calmer colors. |
 | `whitePoint` | number | `4` | The light that `'reinhard'` takes to white, 1 or more. |
 | `grading` | table | changes nothing | The grading of the colors of the view, with `temperature`, `tint`, `hue`, `saturation`, `contrast`, `brightness`, `lift`, `gamma`, `gain`, `lut`, a color table of the asset type `colorLut`, and `lutStrength`, as [color grading](../3d/rendering.md#color-grading) describes. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
@@ -53,6 +55,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down. |
 | `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` |
 | `colorFormat` | string or `nil` | `nil` | The format of the image that the view draws its light into: `'rgba16Float'`, half floats with alpha, `'rg11B10Float'`, packed floats without alpha at half the memory, so the view covers what lies under it, or `'rgba8Srgb'`, 8 bits that keep the light compressed as `x / (1 + x)`, where opaque surfaces take the colors of floats while translucent surfaces and the edges that samples smooth mix the compressed light, so a translucent surface over bright light comes out darker, as the [rendering guide](../3d/rendering.md#color-formats) measures. `nil` takes the format of [`graphics3d.colorFormat`](#graphics3dcolorformat). Another format raises `A camera draws its light into "rgba16Float", "rg11B10Float" or "rgba8Srgb", not into "<format>".`, and a format the device does not draw, blend and filter raises `This device draws no 3D views into "<format>". Leave the color format of the camera unset for the format the device draws, "<format>".` when the camera draws. |
+| `outputColorSpace` | string | `'srgb'` | The colors that the view writes into its destination: `'srgb'`, `'displayP3'` with the wider primaries of Display P3 and the curve of sRGB, or `'linear'` without the curve, as the [rendering guide](../3d/rendering.md#output-color-space) explains. |
 | `screen` | table | a screen of 1.6 by 0.9 meters around the origin that faces positive `z` | The corners `lowerLeft`, `lowerRight` and `upperLeft` of the rectangle of a `'screen'` projection, in meters. A table that leaves a corner out keeps its place. Corners that do not form a rectangle raise `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` |
 | `effects` | table | `{}` | The names of the effects of the screen that the view runs on its surfaces, in order, such as `'ambientOcclusion'`, as the [rendering guide](../3d/rendering.md#effects-of-the-screen) explains. A name that no effect holds raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` when the camera draws, and a camera with effects and an `obliquePlane` raises `A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.` |
 | `stereo` | table or `nil` | `nil` | The eyes of a stereo camera, `eyeSeparation`, `0.064`, and `convergence`, `2`, in meters, the `layout` that `graphics3d.render` lays them out by on the display, `'sideBySide'`, `'topAndBottom'`, `'anaglyph'`, `'parallaxBarrier'` or `'interlacedLines'`, `'sideBySide'` by default, and `swapEyes`, `false`, which gives the right eye the place of the left one, whose meaning the [guide](../3d/cameras.md#stereo) explains. A table that leaves a field out takes its default, and `nil` makes the camera see with one eye. A value that is not above 0 raises `The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.` |
@@ -585,7 +588,7 @@ Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or o
 | --- | --- | --- | --- |
 | `order` | integer | `0` | Views and 2D canvases reach the screen by order, lowest first, and those with the same order in the order they began. |
 
-A call outside the drawing of a frame raises `A 3D view draws only while the frame draws, such as in the render hook of a scene.`, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence of the field, such as `The field of view of a camera must be an angle above 0 and below pi radians.` A camera with effects on a device that samples no depth image of the format of the views raises `This device samples no depth image of the format of 3D views, so a camera on it cannot take effects, which read the depth of its surfaces.`
+A call outside the drawing of a frame raises `A 3D view draws only while the frame draws, such as in the render hook of a scene.`, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence of the field, such as `The field of view of a camera must be an angle above 0 and below pi radians.` A camera with effects on a device that samples no depth image of the format of the views raises `This device samples no depth image of the format of 3D views, so a camera on it cannot take effects, which read the depth of its surfaces.` A camera that names a tone mapping that nobody added raises `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.`, and one whose connection is blocked raises `The tone mapping of 3D views "<name>" is blocked. Unblock its connection before a camera names it.`
 
 ```lua
 local m = require('haylen.math')
@@ -640,6 +643,30 @@ local graphics3d = require('haylen.graphics3d')
 local soft = graphics3d.newAmbientOcclusion({radius = 1.5, intensity = 0.6})
 local connection = graphics3d.addEffect('softOcclusion', soft, {owner = self})
 camera.effects = {'softOcclusion'}
+```
+
+## Tone mappings
+
+A tone mapping takes the light of a view to the colors of the screen in the output color space of its camera, as the [rendering guide](../3d/rendering.md#tone-mappings-of-an-app) explains. The renderer offers `'agx'`, `'aces'`, `'reinhard'`, `'cineon'`, `'neutral'` and `'none'`, and an app or a plugin adds its own from a shader source that includes `haylen/output3d.glsl`.
+
+### graphics3d.addToneMapping(name, shader, options)
+
+Offers the tone mapping of the `Shader`, which `haylen app shaders` compiled from a source that includes `haylen/output3d.glsl`, to the cameras of 3D views under the name, and returns the `Connection` that removes it. The tone mapping leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the tone mapping ends with. |
+
+An empty name raises `A tone mapping of 3D views needs a name.`, a name that a connected tone mapping holds, such as `'agx'`, raises `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.`, a shader that is no tone mapping raises `The shader of the tone mapping of 3D views "<name>" holds no program "<program>". Compile a source that includes "haylen/output3d.glsl" with "haylen app shaders", which makes the four programs of a tone mapping.`, and an unknown option raises `Unknown option "<key>".`
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local connection = graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'), {owner = self})
+camera.toneMapping = 'soft'
+camera.toneSettings = m.vec4(1.5, 0, 0, 0)
 ```
 
 ## AmbientOcclusion3D

@@ -59,6 +59,8 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/c
 # The materials of the image tests compile into every program of a material, the way `haylen app shaders` compiles the materials of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/scattered-sampling.glsl" SYMBOL getScatteredSamplingShader VARIANTS "sprite=" "sprite_lit=HAYLEN_LIT" "batch=HAYLEN_BATCH" "batch_lit=HAYLEN_BATCH,HAYLEN_LIT" "text=HAYLEN_TEXT" "text_lit=HAYLEN_TEXT,HAYLEN_LIT" "mesh=HAYLEN_MESH" "mesh_lit=HAYLEN_MESH,HAYLEN_LIT" "shape=HAYLEN_SHAPE" "shape_lit=HAYLEN_SHAPE,HAYLEN_LIT")
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/backdrop-shift.glsl" SYMBOL getBackdropShiftShader VARIANTS "sprite=" "sprite_lit=HAYLEN_LIT" "batch=HAYLEN_BATCH" "batch_lit=HAYLEN_BATCH,HAYLEN_LIT" "text=HAYLEN_TEXT" "text_lit=HAYLEN_TEXT,HAYLEN_LIT" "mesh=HAYLEN_MESH" "mesh_lit=HAYLEN_MESH,HAYLEN_LIT" "shape=HAYLEN_SHAPE" "shape_lit=HAYLEN_SHAPE,HAYLEN_LIT")
+# The tone mapping of the image tests of 3D compiles into the four programs of a tone mapping, the way `haylen app shaders` compiles the tone mappings of apps.
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/soft-tone.glsl" SYMBOL getSoftToneShader VARIANTS "output3d=" "output3d_lut=HAYLEN_LUT" "output3d_auto=HAYLEN_AUTO_EXPOSURE" "output3d_lut_auto=HAYLEN_LUT,HAYLEN_AUTO_EXPOSURE")
 haylen_enable_warnings(haylen-gpu-tests)
 # The drivers of a laptop with two GPUs read which one the tests want from variables of the executable itself, which the variable `HAYLEN_TEST_GPU_LOW_POWER` turns to the integrated GPU.
 if(WIN32)

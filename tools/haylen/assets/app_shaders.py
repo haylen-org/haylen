@@ -14,11 +14,11 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class AppShaders:
-    """Compiles the shaders under `content/shaders` of an app into `.shader` packages with every program the engine draws with, for every shader language of the engine, whenever a package is older than its source, the sources it may include, the shader library or the pin of the compiler. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the tool runs on every package after it compiles and writes the code of the device of the port into its `port` target, and a package without that target compiles again."""
+    """Compiles the shaders under `content/shaders` of an app into `.shader` packages with every program the engine draws with, a material of 2D with the vertex stage `haylen_vs` or a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, for every shader language of the engine, whenever a package is older than its source, the sources it may include, the shader library or the pin of the compiler. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the tool runs on every package after it compiles and writes the code of the device of the port into its `port` target, and a package without that target compiles again."""
 
     LIBRARY = Repository.ENGINE / "shaders" / "include"
     # Every material compiles once per kind of draw and once more for lit canvases, and the engine picks the program of a draw by these names.
-    PROGRAMS: ClassVar[dict[str, list[str]]] = {
+    MATERIAL_PROGRAMS: ClassVar[dict[str, list[str]]] = {
         "sprite": [],
         "sprite_lit": ["HAYLEN_LIT"],
         "batch": ["HAYLEN_BATCH"],
@@ -30,6 +30,15 @@ class AppShaders:
         "shape": ["HAYLEN_SHAPE"],
         "shape_lit": ["HAYLEN_SHAPE", "HAYLEN_LIT"],
     }
+    # Every tone mapping compiles once for each mix of a color table and an automatic exposure, the programs of the output of a 3D view.
+    TONE_MAPPING_PROGRAMS: ClassVar[dict[str, list[str]]] = {
+        "output3d": [],
+        "output3d_lut": ["HAYLEN_LUT"],
+        "output3d_auto": ["HAYLEN_AUTO_EXPOSURE"],
+        "output3d_lut_auto": ["HAYLEN_LUT", "HAYLEN_AUTO_EXPOSURE"],
+    }
+    # The vertex stage that names the kind of a source and the programs it compiles into.
+    KINDS: ClassVar[dict[str, dict[str, list[str]]]] = {"haylen_vs": MATERIAL_PROGRAMS, "haylen_output3d_vs": TONE_MAPPING_PROGRAMS}
     PROGRAM = re.compile(r"^\s*@program\s+(\w+)\s+(\w+)\s+(\w+)", re.MULTILINE)
     # The name of the shader tool among the host tools of the SDK of a port, whatever the suffix of its file, and the target of shader packages that it writes.
     PORT_TOOL = "port-shaders"
@@ -98,9 +107,12 @@ class AppShaders:
         except FileNotFoundError:
             return
         declared = AppShaders.PROGRAM.findall(text)
-        if len(declared) != 1 or declared[0][1] != "haylen_vs":
-            raise BuildError(f'The shader `{Repository.shown(source)}` must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl".')
-        variants = [part for program, defines in AppShaders.PROGRAMS.items() for part in ("--variant", f"{program}={','.join(defines)}")]
+        if len(declared) != 1 or declared[0][1] not in AppShaders.KINDS:
+            raise BuildError(
+                f'The shader `{Repository.shown(source)}` must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl" or "haylen_output3d_vs" from "haylen/output3d.glsl".'
+            )
+        programs = AppShaders.KINDS[declared[0][1]]
+        variants = [part for program, defines in programs.items() for part in ("--variant", f"{program}={','.join(defines)}")]
         command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *variants]
         compiled = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
         if compiled.returncode != 0:

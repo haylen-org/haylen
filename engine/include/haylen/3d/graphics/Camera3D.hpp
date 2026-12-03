@@ -22,6 +22,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
@@ -61,16 +62,6 @@ class Camera3D final {
     enum class Clear : std::uint8_t {
         Color,
         Depth,
-        None,
-    };
-
-    // How the light of the view, which knows no top, reaches the colors of the screen: the curve of AgX, which rolls bright light off toward white and keeps the hues of dim light, the filmic curve of ACES, which gives more contrast and warmer highlights, the extended curve of Reinhard, which compresses each channel so the white point reaches white, a soft curve that rolls bright colors toward white, the filmic curve of Cineon, with deep shadows and soft highlights, a neutral curve that keeps the colors of base colors under a light of 1 and compresses only what lies above, or none, which clips the light at 1 and keeps exact colors, as an unlit view that must match the colors of an app does.
-    enum class ToneMapping : std::uint8_t {
-        Agx,
-        Aces,
-        Reinhard,
-        Cineon,
-        Neutral,
         None,
     };
 
@@ -195,9 +186,14 @@ class Camera3D final {
     // The physical camera whose lens gives the field of view of a perspective and whose settings give the exposure, in place of `fieldOfView` and `exposure`.
     std::optional<Physical> physical{};
 
-    // The factor that light takes on its way to the screen when no physical camera gives one, and the curve that then takes it to the colors of the screen.
+    // The factor that light takes on its way to the screen when no physical camera gives one.
     float exposure = 1.0F;
-    ToneMapping toneMapping = ToneMapping::Agx;
+
+    // The name of the tone mapping that takes the light of the view, which knows no top, to the colors of the screen, one that `Renderer3D::addToneMapping` added. The renderer offers `agx`, the curve of AgX, which rolls bright light off toward white and keeps the hues of dim light, `aces`, the filmic curve of ACES, which gives more contrast and warmer highlights, `reinhard`, the extended curve of Reinhard, which compresses each channel so the white point reaches white, `cineon`, the filmic curve of Cineon, with deep shadows and soft highlights, `neutral`, which keeps the colors of base colors under a light of 1 and compresses only what lies above, and `none`, which clips the light at 1 and keeps exact colors, as an unlit view that must match the colors of an app does.
+    std::string toneMapping = "agx";
+
+    // Four numbers that the tone mapping of the view reads as it likes, such as the settings of a curve of an app.
+    math::Vec4 toneSettings{};
     AgxLook agxLook = AgxLook::Base;
 
     std::optional<AutoExposure> autoExposure{};
@@ -227,6 +223,9 @@ class Camera3D final {
 
     // The format of the image that the view draws its light into: half floats with alpha, packed floats without alpha at half the memory, so the view covers what lies under it, or 8 bits of sRGB, which keep the light compressed as x / (1 + x) on each channel, so light far above white survives, while translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light and come out darker over bright light than in floats. None takes half floats where the device draws, blends and filters them, and 8 bits elsewhere.
     std::optional<gpu::Device::PixelFormat> colorFormat{};
+
+    // The color space of the colors that the view writes into its destination: colors of sRGB, the colors of Display P3 with its wider primaries and the same curve, for a destination that a screen of Display P3 shows or a file of that space keeps, or linear colors without the curve, for a render target of floats that later passes read as light. Each color comes into the gamut of the space with its hue kept before its curve. The window of an app shows sRGB, so a view onto the screen keeps `Srgb`.
+    graphics::Texture::ColorSpace outputColorSpace = graphics::Texture::ColorSpace::Srgb;
 
     // The screen of a screen projection, which also turns the camera to face it, so its rotation does not count.
     Screen screen{};
@@ -364,20 +363,6 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::StereoLayout> {
     using Value = haylen::graphics3d::Camera3D::StereoLayout;
 
     static constexpr std::array<std::pair<std::string_view, Value>, 5> kNames{{{"sideBySide", Value::SideBySide}, {"topAndBottom", Value::TopAndBottom}, {"anaglyph", Value::Anaglyph}, {"parallaxBarrier", Value::ParallaxBarrier}, {"interlacedLines", Value::InterlacedLines}}};
-
-    static std::optional<Value> fromName(std::string_view name) {
-        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
-        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
-    }
-    static std::string_view name(Value value) {
-        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
-    }
-};
-
-template <> struct EnumNames<haylen::graphics3d::Camera3D::ToneMapping> {
-    using Value = haylen::graphics3d::Camera3D::ToneMapping;
-
-    static constexpr std::array<std::pair<std::string_view, Value>, 6> kNames{{{"agx", Value::Agx}, {"aces", Value::Aces}, {"reinhard", Value::Reinhard}, {"cineon", Value::Cineon}, {"neutral", Value::Neutral}, {"none", Value::None}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);

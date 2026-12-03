@@ -1,11 +1,15 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <map>
 #include <string>
+#include <vector>
 
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/MaterialShaders.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -41,7 +45,14 @@ class Renderer3DLuaTest : public ::testing::Test {
         return fixture.engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats();
     }
 
-    test::LuaFixture fixture;
+    // The package holds the soft tone mapping of the shaders of the tests and a material, which is no tone mapping.
+    [[nodiscard]] static std::map<std::string, std::string> getFiles() {
+        const std::vector<std::uint8_t>& soft = test::MaterialShaders::softTone();
+        const std::vector<std::uint8_t>& tint = test::MaterialShaders::tint();
+        return {{"content/shaders/soft.shader", std::string(soft.begin(), soft.end())}, {"content/shaders/tint.shader", std::string(tint.begin(), tint.end())}};
+    }
+
+    test::LuaFixture fixture{getFiles()};
 };
 
 TEST_F(Renderer3DLuaTest, DrawsWorldsThroughCamerasInTheRenderHook) {
@@ -75,6 +86,28 @@ TEST_F(Renderer3DLuaTest, RunsTheEffectsThatTheCameraNames) {
     EXPECT_NE(lua("wide.radius = 0").find("The radius of ambient occlusion must be a number of meters above 0."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newAmbientOcclusion({radiuss = 1})").find("Unknown option \"radiuss\"."), std::string::npos);
     EXPECT_NE(lua("graphics3d.addEffect('ambientOcclusion', wide)").find("Another effect of 3D views already has the name \"ambientOcclusion\"."), std::string::npos);
+}
+
+// A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.
+TEST_F(Renderer3DLuaTest, TakesTheToneMappingThatTheCameraNames) {
+    // clang-format off
+    fixture.runLua(R"(
+        assets = require('haylen.assets')
+        owner = {}
+        connection = graphics3d.addToneMapping('soft', assets.shader('shaders/soft.shader'), {owner = owner})
+        camera.toneMapping = 'soft'
+        camera.toneSettings = m.vec4(2, 0, 0, 0)
+        camera.outputColorSpace = 'displayP3'
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return camera.toneMapping .. ' ' .. camera.toneSettings.x .. ' ' .. camera.outputColorSpace .. ' ' .. graphics3d.newCamera().toneMapping .. ' ' .. graphics3d.newCamera().outputColorSpace"), "soft 2.0 displayP3 agx srgb");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    EXPECT_NE(render("graphics3d.render(world, camera)").find("No tone mapping of 3D views has the name \"soft\". Add the tone mapping with \"addToneMapping\" before a camera names it."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addToneMapping('agx', assets.shader('shaders/soft.shader'))").find("Another tone mapping of 3D views already has the name \"agx\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addToneMapping('tint', assets.shader('shaders/tint.shader'))").find("The shader of the tone mapping of 3D views \"tint\" holds no program \"output3d\"."), std::string::npos);
+    EXPECT_NE(lua("camera.outputColorSpace = 'adobeRgb'").find("adobeRgb"), std::string::npos);
 }
 
 TEST_F(Renderer3DLuaTest, AnswersWithClearSentencesForWrongCalls) {

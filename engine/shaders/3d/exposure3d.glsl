@@ -1,5 +1,5 @@
 // The passes of the automatic exposure of a 3D view. The luminance pass takes the light of the view into a small image of the base 2 logarithm of its luminance, each texel the average of 16 lookups across its part of the view, the reduce pass averages 4 by 4 texels of such an image into one, until one texel holds the average light of the view in stops, and the adapt pass moves the exposure of the view, in stops, from its value of the frame before toward the one that takes that light to middle gray.
-@include ../screen.glsl
+@include haylen/screen.glsl
 @include haylen/tone3d.glsl
 
 @fs exposure3d_luminance_fs

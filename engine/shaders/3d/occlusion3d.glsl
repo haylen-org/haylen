@@ -1,5 +1,5 @@
 // The ambient occlusion of 3D views, which reads the thin G-buffer of a view. The program `occlusion3d` measures at half the size of the view how much of the hemisphere above each surface the surfaces around it hide, and `occlusion3d_blur`, compiled with `HAYLEN_BLUR`, blurs that image at the size of the view across the surfaces of one depth only, so the occlusion of one surface never bleeds onto another. Every lookup stays inside its image.
-@include ../screen.glsl
+@include haylen/screen.glsl
 @include haylen/view3d.glsl
 
 @fs occlusion3d_fs

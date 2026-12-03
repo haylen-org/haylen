@@ -12,6 +12,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/FrameSource.hpp"
+#include "haylen/graphics/Shader.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -24,7 +25,7 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
-// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh, and the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, after the effects of the screen that its camera names ran on its surfaces, with several samples in each pixel that resolve into one after the view, weighted by their brightness where the device reads them one by one, which then covers its area of the destination in sRGB through the tone mapping of its camera. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
+// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh, and the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, after the effects of the screen that its camera names ran on its surfaces, with several samples in each pixel that resolve into one after the view, weighted by their brightness where the device reads them one by one, which then covers its area of the destination in the output color space of its camera through the tone mapping that its camera names. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
 class Renderer3D final : public graphics::FrameSource {
   public:
     // Views reach their destination by order, lowest first, and views and canvases with the same order in the order they began.
@@ -62,7 +63,7 @@ class Renderer3D final : public graphics::FrameSource {
     Renderer3D(const Renderer3D&) = delete;
     Renderer3D& operator=(const Renderer3D&) = delete;
 
-    // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera, or into a view for each eye of a stereo camera, laid out on the viewport by the layout of its stereo. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world, for a camera whose fields cannot draw, whose samples the device does not draw with the formats of the views or that names an effect that no connected effect holds, and for a camera with effects on a device that samples no depth image of the format of the views.
+    // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera, or into a view for each eye of a stereo camera, laid out on the viewport by the layout of its stereo. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world, for a camera whose fields cannot draw, whose samples the device does not draw with the formats of the views, that names an effect that no connected effect holds or a tone mapping that no connected tone mapping holds or whose connection is blocked, and for a camera with effects on a device that samples no depth image of the format of the views.
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options);
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera);
 
@@ -76,6 +77,9 @@ class Renderer3D final : public graphics::FrameSource {
 
     // Adds an effect that views run on their surfaces when their cameras name it, under a name that no connected effect holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from running the effect. The renderer offers `AmbientOcclusion3D` with its default options as `ambientOcclusion`. Throws `std::invalid_argument` for an empty name, no effect or a name that a connected effect holds.
     core::Connection addEffect(std::string name, std::shared_ptr<ViewEffect3D> effect, core::Lifetime owner = {});
+
+    // Adds a tone mapping that views take when their cameras name it, a shader compiled from a source that includes `haylen/output3d.glsl`, under a name that no connected tone mapping holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the cameras that name it from drawing. The renderer offers `agx`, `aces`, `reinhard`, `cineon`, `neutral` and `none` the same way. Throws `std::invalid_argument` for an empty name, a shader without the four programs of a tone mapping, or a name that a connected tone mapping holds.
+    core::Connection addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner = {});
 
     // The time of the frame in seconds, which the automatic exposure of the views moves by, and whether a view of the frame adapts its exposure, which keeps an app that redraws on change drawing. The 3D plugin hands the renderer the real time of every frame.
     void setFrameSeconds(float seconds) noexcept;

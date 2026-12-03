@@ -1,5 +1,5 @@
 // Shrinks, blurs and copies images over the whole viewport.
-@include screen.glsl
+@include haylen/screen.glsl
 
 @fs filter_fs
 layout(binding=0) uniform filter_fs_params {

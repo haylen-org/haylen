@@ -1,5 +1,6 @@
 import functools
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -9,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from haylen.assets.app_shaders import AppShaders
+from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.sdk.sdk_manifest import SdkManifest
@@ -115,3 +117,33 @@ class AppShadersTest:
         assert AppShaders.newest_input(app) >= (shaders / "glow.glsl").stat().st_mtime
         AppShaders(fixture.context).compile(gone, gone.with_suffix(".shader"), None)
         assert not gone.with_suffix(".shader").exists()
+
+    @staticmethod
+    def compiler_path(context: object) -> Path:
+        return Path("haylen-shaderc")
+
+    @staticmethod
+    def record_variants(recorded: list, command: list, **options: object) -> subprocess.CompletedProcess:
+        """Keeps the variants that the compiler is asked for, and writes no package."""
+        recorded.extend(command[index + 1] for index, part in enumerate(command) if part == "--variant")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    def test_a_tone_mapping_compiles_the_four_programs_of_the_output_of_a_view(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({})
+        shaders = app / "content" / "shaders"
+        shaders.mkdir(parents=True)
+        (shaders / "soft.glsl").write_text("@program soft haylen_output3d_vs soft_fs\n", encoding="utf-8")
+        (shaders / "glow.glsl").write_text("@program glow haylen_vs glow_fs\n", encoding="utf-8")
+        (shaders / "other.glsl").write_text("@program other screen_vs other_fs\n", encoding="utf-8")
+        recorded: list[str] = []
+        monkeypatch.setattr(subprocess, "run", functools.partial(AppShadersTest.record_variants, recorded))
+        monkeypatch.setattr(ShaderCompiler, "path", staticmethod(AppShadersTest.compiler_path))
+
+        AppShaders(fixture.context).compile(shaders / "soft.glsl", shaders / "soft.shader", None)
+        assert recorded == ["output3d=", "output3d_lut=HAYLEN_LUT", "output3d_auto=HAYLEN_AUTO_EXPOSURE", "output3d_lut_auto=HAYLEN_LUT,HAYLEN_AUTO_EXPOSURE"]
+        recorded.clear()
+        AppShaders(fixture.context).compile(shaders / "glow.glsl", shaders / "glow.shader", None)
+        assert recorded[:2] == ["sprite=", "sprite_lit=HAYLEN_LIT"]
+        with pytest.raises(BuildError, match=re.escape('"haylen_output3d_vs" from "haylen/output3d.glsl"')):
+            AppShaders(fixture.context).compile(shaders / "other.glsl", shaders / "other.shader", None)

@@ -1,4 +1,5 @@
--- Tone mapping, grading and exposure: a row of glowing panels from dim to many times brighter than white, next to colored spheres in the light of a sun, through each curve of tone mapping and look of AgX, and through gradings of a warm lamp, a cool shade, a bleached look and a film look, and with a manual or an automatic exposure, so the bright panels roll off toward white instead of clipping and every grading moves the colors of the whole view.
+-- Tone mapping, grading and exposure: a row of glowing panels from dim to many times brighter than white, next to colored spheres in the light of a sun, through each curve of tone mapping and look of AgX, a soft curve of the test project that a shader adds, and through gradings of a warm lamp, a cool shade, a bleached look and a film look, and with a manual or an automatic exposure, so the bright panels roll off toward white instead of clipping and every grading moves the colors of the whole view.
+local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -11,7 +12,7 @@ local shapes = require('categories.graphics-3d.shapes')
 
 local ToneMapping = haylen.class('ToneMapping', Test)
 
-local kCurves = {{id = 'agx', text = 'AgX'}, {id = 'aces', text = 'ACES'}, {id = 'reinhard', text = 'Reinhard'}, {id = 'cineon', text = 'Cineon'}, {id = 'neutral', text = 'Neutral'}, {id = 'none', text = 'None'}}
+local kCurves = {{id = 'agx', text = 'AgX'}, {id = 'aces', text = 'ACES'}, {id = 'reinhard', text = 'Reinhard'}, {id = 'cineon', text = 'Cineon'}, {id = 'neutral', text = 'Neutral'}, {id = 'soft', text = 'Soft (shader)'}, {id = 'none', text = 'None'}}
 local kLooks = {{id = 'base', text = 'Base'}, {id = 'punchy', text = 'Punchy'}, {id = 'golden', text = 'Golden'}}
 local kExposures = {{id = 'manual', text = 'Manual'}, {id = 'auto', text = 'Automatic'}}
 local kGradings = {{id = 'none', text = 'None'}, {id = 'lamp', text = 'Warm lamp'}, {id = 'shade', text = 'Cool shade'}, {id = 'bleach', text = 'Bleached'}, {id = 'film', text = 'Film'}}
@@ -24,6 +25,7 @@ local kGradingValues = {
 }
 
 local kCode = [[
+graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'))
 local camera = graphics3d.newCamera({toneMapping = 'agx', agxLook = 'punchy'})
 camera.grading = {temperature = 4200, saturation = 1.1, contrast = 1.05}
 local soft = graphics3d.newCamera({toneMapping = 'reinhard', whitePoint = 6})
@@ -31,6 +33,8 @@ camera.autoExposure = {compensation = 0.5}]]
 
 function ToneMapping:enter()
     self.time = 0
+    -- The soft curve of the test project joins the curves of the engine for as long as the test lasts.
+    graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'), {owner = self})
     self.world = graphics3d.newRenderWorld()
     local floor = graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.53, b = 0.5, a = 1}, roughness = 0.85})
     self.world:add({mesh = shapes.floor(14), materials = {floor}})
@@ -49,10 +53,10 @@ function ToneMapping:enter()
     end
     self.world:addLight({type = 'directional', color = {r = 1, g = 0.97, b = 0.9, a = 1}, intensity = 4, direction = m.vec3(-1, -2, -1.5)})
     self.world:addLight({type = 'hemisphere', color = {r = 0.5, g = 0.65, b = 1, a = 1}, groundColor = {r = 0.3, g = 0.25, b = 0.2, a = 1}, intensity = 0.6})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 2.4, 6.2), clearColor = Test.stageColor})
+    self.eye = graphics3d.newCamera({position = m.vec3(0, 2.4, 6.2), clearColor = Test.stageColor, toneSettings = m.vec4(1.2, 0, 0, 0)})
     self.eye:lookAt(m.vec3(0, 0.9, 0))
     self:frame({
-        hint = 'The panels double in brightness from left to right: a curve rolls the bright ones off toward white while None clips them to one flat color. The looks of AgX and the gradings change the colors of the whole view, and the automatic exposure darkens the view toward middle gray over a second.',
+        hint = 'The panels double in brightness from left to right: a curve rolls the bright ones off toward white while None clips them to one flat color. Soft is a curve of the test project, a shader that adds itself as a tone mapping. The looks of AgX and the gradings change the colors of the whole view, and the automatic exposure darkens the view toward middle gray over a second.',
         code = kCode,
         controls = {
             ui.formField{label = 'Tone mapping', ui.stepper{id = 'curve', items = kCurves, selected = 'agx', wrap = true, onChange = function(event) self.eye.toneMapping = event.value end}},

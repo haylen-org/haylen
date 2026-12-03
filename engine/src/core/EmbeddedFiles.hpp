@@ -32,10 +32,15 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getBackdropShader();
     [[nodiscard]] static std::span<const std::uint8_t> getGlassShader();
 
-    // The shader packages of the programs of 3D: the meshes, their shadows, the output of a view onto its destination, the resolve of the samples of a view by their weights, the ambient occlusion of a view and its automatic exposure.
+    // The shader packages of the programs of 3D: the meshes, their shadows, the output of a view onto its destination through each tone mapping of the engine, the resolve of the samples of a view by their weights, the ambient occlusion of a view and its automatic exposure.
     [[nodiscard]] static std::span<const std::uint8_t> getMesh3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getShadow3DShader();
-    [[nodiscard]] static std::span<const std::uint8_t> getOutput3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getAgxTone3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getAcesTone3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getReinhardTone3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getCineonTone3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getNeutralTone3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getNoneTone3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getResolve3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getOcclusion3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getExposure3DShader();
@@ -43,10 +48,11 @@ class EmbeddedFiles final {
     // The table of the linearly transformed cosines of the reflection of GGX that rectangle lights read, which `haylen_art.ltc_tables` fits.
     [[nodiscard]] static std::span<const std::uint8_t> getLtcTable();
 
-    // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points and of the material of glass that reads what lies behind it shifted, which only `haylen-gpu-tests` embeds.
+    // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points, of the material of glass that reads what lies behind it shifted and of the tone mapping of the image tests of 3D, which only `haylen-gpu-tests` embeds.
     [[nodiscard]] static std::span<const std::uint8_t> getConformanceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getScatteredSamplingShader();
     [[nodiscard]] static std::span<const std::uint8_t> getBackdropShiftShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getSoftToneShader();
 };
 
 } // namespace haylen::core

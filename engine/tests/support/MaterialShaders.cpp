@@ -42,4 +42,10 @@ const std::vector<std::uint8_t>& MaterialShaders::tint() {
     return compiled;
 }
 
+// The soft tone mapping is compiled once for every test that needs it.
+const std::vector<std::uint8_t>& MaterialShaders::softTone() {
+    static const std::vector<std::uint8_t> compiled = compile("soft", TestFiles::readText(TestPaths::getData() / "shaders" / "soft-tone.glsl").c_str());
+    return compiled;
+}
+
 } // namespace haylen::test

@@ -1,5 +1,5 @@
 // Resolves the samples of the color of a 3D view into its image of one sample, each sample weighted by 1 / (1 + luma), so a very bright sample on an edge does not wash out the dark samples of its pixel.
-@include ../screen.glsl
+@include haylen/screen.glsl
 
 @fs resolve3d_fs
 // The settings: the count of samples of each pixel in the first number.

@@ -15,12 +15,16 @@ vec3 haylen_fit_gamut(vec3 light, vec3 weights) {
 }
 @end
 
-// The curves that take the linear light of a 3D view to the linear colors of a display of sRGB, and the grading of the light before them, which the output of a view runs, the expansion of the light that a view of 8 bits keeps compressed, and the fit of the gamut above. A program pastes them into its fragment stage with `@include_block haylen_tone3d`.
+// The curves that take the linear light of a 3D view to the linear colors of a display, the grading of the light before them, the expansion of the light that a view of 8 bits keeps compressed, and the fit of the gamut above, which the output of a view and the tone mappings of `haylen/output3d.glsl` run. A program pastes them into its fragment stage with `@include_block haylen_tone3d`. A curve returns colors from 0 to 1 that may reach a little past them, which the output clamps.
 @block haylen_tone3d
-// Takes the light through the rows of the matrix of white balance, hue and saturation of a grading, and then through its contrast, the fourth number of the first row, as stops around middle gray.
+// Takes the light through the rows of the matrix of white balance, hue and saturation of a grading.
 vec3 haylen_grade_light(vec3 light, vec4 red, vec4 green, vec4 blue) {
-    vec3 graded = max(vec3(dot(red.rgb, light), dot(green.rgb, light), dot(blue.rgb, light)), vec3(0.0));
-    return 0.18 * pow(graded / 0.18, vec3(red.a));
+    return vec3(dot(red.rgb, light), dot(green.rgb, light), dot(blue.rgb, light));
+}
+
+// Takes light without channels below 0 through the contrast of a grading, as a factor of its stops around middle gray.
+vec3 haylen_contrast(vec3 light, float contrast) {
+    return 0.18 * pow(light / 0.18, vec3(contrast));
 }
 
 // The polynomial that follows the sigmoid of AgX over its range of exposure.
@@ -30,7 +34,7 @@ vec3 haylen_agx_contrast(vec3 x) {
     return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
 }
 
-// AgX works in the primaries of Rec. 2020: it insets them toward white, takes the light as stops from 12.47 below middle gray to 4.03 above it through its sigmoid, outsets the primaries and returns to the primaries of sRGB, so bright light rolls off toward white without a hard edge or a shift of hue. A look other than the base grades the encoded values of the curve by the slope, the power and, in the fourth number of the slope, the saturation of the decision lists of the ASC, and 1 in the fourth number of the power says that there is one.
+// AgX works in the primaries of Rec. 2020, which hold every color of Display P3: it insets them toward white, takes the light of the primaries of sRGB as stops from 12.47 below middle gray to 4.03 above it through its sigmoid, outsets the primaries and returns to the primaries of sRGB, so bright light rolls off toward white without a hard edge or a shift of hue. A look other than the base grades the encoded values of the curve by the slope, the power and, in the fourth number of the slope, the saturation of the decision lists of the ASC, and 1 in the fourth number of the power says that there is one.
 vec3 haylen_agx(vec3 light, vec4 look_slope, vec4 look_power) {
     const mat3 to_rec2020 = mat3(vec3(0.6274039, 0.0690973, 0.0163914), vec3(0.3292830, 0.9195404, 0.0880133), vec3(0.0433131, 0.0113623, 0.8955953));
     const mat3 inset = mat3(vec3(0.856627153315983, 0.137318972929847, 0.11189821299995), vec3(0.0951212405381588, 0.761241990602591, 0.0767994186031903), vec3(0.0482516061458583, 0.101439036467562, 0.811302368396859));
@@ -49,10 +53,10 @@ vec3 haylen_agx(vec3 light, vec4 look_slope, vec4 look_power) {
     }
 
     color = pow(max(outset * color, vec3(0.0)), vec3(2.2));
-    return clamp(to_srgb * color, 0.0, 1.0);
+    return to_srgb * color;
 }
 
-// The fit of the reference rendering and output transforms of ACES for a display of sRGB: the light goes into the working primaries of ACES, through the curve of the transforms and back.
+// The fit of the reference rendering and output transforms of ACES: the light of the primaries of sRGB goes into the working primaries of ACES, through the curve of the transforms and back.
 vec3 haylen_aces(vec3 light) {
     const mat3 to_aces = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
     const mat3 to_srgb = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
@@ -60,12 +64,12 @@ vec3 haylen_aces(vec3 light) {
     vec3 color = to_aces * light;
     vec3 numerator = color * (color + 0.0245786) - 0.000090537;
     vec3 denominator = color * (0.983729 * color + 0.4329510) + 0.238081;
-    return clamp(to_srgb * (numerator / denominator), 0.0, 1.0);
+    return to_srgb * (numerator / denominator);
 }
 
 // The extended curve of Reinhard compresses each channel on its own, so the white point reaches 1 and a bright color rolls toward white as its channels near it.
 vec3 haylen_reinhard(vec3 light, float white) {
-    return clamp(light * (1.0 + light / (white * white)) / (1.0 + light), 0.0, 1.0);
+    return light * (1.0 + light / (white * white)) / (1.0 + light);
 }
 
 // The filmic curve of Hejl and Burgess-Dawson, which gives the encoded values of a film print, so its result goes back to linear light through a gamma of 2.2.

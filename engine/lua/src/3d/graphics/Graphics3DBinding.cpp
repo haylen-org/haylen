@@ -54,36 +54,52 @@ int Graphics3DBinding::render(lua_State* L) {
 int Graphics3DBinding::addEffect(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     const std::shared_ptr<haylen::graphics3d::AmbientOcclusion3D>& effect = lua::Userdata::checkShared<haylen::graphics3d::AmbientOcclusion3D>(L, 2);
-    int owner = 0;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kEffectFields});
-        if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        } else {
-            lua_pop(L, 1);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
-
-    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
+    const int owner = pushOwner(L, 3);
     haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
-    haylen::core::Connection connection = renderer.addEffect(std::move(name), effect, lifetime);
+    pushConnection(L, owner, renderer.addEffect(std::move(name), effect, getLifetime(L, owner)));
+    return 1;
+}
+
+int Graphics3DBinding::addToneMapping(lua_State* L) {
+    std::string name = lua::Stack::read<std::string>(L, 1);
+    haylen::graphics::Shader shader = lua::Stack::read<haylen::graphics::Shader>(L, 2);
+    const int owner = pushOwner(L, 3);
+    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    pushConnection(L, owner, renderer.addToneMapping(std::move(name), std::move(shader), getLifetime(L, owner)));
+    return 1;
+}
+
+// The options at the index name the owner, or the default owner takes its place, which is pushed and whose index returns, or 0 when there is none.
+int Graphics3DBinding::pushOwner(lua_State* L, int index) {
+    if (!lua_isnoneornil(L, index)) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        lua::Table::checkFields(L, index, {kConnectionFields});
+        if (lua_getfield(L, index, "owner") != LUA_TNIL) {
+            lua::Owners::checkOwner(L, -1);
+            return lua_gettop(L);
+        }
+
+        lua_pop(L, 1);
+    }
+
+    return lua::Owners::pushDefault(L);
+}
+
+haylen::core::Lifetime Graphics3DBinding::getLifetime(lua_State* L, int owner) {
+    return owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
+}
+
+void Graphics3DBinding::pushConnection(lua_State* L, int owner, haylen::core::Connection connection) {
     if (owner != 0) {
         lua::Owners::add(L, owner, connection);
     }
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
-    return 1;
 }
 
 int Graphics3DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"addEffect", &lua::Binding::native<&addEffect>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {nullptr, nullptr},
+        {"addEffect", &lua::Binding::native<&addEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

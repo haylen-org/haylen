@@ -6,7 +6,7 @@
 
 namespace haylen::test {
 
-// The materials that the tests of shaders and materials compile, the way apps compile theirs.
+// The shaders of apps that the tests of shaders, materials and tone mappings compile, the way apps compile theirs.
 class MaterialShaders final {
   public:
     // A material with uniform blocks of every kind of member, floats and integers in blocks of their own, and a texture of its own.
@@ -123,6 +123,9 @@ void main() {
 
     [[nodiscard]] static std::vector<std::uint8_t> compile(const std::string& name, const char* source);
     [[nodiscard]] static const std::vector<std::uint8_t>& tint();
+
+    // The tone mapping of 3D of the test data, `shaders/soft-tone.glsl`, which takes each channel of light x to 1 - exp(-x times the first of the tone settings of the camera).
+    [[nodiscard]] static const std::vector<std::uint8_t>& softTone();
 };
 
 } // namespace haylen::test

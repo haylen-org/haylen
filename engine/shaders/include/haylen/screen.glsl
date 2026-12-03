@@ -1,5 +1,5 @@
-// The vertex stage of the programs that cover the viewport with one triangle, such as compositing and the filters of images.
-@vs screen_vs
+// The vertex stage of the programs that cover the viewport with one triangle, such as compositing, the filters of images and the output of a 3D view. The block `haylen_screen_vertex` holds its body, which `haylen/output3d.glsl` pastes into the vertex stage of tone mappings.
+@block haylen_screen_vertex
 layout(binding=1) uniform screen_vs_params {
     // The columns of the turn of the positions in clip space, which the turned images of a swapchain pass need and which is the identity elsewhere.
     vec4 turn;
@@ -13,4 +13,8 @@ void main() {
     gl_Position = vec4(mat2(turn.xy, turn.zw) * (corner * 2.0 - 1.0), 0.0, 1.0);
     uv = vec2(corner.x, 1.0 - corner.y);
 }
+@end
+
+@vs screen_vs
+@include_block haylen_screen_vertex
 @end

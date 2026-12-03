@@ -32,6 +32,7 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Frustum.hpp"
 
 namespace haylen::graphics3d {
@@ -111,25 +112,41 @@ struct Renderer3D::State {
         std::array<float, 4> clipDepth{};
     };
 
-    // An effect that views run by its name and the link of its connection, which ends once the effect leaves.
-    struct EffectEntry final : core::Connection::Link {
-        State* state = nullptr;
+    // A value that views take by its name, an effect or a tone mapping, and the link of its connection, which ends once the value leaves its registry.
+    template <typename Value> struct Registration final : core::Connection::Link {
+        using Registry = std::map<std::string, std::shared_ptr<Registration>, std::less<>>;
+
+        Registry* registry = nullptr;
         std::string name;
-        std::shared_ptr<ViewEffect3D> effect;
+        Value value;
         core::Lifetime owner;
         bool blocked = false;
 
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override {
-            return state != nullptr && !owner.isEnded();
+        void disconnect() override {
+            if (registry == nullptr) {
+                return;
+            }
+
+            const auto found = registry->find(name);
+            if (found != registry->end() && found->second.get() == this) {
+                registry->erase(found);
+            }
+
+            registry = nullptr;
         }
-        void setBlocked(bool value) override {
-            blocked = value;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return registry != nullptr && !owner.isEnded();
+        }
+        void setBlocked(bool keeps) override {
+            blocked = keeps;
         }
         [[nodiscard]] bool isBlocked() const noexcept override {
             return blocked;
         }
     };
+
+    using EffectEntry = Registration<std::shared_ptr<ViewEffect3D>>;
+    using ToneEntry = Registration<graphics::Shader>;
 
     // The range of the indices of a submesh that a draw takes, inside the draw range of its mesh.
     struct IndexRange {
@@ -188,6 +205,7 @@ struct Renderer3D::State {
         std::size_t lightsCut = 0;
         bool wantsShadows = false;
         std::vector<std::shared_ptr<ViewEffect3D>> effects;
+        std::shared_ptr<ToneEntry> tone;
         graphics::GpuObject<gpu::Device::Image> surfaceDepth;
         graphics::GpuObject<gpu::Device::Image> surfaceNormals;
         graphics::GpuObject<gpu::Device::Image> occlusion;
@@ -234,6 +252,10 @@ struct Renderer3D::State {
         std::array<float, 4> lookSlope{};
         std::array<float, 4> lookPower{};
         std::array<float, 4> lut{};
+        std::array<std::array<float, 4>, 3> toOutput{};
+        std::array<std::array<float, 4>, 3> fromOutput{};
+        std::array<float, 4> outputSpace{};
+        std::array<float, 4> toneSettings{};
     };
 
     // The slope, the power and the saturation of each look of AgX, as the looks of Blender give them.
@@ -308,13 +330,17 @@ struct Renderer3D::State {
     // The pipelines of the G-buffer live with the mesh program under keys past those of the pipelines of the views.
     static constexpr std::uint64_t kSurfaceKey = 1ULL << 40U;
 
-    // The variants of the output program, by the tone mapping of the camera.
-    // The output programs by the curve of the camera, in the order of `Camera3D::ToneMapping`, for a view without a color table and an automatic exposure, with a table, with an automatic exposure and with both.
-    static constexpr std::array<std::array<std::string_view, 6>, 4> kOutputPrograms{{
-        {"output3d_agx", "output3d_aces", "output3d_reinhard", "output3d_cineon", "output3d_neutral", "output3d"},
-        {"output3d_agx_lut", "output3d_aces_lut", "output3d_reinhard_lut", "output3d_cineon_lut", "output3d_neutral_lut", "output3d_lut"},
-        {"output3d_agx_auto", "output3d_aces_auto", "output3d_reinhard_auto", "output3d_cineon_auto", "output3d_neutral_auto", "output3d_auto"},
-        {"output3d_agx_lut_auto", "output3d_aces_lut_auto", "output3d_reinhard_lut_auto", "output3d_cineon_lut_auto", "output3d_neutral_lut_auto", "output3d_lut_auto"},
+    // The programs of every tone mapping, for a view without a color table and an automatic exposure, with a table, with an automatic exposure and with both.
+    static constexpr std::array<std::string_view, 4> kOutputPrograms{"output3d", "output3d_lut", "output3d_auto", "output3d_lut_auto"};
+
+    // The tone mappings of the engine by their names, whose packages are read the first time a view draws.
+    static constexpr std::array<std::pair<std::string_view, std::span<const std::uint8_t> (*)()>, 6> kBuiltInToneMappings{{
+        {"agx", &core::EmbeddedFiles::getAgxTone3DShader},
+        {"aces", &core::EmbeddedFiles::getAcesTone3DShader},
+        {"reinhard", &core::EmbeddedFiles::getReinhardTone3DShader},
+        {"cineon", &core::EmbeddedFiles::getCineonTone3DShader},
+        {"neutral", &core::EmbeddedFiles::getNeutralTone3DShader},
+        {"none", &core::EmbeddedFiles::getNoneTone3DShader},
     }};
 
     // The vertex inputs of the mesh program, by the attributes of meshes they read.
@@ -360,6 +386,19 @@ struct Renderer3D::State {
     void prepareSurfaces(View& view);
     void checkEffects(const Camera3D& camera) const;
     void findEffects(View& view, const Camera3D& camera) const;
+    void checkToneMapping(const Camera3D& camera) const;
+
+    // Adds a value to a registry under a name that no connected value holds, and returns the connection that removes it. A name whose value ended with its owner goes to the new value.
+    template <typename Value> static core::Connection connect(typename Registration<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind);
+
+    // The rows of the matrix that takes light from the primaries of sRGB to those of an output color space and back, with the weights of the luminance of that space.
+    struct OutputSpace {
+        math::Mat3 toOutput;
+        math::Mat3 fromOutput;
+        math::Vec3 luminance;
+    };
+
+    [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
     void cull(View& view) const;
     void chooseLights(View& view) const;
     void planShadows(View& view, std::size_t taken) const;
@@ -391,7 +430,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getResolvePipeline(gpu::Device::PixelFormat format);
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(std::uint32_t bits, const Mesh3D& mesh);
     [[nodiscard]] static OutputBlock makeOutputBlock(const View& view, float rowsFromBottom);
-    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping, bool table, bool adapts, gpu::Device::ColorMask channels);
+    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, bool table, bool adapts, gpu::Device::ColorMask channels);
 
     graphics::Device& device;
     core::JobSystem& jobs;
@@ -409,7 +448,6 @@ struct Renderer3D::State {
     bool shadowsWarned = false;
 
     std::optional<graphics::Shader> meshShader;
-    std::optional<graphics::Shader> outputShader;
     std::optional<graphics::Shader> casterShader;
     std::optional<graphics::Shader> resolveShader;
     std::optional<graphics::Shader> exposureShader;
@@ -429,7 +467,8 @@ struct Renderer3D::State {
     std::vector<std::byte> staging;
     bool drawing = false;
     Stats stats;
-    std::map<std::string, std::shared_ptr<EffectEntry>, std::less<>> effects;
+    EffectEntry::Registry effects;
+    ToneEntry::Registry toneMappings;
 };
 
 Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames) : device(graphics), jobs(workers), composer(frames), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().originTopLeft, graphics.getGpu().getCapabilities().maxImageSize) {
@@ -743,12 +782,16 @@ void Renderer3D::State::loadShaders() {
     }
 
     meshShader = graphics::Shader::parse(core::EmbeddedFiles::getMesh3DShader());
-    outputShader = graphics::Shader::parse(core::EmbeddedFiles::getOutput3DShader());
     casterShader = graphics::Shader::parse(core::EmbeddedFiles::getShadow3DShader());
     exposureShader = graphics::Shader::parse(core::EmbeddedFiles::getExposure3DShader());
     meshShader->prepare(device);
-    outputShader->prepare(device);
     casterShader->prepare(device);
+    for (const auto& [name, package] : kBuiltInToneMappings) {
+        graphics::Shader& tone = toneMappings.find(name)->second->value;
+        tone = graphics::Shader::parse(package());
+        tone.prepare(device);
+    }
+
     exposureShader->prepare(device);
     if (device.getGpu().getCapabilities().multisampledTextures) {
         resolveShader = graphics::Shader::parse(core::EmbeddedFiles::getResolve3DShader());
@@ -904,13 +947,45 @@ void Renderer3D::State::checkEffects(const Camera3D& camera) const {
     }
 }
 
+// The tone mapping that the camera names must be connected and not blocked, since a view has no other way to show its light.
+void Renderer3D::State::checkToneMapping(const Camera3D& camera) const {
+    const auto found = toneMappings.find(camera.toneMapping);
+    if (found == toneMappings.end() || !found->second->isConnected()) {
+        throw std::invalid_argument(std::format("No tone mapping of 3D views has the name \"{}\". Add the tone mapping with \"addToneMapping\" before a camera names it.", camera.toneMapping));
+    }
+
+    if (found->second->isBlocked()) {
+        throw std::invalid_argument(std::format("The tone mapping of 3D views \"{}\" is blocked. Unblock its connection before a camera names it.", camera.toneMapping));
+    }
+}
+
+template <typename Value> core::Connection Renderer3D::State::connect(typename Registration<Value>::Registry& registry, std::string name, Value value, core::Lifetime owner, std::string_view kind) {
+    if (const auto found = registry.find(name); found != registry.end()) {
+        if (found->second->isConnected()) {
+            throw std::invalid_argument(std::format("Another {} of 3D views already has the name \"{}\". Give the {} another name.", kind, name, kind));
+        }
+
+        // The entry stays alive while it leaves the registry.
+        const std::shared_ptr<Registration<Value>> ended = found->second;
+        ended->disconnect();
+    }
+
+    auto entry = std::make_shared<Registration<Value>>();
+    entry->registry = &registry;
+    entry->name = name;
+    entry->value = std::move(value);
+    entry->owner = std::move(owner);
+    registry.emplace(std::move(name), entry);
+    return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
+}
+
 // The view takes the effects that its camera names in their order, past those whose connection is blocked.
 void Renderer3D::State::findEffects(View& view, const Camera3D& camera) const {
     view.effects.clear();
     for (const std::string& name : camera.effects) {
         const EffectEntry& entry = *effects.find(name)->second;
         if (!entry.blocked) {
-            view.effects.push_back(entry.effect);
+            view.effects.push_back(entry.value);
         }
     }
 }
@@ -1665,6 +1740,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     camera.grading.check();
     view.adapts = canAdapt(camera);
     findEffects(view, camera);
+    view.tone = toneMappings.find(camera.toneMapping)->second;
     ++stats.views;
     return viewCount++;
 }
@@ -1815,6 +1891,17 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     block.lookSlope = {look.slope.x, look.slope.y, look.slope.z, look.saturation};
     block.lookPower = {look.power.x, look.power.y, look.power.z, camera.agxLook == Camera3D::AgxLook::Base ? 0.0F : 1.0F};
     block.lut[3] = view.compresses ? 1.0F : 0.0F;
+    const OutputSpace space = getOutputSpace(camera.outputColorSpace);
+    for (std::size_t row = 0; row < 3; ++row) {
+        const math::Vec3 to = space.toOutput.getRow(row);
+        const math::Vec3 from = space.fromOutput.getRow(row);
+        block.toOutput[row] = {to.x, to.y, to.z, 0.0F};
+        block.fromOutput[row] = {from.x, from.y, from.z, 0.0F};
+    }
+
+    const bool encodes = camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
+    block.outputSpace = {space.luminance.x, space.luminance.y, space.luminance.z, encodes ? 1.0F : 0.0F};
+    block.toneSettings = {camera.toneSettings.x, camera.toneSettings.y, camera.toneSettings.z, camera.toneSettings.w};
     if (!graded) {
         return block;
     }
@@ -1837,11 +1924,32 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     return block;
 }
 
-// The pipelines of the output live with the output program, one for each tone mapping, color table and automatic exposure, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
-gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, Camera3D::ToneMapping toneMapping, bool table, bool adapts, gpu::Device::ColorMask channels) {
+// The output of a view of sRGB or of linear light keeps the primaries of sRGB, and one of Display P3 moves to its primaries. The columns of each matrix are the primaries of one space seen in the other.
+Renderer3D::State::OutputSpace Renderer3D::State::getOutputSpace(graphics::Texture::ColorSpace space) noexcept {
+    if (space != graphics::Texture::ColorSpace::DisplayP3) {
+        return {.toOutput = math::Mat3::identity(), .fromOutput = math::Mat3::identity(), .luminance = {0.2126F, 0.7152F, 0.0722F}};
+    }
+
+    using Kind = math::ColorSpace::Kind;
+    const std::array<math::Color, 3> primaries{math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 1.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}};
+    std::array<math::Vec3, 3> to{};
+    std::array<math::Vec3, 3> from{};
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        const math::Color moved = math::ColorSpace::convert(primaries[axis], Kind::Srgb, Kind::DisplayP3);
+        const math::Color back = math::ColorSpace::convert(primaries[axis], Kind::DisplayP3, Kind::Srgb);
+        to[axis] = {moved.r, moved.g, moved.b};
+        from[axis] = {back.r, back.g, back.b};
+    }
+
+    const math::Vec3 luminance{math::ColorSpace::luminance(primaries[0], Kind::DisplayP3), math::ColorSpace::luminance(primaries[1], Kind::DisplayP3), math::ColorSpace::luminance(primaries[2], Kind::DisplayP3)};
+    return {.toOutput = math::Mat3::fromColumns(to[0], to[1], to[2]), .fromOutput = math::Mat3::fromColumns(from[0], from[1], from[2]), .luminance = luminance};
+}
+
+// The pipelines of the output live with the shader of each tone mapping, one for each color table and automatic exposure, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
+gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, bool table, bool adapts, gpu::Device::ColorMask channels) {
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(toneMapping) << 24U) | (static_cast<std::uint64_t>(channels) << 32U) | (table ? 1ULL << 40U : 0U) | (adapts ? 1ULL << 41U : 0U);
-    if (const gpu::Device::Pipeline found = outputShader->findPipeline(key); found.isValid()) {
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(channels) << 32U) | (table ? 1ULL << 40U : 0U) | (adapts ? 1ULL << 41U : 0U);
+    if (const gpu::Device::Pipeline found = tone.findPipeline(key); found.isValid()) {
         return found;
     }
 
@@ -1853,28 +1961,18 @@ gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::Frame
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
 
-    const std::size_t curve = static_cast<std::size_t>(toneMapping);
     const std::size_t kind = (table ? 1U : 0U) + (adapts ? 2U : 0U);
-    const graphics::Shader::Program& program = outputShader->getProgram(device, kOutputPrograms[kind][curve]);
+    const graphics::Shader::Program& program = tone.getProgram(device, kOutputPrograms[kind]);
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-output3d"}));
-    return outputShader->keepPipeline(key, std::move(made));
+    return tone.keepPipeline(key, std::move(made));
 }
 
-void Renderer3D::State::EffectEntry::disconnect() {
-    if (state == nullptr) {
-        return;
-    }
-
-    const auto found = state->effects.find(name);
-    if (found != state->effects.end() && found->second.get() == this) {
-        state->effects.erase(found);
-    }
-
-    state = nullptr;
-}
-
+// The tone mappings of the engine take their names now and read their packages the first time a view draws, so an app that draws no 3D never reads them.
 Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer) : state(std::make_unique<State>(device, jobs, composer)) {
     static_cast<void>(addEffect("ambientOcclusion", std::make_shared<AmbientOcclusion3D>(device)));
+    for (const auto& [name, package] : State::kBuiltInToneMappings) {
+        static_cast<void>(State::connect<graphics::Shader>(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
+    }
 }
 
 Renderer3D::~Renderer3D() = default;
@@ -1899,6 +1997,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     camera.checkLogarithmicDepth();
     camera.checkEffects();
     current.checkEffects(camera);
+    current.checkToneMapping(camera);
     const gpu::Device::PixelFormat format = current.chooseFormat(camera);
     const int fitting = current.getDefaultSamples(format);
     const int samples = camera.samples.value_or(fitting);
@@ -1953,7 +2052,6 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     render(std::move(world), camera, ViewOptions{});
 }
 
-// A name whose effect ended with its owner goes to the new effect.
 core::Connection Renderer3D::addEffect(std::string name, std::shared_ptr<ViewEffect3D> effect, core::Lifetime owner) {
     if (name.empty()) {
         throw std::invalid_argument("An effect of 3D views needs a name.");
@@ -1963,24 +2061,23 @@ core::Connection Renderer3D::addEffect(std::string name, std::shared_ptr<ViewEff
         throw std::invalid_argument(std::format("The effect of 3D views \"{}\" needs an effect to run.", name));
     }
 
-    State& current = *state;
-    if (const auto found = current.effects.find(name); found != current.effects.end()) {
-        if (found->second->isConnected()) {
-            throw std::invalid_argument(std::format("Another effect of 3D views already has the name \"{}\". Give the effect another name.", name));
-        }
+    return State::connect<std::shared_ptr<ViewEffect3D>>(state->effects, std::move(name), std::move(effect), std::move(owner), "effect");
+}
 
-        // The entry stays alive while it leaves the map.
-        const std::shared_ptr<State::EffectEntry> ended = found->second;
-        ended->disconnect();
+// A tone mapping holds the four programs of the output of a view, which every source of `haylen/output3d.glsl` compiles into.
+core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner) {
+    if (name.empty()) {
+        throw std::invalid_argument("A tone mapping of 3D views needs a name.");
     }
 
-    auto entry = std::make_shared<State::EffectEntry>();
-    entry->state = &current;
-    entry->name = name;
-    entry->effect = std::move(effect);
-    entry->owner = std::move(owner);
-    current.effects.emplace(std::move(name), entry);
-    return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
+    for (const std::string_view program : State::kOutputPrograms) {
+        if (!shader.isValid() || !shader.hasProgram(program)) {
+            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no program \"{}\". Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the four programs of a tone mapping.", name, program));
+        }
+    }
+
+    shader.prepare(state->device);
+    return State::connect<graphics::Shader>(state->toneMappings, std::move(name), std::move(shader), std::move(owner), "tone mapping");
 }
 
 const DepthConvention3D& Renderer3D::getDepthConvention() const noexcept {
@@ -2117,7 +2214,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     gpu.applyViewport(view.area);
     gpu.applyScissor(clip);
     const graphics::Texture& table = view.camera.grading.lut;
-    gpu.applyPipeline(current.getOutputPipeline(pass, view.camera.clear != Camera3D::Clear::Color, view.camera.toneMapping, table.isValid(), view.adapts, view.channels));
+    gpu.applyPipeline(current.getOutputPipeline(pass, view.camera.clear != Camera3D::Clear::Color, view.tone->value, table.isValid(), view.adapts, view.channels));
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.target.getTexture().getResource()->getImage();
@@ -2153,6 +2250,7 @@ void Renderer3D::endFrame() noexcept {
         current.adapting = current.adapting || current.views[index].adapts;
         current.views[index].world.reset();
         current.views[index].effects.clear();
+        current.views[index].tone.reset();
     }
 
     current.viewCount = 0;

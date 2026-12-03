@@ -13,10 +13,12 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
 
+#include "core/EmbeddedFiles.hpp"
 #include "gpu/DeviceFactory.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/LoggedErrors.hpp"
@@ -36,6 +38,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Math.hpp"
@@ -107,7 +110,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         camera.clearColor = math::Color::black();
 
         // The tests read the light of the view as it is, clipped at 1, unless they check a curve of tone mapping.
-        camera.toneMapping = graphics3d::Camera3D::ToneMapping::None;
+        camera.toneMapping = "none";
     }
 
     // The world, the meshes and the engine with its device go before the surface they draw into.
@@ -691,10 +694,10 @@ TEST_P(GpuRenderer3DTest, FadesTheSaturatedLightOfASurfaceAcrossItsTerminator) {
     EXPECT_GT(plateau, kSide / 16);
 
     camera.whitePoint = 16.0F;
-    for (const graphics3d::Camera3D::ToneMapping curve : {graphics3d::Camera3D::ToneMapping::Agx, graphics3d::Camera3D::ToneMapping::Aces, graphics3d::Camera3D::ToneMapping::Reinhard, graphics3d::Camera3D::ToneMapping::Cineon, graphics3d::Camera3D::ToneMapping::Neutral}) {
-        camera.toneMapping = curve;
+    for (const std::string_view curve : {"agx", "aces", "reinhard", "cineon", "neutral"}) {
+        camera.toneMapping = std::string(curve);
         const auto mapped = countPlateau(readScene());
-        EXPECT_LT(mapped, plateau / 4) << core::EnumNames<graphics3d::Camera3D::ToneMapping>::name(curve) << " keeps a plateau of " << mapped << " pixels, and the clipped light one of " << plateau;
+        EXPECT_LT(mapped, plateau / 4) << curve << " keeps a plateau of " << mapped << " pixels, and the clipped light one of " << plateau;
     }
 }
 
@@ -816,7 +819,7 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
 TEST_P(GpuRenderer3DTest, TakesTheEmissionOfASurfaceThroughAgxOnce) {
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFAC59FFU), .emissiveStrength = 1.05F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}}));
-    camera.toneMapping = graphics3d::Camera3D::ToneMapping::Agx;
+    camera.toneMapping = "agx";
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xD0A87EFFU));
 
     camera.exposure = 2.0F;
@@ -837,16 +840,16 @@ TEST_P(GpuRenderer3DTest, TakesTheLightOfEveryColorFormatToTheReferenceColorsOfA
             world = std::make_shared<graphics3d::RenderWorld3D>();
             const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(glow.color), .emissiveStrength = glow.strength});
             static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}}));
-            camera.toneMapping = graphics3d::Camera3D::ToneMapping::Agx;
+            camera.toneMapping = "agx";
             expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(glow.agx));
-            camera.toneMapping = graphics3d::Camera3D::ToneMapping::Aces;
+            camera.toneMapping = "aces";
             expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(glow.aces));
         }
     }
 
-    constexpr std::array<graphics3d::Camera3D::ToneMapping, 6> kCurves{graphics3d::Camera3D::ToneMapping::Agx, graphics3d::Camera3D::ToneMapping::Aces, graphics3d::Camera3D::ToneMapping::Reinhard, graphics3d::Camera3D::ToneMapping::Cineon, graphics3d::Camera3D::ToneMapping::Neutral, graphics3d::Camera3D::ToneMapping::None};
-    for (const graphics3d::Camera3D::ToneMapping curve : kCurves) {
-        camera.toneMapping = curve;
+    constexpr std::array<std::string_view, 6> kCurves{"agx", "aces", "reinhard", "cineon", "neutral", "none"};
+    for (const std::string_view curve : kCurves) {
+        camera.toneMapping = std::string(curve);
         for (const ReferenceGlow& glow : kReferenceGlows) {
             world = std::make_shared<graphics3d::RenderWorld3D>();
             const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(glow.color), .emissiveStrength = glow.strength});
@@ -872,7 +875,7 @@ TEST_P(GpuRenderer3DTest, MixesTranslucentSurfacesInTheCompressedLightOfAViewOfE
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}}));
     const graphics3d::Material3D shade = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 0.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend});
     static_cast<void>(world->add({.mesh = makeWall(false), .materials = {shade}, .transform = math::Mat4::compose({0.0F, 0.0F, 0.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
-    camera.toneMapping = graphics3d::Camera3D::ToneMapping::None;
+    camera.toneMapping = "none";
     if (fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat() != Device::PixelFormat::Rgba8Srgb) {
         expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({0.5F, 0.5F, 0.5F, 1.0F}));
     }
@@ -915,21 +918,59 @@ TEST_P(GpuRenderer3DTest, ShowsTheColorsOfTexturesOfDisplayP3WithTheirHueKept) {
     }
 }
 
+// A tone mapping of an app takes the light of a glow of white through its own curve with the settings of the camera, 1 - exp(-x times the first setting), and the output writes the colors of sRGB, the primaries of Display P3 with the curve of sRGB, or linear colors without the curve. The pure red of a texture of Display P3 comes out of a view of half floats as the pure red of an output of Display P3.
+TEST_P(GpuRenderer3DTest, WritesTheColorsOfEveryOutputColorSpaceThroughAToneMappingOfTheApp) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    static_cast<void>(renderer.addToneMapping("soft", graphics::Shader::parse(core::EmbeddedFiles::getSoftToneShader())));
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::white(), .emissiveStrength = 1.0F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {white}}));
+    camera.toneMapping = "soft";
+    camera.toneSettings = {1.0F, 0.0F, 0.0F, 0.0F};
+    const float once = 1.0F - std::exp(-1.0F);
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({once, once, once, 1.0F}));
+    camera.toneSettings = {2.0F, 0.0F, 0.0F, 0.0F};
+    const float twice = 1.0F - std::exp(-2.0F);
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({twice, twice, twice, 1.0F}));
+    camera.outputColorSpace = graphics::Texture::ColorSpace::Linear;
+    expectColor(readScene(), kSize / 2, kSize / 2, {twice, twice, twice, 1.0F});
+
+    // The red of sRGB lies inside Display P3, where it takes the channels that the primaries of Display P3 give it.
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0xFF0000FFU)});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {red}}));
+    camera.toneMapping = "none";
+    camera.outputColorSpace = graphics::Texture::ColorSpace::DisplayP3;
+    const math::Color inDisplayP3 = math::ColorSpace::convert({1.0F, 0.0F, 0.0F, 1.0F}, math::ColorSpace::Kind::Srgb, math::ColorSpace::Kind::DisplayP3);
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear(inDisplayP3));
+
+    const Device::FormatSupport& halves = fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);
+    if (!halves.render || !halves.blend || !halves.filter) {
+        return;
+    }
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    const graphics::Texture wide = fixture->engine().getGraphics().createTexture(graphics::Image(1, 1, math::Color::fromHex(0xFF0000FFU)), {.colorSpace = graphics::Texture::ColorSpace::DisplayP3});
+    const graphics3d::Material3D wideRed = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = wide});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {wideRed}}));
+    camera.colorFormat = Device::PixelFormat::Rgba16Float;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xFF0000FFU));
+}
+
 // The light of an orange glow, 1.05 times its color, takes the colors that the extended curve of Reinhard with a white point of 4 on each channel and the curve of Cineon give it, and twice that light takes brighter ones. The looks of AgX change its colors, a grading without saturation takes the clipped light to the gray of its luminance, and the brightness of a grading scales the colors of the screen.
 TEST_P(GpuRenderer3DTest, TakesTheLightOfAViewThroughEveryCurveLookAndGrading) {
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFAC59FFU), .emissiveStrength = 1.05F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}}));
-    camera.toneMapping = graphics3d::Camera3D::ToneMapping::Reinhard;
+    camera.toneMapping = "reinhard";
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xC39757FFU));
-    camera.toneMapping = graphics3d::Camera3D::ToneMapping::Cineon;
+    camera.toneMapping = "cineon";
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xD9B562FFU));
     camera.exposure = 2.0F;
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xEAD38CFFU));
-    camera.toneMapping = graphics3d::Camera3D::ToneMapping::Reinhard;
+    camera.toneMapping = "reinhard";
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xE3BA74FFU));
 
     camera.exposure = 1.0F;
-    camera.toneMapping = graphics3d::Camera3D::ToneMapping::Agx;
+    camera.toneMapping = "agx";
     const graphics::Image based = readScene();
     expectColor(based, kSize / 2, kSize / 2, math::Color::fromHex(0xD0A87EFFU));
     const math::Color base = based.getPixel(kSize / 2, kSize / 2);
@@ -938,7 +979,7 @@ TEST_P(GpuRenderer3DTest, TakesTheLightOfAViewThroughEveryCurveLookAndGrading) {
     EXPECT_GT(punchy.r - punchy.b, base.r - base.b) << "The punchy look of AgX keeps the saturation of the base.";
     camera.agxLook = graphics3d::Camera3D::AgxLook::Base;
 
-    camera.toneMapping = graphics3d::Camera3D::ToneMapping::None;
+    camera.toneMapping = "none";
     camera.grading.saturation = 0.0F;
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xC2C2C2FFU));
     camera.grading = {};
