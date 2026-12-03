@@ -2,7 +2,9 @@
 
 #include <lua.hpp>
 
+#include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -22,8 +24,10 @@
 #include "3d/graphics/Smaa3DBinding.hpp"
 #include "3d/graphics/TemporalAntialiasing3DBinding.hpp"
 #include "3d/graphics/ViewEffect3DBinding.hpp"
+#include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -65,6 +69,61 @@ int Graphics3DBinding::render(lua_State* L) {
     const haylen::graphics3d::Renderer3D::ViewOptions options = readViewOptions(L, 3);
     lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera, options);
     return 0;
+}
+
+// The capture settles its promise on the frame thread, and a capture whose owner ended never settles it.
+int Graphics3DBinding::capture(lua_State* L) {
+    const std::shared_ptr<haylen::graphics3d::RenderWorld3D>& world = lua::Userdata::checkShared<haylen::graphics3d::RenderWorld3D>(L, 1);
+    const haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 2);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    lua::Table::checkFields(L, 3, {kCaptureFields});
+    haylen::graphics3d::Renderer3D::CaptureOptions options;
+    lua::Table::readField(L, 3, "width", options.width);
+    lua::Table::readField(L, 3, "height", options.height);
+    lua::Table::readField(L, 3, "tileSize", options.tileSize);
+    int owner = 0;
+    if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
+        lua::Owners::checkOwner(L, -1);
+        owner = lua_gettop(L);
+    } else {
+        lua_pop(L, 1);
+        owner = lua::Owners::pushDefault(L);
+    }
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    // clang-format off
+    engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().capture(world, camera, options, [promise](std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
+        settleCapture(promise, std::move(drawn), error);
+    }, getLifetime(L, owner));
+    // clang-format on
+    promise.push(L);
+    return 1;
+}
+
+void Graphics3DBinding::settleCapture(const lua::Promise& promise, std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
+    if (!drawn) {
+        promise.reject(error);
+        return;
+    }
+
+    const auto shared = std::make_shared<haylen::graphics3d::Renderer3D::Capture>(std::move(*drawn));
+    promise.resolveWith([shared](lua_State* state) { pushCapture(state, shared); });
+}
+
+void Graphics3DBinding::pushCapture(lua_State* L, const std::shared_ptr<haylen::graphics3d::Renderer3D::Capture>& capture) {
+    lua_createtable(L, 0, 3);
+    lua::Userdata::emplace<haylen::graphics::Image>(L, std::make_shared<haylen::graphics::Image>(std::move(capture->image)));
+    lua_setfield(L, -2, "image");
+    lua_pushinteger(L, capture->tiles);
+    lua_setfield(L, -2, "tiles");
+    lua_createtable(L, static_cast<int>(capture->changes.size()), 0);
+    for (std::size_t index = 0; index < capture->changes.size(); ++index) {
+        lua::Stack::push(L, capture->changes[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "changes");
 }
 
 int Graphics3DBinding::addEffect(lua_State* L) {
@@ -133,7 +192,7 @@ void Graphics3DBinding::pushConnection(lua_State* L, int owner, haylen::core::Co
 
 int Graphics3DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"addAntialiasing", &lua::Binding::native<&addAntialiasing>}, {"addEffect", &lua::Binding::native<&addEffect>}, {"addPostEffect", &lua::Binding::native<&addPostEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newBloom", &lua::Binding::native<&Bloom3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newContactShadows", &lua::Binding::native<&ContactShadows3DBinding::create>}, {"newFxaa", &lua::Binding::native<&Fxaa3DBinding::create>}, {"newLensFlares", &lua::Binding::native<&LensFlares3DBinding::create>}, {"newLightShafts", &lua::Binding::native<&LightShafts3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"newScreenGlobalIllumination", &lua::Binding::native<&ScreenGlobalIllumination3DBinding::create>}, {"newScreenReflections", &lua::Binding::native<&ScreenReflections3DBinding::create>}, {"newSmaa", &lua::Binding::native<&Smaa3DBinding::create>}, {"newTemporalAntialiasing", &lua::Binding::native<&TemporalAntialiasing3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {"tier", &lua::Binding::native<&tier>}, {nullptr, nullptr},
+        {"addAntialiasing", &lua::Binding::native<&addAntialiasing>}, {"capture", &lua::Binding::native<&capture>}, {"addEffect", &lua::Binding::native<&addEffect>}, {"addPostEffect", &lua::Binding::native<&addPostEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newBloom", &lua::Binding::native<&Bloom3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newContactShadows", &lua::Binding::native<&ContactShadows3DBinding::create>}, {"newFxaa", &lua::Binding::native<&Fxaa3DBinding::create>}, {"newLensFlares", &lua::Binding::native<&LensFlares3DBinding::create>}, {"newLightShafts", &lua::Binding::native<&LightShafts3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"newScreenGlobalIllumination", &lua::Binding::native<&ScreenGlobalIllumination3DBinding::create>}, {"newScreenReflections", &lua::Binding::native<&ScreenReflections3DBinding::create>}, {"newSmaa", &lua::Binding::native<&Smaa3DBinding::create>}, {"newTemporalAntialiasing", &lua::Binding::native<&TemporalAntialiasing3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {"tier", &lua::Binding::native<&tier>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

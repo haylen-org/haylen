@@ -1,8 +1,11 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -15,6 +18,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/FrameSource.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 
 namespace haylen::core {
@@ -69,6 +73,36 @@ class Renderer3D final : public graphics::FrameSource {
     // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera, or into a view for each eye of a stereo camera, laid out on the viewport by the layout of its stereo. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world, for a camera whose fields cannot draw, whose samples the device does not draw with the formats of the views, that names an effect that no connected effect holds, an antialiasing that no connected antialiasing holds, an effect of the lens that no connected one holds or a tone mapping that no connected tone mapping holds or whose connection is blocked, and for a camera with effects on a device that samples no depth image of the format of the views.
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options);
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera);
+
+    // The size in pixels of the image that a capture draws, from 1 to `graphics::Image::kMaxSide` on a side, and the most pixels on a side of each tile that draws a part of it, a multiple of `kTileAlignment`, or 0 for the largest tile that the device draws up to `kTileSize`.
+    struct CaptureOptions {
+        int width = 0;
+        int height = 0;
+        int tileSize = 0;
+    };
+
+    // The image that a capture drew, the count of the tiles that drew it, and the sentences that say how the capture draws what the camera names differently from a view on the screen, so every tile draws its part the same way.
+    struct Capture {
+        graphics::Image image{};
+        int tiles = 0;
+        std::vector<std::string> changes{};
+    };
+
+    using CaptureCallback = std::function<void(std::optional<Capture> capture, const std::string& error)>;
+
+    // The pixels of the image around each tile of a capture that its view draws too, so the effects that read around a pixel find what lies there, which bounds what an effect reads away from a pixel, the largest tile that a capture takes by default, the multiple of pixels that tiles start at, so the images of every size that the effects shrink a view into meet on whole pixels, the most pixels on a side of the view that measures the automatic exposure of a capture, and the most frames that a tile draws while its effects and its antialiasing gather their history.
+    static constexpr int kGuardBand = 384;
+    static constexpr int kTileSize = 2048;
+    static constexpr int kTileAlignment = 64;
+    static constexpr int kExposureSide = 1024;
+    static constexpr int kMaxTileFrames = 64;
+
+    // Draws the world through the camera into an image of the size of the options over the next frames, in tiles that each draw a part of the image with a guard band of `kGuardBand` pixels around it, so the image may be larger than the largest image the device holds, and hands the image to `done` on the frame thread, or nothing with the sentence that says why. Each tile draws frames until its effects and its antialiasing hold still, at most `kMaxTileFrames`, the automatic exposure of the camera measures the whole view once and holds in every tile, the noise and the jitter of every tile follow its place in the whole image, and an effect that reads farther than the guard band reads as far as the band in every tile, which `Capture::changes` states, so the tiles meet without a seam. A capture draws the whole view of the camera, without its viewport and its scissor, the world and the camera as they are when the call is made, and one capture after another. Throws `std::invalid_argument` without a world, for a stereo camera, a size or a tile size outside its range, and for every camera that `render` refuses.
+    void capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const CaptureOptions& options, CaptureCallback done, core::Lifetime owner = {});
+
+    // Draws the next frame of the capture that runs, which the 3D plugin calls once in every frame after the app drew, and whether a capture waits or runs, which keeps an app that redraws on change drawing.
+    void drawCaptures();
+    [[nodiscard]] bool isCapturing() const noexcept;
 
     // The range and direction of depth that the views draw with, and the formats of their color and depth images: for the views of cameras without a color format, half floats where the device draws, blends and filters them and sRGB bytes elsewhere, and floats for depth where the device draws them.
     [[nodiscard]] const DepthConvention3D& getDepthConvention() const noexcept;

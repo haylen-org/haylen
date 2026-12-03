@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <functional>
 #include <map>
 #include <memory>
@@ -79,7 +80,17 @@ class Renderer3DTest : public ::testing::Test {
             history = surfaces.history;
             stillFrames = surfaces.stillFrames;
             contactLights = surfaces.contactLights.size();
+            tile = surfaces.tile;
+            frame = surfaces.frame;
+            if (tile.reach > 0) {
+                tiles.push_back({.x = tile.x, .y = tile.y, .width = surfaces.width, .height = surfaces.height, .reach = tile.reach, .capture = tile.capture});
+            }
+
             return false;
+        }
+
+        [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override {
+            return {std::format("The recording effect reads {} pixels around each pixel.", reach)};
         }
 
         Outputs outputs;
@@ -96,6 +107,11 @@ class Renderer3DTest : public ::testing::Test {
         bool history = false;
         std::uint64_t stillFrames = 0;
         std::size_t contactLights = 0;
+        ViewTile3D tile;
+        std::uint64_t frame = 0;
+
+        // The tiles of captures that the effect drew, each with the size of its view in place of the size of the whole image.
+        std::vector<ViewTile3D> tiles;
     };
 
     // An antialiasing that records what each run handed it, which asks for the motion of the G-buffer and a jitter of its own, and returns the light of the view.
@@ -118,6 +134,10 @@ class Renderer3DTest : public ::testing::Test {
             previousJitter = frame.previousJitter;
             history = frame.history;
             return {.light = frame.light, .settling = false};
+        }
+
+        [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
+            return {};
         }
 
         int runs = 0;
@@ -145,7 +165,12 @@ class Renderer3DTest : public ::testing::Test {
             light = frame.light;
             output = frame.output;
             gBuffer = frame.depth.isValid() && frame.normals.isValid();
+            tile = frame.tile;
             return {.light = writesOutput ? frame.output : frame.light, .settling = false};
+        }
+
+        [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
+            return {};
         }
 
         Needs needs;
@@ -155,6 +180,7 @@ class Renderer3DTest : public ::testing::Test {
         gpu::Device::Image light;
         gpu::Device::Image output;
         bool gBuffer = false;
+        ViewTile3D tile;
     };
 
     void SetUp() override {
@@ -321,7 +347,7 @@ TEST_F(Renderer3DTest, SmoothsTheLightOfAViewWithTheAntialiasingOfItsCamera) {
     EXPECT_EQ(refusal, "No antialiasing of 3D views has the name \"missing\". Add the antialiasing with \"addAntialiasing\" before a camera names it.");
 }
 
-// The lens flares of a view draw the elements of the flares of the lights that ask for them in a pass of their own, one draw for each element of each light, and add them to the light of the view in a second pass, while a view whose lights ask for no flare keeps its light as it is without a pass.
+// The lens flares of a view measure what the view sees of each light that asks for one in a pass of one draw for each light, draw the elements of the flares in a pass of their own, one draw for each element of each light, and add them to the light of the view in a third pass, while a view whose lights ask for no flare keeps its light as it is without a pass.
 TEST_F(Renderer3DTest, DrawsTheLensFlaresOfTheLightsThatAskForThem) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, -2.0F}});
@@ -334,7 +360,7 @@ TEST_F(Renderer3DTest, DrawsTheLensFlaresOfTheLightsThatAskForThem) {
     flaring.lensFlare = true;
     world->setLight(lamp, flaring);
     fixture.frames(1);
-    EXPECT_EQ(getGpu().getLastFrame().passes.size(), without + 2U);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), without + 3U);
 
     const auto elements = static_cast<int>(LensFlares3D::Options::defaultElements().size());
     EXPECT_EQ(std::ranges::count(getGpu().getLastFrame().passes, elements, &gpu::NullDevice::PassRecord::draws), 1);
@@ -1182,6 +1208,103 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfACameraOnTheSurfacesOfItsGBuffer) {
     fixture.frames(1);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
     EXPECT_EQ(second->runs, 1);
+}
+
+// A capture larger than its tiles draws its image over the next frames, next to the view of the screen: the whole view measures the automatic exposure first, then each tile draws its part with the guard band that lies within the image, whose place, reach and capture its effects read, and the image comes back with the count of the tiles and the sentences of what the capture changed.
+TEST_F(Renderer3DTest, DrawsACaptureInTilesWithAGuardBandAndTellsWhatItChanged) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    static_cast<void>(addAt({}, Material3D::create()));
+    camera.effects = {"recorded"};
+    camera.autoExposure = Camera3D::AutoExposure{};
+    renderWorldEachFrame();
+    // The first view of the renderer reads its shaders, which takes seconds under the sanitizers, so a view draws before the capture and the wait for the capture covers its own frames.
+    fixture.frames(1);
+
+    std::optional<Renderer3D::Capture> captured;
+    std::string failure;
+    const core::LifetimeSource owner;
+    // clang-format off
+    getRenderer().capture(world, camera, {.width = 900, .height = 500, .tileSize = 512}, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
+        captured = std::move(capture);
+        failure = error;
+    }, owner.getLifetime());
+    // clang-format on
+    EXPECT_TRUE(getRenderer().isCapturing());
+    ASSERT_TRUE(fixture.frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); }));
+    ASSERT_TRUE(captured.has_value()) << failure;
+    EXPECT_FALSE(getRenderer().isCapturing());
+    EXPECT_EQ(captured->tiles, 2);
+    EXPECT_EQ(captured->image.getWidth(), 900);
+    EXPECT_EQ(captured->image.getHeight(), 500);
+    EXPECT_EQ(captured->changes, (std::vector<std::string>{"The automatic exposure measures the whole view once and holds in every tile.", "The recording effect reads 384 pixels around each pixel."}));
+
+    // The first tile spans its 512 pixels and the band to its right, and the second starts the band before its core at 512.
+    ASSERT_EQ(effect->tiles.size(), 2U);
+    EXPECT_EQ(effect->tiles[0].x, 0);
+    EXPECT_EQ(effect->tiles[0].width, 512 + Renderer3D::kGuardBand);
+    EXPECT_EQ(effect->tiles[1].x, 512 - Renderer3D::kGuardBand);
+    EXPECT_EQ(effect->tiles[1].width, 900 - 512 + Renderer3D::kGuardBand);
+    EXPECT_EQ(effect->tiles[1].height, 500);
+    EXPECT_EQ(effect->tiles[1].reach, Renderer3D::kGuardBand);
+    EXPECT_NE(effect->tiles[0].capture, 0U);
+    EXPECT_EQ(effect->tiles[1].capture, effect->tiles[0].capture);
+}
+
+// The tiles of a capture whose camera shows lens flares read what the view of its whole image measured of each light, while the app draws the same world with flares on the screen in every frame of the capture.
+TEST_F(Renderer3DTest, DrawsTheFlaresOfACaptureWhileTheScreenDrawsFlaresOfItsOwn) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, -2.0F}, .lensFlare = true}));
+    camera.postEffects = {"lensFlares"};
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    std::optional<Renderer3D::Capture> captured;
+    std::string failure;
+    const core::LifetimeSource owner;
+    // clang-format off
+    getRenderer().capture(world, camera, {.width = 900, .height = 500, .tileSize = 512}, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
+        captured = std::move(capture);
+        failure = error;
+    }, owner.getLifetime());
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this, &captured, &failure] { return captured.has_value() || !failure.empty() || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    ASSERT_TRUE(captured.has_value()) << failure;
+    EXPECT_EQ(captured->tiles, 2);
+}
+
+// A capture refuses what it cannot draw, and a capture whose owner ended draws no more and never answers.
+TEST_F(Renderer3DTest, RefusesCapturesItCannotDrawAndDropsThoseWhoseOwnerEnded) {
+    const auto ignore = [](std::optional<Renderer3D::Capture>, const std::string&) {};
+    // clang-format off
+    const auto refusal = [this, &ignore](const std::shared_ptr<RenderWorld3D>& drawn, const Camera3D& seen, Renderer3D::CaptureOptions options) {
+        try {
+            getRenderer().capture(drawn, seen, options, ignore);
+        } catch (const std::invalid_argument& error) {
+            return std::string(error.what());
+        }
+
+        return std::string();
+    };
+    // clang-format on
+    EXPECT_EQ(refusal(nullptr, camera, {.width = 64, .height = 64}), "A capture of a 3D view needs a render world to draw.");
+    EXPECT_EQ(refusal(world, camera, {.width = 0, .height = 64}), "A capture of a 3D view must be from 1 to 16384 pixels on a side.");
+    EXPECT_EQ(refusal(world, camera, {.width = 64, .height = 64, .tileSize = 100}), "The tile size of a capture must be a multiple of 64 from 64 to 15616, the largest tile that this device draws with its guard band at the resolution scale 1.");
+    Camera3D eyes = camera;
+    eyes.stereo = Camera3D::Stereo{};
+    EXPECT_EQ(refusal(world, eyes, {.width = 64, .height = 64}), "A capture draws one view, so it takes a camera without stereo.");
+    EXPECT_FALSE(getRenderer().isCapturing());
+
+    core::LifetimeSource owner;
+    // clang-format off
+    getRenderer().capture(world, camera, {.width = 64, .height = 64}, [](std::optional<Renderer3D::Capture>, const std::string&) {
+        FAIL() << "A capture answered an owner that ended.";
+    }, owner.getLifetime());
+    // clang-format on
+    owner.end();
+    fixture.frames(3);
+    EXPECT_FALSE(getRenderer().isCapturing());
 }
 
 // A view whose effects stop reading the motion after an odd count of frames draws its G-buffer into its one depth image again, and lets go of the light of the frame before that no effect reads.

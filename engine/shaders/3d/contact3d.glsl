@@ -3,7 +3,7 @@
 @include haylen/view3d.glsl
 
 @fs contact3d_fs
-// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, the settings: the length of the rays and the thickness that a surface takes behind what the view sees, in meters, the count of the lights and the depth that the depth image holds where no surface drew, the frame that moves the starts of the steps, and for each light the direction its light travels or its position in the space of the camera, with 1 in the last number for a position.
+// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, the settings: the length of the rays and the thickness that a surface takes behind what the view sees, in meters, the count of the lights and the depth that the depth image holds where no surface drew, the frame that moves the starts of the steps with the offset of the pixels from their place in the whole image that the view draws a part of and the most pixels that a step lands away from its pixel, 0 for no bound, and for each light the direction its light travels or its position in the space of the camera, with 1 in the last number for a position.
 layout(binding=0) uniform contact3d_params {
     vec4 view_size;
     vec4 view_projection;
@@ -53,8 +53,8 @@ float pixel_noise(vec2 pixel, float frame) {
     return fract(52.9829189 * fract(dot(moved, vec2(0.06711056, 0.00583715))));
 }
 
-// The share of the light that reaches the point along the ray toward the light: the ray starts a little off the surface along its normal, and a surface that the view sees in front of a step, within the thickness behind it, holds the light back, fading toward the end of the ray so the shadow never ends at a hard line. A ray that leaves the view finds nothing.
-float march(vec3 p, vec3 n, vec3 toward, float start) {
+// The share of the light that reaches the point along the ray toward the light: the ray starts a little off the surface along its normal, and a surface that the view sees in front of a step, within the thickness behind it, holds the light back, fading toward the end of the ray so the shadow never ends at a hard line. A ray that leaves the view or the reach of a tile finds nothing.
+float march(vec3 p, vec3 n, vec3 toward, float start, vec2 pixel) {
     float reach = settings.x;
     vec3 origin = p + n * (0.01 * reach) + toward * (0.02 * reach);
     float share = 1.0;
@@ -63,7 +63,7 @@ float march(vec3 p, vec3 n, vec3 toward, float start) {
         float travel = (float(index) + start) / float(kSteps);
         vec3 point = origin + toward * (reach * travel);
         vec2 landing = haylen_view_pixel(point, view_size, view_projection, view_offsets);
-        bool inside = view_offsets.z * point.z + view_offsets.w > 0.0 && all(greaterThanEqual(landing, vec2(0.0))) && all(lessThan(landing, view_size.xy));
+        bool inside = view_offsets.z * point.z + view_offsets.w > 0.0 && all(greaterThanEqual(landing, vec2(0.0))) && all(lessThan(landing, view_size.xy)) && (noise.w <= 0.0 || distance(landing, pixel) <= noise.w);
         float seen = read_depth(ivec2(landing));
         float behind = -point.z - haylen_view_distance(seen, view_size, view_offsets, view_depth);
         bool met = inside && seen != settings.w && behind > 0.002 * -point.z && behind < settings.y;
@@ -88,7 +88,7 @@ void main() {
         n = -n;
     }
 
-    float start = pixel_noise(gl_FragCoord.xy, noise.x);
+    float start = pixel_noise(gl_FragCoord.xy + noise.yz, noise.x);
     vec4 shares = vec4(1.0);
     int count = int(settings.z + 0.5);
     for (int index = 0; index < 3; ++index) {
@@ -101,7 +101,7 @@ void main() {
         if (dot(toward, n) > 0.0) {
             // The share takes its channel through a mask, since the compiler of Direct3D writes no component of a vector by an index that varies.
             vec4 channel = vec4(equal(ivec4(0, 1, 2, 3), ivec4(index)));
-            shares = mix(shares, vec4(march(p, n, toward, start)), channel);
+            shares = mix(shares, vec4(march(p, n, toward, start, vec2(texel) + 0.5)), channel);
         }
     }
 

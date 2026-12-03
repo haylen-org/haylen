@@ -8,6 +8,7 @@
 #include <cstring>
 #include <format>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <optional>
@@ -34,6 +35,7 @@
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
@@ -121,6 +123,49 @@ struct Renderer3D::State {
         gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
         Lines lines = Lines::All;
         int parity = 0;
+
+        // For a view of a capture: the place of the view in the whole image in pixels of its area with the number of the capture, the projection of the whole image, which plans the shadows, the number of the tile, which no view of the screen takes, its frames so far, the image of the exposure that the view of the whole image measured, and whether the view is that view of the whole image, which measures what every tile shares.
+        ViewTile3D tile{};
+        std::optional<math::Mat4> wholeProjection{};
+        std::uint64_t capture = 0;
+        std::uint64_t tileFrame = 0;
+        graphics::RenderTarget lockedExposure{};
+        bool measuresWhole = false;
+    };
+
+    // A capture that waits or draws: what it draws, the size of its image, the resolution scale and the reach of its tiles, the tiles of the image in pixels, the core of each tile and the part with its guard band, the tile it draws, the step it takes, whether its camera adapts its exposure, its number, the number of the tile that draws and its frames so far, the target of the tile or of the view of the whole image, the exposure that the tiles read, the image it fills, what it changed, the callback that takes the image and its owner.
+    struct CaptureTile {
+        math::Rect core{};
+        math::Rect part{};
+    };
+
+    enum class CaptureStep : std::uint8_t {
+        Measure,
+        Drawing,
+        Read,
+        Reading,
+    };
+
+    struct CaptureJob {
+        std::shared_ptr<RenderWorld3D> world{};
+        Camera3D camera{};
+        int width = 1;
+        int height = 1;
+        float scale = 1.0F;
+        int reach = 0;
+        std::vector<CaptureTile> tiles{};
+        std::size_t tile = 0;
+        CaptureStep step = CaptureStep::Drawing;
+        bool adapts = false;
+        std::uint64_t id = 0;
+        std::uint64_t number = 0;
+        std::uint64_t frames = 0;
+        graphics::RenderTarget target{};
+        graphics::RenderTarget exposure{};
+        graphics::Image image{};
+        std::vector<std::string> changes{};
+        CaptureCallback done{};
+        core::Lifetime owner{};
     };
 
     // The view block of the mesh program, laid out under the std140 rules: the matrix from the world to clip space, the row that gives the depth of a point along the camera, the two numbers that turn that depth into the depth of clip space for logarithmic depth, and the matrix and the row of the frame before with the size of the view in pixels and 1 when its rows run from the bottom, which the motion of the G-buffer reads.
@@ -287,6 +332,15 @@ struct Renderer3D::State {
         bool history = false;
         std::uint64_t stillFrames = 0;
         bool settling = false;
+
+        // The place of the view in the image it draws a part of, the turn of the whole image into clip space, which plans the shadows of the sun, and for a view of a capture, the number of its tile, its frames so far, the exposure it reads and whether it is the view of the whole image, which measures what every tile shares.
+        ViewTile3D tile;
+        math::Mat4 planningViewProjection;
+        math::Mat4 planningInverse;
+        std::uint64_t capture = 0;
+        std::uint64_t tileFrame = 0;
+        graphics::RenderTarget lockedExposure;
+        bool measuresWhole = false;
     };
 
     // The material block of the fragment stage of the mesh program and the block of an instance, laid out under the std140 rules.
@@ -486,6 +540,15 @@ struct Renderer3D::State {
     [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples, gpu::Device::PixelFormat format);
     [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth);
     [[nodiscard]] static int scaleSide(int side, float scale) noexcept;
+    [[nodiscard]] static ViewTile3D scaleTile(const ViewTile3D& tile, float scale) noexcept;
+    [[nodiscard]] std::uint64_t getEffectFrame(const View& view) const noexcept;
+    [[nodiscard]] std::pair<gpu::Device::PixelFormat, int> checkCamera(const Camera3D& camera);
+    [[nodiscard]] static math::Mat4 cropProjection(const math::Mat4& projection, const math::Rect& part, int width, int height) noexcept;
+    [[nodiscard]] std::vector<std::string> describeCapture(const CaptureJob& job, const Camera3D& camera) const;
+    static void planCapture(CaptureJob& job, int tileSize);
+    void drawCapture(CaptureJob& job, graphics::FrameSource& source);
+    void readCapture(CaptureJob& job);
+    void finishCaptureFrame(View& view);
     void claimBuffer(View& view);
     void prepareTarget(View& view);
     void prepareSurfaces(View& view);
@@ -603,6 +666,11 @@ struct Renderer3D::State {
     ToneEntry::Registry toneMappings;
     AntialiasingEntry::Registry antialiasings;
     PostEffectEntry::Registry postEffects;
+
+    // The captures in the order they were asked for, the number of the last tile that drew, and the owner of the reads of their tiles, which ends with the renderer.
+    std::vector<CaptureJob> captures;
+    std::uint64_t captureNumber = 0;
+    core::LifetimeSource reading;
 };
 
 Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames) : device(graphics), jobs(workers), composer(frames), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().originTopLeft, graphics.getGpu().getCapabilities().maxImageSize) {
@@ -1382,7 +1450,7 @@ void Renderer3D::State::runPostEffects(View& view) {
             .name = view.postNames[index],
             .tier = tier,
             .view = static_cast<std::size_t>(&view - views.data()),
-            .frame = frame,
+            .frame = getEffectFrame(view),
             .width = view.width,
             .height = view.height,
             .format = view.format,
@@ -1400,6 +1468,7 @@ void Renderer3D::State::runPostEffects(View& view) {
             .motion = view.motion.get(),
             .history = view.history,
             .stillFrames = view.stillFrames,
+            .tile = view.tile,
         };
         const PostEffect3D::Result result = view.postEffects[index]->render(input);
         view.light = result.light;
@@ -1473,7 +1542,7 @@ void Renderer3D::State::antialias(View& view) {
         .camera = view.camera,
         .tier = tier,
         .view = static_cast<std::size_t>(&view - views.data()),
-        .frame = frame,
+        .frame = getEffectFrame(view),
         .width = view.width,
         .height = view.height,
         .format = view.format,
@@ -1487,6 +1556,7 @@ void Renderer3D::State::antialias(View& view) {
         .previousJitter = view.previousJitter,
         .history = view.history,
         .stillFrames = view.stillFrames,
+        .tile = view.tile,
     };
     const Antialiasing3D::Result result = view.antialiasing->render(input);
     view.light = result.light;
@@ -1535,10 +1605,10 @@ void Renderer3D::State::cull(View& view) const {
     // clang-format on
 }
 
-// A view takes the lights that can reach what it sees, at most `kMaxViewLights`: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut.
+// A view takes the lights that can reach what it sees, at most `kMaxViewLights`: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
 void Renderer3D::State::chooseLights(View& view) const {
     const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
-    const math::Frustum frustum = math::Frustum::fromMatrix(view.viewProjection, depth.depthRange);
+    const math::Frustum frustum = math::Frustum::fromMatrix(view.planningViewProjection, depth.depthRange);
     const math::Vec3 eye = view.camera.position;
     view.lightCandidates.clear();
 
@@ -1721,7 +1791,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
         float& first = view.lights.extras[index][2];
         switch (light.type) {
         case RenderWorld3D::LightType::Directional:
-            first = planner.addSun(view.shadows, *view.world, view.camera, view.viewProjection, view.inverseViewProjection, light);
+            first = planner.addSun(view.shadows, *view.world, view.camera, view.planningViewProjection, view.planningInverse, light);
             break;
         case RenderWorld3D::LightType::Spot:
             first = planner.addSpot(view.shadows, *view.world, light);
@@ -2003,7 +2073,7 @@ void Renderer3D::State::runEffects(View& view) {
         .camera = view.camera,
         .tier = tier,
         .view = static_cast<std::size_t>(&view - views.data()),
-        .frame = frame,
+        .frame = getEffectFrame(view),
         .stillFrames = view.stillFrames,
         .width = view.width,
         .height = view.height,
@@ -2024,6 +2094,7 @@ void Renderer3D::State::runEffects(View& view) {
         .reflections = view.outputs.reflections ? view.reflections.get() : gpu::Device::Image{},
         .indirect = view.outputs.indirect ? view.indirect.get() : gpu::Device::Image{},
         .contactLights = std::span(view.contactLights.data(), view.contactCount),
+        .tile = view.tile,
     };
 
     for (const std::shared_ptr<ViewEffect3D>& effect : view.effects) {
@@ -2375,10 +2446,17 @@ void Renderer3D::State::drawBackground(const View& view) {
     gpu::Device& gpu = device.getGpu();
     const Camera3D::Background& background = view.camera.background;
     const std::array<float, 16>& projection = view.projection.values;
-    const float aspect = std::abs(projection[5] / projection[0]);
+    const float aspect = view.capture != 0 ? static_cast<float>(view.tile.width) / static_cast<float>(view.tile.height) : std::abs(projection[5] / projection[0]);
     const bool rowsFromBottom = !gpu.getCapabilities().originTopLeft;
+
+    // The image fits the whole image that a tile draws a part of, so the points of the tile move to their place in it.
+    const std::array<float, 4> whole = getBackgroundFit(background, aspect);
+    const float acrossShare = static_cast<float>(view.width) / static_cast<float>(view.tile.width);
+    const float downShare = static_cast<float>(view.height) / static_cast<float>(view.tile.height);
+    const float left = static_cast<float>(view.tile.x) / static_cast<float>(view.tile.width);
+    const float top = static_cast<float>(view.tile.y) / static_cast<float>(view.tile.height);
     const SkyBlock block{
-        .fit = getBackgroundFit(background, aspect),
+        .fit = {whole[0] * acrossShare, whole[1] * downShare, whole[0] * left + whole[2], whole[1] * top + whole[3]},
         .settings = {background.intensity * view.exposure, view.compresses ? 1.0F : 0.0F, background.fit == Camera3D::BackgroundFit::Contain ? 1.0F : 0.0F, background.image.isSampledEncoded() ? 1.0F : 0.0F},
         .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), rowsFromBottom ? 1.0F : 0.0F, view.unsignedLight ? 1.0F : 0.0F},
     };
@@ -2443,7 +2521,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     const int height = scaleSide(sight.height, camera.resolutionScale);
 
     // A slot that drew the frame before with the same size and the same cuts of its camera keeps what it drew through, for the motion and the history of its effects and its antialiasing.
-    view.history = view.drawnFrame + 1 == frame && view.width == width && view.height == height && view.cuts == camera.cuts;
+    view.history = view.drawnFrame + 1 == frame && view.width == width && view.height == height && view.cuts == camera.cuts && view.capture == sight.capture;
     if (view.history) {
         view.previousViewMatrix = view.viewMatrix;
         view.previousProjection = view.projection;
@@ -2454,6 +2532,11 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
 
     view.cuts = camera.cuts;
+    view.capture = sight.capture;
+    view.tileFrame = sight.tileFrame;
+    view.lockedExposure = sight.lockedExposure;
+    view.measuresWhole = sight.measuresWhole;
+    view.tile = sight.capture != 0 ? scaleTile(sight.tile, camera.resolutionScale) : ViewTile3D{.width = width, .height = height};
 
     view.drawnFrame = frame;
     view.world = world;
@@ -2478,12 +2561,14 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
     // An antialiasing that gathers samples over frames moves the projection by its jitter of the frame, and the steady projection without it tells when the view holds still.
     findAntialiasing(view, camera);
-    view.jitter = view.antialiasingNeeds.jitter ? view.antialiasing->getJitter(frame) : math::Vec2{};
+    view.jitter = view.antialiasingNeeds.jitter ? view.antialiasing->getJitter(getEffectFrame(view)) : math::Vec2{};
     view.steadyProjection = sight.projection;
     view.viewMatrix = sight.viewMatrix;
     view.projection = view.antialiasingNeeds.jitter ? applyJitter(sight.projection, view.jitter, width, height) : sight.projection;
     view.viewProjection = view.projection * sight.viewMatrix;
     view.inverseViewProjection = view.viewProjection.getInverse();
+    view.planningViewProjection = sight.wholeProjection ? *sight.wholeProjection * sight.viewMatrix : view.viewProjection;
+    view.planningInverse = sight.wholeProjection ? view.planningViewProjection.getInverse() : view.inverseViewProjection;
     view.logarithmicDepth = camera.logarithmicDepth;
     view.prepassed = camera.depthPrepass && (!view.logarithmicDepth || device.getGpu().getCapabilities().colorlessFragmentDepth);
     if (camera.depthPrepass && !view.prepassed && !prepassNoted) {
@@ -2505,7 +2590,12 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.exposure = camera.getAppliedExposure();
     Camera3D::checkWhitePoint(camera.whitePoint);
     camera.grading.check();
-    view.adapts = canAdapt(camera);
+    view.adapts = view.lockedExposure.isValid() || canAdapt(camera);
+
+    // The view of the whole image of a capture takes its exposure at once, from images of its own.
+    if (view.measuresWhole) {
+        view.adapted = {};
+    }
     findEffects(view, camera);
     findPostEffects(view);
     view.tone = toneMappings.find(camera.toneMapping)->second;
@@ -2760,6 +2850,271 @@ Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics
 Renderer3D::~Renderer3D() = default;
 
 // The view takes everything from its camera before it joins the frame, so a camera that cannot draw leaves no entry behind. A stereo camera draws a view for each eye, which lay out on its area by the layout of its stereo, and both eyes are checked before either joins the frame.
+// The checks of a camera that every view of it takes, which return the format of its light and the samples of its pixels.
+std::pair<gpu::Device::PixelFormat, int> Renderer3D::State::checkCamera(const Camera3D& camera) {
+    camera.checkLogarithmicDepth();
+    camera.checkEffects();
+    camera.checkBackground();
+    checkEffects(camera);
+    checkAntialiasing(camera);
+    checkPostEffects(camera);
+    checkToneMapping(camera);
+    const gpu::Device::PixelFormat format = chooseFormat(camera);
+    const int fitting = gathersSamples(camera) ? 1 : getDefaultSamples(format);
+    const int samples = camera.samples.value_or(fitting);
+    Camera3D::checkSamples(samples);
+    if (!drawsSamples(samples, format)) {
+        throw std::invalid_argument(std::format("This device draws no {} samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, {}.", samples, fitting));
+    }
+
+    return {format, samples};
+}
+
+// A tile of a capture places itself in the whole image in the pixels that the view draws at its resolution scale, which a capture rounds so 64 pixels of the image draw a whole number of pixels.
+ViewTile3D Renderer3D::State::scaleTile(const ViewTile3D& tile, float scale) noexcept {
+    const auto scaled = [scale](int side) { return static_cast<int>(std::lround(static_cast<float>(side) * scale)); };
+    return {.x = scaled(tile.x), .y = scaled(tile.y), .width = std::max(1, scaled(tile.width)), .height = std::max(1, scaled(tile.height)), .reach = scaled(tile.reach), .capture = tile.capture};
+}
+
+// The effects of a tile of a capture count the frames of the tile, so every tile draws the same noise and jitter in the same frame of its own, and the effects of a view of the screen count the frames of the renderer.
+std::uint64_t Renderer3D::State::getEffectFrame(const View& view) const noexcept {
+    return view.capture != 0 ? view.tileFrame : frame;
+}
+
+// The projection of a part of the whole image: the rows of clip space along x and y scale the part to the range from -1 to 1 and move its middle to the middle, times the row of w so the move holds at every depth, as the jitter of a camera does. The rows of an image run down from its top, and y runs up in clip space.
+math::Mat4 Renderer3D::State::cropProjection(const math::Mat4& projection, const math::Rect& part, int width, int height) noexcept {
+    const float scaleX = static_cast<float>(width) / part.width;
+    const float scaleY = static_cast<float>(height) / part.height;
+    const float middleX = 2.0F * (part.x + part.width * 0.5F) / static_cast<float>(width) - 1.0F;
+    const float middleY = 1.0F - 2.0F * (part.y + part.height * 0.5F) / static_cast<float>(height);
+    math::Mat4 cropped = projection;
+    for (std::size_t column = 0; column < 4; ++column) {
+        const float w = projection.values[column * 4 + 3];
+        cropped.values[column * 4] = scaleX * (projection.values[column * 4] - middleX * w);
+        cropped.values[column * 4 + 1] = scaleY * (projection.values[column * 4 + 1] - middleY * w);
+    }
+
+    return cropped;
+}
+
+// The tiles cover the image in rows from its top-left corner, each core at most a tile on a side, and each part reaches the guard band past its core within the image, since the whole image shows nothing past its edges.
+void Renderer3D::State::planCapture(CaptureJob& job, int tileSize) {
+    const auto band = static_cast<float>(kGuardBand);
+    const auto width = static_cast<float>(job.width);
+    const auto height = static_cast<float>(job.height);
+    for (int top = 0; top < job.height; top += tileSize) {
+        for (int left = 0; left < job.width; left += tileSize) {
+            const math::Rect core{static_cast<float>(left), static_cast<float>(top), static_cast<float>(std::min(tileSize, job.width - left)), static_cast<float>(std::min(tileSize, job.height - top))};
+            const float partLeft = std::max(0.0F, core.x - band);
+            const float partTop = std::max(0.0F, core.y - band);
+            const float partRight = std::min(width, core.x + core.width + band);
+            const float partBottom = std::min(height, core.y + core.height + band);
+            job.tiles.push_back({.core = core, .part = {partLeft, partTop, partRight - partLeft, partBottom - partTop}});
+        }
+    }
+}
+
+// The sentences of what the capture changes: the exposure that holds, the resolution scale that meets on whole pixels, the viewport and the scissor it leaves out, and what each effect, antialiasing and effect of the lens of the camera changes within the reach of a tile.
+std::vector<std::string> Renderer3D::State::describeCapture(const CaptureJob& job, const Camera3D& camera) const {
+    std::vector<std::string> changes;
+    if (job.adapts) {
+        changes.emplace_back("The automatic exposure measures the whole view once and holds in every tile.");
+    }
+
+    if (job.scale != camera.resolutionScale) {
+        changes.push_back(std::format("The capture draws at the resolution scale {} instead of {}, so its tiles meet on whole pixels.", job.scale, camera.resolutionScale));
+    }
+
+    if (camera.viewport != math::Rect{0.0F, 0.0F, 1.0F, 1.0F} || camera.scissor) {
+        changes.emplace_back("The capture draws the whole view of the camera, without its viewport and its scissor.");
+    }
+
+    for (const std::string& name : camera.effects) {
+        std::ranges::move(effects.find(name)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
+    }
+
+    if (!camera.antialiasing.empty()) {
+        std::ranges::move(antialiasings.find(camera.antialiasing)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
+    }
+
+    for (const std::string& name : camera.postEffects) {
+        std::ranges::move(postEffects.find(name)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
+    }
+
+    return changes;
+}
+
+// The capture that runs adds the view of its step to the frame: the whole view at a size within `kExposureSide`, which measures the exposure and what the effects of every tile share, or its tile with the guard band, through the projection of that part of the whole image, into a target of the size of the part.
+void Renderer3D::State::drawCapture(CaptureJob& job, graphics::FrameSource& source) {
+    if (job.step == CaptureStep::Read) {
+        readCapture(job);
+        return;
+    }
+
+    if (job.step == CaptureStep::Reading) {
+        return;
+    }
+
+    const bool measures = job.step == CaptureStep::Measure;
+    const CaptureTile whole{.core = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}, .part = {0.0F, 0.0F, static_cast<float>(job.width), static_cast<float>(job.height)}};
+    const CaptureTile& tile = measures ? whole : job.tiles[job.tile];
+    const float shrink = measures ? std::min(1.0F, static_cast<float>(kExposureSide) / static_cast<float>(std::max(job.width, job.height))) : 1.0F;
+    const int width = std::max(1, static_cast<int>(std::lround(tile.part.width * shrink)));
+    const int height = std::max(1, static_cast<int>(std::lround(tile.part.height * shrink)));
+    const math::Vec2 kept = job.target.isValid() ? job.target.getSize() : math::Vec2{};
+    if (static_cast<int>(kept.x) != width || static_cast<int>(kept.y) != height) {
+        job.target = device.createRenderTarget(width, height);
+    }
+
+    const auto [format, samples] = checkCamera(job.camera);
+    const math::Vec2 size{static_cast<float>(width), static_cast<float>(height)};
+    const math::Mat4 wholeProjection = job.camera.getProjectionMatrix({static_cast<float>(job.width), static_cast<float>(job.height)}, depth.depthRange, depth.reversedDepth);
+    const Sight sight{
+        .camera = &job.camera,
+        .position = job.camera.position,
+        .width = width,
+        .height = height,
+        .viewMatrix = job.camera.getViewMatrix(),
+        .projection = measures ? job.camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth) : cropProjection(wholeProjection, tile.part, job.width, job.height),
+        .area = {0.0F, 0.0F, size.x, size.y},
+        .tile = {.x = static_cast<int>(tile.part.x), .y = static_cast<int>(tile.part.y), .width = measures ? width : job.width, .height = measures ? height : job.height, .reach = measures ? 0 : kGuardBand, .capture = job.id},
+        .wholeProjection = measures ? std::nullopt : std::optional(wholeProjection),
+        .capture = job.number,
+        .tileFrame = job.frames,
+        .lockedExposure = job.exposure,
+        .measuresWhole = measures,
+    };
+    composer.beginCapture(job.target, math::Color::transparent());
+    composer.addEntry(source, addView(job.world, sight, {0.0F, 0.0F, size.x, size.y}, samples, format), 0);
+    composer.endCapture();
+}
+
+// The read of a tile lands on the frame thread, where the core of the tile goes into its place in the image, and the next tile or the end of the capture follows. A read of a capture that left, since its owner ended, lands on nothing.
+void Renderer3D::State::readCapture(CaptureJob& job) {
+    job.step = CaptureStep::Reading;
+    // clang-format off
+    device.readTarget(job.target, [this, number = job.number](std::optional<graphics::Image> read, const std::string& error) {
+        if (captures.empty() || captures.front().number != number) {
+            return;
+        }
+
+        CaptureJob& running = captures.front();
+        if (!read) {
+            const CaptureCallback done = std::move(running.done);
+            captures.erase(captures.begin());
+            done(std::nullopt, error);
+            return;
+        }
+
+        const CaptureTile& tile = running.tiles[running.tile];
+        const graphics::Image::Area core{.x = static_cast<int>(tile.core.x - tile.part.x), .y = static_cast<int>(tile.core.y - tile.part.y), .width = static_cast<int>(tile.core.width), .height = static_cast<int>(tile.core.height)};
+        running.image.blit(*read, core, static_cast<int>(tile.core.x), static_cast<int>(tile.core.y));
+        ++running.tile;
+        if (running.tile < running.tiles.size()) {
+            running.step = CaptureStep::Drawing;
+            running.number = ++captureNumber;
+            running.frames = 0;
+            return;
+        }
+
+        Capture capture{.image = std::move(running.image), .tiles = static_cast<int>(running.tiles.size()), .changes = std::move(running.changes)};
+        const CaptureCallback done = std::move(running.done);
+        captures.erase(captures.begin());
+        done(std::move(capture), {});
+    }, reading.getLifetime());
+    // clang-format on
+}
+
+// After a frame, the view of the whole image of a capture hands its exposure to the tiles, and a tile whose effects and antialiasing hold still, or that drew `kMaxTileFrames` frames, waits for its read.
+void Renderer3D::State::finishCaptureFrame(View& view) {
+    CaptureJob& job = captures.front();
+    if (view.measuresWhole) {
+        job.exposure = view.adapts ? view.adapted[view.adaptedIndex] : graphics::RenderTarget{};
+        view.adapted = {};
+        job.step = CaptureStep::Drawing;
+        job.number = ++captureNumber;
+        job.frames = 0;
+        return;
+    }
+
+    ++job.frames;
+    if (!view.settling || job.frames >= kMaxTileFrames) {
+        job.step = CaptureStep::Read;
+    }
+}
+
+void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const CaptureOptions& options, CaptureCallback done, core::Lifetime owner) {
+    State& current = *state;
+    if (!world) {
+        throw std::invalid_argument("A capture of a 3D view needs a render world to draw.");
+    }
+
+    if (camera.stereo) {
+        throw std::invalid_argument("A capture draws one view, so it takes a camera without stereo.");
+    }
+
+    if (options.width < 1 || options.height < 1 || options.width > graphics::Image::kMaxSide || options.height > graphics::Image::kMaxSide) {
+        throw std::invalid_argument(std::format("A capture of a 3D view must be from 1 to {} pixels on a side.", graphics::Image::kMaxSide));
+    }
+
+    // The resolution scale rounds to a 64th, so the tiles, which start at multiples of 64 pixels, start on whole pixels of the views that draw them.
+    Camera3D::checkResolutionScale(camera.resolutionScale);
+    const float scale = std::max(1.0F, std::round(camera.resolutionScale * static_cast<float>(kTileAlignment))) / static_cast<float>(kTileAlignment);
+    const int largest = current.device.getGpu().getCapabilities().maxImageSize;
+    const int fitting = static_cast<int>(std::floor((static_cast<float>(largest) / scale - 2.0F * kGuardBand) / kTileAlignment)) * kTileAlignment;
+    if (fitting < kTileAlignment) {
+        throw std::invalid_argument(std::format("This device holds images of {} pixels on a side, too few for a tile of a capture with its guard band at the resolution scale {}. Lower the resolution scale of the camera.", largest, scale));
+    }
+
+    const int tileSize = options.tileSize == 0 ? std::min(kTileSize, fitting) : options.tileSize;
+    if (tileSize < kTileAlignment || tileSize > fitting || tileSize % kTileAlignment != 0) {
+        throw std::invalid_argument(std::format("The tile size of a capture must be a multiple of {} from {} to {}, the largest tile that this device draws with its guard band at the resolution scale {}.", kTileAlignment, kTileAlignment, fitting, scale));
+    }
+
+    Camera3D drawn = camera;
+    drawn.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
+    drawn.scissor.reset();
+    drawn.resolutionScale = scale;
+    static_cast<void>(current.checkCamera(drawn));
+
+    State::CaptureJob job{.world = std::move(world), .camera = drawn, .width = options.width, .height = options.height, .scale = scale, .reach = static_cast<int>(std::lround(static_cast<float>(kGuardBand) * scale))};
+    job.step = State::CaptureStep::Measure;
+    job.adapts = current.canAdapt(drawn);
+    job.id = ++current.captureNumber;
+    job.number = job.id;
+    job.image = graphics::Image(options.width, options.height);
+    job.changes = current.describeCapture(job, camera);
+    job.done = owner.guard(std::move(done));
+    job.owner = owner;
+    State::planCapture(job, tileSize);
+    current.captures.push_back(std::move(job));
+}
+
+// A capture whose owner ended leaves without a word, and a capture that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
+void Renderer3D::drawCaptures() {
+    State& current = *state;
+    if (!current.drawing) {
+        throw std::logic_error("The captures of 3D views draw only while the frame draws.");
+    }
+
+    std::erase_if(current.captures, [](const State::CaptureJob& job) { return job.owner.isEnded(); });
+    if (current.captures.empty()) {
+        return;
+    }
+
+    try {
+        current.drawCapture(current.captures.front(), *this);
+    } catch (const std::invalid_argument& error) {
+        const CaptureCallback done = std::move(current.captures.front().done);
+        current.captures.erase(current.captures.begin());
+        done(std::nullopt, error.what());
+    }
+}
+
+bool Renderer3D::isCapturing() const noexcept {
+    return !state->captures.empty();
+}
+
 void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options) {
     State& current = *state;
     if (!current.drawing) {
@@ -2776,21 +3131,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         Camera3D::checkPart(*camera.scissor);
     }
 
-    camera.checkLogarithmicDepth();
-    camera.checkEffects();
-    camera.checkBackground();
-    current.checkEffects(camera);
-    current.checkAntialiasing(camera);
-    current.checkPostEffects(camera);
-    current.checkToneMapping(camera);
-    const gpu::Device::PixelFormat format = current.chooseFormat(camera);
-    const int fitting = current.gathersSamples(camera) ? 1 : current.getDefaultSamples(format);
-    const int samples = camera.samples.value_or(fitting);
-    Camera3D::checkSamples(samples);
-    if (!current.drawsSamples(samples, format)) {
-        throw std::invalid_argument(std::format("This device draws no {} samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, {}.", samples, fitting));
-    }
-
+    const auto [format, samples] = current.checkCamera(camera);
     const math::Vec2 size{std::max(1.0F, std::round(area.width)), std::max(1.0F, std::round(area.height))};
     Camera3D::checkResolutionScale(camera.resolutionScale);
     const int largest = current.device.getGpu().getCapabilities().maxImageSize;
@@ -3016,7 +3357,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     state->drawView(view);
     state->antialias(view);
     state->keepLight(view);
-    if (view.adapts) {
+    if (view.adapts && !view.lockedExposure.isValid()) {
         state->adaptExposure(view);
     }
 
@@ -3057,7 +3398,8 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     }
 
     if (view.adapts) {
-        bindings.textures[2] = view.adapted[view.adaptedIndex].getTexture().getResource()->getImage();
+        const graphics::RenderTarget& exposure = view.lockedExposure.isValid() ? view.lockedExposure : view.adapted[view.adaptedIndex];
+        bindings.textures[2] = exposure.getTexture().getResource()->getImage();
         bindings.samplers[2] = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     }
 
@@ -3079,6 +3421,10 @@ void Renderer3D::endFrame() noexcept {
     current.drawing = false;
     current.settling = false;
     for (std::size_t index = 0; index < current.viewCount; ++index) {
+        if (current.views[index].capture != 0 && !current.captures.empty()) {
+            current.finishCaptureFrame(current.views[index]);
+        }
+
         current.settling = current.settling || current.views[index].adapts || current.views[index].settling;
         current.views[index].world.reset();
         current.views[index].effects.clear();
@@ -3086,6 +3432,7 @@ void Renderer3D::endFrame() noexcept {
         current.views[index].antialiasing.reset();
         current.views[index].postEffects.clear();
         current.views[index].postNames.clear();
+        current.views[index].lockedExposure = {};
     }
 
     current.viewCount = 0;

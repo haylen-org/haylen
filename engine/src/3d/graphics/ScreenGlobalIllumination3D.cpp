@@ -1,8 +1,11 @@
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 
 #include <cmath>
+#include <format>
 #include <optional>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "3d/graphics/ScreenTrace3D.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
@@ -73,6 +76,10 @@ ViewEffect3D::Needs ScreenGlobalIllumination3D::getNeeds(Tier3D tier, const gpu:
 
 ViewEffect3D::Outputs ScreenGlobalIllumination3D::getOutputs(Tier3D tier, const gpu::Device::Capabilities& capabilities) const {
     return {.indirect = getSupport(tier, capabilities).state == Support::State::Supported};
+}
+
+std::vector<std::string> ScreenGlobalIllumination3D::getTileChanges(int reach) const {
+    return {std::format("Global illumination of the screen marches at most {} pixels from each pixel, so it misses the light that a longer ray would gather.", reach)};
 }
 
 // The rays reach no farther than the distance, and every surface takes them, however rough.

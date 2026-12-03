@@ -4,9 +4,11 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -42,6 +44,7 @@ struct LightShafts3D::State {
     struct BlurBlock {
         std::array<float, 4> light{};
         std::array<float, 4> settings{};
+        std::array<float, 4> way{};
     };
 
     // The block of `shafts3d_combine`.
@@ -175,6 +178,10 @@ PostEffect3D::Needs LightShafts3D::getNeeds(Tier3D, const gpu::Device::Capabilit
     return {.depth = true};
 }
 
+std::vector<std::string> LightShafts3D::getTileChanges(int reach) const {
+    return {std::format("Light shafts gather the glow at most {} pixels toward the light, so a shaft whose length reaches farther ends there.", reach)};
+}
+
 // For each light that casts shafts, the glow of the open sky around it spreads toward it in three passes, the last of which adds the shafts of the light to their sum, and the sum joins the light of the view in its output. A view without such a light keeps its light as it is.
 PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     State& current = *state;
@@ -213,7 +220,7 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
         const State::MaskBlock mask{
             .light = place,
             .lightColor = {color.r * strength, color.g * strength, color.b * strength, 0.0F},
-            .glow = {options.radius, static_cast<float>(frame.width) / static_cast<float>(frame.height), frame.farDepth, 0.0F},
+            .glow = {options.radius * static_cast<float>(frame.tile.height) / static_cast<float>(frame.height), static_cast<float>(frame.width) / static_cast<float>(frame.height), frame.farDepth, 0.0F},
             .area = area,
             .reconstruction = frame.reconstruction,
         };
@@ -226,10 +233,9 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
         // The glow spreads from the first image into the second, back into the first, and into the sum.
         const std::array<std::size_t, 3> sources{State::kGlowImage, State::kSpreadImage, State::kGlowImage};
         const std::array<std::size_t, 3> targets{State::kSpreadImage, State::kGlowImage, State::kSumImage};
-        const float stride = -std::log(std::max(1.0F - options.length, State::kClosest)) / 8.0F;
         for (std::size_t pass = 0; pass < State::kSpreads.size(); ++pass) {
             const bool last = pass + 1 == State::kSpreads.size();
-            const State::BlurBlock blur{.light = place, .settings = {area[0], area[1], State::kSpreads[pass] * stride, 0.0F}};
+            const State::BlurBlock blur{.light = place, .settings = {area[0], area[1], State::kSpreads[pass], 0.0F}, .way = {options.length, State::kClosest, static_cast<float>(frame.tile.reach) * 0.5F, 0.0F}};
             gpu::Device::Bindings bindings;
             bindings.textures[State::kSourceSlot] = images.images[sources[pass]].get();
             bindings.samplers[State::kSourceSlot] = linear;

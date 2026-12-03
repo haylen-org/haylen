@@ -22,5 +22,6 @@ return {
         {code = 'G3D-016', title = 'Bloom and glow', description = 'Neon tubes, glowing panels from 2 to 40 times white and a polished ball at night, whose bright light spreads a glow through the physical bloom of the camera, a bloom with a threshold of white, or none, at three intensities.', module = 'bloom'},
         {code = 'G3D-017', title = 'Lens flares', description = 'A low sun that sweeps behind a row of pillars and a lamp on a post, whose lights scatter the glow and the ghosts of a lens along the line through the middle of the view, which fade while a pillar hides the sun, with the default elements, warm elements or none.', module = 'lens-flares'},
         {code = 'G3D-018', title = 'Light shafts', description = 'A low sun behind a colonnade and a canopy of beams, whose light casts rays through the gaps between the pillars and under the beams as it sweeps across a hazy sky, with the default shafts, long golden shafts or none.', module = 'light-shafts'},
+        {code = 'G3D-019', title = 'Tiled captures', description = 'A garden of stones, posts and glowing lanterns under a low sun, captured at twice or four times the size of the view in tiles that the device picks or of 512 or 256 pixels, whose middle shows at the pixels of the capture with the count of its tiles and what the capture changed.', module = 'tiled-captures'},
     },
 }

@@ -2,6 +2,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 
@@ -34,6 +36,7 @@ class TemporalAntialiasing3D final : public Antialiasing3D {
     [[nodiscard]] Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame) const override;
     Result render(const Frame& frame) override;
+    [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override;
 
   private:
     struct State;

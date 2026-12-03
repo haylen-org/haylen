@@ -4,7 +4,7 @@
 @include haylen/tone3d.glsl
 
 @fs shafts3d_mask_fs
-// The light: its place on the images as a share of their size, as they lie in memory, its distance along the camera, or 0 for a light at infinity, and 1 for a light with a place. The color of the light times the intensity of the shafts. The glow: the radius of the glow around the light as a share of the height of the view, the aspect of the view and the depth that the depth image holds where no surface drew. The area: 1 over the size of the image of half the size. The numbers of the view that turn a depth into a distance, whose size row holds the size of the view in pixels.
+// The light: its place on the images as a share of their size, as they lie in memory, its distance along the camera, or 0 for a light at infinity, and 1 for a light with a place. The color of the light times the intensity of the shafts. The glow: the radius of the glow around the light as a share of the height of the view, which a tile of a capture scales to the height of the whole image, the aspect of the view and the depth that the depth image holds where no surface drew. The area: 1 over the size of the image of half the size. The numbers of the view that turn a depth into a distance, whose size row holds the size of the view in pixels.
 layout(binding=0) uniform shafts3d_mask_params {
     vec4 light;
     vec4 light_color;
@@ -41,10 +41,11 @@ void main() {
 @end
 
 @fs shafts3d_blur_fs
-// The light: its place on the images as a share of their size. The settings: 1 over the size of the images, and the logarithm of the share of the distance to the light that each lookup of the pass moves past.
+// The light: its place on the images as a share of their size. The settings: 1 over the size of the images, and the share of the stride that each lookup of the pass moves by, which each pass multiplies by 8. The way: the share of the way to the light that the lookups gather the glow along, the share of the way that they stop short of, and the most pixels of the images that a lookup lands away from its pixel, 0 for no bound.
 layout(binding=0) uniform shafts3d_blur_params {
     vec4 light;
     vec4 settings;
+    vec4 way;
 };
 layout(binding=0) uniform texture2D source_image;
 layout(binding=0) uniform sampler source_sampler;
@@ -52,11 +53,17 @@ layout(binding=0) uniform sampler source_sampler;
 out vec4 frag_color;
 
 void main() {
+    // A tile of a capture gathers the glow at most its reach away, which shortens the way of a pixel far from the light alike in every tile.
     vec2 place = gl_FragCoord.xy * settings.xy;
     vec2 away = place - light.xy;
+    float share = way.x;
+    if (way.z > 0.0) {
+        share = min(share, way.z / max(length(away / settings.xy), 1e-4));
+    }
+    float stride = -log(max(1.0 - share, way.y)) * 0.125 * settings.z;
     vec3 sum = vec3(0.0);
     for (int index = 0; index < 8; ++index) {
-        sum += textureLod(sampler2D(source_image, source_sampler), light.xy + away * exp(-settings.z * float(index)), 0.0).rgb;
+        sum += textureLod(sampler2D(source_image, source_sampler), light.xy + away * exp(-stride * float(index)), 0.0).rgb;
     }
     frag_color = vec4(sum * 0.125, 1.0);
 }

@@ -1,8 +1,11 @@
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 
 #include <cmath>
+#include <format>
 #include <optional>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "3d/graphics/ScreenTrace3D.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
@@ -72,6 +75,10 @@ ViewEffect3D::Needs ScreenReflections3D::getNeeds(Tier3D, const gpu::Device::Cap
 
 ViewEffect3D::Outputs ScreenReflections3D::getOutputs(Tier3D, const gpu::Device::Capabilities&) const {
     return {.reflections = true};
+}
+
+std::vector<std::string> ScreenReflections3D::getTileChanges(int reach) const {
+    return {std::format("Reflections of the screen march at most {} pixels from each pixel, so they miss what a longer ray would meet.", reach)};
 }
 
 bool ScreenReflections3D::render(const Surfaces& surfaces) {

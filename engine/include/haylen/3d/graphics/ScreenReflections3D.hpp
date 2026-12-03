@@ -1,6 +1,8 @@
 #pragma once
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 
@@ -32,6 +34,7 @@ class ScreenReflections3D final : public ViewEffect3D {
     [[nodiscard]] Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Outputs getOutputs(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     bool render(const Surfaces& surfaces) override;
+    [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override;
 
   private:
     struct State;

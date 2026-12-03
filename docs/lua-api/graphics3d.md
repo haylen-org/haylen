@@ -18,6 +18,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newRenderWorld()`](#graphics3dnewrenderworld) | An empty render world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
+| [`graphics3d.capture(world, camera, options)`](#graphics3dcaptureworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.newAmbientOcclusion(options)`](#graphics3dnewambientocclusionoptions) | A new ambient occlusion | [AmbientOcclusion3D](#ambientocclusion3d) |
 | [`graphics3d.newContactShadows(options)`](#graphics3dnewcontactshadowsoptions) | New contact shadows | [ContactShadows3D](#contactshadows3d) |
 | [`graphics3d.newScreenReflections(options)`](#graphics3dnewscreenreflectionsoptions) | New reflections of the screen | [ScreenReflections3D](#screenreflections3d) |
@@ -660,6 +661,39 @@ local graphics3d = require('haylen.graphics3d')
 if graphics3d.colorFormat() == 'rgba8Srgb' then
     print('This device draws no light above white.')
 end
+```
+
+
+### graphics3d.capture(world, camera, options)
+
+Draws the `RenderWorld3D` through the `Camera3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles that drew it as `tiles` and the sentences that say what the capture draws differently from the screen as `changes`. The image may be larger than the largest image the device holds, since the capture draws it in tiles, each with a guard band of 384 pixels around it, as the [rendering guide](../3d/rendering.md#captures) explains. The capture draws the world and the camera as they are when the call is made, the whole view of the camera without its `viewport` and its `scissor`, and one capture after another. It ends with its owner, and then its promise never settles.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | integer | | The width of the image in pixels, from 1 to 16384. |
+| `height` | integer | | The height of the image in pixels, from 1 to 16384. |
+| `tileSize` | integer | `0` | The most pixels on a side of each tile, a multiple of 64, or `0` for the largest tile the device draws up to 2048. |
+| `owner` | table | The default owner | The owner that the capture ends with. |
+
+A world that is no `RenderWorld3D` or a camera that is no `Camera3D` raises an argument error, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
+
+- `A capture draws one view, so it takes a camera without stereo.`
+- `A capture of a 3D view must be from 1 to 16384 pixels on a side.`
+- `The tile size of a capture must be a multiple of 64 from 64 to <size>, the largest tile that this device draws with its guard band at the resolution scale <scale>.`
+- `This device holds images of <size> pixels on a side, too few for a tile of a capture with its guard band at the resolution scale <scale>. Lower the resolution scale of the camera.`
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    local shot = graphics3d.capture(world, camera, {width = 7680, height = 4320}):await()
+    for _, change in ipairs(shot.changes) do
+        print(change)
+    end
+    storage.writeTextAsync('screenshots/poster.png', shot.image:encodePngAsync():await()):await()
+end)
 ```
 
 ## Effects

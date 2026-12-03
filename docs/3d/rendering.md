@@ -326,6 +326,33 @@ camera.resolutionScale = 0.75
 
 The samples, the antialiasing and the effects of the view work in the pixels it draws, so a size that an effect measures in pixels, such as the `occlusionRadius` of lens flares, covers less of the view above 1. A view whose scale takes it past the largest image of the device is refused when it draws.
 
+
+## Captures
+
+A capture draws a world through a camera into an image of its own, such as a poster, a still for a store page or a picture larger than the screen. Since a device holds images only up to a size, often 4096, 8192 or 16384 pixels on a side, the capture draws the image in tiles over the next frames and joins them. Each tile draws its part through the projection of that part of the whole view, and draws a guard band of 384 pixels around it too, so the effects that read the pixels around each pixel find what lies there. Only the part inside the band reaches the image, so the tiles meet without a seam:
+
+- A view of the whole image, at most 1024 pixels on a side, draws first. The automatic exposure measures it once, and every tile takes that exposure.
+- Every tile plans the shadows of the sun from the whole view and takes the lights that reach the whole view, so all of them draw the same shadows and cut the same lights.
+- The noise of the effects and the jitter of temporal antialiasing follow the place of each pixel in the whole image and the frames of each tile, and each tile draws frames until its effects and its antialiasing hold still, at most 64.
+- The tiles start at multiples of 64 pixels, and the resolution scale of the camera rounds to a 64th, so the smaller images that effects such as bloom shrink a view into meet on whole pixels.
+- An effect that reads farther than the band reads as far as the band in every tile. Ambient occlusion, contact shadows, the reflections and the global illumination of the screen and light shafts stop at 384 pixels, and bloom keeps the levels whose glow stays within them, 6 levels with a radius of 1.
+- Lens flares lie along the line through the middle of the whole image, and each tile draws the part of each element that falls inside it. Since the depth around a light far from a tile lies outside it, a view of the whole image measures once what it sees of each light, and every tile fades the flares by that.
+
+The answer of the capture lists every such change as a sentence, so an app can tell the person what a large capture draws differently from the screen. An effect of a plugin says what it changes through `getTileChanges`.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+
+async.spawn(function()
+    local shot = graphics3d.capture(world, camera, {width = 16384, height = 9216}):await()
+    print(shot.tiles .. ' tiles')
+    for _, change in ipairs(shot.changes) do
+        print(change)
+    end
+end)
+```
+
 ## Effects of the lens
 
 An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light. The `postEffects` of a camera name the effects that its views run, in order, each on the light that the one before left. The automatic exposure of a view measures its light before them, so a glow never darkens the view.
@@ -349,7 +376,7 @@ An emissive material glows once its `emissiveStrength` takes it far above white 
 
 ### Lens flares
 
-A lens flare is the glow, the rings and the spots that a bright light scatters inside a lens of several glasses. They lie along the line from the light through the middle of the view and move as the light moves. Each light that asks for a flare with `lensFlare` shows one when the camera names `lensFlares`. Each element of a flare lies on that line by its `distance`, 0 at the light, 1 at the middle of the view and 2 at the mirror of the light, and has a `size` as a share of the height of the view, a `color` and an optional `image`, or a soft disc without one. The flare takes the color of the light and is as bright as the light that reaches the camera: the illuminance of a directional light, and the intensity of a point or spot light over the square of its distance, inside the cone of a spot light. The flare reads the depth of the view at 25 points around the light, within the `occlusionRadius` in pixels, and fades by the share of them where a surface lies in front of the light, so a light fades out as a surface slides in front of it.
+A lens flare is the glow, the rings and the spots that a bright light scatters inside a lens of several glasses. They lie along the line from the light through the middle of the view and move as the light moves. Each light that asks for a flare with `lensFlare` shows one when the camera names `lensFlares`. Each element of a flare lies on that line by its `distance`, 0 at the light, 1 at the middle of the view and 2 at the mirror of the light, and has a `size` as a share of the height of the view, a `color` and an optional `image`, or a soft disc without one. The flare takes the color of the light and is as bright as the light that reaches the camera: the illuminance of a directional light, and the intensity of a point or spot light over the square of its distance, inside the cone of a spot light. A pass of one texel for each light reads the depth of the view at 25 points around the light, within the `occlusionRadius` in pixels, and the flare fades by the share of them where a surface lies in front of the light, so a light fades out as a surface slides in front of it.
 
 ```lua
 local assets = require('haylen.assets')
@@ -367,7 +394,7 @@ local ghosts = graphics3d.newLensFlares({intensity = 0.5, elements = {
 graphics3d.addPostEffect('ghosts', ghosts, {owner = self})
 ```
 
-The flares draw into an image of half floats that the device draws into and blends, and a view on a device without it shows its light without them, which the log says once.
+The flares of a view take three passes: the pass that measures what the view sees of each light, the pass of the elements and the pass that adds them to the light of the view. They draw into an image of half floats that the device draws into and blends, and a view on a device without it shows its light without them, which the log says once.
 
 ### Light shafts
 
@@ -529,4 +556,15 @@ void MyScene::render(haylen::core::Engine& engine) {
 }
 ```
 
-The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::addEffect` adds an effect of the screen under a name with an optional `core::Lifetime` of its owner and returns its `core::Connection`, whose blocking keeps the views from running the effect. The function `Renderer3D::getStats` returns the views, passes, draw calls, effects run, instances, culled instances, lights taken and cut, shadow tiles, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::kMaxViewLights` holds the most lights of one view.
+The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::addEffect` adds an effect of the screen under a name with an optional `core::Lifetime` of its owner and returns its `core::Connection`, whose blocking keeps the views from running the effect. The function `Renderer3D::getStats` returns the views, passes, draw calls, effects run, instances, culled instances, lights taken and cut, shadow tiles, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::kMaxViewLights` holds the most lights of one view. The function `Renderer3D::capture` draws a capture with `Renderer3D::CaptureOptions` and hands a `Renderer3D::Capture` or the sentence of its failure to its callback on the frame thread, which a `core::Lifetime` of its owner guards.
+
+```cpp
+renderer.capture(world, camera, {.width = 7680, .height = 4320}, [](std::optional<haylen::graphics3d::Renderer3D::Capture> capture, const std::string& error) {
+    if (!capture) {
+        haylen::core::Log::error(error);
+        return;
+    }
+
+    haylen::core::Log::info(std::format("The capture took {} tiles.", capture->tiles));
+}, lifetimes.getLifetime());
+```

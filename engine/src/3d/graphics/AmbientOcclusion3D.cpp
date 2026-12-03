@@ -3,13 +3,16 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "3d/graphics/TilePlace3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -177,6 +180,11 @@ ViewEffect3D::Outputs AmbientOcclusion3D::getOutputs(Tier3D, const gpu::Device::
     return {.occlusion = gpu::Device::ColorMask::Red};
 }
 
+// The radius of the horizons and the points of the hemisphere stop at the reach of a tile.
+std::vector<std::string> AmbientOcclusion3D::getTileChanges(int reach) const {
+    return {std::format("Ambient occlusion reads the surfaces at most {} pixels around each pixel, so its radius ends there where it covers more pixels.", reach)};
+}
+
 // The occlusion takes a pass at half the size of the view, which reads the depth and the normals of the G-buffer, the denoiser for the horizons, and a pass at the size of the view, which blurs the result into the red channel of the occlusion image and keeps its other channels.
 bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     State& current = *state;
@@ -188,14 +196,18 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     const Options& options = current.options;
     const std::array<float, 16>& view = surfaces.viewMatrix.values;
     const bool turns = horizons && surfaces.motion.isValid();
+    const std::array<float, 3> place = TilePlace3D::locate(surfaces.tile, surfaces.height, surfaces.reconstruction.size[2] > 0.5F, 2);
+    const ViewTile3D& tile = surfaces.tile;
+    const float quarter = 0.25F * static_cast<float>(std::max(tile.width, tile.height));
+    const float horizonReach = tile.reach > 0 ? std::min(quarter, static_cast<float>(tile.reach)) : quarter;
     const State::Block block{
         .reconstruction = surfaces.reconstruction,
         .viewX = {view[0], view[4], view[8], 0.0F},
         .viewY = {view[1], view[5], view[9], 0.0F},
         .viewZ = {view[2], view[6], view[10], 0.0F},
         .settings = {options.radius, options.intensity, options.bias, surfaces.farDepth},
-        .halfSize = {static_cast<float>(half.width), static_cast<float>(half.height), 0.0F, 0.0F},
-        .noise = {turns ? static_cast<float>(surfaces.frame % State::kNoiseFrames) : 0.0F, 0.0F, 0.0F, 0.0F},
+        .halfSize = {static_cast<float>(half.width), static_cast<float>(half.height), horizonReach, static_cast<float>(tile.reach)},
+        .noise = {turns ? static_cast<float>(surfaces.frame % State::kNoiseFrames) : 0.0F, place[0], place[1], 0.0F},
     };
 
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});

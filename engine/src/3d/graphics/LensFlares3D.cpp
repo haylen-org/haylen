@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ViewLight3D.hpp"
 #include "core/EmbeddedFiles.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -32,13 +34,25 @@ struct LensFlares3D::State {
         int height = 0;
     };
 
-    // The block of the vertex stage of `flare3d`, laid out under the std140 rules, whose rows `flare3d.glsl` describes.
+    // The blocks of the vertex stage of `flare3d` and of `flare3d_visibility`, laid out under the std140 rules, whose rows `flare3d.glsl` describes.
     struct ElementBlock {
         std::array<float, 4> light{};
         std::array<float, 4> lightColor{};
         std::array<float, 4> element{};
+        std::array<float, 4> place{};
+        std::array<float, 4> seenAt{};
+    };
+
+    struct VisibilityBlock {
+        std::array<float, 4> light{};
         std::array<float, 4> occlusion{};
         ViewEffect3D::Reconstruction reconstruction;
+    };
+
+    // An image with one texel for each light that shows a flare, which holds the share of the light that the view sees, and the count of its texels.
+    struct Seen {
+        graphics::GpuObject<gpu::Device::Image> image;
+        int width = 0;
     };
 
     // The block of `flare3d_combine`.
@@ -47,19 +61,23 @@ struct LensFlares3D::State {
     };
 
     static constexpr std::size_t kImageSlot = 0;
-    static constexpr std::size_t kDepthSlot = 1;
+    static constexpr std::size_t kSeenSlot = 1;
+    static constexpr std::size_t kDepthSlot = 0;
     static constexpr std::size_t kLightSlot = 0;
     static constexpr std::size_t kFlaresSlot = 1;
     static constexpr int kElementBlock = 1;
     static constexpr int kVerticesOfAnElement = 6;
 
-    // The flares add light far above white, so their image takes half floats.
+    // The flares add light far above white, so their image takes half floats, and the shares of the lights that the view sees lie between 0 and 1, which 8 bits hold.
     static constexpr gpu::Device::PixelFormat kFlareFormat = gpu::Device::PixelFormat::Rgba16Float;
+    static constexpr gpu::Device::PixelFormat kSeenFormat = gpu::Device::PixelFormat::Rgba8;
 
     State(graphics::Device& graphics, const Options& settings);
 
     void loadShader();
     [[nodiscard]] Flares& prepareFlares(std::size_t view, int width, int height);
+    void prepareSeen(Seen& seen, int width);
+    void measureSeen(const Frame& frame, const Seen& seen);
     [[nodiscard]] gpu::Device::Pipeline getElementPipeline();
     [[nodiscard]] static bool isFlaring(const RenderWorld3D::LightOptions& light) noexcept;
 
@@ -67,6 +85,13 @@ struct LensFlares3D::State {
     std::optional<graphics::Shader> shader;
     Options options;
     std::vector<Flares> slots;
+
+    // The lights that show a flare in the view that draws, what a view sees of them, and what the whole image of the capture that draws in tiles sees of them, which the view that measures the capture writes and its tiles read.
+    std::vector<ViewLight3D::Placement> placements;
+    std::vector<const RenderWorld3D::LightOptions*> flaring;
+    Seen seen;
+    Seen captureSeen;
+    std::uint64_t capture = 0;
 };
 
 LensFlares3D::State::State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
@@ -122,6 +147,45 @@ LensFlares3D::State::Flares& LensFlares3D::State::prepareFlares(std::size_t view
     return flares;
 }
 
+// The image of what a view sees keeps its texels while the lights fit in them.
+void LensFlares3D::State::prepareSeen(Seen& target, int width) {
+    if (target.image.isValid() && target.width >= width) {
+        return;
+    }
+
+    target.image = device.own(device.getGpu().makeImage({.width = width, .height = 1, .format = kSeenFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-flare3d-seen"}));
+    target.width = width;
+}
+
+// Each light that shows a flare measures, in its texel of the image, the share of the points around it where the depth of the view sees past it.
+void LensFlares3D::State::measureSeen(const Frame& frame, const Seen& target) {
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::ColorAttachment color{.image = target.image.get(), .load = gpu::Device::Load::DontCare};
+    frame.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-flare3d-seen-pass"});
+    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, 2, "flare3d_visibility", kSeenFormat, gpu::Device::ColorMask::All));
+    gpu::Device::Bindings bindings;
+    bindings.textures[kDepthSlot] = frame.depth;
+    bindings.samplers[kDepthSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    gpu.applyBindings(bindings);
+    constexpr std::array<float, 4> kTurn{1.0F, 0.0F, 0.0F, 1.0F};
+    gpu.applyUniforms(1, std::as_bytes(std::span(kTurn)));
+    for (std::size_t index = 0; index < placements.size(); ++index) {
+        const ViewLight3D::Placement& placement = placements[index];
+        const math::Rect texel{static_cast<float>(index), 0.0F, 1.0F, 1.0F};
+        gpu.applyViewport(texel);
+        gpu.applyScissor(texel);
+        const VisibilityBlock block{
+            .light = {placement.device.x, placement.device.y, placement.along, 1.0F},
+            .occlusion = {options.occlusionRadius, frame.farDepth, placement.directional ? 0.0F : 1.0F, 0.0F},
+            .reconstruction = frame.reconstruction,
+        };
+        gpu.applyUniforms(0, std::as_bytes(std::span(&block, 1)));
+        gpu.draw(0, 3, 1);
+    }
+
+    frame.composer.endPass();
+}
+
 // The elements add their light to the image of the flares.
 gpu::Device::Pipeline LensFlares3D::State::getElementPipeline() {
     constexpr std::uint64_t kKey = 1ULL << 40U;
@@ -173,6 +237,11 @@ PostEffect3D::Needs LensFlares3D::getNeeds(Tier3D, const gpu::Device::Capabiliti
     return {.depth = true};
 }
 
+// The tiles place every element in the whole image and draw the part of it that falls inside them, while the depth around a light far past a tile lies outside it, so the view of the whole image that a capture draws first measures what it sees of each light, at most `Renderer3D::kExposureSide` pixels on a side.
+std::vector<std::string> LensFlares3D::getTileChanges(int) const {
+    return {std::format("Lens flares fade by what a view of the whole image of at most {} pixels on a side sees of each light, the same in every tile.", Renderer3D::kExposureSide)};
+}
+
 // Each element of the flare of each light that asks for one adds its light to the image of the flares, and the image joins the light of the view in its output. A view without such a light keeps its light as it is.
 PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     State& current = *state;
@@ -181,6 +250,38 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     }
 
     current.loadShader();
+    current.placements.clear();
+    current.flaring.clear();
+    for (const RenderWorld3D::LightOptions& light : frame.lights) {
+        const std::optional<ViewLight3D::Placement> placement = State::isFlaring(light) ? ViewLight3D::place(light, frame.viewMatrix, frame.projection) : std::nullopt;
+        if (placement) {
+            current.placements.push_back(*placement);
+            current.flaring.push_back(&light);
+        }
+    }
+
+    if (current.placements.empty()) {
+        return {.light = frame.light};
+    }
+
+    // A tile of a capture reads what the view of the whole image saw of each light, so a flare fades alike in every tile, and every other view measures it, a view of the screen into an image of its own, so the views that the app draws between the frames of a capture keep what the capture measured.
+    const ViewTile3D& tile = frame.tile;
+    const bool part = tile.reach > 0;
+    const int lights = static_cast<int>(current.placements.size());
+    if (part && (current.capture != tile.capture || current.captureSeen.width < lights)) {
+        throw std::logic_error("A tile of a capture drew lens flares before the view of its whole image measured them.");
+    }
+
+    State::Seen& seen = tile.capture != 0 ? current.captureSeen : current.seen;
+    if (!part) {
+        current.prepareSeen(seen, lights);
+        current.measureSeen(frame, seen);
+    }
+
+    if (!part && tile.capture != 0) {
+        current.capture = tile.capture;
+    }
+
     const State::Flares& flares = current.prepareFlares(frame.view, frame.width, frame.height);
     gpu::Device& gpu = current.device.getGpu();
     const gpu::Device::ColorAttachment cleared{.image = flares.image.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
@@ -190,37 +291,38 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     gpu.applyScissor(pixels);
     gpu.applyPipeline(current.getElementPipeline());
 
+    // The view covers a part of the whole image, all of it for a view that is no tile, whose scale and middle take the clip space of the view to that of the whole image and back.
+    const auto width = static_cast<float>(frame.width);
+    const auto height = static_cast<float>(frame.height);
+    const float scaleX = static_cast<float>(tile.width) / width;
+    const float scaleY = static_cast<float>(tile.height) / height;
+    const float middleX = 2.0F * (static_cast<float>(tile.x) + width * 0.5F) / static_cast<float>(tile.width) - 1.0F;
+    const float middleY = 1.0F - 2.0F * (static_cast<float>(tile.y) + height * 0.5F) / static_cast<float>(tile.height);
+    const float aspect = static_cast<float>(tile.width) / static_cast<float>(tile.height);
     const Options& options = current.options;
     const math::Vec3 camera = frame.viewMatrix.getAffineInverse().getTranslation();
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    const float aspect = static_cast<float>(frame.width) / static_cast<float>(frame.height);
-    for (const RenderWorld3D::LightOptions& light : frame.lights) {
-        if (!State::isFlaring(light)) {
-            continue;
-        }
-
-        const std::optional<ViewLight3D::Placement> placement = ViewLight3D::place(light, frame.viewMatrix, frame.projection);
-        if (!placement) {
-            continue;
-        }
-
+    for (std::size_t index = 0; index < current.placements.size(); ++index) {
+        const ViewLight3D::Placement& placement = current.placements[index];
+        const RenderWorld3D::LightOptions& light = *current.flaring[index];
         const math::Color color = light.color.getLinear();
         const float strength = ViewLight3D::findLightAtCamera(light, camera) * frame.exposure * options.intensity;
+        const math::Vec2 whole{placement.device.x / scaleX + middleX, placement.device.y / scaleY + middleY};
         for (const Element& element : options.elements) {
             const math::Color tint = element.color.getLinear();
             const graphics::Texture& image = element.image.isValid() ? element.image : current.device.getWhiteTexture();
             const State::ElementBlock block{
-                .light = {placement->device.x, placement->device.y, placement->along, 1.0F},
+                .light = {whole.x, whole.y, 0.0F, 0.0F},
                 .lightColor = {color.r * tint.r * strength, color.g * tint.g * strength, color.b * tint.b * strength, 0.0F},
                 .element = {element.distance, element.size, aspect, element.image.isValid() ? 1.0F : 0.0F},
-                .occlusion = {options.occlusionRadius, frame.farDepth, placement->directional ? 0.0F : 1.0F, 0.0F},
-                .reconstruction = frame.reconstruction,
+                .place = {scaleX, scaleY, middleX, middleY},
+                .seenAt = {static_cast<float>(index), 0.0F, 0.0F, 0.0F},
             };
             gpu::Device::Bindings bindings;
             bindings.textures[State::kImageSlot] = image.getResource()->getImage();
             bindings.samplers[State::kImageSlot] = current.device.getSampler(image.getOptions());
-            bindings.textures[State::kDepthSlot] = frame.depth;
-            bindings.samplers[State::kDepthSlot] = nearest;
+            bindings.textures[State::kSeenSlot] = seen.image.get();
+            bindings.samplers[State::kSeenSlot] = nearest;
             gpu.applyBindings(bindings);
             gpu.applyUniforms(State::kElementBlock, std::as_bytes(std::span(&block, 1)));
             gpu.draw(0, State::kVerticesOfAnElement, 1);

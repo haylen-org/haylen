@@ -5,6 +5,8 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "core/EmbeddedFiles.hpp"
@@ -80,6 +82,11 @@ Antialiasing3D::Needs Fxaa3D::getNeeds(Tier3D, const gpu::Device::Capabilities&)
 }
 
 math::Vec2 Fxaa3D::getJitter(std::uint64_t) const {
+    return {};
+}
+
+// The search along an edge reads at most 30 pixels away, well within the reach of a tile.
+std::vector<std::string> Fxaa3D::getTileChanges(int) const {
     return {};
 }
 

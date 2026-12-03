@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "3d/graphics/TilePlace3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -56,6 +57,7 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
     const math::Mat4 reproject = surfaces.previousProjection * surfaces.previousViewMatrix * surfaces.viewMatrix.getInverse();
     const std::array<float, 16>& columns = reproject.values;
     const bool turns = surfaces.motion.isValid();
+    const std::array<float, 3> place = TilePlace3D::locate(surfaces.tile, surfaces.height, surfaces.reconstruction.size[2] > 0.5F, 2);
     const Block block{
         .reconstruction = surfaces.reconstruction,
         .viewX = {view[0], view[4], view[8], 0.0F},
@@ -64,7 +66,7 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
         .reproject = {{{columns[0], columns[1], columns[2], columns[3]}, {columns[4], columns[5], columns[6], columns[7]}, {columns[8], columns[9], columns[10], columns[11]}, {columns[12], columns[13], columns[14], columns[15]}}},
         .settings = {settings.distance, settings.thickness, settings.maxRoughness, surfaces.farDepth},
         .halfSize = {static_cast<float>(half.width), static_cast<float>(half.height), 0.0F, 0.0F},
-        .noise = {turns ? static_cast<float>(surfaces.frame % kNoiseFrames) : 0.0F, 0.0F, 0.0F, 0.0F},
+        .noise = {turns ? static_cast<float>(surfaces.frame % kNoiseFrames) : 0.0F, place[0], place[1], static_cast<float>(surfaces.tile.reach)},
     };
 
     const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});

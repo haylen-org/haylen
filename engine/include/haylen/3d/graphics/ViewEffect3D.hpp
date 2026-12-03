@@ -9,9 +9,11 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
+#include "haylen/3d/graphics/ViewTile3D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -69,7 +71,7 @@ class ViewEffect3D {
         int channel = 1;
     };
 
-    // What an effect reads of a view: the devices it draws with, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew and of those in a row that drew the same camera, instances and lights, the size of the view in pixels, its matrices and the numbers that place its pixels, the depth image of its G-buffer with the depth it holds where no surface drew and the image of normals and roughness, and the images of the light of the screen. Where the effect asked for them, the motion image holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels and its distance along the camera in that frame in its blue one, and the view holds its depth image, its matrices and its numbers of that frame and the light it drew, without exposure, which `history` says hold that frame of the same view. The lights that ask for contact shadows come in the order of their channels.
+    // What an effect reads of a view: the devices it draws with, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew and of those in a row that drew the same camera, instances and lights, the size of the view in pixels, its matrices and the numbers that place its pixels, the depth image of its G-buffer with the depth it holds where no surface drew and the image of normals and roughness, and the images of the light of the screen. Where the effect asked for them, the motion image holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels and its distance along the camera in that frame in its blue one, and the view holds its depth image, its matrices and its numbers of that frame and the light it drew, without exposure, which `history` says hold that frame of the same view. The lights that ask for contact shadows come in the order of their channels. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter.
     struct Surfaces {
         graphics::Device& device;
         graphics::FrameComposer& composer;
@@ -97,6 +99,7 @@ class ViewEffect3D {
         gpu::Device::Image reflections{};
         gpu::Device::Image indirect{};
         std::span<const ContactLight> contactLights;
+        ViewTile3D tile{};
     };
 
     // The formats of the image of normals and roughness, with the world normal folded onto an octahedron in its red and green channels and the roughness in its blue one, of the motion image, of the occlusion image and of the images of reflections and indirect light, which hold light without exposure in their red, green and blue channels, premultiplied by the share in their alpha that replaces the light of the sky.
@@ -117,6 +120,9 @@ class ViewEffect3D {
 
     // Draws the effect on the surfaces of the view into every pixel of the images it declares, and returns true while its images still change in a view that holds still, such as while its history gathers samples, so an app that redraws on change keeps drawing.
     virtual bool render(const Surfaces& surfaces) = 0;
+
+    // The sentences that say how the effect draws in the tiles of a capture, where it reads at most `reach` pixels away from a pixel, such as a reach that it cuts there, or none where it draws there as it draws a whole view.
+    [[nodiscard]] virtual std::vector<std::string> getTileChanges(int reach) const = 0;
 };
 
 } // namespace haylen::graphics3d

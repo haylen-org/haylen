@@ -28,8 +28,12 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, float) {
     renderer->setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
 }
 
+void Graphics3DPlugin::renderOverlay(core::Engine&) {
+    renderer->drawCaptures();
+}
+
 bool Graphics3DPlugin::isAnimating() const {
-    return renderer && renderer->isSettling();
+    return renderer && (renderer->isSettling() || renderer->isCapturing());
 }
 
 graphics3d::Renderer3D& Graphics3DPlugin::getRenderer() const {

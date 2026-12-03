@@ -117,6 +117,27 @@ TEST_F(Renderer3DLuaTest, MakesEveryEffectOfTheScreenWithItsOptions) {
     EXPECT_NE(lua("graphics3d.addEffect('camera', camera)").find("an effect of 3D views"), std::string::npos);
 }
 
+// A capture draws a world through a camera into an image of its own over the next frames and resolves with the image, the count of its tiles and the sentences of what it changed, while its options take their checks.
+TEST_F(Renderer3DLuaTest, CapturesAWorldIntoAnImageInTiles) {
+    // The first view of the renderer reads its shaders, which takes seconds under the sanitizers, so a view draws before the capture and the wait for the capture covers its own frames.
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    // clang-format off
+    fixture.runLua(R"(
+        async = require('async')
+        bloomy = graphics3d.newCamera({position = m.vec3(0, 0, 5), postEffects = {'lensFlares'}})
+        async.spawn(function()
+            local shot = graphics3d.capture(world, bloomy, {width = 300, height = 200, tileSize = 128}):await()
+            done = string.format('%dx%d %d %s', shot.image.width, shot.image.height, shot.tiles, shot.changes[1])
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(lua("return done"), "300x200 6 Lens flares fade by what a view of the whole image of at most 1024 pixels on a side sees of each light, the same in every tile.");
+    EXPECT_NE(lua("graphics3d.capture(world, camera, {width = 64, height = 64, quality = 1})").find("Unknown option \"quality\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.capture(world, camera, {width = 64, height = 64, tileSize = 100})").find("The tile size of a capture must be a multiple of 64"), std::string::npos);
+}
+
 // A camera names the antialiasing of its view, the built-in temporal, fast approximate and subpixel morphological ones or one with options of its own that joins under a name of its own and leaves with its owner, cuts its history, and an instance teleports without motion, while the options take their checks.
 TEST_F(Renderer3DLuaTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) {
     // clang-format off

@@ -3,7 +3,7 @@
 @include haylen/view3d.glsl
 
 @fs occlusion3d_fs
-// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, and the settings: the radius in meters, the intensity, the bias as a share of the radius and the depth that the depth image holds where no surface drew, then the size of the image of half the size in pixels, and the frame whose turn of the slices the horizons take, which changes every frame while a denoiser gathers their samples.
+// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, and the settings: the radius in meters, the intensity, the bias as a share of the radius and the depth that the depth image holds where no surface drew, then the size of the image of half the size in pixels with the most pixels of the view that the radius of the horizons covers and the most that a point of the hemisphere lands away from its pixel, 0 for no bound, and the frame whose turn of the slices the horizons take, which changes every frame while a denoiser gathers their samples, with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of.
 layout(binding=0) uniform occlusion3d_params {
     vec4 view_size;
     vec4 view_projection;
@@ -158,11 +158,12 @@ void main() {
         n = -n;
     }
 
-    // The radius covers this many pixels of the view at the depth of the point, kept within a quarter of the view.
+    // The radius covers this many pixels of the view at the depth of the point, kept within a quarter of the whole image and the reach of a tile.
     float w = view_offsets.z * p.z + view_offsets.w;
-    float reach = min(settings.x * view_projection.x * view_size.x * 0.5 / w, 0.25 * max(view_size.x, view_size.y));
-    float turn = pixel_noise(gl_FragCoord.xy, noise.x);
-    float jitter = pixel_noise(gl_FragCoord.yx + 17.0, noise.x);
+    float reach = min(settings.x * view_projection.x * view_size.x * 0.5 / w, half_size.z);
+    vec2 place = gl_FragCoord.xy + noise.yz;
+    float turn = pixel_noise(place, noise.x);
+    float jitter = pixel_noise(place.yx + 17.0, noise.x);
     float visible = 0.0;
     float open = 0.0;
     for (int slice = 0; slice < kSlices; ++slice) {
@@ -210,7 +211,7 @@ void main() {
     }
 
     // The samples turn around the normal by one of 16 angles, laid out over each square of 4 by 4 pixels as an ordered dither, so the blur, which takes 4 by 4 pixels, gathers every angle and leaves no pattern.
-    ivec2 cell = ivec2(gl_FragCoord.xy) & 3;
+    ivec2 cell = ivec2(gl_FragCoord.xy + noise.yz) & 3;
     int crossed = cell.x ^ cell.y;
     int order = ((crossed & 1) << 3) | ((cell.y & 1) << 2) | (crossed & 2) | ((cell.y & 2) >> 1);
     float turn = 6.28318531 * (float(order) + 0.5) / 16.0;
@@ -228,8 +229,9 @@ void main() {
         vec3 point = p + direction * (radius * mix(0.2, 1.0, share * share));
         vec2 landing = haylen_view_pixel(point, view_size, view_projection, view_offsets);
         bool inside = view_offsets.z * point.z + view_offsets.w > 0.0 && all(greaterThanEqual(landing, vec2(0.0))) && all(lessThan(landing, view_size.xy));
+        bool near = half_size.w <= 0.0 || distance(landing, pixel) <= half_size.w;
         float seen = read_depth(ivec2(landing));
-        if (inside && seen != settings.w) {
+        if (inside && near && seen != settings.w) {
             float seen_distance = haylen_view_distance(seen, view_size, view_offsets, view_depth);
             float reach = smoothstep(0.0, 1.0, radius / max(abs(-p.z - seen_distance), 1e-4));
             occluded += seen_distance <= -point.z - bias ? reach : 0.0;

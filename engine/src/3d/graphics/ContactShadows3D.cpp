@@ -4,13 +4,16 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "3d/graphics/TilePlace3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -143,6 +146,10 @@ ViewEffect3D::Outputs ContactShadows3D::getOutputs(Tier3D, const gpu::Device::Ca
     return {.occlusion = static_cast<gpu::Device::ColorMask>(static_cast<std::uint8_t>(gpu::Device::ColorMask::Green) | static_cast<std::uint8_t>(gpu::Device::ColorMask::Blue) | static_cast<std::uint8_t>(gpu::Device::ColorMask::Alpha))};
 }
 
+std::vector<std::string> ContactShadows3D::getTileChanges(int reach) const {
+    return {std::format("Contact shadows march at most {} pixels from each pixel, so a ray whose length covers more pixels ends there.", reach)};
+}
+
 // The rays march at the size of the view into the image of shares, which the denoiser gathers over the frames, and a pass writes the shares into the green, blue and alpha channels of the occlusion image, keeping its red channel. A view without lights that ask for contact shadows writes full light there.
 bool ContactShadows3D::render(const Surfaces& surfaces) {
     State& current = *state;
@@ -151,13 +158,14 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
     const bool gathers = current.gathers() && surfaces.motion.isValid();
     const std::array<float, 16>& view = surfaces.viewMatrix.values;
     const std::size_t count = std::min<std::size_t>(surfaces.contactLights.size(), 3);
+    const std::array<float, 3> tilePlace = TilePlace3D::locate(surfaces.tile, surfaces.height, surfaces.reconstruction.size[2] > 0.5F, 1);
     State::Block block{
         .reconstruction = surfaces.reconstruction,
         .viewX = {view[0], view[4], view[8], 0.0F},
         .viewY = {view[1], view[5], view[9], 0.0F},
         .viewZ = {view[2], view[6], view[10], 0.0F},
         .settings = {current.options.length, current.options.thickness, static_cast<float>(count), surfaces.farDepth},
-        .noise = {gathers ? static_cast<float>(surfaces.frame % State::kNoiseFrames) : 0.0F, 0.0F, 0.0F, 0.0F},
+        .noise = {gathers ? static_cast<float>(surfaces.frame % State::kNoiseFrames) : 0.0F, tilePlace[0], tilePlace[1], tilePlace[2]},
     };
 
     for (std::size_t index = 0; index < count; ++index) {

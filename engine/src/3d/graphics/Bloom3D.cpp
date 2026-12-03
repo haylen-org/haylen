@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -51,7 +52,8 @@ struct Bloom3D::State {
     State(graphics::Device& graphics, const Options& settings);
 
     void loadShader();
-    [[nodiscard]] Chain& prepareChain(std::size_t view, int width, int height);
+    [[nodiscard]] Chain& prepareChain(std::size_t view, int width, int height, int levels);
+    [[nodiscard]] static int getReachedLevels(const Options& settings, int reach) noexcept;
     [[nodiscard]] gpu::Device::Pipeline getSpreadPipeline();
 
     graphics::Device& device;
@@ -94,24 +96,38 @@ void Bloom3D::State::loadShader() {
     shader->prepare(device);
 }
 
+// Each level of the chain spreads its glow by the two texels that its shrinking reads and the radius of its spread, in texels of its image, which lie 2, 4, 8 and more pixels of the view apart, so the glow of the first levels reaches (2 + radius) times 2, 6, 14 and more pixels. A reach of 0 bounds nothing, and the first level always stays.
+int Bloom3D::State::getReachedLevels(const Options& settings, int reach) noexcept {
+    if (reach <= 0) {
+        return settings.levels;
+    }
+
+    int levels = 1;
+    while (levels < settings.levels && (settings.radius + 2.0F) * static_cast<float>((2 << (levels + 1)) - 2) <= static_cast<float>(reach)) {
+        ++levels;
+    }
+
+    return levels;
+}
+
 // Each image of the chain is half the size of the one before, from half the size of the view, and the chain ends early where an image would shrink under 2 pixels on a side. A slot keeps its chain while the view keeps its size and the levels hold.
-Bloom3D::State::Chain& Bloom3D::State::prepareChain(std::size_t view, int width, int height) {
+Bloom3D::State::Chain& Bloom3D::State::prepareChain(std::size_t view, int width, int height, int levels) {
     if (view >= chains.size()) {
         chains.resize(view + 1);
     }
 
     Chain& chain = chains[view];
-    if (chain.count > 0 && chain.width == width && chain.height == height && chain.levels == options.levels) {
+    if (chain.count > 0 && chain.width == width && chain.height == height && chain.levels == levels) {
         return chain;
     }
 
     chain = {};
     chain.width = width;
     chain.height = height;
-    chain.levels = options.levels;
+    chain.levels = levels;
     int side = width;
     int other = height;
-    for (int level = 0; level < options.levels; ++level) {
+    for (int level = 0; level < levels; ++level) {
         side = std::max(1, side / 2);
         other = std::max(1, other / 2);
         if (level > 0 && std::min(side, other) < 2) {
@@ -174,11 +190,20 @@ PostEffect3D::Needs Bloom3D::getNeeds(Tier3D, const gpu::Device::Capabilities&) 
     return {};
 }
 
+std::vector<std::string> Bloom3D::getTileChanges(int reach) const {
+    const int levels = State::getReachedLevels(state->options, reach);
+    if (levels == state->options.levels) {
+        return {};
+    }
+
+    return {std::format("Bloom spreads through its first {} levels of {}, whose glow stays within {} pixels.", levels, state->options.levels, reach)};
+}
+
 // The light shrinks down the chain, each image spreads back over the one before it from the smallest up, and the first image of the chain glows over the light of the view into its output.
 PostEffect3D::Result Bloom3D::render(const Frame& frame) {
     State& current = *state;
     current.loadShader();
-    State::Chain& chain = current.prepareChain(frame.view, frame.width, frame.height);
+    State::Chain& chain = current.prepareChain(frame.view, frame.width, frame.height, State::getReachedLevels(current.options, frame.tile.reach));
     const Options& options = current.options;
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const bool rowsFromBottom = !current.device.getGpu().getCapabilities().originTopLeft;

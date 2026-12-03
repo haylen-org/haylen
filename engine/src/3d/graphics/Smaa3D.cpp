@@ -1,11 +1,13 @@
 #include "haylen/3d/graphics/Smaa3D.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -43,6 +45,7 @@ struct Smaa3D::State {
 
     void loadShader();
     [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height);
+    [[nodiscard]] static int getReachedSteps(int steps, int reach) noexcept;
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
@@ -128,6 +131,27 @@ math::Vec2 Smaa3D::getJitter(std::uint64_t) const {
     return {};
 }
 
+// A search reads two pixels past its last step, where it looks for the edges that cross its end, and a reach of 0 bounds nothing.
+int Smaa3D::State::getReachedSteps(int steps, int reach) noexcept {
+    return reach > 0 ? std::min(steps, std::max(reach - 2, 0)) : steps;
+}
+
+std::vector<std::string> Smaa3D::getTileChanges(int reach) const {
+    const Options& options = state->options;
+    std::vector<std::string> changes;
+    const int steps = State::getReachedSteps(options.searchSteps, reach);
+    if (steps != options.searchSteps) {
+        changes.push_back(std::format("Subpixel morphological antialiasing follows each edge at most {} pixels each way.", steps));
+    }
+
+    const int diagonal = State::getReachedSteps(options.diagonalSteps, reach);
+    if (diagonal != options.diagonalSteps) {
+        changes.push_back(std::format("Subpixel morphological antialiasing follows each run of stairs at most {} pixels each way.", diagonal));
+    }
+
+    return changes;
+}
+
 // The edges of the light, the weights of each edge and the blend of the light by its weights each take a pass of their own, the last into the output image of the view.
 Antialiasing3D::Result Smaa3D::render(const Frame& frame) {
     State& current = *state;
@@ -144,7 +168,7 @@ Antialiasing3D::Result Smaa3D::render(const Frame& frame) {
     const gpu::Device::ColorAttachment edgesColor{.image = images.edges.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, edgesColor, frame.width, frame.height, edges, light, std::as_bytes(std::span(&edging, 1)), "haylen-smaa3d-edges-pass");
 
-    const State::Block weighing{.settings = {static_cast<float>(options.searchSteps), options.cornerRounding, static_cast<float>(options.diagonalSteps), 0.0F}};
+    const State::Block weighing{.settings = {static_cast<float>(State::getReachedSteps(options.searchSteps, frame.tile.reach)), options.cornerRounding, static_cast<float>(State::getReachedSteps(options.diagonalSteps, frame.tile.reach)), 0.0F}};
     gpu::Device::Bindings edgeBindings;
     edgeBindings.textures[State::kLightSlot] = images.edges.get();
     edgeBindings.samplers[State::kLightSlot] = nearest;

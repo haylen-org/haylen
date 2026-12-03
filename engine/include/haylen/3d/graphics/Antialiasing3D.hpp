@@ -2,10 +2,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/3d/graphics/ViewTile3D.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -27,7 +30,7 @@ class Antialiasing3D {
         bool jitter = false;
     };
 
-    // What a method reads of a view: the devices it draws with, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so a method keeps its own images for each slot, the count of the frames, the size of the view in pixels and the format of its light, whether that light is compressed as x / (1 + x), as in a view of 8 bits, the image of the light of the view, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the method may write its result into. Where the method asked for them, the depth image of the G-buffer with the depth it holds where no surface drew, and the motion image, which holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels, without the jitter of either frame. The jitter of the frame and of the frame before are the offsets in pixels, right and down, that the method asked for, `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, when the frames before show something else, and `stillFrames` counts the frames in a row that drew the same camera, instances and lights, whatever their jitter.
+    // What a method reads of a view: the devices it draws with, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so a method keeps its own images for each slot, the count of the frames, the size of the view in pixels and the format of its light, whether that light is compressed as x / (1 + x), as in a view of 8 bits, the image of the light of the view, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the method may write its result into. Where the method asked for them, the depth image of the G-buffer with the depth it holds where no surface drew, and the motion image, which holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels, without the jitter of either frame. The jitter of the frame and of the frame before are the offsets in pixels, right and down, that the method asked for, `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, when the frames before show something else, and `stillFrames` counts the frames in a row that drew the same camera, instances and lights, whatever their jitter. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter.
     struct Frame {
         graphics::Device& device;
         graphics::FrameComposer& composer;
@@ -48,6 +51,7 @@ class Antialiasing3D {
         math::Vec2 previousJitter{};
         bool history = false;
         std::uint64_t stillFrames = 0;
+        ViewTile3D tile{};
     };
 
     // The image that holds the smooth light of the view, the output of the frame or an image of the method that stays as it is until the method runs again for the slot, and whether the light still changes in a view that holds still, such as while samples gather over frames, so an app that redraws on change keeps drawing.
@@ -70,6 +74,9 @@ class Antialiasing3D {
 
     // Smooths the light of the view and returns the image that holds the result.
     virtual Result render(const Frame& frame) = 0;
+
+    // The sentences that say how the method draws in the tiles of a capture, where it reads at most `reach` pixels away from a pixel, such as a reach that it cuts there, or none where it draws there as it draws a whole view.
+    [[nodiscard]] virtual std::vector<std::string> getTileChanges(int reach) const = 0;
 };
 
 } // namespace haylen::graphics3d

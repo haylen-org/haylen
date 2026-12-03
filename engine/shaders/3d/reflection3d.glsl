@@ -3,7 +3,7 @@
 @include haylen/view3d.glsl
 
 @fs reflection3d_fs
-// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, the rows of the matrix that takes a point of the space of the camera to the clip space of the frame before, the settings: the farthest a ray travels and the thickness that a surface takes behind what the view sees, in meters, the roughness past which a surface reflects only the sky, and the depth that the depth image holds where no surface drew, the size of the image of half the size, and the frame that turns the rays.
+// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, the rows of the matrix that takes a point of the space of the camera to the clip space of the frame before, the settings: the farthest a ray travels and the thickness that a surface takes behind what the view sees, in meters, the roughness past which a surface reflects only the sky, and the depth that the depth image holds where no surface drew, the size of the image of half the size, and the frame that turns the rays with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of and the most pixels of the view that a ray travels, 0 for no bound.
 layout(binding=0) uniform reflection3d_params {
     vec4 view_size;
     vec4 view_projection;
@@ -156,6 +156,9 @@ vec4 trace(vec3 origin, vec3 direction, float start) {
     vec2 first = haylen_view_pixel(origin, view_size, view_projection, view_offsets);
     vec2 delta = haylen_view_pixel(origin + direction * reach, view_size, view_projection, view_offsets) - first;
     float inside = 1.0;
+    if (noise.w > 0.0) {
+        inside = min(inside, noise.w / max(length(delta), 1e-4));
+    }
     for (int axis = 0; axis < 2; ++axis) {
         if (first[axis] + delta[axis] < 0.0) {
             inside = min(inside, -first[axis] / delta[axis]);
@@ -223,8 +226,9 @@ void main() {
         n = -n;
     }
 
-    vec2 random = vec2(pixel_noise(gl_FragCoord.xy, noise.x), pixel_noise(gl_FragCoord.yx + 31.0, noise.x));
-    float start = pixel_noise(gl_FragCoord.xy + 57.0, noise.x);
+    vec2 place = gl_FragCoord.xy + noise.yz;
+    vec2 random = vec2(pixel_noise(place, noise.x), pixel_noise(place.yx + 31.0, noise.x));
+    float start = pixel_noise(place + 57.0, noise.x);
     vec3 origin = p + n * (0.002 * -p.z);
 #ifdef HAYLEN_INDIRECT
     // A direction spread by the cosine over the hemisphere, whose light times pi is what the hemisphere gives the surface.

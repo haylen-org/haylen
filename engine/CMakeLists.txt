@@ -267,6 +267,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/Smaa3D.cpp
   src/3d/graphics/TangentSpace3D.cpp
   src/3d/graphics/TemporalAntialiasing3D.cpp
+  src/3d/graphics/TilePlace3D.cpp
   src/3d/graphics/ViewLight3D.cpp
   src/3d/navigation/AreaFilter.cpp
   src/3d/navigation/BuildSettings.cpp

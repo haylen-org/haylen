@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -154,6 +155,11 @@ Antialiasing3D::Needs TemporalAntialiasing3D::getNeeds(Tier3D, const gpu::Device
 math::Vec2 TemporalAntialiasing3D::getJitter(std::uint64_t frame) const {
     const std::uint64_t index = frame % kJitterFrames + 1;
     return {State::getRadicalInverse(index, 2) - 0.5F, State::getRadicalInverse(index, 3) - 0.5F};
+}
+
+// Each tile gathers its own history over its frames and reads the light around each pixel alone.
+std::vector<std::string> TemporalAntialiasing3D::getTileChanges(int) const {
+    return {};
 }
 
 // The light of the frame and the history of the frame before blend into the other image of the history, which the view then shows and which the next frame reads.

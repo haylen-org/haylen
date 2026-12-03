@@ -5,8 +5,10 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -48,6 +50,7 @@ class AmbientOcclusion3D final : public ViewEffect3D {
     [[nodiscard]] Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Outputs getOutputs(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     bool render(const Surfaces& surfaces) override;
+    [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override;
 
   private:
     struct State;

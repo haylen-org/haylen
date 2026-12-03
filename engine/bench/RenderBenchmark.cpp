@@ -129,6 +129,9 @@ class RenderBenchmark final {
         bool render(const Surfaces&) override {
             return false;
         }
+        [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
+            return {};
+        }
 
       private:
         gpu::Device::ColorMask written;

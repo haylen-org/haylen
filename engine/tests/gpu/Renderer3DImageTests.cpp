@@ -853,6 +853,68 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
+// A lit scene with the shadows of the sun, ambient occlusion, subpixel morphological antialiasing, bloom, the lens flare of a lamp, whose ghosts cross the image through its middle, and an automatic exposure, captured at 896 by 512 pixels in one tile and in four tiles of 448 pixels, whose guard bands reach across both seams inside the image, comes out the same both ways, so the tiles meet without a seam.
+TEST_P(GpuRenderer3DTest, CapturesTheSameImageInTilesAsInOneTile) {
+    constexpr int kWidth = 896;
+    constexpr int kHeight = 512;
+    addMethods();
+    graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    addLit(makeWall(true), math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, -math::Math::kPi * 0.5F), {1.0F, 1.0F, 1.0F}));
+    for (int index = 0; index < 5; ++index) {
+        const float x = -3.0F + 1.5F * static_cast<float>(index);
+        addLit(makeCube(0.8F), math::Mat4::compose({x, -0.6F, -1.0F - 0.5F * static_cast<float>(index % 2)}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 0.3F * static_cast<float>(index)), {1.0F, 1.0F, 1.0F}));
+        addLit(makeSphere(0.35F), math::Mat4::compose({x + 0.6F, -0.65F, 0.2F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    }
+
+    static_cast<void>(world->addLight({.intensity = 3.0F, .direction = math::Vec3{-0.4F, -0.8F, -0.45F}.getNormalized(), .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.6F}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 40.0F, .position = {2.2F, 0.9F, -2.5F}, .range = 20.0F, .lensFlare = true}));
+    static_cast<void>(world->add({.mesh = makeCube(0.3F), .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {.r = 8.0F, .g = 6.0F, .b = 3.0F, .a = 1.0F}})}, .transform = math::Mat4::compose({0.5F, 0.4F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.position = {0.0F, 1.2F, 4.0F};
+    camera.lookAt({0.0F, -0.5F, -1.0F});
+    camera.samples = 1;
+    camera.effects = {"hemisphere"};
+    camera.antialiasing = "smaa";
+    camera.postEffects = {"bloom", "lensFlares"};
+    camera.autoExposure = graphics3d::Camera3D::AutoExposure{};
+    camera.toneMapping = "agx";
+
+    // The first view compiles the programs of the renderer, which takes seconds on a software rasterizer, so the scene draws once before the captures and the wait for each capture covers its own frames, while the scene goes on drawing in every frame of the captures, as an app draws its screen.
+    static_cast<void>(readScene());
+    // clang-format off
+    const auto capture = [this, &renderer](int tileSize) {
+        std::optional<graphics3d::Renderer3D::Capture> captured;
+        std::string failure;
+        const core::LifetimeSource owner;
+        renderer.capture(world, camera, {.width = kWidth, .height = kHeight, .tileSize = tileSize}, [&captured, &failure](std::optional<graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
+            captured = std::move(drawn);
+            failure = error;
+        }, owner.getLifetime());
+        EXPECT_TRUE(fixture->frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); })) << "The capture never finished.";
+        EXPECT_TRUE(captured.has_value()) << failure;
+        return captured.value_or(graphics3d::Renderer3D::Capture{.image = graphics::Image(kWidth, kHeight)});
+    };
+    // clang-format on
+    const graphics3d::Renderer3D::Capture whole = capture(kWidth);
+    const graphics3d::Renderer3D::Capture tiled = capture(448);
+    EXPECT_EQ(whole.tiles, 1);
+    EXPECT_EQ(tiled.tiles, 4);
+    EXPECT_EQ(tiled.changes, whole.changes);
+
+    // Every pixel of the tiled image, at the edges of the tiles too, holds the color of the whole image within the tolerance of a channel.
+    int differing = 0;
+    for (int y = 0; y < kHeight; ++y) {
+        for (int x = 0; x < kWidth; ++x) {
+            const math::Color first = whole.image.getPixel(x, y);
+            const math::Color second = tiled.image.getPixel(x, y);
+            const float difference = std::max({std::abs(first.r - second.r), std::abs(first.g - second.g), std::abs(first.b - second.b)});
+            differing += difference > kTolerance ? 1 : 0;
+        }
+    }
+
+    EXPECT_EQ(differing, 0);
+}
+
 // A slanted white triangle on black, drawn with one sample in each pixel, shows hard steps alone, and smooth edges through temporal antialiasing, whose jitter gathers samples over the frames into the light that each pixel covers, and through fast approximate antialiasing, which smooths the steps of one frame.
 TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheAntialiasingOfTheCamera) {
     graphics3d::MeshData3D data;
