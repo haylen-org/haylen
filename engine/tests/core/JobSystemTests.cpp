@@ -26,12 +26,14 @@
 #include "haylen/debug/TraceRecorder.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/SchedulerPump.hpp"
+#include "varn/runtime/Scheduler.h"
+#include "varn/runtime/TaskPool.h"
 
 namespace haylen::core {
 
 class JobSystemTest : public ::testing::Test {
   protected:
-    // Holds every worker of the task pool in a job until it opens. Its workers sleep instead of spinning, so they leave the processors to the threads that a test waits for, and its destructor opens it on every way out of a test, before the job system that the test declared ahead of it stops and joins its workers.
+    // Holds workers of the task pool in a job until it opens, every one of them unless the test names how many. Its workers sleep instead of spinning, so they leave the processors to the threads that a test waits for, and its destructor opens it on every way out of a test, before the job system that the test declared ahead of it stops and joins its workers.
     class Gate final {
         struct State;
 
@@ -56,7 +58,9 @@ class JobSystemTest : public ::testing::Test {
             std::shared_ptr<State> state;
         };
 
-        explicit Gate(JobSystem& jobs) : state(std::make_shared<State>()), workers(jobs.getWorkerCount()) {
+        explicit Gate(JobSystem& jobs) : Gate(jobs, jobs.getWorkerCount()) {}
+
+        Gate(JobSystem& jobs, std::size_t count) : state(std::make_shared<State>()), workers(count) {
             for (std::size_t worker = 0; worker < workers; ++worker) {
                 // clang-format off
                 jobs.schedule([held = state] {
@@ -81,7 +85,7 @@ class JobSystemTest : public ::testing::Test {
         Gate(const Gate&) = delete;
         Gate& operator=(const Gate&) = delete;
 
-        // Waits until every worker holds at the gate. The pool starts its workers one after another, so the bound applies to each start, and only a pool that stops starting workers fails the wait, however slowly a busy machine schedules each new one.
+        // Waits until every worker holds at the gate. The bound applies to each worker that takes its job, so only a pool whose workers stop taking jobs fails the wait, however slowly a busy machine schedules each one.
         [[nodiscard]] bool waitForEveryWorker() {
             std::unique_lock lock(state->mutex);
             while (state->started < workers) {
@@ -464,11 +468,6 @@ TEST_F(JobSystemTest, SchedulingWaitingAndParallelForAllocateNothingOnceWarm) {
     std::vector<int> values(4096, 0);
     std::atomic<std::size_t> ran{0};
 
-    // A pool starts a worker only when a task waits and every worker it started is busy, so the warm-up holds every worker, which starts all of them.
-    Gate gate(jobs);
-    ASSERT_TRUE(gate.waitForEveryWorker());
-    gate.open();
-
     runFrame(jobs, chain, ran, values);
     std::size_t allocated = 0;
     {
@@ -507,7 +506,7 @@ TEST_F(JobSystemTest, FramesAllocateNothingOnceWarmWhileNoWorkerRuns) {
     EXPECT_EQ(values.front(), 2);
 }
 
-// The task pool keeps the workers it started while they stay idle, so a frame after a quiet time longer than the keep-alive of the pools of Varn starts no thread and allocates nothing.
+// The task pool keeps its workers while they stay idle, so a frame after a quiet time longer than the keep-alive of the pools of Varn starts no thread and allocates nothing.
 TEST_F(JobSystemTest, AFrameAfterAQuietTimeAllocatesNothing) {
     JobSystem jobs([](const std::string& message) { FAIL() << message; });
 
@@ -515,10 +514,6 @@ TEST_F(JobSystemTest, AFrameAfterAQuietTimeAllocatesNothing) {
     std::vector<TaskHandle> chain(kTasks);
     std::vector<int> values(4096, 0);
     std::atomic<std::size_t> ran{0};
-
-    Gate gate(jobs);
-    ASSERT_TRUE(gate.waitForEveryWorker());
-    gate.open();
 
     runFrame(jobs, chain, ran, values);
     std::this_thread::sleep_for(varn::runtime::Scheduler::kWorkerKeepAlive + std::chrono::seconds(1));
@@ -532,6 +527,45 @@ TEST_F(JobSystemTest, AFrameAfterAQuietTimeAllocatesNothing) {
 
     EXPECT_EQ(allocated, 0U);
     EXPECT_EQ(ran.load(), kTasks * 2);
+}
+
+// The task pool starts every worker with the job system, so a frame whose parallel loop finds every worker busy, as with a long build of a navigation mesh, hands its helpers to the queue without starting a thread or allocating on the frame thread.
+TEST_F(JobSystemTest, AFrameWhoseWorkersAreBusyStartsNoThread) {
+    JobSystem jobs([](const std::string& message) { FAIL() << message; });
+    const varn::runtime::TaskPool& pool = jobs.getScheduler().taskPool();
+    EXPECT_EQ(pool.threadCount(), jobs.getWorkerCount());
+
+    // Tasks of the I/O pool, which never reach the task pool, leave the store the records that the gate and the helpers of the loop take.
+    std::vector<TaskHandle> warmUp(jobs.getWorkerCount() * 2);
+    for (TaskHandle& handle : warmUp) {
+        handle = jobs.schedule([] {}, {.pool = JobSystem::Pool::Io});
+    }
+
+    for (TaskHandle& handle : warmUp) {
+        handle.wait();
+        handle = TaskHandle();
+    }
+
+    Gate gate(jobs, pool.threadCount());
+    ASSERT_TRUE(gate.waitForEveryWorker());
+
+    std::vector<int> values(4096, 0);
+    std::size_t allocated = 0;
+    {
+        const test::AllocationTracker tracker;
+        // clang-format off
+        jobs.parallelFor(0, values.size(), 16, [&values](std::size_t begin, std::size_t end) {
+            for (std::size_t index = begin; index < end; ++index) {
+                ++values[index];
+            }
+        });
+        // clang-format on
+        allocated = tracker.getTotal();
+    }
+
+    EXPECT_EQ(allocated, 0U);
+    EXPECT_EQ(pool.threadCount(), jobs.getWorkerCount());
+    EXPECT_EQ(std::accumulate(values.begin(), values.end(), 0), 4096);
 }
 
 TEST_F(JobSystemTest, AHandleOutlivesItsJobSystem) {
