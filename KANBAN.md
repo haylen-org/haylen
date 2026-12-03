@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (281 tasks) | DOING (22 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (23 tasks) | DONE (96 tasks, 30 days) |
+| TODO (282 tasks) | DOING (22 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (23 tasks) | DONE (96 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-420 · O teclado do Android começa uma vez só em cada campo que recebe o foco](#kb-420)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-413 · Uma árvore de build guarda o toolchain que a configurou e configura de novo quando ele muda, como já faz com o compilador](#kb-413)**<br>🟠 high · `bug` · 3/10 |
@@ -277,6 +277,7 @@
 | **[KB-421 · As conclusões de troca de cena do `SceneManager` recebem um dono `core::Lifetime`](#kb-421)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-426 · O app de testes abre no simulador do iOS dentro do tempo dos testes de interface](#kb-426)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-427 · O compilador de shaders reescreve `continue` e `return` dentro de laços para os alvos de GLSL ES](#kb-427)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | — |
+| **[KB-428 · A escuta do mixer ouve exatamente o que a saída da plataforma toca, mesmo com a máquina carregada](#kb-428)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -11636,6 +11637,27 @@ O compilador de GLSL ES 3.0 do SwiftShader 4.0.0.1, que o emulador do Android us
 
 - None
 
+### KB-428
+
+- **Title:** A escuta do mixer ouve exatamente o que a saída da plataforma toca, mesmo com a máquina carregada
+- **Status:** todo
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 4
+
+#### Description
+
+Em 2026-12-03, no lote Linux batch33, o teste `AudioTapTest.HearsWhatTheOutputOfThePlatformPlays` falhou sob o ThreadSanitizer em `engine/tests/audio/AudioTapTests.cpp:273`: a parte que a saída tocou, a partir do ponto em que a escuta abriu, não era igual quadro a quadro ao que a escuta ouviu. O mesmo teste passa nos sanitizers do CI, então a falha depende do tempo. A causa tem de ser achada, como blocos que a escuta perde ou repete quando a thread da saída atrasa, a fila da escuta que transborda, ou o próprio teste que compara um trecho que a saída ainda não terminou, sem afrouxar nada.
+
+#### Acceptance criteria
+
+- [ ] A causa está provada sob carga com o ThreadSanitizer.
+- [ ] A correção ataca a causa, e o teste passa muitas vezes seguidas sob carga.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -11660,7 +11682,7 @@ O compilador de GLSL ES 3.0 do SwiftShader 4.0.0.1, que o emulador do Android us
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-428. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-429. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
