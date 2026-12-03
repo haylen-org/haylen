@@ -421,8 +421,9 @@ jobs:
           distribution: temurin
           java-version: "25"
       - uses: android-actions/setup-android@v4.0.4
+      # The image with the Google APIs ships Gboard, the keyboard of most phones, while the keyboard of the default image loses its letters when the display turns as the app comes back, in any app.
       - name: Install the NDK, CMake, the platform, the emulator and its image
-        run: sdkmanager "ndk;30.0.16248370" "cmake;4.1.2" "platforms;android-37.2" "platform-tools" "emulator" "system-images;android-37.0;default;x86_64"
+        run: sdkmanager "ndk;30.0.16248370" "cmake;4.1.2" "platforms;android-37.2" "platform-tools" "emulator" "system-images;android-37.0;google_apis;x86_64"
       - uses: ./.github/actions/build-environment
         with:
           packages: ${{ env.LINUX_PACKAGES }}
@@ -441,7 +442,7 @@ jobs:
       # The device profile has a back camera alone, and the camera test of the test project starts the front camera too.
       - name: Create the virtual device
         run: |
-          mkdir -p "$ANDROID_AVD_HOME" && echo no | avdmanager create avd --name haylen-ui-tests --device medium_phone --package "system-images;android-37.0;default;x86_64"
+          mkdir -p "$ANDROID_AVD_HOME" && echo no | avdmanager create avd --name haylen-ui-tests --device medium_phone --package "system-images;android-37.0;google_apis;x86_64"
           sed -i '/^hw.camera.front=/d' "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
           echo "hw.camera.front=emulated" >> "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
       - name: Create an upload key

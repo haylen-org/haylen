@@ -661,6 +661,8 @@ The command `haylen test --ui <app> --target android` runs these steps:
 - When a test fails, it keeps the log of the device as `logcat.txt` next to the screenshots in `ui-tests/android` of the build folder of the app, where the failed test also left a picture of the window of the app as it failed, `failed-<test>.png`.
 - It copies the screenshots back, uninstalls the app and the test APK, and shuts the emulator down when it started it.
 
+Continuous integration runs these tests on `system-images;android-37.0;google_apis;x86_64`, the smallest x86_64 image of API 37 that ships Gboard, the keyboard of most phones. The open-source keyboard of the `default` image breaks when the display turns while an app comes back from the home screen with a field that edits: it shows its emoji panel or nothing instead of its letters, or hides itself. A plain native `EditText` app shows the same with that keyboard and none of it with Gboard, so the keyboard tests of `TextInputTests` fail on the `default` image for a reason outside the engine.
+
 The class `HaylenUiTestCase` starts the app again for each test, with the launch arguments of its class in the extra `dev.haylen.arguments` of the launch intent, and gives the tests these helpers:
 
 | Helper | What it does |
