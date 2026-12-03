@@ -312,6 +312,20 @@ camera.antialiasing = 'sharp'
 
 An app that redraws on change keeps drawing while the history of a still view settles, about 50 frames with the default `feedback`. An app or a plugin adds a method of its own with [`graphics3d.addAntialiasing`](../lua-api/graphics3d.md#graphics3daddantialiasingname-antialiasing-options), or in C++ with `Renderer3D::addAntialiasing` and a class that implements `Antialiasing3D`, the interface that the built-in methods implement, which can ask the view for the motion of its surfaces and a jitter of its own.
 
+## Resolution scale
+
+The `resolutionScale` of a camera sets how many pixels its view draws against the pixels of its area, from 0.25 to 4. Above 1 the view draws more pixels than its area and averages them down before its output, which is supersampling: every edge, thin line and shimmering detail smooths as if each pixel held the square of the scale in samples, at the cost of drawing that many more pixels. It fits captures, stills and small screens. Below 1 the view draws fewer pixels and stretches them over its area, which saves time on a slow device at the cost of a softer image. Each pixel of the area averages the pixels of the view that it spans, through one lookup between them for each pixel it spans along each side, so a scale of 2 averages exactly two by two pixels.
+
+```lua
+-- A still drawn with four times the pixels and averaged down.
+camera.resolutionScale = 2
+
+-- A view that draws three quarters of its pixels on a slow device.
+camera.resolutionScale = 0.75
+```
+
+The samples, the antialiasing and the effects of the view work in the pixels it draws, so a size that an effect measures in pixels, such as the `occlusionRadius` of lens flares, covers less of the view above 1. A view whose scale takes it past the largest image of the device is refused when it draws.
+
 ## Effects of the lens
 
 An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light. The `postEffects` of a camera name the effects that its views run, in order, each on the light that the one before left. The automatic exposure of a view measures its light before them, so a glow never darkens the view.

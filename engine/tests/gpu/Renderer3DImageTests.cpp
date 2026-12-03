@@ -934,6 +934,44 @@ TEST_P(GpuRenderer3DTest, TurnsTheStairsOfALeaningEdgeIntoARampAndKeepsAnUpright
     EXPECT_EQ(countPartial(upright), 0);
 }
 
+// A leaning edge drawn at twice the size of its area averages two by two pixels into each pixel, so its stairs take steps of partial light while the inside and the outside of the wall keep theirs, and drawn at half the size it stretches between its pixels.
+TEST_P(GpuRenderer3DTest, SmoothsALeaningEdgeAtTwiceTheResolutionAndStretchesItAtHalf) {
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    camera.position = {};
+    camera.lookAt({0.0F, 0.0F, -1.0F});
+    camera.samples = 1;
+    // clang-format off
+    const auto countPartial = [](const graphics::Image& image) {
+        int partial = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float light = image.getPixel(x, y).getLinear().g;
+                partial += light > 0.02F && light < 0.98F ? 1 : 0;
+            }
+        }
+        return partial;
+    };
+    // clang-format on
+
+    constexpr float kAngle = 0.08F;
+    const math::Mat4 place = math::Mat4::compose({-10.0F * std::cos(kAngle), -10.0F * std::sin(kAngle), -2.0F}, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, kAngle), {1.0F, 1.0F, 1.0F});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {white}, .transform = place}));
+    const graphics::Image plain = readScene();
+    EXPECT_EQ(countPartial(plain), 0);
+
+    camera.resolutionScale = 2.0F;
+    const graphics::Image supersampled = readScene();
+    EXPECT_GE(countPartial(supersampled), kSize / 2);
+    expectColor(supersampled, 2, kSize / 2, math::Color::white());
+    expectColor(supersampled, kSize - 3, kSize / 2, math::Color::black());
+
+    camera.resolutionScale = 0.5F;
+    const graphics::Image stretched = readScene();
+    EXPECT_GE(countPartial(stretched), kSize / 2);
+    expectColor(stretched, 2, kSize / 2, math::Color::white());
+    expectColor(stretched, kSize - 3, kSize / 2, math::Color::black());
+}
+
 // A white box that slides across a black view under temporal antialiasing leaves no trail: a pixel that the box left a few pixels behind is black again, since the history is clipped to the light around each pixel, and the box itself stays white where it moves along its own motion.
 TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindASurfaceThatMovesUnderTemporalAntialiasing) {
     const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});

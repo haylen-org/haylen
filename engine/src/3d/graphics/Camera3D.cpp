@@ -256,6 +256,12 @@ void Camera3D::checkSamples(int value) {
     }
 }
 
+void Camera3D::checkResolutionScale(float value) {
+    if (!(std::isfinite(value) && value >= 0.25F && value <= 4.0F)) {
+        throw std::invalid_argument("The resolution scale of a camera must be a number from 0.25 to 4.");
+    }
+}
+
 void Camera3D::checkColorFormat(gpu::Device::PixelFormat value) {
     if (std::ranges::find(kColorFormats, value) == kColorFormats.end()) {
         throw std::invalid_argument(std::format("A camera draws its light into \"rgba16Float\", \"rg11B10Float\" or \"rgba8Srgb\", not into \"{}\".", getColorFormatName(value)));

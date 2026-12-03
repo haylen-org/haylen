@@ -1024,6 +1024,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl" SYMBOL 
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/taa3d.glsl" SYMBOL getTaa3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl" SYMBOL getFxaa3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl" SYMBOL getSmaa3DShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scale3d.glsl" SYMBOL getScale3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl" SYMBOL getFlare3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl" SYMBOL getShafts3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl" SYMBOL getBloom3DShader VARIANTS "bloom3d_down=" "bloom3d_down_first=HAYLEN_FIRST" "bloom3d_up=HAYLEN_UP" "bloom3d_combine=HAYLEN_COMBINE")

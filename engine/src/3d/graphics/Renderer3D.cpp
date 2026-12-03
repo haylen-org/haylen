@@ -243,6 +243,14 @@ struct Renderer3D::State {
         gpu::Device::PixelFormat antialiasedFormat = gpu::Device::PixelFormat::Rgba16Float;
         gpu::Device::Image light;
 
+        // The size in pixels of the area of the view, which the view draws at the resolution scale of its camera, and the image of that size that the light of a view of another size filters into before its output.
+        int areaWidth = 1;
+        int areaHeight = 1;
+        graphics::GpuObject<gpu::Device::Image> scaled;
+        int scaledWidth = 0;
+        int scaledHeight = 0;
+        gpu::Device::PixelFormat scaledFormat = gpu::Device::PixelFormat::Rgba16Float;
+
         // The effects of the lens that the view runs on its light after its exposure measured it, with the names they took, what they read of the G-buffer, and the two images that they write into in turns.
         std::vector<std::shared_ptr<PostEffect3D>> postEffects;
         std::vector<std::string_view> postNames;
@@ -341,6 +349,12 @@ struct Renderer3D::State {
 
     struct ResolveBlock {
         std::array<float, 4> settings{};
+    };
+
+    // The block of the filter of the light of a view to the size of its area, whose rows `scale3d.glsl` describes.
+    struct ScaleBlock {
+        std::array<float, 4> settings{};
+        std::array<float, 4> size{};
     };
 
     // The blocks of the program of the background image, whose numbers `sky3d.glsl` describes.
@@ -471,6 +485,7 @@ struct Renderer3D::State {
     [[nodiscard]] math::Rect getDestination(std::size_t destination) const;
     [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples, gpu::Device::PixelFormat format);
     [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth);
+    [[nodiscard]] static int scaleSide(int side, float scale) noexcept;
     void claimBuffer(View& view);
     void prepareTarget(View& view);
     void prepareSurfaces(View& view);
@@ -484,6 +499,7 @@ struct Renderer3D::State {
     [[nodiscard]] static bool drawsGBuffer(const View& view) noexcept;
     void prepareAntialiasing(View& view);
     void antialias(View& view);
+    void rescale(View& view);
     void checkPostEffects(const Camera3D& camera) const;
     void findPostEffects(View& view);
     void preparePostEffects(View& view);
@@ -562,6 +578,7 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> exposureShader;
     std::optional<graphics::Shader> historyShader;
     std::optional<graphics::Shader> skyShader;
+    std::optional<graphics::Shader> scaleShader;
     float frameSeconds = 0.0F;
     bool exposureWarned = false;
     bool eightBitsNoted = false;
@@ -1389,6 +1406,39 @@ void Renderer3D::State::runPostEffects(View& view) {
         view.settling = view.settling || result.settling;
         ++stats.effects;
     }
+}
+
+// A view drawn at another size than its area filters its light into an image of the size of its area: each pixel of the area averages the light of the view over the pixels of the view it spans through a grid of lookups between them, one for each pixel it spans along each side, so a view of twice the size averages two by two pixels, and a smaller view stretches its light between its pixels.
+void Renderer3D::State::rescale(View& view) {
+    if (view.width == view.areaWidth && view.height == view.areaHeight) {
+        view.scaled = {};
+        return;
+    }
+
+    const bool kept = view.scaled.isValid() && view.scaledWidth == view.areaWidth && view.scaledHeight == view.areaHeight && view.scaledFormat == view.format;
+    if (!kept) {
+        view.scaled = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-scale3d"}));
+        view.scaledWidth = view.areaWidth;
+        view.scaledHeight = view.areaHeight;
+        view.scaledFormat = view.format;
+    }
+
+    if (!scaleShader) {
+        scaleShader = graphics::Shader::parse(core::EmbeddedFiles::getScale3DShader());
+        scaleShader->prepare(device);
+    }
+
+    const float across = static_cast<float>(view.width) / static_cast<float>(view.areaWidth);
+    const float down = static_cast<float>(view.height) / static_cast<float>(view.areaHeight);
+    const float lookups = std::ceil(std::max(across, down) - 1e-3F);
+    const ScaleBlock block{.settings = {across, down, std::max(lookups, 1.0F), 0.0F}, .size = {1.0F / static_cast<float>(view.width), 1.0F / static_cast<float>(view.height), 0.0F, 0.0F}};
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = view.light;
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, 0, "scale3d", view.format, gpu::Device::ColorMask::All);
+    const gpu::Device::ColorAttachment color{.image = view.scaled.get(), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, composer, color, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-scale3d-pass");
+    view.light = view.scaled.get();
 }
 
 // The image that the antialiasing of a view may write keeps the size and format of the view while they hold, and leaves with the antialiasing.
@@ -2389,9 +2439,11 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
 
     View& view = views[viewCount];
     const Camera3D& camera = *sight.camera;
+    const int width = scaleSide(sight.width, camera.resolutionScale);
+    const int height = scaleSide(sight.height, camera.resolutionScale);
 
     // A slot that drew the frame before with the same size and the same cuts of its camera keeps what it drew through, for the motion and the history of its effects and its antialiasing.
-    view.history = view.drawnFrame + 1 == frame && view.width == sight.width && view.height == sight.height && view.cuts == camera.cuts;
+    view.history = view.drawnFrame + 1 == frame && view.width == width && view.height == height && view.cuts == camera.cuts;
     if (view.history) {
         view.previousViewMatrix = view.viewMatrix;
         view.previousProjection = view.projection;
@@ -2412,8 +2464,10 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.channels = sight.channels;
     view.lines = sight.lines;
     view.parity = sight.parity;
-    view.width = sight.width;
-    view.height = sight.height;
+    view.width = width;
+    view.height = height;
+    view.areaWidth = sight.width;
+    view.areaHeight = sight.height;
     view.samples = samples;
     view.format = format;
     view.compresses = format == gpu::Device::PixelFormat::Rgba8Srgb;
@@ -2427,7 +2481,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.jitter = view.antialiasingNeeds.jitter ? view.antialiasing->getJitter(frame) : math::Vec2{};
     view.steadyProjection = sight.projection;
     view.viewMatrix = sight.viewMatrix;
-    view.projection = view.antialiasingNeeds.jitter ? applyJitter(sight.projection, view.jitter, sight.width, sight.height) : sight.projection;
+    view.projection = view.antialiasingNeeds.jitter ? applyJitter(sight.projection, view.jitter, width, height) : sight.projection;
     view.viewProjection = view.projection * sight.viewMatrix;
     view.inverseViewProjection = view.viewProjection.getInverse();
     view.logarithmicDepth = camera.logarithmicDepth;
@@ -2457,6 +2511,11 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.tone = toneMappings.find(camera.toneMapping)->second;
     ++stats.views;
     return viewCount++;
+}
+
+// A side of a view in pixels at a resolution scale, at least one pixel.
+int Renderer3D::State::scaleSide(int side, float scale) noexcept {
+    return std::max(1, static_cast<int>(std::lround(static_cast<float>(side) * scale)));
 }
 
 // An eye of a stereo camera sees through the camera moved to the eye, which ranks its lights and plans its shadows from there, with the projection of the eye for the whole area, so an eye that covers half the area squeezes the view into its half as a display of stereo halves takes it.
@@ -2733,6 +2792,14 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     }
 
     const math::Vec2 size{std::max(1.0F, std::round(area.width)), std::max(1.0F, std::round(area.height))};
+    Camera3D::checkResolutionScale(camera.resolutionScale);
+    const int largest = current.device.getGpu().getCapabilities().maxImageSize;
+    const int scaledWidth = State::scaleSide(static_cast<int>(size.x), camera.resolutionScale);
+    const int scaledHeight = State::scaleSide(static_cast<int>(size.y), camera.resolutionScale);
+    if (scaledWidth > largest || scaledHeight > largest) {
+        throw std::invalid_argument(std::format("A 3D view of {} by {} pixels at the resolution scale {} draws {} by {} pixels, more than this device holds in an image, {} pixels on a side. Lower the resolution scale of the camera.", size.x, size.y, camera.resolutionScale, scaledWidth, scaledHeight, largest));
+    }
+
     if (!camera.stereo) {
         const math::Mat4 projection = camera.getProjectionMatrix(size, current.depth.depthRange, current.depth.reversedDepth);
         const State::Sight sight{.camera = &camera, .position = camera.position, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getViewMatrix(), .projection = projection, .area = area};
@@ -2954,6 +3021,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     }
 
     state->runPostEffects(view);
+    state->rescale(view);
 }
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {

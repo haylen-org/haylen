@@ -340,6 +340,42 @@ TEST_F(Renderer3DTest, DrawsTheLensFlaresOfTheLightsThatAskForThem) {
     EXPECT_EQ(std::ranges::count(getGpu().getLastFrame().passes, elements, &gpu::NullDevice::PassRecord::draws), 1);
 }
 
+// A camera at a resolution scale other than 1 draws its view at that scale of its area and filters the light into an image of the size of its area in one more pass, a scale of 1 draws without it, and a scale that takes the view past the largest image of the device or outside 0.25 to 4 is refused.
+TEST_F(Renderer3DTest, DrawsTheViewAtTheResolutionScaleOfItsCameraAndFiltersItToItsArea) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    const std::size_t plain = getGpu().getLastFrame().passes.size();
+
+    camera.resolutionScale = 2.0F;
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain + 1U);
+    camera.resolutionScale = 0.5F;
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain + 1U);
+    camera.resolutionScale = 1.0F;
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain);
+
+    const graphics::RenderTarget wide = fixture.engine().getGraphics().createRenderTarget(8192, 16);
+    camera.resolutionScale = 4.0F;
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(wide);
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+        engine.getFrameComposer().endCapture();
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "A 3D view of 8192 by 16 pixels at the resolution scale 4 draws 32768 by 64 pixels, more than this device holds in an image, 16384 pixels on a side. Lower the resolution scale of the camera.");
+    EXPECT_THROW(Camera3D::checkResolutionScale(5.0F), std::invalid_argument);
+}
+
 // The light shafts of a view draw, for each light that asks for them, the glow of the sky around it and three passes that spread it toward the light into a sum of every light, and add the sum to the light of the view in one more pass, while a view whose lights ask for no shafts keeps its light as it is without a pass.
 TEST_F(Renderer3DTest, DrawsTheLightShaftsOfTheLightsThatAskForThem) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));

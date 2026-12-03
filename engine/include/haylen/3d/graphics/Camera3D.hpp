@@ -249,6 +249,9 @@ class Camera3D final {
     // The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of its surfaces, or none for the count that the renderer picks for the device, which is 1 under an antialiasing that gathers samples over frames.
     std::optional<int> samples{};
 
+    // The size of the view against its area in pixels, from 0.25 to 4. Above 1 the view draws more pixels than its area and averages them down, which smooths every edge, thin line and shimmering detail as supersampling does, for captures and small screens, and below 1 it draws fewer and stretches them, which saves time on a slow device. The samples, the antialiasing and the effects of the view work in the pixels it draws, so a size that an effect measures in pixels covers less of the view above 1.
+    float resolutionScale = 1.0F;
+
     // The format of the image that the view draws its light into: half floats with alpha, packed floats without alpha at half the memory, so the view covers what lies under it, or 8 bits of sRGB, which keep the light compressed as x / (1 + x) on each channel, so light far above white survives, while translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light and come out darker over bright light than in floats. None takes half floats where the device draws, blends and filters them, and 8 bits elsewhere.
     std::optional<gpu::Device::PixelFormat> colorFormat{};
 
@@ -318,6 +321,9 @@ class Camera3D final {
 
     // Throws `std::invalid_argument` for samples other than 1, 2, 4 or 8.
     static void checkSamples(int value);
+
+    // Throws `std::invalid_argument` for a resolution scale that is not a finite number from 0.25 to 4.
+    static void checkResolutionScale(float value);
 
     // The formats that a view draws its light into: half floats, packed floats and 8 bits of sRGB.
     static constexpr std::array<gpu::Device::PixelFormat, 3> kColorFormats{gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::Rg11B10Float, gpu::Device::PixelFormat::Rgba8Srgb};
