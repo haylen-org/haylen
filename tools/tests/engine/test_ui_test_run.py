@@ -8,6 +8,7 @@ import pytest
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.engine.ui_test_run import UiTestRun
+from haylen.engine.ui_tests import UiTests
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -49,6 +50,23 @@ class UiTestRunTest:
         with pytest.raises(BuildError, match=re.escape("The answer failed.")):
             UiTestRun(terminal, answer=UiTestRunTest.fail_on_ask).run(command, os.environ, start_seconds=30)
         assert time.monotonic() - started < 20
+
+    def test_a_runner_that_prints_nothing_for_too_long_stops_with_the_test_it_ran(self, tmp_path):
+        terminal = ToolingFixture(tmp_path).context.terminal
+        lines = ["Test Suite 'All tests' started", "Test Case '-[HaylenUITests.LongListTests testAFingerScrolls]' started."]
+        command = [sys.executable, "-c", f"import time; print({chr(10).join(lines)!r}, flush=True); time.sleep(30)"]
+        started = time.monotonic()
+        with pytest.raises(BuildError, match=re.escape('printed nothing for 1 seconds while it ran the test "LongListTests.testAFingerScrolls"')):
+            UiTestRun(terminal).run(command, os.environ, start_seconds=30, quiet_seconds=1)
+        assert time.monotonic() - started < 20
+
+        lines.append("Test Case '-[HaylenUITests.LongListTests testAFingerScrolls]' failed (12.345 seconds).")
+        command = [sys.executable, "-c", f"import time; print({chr(10).join(lines)!r}, flush=True); time.sleep(30)"]
+        with pytest.raises(BuildError, match=re.escape('printed nothing for 1 seconds after the test "LongListTests.testAFingerScrolls" ended')):
+            UiTestRun(terminal).run(command, os.environ, start_seconds=30, quiet_seconds=1)
+
+    def test_the_bound_of_silence_outlasts_the_longest_test_that_xcodebuild_lets_run(self):
+        assert UiTestRun.QUIET_SECONDS > UiTests.TEST_SECONDS
 
     def test_every_scheme_runs_its_tests_without_a_debugger(self):
         spec = (Repository.ENGINE / "tests" / "ui" / "apple" / "project.yml").read_text(encoding="utf-8")
