@@ -359,6 +359,21 @@ abstract class HaylenUiTestCase {
         waitUntil("The keyboard of the system does not show.") { isKeyboardShown() }
     }
 
+    // The nodes of the keyboard of the system, by the package of the input method that the device uses.
+    fun keyboard(): BySelector = By.pkg(device.executeShellCommand("settings get secure default_input_method").trim().substringBefore("/"))
+
+    // Taps the key of the keyboard of the system whose content description is the name, such as "o", "Space" or "Delete".
+    fun pressKey(name: String) {
+        waitFor(keyboard().desc(name), "the key \"$name\" of the keyboard").click()
+    }
+
+    // Types the text with the keys of the keyboard of the system, one tap each, as a person types on a phone. Key events that a test injects go through the input method first, and one that it does not answer in time reaches the field as well, so the field would type it twice.
+    fun type(text: String) {
+        for (character in text) {
+            pressKey(if (character == ' ') "Space" else character.toString())
+        }
+    }
+
     // Whether the keyboard of the system shows, as the input method service of the system records it. While the system turns the keyboard with the device, the window of the keyboard leaves the windows that accessibility services read and the tree of its nodes reads as empty for a moment, so only the service tells a keyboard that turns from a keyboard that closed.
     fun isKeyboardShown(): Boolean {
         val report = device.executeShellCommand("dumpsys input_method")

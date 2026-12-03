@@ -2,7 +2,6 @@ package com.haylen.uitests
 
 import android.content.Intent
 import android.text.InputType
-import androidx.test.uiautomator.By
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -138,20 +137,6 @@ class TextInputTests : HaylenUiTestCase() {
     private fun startTyping() {
         waitFor(FIELD).click()
         waitForKeyboard()
-    }
-
-    private fun keyboard() = By.pkg(device.executeShellCommand("settings get secure default_input_method").trim().substringBefore("/"))
-
-    // Taps the key of the keyboard of the system whose content description is the name, such as "o" or "Delete".
-    private fun pressKey(name: String) {
-        waitFor(keyboard().desc(name), "the key \"$name\" of the keyboard").click()
-    }
-
-    // Types the letters with the keys of the keyboard of the system, one tap each.
-    private fun type(text: String) {
-        for (letter in text) {
-            pressKey(letter.toString())
-        }
     }
 
     // Fails when the keyboard closes while the test watches it.
