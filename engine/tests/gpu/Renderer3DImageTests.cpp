@@ -25,6 +25,7 @@
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
+#include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -927,6 +928,28 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindASurfaceThatMovesUnderTemporalAntia
     expectColor(*image, static_cast<int>(start.x), kSize / 2, math::Color::black());
     const math::Vec3 inside = camera.project({place - 0.1F, 0.0F, 0.4F}, destination);
     expectColor(*image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
+}
+
+// A small square that glows at 50 times white on black, through a view without a curve, spreads a glow around itself with the bloom of the camera, which fades with the distance from the square and leaves the far corners dark, while without the bloom the black around it stays black. A threshold above the light of the square keeps it from glowing.
+TEST_P(GpuRenderer3DTest, SpreadsTheGlowOfBrightLightWithTheBloomOfTheCamera) {
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .emissiveColor = math::Color::white(), .emissiveStrength = 50.0F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}, .transform = math::Mat4::compose({}, math::Quat::identity(), {0.02F, 0.02F, 1.0F})}));
+    const graphics::Image plain = readScene();
+    camera.postEffects = {"bloom"};
+    const graphics::Image glowing = readScene();
+
+    const int near = kSize / 2 + 6;
+    const int far = kSize / 2 + 18;
+    EXPECT_LT(readLight(plain, near, kSize / 2), 0.002F);
+    EXPECT_GT(readLight(glowing, near, kSize / 2), 0.05F);
+    EXPECT_GT(readLight(glowing, near, kSize / 2), readLight(glowing, far, kSize / 2));
+    EXPECT_LT(readLight(glowing, 0, 0), 0.05F);
+    expectColor(glowing, kSize / 2, kSize / 2, math::Color::white());
+
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const core::Connection high = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().addPostEffect("high", std::make_shared<graphics3d::Bloom3D>(graphics, graphics3d::Bloom3D::Options{.intensity = 0.2F, .threshold = 100.0F, .knee = 0.0F}));
+    camera.postEffects = {"high"};
+    EXPECT_LT(readLight(readScene(), near, kSize / 2), 0.002F);
 }
 
 // A background image of four bands, red, green, blue and white, four times as wide as the square view, fills the view by its fit behind a small triangle in the middle: stretched, all four bands show, covering, the green and blue bands of its middle fill the view, and contained, the bands fill a strip a quarter of the view high, with the clear color above and below it.

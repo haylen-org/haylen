@@ -23,6 +23,7 @@
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
+#include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/ContactShadows3D.hpp"
 #include "haylen/3d/graphics/Fxaa3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
@@ -165,6 +166,7 @@ struct Renderer3D::State {
     using EffectEntry = Registration<std::shared_ptr<ViewEffect3D>>;
     using ToneEntry = Registration<graphics::Shader>;
     using AntialiasingEntry = Registration<std::shared_ptr<Antialiasing3D>>;
+    using PostEffectEntry = Registration<std::shared_ptr<PostEffect3D>>;
 
     // The range of the indices of a submesh that a draw takes, inside the draw range of its mesh.
     struct IndexRange {
@@ -237,6 +239,15 @@ struct Renderer3D::State {
         int antialiasedHeight = 0;
         gpu::Device::PixelFormat antialiasedFormat = gpu::Device::PixelFormat::Rgba16Float;
         gpu::Device::Image light;
+
+        // The effects of the lens that the view runs on its light after its exposure measured it, with the names they took, what they read of the G-buffer, and the two images that they write into in turns.
+        std::vector<std::shared_ptr<PostEffect3D>> postEffects;
+        std::vector<std::string_view> postNames;
+        PostEffect3D::Needs postNeeds;
+        std::array<graphics::GpuObject<gpu::Device::Image>, 2> postImages;
+        int postWidth = 0;
+        int postHeight = 0;
+        gpu::Device::PixelFormat postFormat = gpu::Device::PixelFormat::Rgba16Float;
 
         // What the effects of the view read and write, the lights with contact shadows in the order of their channels, and the G-buffer with the images of the light of the screen: two depth images that take turns, so the one of the frame before stays for the motion, the image of normals, the motion image, the light of the frame before, and the occlusion, reflections and indirect light.
         ViewEffect3D::Needs needs;
@@ -470,6 +481,10 @@ struct Renderer3D::State {
     [[nodiscard]] static bool drawsGBuffer(const View& view) noexcept;
     void prepareAntialiasing(View& view);
     void antialias(View& view);
+    void checkPostEffects(const Camera3D& camera) const;
+    void findPostEffects(View& view);
+    void preparePostEffects(View& view);
+    void runPostEffects(View& view);
     void checkToneMapping(const Camera3D& camera) const;
 
     // Adds a value to a registry under a name that no connected value holds, and returns the connection that removes it. A name whose value ended with its owner goes to the new value.
@@ -567,6 +582,7 @@ struct Renderer3D::State {
     EffectEntry::Registry effects;
     ToneEntry::Registry toneMappings;
     AntialiasingEntry::Registry antialiasings;
+    PostEffectEntry::Registry postEffects;
 };
 
 Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames) : device(graphics), jobs(workers), composer(frames), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().originTopLeft, graphics.getGpu().getCapabilities().maxImageSize) {
@@ -1031,6 +1047,7 @@ void Renderer3D::State::prepareTarget(View& view) {
 // A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
 void Renderer3D::State::prepareSurfaces(View& view) {
     prepareAntialiasing(view);
+    preparePostEffects(view);
     if (!drawsGBuffer(view)) {
         return;
     }
@@ -1061,7 +1078,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
     };
     // clang-format on
 
-    const bool motion = (view.needs.motion || view.antialiasingNeeds.motion) && gpu.getCapabilities().getFormat(ViewEffect3D::kMotionFormat).render;
+    const bool motion = (view.needs.motion || view.antialiasingNeeds.motion || view.postNeeds.motion) && gpu.getCapabilities().getFormat(ViewEffect3D::kMotionFormat).render;
     constexpr auto kTarget = gpu::Device::ImageKind::RenderTarget;
     keep(view.surfaceDepths[0], true, depthFormat, gpu::Device::ImageKind::DepthStencil, "haylen-gbuffer3d-depth");
     keep(view.surfaceDepths[1], motion, depthFormat, gpu::Device::ImageKind::DepthStencil, "haylen-gbuffer3d-depth");
@@ -1264,9 +1281,110 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
     return jittered;
 }
 
-// A view draws a G-buffer when its effects read it or its antialiasing follows the motion of its surfaces.
+// A view draws a G-buffer when its effects read it, its antialiasing follows the motion of its surfaces or an effect of its lens reads their depth.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return !view.effects.empty() || view.antialiasingNeeds.motion;
+    return !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion;
+}
+
+// Every effect of the lens that the camera names must be connected.
+void Renderer3D::State::checkPostEffects(const Camera3D& camera) const {
+    for (const std::string& name : camera.postEffects) {
+        const auto found = postEffects.find(name);
+        if (found == postEffects.end() || !found->second->isConnected()) {
+            throw std::invalid_argument(std::format("No effect of the lens of 3D views has the name \"{}\". Add the effect with \"addPostEffect\" before a camera names it.", name));
+        }
+    }
+}
+
+// The view takes the effects of the lens that its camera names in their order, with the names of its own copy of the camera, which last as long as the view, past those whose connection is blocked, those that the device cannot run and those that read the depth of the surfaces on a device that samples no depth image of the views. The log says once for each effect when it does not run as itself.
+void Renderer3D::State::findPostEffects(View& view) {
+    view.postEffects.clear();
+    view.postNames.clear();
+    view.postNeeds = {};
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    for (const std::string& name : view.camera.postEffects) {
+        const PostEffectEntry& entry = *postEffects.find(name)->second;
+        if (entry.blocked) {
+            continue;
+        }
+
+        PostEffect3D::Support support = entry.value->getSupport(tier, capabilities);
+        const PostEffect3D::Needs needs = entry.value->getNeeds(tier, capabilities);
+        const bool readsGBuffer = needs.depth || needs.normals || needs.motion;
+        if (support.state != PostEffect3D::Support::State::Unsupported && readsGBuffer && !capabilities.getFormat(depthFormat).sample) {
+            support = {.state = PostEffect3D::Support::State::Unsupported, .reason = "It reads the G-buffer of the view, whose surfaces need their depth, and this device samples no depth image of the format of 3D views."};
+        }
+
+        if (support.state != PostEffect3D::Support::State::Supported && reportsOnce(entry.value)) {
+            core::Log::warning("The effect of the lens of 3D views \"{}\" {} on this device. {}", name, support.state == PostEffect3D::Support::State::Fallback ? "runs another way" : "does not run", support.reason);
+        }
+
+        if (support.state == PostEffect3D::Support::State::Unsupported) {
+            continue;
+        }
+
+        view.postNeeds.depth = view.postNeeds.depth || needs.depth;
+        view.postNeeds.normals = view.postNeeds.normals || needs.normals;
+        view.postNeeds.motion = view.postNeeds.motion || needs.motion;
+        view.postEffects.push_back(entry.value);
+        view.postNames.push_back(name);
+    }
+}
+
+// The two images that the effects of the lens write into keep the size and format of the view while they hold, and leave with the effects.
+void Renderer3D::State::preparePostEffects(View& view) {
+    if (view.postEffects.empty()) {
+        view.postImages = {};
+        return;
+    }
+
+    const bool kept = view.postImages[0].isValid() && view.postWidth == view.width && view.postHeight == view.height && view.postFormat == view.format;
+    if (kept) {
+        return;
+    }
+
+    view.postWidth = view.width;
+    view.postHeight = view.height;
+    view.postFormat = view.format;
+    for (graphics::GpuObject<gpu::Device::Image>& image : view.postImages) {
+        image = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post3d"}));
+    }
+}
+
+// Each effect of the lens runs on the light that the one before returned and writes into the image of the two that does not hold it, and the output of the view reads the light of the last.
+void Renderer3D::State::runPostEffects(View& view) {
+    for (std::size_t index = 0; index < view.postEffects.size(); ++index) {
+        const gpu::Device::Image output = view.postImages[0].get() == view.light ? view.postImages[1].get() : view.postImages[0].get();
+        const PostEffect3D::Frame input{
+            .device = device,
+            .composer = composer,
+            .camera = view.camera,
+            .name = view.postNames[index],
+            .tier = tier,
+            .view = static_cast<std::size_t>(&view - views.data()),
+            .frame = frame,
+            .width = view.width,
+            .height = view.height,
+            .format = view.format,
+            .compresses = view.compresses,
+            .exposure = view.exposure,
+            .light = view.light,
+            .output = output,
+            .viewMatrix = view.viewMatrix,
+            .projection = view.projection,
+            .lights = view.world->getLights(),
+            .depth = drawsGBuffer(view) ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
+            .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
+            .normals = view.surfaceNormals.get(),
+            .motion = view.motion.get(),
+            .history = view.history,
+            .stillFrames = view.stillFrames,
+        };
+        const PostEffect3D::Result result = view.postEffects[index]->render(input);
+        view.light = result.light;
+        view.settling = view.settling || result.settling;
+        ++stats.effects;
+    }
 }
 
 // The image that the antialiasing of a view may write keeps the size and format of the view while they hold, and leaves with the antialiasing.
@@ -2331,6 +2449,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     camera.grading.check();
     view.adapts = canAdapt(camera);
     findEffects(view, camera);
+    findPostEffects(view);
     view.tone = toneMappings.find(camera.toneMapping)->second;
     ++stats.views;
     return viewCount++;
@@ -2566,6 +2685,7 @@ Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addEffect("screenGlobalIllumination", std::make_shared<ScreenGlobalIllumination3D>(device)));
     static_cast<void>(addAntialiasing("temporal", std::make_shared<TemporalAntialiasing3D>(device)));
     static_cast<void>(addAntialiasing("fxaa", std::make_shared<Fxaa3D>(device)));
+    static_cast<void>(addPostEffect("bloom", std::make_shared<Bloom3D>(device)));
     for (const auto& [name, package] : State::kBuiltInToneMappings) {
         static_cast<void>(State::connect<graphics::Shader>(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
     }
@@ -2595,6 +2715,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     camera.checkBackground();
     current.checkEffects(camera);
     current.checkAntialiasing(camera);
+    current.checkPostEffects(camera);
     current.checkToneMapping(camera);
     const gpu::Device::PixelFormat format = current.chooseFormat(camera);
     const int fitting = current.gathersSamples(camera) ? 1 : current.getDefaultSamples(format);
@@ -2673,6 +2794,18 @@ core::Connection Renderer3D::addAntialiasing(std::string name, std::shared_ptr<A
     }
 
     return State::connect<std::shared_ptr<Antialiasing3D>>(state->antialiasings, std::move(name), std::move(antialiasing), std::move(owner), "antialiasing");
+}
+
+core::Connection Renderer3D::addPostEffect(std::string name, std::shared_ptr<PostEffect3D> effect, core::Lifetime owner) {
+    if (name.empty()) {
+        throw std::invalid_argument("An effect of the lens of 3D views needs a name.");
+    }
+
+    if (!effect) {
+        throw std::invalid_argument(std::format("The effect of the lens of 3D views \"{}\" needs an effect to run.", name));
+    }
+
+    return State::connect<std::shared_ptr<PostEffect3D>>(state->postEffects, std::move(name), std::move(effect), std::move(owner), "effect of the lens");
 }
 
 core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner) {
@@ -2812,6 +2945,8 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     if (view.adapts) {
         state->adaptExposure(view);
     }
+
+    state->runPostEffects(view);
 }
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
@@ -2874,6 +3009,8 @@ void Renderer3D::endFrame() noexcept {
         current.views[index].effects.clear();
         current.views[index].tone.reset();
         current.views[index].antialiasing.reset();
+        current.views[index].postEffects.clear();
+        current.views[index].postNames.clear();
     }
 
     current.viewCount = 0;

@@ -1,0 +1,80 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Tier3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/math/Mat4.hpp"
+
+namespace haylen::graphics {
+class Device;
+class FrameComposer;
+} // namespace haylen::graphics
+
+namespace haylen::graphics3d {
+
+// An effect of the lens that a 3D view runs on its light after its antialiasing and before its output, such as the glow of bright light, the flares of a lens or the shafts of light through a dusty air. Views run the effects that the `postEffects` of their camera name, in the order they name them, each on the light that the one before returned, under the names they took with `Renderer3D::addPostEffect`, the built-in ones the same way as those of plugins. The automatic exposure of a view measures its light before these effects, so a glow does not darken the view. Every method runs on the frame thread.
+class PostEffect3D {
+  public:
+    using Support = ViewEffect3D::Support;
+
+    // What an effect reads of a view beyond its light, from the G-buffer of the view: the depth of its surfaces, such as to tell where a light hides behind a surface, their normals and roughness, such as to draw their outlines, and the motion of each pixel since the frame before, such as to blur what moves.
+    struct Needs {
+        bool depth = false;
+        bool normals = false;
+        bool motion = false;
+    };
+
+    // What an effect reads of a view: the devices it draws with, the camera, which holds every setting of the view, the name the effect took with `Renderer3D::addPostEffect`, by which it finds its own settings there, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames, the size of the view in pixels, the format of its light and whether that light is compressed as x / (1 + x), as in a view of 8 bits, the exposure that the light holds, the image of the light, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the effect may write its result into. The matrices of the view place points of the world on it, the lights of its world are those that its effects may draw from, and where the effect asked for them, the images of the G-buffer hold the depth of the surfaces with the depth it holds where no surface drew, their normals and roughness as `ViewEffect3D` describes them, and the motion of each pixel in pixels, current minus previous, without the jitter of either frame. `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, and `stillFrames` counts the frames in a row that drew the same camera, instances and lights.
+    struct Frame {
+        graphics::Device& device;
+        graphics::FrameComposer& composer;
+        const Camera3D& camera;
+        std::string_view name;
+        Tier3D tier = Tier3D::Modern;
+        std::size_t view = 0;
+        std::uint64_t frame = 0;
+        int width = 1;
+        int height = 1;
+        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+        bool compresses = false;
+        float exposure = 1.0F;
+        gpu::Device::Image light{};
+        gpu::Device::Image output{};
+        math::Mat4 viewMatrix;
+        math::Mat4 projection;
+        std::span<const RenderWorld3D::LightOptions> lights;
+        gpu::Device::Image depth{};
+        float farDepth = 1.0F;
+        gpu::Device::Image normals{};
+        gpu::Device::Image motion{};
+        bool history = false;
+        std::uint64_t stillFrames = 0;
+    };
+
+    // The image that holds the light of the view after the effect, the output of the frame or an image of the effect that stays as it is until the effect runs again for the slot, and whether the light still changes in a view that holds still, so an app that redraws on change keeps drawing.
+    struct Result {
+        gpu::Device::Image light{};
+        bool settling = false;
+    };
+
+    PostEffect3D() = default;
+    PostEffect3D(const PostEffect3D&) = delete;
+    PostEffect3D& operator=(const PostEffect3D&) = delete;
+    virtual ~PostEffect3D() = default;
+
+    // How the effect runs on a device of the tier with the capabilities, which the renderer logs once when the effect does not run as itself, and what it reads of a view there.
+    [[nodiscard]] virtual Support getSupport(Tier3D tier, const gpu::Device::Capabilities& capabilities) const = 0;
+    [[nodiscard]] virtual Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const = 0;
+
+    // Draws the effect on the light of the view and returns the image that holds the result.
+    virtual Result render(const Frame& frame) = 0;
+};
+
+} // namespace haylen::graphics3d

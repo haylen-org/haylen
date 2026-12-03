@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "3d/graphics/AmbientOcclusion3DBinding.hpp"
+#include "3d/graphics/Bloom3DBinding.hpp"
 #include "3d/graphics/Camera3DBinding.hpp"
 #include "3d/graphics/ContactShadows3DBinding.hpp"
 #include "3d/graphics/Fxaa3DBinding.hpp"
@@ -81,6 +82,15 @@ int Graphics3DBinding::addAntialiasing(lua_State* L) {
     return 1;
 }
 
+int Graphics3DBinding::addPostEffect(lua_State* L) {
+    std::string name = lua::Stack::read<std::string>(L, 1);
+    std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = ViewEffect3DBinding::checkPostEffect(L, 2);
+    const int owner = pushOwner(L, 3);
+    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    pushConnection(L, owner, renderer.addPostEffect(std::move(name), std::move(effect), getLifetime(L, owner)));
+    return 1;
+}
+
 int Graphics3DBinding::addToneMapping(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     haylen::graphics::Shader shader = lua::Stack::read<haylen::graphics::Shader>(L, 2);
@@ -120,7 +130,7 @@ void Graphics3DBinding::pushConnection(lua_State* L, int owner, haylen::core::Co
 
 int Graphics3DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"addAntialiasing", &lua::Binding::native<&addAntialiasing>}, {"addEffect", &lua::Binding::native<&addEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newContactShadows", &lua::Binding::native<&ContactShadows3DBinding::create>}, {"newFxaa", &lua::Binding::native<&Fxaa3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"newScreenGlobalIllumination", &lua::Binding::native<&ScreenGlobalIllumination3DBinding::create>}, {"newScreenReflections", &lua::Binding::native<&ScreenReflections3DBinding::create>}, {"newTemporalAntialiasing", &lua::Binding::native<&TemporalAntialiasing3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {"tier", &lua::Binding::native<&tier>}, {nullptr, nullptr},
+        {"addAntialiasing", &lua::Binding::native<&addAntialiasing>}, {"addEffect", &lua::Binding::native<&addEffect>}, {"addPostEffect", &lua::Binding::native<&addPostEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newBloom", &lua::Binding::native<&Bloom3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newContactShadows", &lua::Binding::native<&ContactShadows3DBinding::create>}, {"newFxaa", &lua::Binding::native<&Fxaa3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"newScreenGlobalIllumination", &lua::Binding::native<&ScreenGlobalIllumination3DBinding::create>}, {"newScreenReflections", &lua::Binding::native<&ScreenReflections3DBinding::create>}, {"newTemporalAntialiasing", &lua::Binding::native<&TemporalAntialiasing3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {"tier", &lua::Binding::native<&tier>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -132,6 +142,7 @@ void Graphics3DBinding::install(lua_State* L) {
     ScreenReflections3DBinding::install(L);
     ScreenGlobalIllumination3DBinding::install(L);
     TemporalAntialiasing3DBinding::install(L);
+    Bloom3DBinding::install(L);
     Fxaa3DBinding::install(L);
     Camera3DBinding::install(L);
     Material3DBinding::install(L);

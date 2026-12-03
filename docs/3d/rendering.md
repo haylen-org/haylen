@@ -298,6 +298,31 @@ world:teleport(player, m.compose({0, 0, 40}))
 
 An app that redraws on change keeps drawing while the history of a still view settles, about 50 frames with the default `feedback`. An app or a plugin adds a method of its own with [`graphics3d.addAntialiasing`](../lua-api/graphics3d.md#graphics3daddantialiasingname-antialiasing-options), or in C++ with `Renderer3D::addAntialiasing` and a class that implements `Antialiasing3D`, the interface that the built-in methods implement, which can ask the view for the motion of its surfaces and a jitter of its own.
 
+## Effects of the lens
+
+An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light. The `postEffects` of a camera name the effects that its views run, in order, each on the light that the one before left. The automatic exposure of a view measures its light before them, so a glow never darkens the view.
+
+### Bloom
+
+Bloom is the glow that bright light spreads around itself as it scatters in a lens and in the eye, so a lamp, the sun on water or an emissive surface far above white glows past its edges. The renderer shrinks the light of the view through a chain of images, each half the size of the one before, and spreads each back over the one before, so the glow reaches far with few lookups. The first step reads thirteen points that overlap and weighs each group of points by the inverse of its brightness, so a single very bright pixel does not shimmer as it moves. By default bloom has no threshold, so every light glows by the same small share, as a real lens does, and only light far above white glows visibly. A `threshold` keeps the light under it from glowing, with a soft `knee`, for a look where only the brightest parts glow. A `dirt` image adds the specks of a dirty lens where the glow passes.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+camera.postEffects = {'bloom'}
+
+-- A stronger glow of the light above white only.
+local neon = graphics3d.newBloom({intensity = 0.15, threshold = 1, knee = 0.3})
+graphics3d.addPostEffect('neon', neon, {owner = self})
+camera.postEffects = {'neon'}
+```
+
+An emissive material glows once its `emissiveStrength` takes it far above white after the exposure, so a sign of strength 20 under an exposure of 1 glows while a lamp shade of strength 2 barely does. Bloom needs images of half floats that the device draws into, blends and filters, and a view on a device without them shows its light without the glow, which the log says once.
+
+### Effects of the lens of plugins
+
+An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that the bloom implements. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view and the name it took, by which it finds its own settings there, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it.
+
 ## Effects of the screen
 
 An effect of the screen is a step that a view runs on what it sees before its surfaces light themselves, such as ambient occlusion, contact shadows, reflections or the light that surfaces bounce onto each other. A camera names its effects in `effects`, in the order they run. A view whose camera names effects first draws its opaque and masked surfaces once more, one sample each, into a thin G-buffer: a depth image and an image of their normals, folded onto an octahedron in two channels, with their roughness. Blended surfaces stay out of it. A view whose camera names no effect draws no G-buffer and costs nothing more.

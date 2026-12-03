@@ -147,6 +147,32 @@ TEST_F(Renderer3DLuaTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) 
     EXPECT_NE(lua("graphics3d.addAntialiasing('camera', camera)").find("an antialiasing of 3D views"), std::string::npos);
 }
 
+// A camera names the effects of its lens, the built-in bloom or one with options of its own that joins under a name of its own and leaves with its owner, while the options take their checks.
+TEST_F(Renderer3DLuaTest, RunsTheEffectsOfTheLensThatTheCameraNames) {
+    // clang-format off
+    fixture.runLua(R"(
+        owner = {}
+        glow = graphics3d.newBloom({intensity = 0.1, threshold = 1, levels = 4, dirt = require('haylen.graphics').newTexture(4, 4), dirtIntensity = 2})
+        connection = graphics3d.addPostEffect('glow', glow, {owner = owner})
+        camera.postEffects = {'bloom', 'glow'}
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return string.format('%.2f %.1f %.1f %.1f %d %.1f %s', glow.intensity, glow.threshold, glow.knee, glow.radius, glow.levels, glow.dirtIntensity, tostring(glow.dirt ~= nil))"), "0.10 1.0 0.5 1.0 4 2.0 true");
+    EXPECT_EQ(lua("return table.concat(camera.postEffects, ',') .. ' ' .. #graphics3d.newCamera().postEffects .. ' ' .. glow:support().state"), "bloom,glow 0 supported");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(getStats().effects, 2U);
+
+    fixture.runLua("glow.dirt = nil");
+    EXPECT_EQ(lua("return tostring(glow.dirt)"), "nil");
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    EXPECT_NE(render("graphics3d.render(world, camera)").find("No effect of the lens of 3D views has the name \"glow\"."), std::string::npos);
+    EXPECT_NE(lua("glow.levels = 9").find("The levels of a bloom must be from 1 to 8."), std::string::npos);
+    EXPECT_NE(lua("glow.knee = 2").find("The knee of a bloom must be a share from 0 to 1 of its threshold."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newBloom({glare = 1})").find("Unknown option \"glare\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addPostEffect('bloom', glow)").find("Another effect of the lens of 3D views already has the name \"bloom\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addPostEffect('camera', camera)").find("an effect of the lens of 3D views"), std::string::npos);
+}
+
 // A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.
 TEST_F(Renderer3DLuaTest, TakesTheToneMappingThatTheCameraNames) {
     // clang-format off

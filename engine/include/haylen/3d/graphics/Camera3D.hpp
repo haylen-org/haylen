@@ -264,6 +264,9 @@ class Camera3D final {
     // The names of the effects of the screen that the view runs on its surfaces, in order, such as `ambientOcclusion`, each of which a renderer or a plugin added to the 3D renderer.
     std::vector<std::string> effects{};
 
+    // The names of the effects of the lens that the view runs on its light after its antialiasing, in order, such as `bloom`, each of which a renderer or a plugin added to the 3D renderer.
+    std::vector<std::string> postEffects{};
+
     // Starts the history of the views of the camera over in the next frame they draw, as after a cut to another shot, so temporal antialiasing and the effects of the screen take nothing from the frames before.
     void cut() noexcept;
 

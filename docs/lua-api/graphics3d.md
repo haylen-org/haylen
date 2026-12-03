@@ -28,6 +28,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.addAntialiasing(name, antialiasing, options)`](#graphics3daddantialiasingname-antialiasing-options) | A `Connection` | [Antialiasing](#antialiasing) |
 | [`graphics3d.newTemporalAntialiasing(options)`](#graphics3dnewtemporalantialiasingoptions) | A new temporal antialiasing | [TemporalAntialiasing3D](#temporalantialiasing3d) |
 | [`graphics3d.newFxaa(options)`](#graphics3dnewfxaaoptions) | A new fast approximate antialiasing | [Fxaa3D](#fxaa3d) |
+| [`graphics3d.addPostEffect(name, effect, options)`](#graphics3daddposteffectname-effect-options) | A `Connection` | [Effects of the lens](#effects-of-the-lens) |
+| [`graphics3d.newBloom(options)`](#graphics3dnewbloomoptions) | A new bloom | [Bloom3D](#bloom3d) |
 
 ## Camera3D
 
@@ -68,6 +70,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `outputColorSpace` | string | `'srgb'` | The colors that the view writes into its destination: `'srgb'`, `'displayP3'` with the wider primaries of Display P3 and the curve of sRGB, or `'linear'` without the curve, as the [rendering guide](../3d/rendering.md#output-color-space) explains. |
 | `screen` | table | a screen of 1.6 by 0.9 meters around the origin that faces positive `z` | The corners `lowerLeft`, `lowerRight` and `upperLeft` of the rectangle of a `'screen'` projection, in meters. A table that leaves a corner out keeps its place. Corners that do not form a rectangle raise `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` |
 | `effects` | table | `{}` | The names of the effects of the screen that the view runs on its surfaces, in order, such as `'ambientOcclusion'`, as the [rendering guide](../3d/rendering.md#effects-of-the-screen) explains. A name that no effect holds raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` when the camera draws, and a camera with effects and an `obliquePlane` raises `A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.` |
+| `postEffects` | table | `{}` | The names of the effects of the lens that the view runs on its light after its antialiasing, in order, such as `'bloom'`, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. A name that no effect of the lens holds raises `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera names it.` when the camera draws. |
 | `stereo` | table or `nil` | `nil` | The eyes of a stereo camera, `eyeSeparation`, `0.064`, and `convergence`, `2`, in meters, the `layout` that `graphics3d.render` lays them out by on the display, `'sideBySide'`, `'topAndBottom'`, `'anaglyph'`, `'parallaxBarrier'` or `'interlacedLines'`, `'sideBySide'` by default, and `swapEyes`, `false`, which gives the right eye the place of the left one, whose meaning the [guide](../3d/cameras.md#stereo) explains. A table that leaves a field out takes its default, and `nil` makes the camera see with one eye. A value that is not above 0 raises `The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.` |
 
 These properties are read-only:
@@ -784,6 +787,63 @@ local graphics3d = require('haylen.graphics3d')
 local crisp = graphics3d.newFxaa({subpixel = 0.25})
 graphics3d.addAntialiasing('crisp', crisp)
 camera.antialiasing = 'crisp'
+```
+
+## Effects of the lens
+
+An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, in the order that the `postEffects` of its camera name it, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The renderer offers `'bloom'` with its default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
+
+### graphics3d.addPostEffect(name, effect, options)
+
+Offers the effect, a `Bloom3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the effect ends with. |
+
+An empty name raises `An effect of the lens of 3D views needs a name.`, a name that a connected effect of the lens holds, such as `'bloom'`, raises `Another effect of the lens of 3D views already has the name "<name>". Give the effect of the lens another name.`, and an unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local soft = graphics3d.newBloom({intensity = 0.08})
+graphics3d.addPostEffect('softGlow', soft, {owner = self})
+camera.postEffects = {'softGlow'}
+```
+
+## Bloom3D
+
+A bloom with options of its own, the glow that bright light spreads around itself. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `intensity` | number | `0.04` | The share of the glow that the view adds to its light, 0 or more. |
+| `threshold` | number | `0` | The light under which nothing glows, as a factor of white after the exposure, 0 or more. With 0 every light glows by the same small share. |
+| `knee` | number | `0.5` | The share of the threshold over which the glow fades in, from 0 to 1. |
+| `radius` | number | `1` | The spread of each step of the glow in pixels of its image, above 0. |
+| `levels` | integer | `6` | The count of the images of the chain, each half the size of the one before, from 1 to 8. More levels spread the glow farther. |
+| `dirt` | `Texture` or `nil` | `nil` | The flat image of the dirt of the lens, whose bright specks light up where the glow passes. |
+| `dirtIntensity` | number | `0` | The share of the glow that the dirt adds, 0 or more. |
+
+A value that a check refuses raises its sentence:
+
+- `The intensity, the threshold and the dirt intensity of a bloom must be finite numbers of at least 0.`
+- `The knee of a bloom must be a share from 0 to 1 of its threshold.`
+- `The radius of a bloom must be a finite number of pixels above 0.`
+- `The levels of a bloom must be from 1 to 8.`
+- `The dirt of a bloom must be a flat texture, not one of the kind "<kind>".`
+
+### graphics3d.newBloom(options)
+
+Returns a new `Bloom3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local dusty = graphics3d.newBloom({intensity = 0.06, dirt = assets.texture('images/lens-dirt.png'), dirtIntensity = 3})
+graphics3d.addPostEffect('dusty', dusty)
+camera.postEffects = {'dusty'}
 ```
 
 ## AmbientOcclusion3D

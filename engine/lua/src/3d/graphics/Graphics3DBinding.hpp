@@ -9,7 +9,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, and the methods of antialiasing, temporal and fast approximate, tells the tier of the renderer with `tier`, draws worlds through cameras with `render` and offers effects, methods of antialiasing and tone mappings to the views of cameras with `addEffect`, `addAntialiasing` and `addToneMapping`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, draws worlds through cameras with `render` and offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -29,6 +29,9 @@ class Graphics3DBinding final {
 
     // Offers a method of antialiasing, of any of its classes, to the cameras of 3D views under a name with `addAntialiasing(name, antialiasing, {owner})`, which returns the connection that removes it. The method ends with its owner, and without one it takes the default owner.
     static int addAntialiasing(lua_State* L);
+
+    // Offers an effect of the lens, of any of its classes, to the cameras of 3D views under a name with `addPostEffect(name, effect, {owner})`, which returns the connection that removes it. The effect ends with its owner, and without one it takes the default owner.
+    static int addPostEffect(lua_State* L);
 
     // Offers a tone mapping to the cameras of 3D views under a name with `addToneMapping(name, shader, {owner})`, which returns the connection that removes it. The tone mapping ends with its owner, and without one it takes the default owner.
     static int addToneMapping(lua_State* L);

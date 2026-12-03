@@ -4,6 +4,7 @@
 #include <type_traits>
 
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
+#include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -42,6 +43,9 @@ class ViewEffect3DBinding final {
 
     // The method of any of the Lua classes of the methods of antialiasing at the index, which raises an argument error for any other value.
     [[nodiscard]] static std::shared_ptr<haylen::graphics3d::Antialiasing3D> checkAntialiasing(lua_State* L, int index);
+
+    // The effect of any of the Lua classes of the effects of the lens at the index, which raises an argument error for any other value.
+    [[nodiscard]] static std::shared_ptr<haylen::graphics3d::PostEffect3D> checkPostEffect(lua_State* L, int index);
 
   private:
     [[nodiscard]] static haylen::graphics3d::Tier3D getTier(lua_State* L);

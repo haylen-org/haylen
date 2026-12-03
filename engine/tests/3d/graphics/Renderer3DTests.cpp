@@ -24,6 +24,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
@@ -123,6 +124,36 @@ class Renderer3DTest : public ::testing::Test {
         math::Vec2 jitter;
         math::Vec2 previousJitter;
         bool history = false;
+    };
+
+    // An effect of the lens that records what each run handed it, which asks for the G-buffer that the options name and returns the light it took or writes into its output.
+    class RecordingPostEffect final : public PostEffect3D {
+      public:
+        explicit RecordingPostEffect(Needs read, bool writes) : needs(read), writesOutput(writes) {}
+
+        [[nodiscard]] Support getSupport(Tier3D, const gpu::Device::Capabilities&) const override {
+            return {};
+        }
+        [[nodiscard]] Needs getNeeds(Tier3D, const gpu::Device::Capabilities&) const override {
+            return needs;
+        }
+
+        Result render(const Frame& frame) override {
+            ++runs;
+            name = frame.name;
+            light = frame.light;
+            output = frame.output;
+            gBuffer = frame.depth.isValid() && frame.normals.isValid();
+            return {.light = writesOutput ? frame.output : frame.light, .settling = false};
+        }
+
+        Needs needs;
+        bool writesOutput = false;
+        int runs = 0;
+        std::string name;
+        gpu::Device::Image light;
+        gpu::Device::Image output;
+        bool gBuffer = false;
     };
 
     void SetUp() override {
@@ -284,6 +315,51 @@ TEST_F(Renderer3DTest, SmoothsTheLightOfAViewWithTheAntialiasingOfItsCamera) {
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(refusal, "No antialiasing of 3D views has the name \"missing\". Add the antialiasing with \"addAntialiasing\" before a camera names it.");
+}
+
+// The effects of the lens of a camera run in the order it names them, each on the light that the one before returned, under their names, with the G-buffer where one asks for it, and the built-in bloom draws its chain of passes, while a camera that names an effect that nobody added cannot draw.
+TEST_F(Renderer3DTest, RunsTheEffectsOfTheLensThatTheCameraNamesInOrder) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto first = std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{.depth = true}, true);
+    const auto second = std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{}, false);
+    const core::Connection firstConnection = getRenderer().addPostEffect("first", first);
+    const core::Connection secondConnection = getRenderer().addPostEffect("second", second);
+    EXPECT_THROW(static_cast<void>(getRenderer().addPostEffect("bloom", first)), std::invalid_argument);
+    camera.postEffects = {"first", "second"};
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    EXPECT_EQ(first->runs, 1);
+    EXPECT_EQ(second->runs, 1);
+    EXPECT_EQ(first->name, "first");
+    EXPECT_EQ(second->name, "second");
+    EXPECT_TRUE(first->gBuffer);
+    EXPECT_EQ(second->light, first->output);
+    EXPECT_NE(second->output, first->output);
+
+    // The G-buffer, the view, its resolve and the image on the screen, and without the G-buffer once no effect reads it.
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 4U);
+    camera.postEffects = {"second"};
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
+
+    camera.postEffects = {"bloom"};
+    fixture.frames(1);
+    EXPECT_GT(getGpu().getLastFrame().passes.size(), 5U);
+
+    camera.postEffects = {"missing"};
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "No effect of the lens of 3D views has the name \"missing\". Add the effect with \"addPostEffect\" before a camera names it.");
 }
 
 // A view that clears to an image draws it in the sky queue, after its opaque and masked surfaces and before its blended ones, and a camera that clears to an image without one cannot draw.
@@ -965,6 +1041,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     side.clear = Camera3D::Clear::Depth;
     side.antialiasing = "fxaa";
     camera.antialiasing = "temporal";
+    camera.postEffects = {"bloom"};
     camera.depthPrepass = true;
     camera.clear = Camera3D::Clear::Image;
     camera.background.image = fixture.engine().getGraphics().createTexture(4, 4, math::Color::white());
