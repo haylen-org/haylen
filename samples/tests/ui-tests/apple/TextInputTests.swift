@@ -18,9 +18,9 @@ class TextInputTests: HaylenUITestCase {
         waitFor(element("https://haylen.dev"))
     }
 
-    override func tearDown() async throws {
+    override func tearDownApp() throws {
         XCUIDevice.shared.orientation = .landscapeLeft
-        try await super.tearDown()
+        try super.tearDownApp()
     }
 
     func testEachKeyTypesOnceAndBackspaceDeletes() throws {

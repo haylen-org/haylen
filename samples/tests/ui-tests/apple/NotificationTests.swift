@@ -13,9 +13,9 @@ class NotificationTests: TestProjectCase {
         "PLG-025"
     }
 
-    override func tearDown() async throws {
+    override func tearDownApp() throws {
         XCUIDevice.shared.orientation = .portrait
-        try await super.tearDown()
+        try super.tearDownApp()
     }
 
     func testTheNotificationTapsReachTheApp() throws {

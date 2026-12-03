@@ -32,7 +32,7 @@ class HaylenUITestCase: XCTestCase {
     }
 #endif
 
-    // The tests drive the app on the main actor, as XCUIApplication requires. XCTest declares the synchronous setUp and tearDown without an actor, so the class overrides their async variants, which run on the main actor.
+    // The tests drive the app on the main actor, as XCUIApplication requires. XCTest declares the synchronous setUp without an actor, so the class overrides its async variant, which runs on the main actor.
     override func setUp() async throws {
         continueAfterFailure = false
         identifier = try XCTUnwrap(Self.info["HaylenUIApp"] as? String, "Build the UI tests with \"haylen test --ui\", which names the app they drive.")
@@ -43,6 +43,10 @@ class HaylenUITestCase: XCTestCase {
 #else
         app = XCUIApplication(bundleIdentifier: identifier)
 #endif
+        // XCTest ends a test whose step failed in the async setUp by running the tear down while that step still holds the main thread, and waits there for an async tear down, which then never takes the main actor, so the runner would hang. A synchronous teardown block of the main actor runs on that thread at once.
+        addTeardownBlock { [self] in
+            try tearDownApp()
+        }
 #if !os(visionOS)
         for resource in resetResources {
             app.resetAuthorizationStatus(for: resource)
@@ -61,7 +65,8 @@ class HaylenUITestCase: XCTestCase {
         app.launch()
     }
 
-    override func tearDown() async throws {
+    // Gives back what the test changed and ends the app, which a test class extends before it calls this one.
+    func tearDownApp() throws {
         app.terminate()
 #if os(macOS)
         if changedInputSources {

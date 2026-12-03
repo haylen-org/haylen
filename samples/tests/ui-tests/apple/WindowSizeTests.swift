@@ -19,13 +19,13 @@ class WindowSizeTests: HaylenUITestCase {
         expectFramebufferFollowsWindow("full")
     }
 
-    override func tearDown() async throws {
+    override func tearDownApp() throws {
         if let multitasking {
             setMultitasking(.windowedApps)
             arrangeWindow("Fill")
             setMultitasking(multitasking)
         }
-        try await super.tearDown()
+        try super.tearDownApp()
     }
 
     func testTheFramebufferFollowsTheWindowInSplitView() throws {

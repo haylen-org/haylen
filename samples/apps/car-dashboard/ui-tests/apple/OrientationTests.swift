@@ -3,9 +3,9 @@ import XCTest
 #if os(iOS)
 // The dashboard turns with the device and lays its parts out again in landscape and in portrait.
 class OrientationTests: HaylenUITestCase {
-    override func tearDown() async throws {
+    override func tearDownApp() throws {
         XCUIDevice.shared.orientation = .portrait
-        try await super.tearDown()
+        try super.tearDownApp()
     }
 
     func testTheDashboardTurnsWithTheDevice() throws {

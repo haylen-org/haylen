@@ -647,7 +647,7 @@ The class `HaylenUITestCase` starts the app again for each test, with the launch
 
 A test closes the app with `app.terminate()`.
 
-The runner compiles the tests in the Swift 6 language mode. The class `HaylenUITestCase` runs on the main actor, as `XCUIApplication` does, so a test that prepares or cleans up more overrides `setUp() async throws` and `tearDown() async throws` and calls them on `super` with `try await`.
+The runner compiles the tests in the Swift 6 language mode. The class `HaylenUITestCase` runs on the main actor, as `XCUIApplication` does, so a test that prepares more overrides `setUp() async throws` and calls it on `super` with `try await`, and a test that cleans up more overrides `tearDownApp()` and calls it on `super` with `try`. XCTest ends a test whose step failed by running the tear down while that step still holds the main thread, so an `async` tear down that needs the main actor would never run and the runner would hang. The class therefore registers in its `setUp` a synchronous teardown block of the main actor with `addTeardownBlock`, which XCTest runs on the main thread at once, and calls `tearDownApp()` there, so a step that fails in `setUp` or in the test ends the test within seconds.
 
 ### Android
 

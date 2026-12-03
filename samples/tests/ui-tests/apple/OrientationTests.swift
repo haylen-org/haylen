@@ -17,13 +17,13 @@ class OrientationTests: HaylenUITestCase {
         try XCTSkipUnless(isPad, "Only an iPad gives an app of landscape a window of the other shape.")
     }
 
-    override func tearDown() async throws {
+    override func tearDownApp() throws {
         if let multitasking {
             arrangeWindow("Fill")
             setMultitasking(multitasking)
         }
         XCUIDevice.shared.orientation = .landscapeLeft
-        try await super.tearDown()
+        try super.tearDownApp()
     }
 
     func testATallWindowThatFillsTheScreenAsksToTurnTheDevice() throws {
