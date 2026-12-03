@@ -359,12 +359,11 @@ abstract class HaylenUiTestCase {
         waitUntil("The keyboard of the system does not show.") { isKeyboardShown() }
     }
 
-    // The nodes of the keyboard of the system, by the package of the input method that the device uses.
-    fun keyboard(): BySelector = By.pkg(device.executeShellCommand("settings get secure default_input_method").trim().substringBefore("/"))
-
-    // Taps the key of the keyboard of the system whose content description is the name, such as "o", "Space" or "Delete".
+    // Taps the key of the keyboard of the system whose content description is the name, such as "o", "Space" or "Delete". Gboard names the view of each key by its place on the keyboard, such as "D09" for the ninth key of the top row of letters or "key_pos_space", while the suggestions above the keys have no name and take the word they offer as their description, so a suggestion that reads as a key, such as the word "l", never takes the tap.
     fun pressKey(name: String) {
-        waitFor(keyboard().desc(name), "the key \"$name\" of the keyboard").click()
+        val keyboard = device.executeShellCommand("settings get secure default_input_method").trim().substringBefore("/")
+        val key = By.res(Pattern.compile(Pattern.quote(keyboard) + ":id/([A-E]\\d{2}|key_pos_\\w+)")).desc(name)
+        waitFor(key, "the key \"$name\" of the keyboard").click()
     }
 
     // Types the text with the keys of the keyboard of the system, one tap each, as a person types on a phone. Key events that a test injects go through the input method first, and one that it does not answer in time reaches the field as well, so the field would type it twice.
