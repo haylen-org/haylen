@@ -72,7 +72,7 @@ class RenderWorld3D final {
         bool visible = true;
     };
 
-    // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds. A removal moves the last instance into the place it leaves.
+    // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. A removal moves the last instance into the place it leaves.
     struct Instances {
         std::span<const Mesh3D> meshes;
         std::span<const std::vector<Material3D>> materials;
@@ -84,6 +84,7 @@ class RenderWorld3D final {
         std::span<const std::uint8_t> visible;
         std::span<const std::uint32_t> slots;
         std::span<const std::uint32_t> generations;
+        std::span<const std::uint8_t> teleported;
     };
 
     RenderWorld3D() = default;
@@ -106,6 +107,9 @@ class RenderWorld3D final {
     // Places many instances at once, one matrix for each handle, or 16 floats for each handle that hold its matrix by columns, as a float buffer shared with Lua does. Nothing moves when one handle or matrix is refused.
     void setTransforms(std::span<const MeshInstance3D> instances, std::span<const math::Mat4> values);
     void setTransforms(std::span<const MeshInstance3D> instances, std::span<const float> values);
+
+    // Moves the instance to the transform without motion, as a jump to another place, so the views that follow the motion of their surfaces, such as temporal antialiasing and the effects of the screen, take it as new where it lands instead of smearing it from where it was.
+    void teleport(MeshInstance3D instance, const math::Mat4& value);
     void setMesh(MeshInstance3D instance, const Mesh3D& value);
     void setMaterials(MeshInstance3D instance, std::vector<Material3D> value);
     void setTint(MeshInstance3D instance, math::Color value);
@@ -195,6 +199,7 @@ class RenderWorld3D final {
     std::vector<std::uint32_t> layers;
     std::vector<std::uint8_t> castsShadows;
     std::vector<std::uint8_t> visible;
+    std::vector<std::uint8_t> teleported;
 
     Slots instanceSlots;
     std::vector<LightOptions> lights;

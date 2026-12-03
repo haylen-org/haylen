@@ -480,6 +480,9 @@ class Device {
         // Whether a pass draws depth into a layer after the first of a depth stencil image of an array, a cube or a cube array, which a driver of the table of driver issues lacks.
         bool depthLayers = false;
 
+        // Whether a draw whose pipeline writes no color keeps the depth that its fragment stage writes, which a driver of the table of driver issues lacks.
+        bool colorlessFragmentDepth = true;
+
         // Whether the first row of a render target is its top row, as on Metal, Direct3D, Vulkan and WebGPU, rather than its bottom row, as on OpenGL.
         bool originTopLeft = true;
 

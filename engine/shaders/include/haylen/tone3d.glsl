@@ -15,6 +15,16 @@ vec3 haylen_fit_gamut(vec3 light, vec3 weights) {
 }
 @end
 
+// The decoding of the sRGB values of a texture that the sampler does not decode into linear light, which a program pastes in with `@include_block haylen_srgb3d`. The curve decodes the size of each value and keeps its sign, so the values of a texture of Display P3 below 0 decode as the mirror of those above it, and the power always takes a positive base.
+@block haylen_srgb3d
+vec3 haylen_decode_srgb(vec3 encoded) {
+    vec3 size = abs(encoded);
+    vec3 low = size / 12.92;
+    vec3 high = pow((size + 0.055) / 1.055, vec3(2.4));
+    return sign(encoded) * mix(high, low, vec3(lessThanEqual(size, vec3(0.04045))));
+}
+@end
+
 // The curves that take the linear light of a 3D view to the linear colors of a display, the grading of the light before them, the expansion of the light that a view of 8 bits keeps compressed, and the fit of the gamut above, which the output of a view and the tone mappings of `haylen/output3d.glsl` run. A program pastes them into its fragment stage with `@include_block haylen_tone3d`. A curve returns colors from 0 to 1 that may reach a little past them, which the output clamps.
 @block haylen_tone3d
 // Takes the light through the rows of the matrix of white balance, hue and saturation of a grading.

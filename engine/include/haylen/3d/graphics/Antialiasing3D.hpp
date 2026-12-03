@@ -1,0 +1,75 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Tier3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::graphics {
+class Device;
+class FrameComposer;
+} // namespace haylen::graphics
+
+namespace haylen::graphics3d {
+
+// A way to smooth the edges of a 3D view after the view drew its light and its samples resolved, before its light reaches its destination, such as a filter that finds the edges of one frame or a method that gathers samples over frames. Views take a method by the name of `Camera3D::antialiasing`, which it took with `Renderer3D::addAntialiasing`, the built-in ones the same way as those of plugins, and every later step of the view, its exposure, the history of its effects and its output, reads the light that the method returns. A method that gathers samples over frames asks the view to offset its samples by a jitter of its own in every frame, and to draw the motion of each pixel into the G-buffer of the view. Every method runs on the frame thread.
+class Antialiasing3D {
+  public:
+    using Support = ViewEffect3D::Support;
+
+    // What a method reads of a view beyond its light: the motion of each pixel since the frame before, with the depth image of the view, and an offset of its samples in every frame.
+    struct Needs {
+        bool motion = false;
+        bool jitter = false;
+    };
+
+    // What a method reads of a view: the devices it draws with, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so a method keeps its own images for each slot, the count of the frames, the size of the view in pixels and the format of its light, whether that light is compressed as x / (1 + x), as in a view of 8 bits, the image of the light of the view, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the method may write its result into. Where the method asked for them, the depth image of the G-buffer with the depth it holds where no surface drew, and the motion image, which holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels, without the jitter of either frame. The jitter of the frame and of the frame before are the offsets in pixels, right and down, that the method asked for, `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, when the frames before show something else, and `stillFrames` counts the frames in a row that drew the same camera, instances and lights, whatever their jitter.
+    struct Frame {
+        graphics::Device& device;
+        graphics::FrameComposer& composer;
+        const Camera3D& camera;
+        Tier3D tier = Tier3D::Modern;
+        std::size_t view = 0;
+        std::uint64_t frame = 0;
+        int width = 1;
+        int height = 1;
+        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+        bool compresses = false;
+        gpu::Device::Image light{};
+        gpu::Device::Image output{};
+        gpu::Device::Image depth{};
+        float farDepth = 1.0F;
+        gpu::Device::Image motion{};
+        math::Vec2 jitter{};
+        math::Vec2 previousJitter{};
+        bool history = false;
+        std::uint64_t stillFrames = 0;
+    };
+
+    // The image that holds the smooth light of the view, the output of the frame or an image of the method that stays as it is until the method runs again for the slot, and whether the light still changes in a view that holds still, such as while samples gather over frames, so an app that redraws on change keeps drawing.
+    struct Result {
+        gpu::Device::Image light{};
+        bool settling = false;
+    };
+
+    Antialiasing3D() = default;
+    Antialiasing3D(const Antialiasing3D&) = delete;
+    Antialiasing3D& operator=(const Antialiasing3D&) = delete;
+    virtual ~Antialiasing3D() = default;
+
+    // How the method runs on a device of the tier with the capabilities, which the renderer logs once when the method does not run as itself, and what it reads of a view there.
+    [[nodiscard]] virtual Support getSupport(Tier3D tier, const gpu::Device::Capabilities& capabilities) const = 0;
+    [[nodiscard]] virtual Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const = 0;
+
+    // The offset of the samples of the view in the frame, in pixels right and down, within half a pixel of the center, which a method that asks for a jitter changes from frame to frame.
+    [[nodiscard]] virtual math::Vec2 getJitter(std::uint64_t frame) const = 0;
+
+    // Smooths the light of the view and returns the image that holds the result.
+    virtual Result render(const Frame& frame) = 0;
+};
+
+} // namespace haylen::graphics3d

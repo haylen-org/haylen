@@ -80,8 +80,23 @@ The property `clear` says what the view holds before it draws:
 | Value | Meaning |
 | --- | --- |
 | `color` | Clears to `clearColor` and to the farthest depth. The default. |
+| `image` | Clears like `color` and then shows the image of `background` where no opaque or masked surface lies, behind the blended surfaces. |
 | `depth` | Keeps the colors that the destination holds and clears only the depth, so the view draws over what lies under it, such as a weapon over the world. |
 | `none` | Keeps the colors and the depth that the view drew last. |
+
+### Background images
+
+A background image is a flat picture behind the world, such as a painted backdrop, a photo under a product or a frame of a video. The `background` of the camera holds the `image`, how it fits the view and its `intensity`. The fit `stretch` fills the view and loses the aspect of the image, `cover`, the default, keeps the aspect and fills the view, cutting the edges of the image that do not fit, and `contain` keeps the aspect and shows the whole image, with the clear color in the bars beside or above it. The image is light, like the color of an unlit surface: its colors times the intensity, which the exposure and the tone mapping of the view then take. A camera with a physical exposure, which darkens light by a lot, raises the intensity to keep the image bright.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local assets = require('haylen.assets')
+
+local camera = graphics3d.newCamera({clear = 'image', clearColor = {r = 0, g = 0, b = 0, a = 1}})
+camera.background = {image = assets.load('images/sunset.png'), fit = 'contain'}
+```
+
+The image draws in the sky queue of the view, after the opaque and masked surfaces and before the blended ones, at the farthest depth, so it costs only the pixels that no surface covers.
 
 ## First-person views
 

@@ -84,7 +84,7 @@ class ShadowPlanner3D final {
         return atlasHeight;
     }
 
-    // The bits of the pipeline that a submesh casts its shadow with, and whether it casts one at all, which a blended surface does not.
+    // The bits of the pipeline that a submesh casts its shadow with, and whether it casts one at all, which a blended surface and a surface of the overlay queue do not.
     [[nodiscard]] static std::uint32_t getCasterBits(const Mesh3D& mesh, const Material3D& material) noexcept;
     [[nodiscard]] static bool casts(const Material3D& material) noexcept;
 

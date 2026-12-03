@@ -25,6 +25,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     layers.push_back(options.layers);
     castsShadows.push_back(options.castsShadows ? 1 : 0);
     visible.push_back(options.visible ? 1 : 0);
+    teleported.push_back(0);
     changedEntryOfPlace.push_back(kUnchanged);
     const auto [slot, generation] = instanceSlots.claim(place);
     markChanged(place);
@@ -54,6 +55,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     layers.pop_back();
     castsShadows.pop_back();
     visible.pop_back();
+    teleported.pop_back();
     changedEntryOfPlace.pop_back();
     instanceSlots.release(instance.slot);
 }
@@ -66,6 +68,13 @@ void RenderWorld3D::setTransform(MeshInstance3D instance, const math::Mat4& valu
     const std::uint32_t place = placeOf(instance);
     checkTransform(value);
     placeTransform(place, value);
+}
+
+void RenderWorld3D::teleport(MeshInstance3D instance, const math::Mat4& value) {
+    const std::uint32_t place = placeOf(instance);
+    checkTransform(value);
+    placeTransform(place, value);
+    teleported[place] = 1;
 }
 
 void RenderWorld3D::setTransforms(std::span<const MeshInstance3D> instances, std::span<const math::Mat4> values) {
@@ -169,7 +178,7 @@ const math::Sphere& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -213,6 +222,7 @@ const RenderWorld3D::LightOptions& RenderWorld3D::getLight(LightInstance3D light
 void RenderWorld3D::clearChanged() noexcept {
     for (const std::uint32_t place : changed) {
         changedEntryOfPlace[place] = kUnchanged;
+        teleported[place] = 0;
     }
 
     changed.clear();
@@ -272,6 +282,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     layers[to] = layers[from];
     castsShadows[to] = castsShadows[from];
     visible[to] = visible[from];
+    teleported[to] = teleported[from];
     instanceSlots.move(from, to);
 }
 

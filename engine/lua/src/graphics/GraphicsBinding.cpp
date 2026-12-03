@@ -426,6 +426,7 @@ int GraphicsBinding::capabilities(lua_State* L) {
     setField(L, "imageViews", device.imageViews);
     setField(L, "multisampledTextures", device.multisampledTextures);
     setField(L, "depthLayers", device.depthLayers);
+    setField(L, "colorlessFragmentDepth", device.colorlessFragmentDepth);
     setField(L, "originTopLeft", device.originTopLeft);
     lua::Stack::push(L, device.depthRange);
     lua_setfield(L, -2, "depthRange");

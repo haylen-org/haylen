@@ -70,12 +70,14 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/AmbientOcclusion3DBinding.cpp
   src/3d/graphics/Camera3DBinding.cpp
   src/3d/graphics/ContactShadows3DBinding.cpp
+  src/3d/graphics/Fxaa3DBinding.cpp
   src/3d/graphics/Graphics3DBinding.cpp
   src/3d/graphics/Material3DBinding.cpp
   src/3d/graphics/Mesh3DBinding.cpp
   src/3d/graphics/RenderWorld3DBinding.cpp
   src/3d/graphics/ScreenGlobalIllumination3DBinding.cpp
   src/3d/graphics/ScreenReflections3DBinding.cpp
+  src/3d/graphics/TemporalAntialiasing3DBinding.cpp
   src/3d/graphics/ViewEffect3DBinding.cpp
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp

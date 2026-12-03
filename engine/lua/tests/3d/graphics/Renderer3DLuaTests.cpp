@@ -117,6 +117,36 @@ TEST_F(Renderer3DLuaTest, MakesEveryEffectOfTheScreenWithItsOptions) {
     EXPECT_NE(lua("graphics3d.addEffect('camera', camera)").find("an effect of 3D views"), std::string::npos);
 }
 
+// A camera names the antialiasing of its view, the built-in temporal and fast approximate ones or one with options of its own that joins under a name of its own and leaves with its owner, cuts its history, and an instance teleports without motion, while the options take their checks.
+TEST_F(Renderer3DLuaTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) {
+    // clang-format off
+    fixture.runLua(R"(
+        owner = {}
+        steady = graphics3d.newTemporalAntialiasing({feedback = 0.95})
+        soft = graphics3d.newFxaa({subpixel = 0.5})
+        connection = graphics3d.addAntialiasing('steady', steady, {owner = owner})
+        camera.antialiasing = 'steady'
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return string.format('%.2f %.2f %.3f %.4f %.2f', steady.feedback, steady.varianceClip, soft.edgeThreshold, soft.edgeThresholdMin, soft.subpixel)"), "0.95 1.25 0.125 0.0312 0.50");
+    EXPECT_EQ(lua("return camera.antialiasing .. ' ' .. tostring(graphics3d.newCamera().antialiasing) .. ' ' .. steady:support().state .. ' ' .. soft:support().state"), "steady nil supported supported");
+    EXPECT_EQ(render("graphics3d.render(world, camera) camera:cut() world:teleport(near, m.compose({0, 1, 0}))"), "nil");
+    EXPECT_EQ(lua("return string.format('%.1f', near.transform:translation().y)"), "1.0");
+
+    fixture.runLua("camera.antialiasing = 'fxaa'");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    fixture.runLua("camera.antialiasing = nil");
+    EXPECT_EQ(lua("return tostring(camera.antialiasing)"), "nil");
+
+    fixture.runLua("camera.antialiasing = 'steady' owner = nil collectgarbage() collectgarbage()");
+    EXPECT_NE(render("graphics3d.render(world, camera)").find("No antialiasing of 3D views has the name \"steady\"."), std::string::npos);
+    EXPECT_NE(lua("steady.feedback = 1").find("The feedback of temporal antialiasing must be a number from 0 up to 1, without 1."), std::string::npos);
+    EXPECT_NE(lua("soft.subpixel = 2").find("The subpixel share of fast approximate antialiasing must be a number from 0 to 1."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newFxaa({quality = 1})").find("Unknown option \"quality\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addAntialiasing('temporal', soft)").find("Another antialiasing of 3D views already has the name \"temporal\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addAntialiasing('camera', camera)").find("an antialiasing of 3D views"), std::string::npos);
+}
+
 // A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.
 TEST_F(Renderer3DLuaTest, TakesTheToneMappingThatTheCameraNames) {
     // clang-format off

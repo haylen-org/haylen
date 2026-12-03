@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -93,6 +94,35 @@ class Renderer3DTest : public ::testing::Test {
         bool history = false;
         std::uint64_t stillFrames = 0;
         std::size_t contactLights = 0;
+    };
+
+    // An antialiasing that records what each run handed it, which asks for the motion of the G-buffer and a jitter of its own, and returns the light of the view.
+    class RecordingAntialiasing final : public Antialiasing3D {
+      public:
+        [[nodiscard]] Support getSupport(Tier3D, const gpu::Device::Capabilities&) const override {
+            return {};
+        }
+        [[nodiscard]] Needs getNeeds(Tier3D, const gpu::Device::Capabilities&) const override {
+            return {.motion = true, .jitter = true};
+        }
+        [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame) const override {
+            return frame % 2 == 0 ? math::Vec2{0.25F, -0.25F} : math::Vec2{-0.25F, 0.25F};
+        }
+
+        Result render(const Frame& frame) override {
+            ++runs;
+            images = frame.light.isValid() && frame.output.isValid() && frame.motion.isValid() && frame.depth.isValid();
+            jitter = frame.jitter;
+            previousJitter = frame.previousJitter;
+            history = frame.history;
+            return {.light = frame.light, .settling = false};
+        }
+
+        int runs = 0;
+        bool images = false;
+        math::Vec2 jitter;
+        math::Vec2 previousJitter;
+        bool history = false;
     };
 
     void SetUp() override {
@@ -207,6 +237,111 @@ TEST_F(Renderer3DTest, SortsShuffledDrawsSoEachPipelineAppliesOnce) {
     EXPECT_EQ(stats.instances, 1000U);
     EXPECT_EQ(stats.pipelineChanges, 2U);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1000);
+}
+
+// The antialiasing of a camera runs on the resolved light of its view with the G-buffer it asks for and the jitter of the frame and of the frame before, whose history ends with a cut of the camera, and a camera that names an antialiasing that nobody added cannot draw.
+TEST_F(Renderer3DTest, SmoothsTheLightOfAViewWithTheAntialiasingOfItsCamera) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto recording = std::make_shared<RecordingAntialiasing>();
+    const core::Connection connection = getRenderer().addAntialiasing("recorded", recording);
+    EXPECT_THROW(static_cast<void>(getRenderer().addAntialiasing("recorded", recording)), std::invalid_argument);
+    camera.antialiasing = "recorded";
+    renderWorldEachFrame();
+    fixture.frames(2);
+
+    // The G-buffer, the view of one sample, which an antialiasing with a jitter takes by default, and the image on the screen.
+    EXPECT_EQ(recording->runs, 2);
+    EXPECT_TRUE(recording->images);
+    EXPECT_TRUE(recording->history);
+    EXPECT_EQ(recording->previousJitter, -recording->jitter);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
+
+    camera.cut();
+    fixture.frames(1);
+    EXPECT_FALSE(recording->history);
+    EXPECT_EQ(recording->previousJitter, recording->jitter);
+    fixture.frames(1);
+    EXPECT_TRUE(recording->history);
+
+    // The built-in methods draw a pass each, fast approximate antialiasing after the resolve of the samples of the view, and temporal antialiasing after a G-buffer for the motion it follows and a view of one sample.
+    camera.antialiasing = "fxaa";
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 4U);
+    camera.antialiasing = "temporal";
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 4U);
+
+    camera.antialiasing = "missing";
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "No antialiasing of 3D views has the name \"missing\". Add the antialiasing with \"addAntialiasing\" before a camera names it.");
+}
+
+// A view that clears to an image draws it in the sky queue, after its opaque and masked surfaces and before its blended ones, and a camera that clears to an image without one cannot draw.
+TEST_F(Renderer3DTest, DrawsTheBackgroundImageBetweenMaskedAndBlendedSurfaces) {
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Mask})));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend})));
+    camera.clear = Camera3D::Clear::Image;
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.");
+
+    refusal.clear();
+    camera.background.image = fixture.engine().getGraphics().createTexture(4, 2, math::Color::white());
+    fixture.frames(1);
+    EXPECT_TRUE(refusal.empty());
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 4);
+    EXPECT_EQ(getRenderer().getStats().pipelineChanges, 4U);
+
+    // A view whose surfaces are all opaque draws its background after them.
+    camera.clear = Camera3D::Clear::Color;
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 3);
+}
+
+// The depth prepass draws the opaque surfaces of a view before the view lights them, and surfaces of the overlay queue stay out of the G-buffer of the effects and out of the shadows.
+TEST_F(Renderer3DTest, DrawsTheDepthOfOpaqueSurfacesFirstAndKeepsOverlaysOutOfTheGBuffer) {
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Mask})));
+    static_cast<void>(addAt({0.0F, 1.0F, 0.0F}, Material3D::create({.overlay = true})));
+    camera.depthPrepass = true;
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 6);
+
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    camera.effects = {"recorded"};
+    camera.depthPrepass = false;
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
+    fixture.frames(1);
+
+    // The tile of the spot light draws the three surfaces that are not overlays, the G-buffer the same three, and the view all four.
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_GE(frame.passes.size(), 3U);
+    EXPECT_EQ(frame.passes[0].draws, 3);
+    EXPECT_EQ(frame.passes[1].draws, 3);
+    EXPECT_EQ(frame.passes[2].draws, 4);
 }
 
 // The data of every instance and the lights of the view reach the GPU in the first frame, and later frames send only the instances that changed.
@@ -710,6 +845,53 @@ TEST(Renderer3DDeviceTest, DrawsViewsIntoEightBitsWhereTheDeviceBlendsNoHalfFloa
     EXPECT_EQ(errors[0], "This device draws no 3D views into \"rgba16Float\". Leave the color format of the camera unset for the format the device draws, \"rgba8Srgb\".");
 }
 
+// A view with a depth prepass draws its surfaces twice, once for their depth and once lit, while on a device that loses the depth that a draw without color writes from its fragment stage, a view with logarithmic depth, which writes its depth there, draws them once without the prepass, which the log says once, and a view with the depth of clip space keeps its prepass.
+TEST(Renderer3DDeviceTest, SkipsTheDepthPrepassOfLogarithmicDepthWhereTheDeviceLosesTheDepthOfDrawsWithoutColor) {
+    for (const bool keeps : {true, false}) {
+        // clang-format off
+        const auto makeDevice = [keeps] {
+            gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+            capabilities.colorlessFragmentDepth = keeps;
+            return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        };
+        // clang-format on
+        test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+        std::vector<std::string> notes;
+        // clang-format off
+        test::LogListener listener([&notes](core::Log::Level, std::string_view line) {
+            notes.emplace_back(line);
+        });
+        // clang-format on
+
+        MeshData3D data;
+        data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+        const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
+        const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create()}}));
+        Camera3D camera;
+        camera.position = {0.0F, 0.0F, 10.0F};
+        camera.depthPrepass = true;
+        camera.logarithmicDepth = true;
+        camera.farPlane = 100.0F;
+        camera.samples = 1;
+        // clang-format off
+        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
+            engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        }));
+        // clang-format on
+        fixture.frames(3);
+        const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
+        EXPECT_EQ(device.getLastFrame().passes[0].draws, keeps ? 2 : 1);
+
+        camera.logarithmicDepth = false;
+        fixture.frames(2);
+        listener.stop();
+        EXPECT_EQ(device.getLastFrame().passes[0].draws, 2);
+        const auto skipped = std::ranges::count_if(notes, [](const std::string& line) { return line.find("without their depth prepass") != std::string::npos; });
+        EXPECT_EQ(skipped, keeps ? 0 : 1);
+    }
+}
+
 // The samples of a view resolve through a pass of their own that weighs them where the device reads them one by one, and through the end of the pass of the view elsewhere, which the log says once.
 TEST(Renderer3DDeviceTest, WeighsTheSamplesOfViewsWhereTheDeviceReadsThem) {
     for (const bool reads : {true, false}) {
@@ -777,9 +959,15 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
         lights.push_back(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {static_cast<float>(index % 5) - 2.0F, 1.0F, 0.0F}}));
     }
 
+    static_cast<void>(addAt({0.0F, 1.0F, 0.0F}, Material3D::create({.overlay = true})));
     Camera3D side = camera;
     side.viewport = {0.75F, 0.0F, 0.25F, 0.25F};
     side.clear = Camera3D::Clear::Depth;
+    side.antialiasing = "fxaa";
+    camera.antialiasing = "temporal";
+    camera.depthPrepass = true;
+    camera.clear = Camera3D::Clear::Image;
+    camera.background.image = fixture.engine().getGraphics().createTexture(4, 4, math::Color::white());
     std::size_t frame = 0;
     // clang-format off
     const auto measure = [&](std::function<void(core::Engine&)> draw) {

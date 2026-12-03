@@ -58,11 +58,19 @@ class Camera3D final {
         Horizontal,
     };
 
-    // What the view holds before it draws: the clear color and the farthest depth, the farthest depth over what the destination holds, or what the view drew last.
+    // What the view holds before it draws: the clear color and the farthest depth, the clear color with the background image over it where no surface lies, the farthest depth over what the destination holds, or what the view drew last.
     enum class Clear : std::uint8_t {
         Color,
+        Image,
         Depth,
         None,
+    };
+
+    // How the background image fills the view: stretched to its size, covering it with its aspect kept and its edges cut, or contained in it with its aspect kept and the clear color in the bars around it.
+    enum class BackgroundFit : std::uint8_t {
+        Stretch,
+        Cover,
+        Contain,
     };
 
     // The look of the curve of AgX: its base, punchy with more contrast and saturation, or golden with warm highlights and calmer colors.
@@ -164,6 +172,16 @@ class Camera3D final {
         void check() const;
     };
 
+    // The image that a view whose camera clears to an image shows behind its surfaces, as light of its colors times the intensity, which the exposure and the tone mapping of the view take as they take the light of an unlit surface.
+    struct Background {
+        graphics::Texture image{};
+        BackgroundFit fit = BackgroundFit::Cover;
+        float intensity = 1.0F;
+
+        // Throws `std::invalid_argument` for an image that is no flat texture or an intensity that is not a finite number of at least 0.
+        void check() const;
+    };
+
     math::Vec3 position{};
     math::Quat rotation = math::Quat::identity();
     Projection projection = Projection::Perspective;
@@ -214,11 +232,21 @@ class Camera3D final {
     std::uint32_t layers = 0xFFFFFFFFU;
     Clear clear = Clear::Color;
     math::Color clearColor = math::Color::black();
+    Background background{};
 
-    // The offset of the view in pixels, right and down, which an antialiasing that gathers samples over frames changes every frame.
+    // Whether the view draws the depth of its opaque surfaces before it lights them, so each pixel lights only the surface in front, which pays where many lit surfaces cover each other on a GPU that shades every surface it draws, and costs a second draw of every opaque surface on a GPU that hides what lies behind by itself, as the GPUs of phones and of Apple do.
+    bool depthPrepass = false;
+
+    // The offset of the view in pixels, right and down, which the antialiasing of the camera adds its own jitter to when it gathers samples over frames.
     math::Vec2 jitter{};
 
-    // The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of its surfaces, or none for the count that the renderer picks for the device.
+    // The name of the antialiasing that smooths the edges of the view after its samples resolve, one that `Renderer3D::addAntialiasing` added, or empty for none. The renderer offers `temporal`, which gathers the samples of a jitter over the frames, and `fxaa`, which smooths the edges that one frame shows.
+    std::string antialiasing{};
+
+    // The count of the cuts of the camera, which `cut` raises. A view whose camera holds another count than in the frame before starts its history over.
+    std::uint32_t cuts = 0;
+
+    // The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of its surfaces, or none for the count that the renderer picks for the device, which is 1 under an antialiasing that gathers samples over frames.
     std::optional<int> samples{};
 
     // The format of the image that the view draws its light into: half floats with alpha, packed floats without alpha at half the memory, so the view covers what lies under it, or 8 bits of sRGB, which keep the light compressed as x / (1 + x) on each channel, so light far above white survives, while translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light and come out darker over bright light than in floats. None takes half floats where the device draws, blends and filters them, and 8 bits elsewhere.
@@ -235,6 +263,9 @@ class Camera3D final {
 
     // The names of the effects of the screen that the view runs on its surfaces, in order, such as `ambientOcclusion`, each of which a renderer or a plugin added to the 3D renderer.
     std::vector<std::string> effects{};
+
+    // Starts the history of the views of the camera over in the next frame they draw, as after a cut to another shot, so temporal antialiasing and the effects of the screen take nothing from the frames before.
+    void cut() noexcept;
 
     // Turns the camera to look at the point with its up axis as close to `up` as it can. Throws `std::invalid_argument` for a point at the position of the camera or an up axis along the view.
     void lookAt(math::Vec3 target, math::Vec3 up = math::Vec3::up());
@@ -296,6 +327,9 @@ class Camera3D final {
 
     // Throws `std::invalid_argument` for a camera with logarithmic depth whose near plane is not a finite number above 0, whose far plane does not lie past it, or that has an oblique plane, which takes the depth that logarithmic depth replaces.
     void checkLogarithmicDepth() const;
+
+    // Throws `std::invalid_argument` for a camera that clears to an image whose background cannot draw.
+    void checkBackground() const;
 
     // Throws `std::invalid_argument` for a camera with effects and an oblique plane, whose depth does not keep the distance that the effects read from it.
     void checkEffects() const;
@@ -390,7 +424,21 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::AgxLook> {
 template <> struct EnumNames<haylen::graphics3d::Camera3D::Clear> {
     using Value = haylen::graphics3d::Camera3D::Clear;
 
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"color", Value::Color}, {"depth", Value::Depth}, {"none", Value::None}}};
+    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"color", Value::Color}, {"image", Value::Image}, {"depth", Value::Depth}, {"none", Value::None}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::graphics3d::Camera3D::BackgroundFit> {
+    using Value = haylen::graphics3d::Camera3D::BackgroundFit;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"stretch", Value::Stretch}, {"cover", Value::Cover}, {"contain", Value::Contain}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);

@@ -248,6 +248,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/AmbientOcclusion3D.cpp
   src/3d/graphics/Camera3D.cpp
   src/3d/graphics/ContactShadows3D.cpp
+  src/3d/graphics/Fxaa3D.cpp
   src/3d/graphics/Denoiser3D.cpp
   src/3d/graphics/LightClusters3D.cpp
   src/3d/graphics/Material3D.cpp
@@ -261,6 +262,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/ScreenTrace3D.cpp
   src/3d/graphics/ShadowPlanner3D.cpp
   src/3d/graphics/TangentSpace3D.cpp
+  src/3d/graphics/TemporalAntialiasing3D.cpp
   src/3d/navigation/AreaFilter.cpp
   src/3d/navigation/BuildSettings.cpp
   src/3d/navigation/Crowd.cpp
@@ -1013,6 +1015,9 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/denoise3d.glsl" SYM
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/contact3d.glsl" SYMBOL getContact3DShader VARIANTS "contact3d=" "contact3d_apply=HAYLEN_APPLY")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reflection3d.glsl" SYMBOL getReflection3DShader VARIANTS "reflection3d=" "reflection3d_indirect=HAYLEN_INDIRECT" "reflection3d_upsample=HAYLEN_UPSAMPLE")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/history3d.glsl" SYMBOL getHistory3DShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl" SYMBOL getSky3DShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/taa3d.glsl" SYMBOL getTaa3DShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl" SYMBOL getFxaa3DShader)
 haylen_embed_file(haylen-engine "${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf" getDefaultFont)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/fonts/space-mono-regular.ttf" getMonospaceFont)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/ltc-ggx.bin" getLtcTable)

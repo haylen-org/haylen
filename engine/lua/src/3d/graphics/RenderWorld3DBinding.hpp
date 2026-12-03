@@ -56,6 +56,9 @@ class RenderWorld3DBinding final {
 
     static int add(lua_State* L);
     static int remove(lua_State* L);
+
+    // Moves an instance of the world to a transform without motion with `world:teleport(instance, transform)`.
+    static int teleport(lua_State* L);
     template <typename Handle, auto Contains> static int contains(lua_State* L);
     static int setTransforms(lua_State* L);
     static int getSize(lua_State* L);

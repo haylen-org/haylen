@@ -80,15 +80,33 @@ The frame thread draws the tiles of a view in one pass right before the view, so
 
 ## The order of the draws
 
-A view draws each submesh of each instance with the material of its slot, in three queues:
+A view draws each submesh of each instance with the material of its slot, in five queues:
 
-| Queue | Materials | Order |
+| Queue | What draws | Order |
 | --- | --- | --- |
 | Opaque | `alphaMode = 'opaque'` | By pipeline, material and mesh, then from front to back. |
 | Masked | `alphaMode = 'mask'` | The same as the opaque queue. |
+| Sky | The background image of a camera that clears to `'image'` | One draw at the farthest depth. |
 | Blended | `alphaMode = 'blend'` | From back to front. |
+| Overlay | `overlay = true`, whatever the alpha mode | From back to front, over everything. |
 
-Opaque and masked surfaces sort by their pipeline first, so a view changes its pipeline as seldom as it can, and then near surfaces draw first, so the depth test skips the work of what they hide. Blended surfaces draw last, from the farthest to the nearest, since each one mixes with what lies behind it. A blended surface writes no depth, so it never hides a blended surface behind it.
+Opaque and masked surfaces sort by their pipeline first, so a view changes its pipeline as seldom as it can, and then near surfaces draw first, so the depth test skips the work of what they hide. The sky queue draws only where no surface lies, since it tests the farthest depth, so a background costs only the pixels it shows. Blended surfaces draw next, from the farthest to the nearest, since each one mixes with what lies behind it. A blended surface writes no depth, so it never hides a blended surface behind it.
+
+A material with `overlay` draws in the overlay queue, after every other surface, over whatever lies in front of it, such as the handles of an editor, a marker over a target behind a wall or the outline of a selection. It still draws as its alpha mode says, writes no depth, casts no shadow and stays out of the G-buffer of the effects of the screen. Overlays sort from back to front among themselves, so the nearest one shows.
+
+```lua
+local marker = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 1, g = 0.8, b = 0.1, a = 1}, overlay = true})
+```
+
+### Depth prepass
+
+A camera with `depthPrepass` draws the depth of its opaque surfaces before it lights them, and then lights each pixel only for the surface in front, which draws without writing depth again. This pays on a GPU that lights every surface it draws, as desktop GPUs do, in a scene where many lit surfaces cover each other, such as a dense city or a forest of trunks. It costs a second draw of every opaque surface, and the GPUs of phones and of Apple already skip the hidden surfaces by themselves, so it stays off by default. Masked surfaces stay out of the prepass, since their cut edges come from their alpha.
+
+```lua
+camera.depthPrepass = true
+```
+
+A device whose driver loses the depth that a draw without color writes from its fragment stage, which the capability `colorlessFragmentDepth` of the [render hardware interface](../graphics/rhi.md#capabilities) tells, draws the views with logarithmic depth without their prepass, with the same image, and the log says so once.
 
 The pipeline of a submesh follows its mesh and its material: whether the view draws shadows, whether the mesh has normals, tangents, texture coordinates and colors of its vertices, how its vertices lie in its buffers, the size of its indices, and whether the material is lit and has a base color texture, other textures, a mask and two sides. A lit material with any texture past its base color draws with a program that reads all four of them, and takes a white texture, which changes nothing, for each one it lacks, so a set of models with different textures still shares one pipeline. A material with `doubleSided` draws the back faces too, and every other surface draws only the faces whose corners run counter-clockwise as the camera sees them.
 
@@ -253,6 +271,32 @@ local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6)})
 camera.samples = 8
 local minimap = graphics3d.newCamera({position = m.vec3(0, 40, 0), samples = 1})
 ```
+
+The lit program also widens the roughness of a surface by how much its normal turns across each pixel, from the curve of a mesh or the creases of a normal texture, so a highlight narrower than a pixel spreads over it instead of sparkling as the surface or the camera moves. This specular antialiasing runs on every surface and costs no setting.
+
+## Antialiasing
+
+Samples smooth the edges of triangles, but not what one surface draws inside a pixel, such as a thin wire, the stripes of a far fence or the shimmer of a detailed texture, and they cost memory for every sample. The `antialiasing` of a camera names a method that smooths the edges of the view after its samples resolve, before its exposure, the history of its effects and its output read its light:
+
+| Name | How it works | Fits |
+| --- | --- | --- |
+| `temporal` | Offsets the samples of the view by a different share of a pixel in every frame and gathers them in a history that follows the motion of the surfaces. | Most 3D apps, with one sample in each pixel. It smooths edges, thin lines and shimmering detail as if each pixel held many samples. |
+| `fxaa` | Finds the edges that one frame shows by the contrast of their brightness and reads the light across each edge. | Devices with little time to spare, views that hold still, and views that must not depend on the frames before. It softens the image a little and keeps the edges of details thinner than a pixel. |
+
+Temporal antialiasing offsets the samples along the points of the sequence of Halton in bases 2 and 3, a different share of a pixel in each of 8 frames. The view draws a G-buffer with the motion of each pixel since the frame before, without the offsets, and the history follows that motion to where each surface lay, reads it through a cubic filter that keeps it sharp, and clips it to the spread of the light around the pixel, so a surface that moves or uncovers another takes its new light at once and leaves no trail. It works on light compressed by its brightest channel, so a bright highlight weighs no more than a dim pixel on an edge. Blended surfaces draw no motion, so they move with the surfaces behind them and can smear a little. The history starts over in the first frame, after the view changes its size, after `camera:cut()`, which an app calls when it cuts to another shot, and for an instance that `world:teleport` moves without motion. A camera with temporal antialiasing that names no `samples` draws one sample in each pixel, since the history gathers far more.
+
+```lua
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), samples = 1, antialiasing = 'temporal'})
+
+-- A cut to another shot.
+camera.position = m.vec3(10, 3, -4)
+camera:cut()
+
+-- A jump of the player that leaves no smear.
+world:teleport(player, m.compose({0, 0, 40}))
+```
+
+An app that redraws on change keeps drawing while the history of a still view settles, about 50 frames with the default `feedback`. An app or a plugin adds a method of its own with [`graphics3d.addAntialiasing`](../lua-api/graphics3d.md#graphics3daddantialiasingname-antialiasing-options), or in C++ with `Renderer3D::addAntialiasing` and a class that implements `Antialiasing3D`, the interface that the built-in methods implement, which can ask the view for the motion of its surfaces and a jitter of its own.
 
 ## Effects of the screen
 

@@ -851,6 +851,155 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
+// A slanted white triangle on black, drawn with one sample in each pixel, shows hard steps alone, and smooth edges through temporal antialiasing, whose jitter gathers samples over the frames into the light that each pixel covers, and through fast approximate antialiasing, which smooths the steps of one frame.
+TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheAntialiasingOfTheCamera) {
+    graphics3d::MeshData3D data;
+    data.positions = {{-1.7F, -2.0F, 0.0F}, {2.0F, -1.3F, 0.0F}, {-0.6F, 2.0F, 0.0F}};
+    data.indices = {0, 1, 2};
+    triangle = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    addAt(triangle, 0.0F, math::Color::white());
+    // clang-format off
+    const auto countPartial = [](const graphics::Image& image) {
+        int partial = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float light = image.getPixel(x, y).getLinear().g;
+                partial += light > 0.02F && light < 0.98F ? 1 : 0;
+            }
+        }
+        return partial;
+    };
+    // clang-format on
+
+    camera.samples = 1;
+    const graphics::Image hard = readScene();
+    EXPECT_EQ(countPartial(hard), 0);
+
+    camera.antialiasing = "temporal";
+    const graphics::Image gathered = readScene({}, kSettleFrames);
+    EXPECT_GT(countPartial(gathered), kSize);
+
+    // The inside and the outside of the triangle keep their light, so the history smooths only the edges.
+    expectColor(gathered, kSize / 2, kSize / 2, math::Color::white());
+    expectColor(gathered, 1, 1, math::Color::black());
+
+    camera.antialiasing = "fxaa";
+    const graphics::Image filtered = readScene();
+    EXPECT_GT(countPartial(filtered), kSize / 2);
+    expectColor(filtered, kSize / 2, kSize / 2, math::Color::white());
+    expectColor(filtered, 1, 1, math::Color::black());
+}
+
+// A white box that slides across a black view under temporal antialiasing leaves no trail: a pixel that the box left a few pixels behind is black again, since the history is clipped to the light around each pixel, and the box itself stays white where it moves along its own motion.
+TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindASurfaceThatMovesUnderTemporalAntialiasing) {
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    const graphics3d::MeshInstance3D box = world->add({.mesh = makeCube(0.8F), .materials = {white}});
+    camera.samples = 1;
+    camera.antialiasing = "temporal";
+
+    // The box moves a tenth of a meter, about one pixel and a half, in each frame, from the left toward the right.
+    float place = -2.0F;
+    // clang-format off
+    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &place, box](core::Engine& engine) {
+        place += 0.1F;
+        world->setTransform(box, math::Mat4::compose({place, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+        engine.getFrameComposer().beginCapture(target);
+        engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        engine.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+    fixture->frames(kSettleFrames);
+
+    std::optional<graphics::Image> image;
+    const core::LifetimeSource reading;
+    // clang-format off
+    fixture->engine().getGraphics().readTarget(target, [&image](std::optional<graphics::Image> read, const std::string&) {
+        image = std::move(read);
+    }, reading.getLifetime());
+    // clang-format on
+    ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
+
+    // The box moved on while the read waited, so the points it checks hold for the few frames before the place it holds now.
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 behind = camera.project({place - 1.5F, 0.0F, 0.4F}, destination);
+    const math::Vec3 start = camera.project({-1.5F, 0.0F, 0.4F}, destination);
+    expectColor(*image, static_cast<int>(behind.x), kSize / 2, math::Color::black());
+    expectColor(*image, static_cast<int>(start.x), kSize / 2, math::Color::black());
+    const math::Vec3 inside = camera.project({place - 0.1F, 0.0F, 0.4F}, destination);
+    expectColor(*image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
+}
+
+// A background image of four bands, red, green, blue and white, four times as wide as the square view, fills the view by its fit behind a small triangle in the middle: stretched, all four bands show, covering, the green and blue bands of its middle fill the view, and contained, the bands fill a strip a quarter of the view high, with the clear color above and below it.
+TEST_P(GpuRenderer3DTest, ShowsTheBackgroundImageBehindItsSurfacesByItsFit) {
+    graphics::Image bands(4, 1);
+    const std::array<math::Color, 4> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU), math::Color::white()};
+    for (int x = 0; x < 4; ++x) {
+        bands.setPixel(x, 0, colors[static_cast<std::size_t>(x)]);
+    }
+
+    const math::Color gray = math::Color::fromHex(0x808080FFU);
+    const graphics3d::Material3D center = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = gray});
+    static_cast<void>(world->add({.mesh = makeTriangle(), .materials = {center}, .transform = math::Mat4::compose({}, math::Quat::identity(), {0.1F, 0.1F, 0.1F})}));
+    camera.clear = graphics3d::Camera3D::Clear::Image;
+    camera.clearColor = math::Color::fromHex(0x202020FFU);
+    camera.background.image = fixture->engine().getGraphics().createTexture(bands, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+
+    camera.background.fit = graphics3d::Camera3D::BackgroundFit::Stretch;
+    const graphics::Image stretched = readScene();
+    for (int band = 0; band < 4; ++band) {
+        expectColor(stretched, band * kSize / 4 + kSize / 8, 4, colors[static_cast<std::size_t>(band)]);
+    }
+    expectColor(stretched, kSize / 2, kSize / 2, gray);
+
+    camera.background.fit = graphics3d::Camera3D::BackgroundFit::Cover;
+    const graphics::Image covered = readScene();
+    expectColor(covered, kSize / 4, 4, colors[1]);
+    expectColor(covered, kSize * 3 / 4, kSize - 4, colors[2]);
+    expectColor(covered, kSize / 2, kSize / 2, gray);
+
+    camera.background.fit = graphics3d::Camera3D::BackgroundFit::Contain;
+    const graphics::Image contained = readScene();
+    expectColor(contained, kSize / 8, kSize / 2, colors[0]);
+    expectColor(contained, kSize * 7 / 8, kSize / 2, colors[3]);
+    expectColor(contained, kSize / 8, 4, camera.clearColor);
+    expectColor(contained, kSize / 8, kSize - 4, camera.clearColor);
+}
+
+// A surface of the overlay queue draws over an opaque wall in front of it, and two of them draw from back to front, so the nearer one shows.
+TEST_P(GpuRenderer3DTest, DrawsTheOverlayQueueOverEverySurface) {
+    triangle = makeTriangle();
+    addAt(triangle, 1.0F, math::Color::fromHex(0xFF0000FFU));
+    const graphics3d::Material3D far = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x0000FFFFU), .overlay = true});
+    const graphics3d::Material3D near = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x00FF00FFU), .overlay = true});
+    static_cast<void>(world->add({.mesh = triangle, .materials = {near}, .transform = math::Mat4::compose({0.0F, 0.0F, -1.0F}, math::Quat::identity(), {0.5F, 0.5F, 0.5F})}));
+    static_cast<void>(world->add({.mesh = triangle, .materials = {far}, .transform = math::Mat4::compose({0.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    const graphics::Image image = readScene();
+
+    expectColor(image, kSize / 2, kSize / 2, math::Color::fromHex(0x00FF00FFU));
+    expectColor(image, kSize / 2, kSize / 2 + 14, math::Color::fromHex(0x0000FFFFU));
+}
+
+// A view that draws the depth of its opaque surfaces before it lights them shows the same image as one that does not, with every surface lit once and no surface hidden by its own depth, also with logarithmic depth.
+TEST_P(GpuRenderer3DTest, DrawsTheSameImageWithADepthPrepass) {
+    addLit(makeSphere(0.8F), math::Mat4::compose({0.4F, 0.0F, 0.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    addLit(makeCube(1.2F), math::Mat4::compose({-0.5F, 0.2F, 0.0F}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 0.6F), {1.0F, 1.0F, 1.0F}));
+    addWall(makeWall(true), {});
+    static_cast<void>(world->addLight({.direction = math::Vec3{0.3F, -0.6F, -1.0F}.getNormalized(), .castsShadows = true}));
+    for (const bool logarithmic : {false, true}) {
+        camera.logarithmicDepth = logarithmic;
+        camera.farPlane = 100.0F;
+        camera.depthPrepass = false;
+        const graphics::Image plain = readScene();
+        camera.depthPrepass = true;
+        const graphics::Image prepassed = readScene();
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                expectColor(prepassed, x, y, plain.getPixel(x, y));
+            }
+        }
+    }
+}
+
 // A black wall that only gives off light, an orange of sRGB (255, 172, 89) at a strength of 1.05 with no light around it, reaches AgX once decoded into linear light and once exposed: the curve gives (208, 168, 126) at an exposure of 1 and (230, 197, 160) at 2, which a second decoding of the color or a second exposure would move far off.
 TEST_P(GpuRenderer3DTest, TakesTheEmissionOfASurfaceThroughAgxOnce) {
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFAC59FFU), .emissiveStrength = 1.05F});

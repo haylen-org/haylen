@@ -98,6 +98,21 @@ TEST_F(Camera3DLuaTest, GradesThroughAColorTable) {
     EXPECT_NE(lua("camera.grading = {lut = look, lutStrength = 2}").find("The strength of the color table of the grading of a camera must be from 0 to 1."), std::string::npos);
 }
 
+// A camera clears to a background image with the defaults of a background for what its table leaves out, takes every default back with `nil`, draws the depth of its opaque surfaces first only when it asks for it, and refuses a background it cannot draw.
+TEST_F(Camera3DLuaTest, ClearsToABackgroundImageAndDrawsADepthPrepassWhenItAsksForThem) {
+    fixture.runLua("image = require('haylen.graphics').newTexture(4, 2) camera = graphics3d.newCamera({clear = 'image', background = {image = image, fit = 'contain'}, depthPrepass = true})");
+    EXPECT_EQ(lua("local b = camera.background return camera.clear .. ' ' .. b.fit .. ' ' .. b.intensity .. ' ' .. tostring(b.image == image) .. ' ' .. tostring(camera.depthPrepass)"), "image contain 1.0 true true");
+
+    fixture.runLua("camera.background = {image = image, intensity = 2}");
+    EXPECT_EQ(lua("return camera.background.fit .. ' ' .. camera.background.intensity"), "cover 2.0");
+
+    fixture.runLua("camera.background = nil");
+    EXPECT_EQ(lua("return tostring(camera.background.image) .. ' ' .. tostring(graphics3d.newCamera().depthPrepass)"), "nil false");
+    EXPECT_NE(lua("camera.background = {intensity = -1}").find("The intensity of the background of a camera must be a finite number of at least 0."), std::string::npos);
+    EXPECT_NE(lua("camera.background = {fit = 'fill'}").find("unknown value 'fill'"), std::string::npos);
+    EXPECT_NE(lua("camera.background = {picture = image}").find("Unknown option \"picture\"."), std::string::npos);
+}
+
 // A camera spreads its depth by the logarithm of the distance only when it asks for it.
 TEST_F(Camera3DLuaTest, TakesLogarithmicDepthWhenItAsksForIt) {
     fixture.runLua("camera = graphics3d.newCamera({logarithmicDepth = true, farPlane = 1e7})");

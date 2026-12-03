@@ -192,13 +192,7 @@ layout(location=1) out vec4 frag_motion;
 
 @include_block haylen_view3d
 @include_block haylen_gamut3d
-// The curve decodes the size of each value and keeps its sign, so the values of a texture of Display P3 below 0 decode as the mirror of those above it, and the power always takes a positive base.
-vec3 decode_srgb(vec3 encoded) {
-    vec3 size = abs(encoded);
-    vec3 low = size / 12.92;
-    vec3 high = pow((size + 0.055) / 1.055, vec3(2.4));
-    return sign(encoded) * mix(high, low, vec3(lessThanEqual(size, vec3(0.04045))));
-}
+@include_block haylen_srgb3d
 
 #ifdef HAYLEN_LIT
 const float kPi = 3.14159265;
@@ -630,7 +624,7 @@ void main() {
 #ifdef HAYLEN_UV
     vec4 texel = texture(sampler2D(base_color_texture, base_color_sampler), uv);
     if (material_settings.y > 0.5) {
-        texel.rgb = decode_srgb(texel.rgb);
+        texel.rgb = haylen_decode_srgb(texel.rgb);
     }
     result *= texel;
 #endif
@@ -688,7 +682,7 @@ void main() {
     occlusion = 1.0 + surface.w * (texture(sampler2D(occlusion_texture, occlusion_sampler), uv).r - 1.0);
     vec3 glow = texture(sampler2D(emissive_texture, emissive_sampler), uv).rgb;
     if (emission.w > 0.5) {
-        glow = decode_srgb(glow);
+        glow = haylen_decode_srgb(glow);
     }
     emitted *= glow;
 #endif

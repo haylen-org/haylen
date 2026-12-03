@@ -370,6 +370,8 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-011` | Contact shadows | Blocks, a ball and thin posts on a floor under a low sun, grounded by the short contact shadows where they meet the floor that the shadow maps miss, at three lengths, with the shadow maps on or off. |  |
 | `G3D-012` | Reflections of the screen | Glowing pillars, turning cubes and a ball on a polished dark floor that mirrors them through the reflections of the screen at three roughnesses, or reflects only the sky without them. |  |
 | `G3D-013` | Global illumination of the screen | A white room with a red wall and a green wall under a spot light, whose walls, floor and box take the colored light that the lit surfaces bounce onto them on the modern tier, or keep the light of the sky alone. |  |
+| `G3D-014` | Queues and backgrounds | A pedestal with a clay box, a glass ball and a wall in front of a painted sunset that the camera shows behind its surfaces by each fit of its background image, a gold marker in the overlay queue that shows through the wall, and a depth prepass that changes nothing that shows. |  |
+| `G3D-015` | Antialiasing | A fence of thin posts, a row of wires and a turning frame of thin bars in front of a bright sky, drawn with one sample or four, with temporal, fast approximate or no antialiasing, and a ball that jumps every second, teleported or moved with motion. |  |
 
 ### Gameplay
 

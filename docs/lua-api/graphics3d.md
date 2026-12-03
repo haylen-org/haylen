@@ -25,6 +25,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.tier()`](#graphics3dtier) | A string | [Effects](#effects) |
 | [`graphics3d.addEffect(name, effect, options)`](#graphics3daddeffectname-effect-options) | A `Connection` | [Effects](#effects) |
 | [`graphics3d.addToneMapping(name, shader, options)`](#graphics3daddtonemappingname-shader-options) | A `Connection` | [Tone mappings](#tone-mappings) |
+| [`graphics3d.addAntialiasing(name, antialiasing, options)`](#graphics3daddantialiasingname-antialiasing-options) | A `Connection` | [Antialiasing](#antialiasing) |
+| [`graphics3d.newTemporalAntialiasing(options)`](#graphics3dnewtemporalantialiasingoptions) | A new temporal antialiasing | [TemporalAntialiasing3D](#temporalantialiasing3d) |
+| [`graphics3d.newFxaa(options)`](#graphics3dnewfxaaoptions) | A new fast approximate antialiasing | [Fxaa3D](#fxaa3d) |
 
 ## Camera3D
 
@@ -54,10 +57,13 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `viewport` | `Rect` | `{x = 0, y = 0, width = 1, height = 1}` | The part of the destination the view covers, from 0 to 1 on each axis. |
 | `scissor` | `Rect` or `nil` | `nil` | The part of the destination outside which the view draws nothing, the viewport when `nil`. |
 | `layers` | integer | `0xFFFFFFFF` | The layers the camera sees, as bits. |
-| `clear` | string | `'color'` | `'color'`, `'depth'` or `'none'`, what the view holds before it draws. |
-| `clearColor` | `Color` | black | The color that `'color'` clears to. |
-| `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down. |
-| `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` |
+| `clear` | string | `'color'` | `'color'`, `'image'`, `'depth'` or `'none'`, what the view holds before it draws, as the [guide](../3d/cameras.md#what-a-view-clears) explains. A camera that clears to `'image'` without a background image raises `A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.` when it draws. |
+| `clearColor` | `Color` | black | The color that `'color'` and `'image'` clear to. |
+| `background` | table | no image, `fit` of `'cover'` and `intensity` of `1` | The background image that `'image'` shows behind the surfaces of the view: `image`, a flat texture, `fit`, `'stretch'`, `'cover'` or `'contain'`, and `intensity`, the factor of its light, 0 or more, as the [guide](../3d/cameras.md#background-images) explains. A table takes the defaults for what it leaves out, and `nil` takes them all back. A texture of another kind raises `The background image of a camera must be a flat texture, not one of the kind "<kind>".`, and another intensity raises `The intensity of the background of a camera must be a finite number of at least 0.` |
+| `depthPrepass` | boolean | `false` | Whether the view draws the depth of its opaque surfaces before it lights them, as the [rendering guide](../3d/rendering.md#depth-prepass) explains. |
+| `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down, to which an antialiasing that gathers samples over frames adds its own. |
+| `antialiasing` | string or `nil` | `nil` | The name of the antialiasing that smooths the edges of the view after its samples resolve: `'temporal'`, `'fxaa'` or one that [`graphics3d.addAntialiasing`](#graphics3daddantialiasingname-antialiasing-options) added, as the [rendering guide](../3d/rendering.md#antialiasing) explains, or `nil` for none. A name that no antialiasing holds raises `No antialiasing of 3D views has the name "<name>". Add the antialiasing with "addAntialiasing" before a camera names it.` when the camera draws. |
+| `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4, and 1 under an `antialiasing` that gathers samples over frames, such as `'temporal'`. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` |
 | `colorFormat` | string or `nil` | `nil` | The format of the image that the view draws its light into: `'rgba16Float'`, half floats with alpha, `'rg11B10Float'`, packed floats without alpha at half the memory, so the view covers what lies under it, or `'rgba8Srgb'`, 8 bits that keep the light compressed as `x / (1 + x)`, where opaque surfaces take the colors of floats while translucent surfaces and the edges that samples smooth mix the compressed light, so a translucent surface over bright light comes out darker, as the [rendering guide](../3d/rendering.md#color-formats) measures. `nil` takes the format of [`graphics3d.colorFormat`](#graphics3dcolorformat). Another format raises `A camera draws its light into "rgba16Float", "rg11B10Float" or "rgba8Srgb", not into "<format>".`, and a format the device does not draw, blend and filter raises `This device draws no 3D views into "<format>". Leave the color format of the camera unset for the format the device draws, "<format>".` when the camera draws. |
 | `outputColorSpace` | string | `'srgb'` | The colors that the view writes into its destination: `'srgb'`, `'displayP3'` with the wider primaries of Display P3 and the curve of sRGB, or `'linear'` without the curve, as the [rendering guide](../3d/rendering.md#output-color-space) explains. |
 | `screen` | table | a screen of 1.6 by 0.9 meters around the origin that faces positive `z` | The corners `lowerLeft`, `lowerRight` and `upperLeft` of the rectangle of a `'screen'` projection, in meters. A table that leaves a corner out keeps its place. Corners that do not form a rectangle raise `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` |
@@ -123,6 +129,16 @@ local graphics3d = require('haylen.graphics3d')
 
 local camera = graphics3d.newCamera({position = m.vec3(4, 3, 4)})
 camera:lookAt(m.vec3(0, 0, 0))
+```
+
+### camera:cut()
+
+Starts the history of the views of the camera over in the next frame they draw, as after a cut to another shot, so temporal antialiasing and the effects of the screen take nothing from the frames before. A change of the size of a view starts its history over by itself.
+
+```lua
+camera.position = m.vec3(0, 20, 0)
+camera:lookAt(m.vec3(0, 0, 0))
+camera:cut()
 ```
 
 ### camera:project(point, destination)
@@ -368,6 +384,7 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `alphaMode` | string | `'opaque'` | `'opaque'` ignores the alpha, `'mask'` draws only where the alpha reaches `alphaCutoff`, and `'blend'` draws over what lies behind, sorted from back to front. |
 | `alphaCutoff` | number | `0.5` | The alpha from which a masked surface draws, from 0 to 1. Another value raises `The alpha cutoff of a material must lie from 0 to 1.` |
 | `doubleSided` | boolean | `false` | Whether the back faces draw too. |
+| `overlay` | boolean | `false` | Whether the surface draws in the overlay queue, after every other surface and over whatever lies in front of it, as the [rendering guide](../3d/rendering.md#the-order-of-the-draws) explains. |
 
 A base color that is not finite raises `The base color of a material must hold finite numbers.`
 
@@ -433,6 +450,14 @@ local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0),
 local spark = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
 world:remove(spark)
 print(spark.valid) -- false
+```
+
+### world:teleport(instance, transform)
+
+Moves an instance of the world to the `Mat4` `transform` without motion, as a jump to another place, so temporal antialiasing and the effects of the screen take it as new where it lands instead of smearing it from where it was. Setting `transform` moves the instance with motion. An instance of another world raises `This mesh instance belongs to another render world.`, and a transform that is not finite raises `The transform of a mesh instance must hold finite numbers.`
+
+```lua
+world:teleport(player, m.compose({0, 0, 40}))
 ```
 
 ### world:contains(instance)
@@ -684,6 +709,81 @@ local m = require('haylen.math')
 local connection = graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'), {owner = self})
 camera.toneMapping = 'soft'
 camera.toneSettings = m.vec4(1.5, 0, 0, 0)
+```
+
+## Antialiasing
+
+An antialiasing smooths the edges of a view after its samples resolve, before its light reaches its destination, as the [rendering guide](../3d/rendering.md#antialiasing) explains. The renderer offers `'temporal'`, which gathers samples over frames, and `'fxaa'`, which smooths the edges of one frame, each with its default options. Every antialiasing has the method `antialiasing:support()`, which returns how it runs on this device as `effect:support()` does.
+
+### graphics3d.addAntialiasing(name, antialiasing, options)
+
+Offers the antialiasing, a `TemporalAntialiasing3D` or an `Fxaa3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an antialiasing of 3D views. The antialiasing leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the antialiasing ends with. |
+
+An empty name raises `An antialiasing of 3D views needs a name.`, a name that a connected antialiasing holds, such as `'temporal'`, raises `Another antialiasing of 3D views already has the name "<name>". Give the antialiasing another name.`, and an unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local steady = graphics3d.newTemporalAntialiasing({feedback = 0.95})
+graphics3d.addAntialiasing('steady', steady, {owner = self})
+camera.antialiasing = 'steady'
+```
+
+## TemporalAntialiasing3D
+
+A temporal antialiasing with options of its own, which offsets the samples of a view by a different share of a pixel in every frame and gathers them in a history that follows the motion of the surfaces. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `feedback` | number | `0.9` | The share of the history that each frame keeps, from 0 up to 1, without 1. A larger share smooths more and takes longer to settle. |
+| `varianceClip` | number | `1.25` | How many spreads of the light around a pixel the history may stray from their mean, above 0. A larger value keeps more of the history and leaves more of a trail. |
+
+A value that a check refuses raises its sentence:
+
+- `The feedback of temporal antialiasing must be a number from 0 up to 1, without 1.`
+- `The variance clip of temporal antialiasing must be a finite number above 0.`
+
+### graphics3d.newTemporalAntialiasing(options)
+
+Returns a new `TemporalAntialiasing3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local calm = graphics3d.newTemporalAntialiasing({feedback = 0.95, varianceClip = 1})
+graphics3d.addAntialiasing('calm', calm)
+camera.antialiasing = 'calm'
+```
+
+## Fxaa3D
+
+A fast approximate antialiasing with options of its own, which finds the edges that one frame shows by the contrast of their brightness and smooths them. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `edgeThreshold` | number | `0.125` | The contrast, as a share of the brightest light around a pixel, under which the pixel holds no edge, from 0 to 1. |
+| `edgeThresholdMin` | number | `0.0312` | The contrast under which dim pixels hold no edge, from 0 to 1. |
+| `subpixel` | number | `0.75` | How much a pixel that differs from all its neighbors blends toward them, from 0 to 1. |
+
+A value that a check refuses raises its sentence:
+
+- `The edge thresholds of fast approximate antialiasing must be numbers from 0 to 1.`
+- `The subpixel share of fast approximate antialiasing must be a number from 0 to 1.`
+
+### graphics3d.newFxaa(options)
+
+Returns a new `Fxaa3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local crisp = graphics3d.newFxaa({subpixel = 0.25})
+graphics3d.addAntialiasing('crisp', crisp)
+camera.antialiasing = 'crisp'
 ```
 
 ## AmbientOcclusion3D

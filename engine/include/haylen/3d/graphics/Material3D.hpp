@@ -14,7 +14,7 @@
 
 namespace haylen::graphics3d {
 
-// Shared handle to how a surface of a mesh draws: its base color, multiplied by its base color texture and the colors of the vertices, how light reflects from it, the light it gives off, and how its alpha draws, which also picks the queue it draws in. Every handle sees the changes of the others from the next frame.
+// Shared handle to how a surface of a mesh draws: its base color, multiplied by its base color texture and the colors of the vertices, how light reflects from it, the light it gives off, and how its alpha draws, which also picks the queue it draws in, unless it draws over everything in the overlay queue. Every handle sees the changes of the others from the next frame.
 class Material3D final {
   public:
     // A lit surface reflects the lights of its world by the metallic and roughness model of glTF, and an unlit one shows its color as it is, whatever lights its world holds.
@@ -50,6 +50,9 @@ class Material3D final {
 
         // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs.
         bool doubleSided = false;
+
+        // Whether the surface draws in the overlay queue, after every other surface of its view, sorted from back to front and over whatever lies in front of it, as gizmos, markers and outlines that show through walls do. It still draws as its alpha mode says, and casts no shadow and takes no effect of the screen.
+        bool overlay = false;
     };
 
     // Makes a material of the options. Throws `std::invalid_argument` for a cutoff, a metallic share, a roughness or an occlusion strength outside 0 to 1, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a texture that is not flat, or a metallic and roughness, normal or occlusion texture whose color space is not `Linear`.

@@ -41,6 +41,16 @@ void Camera3D::Stereo::check() const {
     }
 }
 
+void Camera3D::Background::check() const {
+    if (image.isValid() && image.getType() != gpu::Device::TextureType::Flat) {
+        throw std::invalid_argument(std::format("The background image of a camera must be a flat texture, not one of the kind \"{}\".", graphics::Texture::typeName(image.getType())));
+    }
+
+    if (!(std::isfinite(intensity) && intensity >= 0.0F)) {
+        throw std::invalid_argument("The intensity of the background of a camera must be a finite number of at least 0.");
+    }
+}
+
 bool Camera3D::Grading::isNeutral() const noexcept {
     const Grading neutral;
     return temperature == neutral.temperature && tint == neutral.tint && hue == neutral.hue && saturation == neutral.saturation && contrast == neutral.contrast && brightness == neutral.brightness && lift == neutral.lift && gamma == neutral.gamma && gain == neutral.gain && !lut.isValid();
@@ -269,6 +279,22 @@ void Camera3D::checkLogarithmicDepth() const {
     if (obliquePlane) {
         throw std::invalid_argument("A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.");
     }
+}
+
+void Camera3D::cut() noexcept {
+    ++cuts;
+}
+
+void Camera3D::checkBackground() const {
+    if (clear != Clear::Image) {
+        return;
+    }
+
+    if (!background.image.isValid()) {
+        throw std::invalid_argument("A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.");
+    }
+
+    background.check();
 }
 
 void Camera3D::checkEffects() const {

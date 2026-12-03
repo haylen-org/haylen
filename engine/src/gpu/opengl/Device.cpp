@@ -125,8 +125,9 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> depthWithStencil = DriverIssues::find(driver, DriverIssues::Issue::MakeFloatDepthWithStencil);
     const std::optional<std::string_view> laterDepthLayers = DriverIssues::find(driver, DriverIssues::Issue::NoDepthLayers);
     const std::optional<std::string_view> refusedSamples = DriverIssues::find(driver, DriverIssues::Issue::NoMultisampledTextures);
+    const std::optional<std::string_view> colorlessDepth = DriverIssues::find(driver, DriverIssues::Issue::NoColorlessFragmentDepth);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples, colorlessDepth}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -140,6 +141,7 @@ void Device::applyDriverIssues() {
     samplesClearedByDrawing = sampleClears.has_value();
     depthLayers = !laterDepthLayers.has_value();
     multisampledTextures = gl.getFeatures().multisampledTextures && !refusedSamples.has_value();
+    colorlessFragmentDepth = !colorlessDepth.has_value();
 
     if (noGpuDisjoint) {
         timer.setReadsDisjoint(false);
@@ -173,6 +175,7 @@ void Device::readCapabilities() {
     capabilities.depthLayers = depthLayers;
     capabilities.imageViews = features.textureView;
     capabilities.multisampledTextures = multisampledTextures;
+    capabilities.colorlessFragmentDepth = colorlessFragmentDepth;
     capabilities.originTopLeft = false;
     capabilities.depthRange = features.clipControl ? math::Mat4::DepthRange::ZeroToOne : math::Mat4::DepthRange::NegativeOneToOne;
     capabilities.independentBlend = features.drawBuffersIndexed;

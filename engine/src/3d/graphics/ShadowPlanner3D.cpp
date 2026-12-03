@@ -47,7 +47,8 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
 }
 
 bool ShadowPlanner3D::casts(const Material3D& material) noexcept {
-    return material.getOptions().alphaMode != Material3D::AlphaMode::Blend;
+    const Material3D::Options& options = material.getOptions();
+    return options.alphaMode != Material3D::AlphaMode::Blend && !options.overlay;
 }
 
 void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera) const noexcept {
