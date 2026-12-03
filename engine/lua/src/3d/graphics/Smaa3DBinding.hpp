@@ -29,7 +29,7 @@ class Smaa3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 4> kFields{"threshold", "localContrast", "searchSteps", "cornerRounding"};
+    static constexpr std::array<std::string_view, 5> kFields{"threshold", "localContrast", "searchSteps", "cornerRounding", "diagonalSteps"};
 };
 
 } // namespace haylen::lua::graphics3d

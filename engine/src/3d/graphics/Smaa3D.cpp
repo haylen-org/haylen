@@ -64,6 +64,10 @@ void Smaa3D::Options::check() const {
     if (searchSteps < 1 || searchSteps > kMaxSearchSteps) {
         throw std::invalid_argument(std::format("The search steps of subpixel morphological antialiasing must be from 1 to {}.", kMaxSearchSteps));
     }
+
+    if (diagonalSteps < 0 || diagonalSteps > kMaxDiagonalSteps) {
+        throw std::invalid_argument(std::format("The diagonal steps of subpixel morphological antialiasing must be from 0 to {}.", kMaxDiagonalSteps));
+    }
 }
 
 void Smaa3D::State::loadShader() {
@@ -140,7 +144,7 @@ Antialiasing3D::Result Smaa3D::render(const Frame& frame) {
     const gpu::Device::ColorAttachment edgesColor{.image = images.edges.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, edgesColor, frame.width, frame.height, edges, light, std::as_bytes(std::span(&edging, 1)), "haylen-smaa3d-edges-pass");
 
-    const State::Block weighing{.settings = {static_cast<float>(options.searchSteps), options.cornerRounding, 0.0F, 0.0F}};
+    const State::Block weighing{.settings = {static_cast<float>(options.searchSteps), options.cornerRounding, static_cast<float>(options.diagonalSteps), 0.0F}};
     gpu::Device::Bindings edgeBindings;
     edgeBindings.textures[State::kLightSlot] = images.edges.get();
     edgeBindings.samplers[State::kLightSlot] = nearest;

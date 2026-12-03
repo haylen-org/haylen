@@ -34,6 +34,7 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
+#include "haylen/3d/graphics/Smaa3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -932,6 +933,89 @@ TEST_P(GpuRenderer3DTest, TurnsTheStairsOfALeaningEdgeIntoARampAndKeepsAnUpright
     world->setTransform(wall, placeWall(0.0F));
     const graphics::Image upright = readScene();
     EXPECT_EQ(countPartial(upright), 0);
+}
+
+// A white square turned so its sides rise 4 pixels over 5 and fall 5 over 4, as lines close to the diagonal do, comes out of subpixel morphological antialiasing with each pixel along its sides and at its corners near the share of the pixel that the square covers, closer than the search without diagonals takes it, which bends the line at every stair, while its corners stay closer to the square than the stairs of one frame, and no farther from it than the search without diagonals keeps them, since a run of stairs that reaches a corner of the square ends there instead of leaning on into the other side.
+TEST_P(GpuRenderer3DTest, RebuildsTheSlantedSidesAndTheCornersOfASquareToTheShareOfEachPixelThatItCoversWithSmaa) {
+    constexpr float kHalfSide = 15.0F;
+    constexpr int kSamples = 16;
+    const math::Vec2 middle{0.3F, -0.2F};
+    const float turn = std::atan2(4.0F, 5.0F);
+    const math::Vec2 along{std::cos(turn), std::sin(turn)};
+    const math::Vec2 across{-along.y, along.x};
+
+    // The orthographic view spans one meter in each pixel, with the middle of the view at the corner of four pixels.
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = static_cast<float>(kSize);
+    camera.samples = 1;
+    graphics3d::MeshData3D data;
+    for (const math::Vec2 corner : {math::Vec2{-1.0F, -1.0F}, math::Vec2{1.0F, -1.0F}, math::Vec2{1.0F, 1.0F}, math::Vec2{-1.0F, 1.0F}}) {
+        const math::Vec2 place = middle + along * (corner.x * kHalfSide) + across * (corner.y * kHalfSide);
+        data.positions.push_back({place.x, place.y, 0.0F});
+    }
+
+    data.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data), .materials = {white}}));
+
+    // The share of each pixel that the square covers, from a grid of points in the pixel, whose rows run down from the top of the view.
+    std::vector<float> covered(static_cast<std::size_t>(kSize * kSize));
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            int inside = 0;
+            for (int row = 0; row < kSamples; ++row) {
+                for (int column = 0; column < kSamples; ++column) {
+                    const math::Vec2 point{static_cast<float>(x - kSize / 2) + (static_cast<float>(column) + 0.5F) / kSamples, static_cast<float>(kSize / 2 - y) - (static_cast<float>(row) + 0.5F) / kSamples};
+                    const math::Vec2 offset = point - middle;
+                    inside += std::abs(math::Vec2::dot(offset, along)) < kHalfSide && std::abs(math::Vec2::dot(offset, across)) < kHalfSide ? 1 : 0;
+                }
+            }
+
+            covered[static_cast<std::size_t>(y * kSize + x)] = static_cast<float>(inside) / static_cast<float>(kSamples * kSamples);
+        }
+    }
+
+    // The mean difference over the pixels that the sides cross, and the largest over the pixels at the four corners.
+    // clang-format off
+    const auto measure = [&covered, &middle, &along, &across](const graphics::Image& image) {
+        float sum = 0.0F;
+        int count = 0;
+        float corners = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float expected = covered[static_cast<std::size_t>(y * kSize + x)];
+                const float difference = std::abs(readLight(image, x, y) - expected);
+                if (expected > 0.0F && expected < 1.0F) {
+                    sum += difference;
+                    ++count;
+                }
+
+                const math::Vec2 offset = math::Vec2{static_cast<float>(x - kSize / 2) + 0.5F, static_cast<float>(kSize / 2 - y) - 0.5F} - middle;
+                const bool corner = std::abs(std::abs(math::Vec2::dot(offset, along)) - kHalfSide) < 1.5F && std::abs(std::abs(math::Vec2::dot(offset, across)) - kHalfSide) < 1.5F;
+                corners = corner ? std::max(corners, difference) : corners;
+            }
+        }
+
+        return std::pair{sum / static_cast<float>(count), corners};
+    };
+    // clang-format on
+
+    const auto [aliased, aliasedCorners] = measure(readScene());
+    graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    methods.push_back(renderer.addAntialiasing("orthogonal", std::make_shared<graphics3d::Smaa3D>(fixture->engine().getGraphics(), graphics3d::Smaa3D::Options{.diagonalSteps = 0})));
+    camera.antialiasing = "orthogonal";
+    const auto [orthogonal, orthogonalCorners] = measure(readScene());
+    camera.antialiasing = "smaa";
+    const auto [diagonal, diagonalCorners] = measure(readScene());
+
+    // The stairs of one frame miss the share of each pixel by about a fifth, the line through each stair by about a tenth, and the line through each run of stairs by about a twentieth, while the corners stay closer to the square than the stairs.
+    EXPECT_GT(aliased, 0.15F);
+    EXPECT_LT(orthogonal, aliased * 0.7F);
+    EXPECT_LT(diagonal, 0.07F);
+    EXPECT_LT(diagonal, orthogonal * 0.7F);
+    EXPECT_LT(orthogonalCorners, aliasedCorners);
+    EXPECT_LT(diagonalCorners, aliasedCorners);
+    EXPECT_LE(diagonalCorners, orthogonalCorners);
 }
 
 // A leaning edge drawn at twice the size of its area averages two by two pixels into each pixel, so its stairs take steps of partial light while the inside and the outside of the wall keep theirs, and drawn at half the size it stretches between its pixels.

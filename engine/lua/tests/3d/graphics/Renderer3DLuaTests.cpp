@@ -124,7 +124,7 @@ TEST_F(Renderer3DLuaTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) 
         owner = {}
         steady = graphics3d.newTemporalAntialiasing({feedback = 0.95})
         soft = graphics3d.newFxaa({subpixel = 0.5})
-        stairs = graphics3d.newSmaa({threshold = 0.05, localContrast = 3, searchSteps = 24, cornerRounding = 0.5})
+        stairs = graphics3d.newSmaa({threshold = 0.05, localContrast = 3, searchSteps = 24, cornerRounding = 0.5, diagonalSteps = 12})
         connection = graphics3d.addAntialiasing('steady', steady, {owner = owner})
         camera.antialiasing = 'steady'
     )");
@@ -136,7 +136,7 @@ TEST_F(Renderer3DLuaTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) 
 
     fixture.runLua("camera.antialiasing = 'fxaa'");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
-    EXPECT_EQ(lua("return string.format('%.2f %.1f %d %.1f %s', stairs.threshold, stairs.localContrast, stairs.searchSteps, stairs.cornerRounding, stairs:support().state)"), "0.05 3.0 24 0.5 supported");
+    EXPECT_EQ(lua("return string.format('%.2f %.1f %d %.1f %d %s', stairs.threshold, stairs.localContrast, stairs.searchSteps, stairs.cornerRounding, stairs.diagonalSteps, stairs:support().state)"), "0.05 3.0 24 0.5 12 supported");
     fixture.runLua("camera.antialiasing = 'smaa'");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
     fixture.runLua("camera.resolutionScale = 2");
@@ -152,6 +152,7 @@ TEST_F(Renderer3DLuaTest, SmoothsTheEdgesWithTheAntialiasingThatTheCameraNames) 
     EXPECT_NE(lua("soft.subpixel = 2").find("The subpixel share of fast approximate antialiasing must be a number from 0 to 1."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newFxaa({quality = 1})").find("Unknown option \"quality\"."), std::string::npos);
     EXPECT_NE(lua("stairs.searchSteps = 0").find("The search steps of subpixel morphological antialiasing must be from 1 to 64."), std::string::npos);
+    EXPECT_NE(lua("stairs.diagonalSteps = 21").find("The diagonal steps of subpixel morphological antialiasing must be from 0 to 20."), std::string::npos);
     EXPECT_NE(lua("stairs.localContrast = 0.5").find("The local contrast of subpixel morphological antialiasing must be a finite number of at least 1."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newSmaa({threshold = 2})").find("The threshold and the corner rounding of subpixel morphological antialiasing must be numbers from 0 to 1."), std::string::npos);
     EXPECT_NE(lua("graphics3d.addAntialiasing('temporal', soft)").find("Another antialiasing of 3D views already has the name \"temporal\"."), std::string::npos);

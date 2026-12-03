@@ -1,4 +1,4 @@
--- Antialiasing: a fence of thin posts, a row of wires and a turning frame of thin bars in front of a bright sky, drawn with one sample or four, at half, native or twice the resolution, with or without fast approximate, subpixel morphological or temporal antialiasing, whose steps and crawling edges smooth, and a ball that jumps across the view without motion, which temporal antialiasing takes as new where it lands.
+-- Antialiasing: a fence of thin posts, a row of wires and a turning frame of thin bars in front of a bright sky, drawn with one sample or four, at half, native or twice the resolution, with or without fast approximate, subpixel morphological with or without its diagonal search or temporal antialiasing, whose steps and crawling edges smooth, and a ball that jumps across the view without motion, which temporal antialiasing takes as new where it lands.
 local debugging = require('haylen.debug')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -12,7 +12,7 @@ local shapes = require('categories.graphics-3d.shapes')
 
 local Antialiasing = haylen.class('Antialiasing', Test)
 
-local kMethods = {{id = 'temporal', text = 'Temporal'}, {id = 'fxaa', text = 'Fast approximate'}, {id = 'smaa', text = 'Subpixel morphological'}, {id = 'none', text = 'None'}}
+local kMethods = {{id = 'temporal', text = 'Temporal'}, {id = 'fxaa', text = 'Fast approximate'}, {id = 'smaa', text = 'Subpixel morphological'}, {id = 'stairs', text = 'Morphological without diagonals'}, {id = 'none', text = 'None'}}
 local kSamples = {{id = '1', text = 'One sample'}, {id = '4', text = 'Four samples'}}
 local kScales = {{id = '0.5', text = 'Half'}, {id = '1', text = 'Native'}, {id = '2', text = 'Twice'}}
 local kJumps = {{id = 'teleport', text = 'Teleport'}, {id = 'move', text = 'Move with motion'}}
@@ -50,10 +50,11 @@ function Antialiasing:enter()
     self.world:addLight({type = 'hemisphere', color = {r = 0.75, g = 0.85, b = 1, a = 1}, groundColor = {r = 0.35, g = 0.3, b = 0.25, a = 1}, intensity = 0.8})
     self.world:addLight({type = 'directional', color = {r = 1, g = 0.95, b = 0.85, a = 1}, intensity = 3, direction = m.vec3(-0.5, -0.8, -0.4), castsShadows = true})
     self.teleports = true
+    graphics3d.addAntialiasing('stairs', graphics3d.newSmaa({diagonalSteps = 0}), {owner = self})
     self.eye = graphics3d.newCamera({position = m.vec3(0.5, 1.4, 3.6), clearColor = {r = 0.62, g = 0.76, b = 0.94, a = 1}, antialiasing = 'temporal', samples = 1})
     self.eye:lookAt(m.vec3(0, 0.9, -1.5))
     self:frame({
-        hint = 'With one sample and no antialiasing the posts, the wires and the turning frame show hard steps that crawl as the frame turns. Temporal antialiasing smooths them over the frames, fast approximate antialiasing smooths the steps of each frame, and subpixel morphological antialiasing turns the long steps of each frame into ramps while the upright posts stay sharp. Twice the resolution draws four pixels for each pixel and averages them, and half the resolution stretches a softer image. The ball jumps every second: teleported, it lands clean, and moved with motion, temporal antialiasing takes the jump as motion.',
+        hint = 'With one sample and no antialiasing the posts, the wires and the turning frame show hard steps that crawl as the frame turns. Temporal antialiasing smooths them over the frames, fast approximate antialiasing smooths the steps of each frame, and subpixel morphological antialiasing turns the long steps of each frame into ramps while the upright posts stay sharp, and follows the bars that lean close to the diagonal as straight lines, which bend at every step without its diagonal search. Twice the resolution draws four pixels for each pixel and averages them, and half the resolution stretches a softer image. The ball jumps every second: teleported, it lands clean, and moved with motion, temporal antialiasing takes the jump as motion.',
         code = kCode,
         controls = {
             ui.formField{label = 'Method', ui.stepper{id = 'method', items = kMethods, selected = 'temporal', onChange = function(event) self.eye.antialiasing = event.value ~= 'none' and event.value or nil end}},

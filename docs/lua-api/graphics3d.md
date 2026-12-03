@@ -805,12 +805,14 @@ A subpixel morphological antialiasing with options of its own, which turns the s
 | `localContrast` | number | `2` | How many times a change around a pixel may be stronger than its own before its edge goes, 1 or more. |
 | `searchSteps` | integer | `16` | The most pixels that the search follows an edge each way, from 1 to 64. |
 | `cornerRounding` | number | `0.25` | The share of the blend that the sharp corner of a shape keeps, from 0 for square corners to 1 for corners rounded as any stair. |
+| `diagonalSteps` | integer | `8` | The most pixels that the search follows a run of stairs one pixel long each way, as a line close to the diagonal draws, from 0 to 20, where 0 takes such a run as stairs of their own. |
 
 A value that a check refuses raises its sentence:
 
 - `The threshold and the corner rounding of subpixel morphological antialiasing must be numbers from 0 to 1.`
 - `The local contrast of subpixel morphological antialiasing must be a finite number of at least 1.`
 - `The search steps of subpixel morphological antialiasing must be from 1 to 64.`
+- `The diagonal steps of subpixel morphological antialiasing must be from 0 to 20.`
 
 ### graphics3d.newSmaa(options)
 

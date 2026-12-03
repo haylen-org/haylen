@@ -24,6 +24,7 @@ int Smaa3DBinding::create(lua_State* L) {
         lua::Table::readField(L, 1, "localContrast", options.localContrast);
         lua::Table::readField(L, 1, "searchSteps", options.searchSteps);
         lua::Table::readField(L, 1, "cornerRounding", options.cornerRounding);
+        lua::Table::readField(L, 1, "diagonalSteps", options.diagonalSteps);
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -32,7 +33,7 @@ int Smaa3DBinding::create(lua_State* L) {
 }
 
 void Smaa3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Smaa3D>(L).property("threshold", &lua::Binding::native<&ViewEffect3DBinding::getOption<Smaa3D, &Smaa3D::Options::threshold>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Smaa3D, &Smaa3D::Options::threshold>>).property("localContrast", &lua::Binding::native<&ViewEffect3DBinding::getOption<Smaa3D, &Smaa3D::Options::localContrast>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Smaa3D, &Smaa3D::Options::localContrast>>).property("searchSteps", &lua::Binding::native<&ViewEffect3DBinding::getOption<Smaa3D, &Smaa3D::Options::searchSteps>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Smaa3D, &Smaa3D::Options::searchSteps>>).property("cornerRounding", &lua::Binding::native<&ViewEffect3DBinding::getOption<Smaa3D, &Smaa3D::Options::cornerRounding>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Smaa3D, &Smaa3D::Options::cornerRounding>>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<Smaa3D>>).meta("__eq", &lua::Userdata::equal<Smaa3D>).install();
+    lua::ClassBuilder<Smaa3D>(L).property("threshold", &lua::Binding::native<&ViewEffect3DBinding::getOption<Smaa3D, &Smaa3D::Options::threshold>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Smaa3D, &Smaa3D::Options::threshold>>).property("localContrast", &lua::Binding::native<&ViewEffect3DBinding::getOption<Smaa3D, &Smaa3D::Options::localContrast>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Smaa3D, &Smaa3D::Options::localContrast>>).property("searchSteps", &lua::Binding::native<&ViewEffect3DBinding::getOption<Smaa3D, &Smaa3D::Options::searchSteps>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Smaa3D, &Smaa3D::Options::searchSteps>>).property("cornerRounding", &lua::Binding::native<&ViewEffect3DBinding::getOption<Smaa3D, &Smaa3D::Options::cornerRounding>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Smaa3D, &Smaa3D::Options::cornerRounding>>).property("diagonalSteps", &lua::Binding::native<&ViewEffect3DBinding::getOption<Smaa3D, &Smaa3D::Options::diagonalSteps>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Smaa3D, &Smaa3D::Options::diagonalSteps>>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<Smaa3D>>).meta("__eq", &lua::Userdata::equal<Smaa3D>).install();
 }
 
 } // namespace haylen::lua::graphics3d
