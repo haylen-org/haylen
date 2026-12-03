@@ -3,7 +3,7 @@
 # The command "restore <key> <save> <path>..." extracts the archive of the key when the bucket holds it, through a file of the temporary folder of the runner. The value <save> is "missing" when the job saves the cache that the bucket lacks, which goes into the list that "save" uploads once the job succeeded, and "never" otherwise.
 set -euo pipefail
 
-# The configuration next to the script makes "aws s3 cp" read an object, or a part of it, again when its body stops arriving.
+# The configuration next to the script makes "aws s3 cp" read a part of an object again when its connection is reset or stops receiving.
 AWS_CONFIG_FILE="$(dirname "${BASH_SOURCE[0]}")/aws-cli.config"
 export AWS_CONFIG_FILE
 export AWS_DEFAULT_REGION="$SCCACHE_REGION"

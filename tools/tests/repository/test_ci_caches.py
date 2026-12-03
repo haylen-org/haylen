@@ -1,8 +1,16 @@
 import importlib.util
 import re
+import shutil
+import socket
+import struct
 import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -55,6 +63,75 @@ class CiCachesTest:
         def __call__(self, command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
             self.commands.append((command, options["env"]))
             return subprocess.CompletedProcess(command, self.status, "", self.error)
+
+    class ResettingObject(BaseHTTPRequestHandler):
+        """Serves one object through the S3 API as R2 does, with a range or without one, and resets the connection after a third of the first body it sends, as R2 did to a read of CI. It records the range of every read and counts the resets it sent."""
+
+        BODY = bytes(range(256)) * 4096
+        # The option of the sockets of macOS that tells how many bytes of the output the reader has not acknowledged.
+        SO_NWRITE = 0x1024
+        protocol_version = "HTTP/1.1"
+        reads: ClassVar[list[str | None]] = []
+        resets: ClassVar[int] = 0
+
+        def send_headers(self, status: int, length: int, content_range: str | None) -> None:
+            self.send_response(status)
+            self.send_header("Content-Length", str(length))
+            self.send_header("ETag", '"0123456789abcdef"')
+            self.send_header("Last-Modified", "Mon, 30 Nov 2026 00:00:00 GMT")
+            self.send_header("Accept-Ranges", "bytes")
+            if content_range is not None:
+                self.send_header("Content-Range", content_range)
+            self.end_headers()
+
+        def do_HEAD(self) -> None:
+            self.send_headers(200, len(self.BODY), None)
+
+        def do_GET(self) -> None:
+            requested = self.headers.get("Range")
+            CiCachesTest.ResettingObject.reads.append(requested)
+            first, last = 0, len(self.BODY) - 1
+            if requested is None:
+                self.send_headers(200, len(self.BODY), None)
+            else:
+                bounds = re.fullmatch(r"bytes=(\d+)-(\d*)", requested)
+                assert bounds is not None
+                first = int(bounds[1])
+                last = min(int(bounds[2] or last), last)
+                self.send_headers(206, last - first + 1, f"bytes {first}-{last}/{len(self.BODY)}")
+            body = self.BODY[first : last + 1]
+            if len(CiCachesTest.ResettingObject.reads) > 1:
+                self.wfile.write(body)
+                return
+
+            # The reset follows the bytes that the reader acknowledged, since a reset that overtakes them misses the sequence that the reader expects and is dropped, and a reader that acknowledges nothing for 10 seconds gets no reset, which the test counts.
+            self.wfile.write(body[: len(body) // 3])
+            deadline = time.monotonic() + 10
+            while CiCachesTest.ResettingObject.unacknowledged(self.connection) > 0:
+                if time.monotonic() > deadline:
+                    return
+                time.sleep(0.001)
+
+            # A linger of no time makes the close send a reset instead of the end of the stream.
+            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            self.rfile.close()
+            self.connection.close()
+            self.close_connection = True
+            CiCachesTest.ResettingObject.resets += 1
+
+        @staticmethod
+        def unacknowledged(connection: socket.socket) -> int:
+            """The bytes that the connection sent and its reader has not acknowledged yet, which macOS reports as an option of the socket and Linux through the size of the output queue."""
+            if sys.platform == "darwin":
+                return connection.getsockopt(socket.SOL_SOCKET, CiCachesTest.ResettingObject.SO_NWRITE)
+            # The modules of the terminal of POSIX systems exist only there, and the test skips on Windows before it reaches them.
+            fcntl = importlib.import_module("fcntl")
+            termios = importlib.import_module("termios")
+            queue = fcntl.ioctl(connection.fileno(), termios.TIOCOUTQ, bytes(4))
+            return struct.unpack("i", queue)[0]
+
+        def log_message(self, format: str, *arguments: object) -> None:
+            pass
 
     @staticmethod
     def sources_class() -> type:
@@ -238,6 +315,7 @@ class CiCachesTest:
     def test_an_empty_list_of_the_bucket_restores_nothing(self, tmp_path: Path):
         bucket = CiCachesTest.Bucket()
         bucket.objects["dependencies/sources/Linux/lists/pins/e3b0c44298fc1c14.txt"] = (b"", "2026-11-30T00:00:00+00:00")
+        bucket.failing = {"dependencies/sources/Linux/lists/pins/e3b0c44298fc1c14.txt"}
         packages = [("harfbuzz", "origin", CiCachesTest.HARFBUZZ)]
 
         downloaded, uploads, _ = CiCachesTest.job(tmp_path / "job", bucket, "pins", packages)
@@ -245,7 +323,7 @@ class CiCachesTest:
         assert downloaded == ["harfbuzz"]
         assert len(uploads) == 2
 
-    def test_the_bucket_reads_through_the_client_that_reads_a_stalled_body_again(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    def test_the_bucket_reads_through_the_client_that_reads_a_reset_part_again(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         aws = CiCachesTest.AwsCli()
         monkeypatch.setattr(subprocess, "run", aws)
         bucket = CiCachesTest.sources_class().Bucket("haylen-ci", "https://bucket.example", "auto")
@@ -256,9 +334,40 @@ class CiCachesTest:
 
         assert command[:3] == ["aws", "s3", "cp"]
         assert configuration == CiCachesTest.ACTIONS / "caches" / "aws-cli.config"
-        assert "preferred_transfer_client = classic" in configuration.read_text(encoding="utf-8")
+        assert "preferred_transfer_client = crt" in configuration.read_text(encoding="utf-8")
+        assert "max_concurrent_requests = 10" in configuration.read_text(encoding="utf-8")
         assert 'AWS_CONFIG_FILE="$(dirname "${BASH_SOURCE[0]}")/aws-cli.config"' in caches
         assert "s3api get-object" not in caches
+
+    def test_a_read_whose_connection_the_bucket_resets_reads_the_part_again(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+        if sys.platform == "win32":
+            pytest.skip("Python on Windows cannot tell when the reader of a connection acknowledged its bytes, which the reset of the test waits for.")
+        if shutil.which("aws") is None:
+            pytest.skip('This machine lacks the AWS CLI, whose command "aws s3 cp" reads the caches of CI.')
+        for name in ("AWS_PROFILE", "AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3", "AWS_SESSION_TOKEN"):
+            monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv("AWS_ACCESS_KEY_ID", "key")
+        monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
+        monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "credentials"))
+        CiCachesTest.ResettingObject.reads = []
+        CiCachesTest.ResettingObject.resets = 0
+        server = ThreadingHTTPServer(("127.0.0.1", 0), CiCachesTest.ResettingObject)
+        serving = threading.Thread(target=server.serve_forever)
+        serving.start()
+        bucket = CiCachesTest.sources_class().Bucket("haylen-ci", f"http://127.0.0.1:{server.server_address[1]}", "auto")
+        archive = tmp_path / "source.tar.zst"
+
+        try:
+            bucket.download("dependencies/sources/Linux/packages/volk/origin-0427.tar.zst", len(CiCachesTest.ResettingObject.BODY), archive)
+        finally:
+            server.shutdown()
+            serving.join()
+            server.server_close()
+
+        assert archive.read_bytes() == CiCachesTest.ResettingObject.BODY
+        assert CiCachesTest.ResettingObject.resets == 1
+        assert len(CiCachesTest.ResettingObject.reads) == 2
+        assert CiCachesTest.ResettingObject.reads[0] == CiCachesTest.ResettingObject.reads[1]
 
     def test_a_read_that_fails_names_the_object_its_size_and_the_time(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         stalled = 'aws: [ERROR]: Read timeout on endpoint URL: "None"'

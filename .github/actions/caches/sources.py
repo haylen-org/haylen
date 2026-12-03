@@ -59,7 +59,7 @@ class DependencySources:
             return {item["Key"]: DependencySources.Object(item["LastModified"], item["Size"]) for item in listing.get("Contents", [])}
 
         def download(self, key: str, size: int, path: Path) -> None:
-            # The classic transfer client, which the configuration names, reads the object again when its body stops arriving.
+            # The CRT transfer client, which the configuration names, reads a part of the object again when its connection is reset or stops receiving.
             self.run(["s3", "cp", f"s3://{self.name}/{key}", str(path), "--only-show-errors"], f'the object "{key}" of {size} bytes')
 
         def create(self, path: Path, key: str) -> bool:
@@ -150,6 +150,9 @@ class DependencySources:
         self.state.write_text(json.dumps({"system": system, "pins": pins, "restored": present}), encoding="utf-8")
 
     def read_list(self, key: str, size: int) -> list[str]:
+        # The CRT transfer client reads an object in ranges, which R2 refuses for an object of no bytes, and a list of no bytes names no source.
+        if size == 0:
+            return []
         with tempfile.TemporaryDirectory(dir=self.temporary) as temporary:
             path = Path(temporary) / "list.txt"
             self.bucket.download(key, size, path)
