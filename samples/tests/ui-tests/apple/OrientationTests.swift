@@ -7,6 +7,11 @@ class OrientationTests: HaylenUITestCase {
 
     var multitasking: Multitasking?
 
+    // The test project is an app of landscape.
+    override var startOrientation: UIDeviceOrientation? {
+        .landscapeLeft
+    }
+
     override func setUp() async throws {
         try await super.setUp()
         try XCTSkipUnless(isPad, "Only an iPad gives an app of landscape a window of the other shape.")
@@ -33,7 +38,6 @@ class OrientationTests: HaylenUITestCase {
     }
 
     func testATallWindowBesideAnotherAppFitsTheWholeDesign() throws {
-        turnDevice(.landscapeLeft)
         multitasking = setMultitasking(.windowedApps)
         // A window that fills the screen hides its controls, so a drag of its corner makes it a window of its own first.
         resizeWindow(by: CGVector(dx: -300, dy: -300))

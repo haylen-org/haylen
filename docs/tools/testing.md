@@ -622,6 +622,7 @@ The class `HaylenUITestCase` starts the app again for each test, with the launch
 | Helper | What it does |
 | --- | --- |
 | `launchArguments` | The launch arguments of the app, which a test class overrides, empty by default. |
+| `startOrientation` | The orientation that the iPhone or the iPad takes before the app starts, which a test class of an app of one orientation names, since an iPad held in the other one shows the screen that asks to turn the device over a full screen app. It is `nil` by default, which leaves the device as it is. |
 | `resetResources` | The resources, such as `.camera` or `.location`, whose authorization the app loses before it starts, so their prompts show again whatever a test before answered. The authorization of notifications resets only when the app installs again, which each run does. |
 | `element(_:)`, `element(matching:)`, `element(startingWith:)` | The first element of the app whose label is the text, matches the regular expression or starts with the text. |
 | `waitFor(_:)`, `tap(_:)` | Waits until an element exists, and taps the element with the text on every platform but the Apple TV, which has no taps. |

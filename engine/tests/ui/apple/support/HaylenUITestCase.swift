@@ -25,6 +25,13 @@ class HaylenUITestCase: XCTestCase {
     var simulatesLocation = false
 #endif
 
+#if os(iOS)
+    // The orientation that the device takes before the app starts, which a test class of an app of one orientation names, since an iPad held in the other one gives the app a window of the other shape, which the engine covers with the screen that asks to turn the device. Nil leaves the device as it is.
+    var startOrientation: UIDeviceOrientation? {
+        nil
+    }
+#endif
+
     // The tests drive the app on the main actor, as XCUIApplication requires. XCTest declares the synchronous setUp and tearDown without an actor, so the class overrides their async variants, which run on the main actor.
     override func setUp() async throws {
         continueAfterFailure = false
@@ -42,6 +49,11 @@ class HaylenUITestCase: XCTestCase {
         }
 #endif
         app.launchArguments = launchArguments.isEmpty ? [] : ["--"] + launchArguments
+#if os(iOS)
+        if let startOrientation {
+            XCUIDevice.shared.orientation = startOrientation
+        }
+#endif
 #if os(tvOS)
         // An Apple TV that sleeps launches no app, and a press of its remote wakes it, as the press of a person does. The press is an arrow, which moves only the focus of the screen in front, since tvOS acts on the Home button a moment later, when it would send the app that just launched to the background.
         XCUIRemote.shared.press(.down)

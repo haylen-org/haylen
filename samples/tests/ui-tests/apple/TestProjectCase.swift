@@ -11,6 +11,13 @@ class TestProjectCase: HaylenUITestCase {
         ["--test", code]
     }
 
+#if os(iOS)
+    // The test project is an app of landscape.
+    override var startOrientation: UIDeviceOrientation? {
+        .landscapeLeft
+    }
+#endif
+
     override func setUp() async throws {
         try await super.setUp()
         waitFor(element(code))

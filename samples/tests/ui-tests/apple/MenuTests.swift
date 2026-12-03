@@ -8,6 +8,13 @@ class MenuTests: HaylenUITestCase {
         ["--test", "VRN-008"]
     }
 
+#if os(iOS)
+    // The test project is an app of landscape.
+    override var startOrientation: UIDeviceOrientation? {
+        .landscapeLeft
+    }
+#endif
+
     // The most drags that bring the first category back into view, and how far each drags the list down.
     static let drags = 8
     static let dragDistance: CGFloat = 200

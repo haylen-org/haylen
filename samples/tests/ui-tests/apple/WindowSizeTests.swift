@@ -5,11 +5,14 @@ import XCTest
 class WindowSizeTests: HaylenUITestCase {
     var multitasking: Multitasking?
 
+    // The test project is an app of landscape, which covers a tall window that fills the screen with its turn screen.
+    override var startOrientation: UIDeviceOrientation? {
+        .landscapeLeft
+    }
+
     override func setUp() async throws {
         try await super.setUp()
         try XCTSkipUnless(isPad, "Only an iPad resizes the windows of apps.")
-        // The test project is an app of landscape, which covers a tall window that fills the screen with its turn screen.
-        turnDevice(.landscapeLeft)
         multitasking = setMultitasking(.windowedApps)
         tap("Platform")
         tap("PLT-003  Window and device")
