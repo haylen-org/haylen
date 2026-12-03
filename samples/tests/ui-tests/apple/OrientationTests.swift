@@ -5,8 +5,6 @@ import XCTest
 class OrientationTests: HaylenUITestCase {
     static let turnCaption = "Turn your device to landscape."
 
-    var multitasking: Multitasking?
-
     // The test project is an app of landscape.
     override var startOrientation: UIDeviceOrientation? {
         .landscapeLeft
@@ -18,10 +16,6 @@ class OrientationTests: HaylenUITestCase {
     }
 
     override func tearDownApp() throws {
-        if let multitasking {
-            arrangeWindow("Fill")
-            setMultitasking(multitasking)
-        }
         XCUIDevice.shared.orientation = .landscapeLeft
         try super.tearDownApp()
     }
@@ -38,7 +32,7 @@ class OrientationTests: HaylenUITestCase {
     }
 
     func testATallWindowBesideAnotherAppFitsTheWholeDesign() throws {
-        multitasking = setMultitasking(.windowedApps)
+        setMultitasking(.windowedApps)
         // A window that fills the screen hides its controls, so a drag of its corner makes it a window of its own first.
         resizeWindow(by: CGVector(dx: -300, dy: -300))
         arrangeWindow("Left")

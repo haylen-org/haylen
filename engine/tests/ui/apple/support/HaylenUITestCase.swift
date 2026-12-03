@@ -410,9 +410,24 @@ class HaylenUITestCase: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1))
     }
 
+    // The way iPadOS shows windows that the test chose last, and whether the test moved or resized the window of the app, which the end of the test gives back.
+    var multitasking: Multitasking?
+    var changedWindow = false
+
+    // Chooses how iPadOS shows windows in the settings of the system until the test ends. Each change that a test makes registers a teardown block of its own that gives it back, so a failure that ends the test or another teardown block never leaves the iPad changed.
+    func setMultitasking(_ mode: Multitasking) {
+        let previous = chooseMultitasking(mode)
+        if multitasking == nil {
+            addTeardownBlock { [self] in
+                chooseMultitasking(previous)
+            }
+        }
+        multitasking = mode
+    }
+
     // Chooses how iPadOS shows windows in the settings of the system, returns the way it showed them before and brings the app back to the front.
     @discardableResult
-    func setMultitasking(_ mode: Multitasking) -> Multitasking {
+    func chooseMultitasking(_ mode: Multitasking) -> Multitasking {
         let settings = Self.settings
         settings.launch()
         let section = settings.buttons["com.apple.settings.multitaskingAndGestures"]
@@ -428,20 +443,38 @@ class HaylenUITestCase: XCTestCase {
         return previous
     }
 
-    // Picks one of the arrangements that the window controls of iPadOS offer from a long press on their zoom button, such as "Left", "Right" or "Fill".
+    // Picks one of the arrangements that the window controls of iPadOS offer from a long press on their zoom button, such as "Left", "Right" or "Fill", until the test ends. A window tiled to one half waits beside the Home Screen, which offers the other half to a second app and keeps the controls of the window hidden, so the app comes back to the front, as a tap on its window does.
     func arrangeWindow(_ arrangement: String) {
+        restoreWindowWhenTheTestEnds()
         let system = Self.system
         waitFor(system.descendants(matching: .any)["window-controls:\(identifier!)"].firstMatch).tap()
         waitFor(system.buttons["Zoom-button"]).press(forDuration: 1)
         waitFor(system.buttons[arrangement]).tap()
+        app.activate()
     }
 
-    // Drags the bottom right corner of the window of the app by the distance in points, which resizes the window.
+    // Drags the bottom right corner of the window of the app by the distance in points, which resizes the window until the test ends.
     func resizeWindow(by distance: CGVector) {
+        restoreWindowWhenTheTestEnds()
         let frame = windowFrame
         let screen = Self.system.coordinate(withNormalizedOffset: .zero)
         let corner = screen.withOffset(CGVector(dx: frame.maxX - 4, dy: frame.maxY - 4))
         corner.press(forDuration: 0.5, thenDragTo: corner.withOffset(distance))
+    }
+
+    // Registers once a teardown block that makes the window fill the screen again in Windowed Apps, which iPadOS remembers for the next time it shows windows that way. The block runs before the one that gives back the way iPadOS showed windows, since a test chooses that way before it changes the window.
+    func restoreWindowWhenTheTestEnds() {
+        if changedWindow {
+            return
+        }
+
+        changedWindow = true
+        addTeardownBlock { [self] in
+            if multitasking != .windowedApps {
+                setMultitasking(.windowedApps)
+            }
+            arrangeWindow("Fill")
+        }
     }
 #endif
 }

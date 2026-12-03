@@ -3,8 +3,6 @@ import XCTest
 #if os(iOS)
 // The framebuffer of the app follows its window through the sizes of iPadOS: a window that fills the screen, tiled to each half and resized there, and resized by its corner in Stage Manager. The test "Window and device" shows the framebuffer, and the Debug engine checks at every frame that the view and its drawable cover the window, logging an error that fails the run when they part.
 class WindowSizeTests: HaylenUITestCase {
-    var multitasking: Multitasking?
-
     // The test project is an app of landscape, which covers a tall window that fills the screen with its turn screen.
     override var startOrientation: UIDeviceOrientation? {
         .landscapeLeft
@@ -13,19 +11,10 @@ class WindowSizeTests: HaylenUITestCase {
     override func setUp() async throws {
         try await super.setUp()
         try XCTSkipUnless(isPad, "Only an iPad resizes the windows of apps.")
-        multitasking = setMultitasking(.windowedApps)
+        setMultitasking(.windowedApps)
         tap("Platform")
         tap("PLT-003  Window and device")
         expectFramebufferFollowsWindow("full")
-    }
-
-    override func tearDownApp() throws {
-        if let multitasking {
-            setMultitasking(.windowedApps)
-            arrangeWindow("Fill")
-            setMultitasking(multitasking)
-        }
-        try super.tearDownApp()
     }
 
     func testTheFramebufferFollowsTheWindowInSplitView() throws {
