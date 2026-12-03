@@ -19,7 +19,7 @@ Last updated: 2026-12-02 12:15 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | batch32 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | Spot | us-east-1c | 2026-12-03 18:10 | 2026-12-03 23:10 by its timer | The 3D line before it lands: its 7 commits each alone with clang, then GCC, both sanitizers, Vulkan on lavapipe, OpenGL on llvmpipe, WebGL2 and WebGPU | About US$0.70 | Running |
 
 ### 🟣 Scaleway
 
