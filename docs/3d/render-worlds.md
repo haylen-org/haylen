@@ -134,6 +134,12 @@ A directional, spot or point light whose `contactShadows` is `true` also takes t
 local lamp = world:addLight({type = 'point', intensity = 60, position = m.vec3(0, 1.5, 0), range = 6, contactShadows = true})
 ```
 
+A directional, spot or point light whose `lensFlare` is `true` shows the flare of a lens in the views whose cameras name the effect `lensFlares`, as the [rendering guide](rendering.md#lens-flares) explains.
+
+```lua
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -0.4, -1), lensFlare = true})
+```
+
 ## Instances and their handles
 
 The function `world:add` returns a `MeshInstance3D`, whose properties read and write the world. The handle stays valid until the instance is removed. A removed instance reads `valid` as `false`, and its other properties raise an error. A later instance never takes the handle of a removed one, so a handle that an app kept by mistake never moves another object. An instance keeps its world alive, and a world takes only its own instances.

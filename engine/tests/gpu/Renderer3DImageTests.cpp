@@ -952,6 +952,35 @@ TEST_P(GpuRenderer3DTest, SpreadsTheGlowOfBrightLightWithTheBloomOfTheCamera) {
     EXPECT_LT(readLight(readScene(), near, kSize / 2), 0.002F);
 }
 
+// A point light off the middle of an empty view shows the glow of its flare at its place and a ghost past the middle of the view on the line from the light, and a wall that slides between the camera and the light hides the whole flare, whose points around the light then find a surface in front of it.
+TEST_P(GpuRenderer3DTest, ShowsTheFlareOfALightAlongTheLineThroughTheMiddleUntilAWallHidesIt) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const math::Vec3 place{0.6F, 0.4F, -3.0F};
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = 400.0F, .position = place, .lensFlare = true}));
+    camera.position = {};
+    camera.lookAt({0.0F, 0.0F, -1.0F});
+    camera.samples = 1;
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Vec3 light = camera.project(place, destination);
+    const math::Vec2 middle{kSide * 0.5F, kSide * 0.5F};
+    const math::Vec2 ghost = middle + (middle - math::Vec2{light.x, light.y}) * 0.5F;
+    const graphics::Image plain = readScene();
+    camera.postEffects = {"lensFlares"};
+    const graphics::Image flared = readScene();
+
+    EXPECT_LT(readLight(plain, static_cast<int>(light.x), static_cast<int>(light.y)), 0.002F);
+    EXPECT_GT(readLight(flared, static_cast<int>(light.x), static_cast<int>(light.y)), 0.05F);
+    EXPECT_GT(readLight(flared, static_cast<int>(ghost.x), static_cast<int>(ghost.y)), 0.002F);
+    EXPECT_LT(readLight(flared, 2, 2), 0.002F);
+
+    const graphics3d::Material3D black = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::black()});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {black}, .transform = math::Mat4::compose({0.0F, 0.0F, -1.0F}, math::Quat::identity(), {4.0F, 4.0F, 1.0F})}));
+    const graphics::Image hidden = readScene();
+    EXPECT_LT(readLight(hidden, static_cast<int>(light.x), static_cast<int>(light.y)), 0.002F);
+    EXPECT_LT(readLight(hidden, static_cast<int>(ghost.x), static_cast<int>(ghost.y)), 0.002F);
+}
+
 // A background image of four bands, red, green, blue and white, four times as wide as the square view, fills the view by its fit behind a small triangle in the middle: stretched, all four bands show, covering, the green and blue bands of its middle fill the view, and contained, the bands fill a strip a quarter of the view high, with the clear color above and below it.
 TEST_P(GpuRenderer3DTest, ShowsTheBackgroundImageBehindItsSurfacesByItsFit) {
     graphics::Image bands(4, 1);

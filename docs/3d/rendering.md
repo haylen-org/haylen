@@ -319,9 +319,31 @@ camera.postEffects = {'neon'}
 
 An emissive material glows once its `emissiveStrength` takes it far above white after the exposure, so a sign of strength 20 under an exposure of 1 glows while a lamp shade of strength 2 barely does. Bloom needs images of half floats that the device draws into, blends and filters, and a view on a device without them shows its light without the glow, which the log says once.
 
+### Lens flares
+
+A lens flare is the glow, the rings and the spots that a bright light scatters inside a lens of several glasses. They lie along the line from the light through the middle of the view and move as the light moves. Each light that asks for a flare with `lensFlare` shows one when the camera names `lensFlares`. Each element of a flare lies on that line by its `distance`, 0 at the light, 1 at the middle of the view and 2 at the mirror of the light, and has a `size` as a share of the height of the view, a `color` and an optional `image`, or a soft disc without one. The flare takes the color of the light and is as bright as the light that reaches the camera: the illuminance of a directional light, and the intensity of a point or spot light over the square of its distance, inside the cone of a spot light. The flare reads the depth of the view at 25 points around the light, within the `occlusionRadius` in pixels, and fades by the share of them where a surface lies in front of the light, so a light fades out as a surface slides in front of it.
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -0.4, -1), lensFlare = true})
+camera.postEffects = {'bloom', 'lensFlares'}
+
+-- A flare of three elements whose ghosts take an image of the app.
+local ghosts = graphics3d.newLensFlares({intensity = 0.5, elements = {
+    {distance = 0, size = 0.15, color = m.color(1, 0.9, 0.7, 1)},
+    {distance = 0.8, size = 0.05, image = assets.texture('images/ring.png')},
+    {distance = 1.6, size = 0.1, color = m.color(0.4, 0.6, 1, 1)},
+}})
+graphics3d.addPostEffect('ghosts', ghosts, {owner = self})
+```
+
+The flares draw into an image of half floats that the device draws into and blends, and a view on a device without it shows its light without them, which the log says once.
+
 ### Effects of the lens of plugins
 
-An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that the bloom implements. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view and the name it took, by which it finds its own settings there, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it.
+An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that the bloom and the lens flares implement. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view and the name it took, by which it finds its own settings there, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it.
 
 ## Effects of the screen
 

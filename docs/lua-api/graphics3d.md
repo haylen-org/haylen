@@ -30,6 +30,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newFxaa(options)`](#graphics3dnewfxaaoptions) | A new fast approximate antialiasing | [Fxaa3D](#fxaa3d) |
 | [`graphics3d.addPostEffect(name, effect, options)`](#graphics3daddposteffectname-effect-options) | A `Connection` | [Effects of the lens](#effects-of-the-lens) |
 | [`graphics3d.newBloom(options)`](#graphics3dnewbloomoptions) | A new bloom | [Bloom3D](#bloom3d) |
+| [`graphics3d.newLensFlares(options)`](#graphics3dnewlensflaresoptions) | New lens flares | [LensFlares3D](#lensflares3d) |
 
 ## Camera3D
 
@@ -591,6 +592,7 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `shadowBias` | number | `1` | How far a point moves toward the light before it looks up its shadow, in texels, 0 or more. |
 | `shadowNormalBias` | number | `1` | How far a point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light, 0 or more. A bias below 0 raises `The shadow biases of a light must be finite numbers of texels of 0 or more.` |
 | `contactShadows` | boolean | `false` | Whether a directional, spot or point light takes the contact shadows of the views whose cameras name `contactShadows`, for the first three such lights of a view, as the [rendering guide](../3d/rendering.md#contact-shadows) explains. |
+| `lensFlare` | boolean | `false` | Whether a directional, spot or point light shows the flare of a lens in the views whose cameras name `lensFlares`. |
 | `outerConeAngle` | number | `math.pi / 4` | The angle from the direction of a spot light, in radians, where its light ends. Angles that do not run from 0 or more to a larger outer angle of at most `math.pi / 2` raise `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` |
 | `size` | `Vec2` | `(1, 1)` | The width and the height of a rectangle light in meters, above 0. Another value raises `The size of a light must be a finite width and height in meters above 0.` |
 | `widthAxis` | `Vec3` | `(1, 0, 0)` | The direction that the width of a rectangle light runs along, turned to cross its `direction` at a length of 1. A vector along the direction raises `The width axis of a rectangle light must be a finite vector that does not lie along its direction.` |
@@ -791,11 +793,11 @@ camera.antialiasing = 'crisp'
 
 ## Effects of the lens
 
-An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, in the order that the `postEffects` of its camera name it, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The renderer offers `'bloom'` with its default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
+An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, in the order that the `postEffects` of its camera name it, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The renderer offers `'bloom'` and `'lensFlares'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
 
 ### graphics3d.addPostEffect(name, effect, options)
 
-Offers the effect, a `Bloom3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the effect, a `Bloom3D` or a `LensFlares3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -844,6 +846,47 @@ local graphics3d = require('haylen.graphics3d')
 local dusty = graphics3d.newBloom({intensity = 0.06, dirt = assets.texture('images/lens-dirt.png'), dirtIntensity = 3})
 graphics3d.addPostEffect('dusty', dusty)
 camera.postEffects = {'dusty'}
+```
+
+## LensFlares3D
+
+Lens flares with options of their own, the glow, rings and spots that a bright light scatters inside a lens, for each light whose `lensFlare` is `true`. Their properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `intensity` | number | `1` | The share of the light that the flares add to the view, 0 or more. |
+| `occlusionRadius` | number | `4` | The radius in pixels of the points around a light whose depth tells whether a surface hides it, 0 or more. |
+| `elements` | table | six elements | The list of the elements of each flare, from 1 to 16 tables with the fields below. Reading it returns a new list. |
+
+Each element is a table with these fields:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `distance` | number | `0` | Where the element lies on the line from the light through the middle of the view: 0 at the light, 1 at the middle and 2 at the mirror of the light. |
+| `size` | number | `0.1` | The width of the element as a share of the height of the view, above 0. |
+| `color` | `Color` | white | The sRGB color that the light of the flare takes. |
+| `image` | `Texture` or `nil` | `nil` | The flat image of the element, or a soft disc without one. |
+
+A value that a check refuses raises its sentence:
+
+- `The intensity and the occlusion radius of lens flares must be finite numbers of at least 0.`
+- `Lens flares take from 1 to 16 elements.`
+- `Each element of lens flares must have a finite distance and a finite size above 0.`
+- `The image of an element of lens flares must be a flat texture, not one of the kind "<kind>".`
+
+### graphics3d.newLensFlares(options)
+
+Returns new `LensFlares3D`, whose options are their properties. An unknown option or field of an element raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local warm = graphics3d.newLensFlares({intensity = 0.6, occlusionRadius = 6, elements = {
+    {distance = 0, size = 0.2, color = m.color(1, 0.8, 0.5, 1)},
+    {distance = 1.4, size = 0.06, color = m.color(1, 0.6, 0.3, 1)},
+}})
+graphics3d.addPostEffect('warmFlares', warm, {owner = self})
+camera.postEffects = {'warmFlares'}
 ```
 
 ## AmbientOcclusion3D

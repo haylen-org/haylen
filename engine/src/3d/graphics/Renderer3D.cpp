@@ -26,6 +26,7 @@
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/ContactShadows3D.hpp"
 #include "haylen/3d/graphics/Fxaa3D.hpp"
+#include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
@@ -1372,6 +1373,7 @@ void Renderer3D::State::runPostEffects(View& view) {
             .output = output,
             .viewMatrix = view.viewMatrix,
             .projection = view.projection,
+            .reconstruction = makeReconstruction(view),
             .lights = view.world->getLights(),
             .depth = drawsGBuffer(view) ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
             .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
@@ -2686,6 +2688,7 @@ Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addAntialiasing("temporal", std::make_shared<TemporalAntialiasing3D>(device)));
     static_cast<void>(addAntialiasing("fxaa", std::make_shared<Fxaa3D>(device)));
     static_cast<void>(addPostEffect("bloom", std::make_shared<Bloom3D>(device)));
+    static_cast<void>(addPostEffect("lensFlares", std::make_shared<LensFlares3D>(device)));
     for (const auto& [name, package] : State::kBuiltInToneMappings) {
         static_cast<void>(State::connect<graphics::Shader>(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
     }

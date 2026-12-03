@@ -31,7 +31,7 @@ class PostEffect3D {
         bool motion = false;
     };
 
-    // What an effect reads of a view: the devices it draws with, the camera, which holds every setting of the view, the name the effect took with `Renderer3D::addPostEffect`, by which it finds its own settings there, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames, the size of the view in pixels, the format of its light and whether that light is compressed as x / (1 + x), as in a view of 8 bits, the exposure that the light holds, the image of the light, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the effect may write its result into. The matrices of the view place points of the world on it, the lights of its world are those that its effects may draw from, and where the effect asked for them, the images of the G-buffer hold the depth of the surfaces with the depth it holds where no surface drew, their normals and roughness as `ViewEffect3D` describes them, and the motion of each pixel in pixels, current minus previous, without the jitter of either frame. `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, and `stillFrames` counts the frames in a row that drew the same camera, instances and lights.
+    // What an effect reads of a view: the devices it draws with, the camera, which holds every setting of the view, the name the effect took with `Renderer3D::addPostEffect`, by which it finds its own settings there, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames, the size of the view in pixels, the format of its light and whether that light is compressed as x / (1 + x), as in a view of 8 bits, the exposure that the light holds, the image of the light, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the effect may write its result into. The matrices of the view place points of the world on it, the numbers of `reconstruction` turn a depth of its depth image into a distance along the camera, the lights of its world are those that its effects may draw from, and where the effect asked for them, the images of the G-buffer hold the depth of the surfaces with the depth it holds where no surface drew, their normals and roughness as `ViewEffect3D` describes them, and the motion of each pixel in pixels, current minus previous, without the jitter of either frame. `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, and `stillFrames` counts the frames in a row that drew the same camera, instances and lights.
     struct Frame {
         graphics::Device& device;
         graphics::FrameComposer& composer;
@@ -49,6 +49,7 @@ class PostEffect3D {
         gpu::Device::Image output{};
         math::Mat4 viewMatrix;
         math::Mat4 projection;
+        ViewEffect3D::Reconstruction reconstruction;
         std::span<const RenderWorld3D::LightOptions> lights;
         gpu::Device::Image depth{};
         float farDepth = 1.0F;

@@ -21,6 +21,7 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -315,6 +316,25 @@ TEST_F(Renderer3DTest, SmoothsTheLightOfAViewWithTheAntialiasingOfItsCamera) {
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(refusal, "No antialiasing of 3D views has the name \"missing\". Add the antialiasing with \"addAntialiasing\" before a camera names it.");
+}
+
+// The lens flares of a view draw the elements of the flares of the lights that ask for them in a pass of their own, one draw for each element of each light, and add them to the light of the view in a second pass, while a view whose lights ask for no flare keeps its light as it is without a pass.
+TEST_F(Renderer3DTest, DrawsTheLensFlaresOfTheLightsThatAskForThem) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, -2.0F}});
+    camera.postEffects = {"lensFlares"};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    const std::size_t without = getGpu().getLastFrame().passes.size();
+
+    RenderWorld3D::LightOptions flaring = world->getLight(lamp);
+    flaring.lensFlare = true;
+    world->setLight(lamp, flaring);
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), without + 2U);
+
+    const auto elements = static_cast<int>(LensFlares3D::Options::defaultElements().size());
+    EXPECT_EQ(std::ranges::count(getGpu().getLastFrame().passes, elements, &gpu::NullDevice::PassRecord::draws), 1);
 }
 
 // The effects of the lens of a camera run in the order it names them, each on the light that the one before returned, under their names, with the G-buffer where one asks for it, and the built-in bloom draws its chain of passes, while a camera that names an effect that nobody added cannot draw.
@@ -1029,7 +1049,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     }
 
     static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .lensFlare = true}));
     std::vector<LightInstance3D> lights;
     for (int index = 0; index < 20; ++index) {
         lights.push_back(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {static_cast<float>(index % 5) - 2.0F, 1.0F, 0.0F}}));
@@ -1041,7 +1061,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     side.clear = Camera3D::Clear::Depth;
     side.antialiasing = "fxaa";
     camera.antialiasing = "temporal";
-    camera.postEffects = {"bloom"};
+    camera.postEffects = {"bloom", "lensFlares"};
     camera.depthPrepass = true;
     camera.clear = Camera3D::Clear::Image;
     camera.background.image = fixture.engine().getGraphics().createTexture(4, 4, math::Color::white());

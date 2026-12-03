@@ -173,6 +173,28 @@ TEST_F(Renderer3DLuaTest, RunsTheEffectsOfTheLensThatTheCameraNames) {
     EXPECT_NE(lua("graphics3d.addPostEffect('camera', camera)").find("an effect of the lens of 3D views"), std::string::npos);
 }
 
+// Lens flares take their intensity, the radius of their occlusion and their elements, which read back as tables, a light asks for its flare, a camera runs them by their name with the built-in ones, and elements without a size above 0 or beyond the most a flare takes are refused.
+TEST_F(Renderer3DLuaTest, RunsTheLensFlaresOfTheLightsThatAskForThem) {
+    // clang-format off
+    fixture.runLua(R"(
+        flares = graphics3d.newLensFlares({intensity = 2, occlusionRadius = 6, elements = {{distance = 0, size = 0.2, color = m.color(1, 0.5, 0.25, 1)}, {distance = 1.5, size = 0.05}}})
+        connection = graphics3d.addPostEffect('flares', flares)
+        sun = world:addLight({type = 'point', intensity = 100, position = m.vec3(0, 0, -3), lensFlare = true})
+        camera.postEffects = {'lensFlares', 'flares'}
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("local e = flares.elements return string.format('%.1f %.1f %d %.2f %.2f %.2f %s', flares.intensity, flares.occlusionRadius, #e, e[1].size, e[1].color.g, e[2].distance, tostring(sun.lensFlare))"), "2.0 6.0 2 0.20 0.50 1.50 true");
+    EXPECT_EQ(lua("return flares:support().state"), "supported");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(getStats().effects, 2U);
+
+    fixture.runLua("flares.elements = {{distance = 2, size = 0.1}}");
+    EXPECT_EQ(lua("return #flares.elements .. ' ' .. flares.elements[1].distance"), "1 2.0");
+    EXPECT_NE(lua("flares.elements = {{size = 0}}").find("Each element of lens flares must have a finite distance and a finite size above 0."), std::string::npos);
+    EXPECT_NE(lua("flares.elements = {}").find("Lens flares take from 1 to 16 elements."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newLensFlares({elements = {{angle = 1}}})").find("Unknown option \"angle\"."), std::string::npos);
+}
+
 // A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.
 TEST_F(Renderer3DLuaTest, TakesTheToneMappingThatTheCameraNames) {
     // clang-format off

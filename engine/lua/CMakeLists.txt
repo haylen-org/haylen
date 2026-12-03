@@ -69,6 +69,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/gltf/GltfBinding.cpp
   src/3d/graphics/AmbientOcclusion3DBinding.cpp
   src/3d/graphics/Bloom3DBinding.cpp
+  src/3d/graphics/LensFlares3DBinding.cpp
   src/3d/graphics/Camera3DBinding.cpp
   src/3d/graphics/ContactShadows3DBinding.cpp
   src/3d/graphics/Fxaa3DBinding.cpp
