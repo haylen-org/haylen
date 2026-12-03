@@ -1,4 +1,5 @@
 import xml.etree.ElementTree
+from collections.abc import Mapping
 from pathlib import Path
 
 from haylen.core.repository import Repository
@@ -8,8 +9,14 @@ from haylen.terminal import Terminal
 class GpuTestResults:
     """The results that a GPU test app writes on a device, an emulator or a simulator, as the XML of GoogleTest, with the images of the scenes that differ in folders next to them."""
 
-    # The variables of the tests and of GoogleTest that a run hands to the tests on a device, in a simulator or in the test app of Android.
-    VARIABLE_PREFIXES = ("HAYLEN_", "GTEST_")
+    # The variables of the tests that a run hands to the tests on a device, in a simulator or in the test app of Android, with every variable of GoogleTest, and no other variable of the machine, since the launch of an app on a device writes its variables into the log of the device.
+    VARIABLES = ("HAYLEN_TEST_GRAPHICS_API", "HAYLEN_TEST_GPU_SOFTWARE", "HAYLEN_TEST_GPU_LOW_POWER", "HAYLEN_GPU_REFERENCES")
+    GOOGLE_TEST_PREFIX = "GTEST_"
+
+    @staticmethod
+    def variables(environment: Mapping[str, str]) -> dict[str, str]:
+        """The variables of the environment that the tests read, which a run hands to the tests where they run."""
+        return {name: value for name, value in environment.items() if name in GpuTestResults.VARIABLES or name.startswith(GpuTestResults.GOOGLE_TEST_PREFIX)}
 
     @staticmethod
     def problem(results: Path) -> str | None:

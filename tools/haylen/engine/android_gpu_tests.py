@@ -110,7 +110,7 @@ class AndroidGpuTests:
 
     def launch_command(self, serial: str, api: str | None, environment: Mapping[str, str]) -> list[object]:
         """The command that stops the test app if it runs, starts it again and waits for its activity, with the variables of the tests as the string array extra `environment`, whose items `am` splits at the commas they do not escape."""
-        variables = {name: value for name, value in environment.items() if name.startswith(GpuTestResults.VARIABLE_PREFIXES)}
+        variables = GpuTestResults.variables(environment)
         if api:
             variables[DesktopGpuTests.API_VARIABLE] = api
         items = ",".join(f"{name}={value}".replace(",", "\\,") for name, value in sorted(variables.items()))

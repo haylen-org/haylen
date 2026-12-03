@@ -34,11 +34,11 @@ class AndroidGpuTestsTest:
     def test_the_app_starts_with_the_variables_of_the_tests_alone_and_escapes_their_commas(self, tmp_path):
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
         tests = AndroidGpuTests(recorded.context)
-        environment = {"GTEST_FILTER": "GpuBlendTest.*:Gpu*Test.Draws*", "HAYLEN_PROBE": "a,b", "HOME": "/home/me"}
+        environment = {"GTEST_FILTER": "GpuBlendTest.*:Gpu*Test.Draws*", "GTEST_PROBE": "a,b", "HAYLEN_R2_SECRET": "secret", "HOME": "/home/me"}
         command = [str(part) for part in tests.launch_command("SERIAL", "vulkan", environment)]
         assert command[1:10] == ["-s", "SERIAL", "shell", "am", "start", "-S", "-W", "-n", f"{AndroidGpuTests.APP}/android.app.NativeActivity"]
         assert command[10:12] == ["--esa", "environment"]
-        assert shlex.split(command[12]) == ["GTEST_FILTER=GpuBlendTest.*:Gpu*Test.Draws*,HAYLEN_PROBE=a\\,b,HAYLEN_TEST_GRAPHICS_API=vulkan"]
+        assert shlex.split(command[12]) == ["GTEST_FILTER=GpuBlendTest.*:Gpu*Test.Draws*,GTEST_PROBE=a\\,b,HAYLEN_TEST_GRAPHICS_API=vulkan"]
         assert "--esa" not in tests.launch_command("SERIAL", None, {"HOME": "/home/me"})
 
     @staticmethod

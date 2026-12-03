@@ -41,7 +41,7 @@ class AppleDeviceGpuTests:
         env = dict(environment)
         if api:
             env[DesktopGpuTests.API_VARIABLE] = api
-        env.update({f"DEVICECTL_CHILD_{name}": value for name, value in list(env.items()) if name.startswith(GpuTestResults.VARIABLE_PREFIXES)})
+        env.update({f"DEVICECTL_CHILD_{name}": value for name, value in GpuTestResults.variables(env).items()})
         return ["xcrun", "devicectl", "device", "process", "launch", "--console", "--terminate-existing", "--device", device, AppleDeviceGpuTests.APP], env
 
     def run(self, platform: str, configuration: str, api: str | None, device: str | None) -> dict[str, object]:

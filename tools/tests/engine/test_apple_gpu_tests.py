@@ -35,13 +35,14 @@ class AppleGpuTestsTest:
         assert f"-DCMAKE_TOOLCHAIN_FILE={AppleSdk.CATALYST_TOOLCHAIN}" in [str(part) for part in AppleGpuTests.configure_command(tree, "catalyst", "Debug")]
 
     def test_a_simulator_spawns_the_tests_and_hands_them_the_variables_of_the_tests_alone(self):
-        environment = {"GTEST_FILTER": "GpuBlendTest.*", "HAYLEN_TEST_GPU_LOW_POWER": "1", "HOME": "/Users/me"}
+        environment = {"GTEST_FILTER": "GpuBlendTest.*", "HAYLEN_TEST_GPU_LOW_POWER": "1", "HAYLEN_R2_SECRET": "secret", "HOME": "/Users/me"}
         command, env = AppleGpuTests.command(Path("/build/haylen-gpu-tests"), "SIMULATOR-ID", "metal", environment)
         assert [str(part) for part in command] == ["xcrun", "simctl", "spawn", "SIMULATOR-ID", "/build/haylen-gpu-tests"]
         assert env["SIMCTL_CHILD_HAYLEN_TEST_GRAPHICS_API"] == "metal"
         assert env["SIMCTL_CHILD_GTEST_FILTER"] == "GpuBlendTest.*"
         assert env["SIMCTL_CHILD_HAYLEN_TEST_GPU_LOW_POWER"] == "1"
         assert "SIMCTL_CHILD_HOME" not in env
+        assert "SIMCTL_CHILD_HAYLEN_R2_SECRET" not in env
 
     def test_mac_catalyst_runs_the_tests_on_this_mac(self):
         command, env = AppleGpuTests.command(Path("/build/haylen-gpu-tests"), None, None, {"HOME": "/Users/me"})
@@ -60,11 +61,12 @@ class AppleGpuTestsTest:
             AppleDeviceGpuTests(RecordedCommands(tmp_path).context).configure_command(tree, "ios", "Debug")
 
     def test_a_device_launches_the_app_and_hands_it_the_variables_of_the_tests_alone(self):
-        command, env = AppleDeviceGpuTests.command("iPhone", "metal", {"GTEST_FILTER": "GpuBlendTest.*", "HOME": "/Users/me"})
+        command, env = AppleDeviceGpuTests.command("iPhone", "metal", {"GTEST_FILTER": "GpuBlendTest.*", "HAYLEN_APPLE_TEAM": "TEAM123456", "HOME": "/Users/me"})
         assert command == ["xcrun", "devicectl", "device", "process", "launch", "--console", "--terminate-existing", "--device", "iPhone", AppleDeviceGpuTests.APP]
         assert env["DEVICECTL_CHILD_HAYLEN_TEST_GRAPHICS_API"] == "metal"
         assert env["DEVICECTL_CHILD_GTEST_FILTER"] == "GpuBlendTest.*"
         assert "DEVICECTL_CHILD_HOME" not in env
+        assert "DEVICECTL_CHILD_HAYLEN_APPLE_TEAM" not in env
 
     def test_a_device_needs_its_name(self, tmp_path):
         if Host.system() != "macos":

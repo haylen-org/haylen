@@ -37,7 +37,7 @@ class AppleGpuTests:
             env[DesktopGpuTests.API_VARIABLE] = api
         if simulator is None:
             return [executable], env
-        env.update({f"SIMCTL_CHILD_{name}": value for name, value in list(env.items()) if name.startswith(GpuTestResults.VARIABLE_PREFIXES)})
+        env.update({f"SIMCTL_CHILD_{name}": value for name, value in GpuTestResults.variables(env).items()})
         return ["xcrun", "simctl", "spawn", simulator, executable], env
 
     def run(self, platform: str, configuration: str, api: str | None, requested: str | None) -> dict[str, object]:
