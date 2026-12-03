@@ -1,4 +1,4 @@
--- The vehicles of 3D physics over the same bumps, driven by the same input: on the left a car whose engine drives its wheels through an automatic gearbox and whose suspension rides the bumps, and on the right a tank that its tracks drive over them.
+-- The vehicles of 3D physics over the same bumps, driven by the same input: in the first pane a car whose engine drives its wheels through an automatic gearbox and whose suspension rides the bumps, and in the second a tank that its tracks drive over them.
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -9,6 +9,8 @@ local ui = require('haylen.ui')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local Vehicles = haylen.class('Vehicles3D', PhysicsView3D)
+
+Vehicles.panes = 2
 
 Vehicles.code = [[
 local car = world:addWheeledVehicle({shape = physics3d.newBox({1.8, 0.6, 4}),
@@ -32,9 +34,6 @@ Vehicles.turn = 7
 
 -- The time after which every run checks that both vehicles stand upright on their course.
 Vehicles.checkTime = 1.5
-
--- The courses are wide, so the halves stand farther apart than in the other tests.
-Vehicles.halfOffset = 13
 
 function Vehicles:enter()
     self:frame{
@@ -83,7 +82,7 @@ function Vehicles:build()
             previous.world:destroy()
         end
         local world = physics3d.newWorld({owner = self})
-        local half = {world = world, statics = Vehicles.course(world), heading = 1, offset = (index - 1.5) * 2 * self.halfOffset}
+        local half = {world = world, statics = Vehicles.course(world), heading = 1, pane = index}
         local wheelWidth
         if index == 1 then
             local wheels = {}
@@ -128,14 +127,14 @@ end
 -- Shows the course, the chassis and each wheel of a half, the wheels where the vehicle puts their models, with their axles along `x`.
 function Vehicles:showVehicle(half, wheelWidth)
     local vehicle = half.vehicle
-    self:showAll(half.statics, {offset = half.offset})
-    self:show(vehicle.body, {offset = half.offset, color = 'hot'})
+    self:showAll(half.statics, {pane = half.pane})
+    self:show(vehicle.body, {pane = half.pane, color = 'hot'})
     local mesh = graphics3d.newMesh({positions = PhysicsView3D.along(physics3d.newCylinder(wheelWidth, 0.4):triangles(), 'x'), generateNormals = PhysicsView3D.smoothing})
     for index = 1, vehicle.wheelCount do
         self:showPart(function()
             local wheel = vehicle:wheel(index)
             return wheel.position, wheel.rotation
-        end, {mesh = mesh, offset = half.offset, color = 'wheel'})
+        end, {mesh = mesh, pane = half.pane, color = 'wheel'})
     end
 end
 
@@ -181,7 +180,7 @@ function Vehicles:fixedUpdate(step)
 end
 
 function Vehicles:draw()
-    self:compare('WheeledVehicle3D', 'TrackedVehicle3D', 5)
+    self:compare('WheeledVehicle3D', 'TrackedVehicle3D')
 end
 
 return Vehicles

@@ -1,4 +1,4 @@
--- A body and a character walk the same course of a slope and stairs: on the left a dynamic capsule with its rotation locked, pushed at a walking speed, slides back down the slope when it stops and stalls at the first stair, on the right a `Character3D` stands still on the slope and steps up the stairs.
+-- A body and a character walk the same course of a slope and stairs: in the first pane a dynamic capsule with its rotation locked, pushed at a walking speed, slides back down the slope when it stops and stalls at the first stair, in the second a `Character3D` stands still on the slope and steps up the stairs.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
@@ -6,6 +6,8 @@ local physics3d = require('haylen.physics3d')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local SlopesSteps = haylen.class('SlopesSteps3D', PhysicsView3D)
+
+SlopesSteps.panes = 2
 
 SlopesSteps.code = [[
 local standing = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
@@ -15,7 +17,6 @@ hero.velocity = {2, hero.velocity.y, 0}]]
 
 SlopesSteps.speed = 1.5
 SlopesSteps.loop = 9
-SlopesSteps.halfOffset = 8.5
 
 function SlopesSteps:enter()
     self:frame{
@@ -33,15 +34,15 @@ function SlopesSteps:enter()
         for stair = 1, 4 do
             statics[#statics + 1] = world:addBody({type = 'static', shape = physics3d.newBox({0.5, stair * 0.3, 4}), position = {1.5 + stair * 0.5, stair * 0.15, 0}})
         end
-        local half = {world = world, statics = statics, offset = (index - 1.5) * 2 * self.halfOffset}
+        local half = {world = world, statics = statics, pane = index}
         if index == 1 then
             half.walker = world:addBody({shape = standing, position = {-6, 0, 0}, locks = {rotationX = true, rotationY = true, rotationZ = true}, friction = 0.2})
         else
             half.character = world:addCharacter({shape = standing, position = {-6, 0, 0}, stepHeight = 0.35, maxSlopeAngle = math.rad(40)})
             half.walker = half.character.body
         end
-        self:showAll(statics, {offset = half.offset})
-        self:show(half.walker, {shape = standing, offset = half.offset, color = 'hot'})
+        self:showAll(statics, {pane = half.pane})
+        self:show(half.walker, {shape = standing, pane = half.pane, color = 'hot'})
         self.halves[index] = half
     end
     self.clock = 0
@@ -74,7 +75,7 @@ function SlopesSteps:update(dt)
 end
 
 function SlopesSteps:draw()
-    self:compare('A pushed body', 'A character', 3.4)
+    self:compare('A pushed body', 'A character')
 end
 
 return SlopesSteps

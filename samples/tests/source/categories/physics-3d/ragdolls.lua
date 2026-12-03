@@ -1,4 +1,4 @@
--- Two figures of the same skeleton held at the hips, as a stand holds a puppet, and pushed by the same ball: on the left a limp ragdoll, which folds over the stand, on the right a ragdoll whose motors follow a standing pose by the strength of the slider, so it bends with the hit and finds its pose again. A figure of one leg free on the floor would topple whatever its motors hold, since motors turn its parts against each other and keep no balance.
+-- Two figures of the same skeleton held at the hips, as a stand holds a puppet, and pushed by the same ball: in the first pane a limp ragdoll, which folds over the stand, in the second a ragdoll whose motors follow a standing pose by the strength of the slider, so it bends with the hit and finds its pose again. A figure of one leg free on the floor would topple whatever its motors hold, since motors turn its parts against each other and keep no balance.
 local animation3d = require('haylen.animation3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -8,6 +8,8 @@ local ui = require('haylen.ui')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local Ragdolls = haylen.class('Ragdolls3D', PhysicsView3D)
+
+Ragdolls.panes = 2
 
 Ragdolls.code = [[
 local ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts, position = {0, 0, 0}})
@@ -21,13 +23,10 @@ Ragdolls.interval = 4
 -- The time after a start at which every run checks that the driven figure stands and the limp one folded.
 Ragdolls.checkTime = 1.5
 
--- The figures are small, so the halves stand close together.
-Ragdolls.halfOffset = 2.5
-
 function Ragdolls:enter()
     self:frame{
         code = Ragdolls.code,
-        hint = 'Every four seconds a ball hits both figures at the chest and they start over. Lower the strength of the motors on the right to see the figure go limp.',
+        hint = 'Every four seconds a ball hits both figures at the chest and they start over. Lower the strength of the motors to see the driven figure go limp.',
         controls = {
             ui.label{text = 'Strength of the motors', font = 'caption', color = 'textMuted'},
             ui.slider{id = 'strength', value = 1, min = 0, max = 1, step = 0.1, showValue = true, decimals = 1, onChange = function(event) self:setStrength(event.value) end},
@@ -77,11 +76,10 @@ function Ragdolls:build()
             ragdoll.motorStrength = self.strength
         end
         local ball = world:addBody({shape = self.ballShape, position = {-2.5, 1.5, 0}, linearVelocity = {8, 0, 0}, gravityScale = 0, mass = 6})
-        local offset = (index - 1.5) * 2 * self.halfOffset
-        self:show(floor, {offset = offset})
-        self:show(ball, {shape = self.ballShape, offset = offset, color = 'hot'})
+        self:show(floor, {pane = index})
+        self:show(ball, {shape = self.ballShape, pane = index, color = 'hot'})
         for part = 1, ragdoll.partCount do
-            self:show(ragdoll:body(part), {offset = offset})
+            self:show(ragdoll:body(part), {pane = index})
         end
         self.halves[index] = {world = world, ragdoll = ragdoll, ball = ball}
     end
@@ -118,7 +116,7 @@ function Ragdolls:update(dt)
 end
 
 function Ragdolls:draw()
-    self:compare('Limp', 'Motors that follow a pose', 2.35)
+    self:compare('Limp', 'Motors that follow a pose')
 end
 
 return Ragdolls

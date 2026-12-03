@@ -1,4 +1,4 @@
--- Platforms that carry crates back and forth: on the left the platform jumps to its place in every step, so it has no velocity, slides out from under its crates and drops them, on the right `body:moveTo` gives the kinematic platform the velocity that takes it there, so friction carries the crates along.
+-- Platforms that carry crates back and forth: in the first pane the platform jumps to its place in every step, so it has no velocity, slides out from under its crates and drops them, in the second `body:moveTo` gives the kinematic platform the velocity that takes it there, so friction carries the crates along.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
@@ -6,6 +6,8 @@ local physics3d = require('haylen.physics3d')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local MovingPlatforms = haylen.class('MovingPlatforms3D', PhysicsView3D)
+
+MovingPlatforms.panes = 2
 
 MovingPlatforms.code = [[
 -- Moving a kinematic platform to its target over the step gives it velocity, so friction carries what stands on it.
@@ -23,9 +25,9 @@ function MovingPlatforms:enter()
         local world = physics3d.newWorld({owner = self})
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({9, 0.2, 4}), position = {0, -0.1, 0}})
         local platform = world:addBody({type = 'kinematic', shape = physics3d.newBox({2, 0.2, 2}), position = {0, MovingPlatforms.height, 0}, friction = 1})
-        local half = {world = world, floor = floor, platform = platform, crates = {}, dropped = 0, offset = (index - 1.5) * 2 * PhysicsView3D.halfOffset, moved = index == 2}
-        self:show(floor, {offset = half.offset})
-        self:show(platform, {offset = half.offset, color = 'good'})
+        local half = {world = world, floor = floor, platform = platform, crates = {}, dropped = 0, pane = index, moved = index == 2}
+        self:show(floor, {pane = half.pane})
+        self:show(platform, {pane = half.pane, color = 'good'})
         self.halves[index] = half
         self:stackCrates(half)
     end
@@ -45,7 +47,7 @@ function MovingPlatforms:stackCrates(half)
     for slot = -1, 1, 2 do
         local crate = half.world:addBody({shape = self.crate, position = {x + slot * 0.4, MovingPlatforms.height + 0.3, 0}, friction = 1})
         half.crates[#half.crates + 1] = crate
-        self:show(crate, {shape = self.crate, offset = half.offset})
+        self:show(crate, {shape = self.crate, pane = half.pane})
     end
 end
 
@@ -78,7 +80,7 @@ function MovingPlatforms:update(dt)
 end
 
 function MovingPlatforms:draw()
-    self:compare('A platform that jumps', 'A platform moved by velocity', 4)
+    self:compare('A platform that jumps', 'A platform moved by velocity')
 end
 
 return MovingPlatforms

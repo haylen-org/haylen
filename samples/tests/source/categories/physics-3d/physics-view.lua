@@ -1,4 +1,4 @@
--- The base of the tests of 3D physics, which show their worlds in 3D through the 3D renderer: each body, soft body, character, wheel and sea of a world draws as a mesh of its shape in the render world of an orbit view, whose camera the person turns and moves. Most tests show a problem in a world on the left next to its solution in a world on the right, each world moved along `x` by its own offset, with a plate over each that names it. The renderer knows no physics, so the test reads where each body is in every frame and moves its mesh there.
+-- The base of the tests of 3D physics, which show their worlds in 3D through the 3D renderer: each body, soft body, character, wheel and sea of a world draws as a mesh of its shape in the render world of a pane of an orbit view, whose camera the person turns and moves. Most tests show a problem in the world of the first pane next to its solution in the world of the second, side by side or one above the other as the play area shows them larger, with a plate in a caption over each pane that names its world. The renderer knows no physics, so the test reads where each body is in every frame and moves its mesh there.
 local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -25,10 +25,10 @@ PhysicsView3D.colors = {
     wheel = {r = 0.18, g = 0.19, b = 0.23, a = 1},
 }
 
--- How far from the middle each half of a test that compares two worlds moves its world along `x`, in meters, which a test with wider worlds sets on its own class.
-PhysicsView3D.halfOffset = 8
+-- How many worlds the test shows, each in a pane of its own, which a test that compares a problem with its solution sets to two on its own class.
+PhysicsView3D.panes = 1
 
--- The turn of the camera around the vertical at the start, none, so the two worlds of a comparison lie at the same distance and look alike.
+-- The turn of the camera around the vertical at the start, none, so the camera looks straight across each world.
 PhysicsView3D.yaw = 0
 
 -- The angle the camera looks down at the start, enough that floors, ramps and tracks read as surfaces.
@@ -36,6 +36,12 @@ PhysicsView3D.pitch = math.rad(35)
 
 PhysicsView3D.problemPlate = '#F2C2362F'
 PhysicsView3D.solutionPlate = '#F2278A4F'
+
+-- The height of a plate, the room around it in the caption of its pane, the room between its text and its sides and the size of its text, in the units of the screen.
+PhysicsView3D.plateHeight = 28
+PhysicsView3D.plateMargin = 6
+PhysicsView3D.platePadding = 10
+PhysicsView3D.plateText = 16
 
 -- Faces whose normals meet within this angle share them, so curved shapes draw smooth while the edges of boxes stay sharp.
 PhysicsView3D.smoothing = math.rad(46)
@@ -46,7 +52,8 @@ PhysicsView3D.lineRadius = 0.025
 
 function PhysicsView3D:init(entry)
     PhysicsView3D.super.init(self, entry)
-    self.orbit = OrbitView({yaw = PhysicsView3D.yaw, pitch = PhysicsView3D.pitch})
+    local caption = self.panes > 1 and PhysicsView3D.plateHeight + PhysicsView3D.plateMargin * 2 or 0
+    self.orbit = OrbitView({panes = self.panes, caption = caption, yaw = PhysicsView3D.yaw, pitch = PhysicsView3D.pitch})
     self.shown = {}
     self.softs = {}
     self.seas = {}
@@ -69,11 +76,12 @@ function PhysicsView3D:frame(options)
     self:loadActions({actions = actions})
 end
 
--- Turns the camera to the `yaw` and `pitch` of the table, which the person then turns further. The camera frames everything that the view shows in its first frame.
+-- Turns the camera to the `yaw` and `pitch` of the table, which the person then turns further. The camera frames the box of the world that the table names as `bounds`, such as the circle that a rotor sweeps, or else everything that the view shows in its first frame.
 function PhysicsView3D:look(options)
     local orbit = self.orbit
     orbit.yaw = options.yaw or orbit.yaw
     orbit.pitch = options.pitch or orbit.pitch
+    self.bounds = options.bounds
 end
 
 -- The triangles of a shape with each corner turned so the axis of the shape along `y` runs along `axis`, `x` or `z`.
@@ -114,14 +122,14 @@ function PhysicsView3D:material(color, options)
     return material
 end
 
--- Shows a thing of a world that has a `position` and a `rotation`, such as a body or a character, as the mesh of its shape moved along `x` by `offset`. The table `options` takes the `shape` to draw, the shape of the thing by default, the `offset`, the `scale` that the world draws at, such as 0.01 for a world built in centimeters, and the `color`, a name of `PhysicsView3D.colors` or a function of the thing that returns one in every frame, the color of moving bodies and of what does not move by default, and `castsShadows`.
+-- Shows a thing of a world that has a `position` and a `rotation`, such as a body or a character, as the mesh of its shape in a pane. The table `options` takes the `shape` to draw, the shape of the thing by default, the index of the `pane`, the first by default, the `scale` that the world draws at, such as 0.01 for a world built in centimeters, and the `color`, a name of `PhysicsView3D.colors` or a function of the thing that returns one in every frame, the color of moving bodies and of what does not move by default, and `castsShadows`.
 function PhysicsView3D:show(thing, options)
     options = options or {}
     local shape = options.shape or thing.shape
     local color = options.color or (thing.type == 'static' and 'static' or 'body')
-    local entry = {thing = thing, shape = shape, offset = options.offset or 0, scale = options.scale or 1, color = color}
+    local entry = {thing = thing, shape = shape, pane = options.pane or 1, scale = options.scale or 1, color = color}
     local first = type(color) == 'function' and color(thing) or color
-    entry.instance = self.orbit.world:add({mesh = self:meshOf(shape), materials = {self:material(first)}, castsShadows = options.castsShadows ~= false})
+    entry.instance = self:renderWorld(entry.pane):add({mesh = self:meshOf(shape), materials = {self:material(first)}, castsShadows = options.castsShadows ~= false})
     self.shown[#self.shown + 1] = entry
     self:syncShown(entry)
     return entry
@@ -134,31 +142,31 @@ function PhysicsView3D:showAll(bodies, options)
     end
 end
 
--- Shows a part that a function places in every frame, such as a wheel: `place()` returns its position and rotation in its world, and the part draws the mesh of the `shape` of the options.
+-- Shows a part that a function places in every frame, such as a wheel: `place()` returns its position and rotation in its world, and the part draws the `mesh` or the mesh of the `shape` of the options in their `pane`.
 function PhysicsView3D:showPart(place, options)
-    local entry = {place = place, shape = options.shape, offset = options.offset or 0, scale = 1, color = options.color or 'static'}
-    entry.instance = self.orbit.world:add({mesh = options.mesh or self:meshOf(options.shape), materials = {self:material(entry.color)}})
+    local entry = {place = place, shape = options.shape, pane = options.pane or 1, scale = 1, color = options.color or 'static'}
+    entry.instance = self:renderWorld(entry.pane):add({mesh = options.mesh or self:meshOf(options.shape), materials = {self:material(entry.color)}})
     self.shown[#self.shown + 1] = entry
     self:syncShown(entry)
     return entry
 end
 
--- Shows a soft body as the mesh of its faces, which follows its vertices in every frame and draws both sides, or, for a rope, which has no faces, as a tube through its vertices.
+-- Shows a soft body in the `pane` of the options as the mesh of its faces, which follows its vertices in every frame and draws both sides, or, for a rope, which has no faces, as a tube through its vertices.
 function PhysicsView3D:showSoft(softBody, options)
     options = options or {}
     local count = softBody.vertexCount
-    local entry = {softBody = softBody, offset = options.offset or 0, positions = collections.newFloatBuffer(count * 3), normals = collections.newFloatBuffer(count * 3), color = options.color or 'soft'}
+    local entry = {softBody = softBody, pane = options.pane or 1, positions = collections.newFloatBuffer(count * 3), normals = collections.newFloatBuffer(count * 3), color = options.color or 'soft'}
     softBody:readPositions(entry.positions)
     local faces = softBody.shape:faces()
-    local transform = m.compose({entry.offset, 0, 0})
+    local world = self:renderWorld(entry.pane)
     if #faces > 0 then
         softBody:readNormals(entry.normals)
         entry.mesh = graphics3d.newMesh({positions = entry.positions, normals = entry.normals, indices = faces, dynamic = true})
-        entry.instance = self.orbit.world:add({mesh = entry.mesh, materials = {self:material(entry.color, {doubleSided = true})}, transform = transform})
+        entry.instance = world:add({mesh = entry.mesh, materials = {self:material(entry.color, {doubleSided = true})}})
     else
         entry.links = {}
         for link = 1, count - 1 do
-            entry.links[link] = self.orbit.world:add({mesh = self.rod, materials = {self:material(entry.color)}})
+            entry.links[link] = world:add({mesh = self.rod, materials = {self:material(entry.color)}})
         end
     end
     self.softs[#self.softs + 1] = entry
@@ -166,10 +174,10 @@ function PhysicsView3D:showSoft(softBody, options)
     return entry
 end
 
--- Shows the surface of the water of a force field over a grid of `columns` by `rows` points that starts at `x`, `z` of the field and spans `width` by `depth` meters, which its waves move in every frame. The function `carve` of the options, when given, takes the places of the points in the space of the field in every frame, such as to lower the water out of a dry hold.
+-- Shows the surface of the water of a force field in the `pane` of the options over a grid of `columns` by `rows` points that starts at `x`, `z` of the field and spans `width` by `depth` meters, which its waves move in every frame. The function `carve` of the options, when given, takes the places of the points in the space of the field in every frame, such as to lower the water out of a dry hold.
 function PhysicsView3D:showWater(field, options)
     local columns, rows = options.columns or 48, options.rows or 16
-    local entry = {field = field, offset = options.offset or 0, columns = columns, rows = rows, x = options.x, z = options.z, step = {options.width / (columns - 1), options.depth / (rows - 1)}, carve = options.carve}
+    local entry = {field = field, pane = options.pane or 1, columns = columns, rows = rows, x = options.x, z = options.z, step = {options.width / (columns - 1), options.depth / (rows - 1)}, carve = options.carve}
     entry.positions = collections.newFloatBuffer(columns * rows * 3)
     entry.normals = collections.newFloatBuffer(columns * rows * 3)
     local indices = {}
@@ -184,30 +192,34 @@ function PhysicsView3D:showWater(field, options)
     end
     self:sampleWater(entry)
     entry.mesh = graphics3d.newMesh({positions = entry.positions, normals = entry.normals, indices = indices, dynamic = true})
-    entry.instance = self.orbit.world:add({mesh = entry.mesh, materials = {self:material('water', {doubleSided = true})}, castsShadows = false})
+    entry.instance = self:renderWorld(entry.pane):add({mesh = entry.mesh, materials = {self:material('water', {doubleSided = true})}, castsShadows = false})
     self.seas[#self.seas + 1] = entry
     self:syncWater(entry)
     return entry
 end
 
--- Adds a mesh to the render world in a color, such as a marker that the test moves itself by its `transform`.
+-- Adds a mesh to the render world of the first pane in a color, such as a marker that the test moves itself by its `transform`.
 function PhysicsView3D:addMesh(mesh, color, options)
-    return self.orbit.world:add({mesh = mesh, materials = {self:material(color)}, castsShadows = options and options.castsShadows or false})
+    return self:renderWorld(1):add({mesh = mesh, materials = {self:material(color)}, castsShadows = options and options.castsShadows or false})
 end
 
--- Shows a straight line of the world from one point to another, such as the length of a curtain at rest, as a thin rod of the color.
-function PhysicsView3D:showLine(from, to, color, offset)
-    local shift = m.vec3(offset or 0, 0, 0)
-    local instance = self.orbit.world:add({mesh = self.rod, materials = {self:material(color)}, castsShadows = false})
-    self:placeRod(instance, from + shift, to + shift, PhysicsView3D.lineRadius)
+-- Shows a straight line of the world of a pane, the first by default, from one point to another, such as the length of a curtain at rest, as a thin rod of the color.
+function PhysicsView3D:showLine(from, to, color, pane)
+    local instance = self:renderWorld(pane or 1):add({mesh = self.rod, materials = {self:material(color)}, castsShadows = false})
+    self:placeRod(instance, from, to, PhysicsView3D.lineRadius)
     return instance
+end
+
+-- The render world of the pane of the index.
+function PhysicsView3D:renderWorld(pane)
+    return self.orbit.panes[pane].world
 end
 
 -- Takes the mesh of a shown thing out of the view, such as before its world destroys it.
 function PhysicsView3D:forget(thing)
     for index, entry in ipairs(self.shown) do
         if entry.thing == thing then
-            self.orbit.world:remove(entry.instance)
+            self:renderWorld(entry.pane):remove(entry.instance)
             table.remove(self.shown, index)
             return
         end
@@ -216,11 +228,11 @@ end
 
 -- Takes out of the render world everything that the view shows, such as before a test builds its worlds again.
 function PhysicsView3D:clear()
-    local world = self.orbit.world
     for _, entry in ipairs(self.shown) do
-        world:remove(entry.instance)
+        self:renderWorld(entry.pane):remove(entry.instance)
     end
     for _, entry in ipairs(self.softs) do
+        local world = self:renderWorld(entry.pane)
         if entry.instance then
             world:remove(entry.instance)
         end
@@ -229,7 +241,7 @@ function PhysicsView3D:clear()
         end
     end
     for _, entry in ipairs(self.seas) do
-        world:remove(entry.instance)
+        self:renderWorld(entry.pane):remove(entry.instance)
     end
     self.shown, self.softs, self.seas = {}, {}, {}
 end
@@ -261,7 +273,7 @@ function PhysicsView3D:syncShown(entry)
         position, rotation = thing.position, thing.rotation
     end
     local scale = entry.scale
-    entry.instance.transform = m.compose(m.vec3(position.x * scale + entry.offset, position.y * scale, position.z * scale), rotation, {scale, scale, scale})
+    entry.instance.transform = m.compose(position * scale, rotation, {scale, scale, scale})
     if type(entry.color) == 'function' then
         local name = entry.color(thing)
         if name ~= entry.current then
@@ -283,11 +295,11 @@ function PhysicsView3D:syncSoft(entry)
         entry.mesh:setBounds(softBody.bounds)
         return
     end
-    local positions, shift = entry.positions, m.vec3(entry.offset, 0, 0)
+    local positions = entry.positions
     for link, instance in ipairs(entry.links) do
         local at = (link - 1) * 3
-        local from = m.vec3(positions[at + 1], positions[at + 2], positions[at + 3]) + shift
-        local to = m.vec3(positions[at + 4], positions[at + 5], positions[at + 6]) + shift
+        local from = m.vec3(positions[at + 1], positions[at + 2], positions[at + 3])
+        local to = m.vec3(positions[at + 4], positions[at + 5], positions[at + 6])
         self:placeRod(instance, from, to, PhysicsView3D.ropeRadius)
     end
 end
@@ -308,7 +320,7 @@ function PhysicsView3D:syncWater(entry)
     local top = field.position.y + field.size.y * 0.5
     local height = field.waves.maxHeight
     entry.mesh:setBounds(m.box({entry.x, -field.size.y, entry.z}, {entry.x + entry.step[1] * (entry.columns - 1), height, entry.z + entry.step[2] * (entry.rows - 1)}))
-    entry.instance.transform = m.compose({field.position.x + entry.offset, top, field.position.z})
+    entry.instance.transform = m.compose({field.position.x, top, field.position.z})
 end
 
 -- Grows the corners `low` and `high` of `extent` to hold the point.
@@ -317,7 +329,7 @@ function PhysicsView3D.grow(extent, point)
     extent.high = m.vec3(math.max(extent.high.x, point.x), math.max(extent.high.y, point.y), math.max(extent.high.z, point.z))
 end
 
--- The box of the world around every shape, soft body and sea that the view shows where it is now.
+-- The box around every shape, soft body and sea that the view shows where it is now, in the space that the worlds of every pane share, so each pane frames the same box and the worlds of a comparison show at one size.
 function PhysicsView3D:extent()
     local extent = {low = m.vec3(math.huge, math.huge, math.huge), high = m.vec3(-math.huge, -math.huge, -math.huge)}
     for _, entry in ipairs(self.shown) do
@@ -333,14 +345,14 @@ function PhysicsView3D:extent()
         end
     end
     for _, entry in ipairs(self.softs) do
-        local box, shift = entry.softBody.bounds, m.vec3(entry.offset, 0, 0)
-        PhysicsView3D.grow(extent, box.min + shift)
-        PhysicsView3D.grow(extent, box.max + shift)
+        local box = entry.softBody.bounds
+        PhysicsView3D.grow(extent, box.min)
+        PhysicsView3D.grow(extent, box.max)
     end
     for _, entry in ipairs(self.seas) do
-        local box, shift = entry.field.bounds, m.vec3(entry.offset, 0, 0)
-        PhysicsView3D.grow(extent, box.min + shift)
-        PhysicsView3D.grow(extent, box.max + shift)
+        local box = entry.field.bounds
+        PhysicsView3D.grow(extent, box.min)
+        PhysicsView3D.grow(extent, box.max)
     end
     return m.box(extent.low, extent.high)
 end
@@ -350,7 +362,7 @@ function PhysicsView3D:update(dt)
     PhysicsView3D.super.update(self, dt)
     if not self.framed then
         self.framed = true
-        self.orbit:frame(self:extent())
+        self.orbit:frame(self.bounds or self:extent())
     end
     self.orbit:update(dt, self.stage)
     for _, entry in ipairs(self.shown) do
@@ -364,7 +376,7 @@ function PhysicsView3D:update(dt)
     end
 end
 
--- Draws the worlds through the camera, then the plates and labels of the test over them in the coordinates of the screen.
+-- Draws the worlds through the cameras, then the plates and labels of the test over them in the coordinates of the screen.
 function PhysicsView3D:render()
     self.orbit:render(self.stage)
     if not self.area then
@@ -380,21 +392,24 @@ function PhysicsView3D:check(key, passed, name, detail)
     self.results:set(key, passed and 'pass' or 'fail', name, detail)
 end
 
--- Draws the plate of the problem over the left world and the plate of the solution over the right one, each over the point of its world at the `height` in meters.
-function PhysicsView3D:compare(problem, solution, height)
-    self:plate(problem, m.vec3(-self.halfOffset, height, 0), PhysicsView3D.problemPlate)
-    self:plate(solution, m.vec3(self.halfOffset, height, 0), PhysicsView3D.solutionPlate)
+-- Names the world of each pane on a plate in the caption over its view, the problem in the first pane and the solution in the second.
+function PhysicsView3D:compare(problem, solution)
+    self:plate(problem, PhysicsView3D.problemPlate, 1)
+    self:plate(solution, PhysicsView3D.solutionPlate, 2)
 end
 
--- Draws a line of text on a plate of the color over a point of the world, about as wide as the letters of the text, unless the point lies behind the camera.
-function PhysicsView3D:plate(text, point, color)
-    local x, y, depth = self.orbit:project(point)
-    if depth <= 0 or not self.stage or not self.stage:contains({x, y}) then
+-- Draws a line of text on a plate of the color at the left of the caption of a pane, as wide as the text, and shrinks a text too long for the pane to fit it.
+function PhysicsView3D:plate(text, color, pane)
+    local rect = self.orbit.panes[pane].rect
+    if not rect then
         return
     end
-    local width = #text * 9 + 20
-    graphics2d.drawShape({x - width / 2, y - 16, width, 32}, {kind = 'rectangle', radius = 8, color = color, layer = 40})
-    graphics2d.drawText(nil, text, x, y, {size = 18, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = 41})
+    local margin, height = PhysicsView3D.plateMargin, PhysicsView3D.plateHeight
+    local textWidth = graphics2d.measureText(nil, text, {size = PhysicsView3D.plateText})
+    local width = math.min(textWidth + PhysicsView3D.platePadding * 2, rect.width - margin * 2)
+    local left, top = rect.x + margin, rect.y + margin
+    graphics2d.drawShape({left, top, width, height}, {kind = 'rectangle', radius = 8, color = color, layer = 40})
+    graphics2d.drawText(nil, text, left + width / 2, top + height / 2, {size = PhysicsView3D.plateText, maxWidth = width - PhysicsView3D.platePadding * 2, wrap = false, minScale = 0.5, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = 41})
 end
 
 function PhysicsView3D:draw(area)

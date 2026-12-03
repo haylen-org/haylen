@@ -1,4 +1,4 @@
--- A 3D view of the play area of a test: a render world under a sky light and a sun that casts shadows, seen by a camera in perspective that circles a point of the world. Given a box of the world, the camera stays far enough to show the whole box in the play area of any shape. The person turns the camera by dragging over the play area with the mouse or a finger and with the right stick, and moves it closer or farther with the wheel, a pinch, Z and X or the triggers. A press that does not move far enough to turn the camera is a tap, which a test reads to point at the world.
+-- A 3D view of the play area of a test: one pane, or several that share the play area, each a render world under a sky light and a sun that casts shadows, seen by a camera in perspective that circles a point of the world. The cameras of the panes turn and move together, so worlds that a test compares show alike. Given a box of the world, each camera stays far enough to show the whole box in its pane, and the panes split the play area side by side or one above the other, whichever shows the box larger in a play area of that shape. The person turns the camera by dragging over the play area with the mouse or a finger and with the right stick, and moves it closer or farther with the wheel, a pinch, Z and X or the triggers. A press that does not move far enough to turn the camera is a tap, which a test reads to point at the world.
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -18,10 +18,16 @@ OrbitView.wheelZoom = 1.12
 OrbitView.keyZoom = 1.6
 OrbitView.tapSlop = 8
 
--- The share of the play area that a framed box fills at most, and how much closer and farther than that the person moves the camera.
+-- The share of a pane that a framed box fills at most, and how much closer and farther than that the person moves the camera.
 OrbitView.fill = 0.9
 OrbitView.closest = 0.2
 OrbitView.farthest = 2.5
+
+-- The room between two panes, in the units of the screen.
+OrbitView.gap = 8
+
+-- The angle that the cameras see along the longer side of their pane.
+OrbitView.fieldOfView = math.rad(60)
 
 -- The camera never looks up from under the ground nor straight down.
 OrbitView.lowestPitch = math.rad(4)
@@ -42,7 +48,7 @@ function OrbitView.actions(options)
     return actions
 end
 
--- The table `options` takes the `target` the camera circles and its `distance` from it, or the `bounds`, a box that the camera frames around its middle, the `yaw` around the vertical and the `pitch` above the ground in radians, the direction of the `sun` and how far its `shadowDistance` reaches.
+-- The table `options` takes the number of `panes`, one by default, the `target` the cameras circle and their `distance` from it, or the `bounds`, a box that each camera frames around its middle, the `yaw` around the vertical and the `pitch` above the ground in radians, the direction of the `sun`, how far its `shadowDistance` reaches and the height of the `caption` that each pane keeps over its view in the units of the screen, none by default. Each pane of `panes` holds its `world`, its `sun`, its camera `eye`, the `rect` of the screen it covers and the `view` under its caption that the camera draws into.
 function OrbitView:init(options)
     options = options or {}
     self.target = options.target or m.vec3(0, 1, 0)
@@ -50,11 +56,15 @@ function OrbitView:init(options)
     self.yaw = options.yaw or math.rad(-25)
     self.pitch = options.pitch or math.rad(22)
     self.zoom = 1
-    self.aspect = 16 / 9
-    self.world = graphics3d.newRenderWorld()
-    self.world:addLight({type = 'hemisphere', color = {r = 0.62, g = 0.74, b = 1, a = 1}, groundColor = {r = 0.32, g = 0.27, b = 0.22, a = 1}, intensity = 0.9})
-    self.sun = self.world:addLight({type = 'directional', color = {r = 1, g = 0.95, b = 0.86, a = 1}, intensity = 3, direction = options.sun or m.vec3(-0.6, -2, -0.9), castsShadows = true, shadowCascades = 3, shadowDistance = options.shadowDistance or 60})
-    self.eye = graphics3d.newCamera({clearColor = Test.stageColor, farPlane = 400})
+    self.caption = options.caption or 0
+    self.layout = 'columns'
+    self.panes = {}
+    for index = 1, options.panes or 1 do
+        local world = graphics3d.newRenderWorld()
+        world:addLight({type = 'hemisphere', color = {r = 0.62, g = 0.74, b = 1, a = 1}, groundColor = {r = 0.32, g = 0.27, b = 0.22, a = 1}, intensity = 0.9})
+        local sun = world:addLight({type = 'directional', color = {r = 1, g = 0.95, b = 0.86, a = 1}, intensity = 3, direction = options.sun or m.vec3(-0.6, -2, -0.9), castsShadows = true, shadowCascades = 3, shadowDistance = options.shadowDistance or 60})
+        self.panes[index] = {world = world, sun = sun, eye = graphics3d.newCamera({clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView})}
+    end
     self.press = nil
     self.pinch = nil
     self.tapped = false
@@ -64,10 +74,11 @@ function OrbitView:init(options)
     self:place()
 end
 
--- Frames the box of the world in the play area at every turn of the camera.
+-- Frames the box of the world in each pane at every turn of the camera, and splits the play area again for the box.
 function OrbitView:frame(box)
     self.bounds = box
     self.target = (box.min + box.max) * 0.5
+    self.arranged = nil
 end
 
 -- The direction from the target to the camera.
@@ -76,13 +87,13 @@ function OrbitView:back()
     return m.vec3(math.sin(self.yaw) * level, math.sin(self.pitch), math.cos(self.yaw) * level)
 end
 
--- The point the camera looks at and its distance from it that frame the box at the turn of the camera, as an editor frames what is selected. On each axis of the view the two sides of the view, narrowed to the share `fill`, touch the outermost corners of the box, so the box shows centered, and the axis that needs the camera farther back sets its distance. The point lies across from the camera at the depth of the middle of the box.
-function OrbitView:fit()
+-- The point the camera looks at and its distance from it that frame the box at the turn of the camera in a view of the `aspect`, as an editor frames what is selected. On each axis of the view the two sides of the view, narrowed to the share `fill`, touch the outermost corners of the box, so the box shows centered, and the axis that needs the camera farther back sets its distance. The point lies across from the camera at the depth of the middle of the box.
+function OrbitView:fit(aspect)
     local forward = -self:back()
     local right = forward:cross(m.vec3(0, 1, 0)):normalized()
     local up = right:cross(forward)
-    local tangentY = math.tan(self.eye:verticalFieldOfView(self.aspect) / 2) * OrbitView.fill
-    local tangentX = tangentY * self.aspect
+    local tangentY = OrbitView.tangent(aspect) * OrbitView.fill
+    local tangentX = tangentY * aspect
 
     -- Each corner bounds where the camera may stand across and up the view for the depth it stands at.
     local box = self.bounds
@@ -103,14 +114,85 @@ function OrbitView:fit()
     return pivot, reach
 end
 
--- Places the camera on its circle around the point it looks at, as far as the framed box needs or at its distance from the target, times the zoom of the person.
+-- The width over the height of the views of the panes, which all share one size.
+function OrbitView:aspect()
+    local view = self.panes[1].view
+    if not view then
+        return 16 / 9
+    end
+    return view.width / view.height
+end
+
+-- The part of the rectangle of a pane under its caption, which the camera of the pane draws into.
+function OrbitView:viewOf(rect)
+    return m.rect(rect.x, rect.y + self.caption, rect.width, rect.height - self.caption)
+end
+
+-- Places every camera on its circle around the point it looks at, as far as the framed box needs or at its distance from the target, times the zoom of the person.
 function OrbitView:place()
     local pivot, reach = self.target, self.distance
     if self.bounds then
-        pivot, reach = self:fit()
+        pivot, reach = self:fit(self:aspect())
     end
-    self.eye.position = pivot + self:back() * reach * self.zoom
-    self.eye:lookAt(pivot)
+    local position = pivot + self:back() * reach * self.zoom
+    for _, pane in ipairs(self.panes) do
+        pane.eye.position = position
+        pane.eye:lookAt(pivot)
+    end
+end
+
+-- The rectangles of the panes in the play area `stage`, side by side for the layout `columns` and one above the other for `rows`, with the gap between them.
+function OrbitView:split(stage, layout)
+    local count = #self.panes
+    local rects = {}
+    if layout == 'columns' then
+        local width = (stage.width - OrbitView.gap * (count - 1)) / count
+        for index = 1, count do
+            rects[index] = m.rect(stage.x + (index - 1) * (width + OrbitView.gap), stage.y, width, stage.height)
+        end
+        return rects
+    end
+    local height = (stage.height - OrbitView.gap * (count - 1)) / count
+    for index = 1, count do
+        rects[index] = m.rect(stage.x, stage.y + (index - 1) * (height + OrbitView.gap), stage.width, height)
+    end
+    return rects
+end
+
+-- The tangent of half the angle that a view of the `aspect` spans from its bottom to its top. The field of view of the cameras spans the longer side of the view, so a wide pane never sees wider than the field of view and stretches nothing at its sides.
+function OrbitView.tangent(aspect)
+    local tangent = math.tan(OrbitView.fieldOfView / 2)
+    if aspect > 1 then
+        return tangent / aspect
+    end
+    return tangent
+end
+
+-- How many units of the screen a meter at the middle of the framed box spans in a pane of the rectangle.
+function OrbitView:scale(rect)
+    local view = self:viewOf(rect)
+    local aspect = view.width / view.height
+    local _, reach = self:fit(aspect)
+    return view.height / (2 * OrbitView.tangent(aspect) * reach)
+end
+
+-- Splits the play area among the panes when its size or the framed box changes: several panes take the layout that shows the box larger at the turn of the camera, so worlds that are wide stack in a wide play area and worlds that are tall stand side by side in a tall one.
+function OrbitView:arrange(stage)
+    local key = string.format('%.1f %.1f %.1f %.1f', stage.x, stage.y, stage.width, stage.height)
+    if key == self.arranged then
+        return
+    end
+    self.arranged = key
+    if #self.panes > 1 and self.bounds then
+        local columns, rows = self:split(stage, 'columns'), self:split(stage, 'rows')
+        self.layout = self:scale(rows[1]) > self:scale(columns[1]) and 'rows' or 'columns'
+    end
+    for index, rect in ipairs(self:split(stage, self.layout)) do
+        local pane = self.panes[index]
+        pane.rect = rect
+        pane.view = self:viewOf(rect)
+        pane.eye.fovAxis = pane.view.width > pane.view.height and 'horizontal' or 'vertical'
+    end
 end
 
 -- Turns and moves the camera from the devices over the play area `stage`, and keeps in `tapped`, `tapX` and `tapY` whether a press ended without turning it this frame, and where.
@@ -119,7 +201,7 @@ function OrbitView:update(dt, stage)
     if not stage then
         return
     end
-    self.aspect = stage.width / stage.height
+    self:arrange(stage)
     self:follow(stage)
     local turnX, turnY = input.vector('orbitTurn')
     self.yaw = self.yaw - turnX * OrbitView.stickTurn * dt
@@ -183,7 +265,7 @@ function OrbitView:follow(stage)
     end
 end
 
--- Draws the world over the play area, behind the canvases of the test, which take the stage camera of the harness on top of it.
+-- Draws the world of each pane over its part of the play area, behind the canvases of the test, which take the stage camera of the harness on top of it. Each pane paints the color of the stage and its camera clears only the depth, so its surfaces draw over the same stage color as every other test and as its caption.
 function OrbitView:render(stage)
     graphics2d.beginScreen({order = -1})
     local visible = viewport.visibleRect()
@@ -191,18 +273,22 @@ function OrbitView:render(stage)
     if not stage then
         return
     end
-    self.eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
-    graphics3d.render(self.world, self.eye)
+    for _, pane in ipairs(self.panes) do
+        local rect, view = pane.rect or stage, pane.view or stage
+        graphics2d.drawRect(rect, Test.stageColor)
+        pane.eye.viewport = {x = (view.x - visible.x) / visible.width, y = (view.y - visible.y) / visible.height, width = view.width / visible.width, height = view.height / visible.height}
+        graphics3d.render(pane.world, pane.eye)
+    end
 end
 
--- Where a point of the world shows on the screen, and its distance in front of the camera, negative behind it.
-function OrbitView:project(point)
-    return self.eye:project(point)
-end
-
--- The ray of the world under a point of the screen.
+-- The ray of the world under a point of the screen through the camera of the pane under it, the first pane when the point lies in none.
 function OrbitView:ray(x, y)
-    return self.eye:ray(x, y)
+    for _, pane in ipairs(self.panes) do
+        if pane.view and pane.view:contains({x, y}) then
+            return pane.eye:ray(x, y)
+        end
+    end
+    return self.panes[1].eye:ray(x, y)
 end
 
 return OrbitView

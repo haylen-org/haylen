@@ -1,4 +1,4 @@
--- A chain of light links that holds a weight a hundred times heavier than one link: on the left the joints of the chain stretch under the weight, on the right a distance joint from the anchor to the weight keeps it within the length of the chain and the solver runs more passes, so the chain hangs at its length.
+-- A chain of light links that holds a weight a hundred times heavier than one link: in the first pane the joints of the chain stretch under the weight, in the second a distance joint from the anchor to the weight keeps it within the length of the chain and the solver runs more passes, so the chain hangs at its length.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
@@ -7,6 +7,8 @@ local ui = require('haylen.ui')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local StretchyJoints = haylen.class('StretchyJoints3D', PhysicsView3D)
+
+StretchyJoints.panes = 2
 
 StretchyJoints.code = [[
 -- A distance joint from the anchor to the weight holds a chain of light links within its length.
@@ -22,9 +24,6 @@ StretchyJoints.weight = 20
 
 -- The time after which every run checks that the chain alone stretches and the one under the distance joint keeps its length.
 StretchyJoints.checkTime = 1.5
-
--- The chains hang closer together than the halves of the other tests, so both fill the view.
-StretchyJoints.halfOffset = 3
 
 function StretchyJoints:enter()
     self:frame{
@@ -56,18 +55,19 @@ function StretchyJoints:enter()
             world:addJoint('distance', anchor, weight, {point = {0, StretchyJoints.top, 0}, secondPoint = {0, bottom - 0.25, 0}, lower = 0, upper = StretchyJoints.top - bottom + 0.25})
         end
         bodies[#bodies + 1] = weight
-        local offset = (index - 1.5) * 2 * self.halfOffset
-        self:show(anchor, {offset = offset})
+        self:show(anchor, {pane = index})
         for number = 2, #bodies - 1 do
-            self:show(bodies[number], {shape = link, offset = offset})
+            self:show(bodies[number], {shape = link, pane = index})
         end
-        self:show(weight, {offset = offset, color = 'hot'})
+        self:show(weight, {pane = index, color = 'hot'})
         -- The line beside each chain marks its length at rest, from the anchor down to the center of the weight.
-        self:showLine(m.vec3(0.5, StretchyJoints.top, 0), m.vec3(0.5, bottom - 0.25, 0), 'good', offset)
+        self:showLine(m.vec3(0.5, StretchyJoints.top, 0), m.vec3(0.5, bottom - 0.25, 0), 'good', index)
         self.halves[index] = {world = world, bodies = bodies, weight = weight}
     end
     self.time = 0
-    self:look({pitch = math.rad(12)})
+    -- The view frames the chains with a meter of room under the weights, which the heaviest weight of the slider stretches the chain alone into.
+    local bottom = StretchyJoints.top - StretchyJoints.links * StretchyJoints.linkLength - 0.5
+    self:look({pitch = math.rad(12), bounds = m.box({-0.5, bottom - 1, -0.25}, {0.6, StretchyJoints.top + 0.1, 0.25})})
     self.checked = false
 end
 
@@ -102,7 +102,7 @@ function StretchyJoints:update(dt)
 end
 
 function StretchyJoints:draw()
-    self:compare('Links that give', 'A distance joint over the chain', 6.3)
+    self:compare('Links that give', 'A distance joint over the chain')
 end
 
 return StretchyJoints

@@ -96,7 +96,7 @@ end
 -- The rocks, the pond, the agents with a line for each path and the goal, in the render world of the orbit view.
 function Flight:showWorld()
     self.orbit = OrbitView({bounds = m.box(Flight.bounds[1], Flight.bounds[2]), yaw = math.rad(-12), pitch = math.rad(25), shadowDistance = 120})
-    local world = self.orbit.world
+    local world = self.orbit.panes[1].world
     self.box = shapes.box(1)
     local rock = Flight.material(Flight.colors.rock)
     for _, box in ipairs(Flight.boxes) do
@@ -141,7 +141,7 @@ function Flight:cellMesh()
         submeshes[slot] = {firstIndex = first, indexCount = #indices - first + 1, material = slot}
     end
     local mesh = graphics3d.newMesh({positions = positions, indices = indices, submeshes = submeshes, generateNormals = 0.5, indexType = 'uint32'})
-    return self.orbit.world:add({mesh = mesh, materials = {Flight.material(Flight.colors.cell), Flight.material(Flight.colors.waterCell)}, castsShadows = false})
+    return self.orbit.panes[1].world:add({mesh = mesh, materials = {Flight.material(Flight.colors.cell), Flight.material(Flight.colors.waterCell)}, castsShadows = false})
 end
 
 -- Adds the twelve triangles of the box from the corner `{minX, minY, minZ, maxX, maxY, maxZ}`, slightly inside it so the faces of two cells never meet.
@@ -227,7 +227,7 @@ end
 
 -- Moves each agent to its place and stretches a line along each leg of the path it has left, and marks the goal.
 function Flight:place()
-    local world = self.orbit.world
+    local world = self.orbit.panes[1].world
     for _, agent in ipairs({self.bird, self.fish}) do
         agent.instance.transform = m.compose(agent.position)
         local points = {agent.position}

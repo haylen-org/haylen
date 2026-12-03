@@ -1,4 +1,4 @@
--- The same crate dropped in two worlds: on the left the scene was built in centimeters, so the crate is a hundred units wide and falls from five hundred units, ten times slower than a real crate, while on the right it is one meter wide and falls from five meters, as a real crate does, because every distance of 3D physics is in meters.
+-- The same crate dropped in two worlds: in the first pane the scene was built in centimeters, so the crate is a hundred units wide and falls from five hundred units, ten times slower than a real crate, while in the second it is one meter wide and falls from five meters, as a real crate does, because every distance of 3D physics is in meters.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
@@ -6,6 +6,8 @@ local physics3d = require('haylen.physics3d')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local Units = haylen.class('Units3D', PhysicsView3D)
+
+Units.panes = 2
 
 Units.code = [[
 -- Distances are in meters, so a crate one meter wide falls as a real crate does.
@@ -23,9 +25,8 @@ function Units:enter()
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({8 * unit, 0.2 * unit, 4 * unit}), position = {0, -0.1 * unit, 0}})
         local crate = world:addBody({shape = physics3d.newBox({unit, unit, unit}), position = {0, 5 * unit, 0}})
         -- Each half draws its world at a scale that shows its crate at the same size.
-        local offset = (index - 1.5) * 2 * PhysicsView3D.halfOffset
-        self:show(floor, {offset = offset, scale = 1 / unit})
-        self:show(crate, {offset = offset, scale = 1 / unit, color = 'hot'})
+        self:show(floor, {pane = index, scale = 1 / unit})
+        self:show(crate, {pane = index, scale = 1 / unit, color = 'hot'})
         self.halves[index] = {world = world, crate = crate, unit = unit, clock = 0, fall = nil, landed = nil}
     end
 end
@@ -56,7 +57,7 @@ function Units:update(dt)
 end
 
 function Units:draw()
-    self:compare('Built in centimeters', 'Built in meters', 6.5)
+    self:compare('Built in centimeters', 'Built in meters')
 end
 
 return Units

@@ -1,4 +1,4 @@
--- The two characters of 3D physics on the same course, driven by the same input: on the left a `Character3D`, which the world moves by the collision of its shape, so it stands on the slope, steps up the stairs, rides the lift and pushes the crate by its strength, and on the right a `RigidCharacter3D`, a dynamic body that the solver moves, which slides on the slope, stops at the stairs and pushes the crate by its mass.
+-- The two characters of 3D physics on the same course, driven by the same input: in the first pane a `Character3D`, which the world moves by the collision of its shape, so it stands on the slope, steps up the stairs, rides the lift and pushes the crate by its strength, and in the second a `RigidCharacter3D`, a dynamic body that the solver moves, which slides on the slope, stops at the stairs and pushes the crate by its mass.
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
@@ -8,6 +8,8 @@ local ui = require('haylen.ui')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local Characters = haylen.class('Characters3D', PhysicsView3D)
+
+Characters.panes = 2
 
 Characters.code = [[
 local feet = physics3d.newCompound({{shape = physics3d.newCapsule(1.8, 0.3), position = {0, 0.9, 0}}})
@@ -26,7 +28,6 @@ Characters.speed = 3
 Characters.jumpSpeed = 5
 Characters.start = {-6, 0, 0}
 Characters.liftSpeed = 1
-Characters.halfOffset = 9
 
 function Characters:enter()
     self:frame{
@@ -58,16 +59,16 @@ function Characters:enter()
         end
         local lift = world:addBody({type = 'kinematic', shape = physics3d.newBox({1.6, 0.2, 2}), position = {3.2, 0.8, 0}})
         local crate = world:addBody({shape = physics3d.newBox({0.8, 0.8, 0.8}, {density = 150}), position = {6, 0.4, 0}, friction = 0.4})
-        local half = {world = world, statics = statics, lift = lift, crate = crate, offset = (index - 1.5) * 2 * self.halfOffset}
+        local half = {world = world, statics = statics, lift = lift, crate = crate, pane = index}
         if index == 1 then
             half.character = world:addCharacter({shape = standing, position = Characters.start, stepHeight = 0.35, maxSlopeAngle = math.rad(45)})
         else
             half.character = world:addRigidCharacter({shape = standing, position = Characters.start, maxSlopeAngle = math.rad(45)})
         end
-        self:showAll(statics, {offset = half.offset})
-        self:show(lift, {offset = half.offset, color = 'good'})
-        self:show(crate, {offset = half.offset})
-        self:show(half.character, {shape = standing, offset = half.offset, color = 'hot'})
+        self:showAll(statics, {pane = half.pane})
+        self:show(lift, {pane = half.pane, color = 'good'})
+        self:show(crate, {pane = half.pane})
+        self:show(half.character, {shape = standing, pane = half.pane, color = 'hot'})
         self.halves[index] = half
     end
     self.jump = false
@@ -134,7 +135,7 @@ function Characters:fixedUpdate(step)
 end
 
 function Characters:draw()
-    self:compare('Character3D', 'RigidCharacter3D', 6.6)
+    self:compare('Character3D', 'RigidCharacter3D')
 end
 
 return Characters

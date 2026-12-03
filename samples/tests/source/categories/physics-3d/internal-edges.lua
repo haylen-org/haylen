@@ -1,4 +1,4 @@
--- Crates that slide over a flat floor made of a mesh of many triangles: on the left they catch on the edges between the triangles and hop, on the right `enhancedInternalEdgeRemoval` leaves out the contacts with those edges, so they slide smoothly.
+-- Crates that slide over a flat floor made of a mesh of many triangles: in the first pane they catch on the edges between the triangles and hop, in the second `enhancedInternalEdgeRemoval` leaves out the contacts with those edges, so they slide smoothly.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
@@ -6,6 +6,8 @@ local physics3d = require('haylen.physics3d')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local InternalEdges = haylen.class('InternalEdges3D', PhysicsView3D)
+
+InternalEdges.panes = 2
 
 InternalEdges.code = [[
 local floor = physics3d.newMesh(positions, indices)  -- A flat floor of many triangles.
@@ -21,7 +23,7 @@ InternalEdges.cell = 0.25
 function InternalEdges:enter()
     self:frame{
         code = InternalEdges.code,
-        hint = 'Every two seconds both sides launch a crate along a flat floor of many triangles. The status shows the highest hop of each side, which on the right stays near zero.',
+        hint = 'Every two seconds both sides launch a crate along a flat floor of many triangles. The status shows the highest hop of each side, which stays near zero with enhanced internal edge removal.',
     }
     local positions, indices = {}, {}
     local count, cell = InternalEdges.cells, InternalEdges.cell
@@ -44,9 +46,8 @@ function InternalEdges:enter()
     for index, removal in ipairs({false, true}) do
         local world = physics3d.newWorld({owner = self, enhancedInternalEdgeRemoval = removal})
         local ground = world:addBody({type = 'static', shape = floor})
-        local offset = (index - 1.5) * 2 * PhysicsView3D.halfOffset
-        self:show(ground, {shape = floor, offset = offset})
-        self.halves[index] = {world = world, ground = ground, crates = {}, highest = 0, offset = offset}
+        self:show(ground, {shape = floor, pane = index})
+        self.halves[index] = {world = world, ground = ground, crates = {}, highest = 0, pane = index}
     end
     self.crate = physics3d.newBox({0.4, 0.4, 0.4})
     self.clock = 2
@@ -60,7 +61,7 @@ function InternalEdges:launch()
         end
         local crate = half.world:addBody({shape = self.crate, position = {-4, 0.2, 0}, linearVelocity = {3.5, 0, 0}, friction = 0.05})
         half.crates = {crate}
-        self:show(crate, {shape = self.crate, offset = half.offset, color = 'hot'})
+        self:show(crate, {shape = self.crate, pane = half.pane, color = 'hot'})
     end
 end
 
@@ -84,7 +85,7 @@ function InternalEdges:update(dt)
 end
 
 function InternalEdges:draw()
-    self:compare('Edges inside the mesh', 'Enhanced internal edge removal', 1.6)
+    self:compare('Edges inside the mesh', 'Enhanced internal edge removal')
 end
 
 return InternalEdges

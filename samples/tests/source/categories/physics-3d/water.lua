@@ -1,4 +1,4 @@
--- The same sea of Gerstner waves on both sides, where a light crate bobs, a heavy one sinks and a boat with a light crate in its hold rides the waves with the floor of its hold under the water line: on the left the water fills the hold, so it floats the cargo off the floor of the hold, on the right an exclusion that moves with the boat keeps the water out of the hold, so the cargo rests on its floor.
+-- The same sea of Gerstner waves on both sides, where a light crate bobs, a heavy one sinks and a boat with a light crate in its hold rides the waves with the floor of its hold under the water line: in the first pane the water fills the hold, so it floats the cargo off the floor of the hold, in the second an exclusion that moves with the boat keeps the water out of the hold, so the cargo rests on its floor.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
@@ -6,6 +6,8 @@ local physics3d = require('haylen.physics3d')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local Water = haylen.class('Water3D', PhysicsView3D)
+
+Water.panes = 2
 
 Water.code = [[
 local sea = world:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {12, 4, 6},
@@ -35,16 +37,13 @@ Water.parts = {
     {size = {1.4, 0.4, 0.05}, position = {0, 0.05, 0.475}, density = 500},
 }
 
--- The hold between the tanks, from the floor up past the water line, which the exclusion of the right side keeps dry.
+-- The hold between the tanks, from the floor up past the water line, which the exclusion of the second world keeps dry.
 Water.hold = {position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}
-
--- The seas are nine meters wide, so the halves stand that far apart and more.
-Water.halfOffset = 5.5
 
 function Water:enter()
     self:frame{
         code = Water.code,
-        hint = 'The water fills the open hold on the left and stays out of the dry hold on the right. The status shows the lowest and highest each cargo floated over the floor of its hold and the most that the boats tilted, the values that the checks read. Drag to look into the holds from above, and use the wheel or a pinch to move closer.',
+        hint = 'The water fills the open hold of one boat and stays out of the dry hold of the other. The status shows the lowest and highest each cargo floated over the floor of its hold and the most that the boats tilted, the values that the checks read. Drag to look into the holds from above, and use the wheel or a pinch to move closer.',
     }
     self.halves = {}
     local waves = {{direction = {1, 0}, wavelength = 8, amplitude = 0.15, steepness = 0.3}, {direction = {-1, 0.3}, wavelength = 2.5, amplitude = 0.04}}
@@ -66,11 +65,11 @@ function Water:enter()
         end
         local sea = world:addForceField(options)
         local bed = world:addBody({type = 'static', shape = physics3d.newBox({9, 0.2, 6}), position = {0, -4.1, 0}})
-        local half = {world = world, sea = sea, boat = boat, cargo = cargo, offset = (index - 1.5) * 2 * self.halfOffset, lowestFloat = math.huge, highestFloat = -math.huge, farthest = 0, samples = 0}
-        self:showAll({bed, light, heavy}, {offset = half.offset})
-        self:show(boat, {shape = hull, offset = half.offset})
-        self:show(cargo, {offset = half.offset, color = 'hot'})
-        self:showWater(sea, {offset = half.offset, x = -4.5, z = -3, width = 9, depth = 6, columns = 64, rows = 33, carve = index == 2 and function(positions) self:dryHold(half, positions) end or nil})
+        local half = {world = world, sea = sea, boat = boat, cargo = cargo, pane = index, lowestFloat = math.huge, highestFloat = -math.huge, farthest = 0, samples = 0}
+        self:showAll({bed, light, heavy}, {pane = half.pane})
+        self:show(boat, {shape = hull, pane = half.pane})
+        self:show(cargo, {pane = half.pane, color = 'hot'})
+        self:showWater(sea, {pane = half.pane, x = -4.5, z = -3, width = 9, depth = 6, columns = 64, rows = 33, carve = index == 2 and function(positions) self:dryHold(half, positions) end or nil})
         self.halves[index] = half
     end
     self.time = 0
@@ -167,7 +166,7 @@ function Water:cargoHeight(half)
 end
 
 function Water:draw()
-    self:compare('Water in the hold', 'An exclusion keeps the hold dry', 1.6)
+    self:compare('Water in the hold', 'An exclusion keeps the hold dry')
 end
 
 return Water
