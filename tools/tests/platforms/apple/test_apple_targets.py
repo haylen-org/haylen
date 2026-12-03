@@ -1,4 +1,3 @@
-import functools
 import json
 from pathlib import Path
 
@@ -16,6 +15,7 @@ from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.apple_simulators import AppleSimulators
 from haylen.toolchains.simulator_diagnostics import SimulatorDiagnostics
 from tests.platforms.apple.apple_fixture import AppleFixture
+from tests.support.phone_simulator import PhoneSimulator
 from tests.support.recorded_commands import RecordedCommands
 
 
@@ -68,51 +68,20 @@ class AppleTargetsTest:
         with pytest.raises(UnsupportedTargetError, match='"xcodebuild -downloadPlatform visionOS"'):
             AppleSimulators(recorded.context).find("xrOS", None)
 
-    class PhoneSimulator:
-        """Answers the commands of a phone simulator that is off until it boots, by the commands that the recorder of the test saw."""
-
-        def __init__(self, folder: Path, report: str, stops: bool, stopped: dict[str, bool] | None) -> None:
-            self.folder = folder
-            self.report = report
-            self.stops = stops
-            self.stopped = stopped
-            self.recorded: RecordedCommands | None = None
-
-        def answer(self, command: list) -> str:
-            running = ["xcrun", "simctl", "boot", "PHONE"] in self.recorded.commands and not self.stops and not (self.stopped or {}).get("now", False)
-            if command[0] == "log":
-                return "The log of the store of the simulator."
-            if "log" in command:
-                if not running:
-                    raise BuildError('The command "xcrun" failed with exit code 149.', details="Unable to lookup in current state: Shutdown")
-                return self.report
-            phone = {"udid": "PHONE", "name": "iPhone 18 Pro", "state": "Booted" if running else "Shutdown", "dataPath": str(self.folder / "data")}
-            return json.dumps({"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-27-2": [phone]}})
-
-    @staticmethod
-    def simulator(tmp_path, monkeypatch, report: str, stops: bool = False, stopped: dict[str, bool] | None = None) -> RecordedCommands:
-        """Commands of a phone simulator that is off until it boots, and with `stops` shuts down by itself after its boot, so reading its log fails, as a runner of CI showed, or shuts down once `stopped` says so. The diagnostics of the simulator read the folders of this test instead of those of the Mac."""
-        monkeypatch.setattr(SimulatorDiagnostics, "service_log_file", staticmethod(functools.partial(Path, tmp_path / "CoreSimulator.log")))
-        monkeypatch.setattr(SimulatorDiagnostics, "crash_reports_folder", staticmethod(functools.partial(Path, tmp_path / "DiagnosticReports")))
-        phone = AppleTargetsTest.PhoneSimulator(tmp_path, report, stops, stopped)
-        phone.recorded = RecordedCommands(tmp_path, answer=phone.answer)
-        return phone.recorded
-
     def test_a_simulator_that_is_off_boots_then_waits_and_shuts_down_afterwards(self, tmp_path, monkeypatch):
         # The flag of `bootstatus` that boots fails with "Invalid argument" on the foldable iPhone, so booting and waiting are two commands.
-        report = "2026-11-19 21:38:13.506 Df SpringBoard[14233:b04a] [com.apple.UserNotifications:DataProviderFactory] notificationSourcesDidInstall: 99 sources, initialLoad=1"
-        recorded = AppleTargetsTest.simulator(tmp_path, monkeypatch, report)
+        recorded = PhoneSimulator.recorded(tmp_path, monkeypatch)
         with AppleSimulators(recorded.context).booted("iOS", "PHONE"):
             pass
         boot = [["xcrun", "simctl", "boot", "PHONE"], ["xcrun", "simctl", "bootstatus", "PHONE"]]
-        assert recorded.commands[1:3] == boot
-        assert recorded.commands[3][:6] == ["xcrun", "simctl", "spawn", "PHONE", "log", "show"]
-        assert recorded.commands[3][-1] == AppleSimulators.NOTIFICATION_SOURCES
+        assert recorded.commands[2:4] == boot
+        assert recorded.commands[4][:6] == ["xcrun", "simctl", "spawn", "PHONE", "log", "show"]
+        assert recorded.commands[4][-1] == AppleSimulators.NOTIFICATION_SOURCES
         assert recorded.commands[-1] == ["xcrun", "simctl", "shutdown", "PHONE"]
 
     def test_a_booted_ios_simulator_waits_for_its_notification_center_and_shuts_down_when_it_never_loads(self, tmp_path, monkeypatch):
         # An app that installs before the notification center loaded its apps never shows a notification, which a runner of CI that builds while the simulator boots showed for minutes.
-        recorded = AppleTargetsTest.simulator(tmp_path, monkeypatch, "")
+        recorded = PhoneSimulator.recorded(tmp_path, monkeypatch, "")
         monkeypatch.setattr(AppleSimulators, "NOTIFICATION_SECONDS", 0)
         with pytest.raises(BuildError, match=r'did not load its apps .* The simulator is "Booted"'), AppleSimulators(recorded.context).booted("iOS", "PHONE"):
             pass
@@ -125,7 +94,7 @@ class AppleTargetsTest:
 
     def test_a_simulator_that_stops_during_the_wait_says_so_keeps_its_logs_and_is_not_shut_down_again(self, tmp_path, monkeypatch):
         # A runner of CI shut the simulator down during the wait, and shutting it down again failed with "Unable to shutdown device in current state: Shutdown", which hid why the wait ended.
-        recorded = AppleTargetsTest.simulator(tmp_path, monkeypatch, "", stops=True)
+        recorded = PhoneSimulator.recorded(tmp_path, monkeypatch, "", stops=True)
         (tmp_path / "CoreSimulator.log").write_text("Before the run.\n", encoding="utf-8")
         simulators = AppleSimulators(recorded.context)
         simulator = simulators.find("iOS", "PHONE")
@@ -142,12 +111,38 @@ class AppleTargetsTest:
 
     def test_a_failure_of_a_simulator_that_stopped_stays_the_error_of_the_run(self, tmp_path, monkeypatch):
         stopped = {"now": False}
-        recorded = AppleTargetsTest.simulator(tmp_path, monkeypatch, "initialLoad=1", stopped=stopped)
+        recorded = PhoneSimulator.recorded(tmp_path, monkeypatch, stopped=stopped)
         simulators = AppleSimulators(recorded.context)
         with pytest.raises(BuildError, match=r"The UI tests failed\.$"), simulators.use(simulators.find("iOS", "PHONE"), "iOS"):
             stopped["now"] = True
             raise BuildError("The UI tests failed.")
         assert ["xcrun", "simctl", "shutdown", "PHONE"] not in recorded.commands
+
+    def test_a_simulator_that_booted_since_it_was_found_is_neither_booted_nor_shut_down_again(self, tmp_path):
+        # The UI tests build their runner between finding a simulator and using it, and another run may boot it meanwhile.
+        phone = {"udid": "PHONE", "name": "iPhone 18 Pro", "state": "Booted", "dataPath": str(tmp_path / "data")}
+        recorded = RecordedCommands(tmp_path, answer=lambda command: json.dumps({"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-27-2": [phone]}}))
+        with AppleSimulators(recorded.context).use({**phone, "state": "Shutdown"}, "iOS"):
+            pass
+        assert recorded.commands == [["xcrun", "simctl", "list", "devices", "--json"]]
+
+    @staticmethod
+    def refuse_install(command: list, **options: object) -> None:
+        raise BuildError('The command "xcrun" failed with exit code 149, and its output above shows why.')
+
+    def test_an_install_on_a_simulator_that_stopped_names_the_simulator_and_its_state_and_boots_nothing(self, tmp_path, monkeypatch):
+        # A runner of CI shut down the simulator before the app installed, and the install failed with "Unable to lookup in current state: Shutdown" alone.
+        stopped = {"now": False}
+        recorded = PhoneSimulator.recorded(tmp_path, monkeypatch, stopped=stopped)
+        simulators = AppleSimulators(recorded.context)
+        with simulators.use(simulators.find("iOS", "PHONE"), "iOS") as simulator:
+            recorded.context.process.run = AppleTargetsTest.refuse_install
+            with pytest.raises(BuildError, match=r"exit code 149, and its output above shows why\.$"):
+                simulators.install(simulator, tmp_path / "Tests.app")
+            stopped["now"] = True
+            with pytest.raises(BuildError, match=r'^The simulator "iPhone 18 Pro" stopped before the app installed on it, and the Mac lists it as "Shutdown"\. Run the command again'):
+                simulators.install(simulator, tmp_path / "Tests.app")
+        assert [command for command in recorded.commands if command[2] in ("boot", "shutdown")] == [["xcrun", "simctl", "boot", "PHONE"]]
 
     def test_the_diagnostics_keep_what_the_service_wrote_during_the_run_and_the_crash_reports_of_the_simulator(self, tmp_path):
         assert SimulatorDiagnostics.service_log(b"before\nduring\n", 7) == b"during\n"

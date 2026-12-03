@@ -75,8 +75,8 @@ class AppleSimulators:
 
     @contextlib.contextmanager
     def use(self, simulator: dict, family: str, diagnostics: Path | None = None) -> Iterator[dict]:
-        """Yields a simulator that was booted already, or one that it boots without a window and shuts down afterwards unless it stopped meanwhile. An iOS simulator that it boots is ready once its notification center loaded its apps. A run that fails while it boots, waits or runs keeps the diagnostics of the simulator in the folder that `diagnostics` names."""
-        booted = simulator["state"] == "Booted"
+        """Yields a simulator that is booted already, or one that it boots without a window and shuts down afterwards unless it stopped meanwhile, by the state that the Mac lists it in now, since another run may have booted it or shut it down since `find` picked it. An iOS simulator that it boots is ready once its notification center loaded its apps. A run that fails while it boots, waits or runs keeps the diagnostics of the simulator in the folder that `diagnostics` names."""
+        booted = self.state(simulator["udid"]) == "Booted"
         kept = SimulatorDiagnostics(self.context, simulator)
         started = time.monotonic()
         if not booted:
@@ -99,6 +99,23 @@ class AppleSimulators:
                 self.context.process.run(["xcrun", "simctl", "shutdown", simulator["udid"]])
 
     @staticmethod
+    def listed(state: str | None) -> str:
+        """How the Mac lists a simulator that stopped, by its state, or None when the Mac no longer lists it."""
+        return "the Mac no longer lists it" if state is None else f'the Mac lists it as "{state}"'
+
+    def install(self, simulator: dict, app: Path) -> None:
+        """Installs an app on a simulator that `use` yielded. A simulator that stopped meanwhile fails the install with a sentence that names it and its state, instead of the error of the service of the simulators, and it boots no more."""
+        try:
+            self.context.process.run(["xcrun", "simctl", "install", simulator["udid"], app])
+        except BuildError as error:
+            state = self.state(simulator["udid"])
+            if state == "Booted":
+                raise
+            raise BuildError(
+                f'The simulator "{simulator["name"]}" stopped before the app installed on it, and {AppleSimulators.listed(state)}. Run the command again, which boots it again.'
+            ) from error
+
+    @staticmethod
     def log_command(udid: str, seconds: float) -> list[str]:
         """The command that finds the report of the notification center in the unified log of a simulator over the last whole minutes that cover that many seconds."""
         minutes = math.ceil(seconds / 60) + 1
@@ -116,9 +133,8 @@ class AppleSimulators:
                 waited = round(time.monotonic() - started)
                 state = self.state(simulator["udid"])
                 if state != "Booted":
-                    listed = "the Mac no longer lists it" if state is None else f'the Mac lists it as "{state}"'
                     raise BuildError(
-                        f'The simulator "{name}" stopped {waited} seconds after its boot, while the run waited for its notification center, and {listed}. Run the command again, which boots it again.',
+                        f'The simulator "{name}" stopped {waited} seconds after its boot, while the run waited for its notification center, and {AppleSimulators.listed(state)}. Run the command again, which boots it again.',
                         details=error.details,
                     ) from error
                 raise BuildError(

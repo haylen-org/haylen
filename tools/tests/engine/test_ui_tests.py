@@ -2,7 +2,10 @@ import datetime
 import functools
 import io
 import json
+import plistlib
 import re
+import subprocess
+import types
 from pathlib import Path
 
 import pytest
@@ -13,10 +16,12 @@ from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.engine.android_ui_tests import AndroidUiTests
 from haylen.engine.mac_keyboard import MacKeyboard
 from haylen.engine.ui_test_results import UiTestResults
+from haylen.engine.ui_test_run import UiTestRun
 from haylen.engine.ui_tests import UiTests
 from haylen.engine.unified_log import UnifiedLog
 from haylen.engine.windows_ui_tests import WindowsUiTests
 from haylen.terminal import Terminal
+from tests.support.phone_simulator import PhoneSimulator
 from tests.support.recorded_commands import RecordedCommands
 
 
@@ -59,6 +64,61 @@ class UiTestsTest:
     @staticmethod
     def fail(command: list, **options: object) -> None:
         raise BuildError('The command "xcrun" failed with exit code 1.')
+
+    class SilentLog:
+        """Stands for the relay of the unified log of the app, which reads no simulator in the test and finds no error."""
+
+        def __init__(self, *_: object) -> None:
+            self.errors: list[str] = []
+
+        def __enter__(self) -> list[str]:
+            return self.errors
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+    @staticmethod
+    def record_tool(recorded: RecordedCommands, command: list, **options: object) -> subprocess.CompletedProcess:
+        """Records a command that the run starts itself, such as the read of a preference of the keyboard, which finds none, or the removal of the app."""
+        recorded.run(command)
+        return subprocess.CompletedProcess(command, 1, "", "")
+
+    @staticmethod
+    def record_tests(run: UiTestRun, recorded: RecordedCommands, command: list, environment: dict[str, str]) -> list[str]:
+        """Records the run of the tests of xcodebuild, which pass."""
+        recorded.run(command)
+        return []
+
+    def test_a_simulator_run_builds_the_runner_before_it_boots_the_simulator_and_installs_once_it_is_ready(self, tmp_path, monkeypatch):
+        # A runner of CI shut down the simulator that the run booted while the runner built for minutes, so the app found it off.
+        recorded = PhoneSimulator.recorded(tmp_path, monkeypatch)
+        monkeypatch.setattr("haylen.engine.ui_tests.UnifiedLog", UiTestsTest.SilentLog)
+        monkeypatch.setattr(UiTestRun, "run", functools.partialmethod(UiTestsTest.record_tests, recorded))
+        monkeypatch.setattr(subprocess, "run", functools.partial(UiTestsTest.record_tool, recorded))
+        app = tmp_path / "Tests.app"
+        app.mkdir()
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.haylen.tests", "CFBundleExecutable": "Tests"}))
+        product = types.SimpleNamespace(path=app, prepared=types.SimpleNamespace(product=types.SimpleNamespace(app=types.SimpleNamespace(platforms={}))))
+        name = UiTests(recorded.context, None).run_on_simulator(product, "ios-simulator", "PHONE", tmp_path / "runner", tmp_path / "screenshots", [])
+        assert name == "iPhone 18 Pro"
+
+        steps = [
+            command[:3]
+            for command in recorded.commands
+            if command[:2] in (["xcodebuild", "build-for-testing"], ["xcodebuild", "test-without-building"]) or command[2:3] in (["boot"], ["bootstatus"], ["spawn"], ["install"])
+        ]
+        steps = [step for index, step in enumerate(steps) if step not in steps[:index]]
+        assert steps == [
+            ["xcodebuild", "build-for-testing", "-project"],
+            ["xcrun", "simctl", "boot"],
+            ["xcrun", "simctl", "bootstatus"],
+            ["xcrun", "simctl", "spawn"],
+            ["xcrun", "simctl", "install"],
+            ["xcodebuild", "test-without-building", "-project"],
+        ]
+        wait = next(command for command in recorded.commands if command[2:3] == ["spawn"])
+        assert wait[:6] == ["xcrun", "simctl", "spawn", "PHONE", "log", "show"]
+        assert recorded.commands[-1] == ["xcrun", "simctl", "shutdown", "PHONE"]
 
     def test_the_runner_of_the_mac_keeps_its_screenshots_in_its_result_bundle_under_the_names_of_the_tests(self, tmp_path):
         project = (Path("/build/HaylenUITests.xcodeproj"), "macOS", "platform=macOS,arch=arm64", Path("/build/derived"))

@@ -187,27 +187,35 @@ class UiTests:
         return {"app": str(folder), "target": platform, "device": name, "screenshots": str(output)}
 
     def run_on_simulator(self, product: BuildProduct, platform: str, device: str | None, runner: Path, output: Path, classes: Sequence[str]) -> str:
-        """Runs the tests on a simulator, which keeps the results of a failed run with the diagnostics of the simulator and a sample of the app at each failure."""
+        """Runs the tests on a simulator, which keeps the results of a failed run with the diagnostics of the simulator and a sample of the app at each failure. The runner builds for the simulator before the simulator boots, since a build needs no running simulator, so the simulator boots on a Mac that no longer compiles and the app installs as soon as the simulator is ready, instead of the simulator running for minutes while the runner builds, during which a runner of CI shut it down."""
         info = plistlib.loads((product.path / "Info.plist").read_bytes())
         scheme, family = UiTests.PLATFORMS[platform]
         simulators = AppleSimulators(self.context)
         simulator = simulators.find(family, device, IosDevices.of(product.prepared.product.app))
+        self.context.terminal.step("Building the UI test runner")
+        self.context.process.run(UiTests.command("build-for-testing", *UiTests.simulator_project(runner, scheme, simulator["udid"])))
+
         results = UiTestResults(runner, platform, simulator["name"], classes, datetime.datetime.now())
         try:
             with simulators.use(simulator, family, results.folder):
-                self.run_tests_on_simulator(product, info, simulator, scheme, runner, results, classes)
+                self.run_tests_on_simulator(product, info, simulators, simulator, scheme, runner, results, classes)
         except BuildError as error:
             results.keep(error, self.context.terminal)
             raise
         results.discard()
         return simulator["name"]
 
-    def run_tests_on_simulator(self, product: BuildProduct, info: dict, simulator: dict, scheme: str, runner: Path, results: UiTestResults, classes: Sequence[str]) -> None:
+    @staticmethod
+    def simulator_project(runner: Path, scheme: str, udid: str) -> tuple[Path, str, str, Path]:
+        """The project of the runner, its scheme, the simulator by its identifier and the derived data, which the build and the run of the runner on a simulator share."""
+        return runner / "HaylenUITests.xcodeproj", scheme, f"id={udid}", runner / "derived"
+
+    def run_tests_on_simulator(
+        self, product: BuildProduct, info: dict, simulators: AppleSimulators, simulator: dict, scheme: str, runner: Path, results: UiTestResults, classes: Sequence[str]
+    ) -> None:
         udid = simulator["udid"]
-        project = (runner / "HaylenUITests.xcodeproj", scheme, f"id={udid}", runner / "derived")
-        self.context.terminal.step("Building the UI test runner")
-        self.context.process.run(UiTests.command("build-for-testing", *project))
-        self.context.process.run(["xcrun", "simctl", "install", udid, product.path])
+        project = UiTests.simulator_project(runner, scheme, udid)
+        simulators.install(simulator, product.path)
         self.context.terminal.step(f'Running the UI tests on the simulator "{simulator["name"]}"')
         phone = scheme == "iOS"
         minimization = self.keyboard_minimization(udid) if phone else None

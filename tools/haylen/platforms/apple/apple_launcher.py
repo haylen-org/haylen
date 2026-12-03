@@ -52,10 +52,11 @@ class AppleLauncher:
                 run.follow(command, environment=environment)
 
     def run_on_simulator(self, product: BuildProduct, launch: LaunchRequest, target: AppleTarget, bundle: AppBundle) -> None:
-        with AppleSimulators(self.context).booted(str(target.family), launch.device, IosDevices.of(product.prepared.product.app)) as simulator:
+        simulators = AppleSimulators(self.context)
+        with simulators.booted(str(target.family), launch.device, IosDevices.of(product.prepared.product.app)) as simulator:
             udid = simulator["udid"]
             self.context.terminal.step(f'Installing the app on the simulator "{simulator["name"]}"')
-            self.context.process.run(["xcrun", "simctl", "install", udid, product.path])
+            simulators.install(simulator, product.path)
             with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, bundle.package) as run, UnifiedLog(self.context.terminal, bundle.executable.name, ["xcrun", "simctl", "spawn", udid]):
                 environment = {f"SIMCTL_CHILD_{name}": value for name, value in AppleLauncher.CAPTURE.items()} if run.developing else None
                 identifier = bundle.identifier
