@@ -195,6 +195,29 @@ TEST_F(Renderer3DLuaTest, RunsTheLensFlaresOfTheLightsThatAskForThem) {
     EXPECT_NE(lua("graphics3d.newLensFlares({elements = {{angle = 1}}})").find("Unknown option \"angle\"."), std::string::npos);
 }
 
+// Light shafts take their intensity, the radius of the glow of the sky and their length, a light asks for its shafts, a camera runs them by their name with the built-in ones, and options outside their ranges are refused.
+TEST_F(Renderer3DLuaTest, RunsTheLightShaftsOfTheLightsThatAskForThem) {
+    // clang-format off
+    fixture.runLua(R"(
+        shafts = graphics3d.newLightShafts({intensity = 2, radius = 0.3, length = 0.5})
+        connection = graphics3d.addPostEffect('shafts', shafts)
+        sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(0, -0.2, 1), lightShafts = true})
+        camera.postEffects = {'lightShafts', 'shafts'}
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return string.format('%.1f %.1f %.1f %s', shafts.intensity, shafts.radius, shafts.length, tostring(sun.lightShafts))"), "2.0 0.3 0.5 true");
+    EXPECT_EQ(lua("return shafts:support().state"), "supported");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(getStats().effects, 2U);
+
+    fixture.runLua("shafts.length = 1 sun.lightShafts = false");
+    EXPECT_EQ(lua("return shafts.length .. ' ' .. tostring(sun.lightShafts)"), "1.0 false");
+    EXPECT_NE(lua("shafts.length = 1.5").find("The length of light shafts must be a share of the way to the light above 0 and of at most 1."), std::string::npos);
+    EXPECT_NE(lua("shafts.radius = 0").find("The radius of light shafts must be a finite share of the height of the view above 0."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newLightShafts({intensity = -1})").find("The intensity of light shafts must be a finite number of at least 0."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newLightShafts({decay = 1})").find("Unknown option \"decay\"."), std::string::npos);
+}
+
 // A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.
 TEST_F(Renderer3DLuaTest, TakesTheToneMappingThatTheCameraNames) {
     // clang-format off

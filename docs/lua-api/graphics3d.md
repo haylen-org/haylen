@@ -31,6 +31,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.addPostEffect(name, effect, options)`](#graphics3daddposteffectname-effect-options) | A `Connection` | [Effects of the lens](#effects-of-the-lens) |
 | [`graphics3d.newBloom(options)`](#graphics3dnewbloomoptions) | A new bloom | [Bloom3D](#bloom3d) |
 | [`graphics3d.newLensFlares(options)`](#graphics3dnewlensflaresoptions) | New lens flares | [LensFlares3D](#lensflares3d) |
+| [`graphics3d.newLightShafts(options)`](#graphics3dnewlightshaftsoptions) | New light shafts | [LightShafts3D](#lightshafts3d) |
 
 ## Camera3D
 
@@ -593,6 +594,7 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `shadowNormalBias` | number | `1` | How far a point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light, 0 or more. A bias below 0 raises `The shadow biases of a light must be finite numbers of texels of 0 or more.` |
 | `contactShadows` | boolean | `false` | Whether a directional, spot or point light takes the contact shadows of the views whose cameras name `contactShadows`, for the first three such lights of a view, as the [rendering guide](../3d/rendering.md#contact-shadows) explains. |
 | `lensFlare` | boolean | `false` | Whether a directional, spot or point light shows the flare of a lens in the views whose cameras name `lensFlares`. |
+| `lightShafts` | boolean | `false` | Whether a directional, spot or point light casts the shafts of light in the views whose cameras name `lightShafts`. |
 | `outerConeAngle` | number | `math.pi / 4` | The angle from the direction of a spot light, in radians, where its light ends. Angles that do not run from 0 or more to a larger outer angle of at most `math.pi / 2` raise `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` |
 | `size` | `Vec2` | `(1, 1)` | The width and the height of a rectangle light in meters, above 0. Another value raises `The size of a light must be a finite width and height in meters above 0.` |
 | `widthAxis` | `Vec3` | `(1, 0, 0)` | The direction that the width of a rectangle light runs along, turned to cross its `direction` at a length of 1. A vector along the direction raises `The width axis of a rectangle light must be a finite vector that does not lie along its direction.` |
@@ -793,11 +795,11 @@ camera.antialiasing = 'crisp'
 
 ## Effects of the lens
 
-An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, in the order that the `postEffects` of its camera name it, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The renderer offers `'bloom'` and `'lensFlares'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
+An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, in the order that the `postEffects` of its camera name it, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The renderer offers `'bloom'`, `'lensFlares'` and `'lightShafts'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
 
 ### graphics3d.addPostEffect(name, effect, options)
 
-Offers the effect, a `Bloom3D` or a `LensFlares3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the effect, a `Bloom3D`, a `LensFlares3D` or a `LightShafts3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -887,6 +889,28 @@ local warm = graphics3d.newLensFlares({intensity = 0.6, occlusionRadius = 6, ele
 }})
 graphics3d.addPostEffect('warmFlares', warm, {owner = self})
 camera.postEffects = {'warmFlares'}
+```
+
+## LightShafts3D
+
+Light shafts with options of their own, the rays that a bright light casts through a hazy air past the edges of what hides it, for each light whose `lightShafts` is `true`, as the [rendering guide](../3d/rendering.md#light-shafts) explains. Their properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `intensity` | number | `1` | The share of the light that the shafts add to the view, 0 or more. A value below 0 raises `The intensity of light shafts must be a finite number of at least 0.` |
+| `radius` | number | `0.25` | The radius of the glow of the open sky around a light, as a share of the height of the view, above 0. Another value raises `The radius of light shafts must be a finite share of the height of the view above 0.` |
+| `length` | number | `0.8` | The share of the way from each pixel toward the light that it gathers the glow along, above 0 and at most 1. Another value raises `The length of light shafts must be a share of the way to the light above 0 and of at most 1.` |
+
+### graphics3d.newLightShafts(options)
+
+Returns new `LightShafts3D`, whose options are their properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local golden = graphics3d.newLightShafts({intensity = 1.5, radius = 0.4, length = 1})
+graphics3d.addPostEffect('goldenShafts', golden, {owner = self})
+camera.postEffects = {'goldenShafts'}
 ```
 
 ## AmbientOcclusion3D

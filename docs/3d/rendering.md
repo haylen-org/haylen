@@ -341,9 +341,27 @@ graphics3d.addPostEffect('ghosts', ghosts, {owner = self})
 
 The flares draw into an image of half floats that the device draws into and blends, and a view on a device without it shows its light without them, which the log says once.
 
+### Light shafts
+
+Light shafts are the rays that a bright light casts through a dusty or hazy air past the edges of what hides it, such as the sun through the gaps of a colonnade or the leaves of a forest. Each light that asks for shafts with `lightShafts` casts them when the camera names `lightShafts`. The open sky around the light glows, from the place of the light out to a `radius` as a share of the height of the view: for a directional light where no surface drew, and for a point or spot light where the surfaces lie past the light. Each pixel gathers that glow along the line toward the light over a share of the way, its `length`, so the gaps between surfaces in front of the glow cast rays that fan out from the light. The shafts take the color of the light and are as bright as the light that reaches the camera, as the lens flares are, times their `intensity`. They draw at half the size of the view, and the glow spreads toward the light in three passes of eight lookups. Each lookup lies nearer to the light than the one before by the same share of the distance that is left, and each step of a pass spans the eight lookups of the pass before, so each pixel gathers the glow at 512 places with 24 lookups that follow each other without gaps, near the light and far from it. Each light that casts shafts costs four passes of half the size of the view, and the shafts of every light join the view in one more pass.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(0.2, -0.15, 1), lightShafts = true})
+camera.postEffects = {'lightShafts'}
+
+-- Long shafts from a wide glow around the light.
+local golden = graphics3d.newLightShafts({intensity = 1.5, radius = 0.4, length = 1})
+graphics3d.addPostEffect('goldenShafts', golden, {owner = self})
+camera.postEffects = {'goldenShafts'}
+```
+
+The shafts draw into images of half floats that the device draws into, blends and filters, and a view on a device without them shows its light without them, which the log says once.
+
 ### Effects of the lens of plugins
 
-An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that the bloom and the lens flares implement. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view and the name it took, by which it finds its own settings there, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it.
+An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that the bloom, the lens flares and the light shafts implement. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view and the name it took, by which it finds its own settings there, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it.
 
 ## Effects of the screen
 

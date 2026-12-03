@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "3d/graphics/ViewLight3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -61,7 +62,6 @@ struct LensFlares3D::State {
     [[nodiscard]] Flares& prepareFlares(std::size_t view, int width, int height);
     [[nodiscard]] gpu::Device::Pipeline getElementPipeline();
     [[nodiscard]] static bool isFlaring(const RenderWorld3D::LightOptions& light) noexcept;
-    [[nodiscard]] static float findLightAtCamera(const RenderWorld3D::LightOptions& light, math::Vec3 camera);
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
@@ -139,29 +139,7 @@ gpu::Device::Pipeline LensFlares3D::State::getElementPipeline() {
 
 // A visible directional, spot or point light that asks for a flare shows one.
 bool LensFlares3D::State::isFlaring(const RenderWorld3D::LightOptions& light) noexcept {
-    const bool placed = light.type == RenderWorld3D::LightType::Directional || light.type == RenderWorld3D::LightType::Point || light.type == RenderWorld3D::LightType::Spot;
-    return light.lensFlare && light.visible && placed;
-}
-
-// The light that reaches the camera from a light: the illuminance of a directional light, and the luminous intensity of a point or spot light over the square of its distance, which fades to 0 at its range, inside the cone of a spot light.
-float LensFlares3D::State::findLightAtCamera(const RenderWorld3D::LightOptions& light, math::Vec3 camera) {
-    if (light.type == RenderWorld3D::LightType::Directional) {
-        return light.intensity;
-    }
-
-    const math::Vec3 toward = camera - light.position;
-    const float distance = toward.getLength();
-    const float window = light.range > 0.0F ? std::pow(std::clamp(1.0F - std::pow(distance / light.range, 4.0F), 0.0F, 1.0F), 2.0F) : 1.0F;
-    float reaching = light.intensity * window / std::max(distance * distance, 1e-4F);
-    if (light.type == RenderWorld3D::LightType::Spot) {
-        const float cosine = math::Vec3::dot(light.direction.getNormalized(), toward / std::max(distance, 1e-6F));
-        const float outer = std::cos(light.outerConeAngle);
-        const float inner = std::cos(light.innerConeAngle);
-        const float cone = std::clamp((cosine - outer) / std::max(inner - outer, 1e-4F), 0.0F, 1.0F);
-        reaching *= cone * cone;
-    }
-
-    return reaching;
+    return light.lensFlare && ViewLight3D::isPlaceable(light);
 }
 
 LensFlares3D::LensFlares3D(graphics::Device& device) : LensFlares3D(device, Options{}) {}
@@ -213,7 +191,6 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     gpu.applyPipeline(current.getElementPipeline());
 
     const Options& options = current.options;
-    const math::Mat4 viewProjection = frame.projection * frame.viewMatrix;
     const math::Vec3 camera = frame.viewMatrix.getAffineInverse().getTranslation();
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const float aspect = static_cast<float>(frame.width) / static_cast<float>(frame.height);
@@ -222,24 +199,21 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
             continue;
         }
 
-        // A light at infinity lies along the opposite of its direction, and a light with a place at its place.
-        const bool directional = light.type == RenderWorld3D::LightType::Directional;
-        const math::Vec4 clip = viewProjection * (directional ? math::Vec4::fromVec3(-light.direction, 0.0F) : math::Vec4::fromVec3(light.position, 1.0F));
-        if (clip.w <= 1e-6F) {
+        const std::optional<ViewLight3D::Placement> placement = ViewLight3D::place(light, frame.viewMatrix, frame.projection);
+        if (!placement) {
             continue;
         }
 
-        const float along = directional ? 0.0F : -(frame.viewMatrix * math::Vec4::fromVec3(light.position, 1.0F)).z;
         const math::Color color = light.color.getLinear();
-        const float strength = State::findLightAtCamera(light, camera) * frame.exposure * options.intensity;
+        const float strength = ViewLight3D::findLightAtCamera(light, camera) * frame.exposure * options.intensity;
         for (const Element& element : options.elements) {
             const math::Color tint = element.color.getLinear();
             const graphics::Texture& image = element.image.isValid() ? element.image : current.device.getWhiteTexture();
             const State::ElementBlock block{
-                .light = {clip.x / clip.w, clip.y / clip.w, along, 1.0F},
+                .light = {placement->device.x, placement->device.y, placement->along, 1.0F},
                 .lightColor = {color.r * tint.r * strength, color.g * tint.g * strength, color.b * tint.b * strength, 0.0F},
                 .element = {element.distance, element.size, aspect, element.image.isValid() ? 1.0F : 0.0F},
-                .occlusion = {options.occlusionRadius, frame.farDepth, directional ? 0.0F : 1.0F, 0.0F},
+                .occlusion = {options.occlusionRadius, frame.farDepth, placement->directional ? 0.0F : 1.0F, 0.0F},
                 .reconstruction = frame.reconstruction,
             };
             gpu::Device::Bindings bindings;

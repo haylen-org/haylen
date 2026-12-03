@@ -374,6 +374,7 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-015` | Antialiasing | A fence of thin posts, a row of wires and a turning frame of thin bars in front of a bright sky, drawn with one sample or four, with temporal, fast approximate or no antialiasing, and a ball that jumps every second, teleported or moved with motion. |  |
 | `G3D-016` | Bloom and glow | Neon tubes, glowing panels from 2 to 40 times white and a polished ball at night, whose bright light spreads a glow through the physical bloom of the camera, a bloom with a threshold of white, or none, at three intensities. |  |
 | `G3D-017` | Lens flares | A low sun that sweeps behind a row of pillars and a lamp on a post, whose lights scatter the glow and the ghosts of a lens along the line through the middle of the view, which fade while a pillar hides the sun, with the default elements, warm elements or none. |  |
+| `G3D-018` | Light shafts | A low sun behind a colonnade and a canopy of beams, whose light casts rays through the gaps between the pillars and under the beams as it sweeps across a hazy sky, with the default shafts, long golden shafts or none. |  |
 
 ### Gameplay
 

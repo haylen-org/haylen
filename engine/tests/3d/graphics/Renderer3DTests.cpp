@@ -337,6 +337,29 @@ TEST_F(Renderer3DTest, DrawsTheLensFlaresOfTheLightsThatAskForThem) {
     EXPECT_EQ(std::ranges::count(getGpu().getLastFrame().passes, elements, &gpu::NullDevice::PassRecord::draws), 1);
 }
 
+// The light shafts of a view draw, for each light that asks for them, the glow of the sky around it and three passes that spread it toward the light into a sum of every light, and add the sum to the light of the view in one more pass, while a view whose lights ask for no shafts keeps its light as it is without a pass.
+TEST_F(Renderer3DTest, DrawsTheLightShaftsOfTheLightsThatAskForThem) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const LightInstance3D sun = world->addLight({.direction = {0.0F, -0.2F, 1.0F}});
+    const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {1.0F, 0.0F, -2.0F}});
+    camera.postEffects = {"lightShafts"};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    const std::size_t without = getGpu().getLastFrame().passes.size();
+
+    RenderWorld3D::LightOptions casting = world->getLight(sun);
+    casting.lightShafts = true;
+    world->setLight(sun, casting);
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), without + 5U);
+
+    casting = world->getLight(lamp);
+    casting.lightShafts = true;
+    world->setLight(lamp, casting);
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), without + 9U);
+}
+
 // The effects of the lens of a camera run in the order it names them, each on the light that the one before returned, under their names, with the G-buffer where one asks for it, and the built-in bloom draws its chain of passes, while a camera that names an effect that nobody added cannot draw.
 TEST_F(Renderer3DTest, RunsTheEffectsOfTheLensThatTheCameraNamesInOrder) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
@@ -1049,7 +1072,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     }
 
     static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .lensFlare = true}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .lensFlare = true, .lightShafts = true}));
     std::vector<LightInstance3D> lights;
     for (int index = 0; index < 20; ++index) {
         lights.push_back(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {static_cast<float>(index % 5) - 2.0F, 1.0F, 0.0F}}));
@@ -1061,7 +1084,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     side.clear = Camera3D::Clear::Depth;
     side.antialiasing = "fxaa";
     camera.antialiasing = "temporal";
-    camera.postEffects = {"bloom", "lensFlares"};
+    camera.postEffects = {"bloom", "lensFlares", "lightShafts"};
     camera.depthPrepass = true;
     camera.clear = Camera3D::Clear::Image;
     camera.background.image = fixture.engine().getGraphics().createTexture(4, 4, math::Color::white());

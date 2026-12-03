@@ -52,6 +52,7 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getFxaa3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getBloom3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getFlare3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getShafts3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getExposure3DShader();
 
     // The table of the linearly transformed cosines of the reflection of GGX that rectangle lights read, which `haylen_art.ltc_tables` fits.

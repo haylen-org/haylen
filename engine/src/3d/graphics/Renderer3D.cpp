@@ -27,6 +27,7 @@
 #include "haylen/3d/graphics/ContactShadows3D.hpp"
 #include "haylen/3d/graphics/Fxaa3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
+#include "haylen/3d/graphics/LightShafts3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
@@ -2689,6 +2690,7 @@ Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addAntialiasing("fxaa", std::make_shared<Fxaa3D>(device)));
     static_cast<void>(addPostEffect("bloom", std::make_shared<Bloom3D>(device)));
     static_cast<void>(addPostEffect("lensFlares", std::make_shared<LensFlares3D>(device)));
+    static_cast<void>(addPostEffect("lightShafts", std::make_shared<LightShafts3D>(device)));
     for (const auto& [name, package] : State::kBuiltInToneMappings) {
         static_cast<void>(State::connect<graphics::Shader>(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
     }

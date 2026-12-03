@@ -981,6 +981,64 @@ TEST_P(GpuRenderer3DTest, ShowsTheFlareOfALightAlongTheLineThroughTheMiddleUntil
     EXPECT_LT(readLight(hidden, static_cast<int>(ghost.x), static_cast<int>(ghost.y)), 0.002F);
 }
 
+// A sun right of the middle of an empty view glows through its light shafts around its place, a black wall over the left half of the view takes the shafts that the open sky casts past its edge, and a wall over the whole view hides the sky and every shaft.
+TEST_P(GpuRenderer3DTest, CastsTheShaftsOfTheSunPastTheEdgeOfAWallUntilAWallHidesTheSky) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const math::Vec3 toward{0.3F, 0.1F, -1.0F};
+    static_cast<void>(world->addLight({.intensity = 1.0F, .direction = -toward, .lightShafts = true}));
+    camera.position = {};
+    camera.lookAt({0.0F, 0.0F, -1.0F});
+    camera.samples = 1;
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Vec3 sun = camera.project(toward * 100.0F, destination);
+    const auto row = static_cast<int>(sun.y);
+    const graphics::Image plain = readScene();
+    camera.postEffects = {"lightShafts"};
+    const graphics::Image open = readScene();
+
+    EXPECT_LT(readLight(plain, static_cast<int>(sun.x), row), 0.002F);
+    EXPECT_GT(readLight(open, static_cast<int>(sun.x), row), 0.05F);
+
+    const graphics3d::Material3D black = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::black()});
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = makeWall(true), .materials = {black}, .transform = math::Mat4::compose({-10.0F, 0.0F, -1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    const graphics::Image half = readScene();
+    EXPECT_GT(readLight(half, static_cast<int>(sun.x), row), 0.05F);
+    EXPECT_GT(readLight(half, kSide / 2 - 6, row), 0.002F);
+
+    world->setTransform(wall, math::Mat4::compose({0.0F, 0.0F, -1.0F}, math::Quat::identity(), {4.0F, 4.0F, 1.0F}));
+    const graphics::Image hidden = readScene();
+    EXPECT_LT(readLight(hidden, static_cast<int>(sun.x), row), 0.002F);
+    EXPECT_LT(readLight(hidden, kSide / 2 - 6, row), 0.002F);
+}
+
+// A thin black post left of the sun in a view of 512 pixels holds back the glow of the sky behind it, so the shafts along the row of the sun take one shadow of the post: the light only grows from the left edge of the view toward the sun, without the darker copies of the post that lookups with gaps between them would leave farther from the sun.
+TEST_P(GpuRenderer3DTest, CastsOneShadowOfAThinPostAlongTheShaftsWithoutCopiesOfIt) {
+    constexpr int kSide = 512;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const math::Vec3 toward{0.3F, 0.0F, -1.0F};
+    static_cast<void>(world->addLight({.intensity = 1.0F, .direction = -toward, .lightShafts = true}));
+    camera.position = {};
+    camera.lookAt({0.0F, 0.0F, -1.0F});
+    camera.samples = 1;
+    camera.postEffects = {"lightShafts"};
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Vec3 sun = camera.project(toward * 100.0F, destination);
+    const graphics3d::Material3D black = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::black()});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {black}, .transform = math::Mat4::compose({0.2F, 0.0F, -1.0F}, math::Quat::identity(), {0.0008F, 0.1F, 1.0F})}));
+    const graphics::Image image = readScene();
+
+    // A step of one 8-bit level of light at the brightness of the shafts is about 0.003.
+    const auto row = static_cast<int>(sun.y);
+    float largestDrop = 0.0F;
+    for (int x = 0; x + 1 < static_cast<int>(sun.x) - 4; ++x) {
+        largestDrop = std::max(largestDrop, readLight(image, x, row) - readLight(image, x + 1, row));
+    }
+
+    EXPECT_GT(readLight(image, static_cast<int>(sun.x), row), 0.5F);
+    EXPECT_LT(largestDrop, 0.004F);
+}
+
 // A background image of four bands, red, green, blue and white, four times as wide as the square view, fills the view by its fit behind a small triangle in the middle: stretched, all four bands show, covering, the green and blue bands of its middle fill the view, and contained, the bands fill a strip a quarter of the view high, with the clear color above and below it.
 TEST_P(GpuRenderer3DTest, ShowsTheBackgroundImageBehindItsSurfacesByItsFit) {
     graphics::Image bands(4, 1);
