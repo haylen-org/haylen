@@ -275,7 +275,7 @@
 | **[KB-416 · O `haylen app run` reabre o app no simulador da Apple sem perder a frente para a tela inicial](#kb-416)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-418 · Os tipos da física 3D se registram no registro de tipos](#kb-418)**<br>🟡 medium · `improvement` · 4/10 | — | — | — | — | — |
 | **[KB-421 · As conclusões de troca de cena do `SceneManager` recebem um dono `core::Lifetime`](#kb-421)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
-| **[KB-426 · O app de testes abre no simulador do iOS dentro do tempo dos testes de interface](#kb-426)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
+| **[KB-426 · Os testes de interface do iOS rodam estáveis no runner de macOS do GitHub](#kb-426)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-427 · O compilador de shaders reescreve `continue` e `return` dentro de laços para os alvos de GLSL ES](#kb-427)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | — |
 | **[KB-428 · A escuta do mixer ouve exatamente o que a saída da plataforma toca, mesmo com a máquina carregada](#kb-428)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
@@ -11600,7 +11600,7 @@ Em 2026-12-03, o teste de interface `TextInputTests.theFieldKeepsItsTextAndItsFo
 
 ### KB-426
 
-- **Title:** O app de testes abre no simulador do iOS dentro do tempo dos testes de interface
+- **Title:** Os testes de interface do iOS rodam estáveis no runner de macOS do GitHub
 - **Status:** todo
 - **Type:** bug
 - **Priority:** medium
@@ -11608,7 +11608,7 @@ Em 2026-12-03, o teste de interface `TextInputTests.theFieldKeepsItsTextAndItsFo
 
 #### Description
 
-Em 2026-12-03, na execução 47092866035, o teste `TextInputTests.testTheEndOfThePageScrollsAboveTheKeyboard` do iOS falhou duas vezes com "Failed to launch com.haylen.tests: Timed out attempting to launch" no `HaylenUITestCase.swift:49`, num runner do GitHub. Uma falha que depende do tempo é um defeito: a causa tem de ser medida, como o tempo que o app leva para abrir no simulador com a carga do runner, o que o app faz antes do primeiro quadro, ou o limite de abertura do XCUITest, sem afrouxar o teste.
+Em 2026-12-03, na execução 47092866035, o teste `TextInputTests.testTheEndOfThePageScrollsAboveTheKeyboard` do iOS falhou duas vezes com "Failed to launch com.haylen.tests: Timed out attempting to launch" no `HaylenUITestCase.swift:49`, num runner do GitHub. Uma falha que depende do tempo é um defeito: a causa tem de ser medida, como o tempo que o app leva para abrir no simulador com a carga do runner, o que o app faz antes do primeiro quadro, ou o limite de abertura do XCUITest, sem afrouxar o teste. A mesma falha voltou na execução 47176100242. Na execução 47190010708, a central de notificações do simulador "iPhone 18 Pro" não carregou seus apps em 15 minutos depois de ligar. As duas falhas são do simulador no runner `xcode-27` do GitHub sob carga, e uma saída a medir é rodar o job no Mac da nuvem do projeto, que precisa de `sudo xcodebuild -runFirstLaunch` feito pelo dono.
 
 #### Acceptance criteria
 
