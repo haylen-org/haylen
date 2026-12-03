@@ -48,7 +48,7 @@ function Lights:enter()
     self:show('all')
     self:place()
     self:frame({
-        hint = 'The smooth spheres on the left show small sharp highlights and the rough ones on the right wide soft ones. The gold spheres tint their highlights, and the smooth ones look dark, since a metal scatters no light and only mirrors the lights. Without tone mapping the brightest light clips to flat color.',
+        hint = 'The smooth spheres on the left show small sharp highlights and the rough ones on the right wide soft ones. The gold spheres tint their highlights, and the smooth ones mirror the blue sky above and the brown ground below in their gold, since a metal scatters no light and only mirrors the lights and the sky. Without tone mapping the brightest light clips to flat color.',
         code = kCode,
         controls = {
             ui.formField{label = 'Show', ui.stepper{id = 'show', items = kShows, selected = 'all', wrap = true, onChange = function(event) self:show(event.value) end}},

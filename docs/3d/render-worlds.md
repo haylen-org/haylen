@@ -83,8 +83,8 @@ A light lights every lit surface of its world. The function `world:addLight` add
 | `'directional'` | Light from far away along its `direction`, as the sun gives. Its position does not matter. This is the default. | Lux, the light that reaches a surface that faces it. |
 | `'point'` | Light from its `position` into every direction, as a bulb gives. | Candela, which fades with the square of the distance and reaches 0 at its `range`. |
 | `'spot'` | Light from its `position` into a cone around its `direction`, as a flashlight gives. The cone is full up to its `innerConeAngle` and fades to nothing at its `outerConeAngle`, both in radians from its direction. | Candela, as a point light. |
-| `'ambient'` | The same light on every surface from every side. | Lux. |
-| `'hemisphere'` | The light of the sky on the surfaces that face against its `direction` and the light of the ground, `groundColor`, on those that face along it, blended between them. | Lux. |
+| `'ambient'` | The same light on every surface from every side, which surfaces scatter and reflect as a sky of its color. | Lux. |
+| `'hemisphere'` | The light of the sky on the surfaces that face against its `direction` and the light of the ground, `groundColor`, on those that face along it, blended between them, which smooth surfaces mirror by the side their reflection points to. | Lux. |
 | `'rectangle'` | Light from every point of one side of a rectangle of its `size` in meters around its `position`, facing its `direction`, with its width along its `widthAxis`, as a window, a light panel or a screen gives. Highlights take the shape of the rectangle, and its light reaches 0 at its `range` from its position. It casts no shadows. | Nits, the luminance of its lit side. |
 
 The `direction` of a light is where its light travels, so a sun high in the sky points down, and the default direction is straight down. A world keeps the direction at a length of 1. The colors of a light are sRGB, like every color of an app.

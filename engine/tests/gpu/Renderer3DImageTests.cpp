@@ -479,7 +479,7 @@ TEST_P(GpuRenderer3DTest, TiltsTheSurfaceByItsNormalTexture) {
     }
 }
 
-// The blue channel of the metallic and roughness texture scales the metallic share, the occlusion texture darkens the light that comes from every side, and the emissive color shines without any light.
+// The blue channel of the metallic and roughness texture scales the metallic share, the occlusion texture darkens the light that comes from every side, its diffuse light and the 1.23 percent of the sky that a rough plastic facing the eye reflects, and the emissive color shines without any light.
 TEST_P(GpuRenderer3DTest, ReadsTheMetallicOcclusionAndEmissiveTexturesOfAMaterial) {
     const graphics3d::Mesh3D wall = makeWall(true);
     addWall(wall, {.metallic = 1.0F, .metallicRoughnessTexture = makeFlat({.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F})});
@@ -489,11 +489,30 @@ TEST_P(GpuRenderer3DTest, ReadsTheMetallicOcclusionAndEmissiveTexturesOfAMateria
     world = std::make_shared<graphics3d::RenderWorld3D>();
     addWall(wall, {.occlusionTexture = makeFlat({.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F})});
     static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
-    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.214F * 0.5F, kLightTolerance);
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), (0.214F + 0.0123F) * 0.5F, kLightTolerance);
 
     world = std::make_shared<graphics3d::RenderWorld3D>();
     addWall(wall, {.emissiveColor = kGray, .emissiveTexture = makeFlat(math::Color::white()), .emissiveStrength = 2.0F});
     EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.428F, kLightTolerance);
+}
+
+// A smooth metal reflects the ambient and hemisphere lights as a sky of their colors, which gives a surface that faces it their illuminance, so a gray metal facing the eye reflects the 0.216 of a sky of radiance 1 that the reflection of GGX gives it, integrated over the hemisphere, and a floor of it seen from above reflects the sky of a hemisphere light and none of its ground.
+TEST_P(GpuRenderer3DTest, ReflectsTheAmbientAndHemisphereLightsAsASkyOfTheirColors) {
+    const graphics3d::Mesh3D wall = makeWall(true);
+    const graphics3d::Material3D metal = graphics3d::Material3D::create({.baseColor = kGray, .metallic = 1.0F, .roughness = 0.0F});
+    static_cast<void>(world->add({.mesh = wall, .materials = {metal}}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F, kLightTolerance);
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = wall, .materials = {metal}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .groundColor = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}, .intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}}));
+    camera.position = {0.0F, 4.0F, 0.001F};
+    camera.fieldOfView = 0.2F;
+    camera.lookAt({});
+    const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(seen.r, 0.216F, kLightTolerance);
+    EXPECT_NEAR(seen.b, 0.0F, kLightTolerance);
 }
 
 // A floor seen from above and the side, under a cube that floats a meter over it: the sun straight above, through each count of cascades, a spot light straight above and a point light straight above leave the floor under the cube dark and light the floor beside it as fully as a floor without the cube, so no surface shadows itself.

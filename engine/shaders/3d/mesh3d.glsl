@@ -213,6 +213,18 @@ vec3 fresnel_schlick(vec3 f0, float v_dot_h) {
     return f0 + (1.0 - f0) * (grazing2 * grazing2 * grazing);
 }
 
+// The share of the light of a sky of one radiance around the surface that the reflection of GGX sends toward the eye, as a scale of the reflectance at normal incidence and a bias, by an analytic fit of the integral over the hemisphere across the roughness and the angle of the view.
+vec2 reflect_sky(float n_dot_v, float roughness) {
+    vec4 fit = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    float bias = min(fit.x * fit.x, exp2(-9.28 * n_dot_v)) * fit.x + fit.y;
+    return vec2(-1.04, 1.04) * bias + fit.zw;
+}
+
+// The share of the reflection of the sky that the occlusion of a point leaves, narrower than the share of its diffuse light, since a smooth surface reflects the sky from one direction.
+float occlude_reflection(float n_dot_v, float roughness, float occlusion) {
+    return clamp(pow(max(n_dot_v + occlusion, 0.0), exp2(-16.0 * roughness - 1.0)) - 1.0 + occlusion, 0.0, 1.0);
+}
+
 // The light that the surface sends toward the eye for each lux that reaches it along `l`: the diffuse share of Lambert that the Fresnel reflection leaves, and the specular reflection of GGX.
 vec3 reflect_light(vec3 n, vec3 v, vec3 l, vec3 diffuse_color, vec3 f0, float alpha) {
     float n_dot_l = dot(n, l);
@@ -455,13 +467,16 @@ int find_cluster(float depth) {
     return (slice * 9 + row) * 16 + column;
 }
 
-// The light of the surface: the direct light of each light without a position and of each light of the cluster of the pixel, which the shadows of a light that casts them hold back, and the diffuse light of the ambient and hemisphere lights, which the occlusion darkens, since it comes from every side.
+// The light of the surface: the direct light of each light without a position and of each light of the cluster of the pixel, which the shadows of a light that casts them hold back, and the light of the ambient and hemisphere lights, which act as a sky of their colors around the surface, whose diffuse light the occlusion darkens, since it comes from every side, and whose reflection it darkens by the narrower share that a surface reflects the sky from. A hemisphere light reflects the color of the side of its sky that the reflection of the view points to, turned toward the normal as the roughness spreads the reflection.
 vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float metallic, float roughness, float occlusion) {
     vec3 diffuse_color = base * (1.0 - metallic);
     vec3 f0 = mix(vec3(0.04), base, metallic);
     float alpha = max(roughness * roughness, kMinAlpha);
+    float n_dot_v = max(dot(n, v), 0.0001);
+    vec3 reflected = normalize(mix(reflect(-v, n), n, alpha));
     vec3 direct = vec3(0.0);
     vec3 ambient = vec3(0.0);
+    vec3 sky = vec3(0.0);
     int count = int(light_counts.x + 0.5);
 
     for (int index = 0; index < 128; ++index) {
@@ -483,9 +498,11 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
             direct += reflect_light(n, v, -direction.xyz, diffuse_color, f0, alpha) * (color * lit);
         } else if (type == 3) {
             ambient += color;
+            sky += color;
         } else {
-            float sky = 0.5 - 0.5 * dot(n, direction.xyz);
-            ambient += mix(light_extras[index].rgb, color, sky);
+            vec3 ground = light_extras[index].rgb;
+            ambient += mix(ground, color, 0.5 - 0.5 * dot(n, direction.xyz));
+            sky += mix(ground, color, 0.5 - 0.5 * dot(reflected, direction.xyz));
         }
     }
 
@@ -513,7 +530,10 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
 #ifdef HAYLEN_OCCLUSION
     occlusion *= texelFetch(sampler2D(view_occlusion, view_occlusion_sampler), ivec2(gl_FragCoord.xy), 0).r;
 #endif
-    return direct + diffuse_color / kPi * ambient * occlusion;
+    // A sky that gives a surface facing it the illuminance E has the radiance E / pi in every direction.
+    vec2 sky_share = reflect_sky(n_dot_v, roughness);
+    vec3 sky_reflection = sky / kPi * (f0 * sky_share.x + sky_share.y) * occlude_reflection(n_dot_v, roughness, occlusion);
+    return direct + diffuse_color / kPi * ambient * occlusion + sky_reflection;
 }
 #endif
 
