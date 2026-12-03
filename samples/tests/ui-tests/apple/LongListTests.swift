@@ -13,7 +13,8 @@ class LongListTests: TestProjectCase {
         waitFor(app.keyboards.firstMatch)
         let entry = waitFor(element("Island 1"))
         let top = entry.frame.minY
-        let start = entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        // The drag starts at the place of the entry on the screen, since a point of the entry would follow the entry that the drag moves.
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: entry.frame.midX, dy: entry.frame.midY))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)))
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard closes when a finger scrolls the list from outside the field.")
