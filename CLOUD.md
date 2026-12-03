@@ -19,7 +19,7 @@ Last updated: 2026-12-02 12:15 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | batch33 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | Spot | us-east-1c | 2026-12-03 14:33 | 2026-12-03 19:33 by its timer | The 3D line before it lands: its 7 commits each alone with clang, then GCC, both sanitizers, Vulkan on lavapipe, OpenGL on llvmpipe, WebGL2 and WebGPU | About US$0.70 | Running |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -102,7 +102,8 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟠 | 2026-12-03 14:08 | batch32 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot | 17 min | US$0.20 (estimate) | ❌ the 3D line stopped before its clang steps, since the image lacks LLVM, now installed by the run script and by the setup of the next image; ✅ GCC, WebGL2 and WebGPU of the head passed | 25.4 % | ✅ terminated, no volume, group or key left |
+| 🟢 | 2026-12-03 14:33 | batch33 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot | 75 min | US$0.90 (estimate) | ✅ the 3D line of the color pipeline and the effects of the screen, its 7 commits each alone with clang, GCC, AddressSanitizer, Vulkan, OpenGL, WebGL2 and WebGPU, and ❌ ThreadSanitizer stopped on the audio tap test, which no change of the line touches and which card KB-428 follows | 20.1 % | ✅ terminated, no volume, group or key left |
+| 🟠 | 2026-12-03 14:08 | batch32 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot | 17 min | US$0.20 (estimate) | ❌ the 3D line stopped before its clang steps, since the image lacks LLVM, now installed by the run script and by the setup of the next image, and ✅ GCC, WebGL2 and WebGPU of the head passed | 25.4 % | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-02 04:12 | batch31 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.16xlarge on-demand, root disk grown from 120 to 400 GB | About 390 min | US$19.50 (estimate) | ✅ the physics landing series, its 21 commits each alone with clang, GCC, both sanitizers, the fuzzers, the headless test project, format and pytest, ✅ the 3D line, its 8 newest commits alone, GCC, both sanitizers, Vulkan, OpenGL, WebGL2 and WebGPU three times on 4 cores without the hang that the commit before the fix showed, after first rounds lost to a missing lld in the image, an old pin of the shader compiler and a full disk | Shared server of sccache | ✅ terminated by its timer, its group and key deleted, no instance, volume, group or key left |
 | 🟢 | 2026-12-01 16:32 | batch30 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web | c8i.4xlarge on-demand | 87 min | US$1.23 (estimate) | The WebGL2 checks of the 3D renderer in each browser and graphics backend, whose results the renderer stream reads | 6.7 % | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-01 10:54 | batch29 | 🔶 AWS EC2 | 🐧 Linux | c8i.4xlarge on-demand | 361 min | US$5.10 (estimate) | ✅ the job system fix alone, 10000 runs of its test under load without a failure, then its crowded load run until its timer | Shared server of sccache | ✅ terminated by its timer, no volume, group or key left |
