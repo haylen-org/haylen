@@ -28,6 +28,8 @@ A material says how a surface draws. Its base color, in sRGB like every color of
 | `'hashed'` | Hair, fur and objects that fade among others. | The surface draws each point where its alpha reaches a threshold of noise, so the share of its points that draws follows its alpha, and temporal antialiasing averages the grain, as the [rendering guide](rendering.md#hashed-alpha) explains. |
 | `'blend'` | Glass, smoke and fading objects. | The surface draws over what lies behind it, and the renderer sorts these surfaces from back to front. Its `depthWrite` and `doubleSided` say how its layers show, as the [rendering guide](rendering.md#transparency) explains. |
 
+A lit material with `transmission` lets the light behind it through, bent by its `ior` and its `thickness`, as glass and water do, as the [rendering guide](rendering.md#transmission-and-refraction) explains.
+
 A material is lit by default: it reflects the lights of its world by the metallic and roughness model of glTF, the model that physically based renderers and 3D tools share, so a model looks the same here as in the tool that made it. Two numbers from 0 to 1 say how its surface reflects light:
 
 | Option | 0 | 1 |

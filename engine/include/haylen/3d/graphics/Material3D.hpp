@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -58,6 +59,13 @@ class Material3D final {
         float alphaCutoff = 0.5F;
         DepthWrite depthWrite = DepthWrite::Auto;
 
+        // The light that passes through a lit surface, as glass, water and gems let it, by the transmission of glTF: the share of the light behind the surface that passes, from 0 to 1, which takes the place of the light that the surface scatters, tinted by its base color and bent by its index of refraction, which also sets how much a dielectric reflects, and the thickness in meters, along the scale of its instance, of the volume behind each point that the light crosses, 0 for a thin wall that bends nothing, inside which the light takes the attenuation color after the attenuation distance in meters. A transmissive surface draws after every opaque and masked surface and the sky, which it shows behind it, blurred by its roughness, and draws in the blended queue whatever its alpha mode.
+        float transmission = 0.0F;
+        float ior = 1.5F;
+        float thickness = 0.0F;
+        math::Color attenuationColor = math::Color::white();
+        float attenuationDistance = std::numeric_limits<float>::infinity();
+
         // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs. A blended surface of a view that sorts its blended surfaces draws its back faces before its front faces, so its far side shows through its near side.
         bool doubleSided = false;
 
@@ -65,7 +73,7 @@ class Material3D final {
         bool overlay = false;
     };
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a cutoff, a metallic share, a roughness or an occlusion strength outside 0 to 1, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a texture that is not flat, or a metallic and roughness, normal or occlusion texture whose color space is not `Linear`.
+    // Makes a material of the options. Throws `std::invalid_argument` for a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for an unlit surface or a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a texture that is not flat, or a metallic and roughness, normal or occlusion texture whose color space is not `Linear`.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 

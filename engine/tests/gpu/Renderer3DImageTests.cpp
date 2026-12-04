@@ -1746,6 +1746,49 @@ TEST_P(GpuRenderer3DTest, MixesCrossingBlendedSurfacesWithoutAnOrderUnderWeighte
     EXPECT_GT(sorted.getPixel(kSize * 3 / 4, kSize / 2).getLinear().b, sorted.getPixel(kSize * 3 / 4, kSize / 2).getLinear().r);
 }
 
+// A red wall on the left and a blue one on the right, which meet a little left of the middle, behind glass that lets their light through tinted by its base color and dimmed by the share it reflects, about 4 percent at a head-on view: a thin pane bends nothing, a rough pane blurs the edge between the walls, and a thick ball bends the rays of the view toward its middle, so a pixel left of the edge shows the blue wall through it.
+TEST_P(GpuRenderer3DTest, ShowsTheLightBehindTransmissiveSurfacesBentByTheirThicknessAndBlurredByTheirRoughness) {
+    constexpr float kEdge = -0.42F;
+    graphics3d::MeshData3D half;
+    half.positions = {{0.0F, -10.0F, 0.0F}, {10.0F, -10.0F, 0.0F}, {10.0F, 10.0F, 0.0F}, {0.0F, 10.0F, 0.0F}};
+    half.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Mesh3D side = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), half);
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 1.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = side, .materials = {red}, .transform = math::Mat4::compose({kEdge - 10.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = side, .materials = {blue}, .transform = math::Mat4::compose({kEdge, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.toneMapping = "none";
+    camera.samples = 1;
+
+    const graphics3d::Material3D thin = graphics3d::Material3D::create({.baseColor = {0.5F, 1.0F, 1.0F, 1.0F}, .roughness = 0.0F, .transmission = 1.0F});
+    const graphics3d::MeshInstance3D pane = world->add({.mesh = makeWall(true), .materials = {thin}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    const graphics::Image through = readScene();
+    const float tint = math::Color{0.5F, 1.0F, 1.0F, 1.0F}.getLinear().r;
+    EXPECT_NEAR(readLight(through, kSize / 4, kSize / 2), 0.0F, 0.01F);
+    EXPECT_NEAR(through.getPixel(kSize / 4, kSize / 2).getLinear().r, tint * 0.96F, 0.02F);
+    EXPECT_NEAR(through.getPixel(kSize * 3 / 4, kSize / 2).getLinear().b, 0.96F, 0.02F);
+
+    // The rough pane mixes the two walls at the pixels next to the edge between them, where the smooth one keeps each wall apart.
+    graphics3d::Material3D::Options roughness = thin.getOptions();
+    roughness.roughness = 1.0F;
+    world->setMaterials(pane, {graphics3d::Material3D::create(roughness)});
+    const graphics::Image blurred = readScene();
+    const math::Color sharpLeft = through.getPixel(kSize / 2 - 6, kSize / 2).getLinear();
+    const math::Color blurredLeft = blurred.getPixel(kSize / 2 - 6, kSize / 2).getLinear();
+    EXPECT_LT(sharpLeft.b, 0.02F);
+    EXPECT_GT(blurredLeft.b, 0.05F);
+
+    world->remove(pane);
+    const graphics3d::Material3D thick = graphics3d::Material3D::create({.roughness = 0.0F, .transmission = 1.0F, .thickness = 1.6F});
+    static_cast<void>(world->add({.mesh = makeSphere(0.8F), .materials = {thick}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    const graphics::Image bent = readScene();
+    const math::Color leftOfEdge = bent.getPixel(kSize / 2 - 6, kSize / 2).getLinear();
+    EXPECT_GT(leftOfEdge.b, leftOfEdge.r + 0.2F);
+    EXPECT_GT(sharpLeft.r, 0.1F);
+    const math::Color outside = bent.getPixel(2, kSize / 2).getLinear();
+    EXPECT_GT(outside.r, 0.9F);
+}
+
 // Eyes two meters apart that meet far away see a white cube 4 meters ahead at their sides: the left eye 14 pixels right of the middle of a full view, around column 46, and the right eye 14 pixels left of it, around column 18, so each layout shows which eye covers which part of the display.
 TEST_P(GpuRenderer3DTest, LaysTheEyesOfAStereoViewOutOnTheDisplay) {
     using Layout = graphics3d::Camera3D::StereoLayout;

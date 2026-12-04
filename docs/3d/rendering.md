@@ -160,6 +160,19 @@ local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), transparency = 
 
 A blended surface that writes its depth, with `depthWrite` of `'always'` or `'prepass'`, keeps its place in the order and draws sorted before the weighted surfaces, and overlays draw after them. Weighted transparency costs two passes over the blended surfaces and one over the view, with two images of the size of the view. A device that draws or blends no images of half floats with the samples of the view draws the blended surfaces sorted, and the log says once why.
 
+### Transmission and refraction
+
+Glass, water, ice and gems let the light behind them through, bent and tinted, by the transmission of glTF. A lit material with `transmission` above 0 lets that share of the light behind it pass, in place of the light it scatters, tinted by its base color, so a clear glass has a transmission of 1 and a white or tinted base color, and keeps its reflections and highlights on top. Its `ior`, the index of refraction, 1.5 by default for glass, 1.33 for water and 2.4 for diamond, bends the light and also sets how much the surface reflects at a head-on view, 4 percent at 1.5, as it does for every lit material. Its `thickness` in meters, which grows with the scale of its instance, is the depth of the volume behind each point that the light crosses: 0 for a thin wall, such as a window or a bubble, which bends nothing, and the size of the object for a solid one, such as a ball of glass, which turns what lies behind it like a lens. Inside the volume the light takes the `attenuationColor` after `attenuationDistance` meters, so thick parts of a tinted glass look darker than thin ones. Its roughness blurs what shows through it, as frosted glass does.
+
+```lua
+local glass = graphics3d.newMaterial({transmission = 1, ior = 1.5, roughness = 0.05})
+local ice = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.95, b = 1, a = 1}, transmission = 1, ior = 1.31, roughness = 0.3, thickness = 0.4, attenuationColor = {r = 0.6, g = 0.85, b = 1, a = 1}, attenuationDistance = 0.5})
+```
+
+A view with transmissive surfaces ends its pass after the opaque and masked surfaces and the sky, copies its light into an image with its smaller mip levels, and draws the transmissive surfaces over that copy, from back to front, before the blended ones. So a transmissive surface shows every opaque surface and the sky behind it, but not other transmissive or blended surfaces, which draw after the copy. A transmissive surface draws in the blended queue whatever its alpha mode, writes its depth unless its `depthWrite` or a blended alpha mode says otherwise, casts its shadow as an opaque one does and stays out of the G-buffer of the effects of the screen, so the effects see what lies behind it. Its alpha mode is `'opaque'` or `'blend'`, since light passes through all of it, and an unlit material transmits nothing.
+
+Transmissive surfaces draw with programs of their own, which read the copy, the shadows and the light of the screen of the view and every texture of their material, with stand-ins of one texel for what a view lacks, so these programs stay few and only the draws of transmissive surfaces pay for what they read. A device that samples no depth image it draws into, which the shadows that these programs read need, draws transmissive surfaces without the light behind them, and the log says once why.
+
 ### Two-sided transparency
 
 A blended material with `doubleSided` draws its back faces first and then its front faces, so the far side of a closed shape, such as a glass ball or a bottle, lies under its near side in every frame, whatever the order of its triangles. A blended surface whose depth draws first draws its color once, since only its nearest layer shows.

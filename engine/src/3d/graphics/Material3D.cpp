@@ -87,6 +87,34 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("The emissive strength of a material must be a finite number of 0 or more.");
     }
 
+    if (!(options.transmission >= 0.0F && options.transmission <= 1.0F)) {
+        throw std::invalid_argument("The transmission of a material must lie from 0 to 1.");
+    }
+
+    if (!(std::isfinite(options.ior) && options.ior >= 1.0F)) {
+        throw std::invalid_argument("The index of refraction of a material must be a finite number of 1 or more.");
+    }
+
+    if (!(std::isfinite(options.thickness) && options.thickness >= 0.0F)) {
+        throw std::invalid_argument("The thickness of a material must be a finite number of 0 or more.");
+    }
+
+    if (!isFinite(options.attenuationColor)) {
+        throw std::invalid_argument("The attenuation color of a material must hold finite numbers.");
+    }
+
+    if (!(options.attenuationDistance > 0.0F)) {
+        throw std::invalid_argument("The attenuation distance of a material must be above 0, or infinite for light that keeps its color.");
+    }
+
+    if (options.transmission > 0.0F && options.model == Model::Unlit) {
+        throw std::invalid_argument("An unlit material lets no light through, so its transmission must be 0. Make it lit, or set its transmission to 0.");
+    }
+
+    if (options.transmission > 0.0F && (options.alphaMode == AlphaMode::Mask || options.alphaMode == AlphaMode::Hashed)) {
+        throw std::invalid_argument("A material with transmission takes the alpha mode \"opaque\" or \"blend\", since light passes through all of it.");
+    }
+
     checkTexture(options.baseColorTexture, "base color");
     checkTexture(options.metallicRoughnessTexture, "metallic and roughness");
     checkTexture(options.normalTexture, "normal");
