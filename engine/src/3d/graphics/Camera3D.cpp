@@ -274,7 +274,7 @@ std::string_view Camera3D::getColorFormatName(gpu::Device::PixelFormat value) no
 }
 
 void Camera3D::checkLogarithmicDepth() const {
-    if (!logarithmicDepth) {
+    if (!logarithmicDepth || projection == Projection::Orthographic) {
         return;
     }
 

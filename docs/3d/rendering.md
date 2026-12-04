@@ -85,12 +85,12 @@ A view draws each submesh of each instance with the material of its slot, in fiv
 | Queue | What draws | Order |
 | --- | --- | --- |
 | Opaque | `alphaMode = 'opaque'` | By pipeline, material and mesh, then from front to back. |
-| Masked | `alphaMode = 'mask'` | The same as the opaque queue. |
+| Masked | `alphaMode = 'mask'` or `'hashed'` | The same as the opaque queue. |
 | Sky | The background image of a camera that clears to `'image'` | One draw at the farthest depth. |
-| Blended | `alphaMode = 'blend'` | From back to front. |
+| Blended | `alphaMode = 'blend'` | From back to front, by instance. |
 | Overlay | `overlay = true`, whatever the alpha mode | From back to front, over everything. |
 
-Opaque and masked surfaces sort by their pipeline first, so a view changes its pipeline as seldom as it can, and then near surfaces draw first, so the depth test skips the work of what they hide. The sky queue draws only where no surface lies, since it tests the farthest depth, so a background costs only the pixels it shows. Blended surfaces draw next, from the farthest to the nearest, since each one mixes with what lies behind it. A blended surface writes no depth, so it never hides a blended surface behind it.
+Opaque and masked surfaces sort by their pipeline first, so a view changes its pipeline as seldom as it can, and then near surfaces draw first, so the depth test skips the work of what they hide. The sky queue draws only where no surface lies, since it tests the farthest depth, so a background costs only the pixels it shows. Blended surfaces draw next, from the farthest to the nearest, since each one mixes with what lies behind it. They sort by the distance of their instance alone, so every submesh of an instance draws together in the order of its submeshes, and instances at the same distance keep one order for as long as they live, whatever other instances come and go, so overlapping glass never flickers from one frame to the next. A blended surface writes no depth by default, so it never hides a blended surface behind it, as the section on [transparency](#transparency) explains.
 
 A material with `overlay` draws in the overlay queue, after every other surface, over whatever lies in front of it, such as the handles of an editor, a marker over a target behind a wall or the outline of a selection. It still draws as its alpha mode says, writes no depth, casts no shadow and stays out of the G-buffer of the effects of the screen. Overlays sort from back to front among themselves, so the nearest one shows.
 
@@ -109,6 +109,60 @@ camera.depthPrepass = true
 A device whose driver loses the depth that a draw without color writes from its fragment stage, which the capability `colorlessFragmentDepth` of the [render hardware interface](../graphics/rhi.md#capabilities) tells, draws the views with logarithmic depth without their prepass, with the same image, and the log says so once.
 
 The pipeline of a submesh follows its mesh and its material: whether the view draws shadows, whether the mesh has normals, tangents, texture coordinates and colors of its vertices, how its vertices lie in its buffers, the size of its indices, and whether the material is lit and has a base color texture, other textures, a mask and two sides. A lit material with any texture past its base color draws with a program that reads all four of them, and takes a white texture, which changes nothing, for each one it lacks, so a set of models with different textures still shares one pipeline. A material with `doubleSided` draws the back faces too, and every other surface draws only the faces whose corners run counter-clockwise as the camera sees them.
+
+## Transparency
+
+A surface shows what lies behind it in one of three ways, which its `alphaMode` picks. A masked surface cuts its alpha against `alphaCutoff`, as leaves and fences do. A hashed surface draws each point where its alpha passes a threshold of noise, so the share of its points that draws follows its alpha. A blended surface mixes its color with what lies behind it by its alpha, as glass and smoke do. Masked and hashed surfaces write their depth and draw in any order, so they cost no more than opaque ones, cast shadows and reach the effects of the screen. Blended surfaces sort from back to front and draw after the sky.
+
+| Mode | Edges | Order | Best for |
+| --- | --- | --- | --- |
+| `'mask'` | Hard, smoothed by the samples of the view. | Any. | Leaves, fences, grass and cut cloth. |
+| `'hashed'` | A grain of noise, which temporal antialiasing averages. | Any. | Hair, fur, fading leaves and objects that fade in or out among others. |
+| `'blend'` | Smooth. | From back to front. | Glass, water, smoke and windows. |
+
+### Alpha to coverage
+
+A view with several samples in each pixel turns the alpha of a masked surface into the share of the samples of each pixel that it covers, which is alpha to coverage. The alpha is sharpened to a step one pixel wide at the cutoff, so the inside of the surface stays solid and only the pixels on its cut edge take a share. Each sample it covers takes its color and its depth, so the cut edge mixes with what lies behind it in any order, as the edges of triangles do. The [smooth edges](#smooth-edges) section explains the samples.
+
+### Hashed alpha
+
+A hashed surface draws a point where its alpha reaches the noise there, so a surface of alpha 0.3 covers about 3 points of every 10, each fully, with its depth. In a view without temporal antialiasing, the noise stays on the surface, in grains about one pixel wide at every distance, so the pattern holds still on a still surface and moves with a moving one. In a view whose antialiasing gathers frames, such as `'temporal'`, the noise spreads evenly over the pixels of the screen and turns every frame, so every few pixels hold about the share of the alpha in every frame and the frames average into a smooth alpha. A hashed caster casts the same way, against noise that stays on the surface, which the filter of the shadows softens.
+
+```lua
+local hair = graphics3d.newMaterial({baseColor = {r = 0.3, g = 0.2, b = 0.1, a = 0.6}, alphaMode = 'hashed', doubleSided = true})
+camera.antialiasing = 'temporal'
+```
+
+### Depth of transparent surfaces
+
+The `depthWrite` of a material says whether its surface writes its depth, which hides what draws after it behind it:
+
+| Policy | What it does |
+| --- | --- |
+| `'auto'` | Every surface writes its depth but a blended one. This is the default. |
+| `'always'` | The surface writes its depth, also when it blends, so blended surfaces behind it that draw later do not show through. |
+| `'never'` | The surface writes no depth, also when it is opaque, so whatever draws after it covers it, as a backdrop does. |
+| `'prepass'` | A blended surface draws its depth first and then its color only where that depth is its own, so only its nearest layer shows, as a solid object that fades out does. Other surfaces write their depth as with `'always'`. |
+
+An object made of overlapping parts, such as a character, looks wrong when it fades as a plain blended surface, since its far parts show through its near ones. With `'prepass'`, it fades as one solid shape.
+
+```lua
+local ghost = graphics3d.newMaterial({baseColor = {r = 1, g = 1, b = 1, a = 0.4}, alphaMode = 'blend', depthWrite = 'prepass'})
+```
+
+### Weighted transparency
+
+Sorting draws each blended surface over the ones behind it, which is exact for surfaces that lie one behind the other, but a single order cannot be right for surfaces that cross or interleave, such as the leaves of a bush of glass, a cloud of panes or a mesh whose triangles lie in front of each other in turns. A camera with `transparency = 'weighted'` draws those surfaces in any order instead, by weighted blended order-independent transparency. Each surface adds its light and its alpha, both weighed by its alpha and by its distance, into an image of half floats, and multiplies an image of the share of what lies behind that still shows by 1 minus its alpha. A last pass lays the weighted average of their light over the view, by the share they cover. Near surfaces weigh more than far ones, 1 over the sum of the square of the distance over 5 meters and the sixth power of the distance over 200 meters, so where several surfaces cover a pixel the near ones show most. The result needs no order and never pops as the camera moves, but it mixes surfaces of very different distances less sharply than sorting does, so a red pane right in front of a blue one shows some of the blue in its color.
+
+```lua
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), transparency = 'weighted'})
+```
+
+A blended surface that writes its depth, with `depthWrite` of `'always'` or `'prepass'`, keeps its place in the order and draws sorted before the weighted surfaces, and overlays draw after them. Weighted transparency costs two passes over the blended surfaces and one over the view, with two images of the size of the view. A device that draws or blends no images of half floats with the samples of the view draws the blended surfaces sorted, and the log says once why.
+
+### Two-sided transparency
+
+A blended material with `doubleSided` draws its back faces first and then its front faces, so the far side of a closed shape, such as a glass ball or a bottle, lies under its near side in every frame, whatever the order of its triangles. A blended surface whose depth draws first draws its color once, since only its nearest layer shows.
 
 ## How surfaces reflect light
 
@@ -259,7 +313,7 @@ A view draws several samples in each pixel, 4 by default, and every triangle cov
 
 WebGL2 and OpenGL ES 3.0 read no samples one by one, as `multisampledTextures` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, so there the GPU resolves the samples by their plain average as the pass of the view ends, keeping them in the memory of its tiles where the camera clears, and the log says once that the edges of very bright surfaces may show steps. A camera that clears nothing keeps its samples for the next frame on every device.
 
-The cut edges of masked surfaces, such as the outline of a leaf or of a fence in its texture, smooth the same way. With several samples, a masked surface turns its alpha into the share of the samples of each pixel that it covers, sharpened to a step one pixel wide at its `alphaCutoff`, so the inside of the surface stays solid and only the pixels on its cut take a share of what lies behind. With one sample, a masked surface draws only where its alpha reaches the cutoff, with hard edges.
+The cut edges of masked surfaces, such as the outline of a leaf or of a fence in its texture, smooth the same way. With several samples, a masked surface turns its alpha into the share of the samples of each pixel that it covers through [alpha to coverage](#alpha-to-coverage), so the inside of the surface stays solid and only the pixels on its cut take a share of what lies behind. With one sample, a masked surface draws only where its alpha reaches the cutoff, with hard edges.
 
 The `samples` of a camera choose 1, 2, 4 or 8 samples, and a camera that names none takes the count the renderer picks for the device, 4 wherever the device draws 4 samples of the formats of the views, as every graphics API of the engine does. A camera that asks for a count the device does not draw raises an error that says which count it does.
 

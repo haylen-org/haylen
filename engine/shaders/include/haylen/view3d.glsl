@@ -31,6 +31,17 @@ float haylen_view_distance(float depth, vec4 size, vec4 offsets, vec4 numbers) {
     return -(numbers.y - clip_depth * offsets.w) / (clip_depth * offsets.z - numbers.x);
 }
 
+// The depth that logarithmic depth writes for a distance along the camera, with the numbers of the logarithmic depth of the view: 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed. It grows with the logarithm of the distance from 0 at the near plane to 1 at the far plane, so its steps keep one share of the distance at every distance, and the rounding of the distance at the far plane may pass 1 by a little.
+float haylen_log_depth(float distance, vec4 numbers) {
+    float spread = min(log2(max(distance * numbers.x, 1.0)) * numbers.y, 1.0);
+    return numbers.z > 0.5 ? 1.0 - spread : spread;
+}
+
+// The distance along the camera of a fragment of logarithmic depth, from its position in the framebuffer, as the numbers of the view give it: the first plus the second over the w of the position, which holds the reciprocal of the w of clip space that grows with the distance. Every program that draws a surface rasterizes its position alike, while an output that the vertex stage interpolates may reach each program with other roundings, so a depth prepass and the draws that test against it write one depth.
+float haylen_fragment_distance(vec4 position, vec4 numbers) {
+    return numbers.x + numbers.y / position.w;
+}
+
 // The point in the space of the camera that a pixel shows at a depth of the depth image, with the camera looking along negative z.
 vec3 haylen_view_position(vec2 pixel, float depth, vec4 size, vec4 projection, vec4 offsets, vec4 numbers) {
     float z = -haylen_view_distance(depth, size, offsets, numbers);

@@ -29,7 +29,7 @@ class Camera3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 37> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "toneMapping", "toneSettings", "agxLook", "whitePoint", "grading", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "depthPrepass", "jitter", "antialiasing", "samples", "resolutionScale", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "postEffects", "target"};
+    static constexpr std::array<std::string_view, 38> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "toneMapping", "toneSettings", "agxLook", "whitePoint", "grading", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "depthPrepass", "transparency", "jitter", "antialiasing", "samples", "resolutionScale", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "postEffects", "target"};
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};

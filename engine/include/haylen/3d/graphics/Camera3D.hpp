@@ -66,6 +66,12 @@ class Camera3D final {
         None,
     };
 
+    // How the view draws its blended surfaces that write no depth: sorted from back to front, each over what lies behind it, or weighted, where each one adds its light weighed by its alpha and its distance into images of its own in any order, which a pass then lays over the view, so crossing and interleaved surfaces need no order.
+    enum class Transparency : std::uint8_t {
+        Sorted,
+        Weighted,
+    };
+
     // How the background image fills the view: stretched to its size, covering it with its aspect kept and its edges cut, or contained in it with its aspect kept and the clear color in the bars around it.
     enum class BackgroundFit : std::uint8_t {
         Stretch,
@@ -198,7 +204,7 @@ class Camera3D final {
     float nearPlane = 0.1F;
     float farPlane = 1000.0F;
 
-    // Whether the depth of the view grows with the logarithm of the distance from the near plane to the far plane, which keeps surfaces apart by the same share of their distance at every distance up to a finite far plane, for a view that spans a huge range, such as a planet seen from orbit, on a graphics API whose clip space runs from -1 to 1. Surfaces then write their own depth, which turns off the early depth test of the GPU, while the reversed depth of floats that clip space from 0 to 1 takes already keeps far surfaces apart.
+    // Whether the depth of the view grows with the logarithm of the distance from the near plane to the far plane, which keeps surfaces apart by the same share of their distance at every distance up to a finite far plane, for a view that spans a huge range, such as a planet seen from orbit, on a graphics API whose clip space runs from -1 to 1. Surfaces then write their own depth, which turns off the early depth test of the GPU, while the reversed depth of floats that clip space from 0 to 1 takes already keeps far surfaces apart. An orthographic projection keeps its depth, which already runs evenly along the distance.
     bool logarithmicDepth = false;
 
     // The physical camera whose lens gives the field of view of a perspective and whose settings give the exposure, in place of `fieldOfView` and `exposure`.
@@ -236,6 +242,9 @@ class Camera3D final {
 
     // Whether the view draws the depth of its opaque surfaces before it lights them, so each pixel lights only the surface in front, which pays where many lit surfaces cover each other on a GPU that shades every surface it draws, and costs a second draw of every opaque surface on a GPU that hides what lies behind by itself, as the GPUs of phones and of Apple do.
     bool depthPrepass = false;
+
+    // How the view draws its blended surfaces. A device that draws or blends no images of half floats draws them sorted, and the log says once why.
+    Transparency transparency = Transparency::Sorted;
 
     // The offset of the view in pixels, right and down, which the antialiasing of the camera adds its own jitter to when it gathers samples over frames.
     math::Vec2 jitter{};
@@ -334,7 +343,7 @@ class Camera3D final {
     // The name of a pixel format as scripts write it, such as `rgba16Float`.
     [[nodiscard]] static std::string_view getColorFormatName(gpu::Device::PixelFormat value) noexcept;
 
-    // Throws `std::invalid_argument` for a camera with logarithmic depth whose near plane is not a finite number above 0, whose far plane does not lie past it, or that has an oblique plane, which takes the depth that logarithmic depth replaces.
+    // Throws `std::invalid_argument` for a camera with logarithmic depth and a projection that is not orthographic whose near plane is not a finite number above 0, whose far plane does not lie past it, or that has an oblique plane, which takes the depth that logarithmic depth replaces.
     void checkLogarithmicDepth() const;
 
     // Throws `std::invalid_argument` for a camera that clears to an image whose background cannot draw.
@@ -434,6 +443,20 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::Clear> {
     using Value = haylen::graphics3d::Camera3D::Clear;
 
     static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"color", Value::Color}, {"image", Value::Image}, {"depth", Value::Depth}, {"none", Value::None}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::graphics3d::Camera3D::Transparency> {
+    using Value = haylen::graphics3d::Camera3D::Transparency;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"sorted", Value::Sorted}, {"weighted", Value::Weighted}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);

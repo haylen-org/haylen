@@ -1007,6 +1007,9 @@ foreach(depth IN ITEMS "" logdepth)
   endforeach()
 endforeach()
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl" SYMBOL getMesh3DShader VARIANTS ${haylen_mesh3d_variants})
+# The revealage of weighted transparency compiles for every mix of a base color texture, the colors of the vertices and logarithmic depth, which the alpha of a blended surface reads.
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reveal3d.glsl" SYMBOL getReveal3DShader VARIANTS "reveal3d=" "reveal3d_uv=HAYLEN_UV" "reveal3d_color=HAYLEN_COLOR" "reveal3d_uv_color=HAYLEN_UV,HAYLEN_COLOR" "reveal3d_logdepth=HAYLEN_LOG_DEPTH" "reveal3d_uv_logdepth=HAYLEN_UV,HAYLEN_LOG_DEPTH" "reveal3d_color_logdepth=HAYLEN_COLOR,HAYLEN_LOG_DEPTH" "reveal3d_uv_color_logdepth=HAYLEN_UV,HAYLEN_COLOR,HAYLEN_LOG_DEPTH")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl" SYMBOL getWeighted3DShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadow3d.glsl" SYMBOL getShadow3DShader VARIANTS "shadow3d=" "shadow3d_mask=HAYLEN_MASK" "shadow3d_uv_mask=HAYLEN_MASK,HAYLEN_UV" "shadow3d_color_mask=HAYLEN_MASK,HAYLEN_COLOR" "shadow3d_uv_color_mask=HAYLEN_MASK,HAYLEN_UV,HAYLEN_COLOR")
 # Every tone mapping of 3D, built in or of an app, compiles as the four programs of the output of a view, with and without a color table and an automatic exposure.
 set(haylen_tone3d_variants "output3d=" "output3d_lut=HAYLEN_LUT" "output3d_auto=HAYLEN_AUTO_EXPOSURE" "output3d_lut_auto=HAYLEN_LUT,HAYLEN_AUTO_EXPOSURE")

@@ -376,6 +376,7 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-017` | Lens flares | A low sun that sweeps behind a row of pillars and a lamp on a post, whose lights scatter the glow and the ghosts of a lens along the line through the middle of the view, which fade while a pillar hides the sun, with the default elements, warm elements or none. |  |
 | `G3D-018` | Light shafts | A low sun behind a colonnade and a canopy of beams, whose light casts rays through the gaps between the pillars and under the beams as it sweeps across a hazy sky, with the default shafts, long golden shafts or none. |  |
 | `G3D-019` | Tiled captures | A garden of stones, posts and glowing lanterns under a low sun, captured at twice or four times the size of the view in tiles that the device picks or of 512 or 256 pixels, whose middle shows at the pixels of the capture with the count of its tiles and what the capture changed. |  |
+| `G3D-020` | Transparency | Three tinted panes of glass that overlap at the same distance in one steady order, two panes that cross, a glass ball whose far side shows through its near side, a ghost of crossing boxes that fades as one solid shape or shows its inner parts, and balls that fade in and out through hashed alpha, a cut mask or blending, sorted or with weighted transparency, with temporal antialiasing or none. |  |
 
 ### Gameplay
 

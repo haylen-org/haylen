@@ -223,7 +223,7 @@ TEST_F(Camera3DTest, RefusesWhatItCannotUseWithClearSentences) {
     EXPECT_EQ(refusal([&] { (void)camera.getProjectionMatrix({0.0F, 10.0F}, math::Mat4::DepthRange::ZeroToOne, true); }), "The view of a camera must be a finite number of pixels above 0 on both axes.");
 }
 
-// Logarithmic depth needs a far plane past a near plane above 0, where its view ends, and leaves an oblique plane out, while a camera without it takes any planes.
+// Logarithmic depth needs a far plane past a near plane above 0, where its view ends, and leaves an oblique plane out, while a camera without it takes any planes, as an orthographic camera does, which keeps the depth of clip space.
 TEST_F(Camera3DTest, RefusesLogarithmicDepthWithoutAFarPlanePastTheNearOneOrWithAnObliquePlane) {
     Camera3D camera = facingOrigin();
     camera.farPlane = camera.nearPlane;
@@ -237,6 +237,10 @@ TEST_F(Camera3DTest, RefusesLogarithmicDepthWithoutAFarPlanePastTheNearOneOrWith
 
     camera.obliquePlane = math::Plane{{0.0F, 0.0F, -1.0F}, 2.0F};
     EXPECT_EQ(refusal([&] { camera.checkLogarithmicDepth(); }), "A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.");
+
+    camera.projection = Camera3D::Projection::Orthographic;
+    camera.farPlane = camera.nearPlane;
+    EXPECT_NO_THROW(camera.checkLogarithmicDepth());
 }
 
 // A camera with effects refuses an oblique plane, which bends the depth that the effects read distances from, and takes either alone.

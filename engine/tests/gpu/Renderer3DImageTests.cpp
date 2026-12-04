@@ -1316,22 +1316,27 @@ TEST_P(GpuRenderer3DTest, DrawsTheOverlayQueueOverEverySurface) {
     expectColor(image, kSize / 2, kSize / 2 + 14, math::Color::fromHex(0x0000FFFFU));
 }
 
-// A view that draws the depth of its opaque surfaces before it lights them shows the same image as one that does not, with every surface lit once and no surface hidden by its own depth, also with logarithmic depth.
+// A view that draws the depth of its opaque surfaces before it lights them shows the same image as one that does not, with every surface lit once and no surface hidden by its own depth, also with logarithmic depth, whose depth every program takes from the position of the fragment, and through an orthographic projection, which keeps the depth of clip space with logarithmic depth.
 TEST_P(GpuRenderer3DTest, DrawsTheSameImageWithADepthPrepass) {
     addLit(makeSphere(0.8F), math::Mat4::compose({0.4F, 0.0F, 0.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
     addLit(makeCube(1.2F), math::Mat4::compose({-0.5F, 0.2F, 0.0F}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 0.6F), {1.0F, 1.0F, 1.0F}));
     addWall(makeWall(true), {});
     static_cast<void>(world->addLight({.direction = math::Vec3{0.3F, -0.6F, -1.0F}.getNormalized(), .castsShadows = true}));
-    for (const bool logarithmic : {false, true}) {
-        camera.logarithmicDepth = logarithmic;
-        camera.farPlane = 100.0F;
-        camera.depthPrepass = false;
-        const graphics::Image plain = readScene();
-        camera.depthPrepass = true;
-        const graphics::Image prepassed = readScene();
-        for (int y = 0; y < kSize; ++y) {
-            for (int x = 0; x < kSize; ++x) {
-                expectColor(prepassed, x, y, plain.getPixel(x, y));
+    camera.farPlane = 100.0F;
+    camera.orthographicSize = 3.0F;
+    for (const graphics3d::Camera3D::Projection projection : {graphics3d::Camera3D::Projection::Perspective, graphics3d::Camera3D::Projection::Orthographic}) {
+        for (const bool logarithmic : {false, true}) {
+            SCOPED_TRACE(std::format("{} projection, {} depth", projection == graphics3d::Camera3D::Projection::Perspective ? "Perspective" : "Orthographic", logarithmic ? "logarithmic" : "linear"));
+            camera.projection = projection;
+            camera.logarithmicDepth = logarithmic;
+            camera.depthPrepass = false;
+            const graphics::Image plain = readScene();
+            camera.depthPrepass = true;
+            const graphics::Image prepassed = readScene();
+            for (int y = 0; y < kSize; ++y) {
+                for (int x = 0; x < kSize; ++x) {
+                    expectColor(prepassed, x, y, plain.getPixel(x, y));
+                }
             }
         }
     }
@@ -1570,6 +1575,177 @@ TEST_P(GpuRenderer3DTest, SmoothsTheCutEdgesOfMaskedSurfacesWithTheSamplesOfTheV
     expectColor(several, kSize - 8, kSize / 2, {0.0F, 0.0F, 0.0F, 1.0F});
 }
 
+// The samples that a masked surface covers take its color as it is, so a pixel on its cut edge lies between the surface and what lies behind it by the share of the samples it covers, and the edge pixels average about half of the light of the surface, not a share that the alpha takes twice. The surface is dim, so the resolve that weighs bright samples less keeps about the plain average of the samples.
+TEST_P(GpuRenderer3DTest, TurnsTheAlphaOfTheCutEdgeOfAMaskedSurfaceIntoTheShareOfTheSamplesItCovers) {
+    constexpr float kDim = 0.1F;
+    graphics::Image ramp(2, 1, math::Color::white());
+    ramp.setPixel(1, 0, {1.0F, 1.0F, 1.0F, 0.0F});
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(ramp, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    const graphics3d::Material3D cut = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromLinear({kDim, kDim, kDim, 1.0F}), .baseColorTexture = texture, .alphaMode = graphics3d::Material3D::AlphaMode::Mask, .alphaCutoff = 0.5F});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {cut}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.4F), {1.0F, 1.0F, 1.0F})}));
+    const graphics::Image image = readScene();
+
+    float sum = 0.0F;
+    int count = 0;
+    for (int y = kSize / 4; y < kSize * 3 / 4; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const float light = readLight(image, x, y);
+            if (light > kDim * 0.05F && light < kDim * 0.95F) {
+                sum += light;
+                ++count;
+            }
+        }
+    }
+
+    ASSERT_GE(count, kSize / 4);
+    const float share = sum / static_cast<float>(count) / kDim;
+    EXPECT_GT(share, 0.4F);
+    EXPECT_LT(share, 0.6F);
+    EXPECT_NEAR(readLight(image, 4, kSize / 2), kDim, 0.01F);
+}
+
+// Three blended quads of one material that lie at the same distance, each with a tint of its own, draw in the order of their instances, the last on top, and keep that order when an instance added before them leaves and the world moves another into its place.
+TEST_P(GpuRenderer3DTest, KeepsTheOrderOfBlendedSurfacesAtTheSameDistanceWhileInstancesComeAndGo) {
+    const graphics3d::Material3D glass = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 1.0F, 1.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend});
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::MeshInstance3D first = world->add({.mesh = wall, .materials = {glass}, .transform = math::Mat4::compose({0.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    static_cast<void>(world->add({.mesh = wall, .materials = {glass}, .tint = {1.0F, 0.0F, 0.0F, 1.0F}}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {glass}, .tint = {0.0F, 1.0F, 0.0F, 1.0F}}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {glass}, .tint = {0.0F, 0.0F, 1.0F, 1.0F}}));
+    camera.toneMapping = "none";
+
+    // The first wall lies behind the others and gives half of white, then red, green and blue each keep half of what lies behind them.
+    const math::Color expected = math::Color::fromLinear({0.1875F, 0.3125F, 0.5625F, 1.0F});
+    expectColor(readScene(), kSize / 2, kSize / 2, expected);
+
+    world->remove(first);
+    const math::Color without = math::Color::fromLinear({0.125F, 0.25F, 0.5F, 1.0F});
+    for (int frame = 0; frame < 3; ++frame) {
+        expectColor(readScene(), kSize / 2, kSize / 2, without);
+    }
+}
+
+// A double-sided blended surface draws its back faces before its front faces, so the far side of a folded mesh, whose triangles come after the near side, still lies under it.
+TEST_P(GpuRenderer3DTest, DrawsTheBackFacesOfADoubleSidedBlendedSurfaceBeforeItsFrontFaces) {
+    graphics3d::MeshData3D data;
+    data.positions = {{-10.0F, -10.0F, 0.5F}, {10.0F, -10.0F, 0.5F}, {10.0F, 10.0F, 0.5F}, {-10.0F, -10.0F, -0.5F}, {10.0F, -10.0F, -0.5F}, {10.0F, 10.0F, -0.5F}};
+    data.colors = {math::Color{0.0F, 1.0F, 0.0F, 0.5F}, math::Color{0.0F, 1.0F, 0.0F, 0.5F}, math::Color{0.0F, 1.0F, 0.0F, 0.5F}, math::Color{1.0F, 0.0F, 0.0F, 0.5F}, math::Color{1.0F, 0.0F, 0.0F, 0.5F}, math::Color{1.0F, 0.0F, 0.0F, 0.5F}};
+    data.indices = {0, 1, 2, 3, 5, 4};
+    const graphics3d::Mesh3D folded = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    const graphics3d::Material3D glass = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .doubleSided = true});
+    static_cast<void>(world->add({.mesh = folded, .materials = {glass}}));
+    camera.toneMapping = "none";
+    expectColor(readScene(), kSize / 2 + 8, kSize / 2 + 4, math::Color::fromLinear({0.25F, 0.5F, 0.0F, 1.0F}));
+}
+
+// A blended surface whose depth draws first shows only its nearest layer, as a solid object that fades does, and an opaque surface that writes no depth lets a surface drawn after it cover it.
+TEST_P(GpuRenderer3DTest, WritesTheDepthOfASurfaceByItsPolicy) {
+    graphics3d::MeshData3D data;
+    data.positions = {{-10.0F, -10.0F, -0.5F}, {10.0F, -10.0F, -0.5F}, {10.0F, 10.0F, -0.5F}, {-10.0F, -10.0F, 0.5F}, {10.0F, -10.0F, 0.5F}, {10.0F, 10.0F, 0.5F}};
+    data.colors = {math::Color{1.0F, 0.0F, 0.0F, 0.5F}, math::Color{1.0F, 0.0F, 0.0F, 0.5F}, math::Color{1.0F, 0.0F, 0.0F, 0.5F}, math::Color{0.0F, 1.0F, 0.0F, 0.5F}, math::Color{0.0F, 1.0F, 0.0F, 0.5F}, math::Color{0.0F, 1.0F, 0.0F, 0.5F}};
+    data.indices = {0, 1, 2, 3, 4, 5};
+    const graphics3d::Mesh3D layered = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    const graphics3d::Material3D fading = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .depthWrite = graphics3d::Material3D::DepthWrite::Prepass});
+    const graphics3d::MeshInstance3D faded = world->add({.mesh = layered, .materials = {fading}});
+    camera.toneMapping = "none";
+    expectColor(readScene(), kSize / 2 + 8, kSize / 2 + 4, math::Color::fromLinear({0.0F, 0.5F, 0.0F, 1.0F}));
+
+    graphics3d::Material3D::Options blended = fading.getOptions();
+    blended.depthWrite = graphics3d::Material3D::DepthWrite::Auto;
+    world->setMaterials(faded, {graphics3d::Material3D::create(blended)});
+    expectColor(readScene(), kSize / 2 + 8, kSize / 2 + 4, math::Color::fromLinear({0.25F, 0.5F, 0.0F, 1.0F}));
+
+    world->remove(faded);
+    const graphics3d::Material3D unwritten = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white(), .depthWrite = graphics3d::Material3D::DepthWrite::Never});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {unwritten}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    addAt(makeWall(false), -1.0F, {1.0F, 0.0F, 0.0F, 1.0F});
+    expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
+}
+
+// A dim hashed surface of a third of alpha covers about a third of the pixels of one sample, each fully, and under temporal antialiasing its noise spreads over the pixels of the screen, turns every frame and averages into about a third of its light in every pixel, where the history weighs bright pixels too little to bend a dim average.
+TEST_P(GpuRenderer3DTest, CoversTheShareOfAHashedLeafThatItsAlphaGivesAndAveragesItOverTheFrames) {
+    constexpr float kDim = 0.1F;
+    constexpr float kShare = 1.0F / 3.0F;
+    const graphics3d::Material3D leaf = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromLinear({kDim, kDim, kDim, kShare}), .alphaMode = graphics3d::Material3D::AlphaMode::Hashed});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {leaf}}));
+    camera.toneMapping = "none";
+    camera.samples = 1;
+    const graphics::Image single = readScene();
+    int covered = 0;
+    int partial = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const float light = readLight(single, x, y) / kDim;
+            covered += light > 0.9F ? 1 : 0;
+            partial += light > 0.1F && light <= 0.9F ? 1 : 0;
+        }
+    }
+
+    EXPECT_EQ(partial, 0);
+    EXPECT_NEAR(static_cast<float>(covered) / static_cast<float>(kSize * kSize), kShare, 0.06F);
+
+    camera.antialiasing = "temporal";
+    const graphics::Image gathered = readScene({}, kSettleFrames * 2);
+    float sum = 0.0F;
+    float squares = 0.0F;
+    for (int y = 8; y < kSize - 8; ++y) {
+        for (int x = 8; x < kSize - 8; ++x) {
+            const float light = readLight(gathered, x, y) / kDim;
+            sum += light;
+            squares += light * light;
+        }
+    }
+
+    const float count = static_cast<float>((kSize - 16) * (kSize - 16));
+    const float mean = sum / count;
+    const float spread = std::sqrt(std::max(squares / count - mean * mean, 0.0F));
+    EXPECT_NEAR(mean, kShare, 0.05F);
+    EXPECT_LT(spread, 0.1F);
+}
+
+// Under weighted transparency, a red pane half a meter in front of a blue one mixes with it by their alpha and their distances, each weighed by 1 over the sum of the square of its distance over 5 meters and the sixth power of its distance over 200 meters, and covers the share that the product of 1 minus their alphas leaves, while the sorted view lays the red one over the blue one.
+TEST_P(GpuRenderer3DTest, MixesBlendedSurfacesByTheirAlphaAndDistanceUnderWeightedTransparency) {
+    const graphics3d::Mesh3D wall = makeWall(false);
+    addAt(wall, 0.5F, {1.0F, 0.0F, 0.0F, 0.5F}, graphics3d::Material3D::AlphaMode::Blend);
+    addAt(wall, 0.0F, {0.0F, 0.0F, 1.0F, 0.5F}, graphics3d::Material3D::AlphaMode::Blend);
+    camera.toneMapping = "none";
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({0.5F, 0.0F, 0.25F, 1.0F}));
+
+    // clang-format off
+    const auto weigh = [](float distance) {
+        return 1.0F / (1e-5F + std::pow(distance / 5.0F, 2.0F) + std::pow(distance / 200.0F, 6.0F));
+    };
+    // clang-format on
+    const float near = 0.5F * weigh(3.5F);
+    const float far = 0.5F * weigh(4.0F);
+    const float covered = 0.75F;
+    camera.transparency = graphics3d::Camera3D::Transparency::Weighted;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({near / (near + far) * covered, 0.0F, far / (near + far) * covered, 1.0F}));
+}
+
+// Two panes that cross through one point, a red and a blue one, each in front on one side of the crossing, mix in mirrored shares on the two sides under weighted transparency, with no order between them, while the sorted view lays the one that draws last over the other on both sides.
+TEST_P(GpuRenderer3DTest, MixesCrossingBlendedSurfacesWithoutAnOrderUnderWeightedTransparency) {
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .doubleSided = true});
+    const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 1.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .doubleSided = true});
+    static_cast<void>(world->add({.mesh = wall, .materials = {red}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 0.5F), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {blue}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, -0.5F), {1.0F, 1.0F, 1.0F})}));
+    camera.toneMapping = "none";
+    camera.transparency = graphics3d::Camera3D::Transparency::Weighted;
+    const graphics::Image weighted = readScene();
+    const math::Color left = weighted.getPixel(kSize / 4, kSize / 2).getLinear();
+    const math::Color right = weighted.getPixel(kSize * 3 / 4, kSize / 2).getLinear();
+    EXPECT_GT(left.r, left.b + 0.02F);
+    EXPECT_GT(right.b, right.r + 0.02F);
+    EXPECT_NEAR(left.r, right.b, 0.01F);
+    EXPECT_NEAR(left.b, right.r, 0.01F);
+
+    camera.transparency = graphics3d::Camera3D::Transparency::Sorted;
+    const graphics::Image sorted = readScene();
+    EXPECT_GT(sorted.getPixel(kSize / 4, kSize / 2).getLinear().b, sorted.getPixel(kSize / 4, kSize / 2).getLinear().r);
+    EXPECT_GT(sorted.getPixel(kSize * 3 / 4, kSize / 2).getLinear().b, sorted.getPixel(kSize * 3 / 4, kSize / 2).getLinear().r);
+}
+
 // Eyes two meters apart that meet far away see a white cube 4 meters ahead at their sides: the left eye 14 pixels right of the middle of a full view, around column 46, and the right eye 14 pixels left of it, around column 18, so each layout shows which eye covers which part of the display.
 TEST_P(GpuRenderer3DTest, LaysTheEyesOfAStereoViewOutOnTheDisplay) {
     using Layout = graphics3d::Camera3D::StereoLayout;
@@ -1657,6 +1833,31 @@ TEST_P(GpuRenderer3DTest, EndsAViewWithLogarithmicDepthAtTheFarPlaneOfItsCamera)
 
     camera.farPlane = 200.0F;
     expectColor(readScene(), 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
+}
+
+// An orthographic view whose camera asks for logarithmic depth keeps the depth of clip space, which runs evenly along the distance, so it shows the nearer of two walls half a meter apart and ends at the far plane of its camera, with and without its depth prepass.
+TEST_P(GpuRenderer3DTest, KeepsTheDepthOfClipSpaceInAnOrthographicViewWithLogarithmicDepth) {
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    const graphics3d::Material3D green = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 1.0F, 0.0F, 1.0F}});
+    const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 1.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = wall, .materials = {red}, .transform = math::Mat4::compose({-10.0F, 0.0F, -6.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {green}, .transform = math::Mat4::compose({-10.0F, 0.0F, -5.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {blue}, .transform = math::Mat4::compose({10.0F, 0.0F, -60.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 4.0F;
+    camera.farPlane = 50.0F;
+    camera.logarithmicDepth = true;
+
+    for (const bool prepass : {false, true}) {
+        camera.depthPrepass = prepass;
+        const graphics::Image image = readScene();
+        expectColor(image, 2, kSize / 2, {0.0F, 1.0F, 0.0F, 1.0F});
+        expectColor(image, kSize - 3, kSize / 2, math::Color::black());
+    }
+
+    camera.farPlane = 100.0F;
+    expectColor(readScene(), kSize - 3, kSize / 2, {0.0F, 0.0F, 1.0F, 1.0F});
 }
 
 // The ambient occlusion darkens the ambient light in the crease where a floor meets a wall, by the points of the hemisphere and by the horizons with their history, with standard and logarithmic depth, and leaves the light of the surfaces away from the crease as it is.

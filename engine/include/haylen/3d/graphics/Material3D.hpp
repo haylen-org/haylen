@@ -23,11 +23,20 @@ class Material3D final {
         Unlit,
     };
 
-    // An opaque surface ignores its alpha, a masked one draws only where its alpha reaches the cutoff, as leaves and fences do, and a blended one draws over what lies behind it, sorted from back to front.
+    // An opaque surface ignores its alpha, a masked one draws only where its alpha reaches the cutoff, as leaves and fences do, with the edges of its cut turned into the share of the samples of each pixel that it covers in a view with several samples, a hashed one draws each point where its alpha passes a threshold of noise that stays on the surface, so the share of the points it covers follows its alpha, as hair and fading leaves do, and a blended one draws over what lies behind it, sorted from back to front.
     enum class AlphaMode : std::uint8_t {
         Opaque,
         Mask,
+        Hashed,
         Blend,
+    };
+
+    // Whether a surface writes its depth: by its alpha mode, where every surface does but a blended one, always, never, or for a blended surface first in a pass of depth of its own, so its color draws only on its nearest layer, as a solid object that fades does.
+    enum class DepthWrite : std::uint8_t {
+        Auto,
+        Always,
+        Never,
+        Prepass,
     };
 
     // The metallic share runs from 0 for a dielectric, such as plastic, wood or skin, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. The roughness runs from 0 for a mirror to 1 for a matte surface. The textures follow glTF and the first texture coordinates of the mesh: the base color and emissive textures hold colors and the others hold linear values, the metallic and roughness texture scales the metallic share by its blue channel and the roughness by its green one, the normal texture tilts the normal of the surface in the space of its tangents, by its scale, the occlusion texture darkens the light that comes from every side by its red channel, as much as its strength says, and the emissive texture multiplies the emissive color. The emissive color is sRGB, and the surface gives off that color times its strength in candela per square meter, whatever lights it.
@@ -47,8 +56,9 @@ class Material3D final {
         float emissiveStrength = 1.0F;
         AlphaMode alphaMode = AlphaMode::Opaque;
         float alphaCutoff = 0.5F;
+        DepthWrite depthWrite = DepthWrite::Auto;
 
-        // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs.
+        // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs. A blended surface of a view that sorts its blended surfaces draws its back faces before its front faces, so its far side shows through its near side.
         bool doubleSided = false;
 
         // Whether the surface draws in the overlay queue, after every other surface of its view, sorted from back to front and over whatever lies in front of it, as gizmos, markers and outlines that show through walls do. It still draws as its alpha mode says, and casts no shadow and takes no effect of the screen.
@@ -117,7 +127,21 @@ template <> struct EnumNames<haylen::graphics3d::Material3D::Model> {
 template <> struct EnumNames<haylen::graphics3d::Material3D::AlphaMode> {
     using Value = haylen::graphics3d::Material3D::AlphaMode;
 
-    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"opaque", Value::Opaque}, {"mask", Value::Mask}, {"blend", Value::Blend}}};
+    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"opaque", Value::Opaque}, {"mask", Value::Mask}, {"hashed", Value::Hashed}, {"blend", Value::Blend}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::DepthWrite> {
+    using Value = haylen::graphics3d::Material3D::DepthWrite;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"auto", Value::Auto}, {"always", Value::Always}, {"never", Value::Never}, {"prepass", Value::Prepass}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
