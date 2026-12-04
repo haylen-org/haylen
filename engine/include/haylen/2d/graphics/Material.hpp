@@ -19,12 +19,15 @@ struct MaterialResource;
 // Shared handle to a custom shader with values for its uniforms and textures. Draws take a material through their draw order, which replaces how their pixels are shaded for sprites, batches, batches with several textures or sprite data, primitives, meshes and text in every canvas, and post-processing chains of world canvases run materials over the whole image. A draw keeps the values its material had when it was made.
 class Material final {
   public:
-    // The programs a material shader holds, one per kind of draw and each also for lit canvases, which `haylen app shaders` compiles from every source.
-    static const std::array<std::string_view, 10> kPrograms;
+    // The variants a material shader holds of its one program, by their features: one for each kind of draw, `batch`, `text`, `mesh` and `shape` beside the sprite without one, and each also with `lit` for lit canvases, which the shader library `haylen/material.glsl` declares for every source that includes it.
+    static const std::array<std::array<std::string_view, 2>, 10> kVariants;
+
+    // The features of a variant, without the empty names of `kVariants`.
+    [[nodiscard]] static std::span<const std::string_view> getFeatures(std::size_t variant) noexcept;
 
     Material() = default;
 
-    // Throws `std::invalid_argument` when the shader is empty or lacks one of the programs.
+    // Throws `std::invalid_argument` when the shader is empty, holds more than one program of its source or lacks one of the variants.
     explicit Material(graphics::Shader shader);
 
     [[nodiscard]] bool isValid() const noexcept {

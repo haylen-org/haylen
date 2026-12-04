@@ -103,6 +103,7 @@ class AndroidPort(EnginePort):
         files = {
             AndroidPlatform.CMAKE_FILE: f"{AndroidPort.ABIS_FOLDER}/{abi}/lib/cmake/haylen",
             AndroidPlatform.PLAYER_FILE: f"{AndroidPort.PLAYERS_FOLDER}/{abi}/libhaylen.so",
+            SdkSlice.SHADERS: f"{AndroidPort.ABIS_FOLDER}/{abi}/{SdkSlice.SHADERS_FOLDER.as_posix()}",
         }
         return SdkSlice(
             system=AndroidPlatform.SYSTEM,

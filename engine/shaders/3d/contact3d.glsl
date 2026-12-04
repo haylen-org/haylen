@@ -1,4 +1,5 @@
 // The contact shadows of 3D views, which read the thin G-buffer of a view. The program `contact3d` marches a short ray from each surface toward each of up to three lights through the depth that the view sees, and keeps in a channel for each light the share of its light that no surface in front of the ray holds back, and `contact3d_apply`, compiled with `HAYLEN_APPLY`, writes those shares into the green, blue and alpha channels of the occlusion image. Every lookup stays inside its image.
+@feature apply HAYLEN_APPLY
 @include haylen/screen.glsl
 @include haylen/view3d.glsl
 
@@ -111,3 +112,4 @@ void main() {
 @end
 
 @program contact3d screen_vs contact3d_fs
+@variants contact3d [apply]

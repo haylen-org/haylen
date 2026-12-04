@@ -11,11 +11,12 @@ from haylen.core.app_manifest import AppManifest
 
 @dataclass(frozen=True)
 class PackageLayout:
-    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, and the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin."""
+    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app."""
 
     MANIFEST = "haylen.json"
     CONTENT = "content"
     SOURCE = "source"
+    SHADERS = "haylen-shaders"
     PLUGIN_MANIFEST = "plugin.json"
     IGNORED = frozenset({".DS_Store"})
 
@@ -23,20 +24,23 @@ class PackageLayout:
     plugins: Mapping[str, Path]
     lua: bool
     manifest: Path
+    shaders: Path | None = None
 
     @staticmethod
     def of(folder: Path, plugins: Mapping[str, Path], lua: bool) -> PackageLayout:
         return PackageLayout(folder, MappingProxyType(dict(plugins)), lua, folder / PackageLayout.MANIFEST)
 
     @staticmethod
-    def of_app(app: AppManifest, plugins: Mapping[str, Path]) -> PackageLayout:
-        """The layout of the package of an app, whose `haylen.json` carries the identity that the tooling resolved for it."""
-        return PackageLayout(app.folder, MappingProxyType(dict(plugins)), app.runs_lua, app.package_manifest())
+    def of_app(app: AppManifest, plugins: Mapping[str, Path], shaders: Path | None = None) -> PackageLayout:
+        """The layout of the package of an app, whose `haylen.json` carries the identity that the tooling resolved for it, with the folder that holds the shader packages of 3D of a built product."""
+        return PackageLayout(app.folder, MappingProxyType(dict(plugins)), app.runs_lua, app.package_manifest(), shaders)
 
     @property
     def roots(self) -> list[tuple[str, Path]]:
         """The package path of every file and folder of the package with where it lies on disk."""
         roots = [(PackageLayout.MANIFEST, self.manifest), (PackageLayout.CONTENT, self.folder / PackageLayout.CONTENT)]
+        if self.shaders is not None:
+            roots.append((PackageLayout.SHADERS, self.shaders / PackageLayout.SHADERS))
         if self.lua:
             roots.append((PackageLayout.SOURCE, self.folder / PackageLayout.SOURCE))
         for identifier, plugin in self.plugins.items():

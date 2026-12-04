@@ -1,6 +1,7 @@
 import functools
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
@@ -12,6 +13,7 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command_session import CommandSession
 from haylen.cli.commands.doctor import DoctorCommand
 from haylen.content.content_tool import ContentTool
+from haylen.content.shader_packages import ShaderPackages
 from haylen.core.app_pipeline import AppPipeline
 from haylen.core.configuration import Configuration
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
@@ -100,6 +102,42 @@ class CommandsTest:
         def build_sdk(self, request: SdkRequest) -> SdkManifest:
             self.requests.append(request)
             return ContentToolTest.sdk(self.folder / "sdk" / "host")
+
+    class ShaderTool(ContentTool):
+        """A content tool that records its commands and answers the command of the shader packages of 3D with the report of two packages, one of which the app leaves out, writing the kept one into the folder of `--output`."""
+
+        REPORT = MappingProxyType(
+            {
+                "declared": True,
+                "bytes": 420_000,
+                "fullBytes": 2_970_000,
+                "packages": (
+                    {"name": "mesh3d", "keptVariants": 16, "variants": 300, "bytes": 420_000, "fullBytes": 2_870_000},
+                    {"name": "occlusion3d", "keptVariants": 0, "variants": 2, "bytes": 0, "fullBytes": 100_000},
+                ),
+            }
+        )
+
+        def __init__(self, context: ToolingContext) -> None:
+            super().__init__(context, Path("haylen-content"))
+            self.commands: list[list[str]] = []
+
+        def capture(self, arguments: Sequence[object]) -> str:
+            command = [str(argument) for argument in arguments]
+            self.commands.append(command)
+            if "--output" in command:
+                folder = Path(command[command.index("--output") + 1]) / "haylen-shaders"
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / "mesh3d.shader").write_bytes(b"shader")
+            return json.dumps(dict(CommandsTest.ShaderTool.REPORT))
+
+    @staticmethod
+    def shader_tool(fixture: ToolingFixture, monkeypatch: pytest.MonkeyPatch) -> CommandsTest.ShaderTool:
+        """Makes the pipeline measure and write the shader packages of 3D with a recording tool, into the build folders of apps in the folder of the fixture, and returns it."""
+        monkeypatch.setattr(Repository, "APPS", fixture.folder / "apps")
+        tool = CommandsTest.ShaderTool(fixture.context)
+        monkeypatch.setattr(AppPipeline, "shader_packages", lambda pipeline: ShaderPackages(pipeline.context, tool))
+        return tool
 
     @staticmethod
     def host_abis() -> MappingProxyType:
@@ -260,6 +298,7 @@ class CommandsTest:
     def test_inspect_shows_the_settings_of_the_target_with_their_origins(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
+        CommandsTest.shader_tool(fixture, monkeypatch)
         app = fixture.app({"platforms": {"fake": {"signing": "team", "minimumSystemVersion": "2.0"}}})
         origin = f"{fixture.resolve(app).app.origin} at platforms.fake.signing"
 
@@ -273,6 +312,49 @@ class CommandsTest:
         described = CommandsTest.run(CommandsTest.session(fixture, monkeypatch, structured=True), ["project", "inspect", str(app), "--target", "fake"])
         default = f"the default of the backend, since {fixture.resolve(app).app.origin} sets no platforms.fake.screens"
         assert described["targets"][0]["settings"] == {"fake": {"screens": {"value": ["small", "large"], "origin": default}, "signing": {"value": "team", "origin": origin}}}
+
+    def test_inspect_shows_the_variants_and_the_bytes_of_the_shader_packages_of_3d_that_the_app_keeps_without_writing_them(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        sdk = fixture.sdk()
+        tool = CommandsTest.shader_tool(fixture, monkeypatch)
+        app = fixture.app({"graphics3d": {"features": ["shadows"]}})
+
+        CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["project", "inspect", str(app), "--target", "fake"])
+        lines = fixture.output.getvalue().splitlines()
+        shaders = lines.index("Shaders of 3D  2")
+        assert re.fullmatch(r"  Package +Variants +Bytes", lines[shaders + 1])
+        assert re.fullmatch(r"  mesh3d +16 of 300 +420 KB of 2\.9 MB", lines[shaders + 2])
+        assert re.fullmatch(r"  occlusion3d +0 of 2 +0 KB of 100 KB", lines[shaders + 3])
+        assert tool.commands == [["shaders", "--app", str(app), "--sdk", str(sdk.folder / "share" / "haylen" / "shaders"), "--json"]]
+
+        described = CommandsTest.run(CommandsTest.session(fixture, monkeypatch, structured=True), ["project", "inspect", str(app), "--target", "fake"])
+        assert described["shaders"]["packages"][0] == {"name": "mesh3d", "keptVariants": 16, "variants": 300, "bytes": 420_000, "fullBytes": 2_870_000}
+        assert not (tmp_path / "apps").exists()
+
+    def test_an_sdk_without_the_shader_packages_of_3d_stops_with_the_command_that_builds_it_again(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        sdk = fixture.sdk()
+        (sdk.folder / "share" / "haylen" / "shaders" / "haylen-shaders").rmdir()
+        tool = CommandsTest.shader_tool(fixture, monkeypatch)
+
+        with pytest.raises(IncompatibleSdkError) as raised:
+            CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["project", "inspect", str(fixture.app({})), "--target", "fake"])
+        build = '"haylen sdk build --target fake --config Release"'
+        assert raised.value.message == f'The SDK `{sdk.folder}` of "fake" is incomplete, since it holds no shader packages of 3D. Build it again with {build}.'
+        assert tool.commands == []
+
+    def test_the_release_of_the_content_build_carries_the_shader_packages_of_3d_of_its_target(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        fixture.sdk()
+        tool = CommandsTest.shader_tool(fixture, monkeypatch)
+        session = CommandSession(fixture.context, False)
+        session.registry = fixture.registry()
+
+        source = session.pipeline.release_package(fixture.app({"graphics3d": {"features": ["shadows"]}}), "fake")
+
+        assert "haylen-shaders/mesh3d.shader" in source.package.files()
+        assert [command[:1] + command[-3:] for command in tool.commands] == [["shaders", "--output", str(source.package.shaders), "--json"]]
 
     def test_a_cpp_app_without_lua_runs_and_warns_once_about_its_lua_files(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
@@ -299,6 +381,8 @@ class CommandsTest:
 
     def test_an_app_build_builds_the_sdk_that_no_installed_sdk_of_the_sources_holds_while_an_inspection_never_builds(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
+        # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
+        ContentToolTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.sdk(revision="b" * 64)
         requests: list[SdkRequest] = []
@@ -330,6 +414,8 @@ class CommandsTest:
 
     def test_a_build_never_stops_on_or_names_an_sdk_of_other_targets_that_this_tooling_cannot_use(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
+        # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
+        ContentToolTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.unusable_sdk("other-older", system="otheros")
         fixture.unusable_sdk("other-damaged", system="otheros", damaged=True)
@@ -345,6 +431,8 @@ class CommandsTest:
 
     def test_an_sdk_of_the_target_that_an_older_haylen_built_is_built_again_and_an_inspection_says_how(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
+        # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
+        ContentToolTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.unusable_sdk("fake-release")
         requests: list[SdkRequest] = []
@@ -401,7 +489,7 @@ class CommandsTest:
         assert listed["sdks"] == []
         assert [(entry["folder"], entry["readable"]) for entry in listed["unusable"]] == [(str(older.resolve()), True), (str(damaged.resolve()), False)]
 
-    def test_a_release_build_builds_the_sdk_of_this_machine_that_carries_the_content_tool_when_none_holds_it(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_a_build_builds_the_sdk_of_this_machine_that_carries_the_content_tool_when_none_holds_it(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.sdk()
@@ -411,12 +499,12 @@ class CommandsTest:
         session = CommandSession(fixture.context, False)
         session.registry = BackendRegistry(fixture.context, [("HostBackend", lambda: CommandsTest.HostBackend)], [("FakePort", lambda: FakePort), ("HostPort", lambda: port)])
         app = fixture.app({})
-        session.pipeline.resolve(ProductRequest(app, "fake", Configuration.DEBUG, Configuration.RELEASE, ("arm64",)), build_sdk=True)
-        session.pipeline.resolve(ProductRequest(app, "fake", Configuration.RELEASE, Configuration.RELEASE, ("arm64",)), build_sdk=False)
+        release = ProductRequest(app, "fake", Configuration.RELEASE, Configuration.RELEASE, ("arm64",))
+        session.pipeline.resolve(release, build_sdk=False)
         assert requests == []
 
-        release = ProductRequest(app, "fake", Configuration.RELEASE, Configuration.RELEASE, ("arm64",))
-        session.pipeline.resolve(release, build_sdk=True)
+        # Every build writes the shader packages of 3D with the content tool, so a Debug build builds its SDK too, once.
+        session.pipeline.resolve(ProductRequest(app, "fake", Configuration.DEBUG, Configuration.RELEASE, ("arm64",)), build_sdk=True)
         session.pipeline.resolve(release, build_sdk=True)
         assert [(built.targets, built.architectures, built.configuration) for built in requests] == [(("fake-host-port",), None, Configuration.RELEASE)]
         assert AppPipeline.HOST_TOOLS_NOTE in fixture.output.getvalue()

@@ -22,13 +22,8 @@ from tests.support.tooling_fixture import ToolingFixture
 class AppShadersTest:
     """The shaders of an app compile with the shader compiler and, for the target of a port, through the shader tool that the SDK of the port carries, which here is the one of the test port."""
 
-    # A compiler of the tests that writes a package whose one program has the SPIR-V target that the shader tool of the test port copies.
-    COMPILER = (
-        "import json, sys\n"
-        "output = sys.argv[sys.argv.index('--output') + 1]\n"
-        "package = {'programs': {'glow': {'targets': {'spirv': {'vertex': {'source': 0, 'entry': 'main'}}}}}}\n"
-        "open(output, 'w', encoding='utf-8').write(json.dumps(package))\n"
-    )
+    # A compiler of the tests that writes the arguments it took as its package, so the tests read what the tooling asked for.
+    COMPILER = "import json, sys\noutput = sys.argv[sys.argv.index('--output') + 1]\nopen(output, 'w', encoding='utf-8').write(json.dumps(sys.argv[1:]))\n"
 
     @staticmethod
     def app(fixture: ToolingFixture, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -70,26 +65,28 @@ class AppShadersTest:
             "hostTools": [tool],
         }
         (folder / SdkManifest.FILE).write_text(json.dumps(document), encoding="utf-8")
+        (folder / AppShaders.PORT_FILE).parent.mkdir(parents=True)
+        (folder / AppShaders.PORT_FILE).write_text(json.dumps({"shaderLanguages": ["spirv"]}), encoding="utf-8")
         manifest = SdkManifest.load(folder)
         return SelectedSdk(manifest, manifest.slices[0])
 
     @staticmethod
-    def targets(app: Path) -> dict:
-        return json.loads((app / "content" / "shaders" / "glow.shader").read_text(encoding="utf-8"))["programs"]["glow"]["targets"]
+    def arguments(app: Path) -> list[str]:
+        return json.loads((app / "content" / "shaders" / "glow.shader").read_text(encoding="utf-8"))
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
-    def test_the_shader_tool_of_a_port_gives_every_package_its_port_target(self, tmp_path, monkeypatch):
+    def test_the_shader_tool_of_a_port_runs_through_the_compiler_on_the_language_of_the_port(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)
         AppShaders(fixture.context).update(app)
-        assert sorted(AppShadersTest.targets(app)) == ["spirv"]
+        assert "--port-from" not in AppShadersTest.arguments(app)
 
-        # A package that is newer than its sources but lacks the port target compiles again for the target of the port.
         port = AppShadersTest.port_sdk(fixture)
-        assert AppShaders(fixture.context, port).update(app) == [app / "content" / "shaders" / "glow.glsl"]
-        targets = AppShadersTest.targets(app)
-        assert targets["port"] == targets["spirv"]
-        assert AppShaders(fixture.context, port).update(app) == []
+        assert AppShaders(fixture.context, port).update(app, force=True) == [app / "content" / "shaders" / "glow.glsl"]
+        arguments = AppShadersTest.arguments(app)
+        assert arguments[arguments.index("--port-from") + 1] == "spirv"
+        command = [arguments[index + 1] for index, part in enumerate(arguments) if part == "--port-command"]
+        assert command == ["cmake", "-P", str(port.manifest.folder / "bin" / "port-shaders.cmake")]
 
     @staticmethod
     def rglob_with_gone(folder: Path, listed: Callable, shaders: Path, gone: Path, pattern: str) -> Iterator[Path]:
@@ -123,12 +120,12 @@ class AppShadersTest:
         return Path("haylen-shaderc")
 
     @staticmethod
-    def record_variants(recorded: list, command: list, **options: object) -> subprocess.CompletedProcess:
-        """Keeps the variants that the compiler is asked for, and writes no package."""
-        recorded.extend(command[index + 1] for index, part in enumerate(command) if part == "--variant")
+    def record_command(recorded: list, command: list, **options: object) -> subprocess.CompletedProcess:
+        """Keeps the command of the compiler, and writes no package."""
+        recorded.extend(command)
         return subprocess.CompletedProcess(command, 0, "", "")
 
-    def test_a_tone_mapping_compiles_the_four_programs_of_the_output_of_a_view(self, tmp_path, monkeypatch):
+    def test_a_material_and_a_tone_mapping_compile_the_variants_that_their_library_declares(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = fixture.app({})
         shaders = app / "content" / "shaders"
@@ -137,13 +134,13 @@ class AppShadersTest:
         (shaders / "glow.glsl").write_text("@program glow haylen_vs glow_fs\n", encoding="utf-8")
         (shaders / "other.glsl").write_text("@program other screen_vs other_fs\n", encoding="utf-8")
         recorded: list[str] = []
-        monkeypatch.setattr(subprocess, "run", functools.partial(AppShadersTest.record_variants, recorded))
+        monkeypatch.setattr(subprocess, "run", functools.partial(AppShadersTest.record_command, recorded))
         monkeypatch.setattr(ShaderCompiler, "path", staticmethod(AppShadersTest.compiler_path))
 
-        AppShaders(fixture.context).compile(shaders / "soft.glsl", shaders / "soft.shader", None)
-        assert recorded == ["output3d=", "output3d_lut=HAYLEN_LUT", "output3d_auto=HAYLEN_AUTO_EXPOSURE", "output3d_lut_auto=HAYLEN_LUT,HAYLEN_AUTO_EXPOSURE"]
-        recorded.clear()
-        AppShaders(fixture.context).compile(shaders / "glow.glsl", shaders / "glow.shader", None)
-        assert recorded[:2] == ["sprite=", "sprite_lit=HAYLEN_LIT"]
+        for name in ("soft", "glow"):
+            recorded.clear()
+            AppShaders(fixture.context).compile(shaders / f"{name}.glsl", shaders / f"{name}.shader", None)
+            assert recorded[recorded.index("--include") + 1] == str(AppShaders.LIBRARY)
+            assert "--variant" not in recorded
         with pytest.raises(BuildError, match=re.escape('"haylen_output3d_vs" from "haylen/output3d.glsl"')):
             AppShaders(fixture.context).compile(shaders / "other.glsl", shaders / "other.shader", None)

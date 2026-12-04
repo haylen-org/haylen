@@ -11,6 +11,7 @@ from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
+from haylen.core.generic_verifier import GenericVerifier
 from haylen.core.project_resolver import ProjectResolver
 from haylen.core.repository import Repository
 from haylen.native.cmake_app import CMakeApp
@@ -154,6 +155,25 @@ class DesktopProjectTest:
 
         (folders.project / LinuxEntries.ENTRY).write_text("[Desktop Entry]\nType=Application\nCategories=Office;\n", encoding="utf-8")
         DesktopBackend.require_categories(built)
+
+    def test_the_verification_asks_for_the_shaders_of_3d_unless_the_app_leaves_3d_out(self, fixture: DesktopFixture):
+        state = PreparationState("", DesktopBackend.NAME, "", "", "", "", "", MappingProxyType({}))
+        for document, expected in (
+            ({}, VerificationCheck.Outcome.FAILED),
+            ({"graphics3d": {"features": ["shadows"]}}, VerificationCheck.Outcome.FAILED),
+            ({"graphics3d": {"features": []}}, VerificationCheck.Outcome.PASSED),
+        ):
+            product = fixture.resolve(fixture.app(document, "shapes"), "linux", Configuration.RELEASE)
+            folders = DesktopFixture.folders(product)
+            built = BuildProduct(PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), folders.products, "app", (), ())
+            assert GenericVerifier.shaders(built).outcome is expected, document
+
+        shaders = folders.shaders / "haylen-shaders"
+        shaders.mkdir(parents=True)
+        (shaders / "mesh3d.shader").write_bytes(b"package")
+        product = fixture.resolve(fixture.app({}, "shapes"), "linux", Configuration.RELEASE)
+        built = BuildProduct(PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), folders.products, "app", (), ())
+        assert GenericVerifier.shaders(built).outcome is VerificationCheck.Outcome.PASSED
 
     # CMake 3.28, the oldest that the engine builds with, has no AppImage generator, and its CPack would fail after the .deb with a sentence that names no fix.
     def test_the_linux_installer_stops_a_cpack_older_than_the_appimage_generator(self):

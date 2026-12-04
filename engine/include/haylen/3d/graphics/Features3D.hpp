@@ -1,0 +1,79 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "haylen/core/Json.hpp"
+
+namespace haylen::graphics3d {
+
+// The features of 3D that an app draws with, which `graphics3d.features` of `haylen.json` declares, so the app carries only the variants of the shaders of 3D that they need. An app without the key keeps every feature, and an empty list keeps no 3D at all. The tooling strips the shader packages of an app by these features and the renderer refuses a draw that needs a feature the app did not declare, with the sentence that names it, in every configuration alike.
+class Features3D final {
+  public:
+    // The keys of the `graphics3d` section of `haylen.json`.
+    static constexpr std::array<std::string_view, 1> kKeys{"features"};
+
+    static constexpr std::array<std::string_view, 8> kNames{"alphaMask", "logarithmicDepth", "materialTextures", "screenEffects", "shadows", "transmission", "vertexColors", "weightedTransparency"};
+
+    // The feature of an app that each feature of the shaders of 3D needs. The features of shaders that no row names, such as `lit`, `normal` and `uv`, belong to every app that draws in 3D.
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 10> kShaderFeatures{{
+        {"color", "vertexColors"},
+        {"gbuffer", "screenEffects"},
+        {"logdepth", "logarithmicDepth"},
+        {"maps", "materialTextures"},
+        {"mask", "alphaMask"},
+        {"motion", "screenEffects"},
+        {"occlusion", "screenEffects"},
+        {"shadows", "shadows"},
+        {"tangent", "materialTextures"},
+        {"transmission", "transmission"},
+    }};
+
+    // The shader packages of 3D, which the folder `haylen-shaders` of a package holds, with the feature of an app that the whole package needs, empty for a package that every app that draws in 3D carries.
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 25> kPackages{{
+        {"bloom3d", ""}, {"contact3d", "screenEffects"}, {"denoise3d", "screenEffects"}, {"exposure3d", ""}, {"flare3d", ""}, {"fxaa3d", ""}, {"history3d", ""}, {"mesh3d", ""}, {"occlusion3d", "screenEffects"}, {"reflection3d", "screenEffects"}, {"resolve3d", ""}, {"reveal3d", "weightedTransparency"}, {"scale3d", ""}, {"shadow3d", ""}, {"shafts3d", ""}, {"sky3d", ""}, {"smaa3d", ""}, {"taa3d", ""}, {"tone3d-aces", ""}, {"tone3d-agx", ""}, {"tone3d-cineon", ""}, {"tone3d-neutral", ""}, {"tone3d-none", ""}, {"tone3d-reinhard", ""}, {"weighted3d", "weightedTransparency"},
+    }};
+
+    // The features of an app without the key, which keeps every feature.
+    Features3D() noexcept;
+
+    // Reads the `graphics3d` section of `haylen.json`. Throws `std::invalid_argument` with the key as `haylen.json` writes it for a value that is no list of the names of `kNames`, or a name given twice.
+    [[nodiscard]] static Features3D readSection(const core::Json& section);
+
+    [[nodiscard]] bool has(std::string_view feature) const noexcept;
+
+    // Whether the app declared the key, which keeps the features it lists.
+    [[nodiscard]] bool isDeclared() const noexcept {
+        return declared;
+    }
+
+    // Whether the app draws in 3D at all, which an empty list turns off.
+    [[nodiscard]] bool hasAny() const noexcept {
+        return !declared || kept != 0;
+    }
+
+    // The feature of the app that a feature of the shaders of 3D needs, or nothing for one that every app that draws in 3D keeps.
+    [[nodiscard]] static std::optional<std::string_view> getAppFeature(std::string_view shaderFeature) noexcept;
+
+    // The first feature of the app that the features of a variant need and the app lacks, or nothing when the app keeps the variant.
+    [[nodiscard]] std::optional<std::string_view> findMissing(std::span<const std::string_view> shaderFeatures) const noexcept;
+
+    // The feature of the app that a shader package of 3D needs and the app lacks, or nothing when the app carries the package. Throws `std::invalid_argument` for a name that is no package of 3D.
+    [[nodiscard]] std::optional<std::string_view> findMissingPackage(std::string_view package) const;
+
+    // The sentence that a draw which needs a feature the app lacks fails with, which names the key to add.
+    [[nodiscard]] static std::string describeMissing(std::string_view feature);
+
+  private:
+    [[nodiscard]] static std::optional<std::size_t> find(std::string_view feature) noexcept;
+
+    bool declared = false;
+    std::uint32_t kept = 0;
+};
+
+} // namespace haylen::graphics3d

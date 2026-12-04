@@ -1585,7 +1585,7 @@ TEST_F(Renderer3DTest, DrawsThroughTheToneMappingThatItsCameraNames) {
         static_cast<void>(getRenderer().addToneMapping("tint", graphics::Shader::parse(test::MaterialShaders::tint(), "tint.shader")));
         ADD_FAILURE() << "A material became a tone mapping.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string_view(error.what()), "The shader of the tone mapping of 3D views \"tint\" holds no program \"output3d\". Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the four programs of a tone mapping.");
+        EXPECT_EQ(std::string_view(error.what()), "The shader of the tone mapping of 3D views \"tint\" holds no variant of one program with the features of a color table and an automatic exposure. Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the four variants of a tone mapping.");
     }
 }
 

@@ -1,4 +1,6 @@
 // The reflections and the indirect light of the screen of 3D views, which read the thin G-buffer of a view and the light it drew in the frame before. At half the size of the view, the program `reflection3d` marches a ray from each surface along its reflection, spread by its roughness, through the depth that the view sees, and takes the light of the frame before where the ray meets a surface that faces it, `reflection3d_indirect`, compiled with `HAYLEN_INDIRECT`, marches a ray spread over the hemisphere above each surface by the cosine and takes the light that the surface it meets sends back, and `reflection3d_upsample`, compiled with `HAYLEN_UPSAMPLE`, brings the result to the size of the view across surfaces of one depth only. Each image keeps in its alpha the share that its light replaces of the light of the sky, and its light premultiplied by that share. Every lookup stays inside its image.
+@feature indirect HAYLEN_INDIRECT
+@feature upsample HAYLEN_UPSAMPLE
 @include haylen/screen.glsl
 @include haylen/view3d.glsl
 
@@ -264,3 +266,4 @@ void main() {
 @end
 
 @program reflection3d screen_vs reflection3d_fs
+@variants reflection3d [indirect|upsample]

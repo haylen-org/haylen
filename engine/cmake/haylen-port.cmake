@@ -21,7 +21,7 @@ string(REPLACE "\"" "" HAYLEN_PORT_CAPABILITY_NAMES "${haylen_port_capability_na
 # - `RUNTIME_SOURCES` and `RUNTIME_LIBRARIES`, the platform layer and the services of the port, which `haylen-runtime` compiles and links instead of those of the engine.
 # - `GRAPHICS_APIS`, the graphics APIs of the engine whose devices the port compiles, such as `vulkan`.
 # - `DEVICE_SOURCES` and `DEVICE_LIBRARIES`, the device of the API `port` that `haylen-gpu` compiles and links, which defines `gpu::PortDevice` for a graphics API the engine has no device of.
-# - `SHADER_LANGUAGES`, the shader languages of `haylen-shaderc` that the shader tool of the port reads, and `SHADER_COMMAND`, the command that runs on each shader package with the path of the package after its last argument and writes the code of the device into its `port` target.
+# - `SHADER_LANGUAGES`, the shader languages of `haylen-shaderc` that the packages of the port carry, the first of which the shader tool of the port reads, and `SHADER_COMMAND`, the shader tool, which the shader compiler runs on every stage of that language with the file of its code and the file to write after the last argument, and whose output the compiler writes into the `port` target of the package.
 # - `HOST_TOOLS`, the programs of the port that run on the build machine, such as its shader tool, which the SDK of the port installs.
 # - `APP_FUNCTION`, the CMake function that `haylen_add_app` calls to build the app of the port, which `APP_MODULE` defines, a CMake file that the engine includes and the SDK of the port installs.
 # - `RELEASE_PROFILE`, the content profile of the protected releases of the platform.

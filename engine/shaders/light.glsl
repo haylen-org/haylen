@@ -1,4 +1,7 @@
 // Draws the lights of a lit canvas as instances of one quad, each with its values as attributes that stay the same across its quad. The program compiles as `light`, and as `light_shadowed` with `HAYLEN_SHADOWS` for the lights that cast shadows, since a modest GPU reads the shadow map that a branch guards even for a light without shadows. Both also compile with `HAYLEN_UNIFORM_LIGHTING`, as `light_uniform` and `light_uniform_shadowed`, for a canvas whose draws all take the lights as its background does, which has no images of the light mask, layer and surface of each pixel to read.
+@feature uniform HAYLEN_UNIFORM_LIGHTING
+@feature shadowed HAYLEN_SHADOWS
+
 @vs light_vs
 layout(binding=0) uniform light_vs_params {
     mat4 view_projection;
@@ -178,3 +181,4 @@ void main() {
 @end
 
 @program light light_vs light_fs
+@variants light [uniform] [shadowed]

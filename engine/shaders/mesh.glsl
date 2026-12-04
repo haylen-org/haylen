@@ -9,3 +9,4 @@ void main() {
 @end
 
 @program mesh haylen_vs mesh_fs
+@variants mesh mesh [lit]

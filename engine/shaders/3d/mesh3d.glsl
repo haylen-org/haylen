@@ -1,4 +1,17 @@
 // The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material or the threshold of hashed alpha, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen, `HAYLEN_SHADOWS` for a lit surface of a view whose lights cast shadows, `HAYLEN_OCCLUSION` for a lit surface of a view whose effects write the light of its screen, its occlusion image and its images of reflections and indirect light, `HAYLEN_TRANSMISSION` for a lit surface that lets the light behind it through, which reads a copy of the light of its view, its shadows and the light of its screen, `HAYLEN_LOG_DEPTH` for a view whose camera spreads its depth by the logarithm of the distance, `HAYLEN_GBUFFER` for the thin G-buffer of a view, where an opaque or masked surface writes its normal and roughness instead of its light, and `HAYLEN_MOTION` for a G-buffer that also writes how far each pixel moved since the frame before.
+@feature gbuffer HAYLEN_GBUFFER
+@feature lit HAYLEN_LIT
+@feature normal HAYLEN_NORMAL
+@feature tangent HAYLEN_TANGENT
+@feature maps HAYLEN_MAPS HAYLEN_UV
+@feature uv HAYLEN_UV
+@feature color HAYLEN_COLOR
+@feature mask HAYLEN_MASK
+@feature shadows HAYLEN_SHADOWS
+@feature occlusion HAYLEN_OCCLUSION
+@feature transmission HAYLEN_TRANSMISSION
+@feature motion HAYLEN_MOTION
+@feature logdepth HAYLEN_LOG_DEPTH
 @include haylen/view3d.glsl
 @include haylen/tone3d.glsl
 @include haylen/alpha3d.glsl
@@ -775,3 +788,9 @@ void main() {
 @end
 
 @program mesh3d mesh3d_vs mesh3d_fs
+
+// Unlit surfaces take a texture, vertex colors and a mask, and lit ones also their normals, the textures of their materials, shadows and the light of the screen. Transmissive surfaces read the shadows, the light of the screen and every texture of their material whatever they hold, so they pick only their normals, tangents, textures and vertex colors, and the G-buffer takes the normals, the alpha of a mask and the motion. Each compiles with and without logarithmic depth.
+@variants mesh3d [uv] [color] [mask] [logdepth]
+@variants mesh3d (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [mask] [shadows] [occlusion] [logdepth]
+@variants mesh3d (lit) [maps|normal|normal maps|normal tangent maps] [color] (shadows) (occlusion) (transmission) [logdepth]
+@variants mesh3d (gbuffer) [normal] [mask|uv mask|color mask|uv color mask] [motion] [logdepth]

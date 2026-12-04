@@ -1,4 +1,5 @@
-// The denoiser of the effects of 3D views, which takes the noise out of an image that an effect measured with few samples in each pixel, at the size of the view or a share of it. The program `denoise3d_temporal` blends each pixel with the history of the view where the motion of the view and the depth of the frame before show that the history holds the same surface, after it clips the history to the spread of the values around the pixel, and `denoise3d_spatial`, compiled with `HAYLEN_SPATIAL`, blurs the image over a widening step across surfaces of one depth and one facing only. Every lookup stays inside its image.
+// The denoiser of the effects of 3D views, which takes the noise out of an image that an effect measured with few samples in each pixel, at the size of the view or a share of it. The program `denoise3d` blends each pixel with the history of the view where the motion of the view and the depth of the frame before show that the history holds the same surface, after it clips the history to the spread of the values around the pixel, and `denoise3d_spatial`, compiled with `HAYLEN_SPATIAL`, blurs the image over a widening step across surfaces of one depth and one facing only. Every lookup stays inside its image.
+@feature spatial HAYLEN_SPATIAL
 @include haylen/screen.glsl
 @include haylen/view3d.glsl
 
@@ -150,3 +151,4 @@ void main() {
 @end
 
 @program denoise3d screen_vs denoise3d_fs
+@variants denoise3d [spatial]

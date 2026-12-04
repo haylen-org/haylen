@@ -24,5 +24,8 @@
     "localization": {
         "folder": "locale",
         "fallback": "en"
+    },
+    "graphics3d": {
+        "features": []
     }
 }

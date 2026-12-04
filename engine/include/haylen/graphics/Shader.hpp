@@ -18,7 +18,7 @@ namespace haylen::graphics {
 class Device;
 struct ShaderResource;
 
-// Shared handle to a custom shader: a `.shader` package that the Haylen shader compiler writes from a source in the Haylen shader language, with the code of every program for every shader language and the reflection of the uniforms and textures of its own. The engine creates the GPU program for the language of the device the first time a draw needs it, and a reloaded file updates every handle.
+// Shared handle to a custom shader: a `.shader` package that the Haylen shader compiler writes from a source in the Haylen shader language, with the code of every program for every shader language and the reflection of the uniforms and textures of its own. Reading a package reads its index alone, the code of a program decodes on the queue of preparations the first time it is asked for, the engine creates the GPU program for the language of the device the first time a draw needs it, and a reloaded file updates every handle.
 class Shader final {
   public:
     enum class UniformType : std::uint8_t {
@@ -70,7 +70,7 @@ class Shader final {
     Shader() = default;
     explicit Shader(std::shared_ptr<ShaderResource> value) noexcept : resource(std::move(value)) {}
 
-    // Reads a `.shader` package and checks its programs against themselves and the binding limits of every GPU device. Throws `ShaderPackageError` with the name of the file when the bytes are not a valid shader package.
+    // Reads the index of a `.shader` package and checks its programs against themselves and the binding limits of every GPU device, while the code of each program stays compressed until it is asked for. Throws `ShaderPackageError` with the name of the file when the bytes are not a valid shader package.
     [[nodiscard]] static Shader parse(std::span<const std::uint8_t> bytes, std::string_view file = {});
 
     // Resolves the GLSL names `float`, `vec2`, `vec3`, `vec4`, `int`, `ivec2`, `ivec3`, `ivec4` and `mat4`.
@@ -92,16 +92,31 @@ class Shader final {
     [[nodiscard]] const TextureSlot* findTexture(std::string_view name) const;
     [[nodiscard]] bool hasProgram(std::string_view name) const;
 
+    // The programs of the source that the variants of the package compile, such as `ripple` for a material whose package holds `ripple` and `ripple_lit`, in the order of their names.
+    [[nodiscard]] std::vector<std::string> getSourcePrograms() const;
+
+    // The name of the variant of a program of the source that takes exactly the features, such as `ripple_batch_lit` for `ripple` with `batch` and `lit`, or nothing when the package holds no such variant.
+    [[nodiscard]] std::optional<std::string> findVariant(std::string_view program, std::span<const std::string_view> features) const;
+
+    // The features that the variants of the package take, in the order the source declares them.
+    [[nodiscard]] std::vector<std::string_view> getFeatures() const;
+
+    // The features of a program of the package, in the order the source declares them.
+    [[nodiscard]] std::vector<std::string_view> getProgramFeatures(std::string_view program) const;
+
     // Grows every time the shader takes new contents.
     [[nodiscard]] std::uint32_t getVersion() const;
 
-    // Returns the program of the name made on the GPU device of the graphics device, making it the first time a draw needs it. Throws `std::invalid_argument` when the shader has no such program or no code of it for the language of the device, and `std::runtime_error` when the device rejects it.
+    // Returns the program of the name made on the GPU device of the graphics device, making it the first time a draw needs it, after the decode of its code that `request` starts, which it waits for when it has not finished. Throws `std::invalid_argument` when the shader has no such program or no code of it for the language of the device, `ShaderPackageError` when its code does not decode, and `std::runtime_error` when the device rejects it.
     [[nodiscard]] const Program& getProgram(Device& device, std::string_view program) const;
 
     // Returns the location of the vertex input of the name in the program, or nothing when the program reads no such input.
     [[nodiscard]] std::optional<int> findAttribute(std::string_view program, std::string_view input) const;
 
-    // Starts compiling the stages of every program for the language of the device on its queue of preparations, where the device compiles stages when a program is made, so the first draws wait less.
+    // Starts decoding the code of a program for the language of the device on its queue of preparations, once, and hands the program to the device to prepare once it decoded, where the device compiles stages when a program is made, so its first draw waits less. Throws `std::invalid_argument` when the shader has no such program.
+    void request(Device& device, std::string_view program) const;
+
+    // Requests every program of the shader.
     void prepare(Device& device) const;
 
     // The pipelines that renderers made from the programs of the shader, by a key of their own, which go with the programs when the contents of the shader change. A key holds the program it was made from, so no two renderers share a key.

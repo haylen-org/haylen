@@ -12,6 +12,7 @@
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/Connection.hpp"
@@ -64,7 +65,7 @@ class Renderer3D final : public graphics::FrameSource {
     // The data of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters and the shares of the light of the screen in eight rows of four numbers, and four rows for each light.
     static constexpr std::size_t kLightsBlockSize = (8 + 4 * kMaxViewLights) * 16;
 
-    Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer);
+    Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders);
     ~Renderer3D() override;
 
     Renderer3D(const Renderer3D&) = delete;

@@ -1,5 +1,7 @@
 @include haylen/output.glsl
 
+@feature lit HAYLEN_LIT
+
 @vs metaball_vs
 layout(binding=0) uniform metaball_vs_params {
     mat4 view_projection;
@@ -50,3 +52,4 @@ void main() {
 @end
 
 @program metaball metaball_vs metaball_fs
+@variants metaball [lit]

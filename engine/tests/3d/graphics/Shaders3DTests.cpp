@@ -1,0 +1,152 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Features3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/core/AppError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "support/DrawingScene.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/ReadRecordingPackage.hpp"
+
+namespace haylen::graphics3d {
+
+// The shader packages of 3D that an app carries in `haylen-shaders`: read off the frame thread before the app starts, decoded a program at a time, kept by the features of 3D that `haylen.json` declares, and refused for a draw that needs a feature the app left out.
+class Shaders3DTest : public ::testing::Test {
+  protected:
+    [[nodiscard]] static Mesh3D makeMesh(core::Engine& engine, bool colors) {
+        MeshData3D data;
+        data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+        if (colors) {
+            data.colors.assign(3, math::Color::white());
+        }
+
+        data.indices = {0, 1, 2};
+        return Mesh3D::create(engine.getGraphics(), data);
+    }
+
+    // Draws a world with one mesh in every frame from now on.
+    static void drawMesh(test::EngineFixture& fixture, const Mesh3D& mesh) {
+        const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create()}}));
+        Camera3D camera;
+        camera.position = {0.0F, 0.0F, 10.0F};
+        // clang-format off
+        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([world, camera](core::Engine& engine) {
+            engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        }));
+        // clang-format on
+    }
+
+    [[nodiscard]] static std::string features(std::string_view list) {
+        return std::string(R"({"name": "Test App", "identifier": "com.haylen.tests", "graphics3d": {"features": )") + std::string(list) + "}}";
+    }
+};
+
+// The first view of 3D never reads or parses a shader package on the frame thread: the packages read on the I/O pool when the plugin starts, which `ShaderTest` shows decode only the chunks of the programs a draw asks for.
+TEST_F(Shaders3DTest, ReadsThePackagesOffTheFrameThreadAndDecodesOnlyWhatAViewDraws) {
+    std::shared_ptr<test::ReadRecordingPackage> recording;
+    // clang-format off
+    test::EngineFixture fixture({}, nullptr, {.wrapPackage = [&recording](std::shared_ptr<io::Package> package) {
+        recording = std::make_shared<test::ReadRecordingPackage>(std::move(package));
+        return recording;
+    }});
+    // clang-format on
+    const Shaders3D& shaders = fixture.engine().getPlugin<plugins::Graphics3DPlugin>().getShaders();
+    ASSERT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
+
+    const std::thread::id frameThread = std::this_thread::get_id();
+    int packages = 0;
+    for (const auto& [path, thread] : recording->getReads()) {
+        if (path.starts_with("haylen-shaders/")) {
+            ++packages;
+            EXPECT_NE(thread, frameThread) << path;
+        }
+    }
+
+    EXPECT_EQ(packages, static_cast<int>(Features3D::kPackages.size()));
+
+    // The first view finds the packages read and parses none on the frame thread.
+    drawMesh(fixture, makeMesh(fixture.engine(), false));
+    fixture.frames(2);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    for (const auto& [path, thread] : recording->getReads()) {
+        EXPECT_FALSE(path.starts_with("haylen-shaders/") && thread == frameThread) << path;
+    }
+}
+
+// A draw whose variant needs a feature of 3D that `graphics3d.features` leaves out fails at its first draw with the sentence that names the key, and never draws another variant.
+TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare) {
+    test::EngineFixture fixture({{"haylen.json", features(R"(["shadows"])")}});
+    const Shaders3D& shaders = fixture.engine().getPlugin<plugins::Graphics3DPlugin>().getShaders();
+    ASSERT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
+    EXPECT_TRUE(shaders.getFeatures().has("shadows"));
+    EXPECT_FALSE(shaders.getFeatures().has("vertexColors"));
+    EXPECT_THROW(static_cast<void>(shaders.get("reveal3d")), std::invalid_argument);
+
+    drawMesh(fixture, makeMesh(fixture.engine(), true));
+    fixture.frames(2);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing("vertexColors"));
+}
+
+// An empty list leaves 3D out of the app: no package of 3D reads and a view of 3D fails with the sentence of the empty list.
+TEST_F(Shaders3DTest, LeavesThreeDOutOfAnAppWithAnEmptyList) {
+    test::EngineFixture fixture({{"haylen.json", features("[]")}});
+    const Shaders3D& shaders = fixture.engine().getPlugin<plugins::Graphics3DPlugin>().getShaders();
+    EXPECT_TRUE(shaders.isLoaded());
+    EXPECT_FALSE(shaders.getFeatures().hasAny());
+    EXPECT_THROW(static_cast<void>(shaders.get("mesh3d")), std::invalid_argument);
+
+    drawMesh(fixture, makeMesh(fixture.engine(), false));
+    fixture.frames(2);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing(""));
+}
+
+TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
+    EXPECT_FALSE(Features3D::readSection(core::Json::object()).isDeclared());
+    EXPECT_TRUE(Features3D::readSection(core::Json::object()).has("transmission"));
+    const Features3D declared = Features3D::readSection(core::Json::parse(R"({"features": ["materialTextures", "alphaMask"]})"));
+    EXPECT_TRUE(declared.isDeclared());
+    EXPECT_TRUE(declared.has("alphaMask"));
+    EXPECT_FALSE(declared.has("shadows"));
+    const std::vector<std::string_view> masked{"lit", "normal", "maps", "mask"};
+    EXPECT_EQ(declared.findMissing(masked), std::nullopt);
+    const std::vector<std::string_view> shadowed{"lit", "shadows"};
+    EXPECT_EQ(declared.findMissing(shadowed), "shadows");
+    EXPECT_EQ(declared.findMissingPackage("occlusion3d"), "screenEffects");
+    EXPECT_EQ(declared.findMissingPackage("mesh3d"), std::nullopt);
+    EXPECT_THROW(static_cast<void>(declared.findMissingPackage("missing3d")), std::invalid_argument);
+
+    // clang-format off
+    const auto error = [](const char* text) {
+        try {
+            static_cast<void>(Features3D::readSection(core::Json::parse(text)));
+        } catch (const std::invalid_argument& failure) {
+            return std::string(failure.what());
+        }
+
+        return std::string();
+    };
+    // clang-format on
+    EXPECT_EQ(error(R"({"features": "shadows"})"), "The value of \"graphics3d.features\" in \"haylen.json\" must be a list of the features of 3D the app draws with, such as [\"shadows\", \"materialTextures\"], or [] for an app without 3D.");
+    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialTextures\", \"screenEffects\", \"shadows\", \"transmission\", \"vertexColors\" and \"weightedTransparency\".");
+    EXPECT_EQ(error(R"({"features": ["shadows", "shadows"]})"), "The feature \"shadows\" appears twice in \"graphics3d.features\" in \"haylen.json\".");
+    EXPECT_EQ(error(R"({"variants": []})"), "Unknown key \"variants\" in the \"graphics3d\" section of \"haylen.json\". The section takes \"features\".");
+}
+
+} // namespace haylen::graphics3d

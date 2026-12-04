@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
+from haylen.content.shader_packages import ShaderPackages
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
@@ -13,7 +14,7 @@ from haylen.terminal import Terminal
 
 class ProjectInspectCommand(Command):
     PATH = ("project", "inspect")
-    HELP = "Show the resolved project of an app for a target: every value with its origin and why it has it, the plugins in load order with their parameters, the merged contributions with their owners and the SDK slice of every architecture."
+    HELP = "Show the resolved project of an app for a target: every value with its origin and why it has it, the plugins in load order with their parameters, the merged contributions with their owners, the SDK slice of every architecture and the shader packages of 3D with the variants and the bytes that the app keeps."
 
     PROJECT_COLUMNS = (
         Terminal.Column("Target", style=Terminal.EXPRESSION),
@@ -38,19 +39,25 @@ class ProjectInspectCommand(Command):
         Terminal.Column("Owners", shrink=2),
         Terminal.Column("Fields", shrink=1),
     )
+    SHADER_COLUMNS = (
+        Terminal.Column("Package", style=Terminal.EXPRESSION),
+        Terminal.Column("Variants"),
+        Terminal.Column("Bytes"),
+    )
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_product(parser)
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         product = session.pipeline.resolve(Arguments.request(arguments, session), build_sdk=False)
+        shaders = session.pipeline.shader_packages().measure(product)
         if not session.structured:
-            ProjectInspectCommand.show(session.terminal, product)
-        return product.describe()
+            ProjectInspectCommand.show(session.terminal, product, shaders)
+        return {**product.describe(), "shaders": shaders}
 
     @staticmethod
-    def show(terminal: Terminal, product: ResolvedProduct) -> None:
-        """Prints the projects of every architecture, then the plugins in load order, the settings of the platform sections and the merged contributions of the primary project, each as a group with a table."""
+    def show(terminal: Terminal, product: ResolvedProduct, shaders: Mapping[str, object]) -> None:
+        """Prints the projects of every architecture, then the plugins in load order, the settings of the platform sections and the merged contributions of the primary project, and the shader packages of 3D that the app keeps, each as a group with a table."""
         terminal.group(f"{product.app.name} for {product.target_name}, {product.configuration.value}, with the backend {product.backend}")
         terminal.group("Projects", len(product.projects))
         projects = []
@@ -78,3 +85,11 @@ class ProjectInspectCommand(Command):
         if contributions:
             terminal.group("Contributions", len(contributions))
             terminal.table(ProjectInspectCommand.CONTRIBUTION_COLUMNS, contributions)
+
+        packages = []
+        for package in shaders["packages"]:
+            variants = f"{package['keptVariants']} of {package['variants']}"
+            size = f"{ShaderPackages.size(package['bytes'])} of {ShaderPackages.size(package['fullBytes'])}"
+            packages.append((package["name"], variants, size))
+        terminal.group("Shaders of 3D", len(packages))
+        terminal.table(ProjectInspectCommand.SHADER_COLUMNS, packages)

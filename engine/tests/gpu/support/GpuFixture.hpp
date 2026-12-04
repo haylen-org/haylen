@@ -15,6 +15,8 @@
 #include "gpu/support/OffscreenSurface.hpp"
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/ShaderResource.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/SerialQueue.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Color.hpp"
@@ -89,9 +91,16 @@ class GpuFixture : public ::testing::TestWithParam<gpu::Device::Api> {
     // Draws one pass that clears a render target of one color and the size, and reads it back.
     [[nodiscard]] Pixels clearAndRead(math::Color color, int width, int height);
 
+    // The queue of preparations where the code of the programs of shader packages decodes.
+    [[nodiscard]] core::SerialQueue& getPreparations() noexcept {
+        return preparations;
+    }
+
   private:
     [[nodiscard]] static bool isEnabled(const char* variable);
 
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    core::SerialQueue preparations{jobs, core::JobSystem::Pool::Task};
     std::unique_ptr<OffscreenSurface> surface;
     std::unique_ptr<gpu::Device> made;
     graphics::Shader shaders;

@@ -8,9 +8,11 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "io/OverlayPackage.hpp"
+#include "platform/SdkShaders.hpp"
 #include "support/EventLoop.hpp"
 #include "support/TestApplication.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestShaders.hpp"
 
 namespace haylen::test {
 
@@ -43,6 +45,12 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
         auto overlay = std::make_shared<io::OverlayPackage>(memoryPackage);
         session->setOverlay(overlay);
         playedPackage = overlay;
+    }
+
+    // The fixtures play with the shader packages of 3D of the build, as the players of an SDK do, unless a test gives the package its own.
+    playedPackage = platform::SdkShaders::mount(playedPackage, TestShaders::getFolder());
+    if (options.wrapPackage) {
+        playedPackage = options.wrapPackage(playedPackage);
     }
 
     launch(std::move(application));

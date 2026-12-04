@@ -19,5 +19,8 @@
     "splash": {
         "background": "#FF020712"
     },
-    "clearColor": "#FF020712"
+    "clearColor": "#FF020712",
+    "graphics3d": {
+        "features": []
+    }
 }

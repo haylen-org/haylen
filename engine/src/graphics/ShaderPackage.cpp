@@ -1,0 +1,291 @@
+#include "graphics/ShaderPackage.hpp"
+
+#include <algorithm>
+
+#include <zstd.h>
+
+namespace haylen::graphics {
+
+std::uint8_t ShaderPackage::Cursor::readByte() {
+    return readBytes(1).front();
+}
+
+std::uint16_t ShaderPackage::Cursor::readShort() {
+    const std::span<const std::uint8_t> read = readBytes(2);
+    return static_cast<std::uint16_t>(read[0] | (read[1] << 8U));
+}
+
+std::uint32_t ShaderPackage::Cursor::readWord() {
+    const std::span<const std::uint8_t> read = readBytes(4);
+    std::uint32_t value = 0;
+    for (std::size_t index = 0; index < read.size(); ++index) {
+        value |= static_cast<std::uint32_t>(read[index]) << (8U * index);
+    }
+    return value;
+}
+
+std::uint64_t ShaderPackage::Cursor::readLong() {
+    const std::span<const std::uint8_t> read = readBytes(8);
+    std::uint64_t value = 0;
+    for (std::size_t index = 0; index < read.size(); ++index) {
+        value |= static_cast<std::uint64_t>(read[index]) << (8U * index);
+    }
+    return value;
+}
+
+std::string ShaderPackage::Cursor::readString() {
+    const std::span<const std::uint8_t> read = readBytes(readShort());
+    return {read.begin(), read.end()};
+}
+
+std::span<const std::uint8_t> ShaderPackage::Cursor::readBytes(std::size_t count) {
+    if (count > bytes.size() - position) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    const std::span<const std::uint8_t> read = bytes.subspan(position, count);
+    position += count;
+    return read;
+}
+
+std::shared_ptr<const ShaderPackage> ShaderPackage::read(std::vector<std::uint8_t> bytes) {
+    if (bytes.size() < kHeaderSize || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin(), [](char expected, std::uint8_t found) { return static_cast<std::uint8_t>(expected) == found; })) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    Cursor header(std::span<const std::uint8_t>(bytes).subspan(kMagic.size(), kHeaderSize - kMagic.size()));
+    if (header.readWord() != kVersion) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Version);
+    }
+
+    const std::uint32_t packedSize = header.readWord();
+    const std::uint32_t indexLength = header.readWord();
+    if (packedSize > bytes.size() - kHeaderSize) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    std::shared_ptr<ShaderPackage> package(new ShaderPackage());
+    const std::vector<std::byte> index = decompress(std::span<const std::uint8_t>(bytes).subspan(kHeaderSize, packedSize), indexLength, kMaxIndexLength);
+    package->readIndex({reinterpret_cast<const std::uint8_t*>(index.data()), index.size()}, bytes.size() - kHeaderSize - packedSize);
+    package->chunkArea = kHeaderSize + packedSize;
+    package->bytes = std::move(bytes);
+    package->decoded.resize(package->chunks.size());
+    return package;
+}
+
+void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::size_t area) {
+    Cursor cursor(index);
+    name = cursor.readString();
+    const std::uint8_t featureCount = cursor.readByte();
+    if (featureCount > kMaxFeatures) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    for (std::uint8_t feature = 0; feature < featureCount; ++feature) {
+        Feature read{.name = cursor.readString()};
+        const std::uint8_t defines = cursor.readByte();
+        for (std::uint8_t define = 0; define < defines; ++define) {
+            read.defines.push_back(cursor.readString());
+        }
+
+        features.push_back(std::move(read));
+    }
+
+    const std::uint8_t targetCount = cursor.readByte();
+    for (std::uint8_t target = 0; target < targetCount; ++target) {
+        const std::uint8_t read = cursor.readByte();
+        if (read >= kTargetNames.size() || std::ranges::find(targets, read) != targets.end()) {
+            throw ShaderPackageError(ShaderPackageError::Problem::UnknownLanguage);
+        }
+
+        targets.push_back(read);
+    }
+
+    // A count never asks for more items than the bytes left could hold, so a hostile count never allocates.
+    const std::uint32_t chunkCount = cursor.readWord();
+    if (chunkCount > index.size() / 12) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    for (std::uint32_t chunk = 0; chunk < chunkCount; ++chunk) {
+        const Chunk read{.offset = cursor.readWord(), .size = cursor.readWord(), .length = cursor.readWord()};
+        if (read.offset > area || read.size > area - read.offset || read.length > kMaxChunkLength) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Code);
+        }
+
+        chunks.push_back(read);
+    }
+
+    const std::uint32_t sourceCount = cursor.readWord();
+    if (sourceCount > index.size() / 17) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    for (std::uint32_t source = 0; source < sourceCount; ++source) {
+        const Source read{.target = cursor.readByte(), .chunk = cursor.readWord(), .offset = cursor.readWord(), .size = cursor.readWord(), .librarySize = cursor.readWord()};
+        if (read.target >= kTargetNames.size() || read.chunk >= chunks.size()) {
+            throw ShaderPackageError(ShaderPackageError::Problem::MissingSource);
+        }
+
+        const std::uint32_t length = chunks[read.chunk].length;
+        if (read.offset > length || std::uint64_t{read.size} + read.librarySize > length - read.offset || read.size == 0) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Code);
+        }
+
+        sources.push_back(read);
+    }
+
+    const std::uint32_t programCount = cursor.readWord();
+    if (programCount == 0) {
+        throw ShaderPackageError(ShaderPackageError::Problem::NoPrograms);
+    }
+
+    if (programCount > index.size() / 16) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    for (std::uint32_t program = 0; program < programCount; ++program) {
+        programs.push_back(readProgram(cursor));
+    }
+
+    if (!cursor.isAtEnd()) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+}
+
+ShaderPackage::Program ShaderPackage::readProgram(Cursor& index) const {
+    Program program{.name = index.readString(), .program = index.readString(), .key = index.readLong()};
+    if (program.name.empty() || (features.size() < kMaxFeatures && (program.key >> features.size()) != 0)) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    const std::uint8_t attributes = index.readByte();
+    for (std::uint8_t attribute = 0; attribute < attributes; ++attribute) {
+        const int location = index.readByte();
+        std::string attributeName = index.readString();
+        program.attributes.push_back({.location = location, .name = std::move(attributeName), .type = index.readString()});
+    }
+
+    const std::uint8_t blocks = index.readByte();
+    for (std::uint8_t block = 0; block < blocks; ++block) {
+        Block read{.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .size = index.readWord()};
+        const std::uint16_t members = index.readShort();
+        for (std::uint16_t member = 0; member < members; ++member) {
+            std::string memberName = index.readString();
+            std::string type = index.readString();
+            const std::uint32_t count = index.readWord();
+            read.members.push_back({.name = std::move(memberName), .type = std::move(type), .count = count, .offset = index.readWord()});
+        }
+
+        program.blocks.push_back(std::move(read));
+    }
+
+    const std::uint8_t textures = index.readByte();
+    for (std::uint8_t texture = 0; texture < textures; ++texture) {
+        program.textures.push_back({.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte(), .sampleType = index.readByte()});
+    }
+
+    const std::uint8_t samplers = index.readByte();
+    for (std::uint8_t sampler = 0; sampler < samplers; ++sampler) {
+        program.samplers.push_back({.name = index.readString(), .stage = index.readByte(), .slot = index.readByte(), .type = index.readByte()});
+    }
+
+    const std::uint8_t pairs = index.readByte();
+    for (std::uint8_t pair = 0; pair < pairs; ++pair) {
+        program.pairs.push_back({.stage = index.readByte(), .texture = index.readByte(), .sampler = index.readByte(), .name = index.readString()});
+    }
+
+    program.outputs = index.readByte();
+    for (const std::uint8_t target : targets) {
+        Code code{.target = target, .vertex = readStage(index, target), .fragment = readStage(index, target)};
+        code.blocks = readBindings(index);
+        code.textures = readBindings(index);
+        code.samplers = readBindings(index);
+        const std::uint8_t names = index.readByte();
+        for (std::uint8_t entry = 0; entry < names; ++entry) {
+            const int slot = index.readByte();
+            code.blockNames.emplace_back(slot, index.readString());
+        }
+
+        program.codes.push_back(std::move(code));
+    }
+
+    return program;
+}
+
+// A stage names a source of its own target, so a device never takes the code of another language.
+ShaderPackage::Stage ShaderPackage::readStage(Cursor& index, std::uint8_t target) const {
+    const std::uint32_t source = index.readWord();
+    if (source >= sources.size() || (sources[source].target != target && !(target <= 2 && sources[source].target <= 2))) {
+        throw ShaderPackageError(ShaderPackageError::Problem::MissingSource);
+    }
+
+    std::string entry = index.readString();
+    return {.source = source, .entry = std::move(entry), .profile = index.readString()};
+}
+
+std::vector<ShaderPackage::Binding> ShaderPackage::readBindings(Cursor& index) {
+    std::vector<Binding> bindings;
+    const std::uint8_t count = index.readByte();
+    for (std::uint8_t entry = 0; entry < count; ++entry) {
+        bindings.push_back({.slot = index.readByte(), .set = index.readByte(), .binding = index.readByte()});
+    }
+
+    return bindings;
+}
+
+std::vector<std::byte> ShaderPackage::decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit) {
+    if (length > limit || ZSTD_getFrameContentSize(packed.data(), packed.size()) != length) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Code);
+    }
+
+    std::vector<std::byte> plain(length);
+    const std::size_t written = ZSTD_decompress(plain.data(), plain.size(), packed.data(), packed.size());
+    if (ZSTD_isError(written) != 0 || written != length) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Code);
+    }
+
+    return plain;
+}
+
+ShaderPackage::SourceBytes ShaderPackage::getSource(std::size_t index) const {
+    const Source& source = sources.at(index);
+    std::shared_ptr<const std::vector<std::byte>> chunk;
+    {
+        const std::scoped_lock lock(decoding);
+        chunk = decoded[source.chunk];
+    }
+
+    // Two threads that ask for one chunk at once may both decode it, and the first one keeps it.
+    if (!chunk) {
+        const Chunk& place = chunks[source.chunk];
+        auto made = std::make_shared<const std::vector<std::byte>>(decompress(std::span<const std::uint8_t>(bytes).subspan(chunkArea + place.offset, place.size), place.length, kMaxChunkLength));
+        const std::scoped_lock lock(decoding);
+        if (!decoded[source.chunk]) {
+            decoded[source.chunk] = std::move(made);
+        }
+
+        chunk = decoded[source.chunk];
+    }
+
+    const std::span<const std::byte> all(*chunk);
+    return {.code = all.subspan(source.offset, source.size), .library = all.subspan(source.offset + source.size, source.librarySize)};
+}
+
+std::size_t ShaderPackage::getDecodedChunkCount() const {
+    const std::scoped_lock lock(decoding);
+    return static_cast<std::size_t>(std::ranges::count_if(decoded, [](const auto& chunk) { return chunk != nullptr; }));
+}
+
+std::vector<std::string_view> ShaderPackage::getFeatureNames(std::uint64_t key) const {
+    std::vector<std::string_view> names;
+    for (std::size_t feature = 0; feature < features.size(); ++feature) {
+        if ((key & (std::uint64_t{1} << feature)) != 0) {
+            names.emplace_back(features[feature].name);
+        }
+    }
+
+    return names;
+}
+
+} // namespace haylen::graphics

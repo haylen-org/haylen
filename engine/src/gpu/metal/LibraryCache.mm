@@ -2,8 +2,8 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 
-#include "gpu/metal/PrecompiledLibraries.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -20,7 +20,7 @@ std::shared_ptr<LibraryCache::Entry> LibraryCache::find(std::string_view source,
     return found->second;
 }
 
-void LibraryCache::prepare(std::string_view source, core::SerialQueue& preparations) {
+void LibraryCache::prepare(std::string_view source, std::span<const std::byte> precompiled, core::SerialQueue& preparations) {
     bool added = false;
     std::shared_ptr<Entry> entry = find(source, added);
 
@@ -29,13 +29,13 @@ void LibraryCache::prepare(std::string_view source, core::SerialQueue& preparati
     }
 
     // clang-format off
-    preparations.post([metal = device, text = std::string(source), entry = std::move(entry)] {
-        compile(metal, text, entry, false);
+    preparations.post([metal = device, text = std::string(source), library = std::vector<std::byte>(precompiled.begin(), precompiled.end()), entry = std::move(entry)] {
+        compile(metal, text, library, entry, false);
     });
     // clang-format on
 }
 
-void LibraryCache::compile(id<MTLDevice> metal, std::string_view source, const std::shared_ptr<Entry>& entry, bool waits) {
+void LibraryCache::compile(id<MTLDevice> metal, std::string_view source, std::span<const std::byte> precompiled, const std::shared_ptr<Entry>& entry, bool waits) {
     {
         const std::scoped_lock lock(entry->mutex);
         if (entry->state != State::Queued) {
@@ -45,13 +45,11 @@ void LibraryCache::compile(id<MTLDevice> metal, std::string_view source, const s
         entry->state = State::Compiling;
     }
 
-    const PrecompiledLibraries::Library* precompiled = PrecompiledLibraries::find(source);
-
     @autoreleasepool {
         NSError* failure = nil;
-        if (precompiled != nullptr) {
-            // The library is static data of the build, so Metal reads it in place.
-            dispatch_data_t code = dispatch_data_create(precompiled->code.data(), precompiled->code.size(), nil, ^{});
+        if (!precompiled.empty()) {
+            // Metal copies the library, which the caller holds only while the call lasts.
+            dispatch_data_t code = dispatch_data_create(precompiled.data(), precompiled.size(), nil, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
             id<MTLLibrary> library = [metal newLibraryWithData:code error:&failure];
             finish(*entry, library, failure, true);
             return;
@@ -87,10 +85,10 @@ std::string LibraryCache::describe(const Entry& entry) {
     return entry.precompiled ? "Metal does not load the library that the build precompiled from it. " + reason : reason;
 }
 
-id<MTLLibrary> LibraryCache::acquire(std::string_view source, std::string& error) {
+id<MTLLibrary> LibraryCache::acquire(std::string_view source, std::span<const std::byte> precompiled, std::string& error) {
     bool added = false;
     const std::shared_ptr<Entry> entry = find(source, added);
-    compile(device, source, entry, true);
+    compile(device, source, precompiled, entry, true);
 
     std::unique_lock lock(entry->mutex);
     entry->compiled.wait(lock, [&entry] { return entry->state == State::Compiled; });

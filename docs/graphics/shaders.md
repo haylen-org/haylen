@@ -102,15 +102,15 @@ haylen app shaders my-game
 haylen app shaders my-game --force
 ```
 
-A source declares exactly one `@program`, whose vertex shader is `haylen_vs` for a material or `haylen_output3d_vs` for a [tone mapping of 3D](../3d/rendering.md#tone-mappings-of-an-app). Otherwise the command stops with `The shader <path> must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl" or "haylen_output3d_vs" from "haylen/output3d.glsl".`. A tone mapping compiles four times, as `output3d`, `output3d_lut` with `HAYLEN_LUT`, `output3d_auto` with `HAYLEN_AUTO_EXPOSURE` and `output3d_lut_auto` with both. A material compiles ten times: as variants with the defines of each kind of draw, and once more of each for lit canvases.
+A source declares exactly one `@program`, whose vertex shader is `haylen_vs` for a material or `haylen_output3d_vs` for a [tone mapping of 3D](../3d/rendering.md#tone-mappings-of-an-app). Otherwise the command stops with `The shader <path> must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl" or "haylen_output3d_vs" from "haylen/output3d.glsl".`. A tone mapping compiles into the four variants that `haylen/output3d.glsl` declares: the program itself, `<program>_lut` with the feature `lut`, `<program>_auto` with the feature `auto` and `<program>_lut_auto` with both. A material compiles into the ten variants that `haylen/material.glsl` declares: one for each kind of draw, and each also with the feature `lit` for lit canvases. The library declares them with `@feature` and `@variants *`, so the command passes no variant to the compiler.
 
-| Program | Defines | Draws |
+| Variant of a program `ripple` | Defines | Draws |
 | --- | --- | --- |
-| `sprite`, `sprite_lit` | none, `HAYLEN_LIT` | Sprites, batches, nine-slices, rectangles, lines and post-processing. |
-| `batch`, `batch_lit` | `HAYLEN_BATCH`, `HAYLEN_BATCH HAYLEN_LIT` | Sprite batches with several textures or with [sprite data](#sprite-data). |
-| `text`, `text_lit` | `HAYLEN_TEXT`, `HAYLEN_TEXT HAYLEN_LIT` | Text. |
-| `mesh`, `mesh_lit` | `HAYLEN_MESH`, `HAYLEN_MESH HAYLEN_LIT` | Meshes and polygons. |
-| `shape`, `shape_lit` | `HAYLEN_SHAPE`, `HAYLEN_SHAPE HAYLEN_LIT` | Circles, rings, arcs, shapes and glass, whose `uv` goes from 0 to 1 across the rectangle of the shape. |
+| `ripple`, `ripple_lit` | none, `HAYLEN_LIT` | Sprites, batches, nine-slices, rectangles, lines and post-processing. |
+| `ripple_batch`, `ripple_batch_lit` | `HAYLEN_BATCH`, `HAYLEN_BATCH HAYLEN_LIT` | Sprite batches with several textures or with [sprite data](#sprite-data). |
+| `ripple_text`, `ripple_text_lit` | `HAYLEN_TEXT`, `HAYLEN_TEXT HAYLEN_LIT` | Text. |
+| `ripple_mesh`, `ripple_mesh_lit` | `HAYLEN_MESH`, `HAYLEN_MESH HAYLEN_LIT` | Meshes and polygons. |
+| `ripple_shape`, `ripple_shape_lit` | `HAYLEN_SHAPE`, `HAYLEN_SHAPE HAYLEN_LIT` | Circles, rings, arcs, shapes and glass, whose `uv` goes from 0 to 1 across the rectangle of the shape. |
 
 Each program compiles for every target of the compiler, so one package runs on every graphics API:
 
@@ -443,22 +443,16 @@ local glow = graphics2d.newMaterial(assets.shader('shaders/inner-glow.shader'), 
 
 ## The .shader file
 
-A `.shader` file is a Haylen shader package: compact JSON that `haylen-shaderc` writes and nothing else edits, in version 5 of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md).
+A `.shader` file is a Haylen shader package: a binary file that `haylen-shaderc` writes and nothing else edits, in version 6 of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md). A header comes first, then an index compressed with zstd that holds the features of the variants and every program with its key, its reflection and where its code lies, and then the code of every stage for every target, each once, in chunks of at most 16 stages of one target, each compressed with zstd on its own.
 
-| Key | Meaning |
-| --- | --- |
-| `format`, `version` | `"haylen-shader"` and `4`. |
-| `name` | The name of the source file without its folder and its extension. |
-| `sources` | The source of every stage of every program for every target, each text once. |
-| `programs` | Each of the ten programs under its name, with its `attributes`, its uniform `blocks` with their `members`, its `textures`, its `samplers`, the texture sampler `pairs` that its stages sample with, the number of color `outputs`, which is 0 for a program that draws depth alone, and its `targets`. The members have names, types, element counts and byte offsets that follow the std140 rules. For each of `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `glsl430`, `glsl300es`, `wgsl` and `spirv`, the targets give the source and entry point of each stage and the binding of each uniform block, texture and sampler in that language. The `spirv` target holds each module as the Base64 text of its words and gives each binding with its descriptor set: the uniform blocks in set 0 at the binding of their slot, the textures in set 1 at the binding of their slot and the samplers in set 1 at 64 plus their slot. |
 
-The engine reads the file on a worker thread. The first time a draw uses a program, the engine creates it on the frame thread for the shader language of the GPU device. It creates the pipelines for each blend mode and kind of target the same way. As it reads the file, the engine hands the sources of that language of every program to the GPU device. On Metal the device starts compiling them on its queue of preparations, as [load time](#load-time) explains.
+The engine reads the index of the file on a worker thread and keeps the chunks of code compressed. The first time a draw uses a program, the queue of preparations decodes the chunks of its stages for the shader language of the GPU device, and the engine creates the program on the frame thread from them. It creates the pipelines for each blend mode and kind of target the same way. As it reads the file, the engine hands the sources of that language of every program to the GPU device. On Metal the device starts compiling them on its queue of preparations, as [load time](#load-time) explains.
 
-The shaders of the engine are packages of the same format. The engine compiles them when it builds, and embeds only the shader languages of the graphics APIs of the build. The shaders of apps carry all eight targets, so one package runs on every platform.
+The shaders of the engine are packages of the same format. The engine compiles them when it builds with the shader languages of the graphics APIs of the build, embeds the packages of 2D and installs the packages of 3D with its SDK, of which every app carries the variants that its [features of 3D](../3d/rendering.md#features-of-3d) keep. The shaders of apps carry all eight targets, so one package runs on every platform.
 
 Reading the file also checks it, so a damaged or hand-edited file fails at once instead of when a draw uses it. The file must follow these rules:
 
-- It is a version 5 package.
+- It is a version 6 package, whose index and chunks lie inside the file and decompress to the sizes they declare.
 - Every attribute, uniform block, texture and sampler fits the binding slots of every GPU device, and no two uniform blocks, textures or samplers of a program share a slot. Every binding number is in range.
 - Every uniform block takes a multiple of 16 bytes, and every uniform of a block fits inside it.
 - Every stage names a source of the file, and every pair names a texture and a sampler that its program declares.
@@ -467,7 +461,7 @@ Reading the file also checks it, so a damaged or hand-edited file fails at once 
 - The GLSL targets name every uniform block of the program, which they read as a uniform block of the `std140` layout.
 - Every program reads each block of the material with the slot and size that the file gives it.
 
-A file that breaks a rule of the format, such as a slot out of range or a uniform that does not fit in its block, or that is no JSON, raises `The shader file "<path>" is damaged or was made by another version of the Haylen shader compiler. Compile it again with "haylen app shaders".`, from `assets.shader` or from the hot reload, which keeps the last good shader.
+A file that breaks a rule of the format, such as a slot out of range or a uniform that does not fit in its block, or that is no shader package, raises `The shader file "<path>" is damaged or was made by another version of the Haylen shader compiler. Compile it again with "haylen app shaders".`, from `assets.shader` or from the hot reload, which keeps the last good shader.
 
 Two errors come when a draw first uses a program. A program without code for the language of the GPU device raises `The shader program "<name>/<program>" has no code for the graphics API that this device draws with. Compile it again with "haylen app shaders".`. A GPU program that the graphics API rejects raises `The graphics device could not create the shader "<name>/<program>".`.
 

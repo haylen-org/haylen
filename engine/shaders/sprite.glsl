@@ -21,3 +21,4 @@ void main() {
 @end
 
 @program sprite haylen_vs sprite_fs
+@variants sprite [batch] [lit]

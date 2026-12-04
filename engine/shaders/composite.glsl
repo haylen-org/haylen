@@ -1,4 +1,6 @@
-// Composites the image of a canvas with lighting or post-processing into its destination. The program compiles three times, since a modest GPU reads the textures that a branch guards even where the branch does not run: `composite` with every step, `composite_lit` with the light map and the emission alone and `composite_plain` with neither, which a canvas takes when it needs no more.
+// Composites the image of a canvas with lighting or post-processing into its destination. The program compiles three times, since a modest GPU reads the textures that a branch guards even where the branch does not run: `composite_lighting_effects` with every step, `composite_lighting` with the light map and the emission alone and `composite` with neither, which a canvas takes when it needs no more.
+@feature lighting HAYLEN_COMPOSITE_LIGHTING
+@feature effects HAYLEN_COMPOSITE_EFFECTS
 @include haylen/screen.glsl
 
 @fs composite_fs
@@ -152,3 +154,4 @@ void main() {
 
 
 @program composite screen_vs composite_fs
+@variants composite [lighting|lighting effects]

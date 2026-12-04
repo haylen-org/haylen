@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -45,7 +44,7 @@ struct TemporalAntialiasing3D::State {
 
     State(graphics::Device& graphics, const Options& settings);
 
-    void loadShader();
+    void loadShader(const Shaders3D& shaders);
     [[nodiscard]] History& prepareHistory(std::size_t view, int width, int height, gpu::Device::PixelFormat format);
     [[nodiscard]] std::uint64_t getSettleFrames() const noexcept;
     [[nodiscard]] static float getRadicalInverse(std::uint64_t index, std::uint64_t base) noexcept;
@@ -68,12 +67,12 @@ void TemporalAntialiasing3D::Options::check() const {
     }
 }
 
-void TemporalAntialiasing3D::State::loadShader() {
+void TemporalAntialiasing3D::State::loadShader(const Shaders3D& shaders) {
     if (shader) {
         return;
     }
 
-    shader = graphics::Shader::parse(core::EmbeddedFiles::getTaa3DShader());
+    shader = shaders.get("taa3d");
     shader->prepare(device);
 }
 
@@ -165,7 +164,7 @@ std::vector<std::string> TemporalAntialiasing3D::getTileChanges(int) const {
 // The light of the frame and the history of the frame before blend into the other image of the history, which the view then shows and which the next frame reads.
 Antialiasing3D::Result TemporalAntialiasing3D::render(const Frame& frame) {
     State& current = *state;
-    current.loadShader();
+    current.loadShader(frame.shaders);
     State::History& history = current.prepareHistory(frame.view, frame.width, frame.height, frame.format);
     const std::size_t next = history.index ^ 1U;
     const bool kept = frame.history && !history.fresh;

@@ -32,7 +32,7 @@ A digest is a short fingerprint of some bytes: change one byte, and the digest c
 
 A release has two domains, each with its own manifest.
 
-- The app domain, `app.hmanifest`, holds `haylen.json`, the Lua modules under `source` and the manifest and Lua modules of every plugin under `plugins`. They belong to one build of the app, and every Lua module is compiled into bytecode.
+- The app domain, `app.hmanifest`, holds `haylen.json`, the Lua modules under `source`, the shader packages of 3D under `haylen-shaders` and the manifest and Lua modules of every plugin under `plugins`. They belong to one build of the app, and every Lua module is compiled into bytecode.
 - The content domain, `content.hmanifest`, holds the assets under `content`, which updates may replace.
 
 Reading a catalog checks that every file belongs to the domain of its manifest, so a content manifest can never carry code. It also checks that every file of the app domain is required.
@@ -47,7 +47,7 @@ std::unique_ptr<io::Package> package = content::ReleasePackage::open(files, keys
 const std::vector<std::uint8_t> map = package->readAsset("maps/island.tmj");
 ```
 
-The function `ReleasePackage::open` reads `app.hmanifest` and `content.hmanifest` from a package of release files. For each manifest it verifies the signature with the trusted verifying keys and checks the manifest against the `Compatibility` of the running build. Then it decrypts the catalogs with the `KeyRing` of the app. It returns one package that shows `haylen.json`, `source` and `plugins` from the app domain and `content` from the content domain, exactly as a folder would. It finds the shards by their names in the same package of files. A manifest of the wrong domain raises `CorruptManifest`. Nothing in the files is trusted before the signature that covers it is verified.
+The function `ReleasePackage::open` reads `app.hmanifest` and `content.hmanifest` from a package of release files. For each manifest it verifies the signature with the trusted verifying keys and checks the manifest against the `Compatibility` of the running build. Then it decrypts the catalogs with the `KeyRing` of the app. It returns one package that shows `haylen.json`, `source`, `haylen-shaders` and `plugins` from the app domain and `content` from the content domain, exactly as a folder would. It finds the shards by their names in the same package of files. A manifest of the wrong domain raises `CorruptManifest`. Nothing in the files is trusted before the signature that covers it is verified.
 
 The package of each manifest is a `content::HpakPackage`. Lookups, `exists`, `getFileSize` and listings read the decrypted catalog alone. A lookup is a binary search over the sorted paths, and a folder is one range of them.
 
@@ -112,7 +112,7 @@ content::ReleaseBuilder builder(keys, activeKeyId, signingKey, std::make_shared<
 content::ReleaseBuilder::Result result = builder.build(*io::Package::openDirectory(appFolder), compiler, releaseFolder, earlierReleaseFolder, {.profile = "apple", .appBuild = 14, .sections = lua::Application::kSections});
 ```
 
-The app domain takes `haylen.json`, every file under `source` and, for every plugin that `haylen.json` lists, its `plugin.json` and the files under its `source`. The content domain takes every file under `content`. Nothing else of the package folder takes part, so native sources, notes, plugins that the app does not list and the `.DS_Store` files of file managers never reach a release. The builder decides the domain of every file by its folder, so no file of `source` can ever become content. The file `haylen.json` must be valid, as the engine reads it.
+The app domain takes `haylen.json`, every file under `source`, every shader package of 3D under `haylen-shaders` and, for every plugin that `haylen.json` lists, its `plugin.json` and the files under its `source`. The content domain takes every file under `content`. Nothing else of the package folder takes part, so native sources, notes, plugins that the app does not list and the `.DS_Store` files of file managers never reach a release. The builder decides the domain of every file by its folder, so no file of `source` can ever become content. The file `haylen.json` must be valid, as the engine reads it.
 
 The output folder must not exist yet. A release that ships with an app serves its build alone. So both manifests name that build as their whole range of app builds, with generation 1 and no channel.
 
@@ -444,7 +444,7 @@ The desktop SDK of each machine carries the tool as a host tool, next to the des
 
 | Command of `haylen` | What it does |
 | --- | --- |
-| `content build <app> --target <target> [--previous-release <folder>]` | Builds the release of the app for the content profile of the target into `build/apps/<app>-<hash>/release/<profile>/`. It reuses the release before it and the build cache of the app. The release before it is the last one of the build folder, or the one under the folder of `--previous-release`. |
+| `content build <app> --target <target> [--previous-release <folder>]` | Builds the release of the app for the content profile of the target into `build/apps/<app>-<hash>/release/<profile>/`, with the shader packages of 3D that the SDK of the target holds for the features of 3D of the app. It reuses the release before it and the build cache of the app. The release before it is the last one of the build folder, or the one under the folder of `--previous-release`. |
 | `content verify <app> --target <target> [--release <folder>]` | Checks that the release folder holds the two manifests, the shards they name and nothing else. It checks every shard against the size and digest that its manifest signs, and reads every file whole, which authenticates every chunk. |
 | `content inspect <app> --target <target> [--release <folder>] [--chunks]` | Lists each manifest with its generation, profile, range of app builds and shards, and each file with its delivery, size, chunks, stored bytes and shards, with the savings of deduplication. With `--chunks` it also lists every chunk with its offset and IDs. It needs the keys of the app, since the paths are encrypted. |
 | `content diff <app> <earlier> <later>` | Compares two releases domain by domain: the chunks they share, add and drop, the new shards, the files added, changed and removed, the files whose delivery changed, and the bytes that an app holding the earlier release downloads to reach the later one. |

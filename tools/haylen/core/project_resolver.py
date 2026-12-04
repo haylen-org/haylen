@@ -21,6 +21,7 @@ from haylen.native.static_linking import StaticLinking
 from haylen.platforms.backend_registry import BackendRegistry
 from haylen.platforms.contribution_type import ContributionType
 from haylen.platforms.override_section import OverrideSection
+from haylen.platforms.product_folders import ProductFolders
 from haylen.platforms.target_description import TargetDescription
 from haylen.plugins.contribution import Contribution
 from haylen.plugins.contribution_merger import ContributionMerger
@@ -65,7 +66,11 @@ class ProjectResolver:
         minimum = ProjectResolver.minimum_system_version(app, sections, resolved.contributions, description.platform)
         graphics = tuple(app.section("window").get("graphicsApis", ()))
         native = ProjectResolver.native_libraries(app, resolved.contributions, description.platform)
-        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins})
+        architectures = ProjectResolver.architectures(description, request, app)
+        identity = f"{description.name}-{request.configuration.value.lower()}"
+        if tuple(architectures) != description.default_architectures:
+            identity += "-" + "-".join(architectures)
+        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}, ProductFolders.of(app.folder, identity).shaders)
         permissions = Frozen.freeze({permission: plugin.id for plugin in resolved.plugins for permission in plugin.manifest.permissions})
         settings, defaulted = ProjectResolver.settings(sections, self.registry.override_sections(), description.platform)
 
@@ -99,10 +104,6 @@ class ProjectResolver:
                 )
             )
 
-        architectures = ProjectResolver.architectures(description, request, app)
-        identity = f"{description.name}-{request.configuration.value.lower()}"
-        if tuple(architectures) != description.default_architectures:
-            identity += "-" + "-".join(architectures)
         return ResolvedProduct(request, target.platform.name, identity, tuple(projects))
 
     @staticmethod

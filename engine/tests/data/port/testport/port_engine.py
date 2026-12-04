@@ -104,7 +104,7 @@ class PortEngine(EnginePort):
             graphics_apis=tree.graphics_apis(),
             capabilities=record.capabilities,
             libraries=MappingProxyType(EngineSdkTree.libraries(installed, request.folder)),
-            files=MappingProxyType({"cmake": package.relative_to(request.folder).as_posix()}),
+            files=MappingProxyType({"cmake": package.relative_to(request.folder).as_posix(), SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix()}),
         )
         return folder.save(added, tuple(tools))
 

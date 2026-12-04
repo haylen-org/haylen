@@ -37,16 +37,16 @@ TEST_P(GpuLibraryCacheTest, HandsProgramsTheLibrariesThatTheCompilerServiceMade)
     std::vector<std::string> sources;
     for (int index = 0; index < 8; ++index) {
         sources.push_back(makeSource(index));
-        cache.prepare(sources.back(), preparations);
+        cache.prepare(sources.back(), {}, preparations);
     }
 
     ASSERT_EQ(preparations.drain(), nullptr);
     for (std::size_t index = 0; index < sources.size(); ++index) {
         std::string error;
-        id<MTLLibrary> library = cache.acquire(sources[index], error);
+        id<MTLLibrary> library = cache.acquire(sources[index], {}, error);
         ASSERT_NE(library, nil) << error;
         EXPECT_NE([library newFunctionWithName:@(std::format("shade{}", index).c_str())], nil);
-        EXPECT_EQ(cache.acquire(sources[index], error), library);
+        EXPECT_EQ(cache.acquire(sources[index], {}, error), library);
         cache.release(library);
         cache.release(library);
     }
@@ -61,15 +61,15 @@ TEST_P(GpuLibraryCacheTest, ReportsTheReasonOfAPreparedSourceThatDoesNotCompile)
     ASSERT_NE(metal, nil);
     metal::LibraryCache cache(metal);
     const std::string broken = "fragment float4 shade() { return undeclared; }\n";
-    cache.prepare(broken, preparations);
+    cache.prepare(broken, {}, preparations);
     ASSERT_EQ(preparations.drain(), nullptr);
 
     std::string error;
-    EXPECT_EQ(cache.acquire(broken, error), nil);
+    EXPECT_EQ(cache.acquire(broken, {}, error), nil);
     EXPECT_NE(error.find("undeclared"), std::string::npos) << error;
 
     std::string again;
-    EXPECT_EQ(cache.acquire(broken, again), nil);
+    EXPECT_EQ(cache.acquire(broken, {}, again), nil);
     EXPECT_NE(again.find("undeclared"), std::string::npos) << again;
 }
 

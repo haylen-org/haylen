@@ -1,5 +1,7 @@
 @include haylen/output.glsl
 
+@feature lit HAYLEN_LIT
+
 @vs blend_vs
 layout(binding=0) uniform blend_vs_params {
     mat4 view_projection;
@@ -191,3 +193,4 @@ void main() {
 @end
 
 @program blend blend_vs blend_fs
+@variants blend [lit]

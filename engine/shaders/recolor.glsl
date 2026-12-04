@@ -49,3 +49,4 @@ void main() {
 @end
 
 @program recolor recolor_vs recolor_fs
+@variants recolor [lit]

@@ -1,0 +1,100 @@
+#include "haylen/3d/graphics/Shaders3D.hpp"
+
+#include <algorithm>
+#include <format>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/io/Package.hpp"
+#include "haylen/io/Path.hpp"
+#include "haylen/port/Contract.hpp"
+
+namespace haylen::graphics3d {
+
+Shaders3D::Shaders3D(Features3D declared) : features(declared) {}
+
+void Shaders3D::load(core::Engine& engine) {
+    if (!features.hasAny()) {
+        return;
+    }
+
+    // The reads that start wait for the lock until every entry is in place, so no read finds the entries while they grow.
+    io::Package& package = engine.getPackage();
+    const std::scoped_lock lock(state->mutex);
+    for (const auto& [name, needed] : Features3D::kPackages) {
+        if (features.findMissingPackage(name)) {
+            continue;
+        }
+
+        const std::string path = std::format("{}/{}.shader", io::Path::kShadersDirectory, name);
+        Entry& entry = state->entries[std::string(name)];
+        if (!package.exists(path)) {
+            entry.finished = true;
+            entry.failure = std::format("The package of the app holds no \"{}\", the shaders of 3D that the app draws with. Run the app with \"haylen app run\", which gives its package the shaders of 3D that \"graphics3d.features\" in \"haylen.json\" declares.", path);
+            continue;
+        }
+
+        // The index of the package reads on the I/O pool, and the code of its programs stays compressed until a view asks for them.
+        // clang-format off
+        entry.task = engine.getJobs().schedule([shared = state, &package, path, key = std::string(name)] {
+            graphics::Shader shader;
+            std::string failure;
+            try {
+                shader = graphics::Shader::parse(package.read(path), path);
+            } catch (const std::exception& exception) {
+                failure = exception.what();
+            }
+
+            {
+                const std::scoped_lock recording(shared->mutex);
+                Entry& read = shared->entries.at(key);
+                read.shader = std::move(shader);
+                read.failure = std::move(failure);
+                read.finished = true;
+            }
+
+            shared->finished.notify_all();
+        }, {.owner = lifetime.getLifetime(), .pool = core::JobSystem::Pool::Io});
+        // clang-format on
+    }
+}
+
+bool Shaders3D::isLoaded() const {
+    const std::scoped_lock lock(state->mutex);
+    return std::ranges::all_of(state->entries, [](const auto& entry) { return entry.second.finished; });
+}
+
+const graphics::Shader& Shaders3D::get(std::string_view name) const {
+    if (const std::optional<std::string_view> missing = features.findMissingPackage(name)) {
+        throw std::invalid_argument(Features3D::describeMissing(*missing));
+    }
+
+    std::unique_lock lock(state->mutex);
+    const auto found = state->entries.find(name);
+    if (found == state->entries.end()) {
+        throw std::logic_error(std::format("The shaders of 3D \"{}\" never started reading.", name));
+    }
+
+    const Entry& entry = found->second;
+    if (!entry.finished) {
+        // A page runs every job on its one thread, so its wait runs the read, and a platform with workers reads there while the frame waits.
+        if (!port::Contract::hasThreads()) {
+            const core::TaskHandle task = entry.task;
+            lock.unlock();
+            task.wait();
+            lock.lock();
+        }
+
+        state->finished.wait(lock, [&entry] { return entry.finished; });
+    }
+
+    if (!entry.failure.empty()) {
+        throw std::runtime_error(entry.failure);
+    }
+
+    return entry.shader;
+}
+
+} // namespace haylen::graphics3d

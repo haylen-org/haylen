@@ -1,9 +1,13 @@
 #pragma once
 
 #include <array>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
@@ -13,7 +17,8 @@
 #include <vector>
 
 #include "graphics/ResourceGraveyard.hpp"
-#include "haylen/core/Json.hpp"
+#include "graphics/ShaderPackage.hpp"
+#include "haylen/core/TaskHandle.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -24,21 +29,18 @@ class SerialQueue;
 
 namespace haylen::graphics {
 
-// The contents of a shader package that the Haylen shader compiler writes: the reflection and the code of every program for every shader language, read and checked once, and the GPU programs and pipelines made from them on the frame thread, which go to the device graveyard when the contents change or the last handle goes away.
+// The contents of a shader package that the Haylen shader compiler writes: the reflection of every program and where its code lies for every shader language, read and checked once, the code that decodes on the queue of preparations the first time a program is asked for, and the GPU programs and pipelines made from it on the frame thread, which go to the device graveyard when the contents change or the last handle goes away.
 struct ShaderResource {
-    // The names of the shader languages as the package writes them, in the order of `gpu::Device::Language`, the first naming none.
-    static constexpr std::array<std::string_view, 10> kLanguageNames{"", "msl-macos", "msl-ios", "msl-ios-simulator", "hlsl5", "glsl430", "glsl300es", "wgsl", "spirv", "port"};
-
     struct StageCode {
         std::size_t source = 0;
-        std::string entry;
-        std::string profile;
+        std::string entry{};
+        std::string profile{};
     };
 
     // A uniform block that the OpenGL languages find by its name.
     struct GlslBlock {
         int slot = 0;
-        std::string name;
+        std::string name{};
     };
 
     // The binding number that a language gives a slot, and the descriptor set or bind group that holds it where the language has them.
@@ -50,8 +52,8 @@ struct ShaderResource {
 
     // The code of a program in one shader language, with the binding of every slot.
     struct Target {
-        StageCode vertex;
-        StageCode fragment;
+        StageCode vertex{};
+        StageCode fragment{};
         std::vector<Binding> blockBindings{};
         std::vector<Binding> textureBindings{};
         std::vector<Binding> samplerBindings{};
@@ -59,14 +61,14 @@ struct ShaderResource {
     };
 
     struct Block {
-        std::string name;
+        std::string name{};
         gpu::Device::Stage stage = gpu::Device::Stage::Vertex;
         int slot = 0;
         std::uint32_t size = 0;
     };
 
     struct TextureInfo {
-        std::string name;
+        std::string name{};
         gpu::Device::Stage stage = gpu::Device::Stage::Fragment;
         int slot = 0;
         gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
@@ -75,7 +77,7 @@ struct ShaderResource {
     };
 
     struct SamplerInfo {
-        std::string name;
+        std::string name{};
         gpu::Device::Stage stage = gpu::Device::Stage::Fragment;
         int slot = 0;
         gpu::Device::SamplerType type = gpu::Device::SamplerType::Filtering;
@@ -85,23 +87,25 @@ struct ShaderResource {
         gpu::Device::Stage stage = gpu::Device::Stage::Fragment;
         int texture = 0;
         int sampler = 0;
-        std::string name;
+        std::string name{};
     };
 
     struct Attribute {
         int location = 0;
-        std::string name;
+        std::string name{};
     };
 
-    // One program of the package: its vertex inputs, its bindings and its code for each shader language it was compiled for.
+    // One program of the package: the program of the source it is a variant of, the features of its key, its vertex inputs, its bindings and its code for each shader language it was compiled for.
     struct ProgramInfo {
-        std::vector<Attribute> attributes;
-        std::vector<Block> blocks;
-        std::vector<TextureInfo> textures;
-        std::vector<SamplerInfo> samplers;
-        std::vector<Pair> pairs;
+        std::string program{};
+        std::uint64_t key = 0;
+        std::vector<Attribute> attributes{};
+        std::vector<Block> blocks{};
+        std::vector<TextureInfo> textures{};
+        std::vector<SamplerInfo> samplers{};
+        std::vector<Pair> pairs{};
         int outputs = 1;
-        std::array<std::optional<Target>, kLanguageNames.size()> targets;
+        std::array<std::optional<Target>, 10> targets{};
 
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
     };
@@ -114,13 +118,36 @@ struct ShaderResource {
     std::vector<Shader::Block> blocks;
     std::vector<Shader::Uniform> uniforms;
     std::vector<Shader::TextureSlot> textures;
-    std::vector<std::string> sources;
+    // Hashes the names of programs as views, so the frame thread finds a program by its name without building a string of it.
+    struct NameHash {
+        using is_transparent = void;
 
-    // The SPIR-V modules of the package and the code that the shader tool of a port wrote, which its sources hold as Base64 text, by the index of their source.
-    std::unordered_map<std::size_t, std::vector<std::byte>> modules;
-    std::unordered_map<std::string, ProgramInfo> programs;
+        [[nodiscard]] std::size_t operator()(std::string_view value) const noexcept {
+            return std::hash<std::string_view>{}(value);
+        }
+    };
+
+    std::shared_ptr<const ShaderPackage> package;
+    std::unordered_map<std::string, ProgramInfo, NameHash, std::equal_to<>> programs;
     std::uint32_t version = 1;
-    std::unordered_map<std::string, Shader::Program> compiled;
+
+    // How a decode on the queue of preparations ended: whether it finished and the failure it hands back to the frame thread, which `getProgram` throws.
+    struct Outcome {
+        std::mutex mutex;
+        std::condition_variable finished;
+        bool done = false;
+        std::exception_ptr failure;
+    };
+
+    // A decode of the code of a program on the queue of preparations.
+    struct Decode {
+        core::TaskHandle task{};
+        std::shared_ptr<Outcome> outcome{};
+    };
+
+    // The decodes that the programs asked for, by program, which `getProgram` waits for.
+    std::unordered_map<std::string, Decode, NameHash, std::equal_to<>> decodes;
+    std::unordered_map<std::string, Shader::Program, NameHash, std::equal_to<>> compiled;
     std::unordered_map<std::uint64_t, GpuObject<gpu::Device::Pipeline>> pipelines;
     std::weak_ptr<ResourceGraveyard> graveyard;
 
@@ -128,18 +155,24 @@ struct ShaderResource {
     ShaderResource(const ShaderResource&) = delete;
     ShaderResource& operator=(const ShaderResource&) = delete;
 
-    // Reads and checks a package against itself and the binding limits of every GPU device. Throws `std::invalid_argument` with what is wrong.
-    void read(const core::Json& document);
+    // Reads and checks the index of a package against itself and the binding limits of every GPU device. Throws `ShaderPackageError` with the rule it breaks.
+    void read(std::shared_ptr<const ShaderPackage> read);
 
-    // Returns the GPU program, creating it on first use. Throws `std::invalid_argument` when the package has no such program or no code of it for the language of the device, and `std::runtime_error` when the device rejects it.
-    [[nodiscard]] const Shader::Program& getProgram(gpu::Device& device, std::string_view program);
+    // Returns the GPU program, creating it on first use from the code that its decode on the queue of preparations gave, which it waits for without decoding on the frame thread, except on a platform without threads besides the frame thread, where the wait runs the decode. Throws `std::invalid_argument` when the package has no such program or no code of it for the language of the device, and `std::runtime_error` when the device rejects it.
+    [[nodiscard]] const Shader::Program& getProgram(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
     [[nodiscard]] const ProgramInfo& getInfo(std::string_view program) const;
 
-    // Starts compiling the stages of every program for the language of the device on the queue of preparations, where the device compiles stages when a program is made, so the first draws wait less.
-    void prepare(gpu::Device& device, core::SerialQueue& preparations) const;
+    // Starts decoding the code of a program for the language of the device on the queue of preparations, once, and returns the decode. Throws `std::invalid_argument` for a program the package lacks.
+    const Decode& request(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
+
+    // Hands a program whose code decoded to the device to prepare, so making it later waits less.
+    void prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) const;
 
     // Hands the GPU programs and pipelines to the graveyard, so the next draws create them again.
     void release() noexcept;
+
+    // The shader language of a target of a package, which the targets number from the first language after `None`.
+    [[nodiscard]] static gpu::Device::Language getLanguage(std::uint8_t target) noexcept;
 
   private:
     // The descriptions of a program for a device point into these, which live as long as the call that makes the program.
@@ -152,28 +185,27 @@ struct ShaderResource {
         std::vector<gpu::Device::TexturePair> pairs;
     };
 
-    [[nodiscard]] static std::optional<gpu::Device::Language> languageFromName(std::string_view value) noexcept;
-
-    // Whether the code of the language comes as bytes, which the sources of the package hold as Base64 text, rather than as source text.
+    // Whether the code of the language comes as bytes, such as a SPIR-V module, rather than as source text.
     [[nodiscard]] static bool isBinary(gpu::Device::Language language) noexcept;
-    [[nodiscard]] static gpu::Device::Stage readStage(const core::Json& value);
-    [[nodiscard]] static int readSlot(const core::Json& value, std::size_t limit);
-    [[nodiscard]] static std::uint32_t readBlockSize(const core::Json& value);
-    [[nodiscard]] static gpu::Device::TextureType readTextureType(const core::Json& value);
-    [[nodiscard]] static gpu::Device::SampleType readSampleType(const core::Json& value);
-    [[nodiscard]] static gpu::Device::SamplerType readSamplerType(const core::Json& value);
+    [[nodiscard]] static gpu::Device::Stage readStage(std::uint8_t value);
+    [[nodiscard]] static int readSlot(int value, std::size_t limit);
+    [[nodiscard]] static std::uint32_t readBlockSize(std::uint32_t value);
+    [[nodiscard]] static gpu::Device::TextureType readTextureType(std::uint8_t value);
+    [[nodiscard]] static gpu::Device::SampleType readSampleType(std::uint8_t value);
+    [[nodiscard]] static gpu::Device::SamplerType readSamplerType(std::uint8_t value);
     [[nodiscard]] static Binding findBinding(const std::vector<Binding>& bindings, int slot) noexcept;
-    [[nodiscard]] static int readNumber(const core::Json& value);
-    [[nodiscard]] static std::vector<Binding> readBindings(const core::Json& target, const char* key, std::span<const int> slots, gpu::Device::Language language);
-    [[nodiscard]] StageCode readStageCode(const core::Json& value) const;
-    [[nodiscard]] ProgramInfo readProgram(const core::Json& value) const;
+    [[nodiscard]] static std::vector<Binding> readBindings(const std::vector<ShaderPackage::Binding>& entries, std::span<const int> slots, gpu::Device::Language language);
+    [[nodiscard]] static ProgramInfo readProgram(const ShaderPackage::Program& program);
+    void readMaterialBlocks(const ShaderPackage::Program& program);
     void readMaterialBindings(const ProgramInfo& program);
-    void readModules(const ProgramInfo& program, gpu::Device::Language language);
 
-    [[nodiscard]] gpu::Device::StageCode describeStage(const StageCode& stage, gpu::Device::Language language) const;
+    // Decodes the code of a program for a language, which checks that a SPIR-V module or the code of a port holds whole words.
+    static void decode(const ShaderPackage& package, const ProgramInfo& program, gpu::Device::Language language);
+    static void wait(const Decode& decode);
+    [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage& package, const StageCode& stage, gpu::Device::Language language);
 
     // Describes a program for a device, or for the language of none, which gives no code.
-    void describe(const ProgramInfo& program, gpu::Device::Language language, std::string_view label, Described& described) const;
+    static void describe(const ShaderPackage& package, const ProgramInfo& program, gpu::Device::Language language, std::string_view label, Described& described);
 };
 
 } // namespace haylen::graphics

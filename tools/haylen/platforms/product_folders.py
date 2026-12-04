@@ -38,6 +38,11 @@ class ProductFolders:
         return self.root / "symbols"
 
     @property
+    def shaders(self) -> Path:
+        """The folder that holds `haylen-shaders` with the shader packages of 3D that the content tool writes for the features of 3D of the app, which the package of the product carries."""
+        return self.root / "shaders"
+
+    @property
     def package(self) -> Path:
         """The staged copy of the package, with every plugin at `plugins/<id>/`."""
         return self.root / "package"

@@ -68,6 +68,10 @@ std::filesystem::path TestPaths::getPlayerFolder() {
     return get("playerFolder");
 }
 
+std::filesystem::path TestPaths::getShaders() {
+    return get("shaders");
+}
+
 std::filesystem::path TestPaths::getHeadlessPlayerFolder() {
     return get("headlessPlayerFolder");
 }

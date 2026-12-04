@@ -13,7 +13,6 @@
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/TilePlace3D.hpp"
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -58,7 +57,7 @@ struct AmbientOcclusion3D::State {
 
     State(graphics::Device& graphics, const Options& settings);
 
-    void loadShader();
+    void loadShader(const Shaders3D& shaders);
     [[nodiscard]] const Half& prepareHalf(std::size_t view, int width, int height, gpu::Device::PixelFormat format);
     [[nodiscard]] gpu::Device::Pipeline getPipeline(std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask);
     [[nodiscard]] Denoiser3D& getDenoiser();
@@ -73,12 +72,12 @@ struct AmbientOcclusion3D::State {
 AmbientOcclusion3D::State::State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
 
 // The programs are made the first time a view runs the effect, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
-void AmbientOcclusion3D::State::loadShader() {
+void AmbientOcclusion3D::State::loadShader(const Shaders3D& shaders) {
     if (shader) {
         return;
     }
 
-    shader = graphics::Shader::parse(core::EmbeddedFiles::getOcclusion3DShader());
+    shader = shaders.get("occlusion3d");
     shader->prepare(device);
 }
 
@@ -188,7 +187,7 @@ std::vector<std::string> AmbientOcclusion3D::getTileChanges(int reach) const {
 // The occlusion takes a pass at half the size of the view, which reads the depth and the normals of the G-buffer, the denoiser for the horizons, and a pass at the size of the view, which blurs the result into the red channel of the occlusion image and keeps its other channels.
 bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     State& current = *state;
-    current.loadShader();
+    current.loadShader(surfaces.shaders);
     const Method method = getMethod(surfaces.tier, current.device.getGpu().getCapabilities());
     const bool horizons = method == Method::Horizons;
     const gpu::Device::PixelFormat halfFormat = horizons ? kLightFormat : kOcclusionFormat;

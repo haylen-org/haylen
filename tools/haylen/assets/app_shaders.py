@@ -14,35 +14,15 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class AppShaders:
-    """Compiles the shaders under `content/shaders` of an app into `.shader` packages with every program the engine draws with, a material of 2D with the vertex stage `haylen_vs` or a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, for every shader language of the engine, whenever a package is older than its source, the sources it may include, the shader library or the pin of the compiler. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the tool runs on every package after it compiles and writes the code of the device of the port into its `port` target, and a package without that target compiles again."""
+    """Compiles the shaders under `content/shaders` of an app into `.shader` packages with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs` or a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, for every shader language of the engine, whenever a package is older than its source, the sources it may include, the shader library or the pin of the compiler. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
 
     LIBRARY = Repository.ENGINE / "shaders" / "include"
-    # Every material compiles once per kind of draw and once more for lit canvases, and the engine picks the program of a draw by these names.
-    MATERIAL_PROGRAMS: ClassVar[dict[str, list[str]]] = {
-        "sprite": [],
-        "sprite_lit": ["HAYLEN_LIT"],
-        "batch": ["HAYLEN_BATCH"],
-        "batch_lit": ["HAYLEN_BATCH", "HAYLEN_LIT"],
-        "text": ["HAYLEN_TEXT"],
-        "text_lit": ["HAYLEN_TEXT", "HAYLEN_LIT"],
-        "mesh": ["HAYLEN_MESH"],
-        "mesh_lit": ["HAYLEN_MESH", "HAYLEN_LIT"],
-        "shape": ["HAYLEN_SHAPE"],
-        "shape_lit": ["HAYLEN_SHAPE", "HAYLEN_LIT"],
-    }
-    # Every tone mapping compiles once for each mix of a color table and an automatic exposure, the programs of the output of a 3D view.
-    TONE_MAPPING_PROGRAMS: ClassVar[dict[str, list[str]]] = {
-        "output3d": [],
-        "output3d_lut": ["HAYLEN_LUT"],
-        "output3d_auto": ["HAYLEN_AUTO_EXPOSURE"],
-        "output3d_lut_auto": ["HAYLEN_LUT", "HAYLEN_AUTO_EXPOSURE"],
-    }
-    # The vertex stage that names the kind of a source and the programs it compiles into.
-    KINDS: ClassVar[dict[str, dict[str, list[str]]]] = {"haylen_vs": MATERIAL_PROGRAMS, "haylen_output3d_vs": TONE_MAPPING_PROGRAMS}
+    # The vertex stages that name the kinds of sources, a material of 2D and a tone mapping of 3D, whose libraries declare the variants of the program of a source.
+    KINDS: ClassVar[tuple[str, ...]] = ("haylen_vs", "haylen_output3d_vs")
     PROGRAM = re.compile(r"^\s*@program\s+(\w+)\s+(\w+)\s+(\w+)", re.MULTILINE)
-    # The name of the shader tool among the host tools of the SDK of a port, whatever the suffix of its file, and the target of shader packages that it writes.
+    # The name of the shader tool among the host tools of the SDK of a port, whatever the suffix of its file, and the file of the SDK that names the shader languages of the port, the first of which the tool reads.
     PORT_TOOL = "port-shaders"
-    PORT_TARGET = "port"
+    PORT_FILE = Path("share") / "haylen" / "haylen-port.json"
 
     def __init__(self, context: ToolingContext, sdk: SelectedSdk | None = None) -> None:
         self.context = context
@@ -75,15 +55,6 @@ class AppShaders:
                 return self.sdk.manifest.path(tool.path)
         return None
 
-    @staticmethod
-    def has_port_target(package: Path) -> bool:
-        """Tells whether every program of a shader package holds the target that the shader tool of a port writes."""
-        try:
-            programs = json.loads(package.read_text(encoding="utf-8"))["programs"]
-        except OSError, ValueError, KeyError:
-            return False
-        return all(AppShaders.PORT_TARGET in program.get("targets", {}) for program in programs.values())
-
     def update(self, app: Path, force: bool = False) -> list[Path]:
         """Compiles the shaders of an app that are out of date, or every one with `force`, and returns the compiled sources."""
         if not (app / "content" / "shaders").is_dir():
@@ -94,8 +65,6 @@ class AppShaders:
         for source in AppShaders.sources(app):
             output = source.with_suffix(".shader")
             current = output.is_file() and output.stat().st_mtime >= newest
-            if port_tool is not None and current:
-                current = AppShaders.has_port_target(output)
             if force or not current:
                 self.compile(source, output, port_tool)
                 compiled.append(source)
@@ -111,19 +80,16 @@ class AppShaders:
             raise BuildError(
                 f'The shader `{Repository.shown(source)}` must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl" or "haylen_output3d_vs" from "haylen/output3d.glsl".'
             )
-        programs = AppShaders.KINDS[declared[0][1]]
-        variants = [part for program, defines in programs.items() for part in ("--variant", f"{program}={','.join(defines)}")]
-        command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *variants]
+        port = self.port_arguments(port_tool) if port_tool is not None else []
+        command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *port]
         compiled = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
         if compiled.returncode != 0:
             raise BuildError(f"The shader `{Repository.shown(source)}` does not compile, and the Haylen shader compiler names the lines below.", details=f"{compiled.stdout}{compiled.stderr}".strip())
-        if port_tool is not None:
-            self.context.process.run(AppShaders.port_command(port_tool, output.resolve()))
         self.context.terminal.success(f"Compiled `{Repository.shown(source)}` into `{Repository.shown(output)}`.")
 
-    @staticmethod
-    def port_command(tool: Path, package: Path) -> list[object]:
-        """The command that runs the shader tool of a port on a package, with the path of the package after its last argument, as the build of the engine runs it: a CMake script through `cmake -P`, and any other tool as it is."""
-        if tool.suffix == ".cmake":
-            return ["cmake", "-P", tool, package]
-        return [tool, package]
+    def port_arguments(self, tool: Path) -> list[str]:
+        """The arguments that run the shader tool of a port through the compiler, on the code of the first shader language of the port, as the build of the engine runs it: a CMake script through `cmake -P`, and any other tool as it is."""
+        assert self.sdk is not None
+        description = json.loads(self.sdk.manifest.path(AppShaders.PORT_FILE.as_posix()).read_text(encoding="utf-8"))
+        command = ["cmake", "-P", str(tool)] if tool.suffix == ".cmake" else [str(tool)]
+        return ["--port-from", str(description["shaderLanguages"][0]), *(part for argument in command for part in ("--port-command", argument))]

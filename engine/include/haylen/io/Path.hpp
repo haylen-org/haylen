@@ -12,6 +12,9 @@ class Path final {
     static constexpr std::string_view kAppConfigFile = "haylen.json";
     static constexpr std::string_view kSourceDirectory = "source";
     static constexpr std::string_view kContentDirectory = "content";
+
+    // The folder of the shader packages of 3D that a package carries, with the variants that the features of 3D of the app keep.
+    static constexpr std::string_view kShadersDirectory = "haylen-shaders";
     static constexpr std::string_view kPluginsDirectory = "plugins";
     static constexpr std::string_view kPluginManifestFile = "plugin.json";
 

@@ -28,6 +28,33 @@ A view covers the `viewport` of its camera, a part of its destination from 0 to 
 
 The view draws the world as it is when the frame ends. A change to the world after `graphics3d.render` in the same frame therefore shows in that frame too.
 
+## Features of 3D
+
+The shaders of 3D compile into many variants, one for each mix of what a surface reads, such as its textures, its vertex colors, its mask, its shadows and the light of the screen. An app declares the features of 3D it draws with in `graphics3d.features` of `haylen.json`, and it carries only the variants that those features need. An app without the key carries every variant, and an empty list leaves 3D out of the app, as the 2D samples and the templates declare.
+
+```json
+{
+    "graphics3d": {
+        "features": ["shadows", "materialTextures", "alphaMask"]
+    }
+}
+```
+
+| Feature | What it keeps |
+| --- | --- |
+| `alphaMask` | Surfaces that draw only where their alpha reaches the cutoff, and hashed alpha. |
+| `logarithmicDepth` | Cameras that spread their depth by the logarithm of the distance. |
+| `materialTextures` | The metallic and roughness, normal, occlusion and emissive textures of lit materials, with the tangents of their meshes. |
+| `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen. |
+| `shadows` | The shadows of lights. |
+| `transmission` | Surfaces that let the light behind them through. |
+| `vertexColors` | The colors of the vertices of meshes. |
+| `weightedTransparency` | Weighted blended transparency. |
+
+Unlit and lit surfaces with their base color texture and their normals belong to every app that draws in 3D. A draw that needs a feature the list leaves out fails at its first draw with the sentence that names the feature to add, in Debug and Release alike, and never draws another variant. The function [`graphics3d.features`](../lua-api/graphics3d.md#graphics3dfeatures) returns the list. The command `haylen project inspect` shows the variants that an app keeps and their bytes, and `haylen app build` says once how many bytes an app that declares nothing would save.
+
+The shader packages of 3D are files of the package of the app, in the folder `haylen-shaders`, which the content tool writes from the full packages of the SDK for every build. The engine reads the index of each package on the I/O pool when the app starts, and the code of a program decodes on the queue of preparations the first time a view draws with it, so no frame reads or decodes a package. A folder or a zip file that the desktop player, the headless player or the engine tests run from a path, and that holds no `haylen-shaders` of its own, plays with the full packages that the SDK keeps next to the players, while a built app always carries its own folder.
+
 ## Views and 2D canvases
 
 Views and 2D canvases share the screen. The engine orders the views of the 3D renderer and the canvases of the 2D renderer together, by their `order`, lowest first, and those with the same order in the order they began. A HUD over a 3D scene is a screen canvas with a higher order, and a 2D background is a canvas with a lower order under a view that clears only its depth.

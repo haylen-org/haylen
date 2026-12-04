@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -41,7 +40,7 @@ struct Bloom3D::State {
         std::array<float, 4> glow{};
     };
 
-    static constexpr std::array<std::string_view, 4> kPrograms{"bloom3d_down_first", "bloom3d_down", "bloom3d_up", "bloom3d_combine"};
+    static constexpr std::array<std::string_view, 4> kPrograms{"bloom3d_first", "bloom3d", "bloom3d_up", "bloom3d_combine"};
     static constexpr std::size_t kSourceSlot = 0;
     static constexpr std::size_t kGlowSlot = 1;
     static constexpr std::size_t kDirtSlot = 2;
@@ -51,7 +50,7 @@ struct Bloom3D::State {
 
     State(graphics::Device& graphics, const Options& settings);
 
-    void loadShader();
+    void loadShader(const Shaders3D& shaders);
     [[nodiscard]] Chain& prepareChain(std::size_t view, int width, int height, int levels);
     [[nodiscard]] static int getReachedLevels(const Options& settings, int reach) noexcept;
     [[nodiscard]] gpu::Device::Pipeline getSpreadPipeline();
@@ -87,12 +86,12 @@ void Bloom3D::Options::check() const {
     }
 }
 
-void Bloom3D::State::loadShader() {
+void Bloom3D::State::loadShader(const Shaders3D& shaders) {
     if (shader) {
         return;
     }
 
-    shader = graphics::Shader::parse(core::EmbeddedFiles::getBloom3DShader());
+    shader = shaders.get("bloom3d");
     shader->prepare(device);
 }
 
@@ -202,7 +201,7 @@ std::vector<std::string> Bloom3D::getTileChanges(int reach) const {
 // The light shrinks down the chain, each image spreads back over the one before it from the smallest up, and the first image of the chain glows over the light of the view into its output.
 PostEffect3D::Result Bloom3D::render(const Frame& frame) {
     State& current = *state;
-    current.loadShader();
+    current.loadShader(frame.shaders);
     State::Chain& chain = current.prepareChain(frame.view, frame.width, frame.height, State::getReachedLevels(current.options, frame.tile.reach));
     const Options& options = current.options;
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});

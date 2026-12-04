@@ -33,6 +33,14 @@ std::unique_ptr<PackageReader> CompositePackage::openReader(std::string_view pat
     return find(path).openReader(path);
 }
 
+std::optional<std::filesystem::path> CompositePackage::getDirectory() const {
+    return layers.front()->getDirectory();
+}
+
+std::optional<std::string> CompositePackage::getLocation() const {
+    return layers.front()->getLocation();
+}
+
 bool CompositePackage::isLuaBytecode(std::string_view path) const {
     return find(path).isLuaBytecode(path);
 }

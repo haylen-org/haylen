@@ -23,6 +23,7 @@
 namespace haylen::core {
 class JobSystem;
 class SerialQueue;
+class TaskHandle;
 } // namespace haylen::core
 
 namespace haylen::gpu {
@@ -32,6 +33,7 @@ class Device;
 namespace haylen::graphics {
 
 struct DeviceState;
+struct ShaderResource;
 
 // Creates textures and render targets on the GPU device of the platform, which it owns. Every method must be called on the frame thread.
 class Device final {
@@ -211,6 +213,9 @@ class Device final {
     // The queue on which the GPU device prepares programs ahead, one at a time on the workers of the task pool, which live as long as the engine, so the threads that call the driver to prepare stay as few as those workers however many programs the shaders hold.
     [[nodiscard]] core::SerialQueue& getPreparations() noexcept;
 
+    // Hands every program whose code decoded since the last call to the GPU device to prepare, on the frame thread once a frame.
+    void processPreparations();
+
     // Returns the sampler that every texture with the options shares, checked against the device as the options of a texture are, making it on first use. The renderers bind it with the images they sample.
     [[nodiscard]] gpu::Device::Sampler getSampler(Texture::Options options);
 
@@ -226,6 +231,9 @@ class Device final {
   private:
     // A shader makes its programs on the GPU device with the graveyard of the device.
     friend class Shader;
+
+    // Keeps a program whose code decodes on the queue of preparations, which `processPreparations` hands to the GPU device once it decoded.
+    void prepareDecoded(const std::shared_ptr<ShaderResource>& shader, std::string program, core::TaskHandle decode);
 
     static void validateSize(int width, int height, int limit);
     void validateBuffer(std::size_t size, bool data, const Buffer::Options& options) const;

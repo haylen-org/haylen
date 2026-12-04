@@ -565,18 +565,13 @@ struct Renderer3D::State {
     // The step of the turn of the noise of hashed alpha from one frame to the next, the fraction of the golden ratio, whose multiples spread evenly over 0 to 1, so the noise of a view whose antialiasing gathers frames averages out.
     static constexpr float kAlphaNoiseStep = 0.618034F;
 
-    // The programs of every tone mapping, for a view without a color table and an automatic exposure, with a table, with an automatic exposure and with both.
-    static constexpr std::array<std::string_view, 4> kOutputPrograms{"output3d", "output3d_lut", "output3d_auto", "output3d_lut_auto"};
+    // The features of the variants of every tone mapping, for a view without a color table and an automatic exposure, with a table, with an automatic exposure and with both.
+    static constexpr std::array<std::string_view, 1> kTableFeature{"lut"};
+    static constexpr std::array<std::string_view, 1> kAdaptsFeature{"auto"};
+    static constexpr std::array<std::string_view, 2> kOutputFeatures{"lut", "auto"};
 
-    // The tone mappings of the engine by their names, whose packages are read the first time a view draws.
-    static constexpr std::array<std::pair<std::string_view, std::span<const std::uint8_t> (*)()>, 6> kBuiltInToneMappings{{
-        {"agx", &core::EmbeddedFiles::getAgxTone3DShader},
-        {"aces", &core::EmbeddedFiles::getAcesTone3DShader},
-        {"reinhard", &core::EmbeddedFiles::getReinhardTone3DShader},
-        {"cineon", &core::EmbeddedFiles::getCineonTone3DShader},
-        {"neutral", &core::EmbeddedFiles::getNeutralTone3DShader},
-        {"none", &core::EmbeddedFiles::getNoneTone3DShader},
-    }};
+    // The tone mappings of the engine by their names, whose packages are the shader packages of 3D `tone3d-<name>`.
+    static constexpr std::array<std::string_view, 6> kBuiltInToneMappings{"agx", "aces", "reinhard", "cineon", "neutral", "none"};
 
     // The vertex inputs of the mesh program, by the attributes of meshes they read.
     static constexpr std::array<std::pair<MeshData3D::Semantic, std::string_view>, 5> kInputs{{{MeshData3D::Semantic::Position, "position"}, {MeshData3D::Semantic::Normal, "normal"}, {MeshData3D::Semantic::Tangent, "tangent"}, {MeshData3D::Semantic::Uv0, "uv0"}, {MeshData3D::Semantic::Color, "color"}}};
@@ -592,7 +587,7 @@ struct Renderer3D::State {
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
-    State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames);
+    State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages);
 
     [[nodiscard]] static Queue getQueue(const Material3D& material) noexcept;
     [[nodiscard]] static Queue getDrawQueue(const Material3D& material) noexcept;
@@ -606,6 +601,9 @@ struct Renderer3D::State {
     [[nodiscard]] static std::optional<IndexRange> getIndexRange(const Mesh3D& mesh, const MeshData3D::Submesh& submesh) noexcept;
     static void bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, gpu::Device::Buffer instances, std::uint32_t place);
     [[nodiscard]] static std::string getCasterProgramName(std::uint32_t bits);
+
+    // Throws the sentence that names the feature of 3D to declare when the features that the name of a variant shows, after the name of its program, need one that the app did not declare in `graphics3d.features` of `haylen.json`.
+    void checkFeatures(std::string_view variant) const;
     [[nodiscard]] static std::uint64_t makeKey(Queue queue, std::uint32_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance) noexcept;
     [[nodiscard]] static bool writesDepth(const Material3D::Options& options) noexcept;
     [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples) noexcept;
@@ -723,6 +721,7 @@ struct Renderer3D::State {
     graphics::Device& device;
     core::JobSystem& jobs;
     graphics::FrameComposer& composer;
+    const Shaders3D& shaders;
     DepthConvention3D depth;
     gpu::Device::PixelFormat colorFormat = gpu::Device::PixelFormat::Rgba8Srgb;
     gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
@@ -778,7 +777,7 @@ struct Renderer3D::State {
     core::LifetimeSource reading;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames) : device(graphics), jobs(workers), composer(frames), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().originTopLeft, graphics.getGpu().getCapabilities().maxImageSize) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), jobs(workers), composer(frames), shaders(packages), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().originTopLeft, graphics.getGpu().getCapabilities().maxImageSize) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
@@ -995,6 +994,20 @@ void Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& 
     bindings.uniformBuffers[kInstanceBlock] = {.buffer = instances, .offset = place * gpu::Device::kUniformBufferAlignment};
 }
 
+void Renderer3D::State::checkFeatures(std::string_view variant) const {
+    std::vector<std::string_view> features;
+    std::size_t start = variant.find('_');
+    while (start != std::string_view::npos) {
+        const std::size_t end = variant.find('_', start + 1);
+        features.push_back(variant.substr(start + 1, end == std::string_view::npos ? std::string_view::npos : end - start - 1));
+        start = end;
+    }
+
+    if (const std::optional<std::string_view> missing = shaders.getFeatures().findMissing(features)) {
+        throw std::invalid_argument(Features3D::describeMissing(*missing));
+    }
+}
+
 std::string Renderer3D::State::getCasterProgramName(std::uint32_t bits) {
     std::string name = "shadow3d";
     if ((bits & ShadowPlanner3D::kTextureBit) != 0) {
@@ -1148,20 +1161,18 @@ void Renderer3D::State::loadShaders() {
         return;
     }
 
-    meshShader = graphics::Shader::parse(core::EmbeddedFiles::getMesh3DShader());
-    casterShader = graphics::Shader::parse(core::EmbeddedFiles::getShadow3DShader());
-    exposureShader = graphics::Shader::parse(core::EmbeddedFiles::getExposure3DShader());
-    meshShader->prepare(device);
-    casterShader->prepare(device);
-    for (const auto& [name, package] : kBuiltInToneMappings) {
+    meshShader = shaders.get("mesh3d");
+    casterShader = shaders.get("shadow3d");
+    exposureShader = shaders.get("exposure3d");
+    for (const std::string_view name : kBuiltInToneMappings) {
         graphics::Shader& tone = toneMappings.find(name)->second->value;
-        tone = graphics::Shader::parse(package());
+        tone = shaders.get(std::format("tone3d-{}", name));
         tone.prepare(device);
     }
 
     exposureShader->prepare(device);
     if (device.getGpu().getCapabilities().multisampledTextures) {
-        resolveShader = graphics::Shader::parse(core::EmbeddedFiles::getResolve3DShader());
+        resolveShader = shaders.get("resolve3d");
         resolveShader->prepare(device);
     }
 
@@ -1601,6 +1612,7 @@ void Renderer3D::State::runPostEffects(View& view) {
         const PostEffect3D::Frame input{
             .device = device,
             .composer = composer,
+            .shaders = shaders,
             .camera = view.camera,
             .name = view.postNames[index],
             .tier = tier,
@@ -1690,6 +1702,7 @@ void Renderer3D::State::antialias(View& view) {
     const Antialiasing3D::Frame input{
         .device = device,
         .composer = composer,
+        .shaders = shaders,
         .camera = view.camera,
         .tier = tier,
         .view = static_cast<std::size_t>(&view - views.data()),
@@ -2002,7 +2015,7 @@ void Renderer3D::State::prepareBlackTexel() {
 
 void Renderer3D::State::prepareScaleShader() {
     if (!scaleShader) {
-        scaleShader = graphics::Shader::parse(core::EmbeddedFiles::getScale3DShader());
+        scaleShader = shaders.get("scale3d");
         scaleShader->prepare(device);
     }
 }
@@ -2262,6 +2275,7 @@ void Renderer3D::State::runEffects(View& view) {
     const ViewEffect3D::Surfaces surfaces{
         .device = device,
         .composer = composer,
+        .shaders = shaders,
         .camera = view.camera,
         .tier = tier,
         .view = static_cast<std::size_t>(&view - views.data()),
@@ -2302,7 +2316,7 @@ void Renderer3D::State::keepLight(const View& view) {
     }
 
     if (!historyShader) {
-        historyShader = graphics::Shader::parse(core::EmbeddedFiles::getHistory3DShader());
+        historyShader = shaders.get("history3d");
         historyShader->prepare(device);
     }
 
@@ -2527,8 +2541,8 @@ void Renderer3D::State::prepareTransparency(View& view) {
     }
 
     if (!revealShader) {
-        revealShader = graphics::Shader::parse(core::EmbeddedFiles::getReveal3DShader());
-        weightedShader = graphics::Shader::parse(core::EmbeddedFiles::getWeighted3DShader());
+        revealShader = shaders.get("reveal3d");
+        weightedShader = shaders.get("weighted3d");
     }
 
     const bool kept = view.weightedSums.isValid() && view.weightedWidth == view.width && view.weightedHeight == view.height && view.weightedSamples == view.samples;
@@ -2659,6 +2673,7 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(std::uint32_t bits, c
         name += "_logdepth";
     }
 
+    checkFeatures(name);
     const graphics::Shader::Program& program = revealShader->getProgram(device, name);
     std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> layouts{};
     std::array<gpu::Device::VertexAttribute, kInputs.size()> attributes{};
@@ -2861,6 +2876,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const MeshState& meshSt
     }
 
     const std::string name = getProgramName(bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit));
+    checkFeatures(name);
     const graphics::Shader::Program& program = meshShader->getProgram(device, name);
     std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> layouts{};
     std::array<gpu::Device::VertexAttribute, kInputs.size()> attributes{};
@@ -2911,6 +2927,7 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(std::uint32_t bits, 
     }
 
     const std::string name = getSurfaceProgramName(bits);
+    checkFeatures(name);
     const graphics::Shader::Program& program = meshShader->getProgram(device, name);
     std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> layouts{};
     std::array<gpu::Device::VertexAttribute, kInputs.size()> attributes{};
@@ -2945,6 +2962,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(std::uint32_t bits, c
     }
 
     const std::string name = getCasterProgramName(bits);
+    checkFeatures(name);
     const graphics::Shader::Program& program = casterShader->getProgram(device, name);
     std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> layouts{};
     std::array<gpu::Device::VertexAttribute, kInputs.size()> attributes{};
@@ -2968,7 +2986,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(std::uint32_t bits, c
 // The background image covers the pixels of the view that no opaque or masked surface covers, at the farthest depth, fitted to the aspect of its projection, and draws over the clear color by its alpha.
 void Renderer3D::State::drawBackground(const View& view) {
     if (!skyShader) {
-        skyShader = graphics::Shader::parse(core::EmbeddedFiles::getSky3DShader());
+        skyShader = shaders.get("sky3d");
         skyShader->prepare(device);
     }
 
@@ -3360,14 +3378,15 @@ gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::Frame
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
 
-    const std::size_t kind = (table ? 1U : 0U) + (adapts ? 2U : 0U);
-    const graphics::Shader::Program& program = tone.getProgram(device, kOutputPrograms[kind]);
+    const std::span<const std::string_view> features = table && adapts ? std::span(kOutputFeatures) : table ? std::span(kTableFeature) : adapts ? std::span(kAdaptsFeature) : std::span<const std::string_view>();
+    const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), features);
+    const graphics::Shader::Program& program = tone.getProgram(device, name.value());
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-output3d"}));
     return tone.keepPipeline(key, std::move(made));
 }
 
-// The tone mappings of the engine take their names now and read their packages the first time a view draws, so an app that draws no 3D never reads them.
-Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer) : state(std::make_unique<State>(device, jobs, composer)) {
+// The tone mappings of the engine take their names now and their packages the first time a view draws.
+Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders) : state(std::make_unique<State>(device, jobs, composer, shaders)) {
     static_cast<void>(addEffect("ambientOcclusion", std::make_shared<AmbientOcclusion3D>(device)));
     static_cast<void>(addEffect("contactShadows", std::make_shared<ContactShadows3D>(device)));
     static_cast<void>(addEffect("screenReflections", std::make_shared<ScreenReflections3D>(device)));
@@ -3378,7 +3397,7 @@ Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addPostEffect("bloom", std::make_shared<Bloom3D>(device)));
     static_cast<void>(addPostEffect("lensFlares", std::make_shared<LensFlares3D>(device)));
     static_cast<void>(addPostEffect("lightShafts", std::make_shared<LightShafts3D>(device)));
-    for (const auto& [name, package] : State::kBuiltInToneMappings) {
+    for (const std::string_view name : State::kBuiltInToneMappings) {
         static_cast<void>(State::connect<graphics::Shader>(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
     }
 }
@@ -3764,9 +3783,11 @@ core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader s
         throw std::invalid_argument("A tone mapping of 3D views needs a name.");
     }
 
-    for (const std::string_view program : State::kOutputPrograms) {
-        if (!shader.isValid() || !shader.hasProgram(program)) {
-            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no program \"{}\". Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the four programs of a tone mapping.", name, program));
+    const std::vector<std::string> programs = shader.isValid() ? shader.getSourcePrograms() : std::vector<std::string>();
+    const std::array<std::span<const std::string_view>, 4> variants{std::span<const std::string_view>(), std::span(State::kTableFeature), std::span(State::kAdaptsFeature), std::span(State::kOutputFeatures)};
+    for (const std::span<const std::string_view> features : variants) {
+        if (programs.size() != 1 || !shader.findVariant(programs.front(), features)) {
+            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table and an automatic exposure. Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the four variants of a tone mapping.", name));
         }
     }
 

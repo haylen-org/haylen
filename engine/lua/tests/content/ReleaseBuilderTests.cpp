@@ -118,6 +118,7 @@ TEST_F(ReleaseBuilderTest, ReleasesOnlyThePackageOfTheApp) {
         app.write(path, std::string(bytes.begin(), bytes.end()));
     }
 
+    app.write("haylen-shaders/mesh3d.shader", "shader package");
     app.write("plugins/unused/plugin.json", R"({"id": "unused", "version": "1.0.0", "implementations": {"ios": "lua"}})");
     app.write("plugins/unused/source/init.lua", "return {}");
     app.write("plugins/ads/android/build.gradle.kts", "plugins {}");
@@ -128,7 +129,7 @@ TEST_F(ReleaseBuilderTest, ReleasesOnlyThePackageOfTheApp) {
     (void)build(*haylen::io::Package::openDirectory(app.getPath()), "release");
 
     const std::unique_ptr<haylen::io::Package> release = open("release");
-    EXPECT_EQ(release->list(""), (std::vector<std::string>{"content/data/config.json", "content/world/terrain.bin", "haylen.json", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "source/main.lua"}));
+    EXPECT_EQ(release->list(""), (std::vector<std::string>{"content/data/config.json", "content/world/terrain.bin", "haylen-shaders/mesh3d.shader", "haylen.json", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "source/main.lua"}));
     for (const auto& [name, bytes] : test::ReleaseFiles::read(directory.getPath() / "release")) {
         EXPECT_TRUE(name.ends_with(".hpak") || name.ends_with(".hmanifest")) << name;
     }

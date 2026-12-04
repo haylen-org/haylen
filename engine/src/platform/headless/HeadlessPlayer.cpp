@@ -17,6 +17,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "io/OverlayPackage.hpp"
+#include "platform/SdkShaders.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 
 namespace haylen::platform {
@@ -64,7 +65,7 @@ int HeadlessPlayer::run(const Options& options) {
 }
 
 int HeadlessPlayer::play(const Options& options) {
-    const std::shared_ptr<io::Package> package = io::Package::open(options.package);
+    const std::shared_ptr<io::Package> package = SdkShaders::mount(io::Package::open(options.package), SdkShaders::find());
     // The apps keep their user data in the folder the run names, or in a folder of the app under the temporary directory of the system.
     const std::filesystem::path dataDirectory = options.dataDirectory.value_or(std::filesystem::temp_directory_path() / "haylen-headless" / core::AppConfig::fromPackage(*package, core::Application::create()->getSections()).identifier);
     HeadlessHost host(dataDirectory);

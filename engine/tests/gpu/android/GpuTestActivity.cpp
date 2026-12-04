@@ -22,6 +22,7 @@
 
 #include "gpu/support/GpuTestFiles.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestShaders.hpp"
 
 namespace haylen::test {
 
@@ -105,18 +106,22 @@ void GpuTestActivity::take(const std::string& name, const std::string& value) {
 }
 
 void GpuTestActivity::copyReferences(AAssetManager* assets) {
-    const std::filesystem::path references = GpuTestFiles::getReferencesDirectory();
-    std::filesystem::remove_all(references);
-    std::filesystem::create_directories(references);
+    copyAssets(assets, "gpu", GpuTestFiles::getReferencesDirectory());
+    copyAssets(assets, "shaders/haylen-shaders", TestShaders::getFolder() / "haylen-shaders");
+}
 
-    const std::unique_ptr<AAssetDir, decltype(&AAssetDir_close)> folder(AAssetManager_openDir(assets, "gpu"), AAssetDir_close);
+void GpuTestActivity::copyAssets(AAssetManager* assets, const std::string& source, const std::filesystem::path& target) {
+    std::filesystem::remove_all(target);
+    std::filesystem::create_directories(target);
+
+    const std::unique_ptr<AAssetDir, decltype(&AAssetDir_close)> folder(AAssetManager_openDir(assets, source.c_str()), AAssetDir_close);
     if (folder == nullptr) {
-        throw std::runtime_error("The GPU test app has no folder \"gpu\" of reference images in its assets.");
+        throw std::runtime_error("The GPU test app has no folder \"" + source + "\" in its assets.");
     }
 
     std::array<std::uint8_t, 65536> buffer{};
     while (const char* name = AAssetDir_getNextFileName(folder.get())) {
-        const std::string path = std::string("gpu/") + name;
+        const std::string path = source + "/" + name;
         const std::unique_ptr<AAsset, decltype(&AAsset_close)> asset(AAssetManager_open(assets, path.c_str(), AASSET_MODE_STREAMING), AAsset_close);
         if (asset == nullptr) {
             throw std::runtime_error("The GPU test app could not open its asset \"" + path + "\".");
@@ -133,7 +138,7 @@ void GpuTestActivity::copyReferences(AAssetManager* assets) {
             throw std::runtime_error("The GPU test app could not read its asset \"" + path + "\".");
         }
 
-        TestFiles::write(references / name, bytes);
+        TestFiles::write(target / name, bytes);
     }
 }
 

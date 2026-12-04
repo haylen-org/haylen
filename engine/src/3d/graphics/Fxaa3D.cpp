@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -26,7 +25,7 @@ struct Fxaa3D::State {
 
     State(graphics::Device& graphics, const Options& settings);
 
-    void loadShader();
+    void loadShader(const Shaders3D& shaders);
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
@@ -46,12 +45,12 @@ void Fxaa3D::Options::check() const {
     }
 }
 
-void Fxaa3D::State::loadShader() {
+void Fxaa3D::State::loadShader(const Shaders3D& shaders) {
     if (shader) {
         return;
     }
 
-    shader = graphics::Shader::parse(core::EmbeddedFiles::getFxaa3DShader());
+    shader = shaders.get("fxaa3d");
     shader->prepare(device);
 }
 
@@ -93,7 +92,7 @@ std::vector<std::string> Fxaa3D::getTileChanges(int) const {
 // The light of the view reads between its pixels across the edges into the output image of the view.
 Antialiasing3D::Result Fxaa3D::render(const Frame& frame) {
     State& current = *state;
-    current.loadShader();
+    current.loadShader(frame.shaders);
     const auto width = static_cast<float>(frame.width);
     const auto height = static_cast<float>(frame.height);
     const State::Block block{

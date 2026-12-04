@@ -99,6 +99,7 @@ class DesktopPort(EnginePort):
         files = {
             "cmake": EngineSdkTree.package_folder(installed).relative_to(request.folder).as_posix(),
             "player": player.relative_to(request.folder).as_posix(),
+            SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix(),
         }
         added = SdkSlice(
             system=system.name,

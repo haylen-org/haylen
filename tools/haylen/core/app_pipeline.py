@@ -1,7 +1,10 @@
 from dataclasses import dataclass
+from pathlib import Path
 
 from haylen.assets.app_shaders import AppShaders
 from haylen.content.content_tool import ContentTool
+from haylen.content.release_package import ReleasePackage
+from haylen.content.shader_packages import ShaderPackages
 from haylen.core.app_manifest import AppManifest
 from haylen.core.configuration import Configuration
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
@@ -41,15 +44,15 @@ class AppPipeline:
     SDK_BUILD_NOTE = "No installed SDK holds the engine of these sources for the target, so the command builds it once before the app. A first build compiles the whole engine, which takes about ten minutes with a warm compiler cache and up to an hour without one, and a later build compiles only what changed."
 
     # What the step of the SDK of this machine that a Release build builds tells the developer.
-    HOST_TOOLS_NOTE = "No installed SDK of these sources holds the content tool of this machine, which builds the protected release of a Release build, so the command builds the SDK that carries it once before the app. A first build compiles the whole engine, which takes about ten minutes with a warm compiler cache and up to an hour without one, and a later build compiles only what changed."
+    HOST_TOOLS_NOTE = "No installed SDK of these sources holds the content tool of this machine, which writes the shader packages of 3D of every build and the protected release of a Release build, so the command builds the SDK that carries it once before the app. A first build compiles the whole engine, which takes about ten minutes with a warm compiler cache and up to an hour without one, and a later build compiles only what changed."
 
     context: ToolingContext
     registry: BackendRegistry
 
     def resolve(self, request: ProductRequest, *, build_sdk: bool) -> ResolvedProduct:
-        """Resolves the product of a request, its target, plugins and contributions, before anything builds, so a project with a problem fails at once. When only the SDK stops the resolution, a command that builds the app builds the SDK of the architectures that no installed SDK of the current engine sources holds, through the engine port, as `haylen sdk build` does, and resolves again, while a command that only reads the product, such as `project inspect`, stops at the missing SDK. A command that builds a Release also builds the SDK of this machine that carries the content tool when no installed SDK of the current engine sources holds it."""
+        """Resolves the product of a request, its target, plugins and contributions, before anything builds, so a project with a problem fails at once. When only the SDK stops the resolution, a command that builds the app builds the SDK of the architectures that no installed SDK of the current engine sources holds, through the engine port, as `haylen sdk build` does, and resolves again, while a command that only reads the product, such as `project inspect`, stops at the missing SDK. A command that builds also builds the SDK of this machine that carries the content tool when no installed SDK of the current engine sources holds it, since every build writes its shader packages of 3D with it."""
         product = self.resolve_with_sdk(request, build_sdk)
-        if build_sdk and request.configuration is Configuration.RELEASE:
+        if build_sdk:
             self.build_host_tools(request)
         return product
 
@@ -118,8 +121,19 @@ class AppPipeline:
         backend = self.backend(product, Capability.PREPARE)
         self.check(product)
         AppShaders(self.context, product.primary.sdk).update(product.app.folder)
+        self.shader_packages().write(product)
         self.context.terminal.step(f'Preparing the project of "{product.app.name}" for "{product.target_name}" in the "{product.configuration.value}" configuration')
         return backend.prepare(product, ProductFolders.of(product.app.folder, product.identity))
+
+    def shader_packages(self) -> ShaderPackages:
+        """The shader packages of 3D of products, which the content tool of an installed SDK of this machine writes and measures, or fails with the command that builds that SDK."""
+        return ShaderPackages(self.context, ContentTool.locate(self.context, self.registry))
+
+    def release_package(self, app_folder: Path, target_name: str) -> ReleasePackage:
+        """The package that `content build` makes the protected release of for a target: the product of the app for the target in Release, with the shader packages of 3D that the content tool writes from the SDK of the target first, as a Release build does. It never builds an SDK and stops with the command that builds a missing one."""
+        product = self.resolve(ProductRequest(app_folder, target_name, Configuration.RELEASE, Configuration.RELEASE, None), build_sdk=False)
+        self.shader_packages().write(product)
+        return ReleasePackage.of(product)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
         backend = self.backend(prepared.product, Capability.BUILD)

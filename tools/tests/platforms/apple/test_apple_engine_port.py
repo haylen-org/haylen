@@ -46,7 +46,7 @@ class AppleEnginePortTest:
             if command[command.index("--component") + 1] == "haylen-sdk":
                 (prefix / "include" / "haylen").mkdir(parents=True)
                 return
-            for name in ("lib/libhaylen.a", "lib/libhaylen-lua.a", "lib/cmake/haylen/haylen-config.cmake"):
+            for name in ("lib/libhaylen.a", "lib/libhaylen-lua.a", "lib/cmake/haylen/haylen-config.cmake", "share/haylen/shaders/haylen-shaders/mesh3d.shader"):
                 (prefix / name).parent.mkdir(parents=True, exist_ok=True)
                 (prefix / name).write_text(name, encoding="utf-8")
             frameworks = {platform: [f"{platform}Kit.framework"] for platform in ("iOS", "macCatalyst", "tvOS", "visionOS", "macOS")}

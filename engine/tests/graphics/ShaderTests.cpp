@@ -1,18 +1,22 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "graphics/ShaderPackage.hpp"
+#include "graphics/ShaderPackageWriter.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -20,47 +24,41 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
+#include "support/ShaderPackages.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::graphics {
 
 class ShaderTest : public ::testing::Test {
   protected:
-    // A small shader package with a block, a texture and one program for the desktop GLSL and Metal, which the malformed cases change field by field.
-    // clang-format off
-    static constexpr const char* kSmallShader = R"({"format": "haylen-shader", "version": 5, "name": "small", "sources": ["void main() {}"],
-    "programs": {"sprite": {
-        "attributes": [{"location": 0, "name": "corner", "type": "vec2"}],
-        "blocks": [{"name": "params", "stage": "fragment", "slot": 1, "size": 16, "members": [{"name": "tint", "type": "vec4", "count": 1, "offset": 0}]}],
-        "textures": [{"name": "mask", "stage": "fragment", "slot": 1, "type": "2d", "sampleType": "float"}],
-        "samplers": [{"name": "mask_sampler", "stage": "fragment", "slot": 1, "type": "filtering"}],
-        "pairs": [{"stage": "fragment", "texture": 1, "sampler": 1, "name": "mask_mask_sampler"}],
-        "outputs": 1,
-        "targets": {
-            "glsl430": {"vertex": {"source": 0, "entry": "main"}, "fragment": {"source": 0, "entry": "main"}, "blocks": {"1": "params"}},
-            "msl-macos": {"vertex": {"source": 0, "entry": "main0"}, "fragment": {"source": 0, "entry": "main0"}, "blocks": {"1": 1}, "textures": {"1": 1}, "samplers": {"1": 1}}}}}})";
-    // clang-format on
-
     using Problem = graphics::ShaderPackageError::Problem;
+    using Contents = graphics::ShaderPackageWriter::Contents;
 
-    // Parses the small shader with the values of `changes` written at their JSON pointers, and returns the rule of the package that it breaks, or nothing when the file parses. Every refusal names the file and the command that compiles it again.
-    [[nodiscard]] static std::optional<Problem> parseError(const core::Json& changes) {
-        core::Json document = core::Json::parse(kSmallShader);
-        for (const auto& [pointer, value] : changes.items()) {
-            document[core::Json::json_pointer(pointer)] = value;
-        }
-
+    // Reads the bytes of a package and returns the rule of the package that they break, or nothing when they read. Every refusal names the file and the command that compiles it again.
+    [[nodiscard]] static std::optional<Problem> readError(std::span<const std::uint8_t> bytes) {
         try {
-            (void)graphics::Shader::parse(test::TestFiles::bytes(document.dump()), "shaders/small.shader");
+            (void)graphics::Shader::parse(bytes, "shaders/small.shader");
         } catch (const graphics::ShaderPackageError& error) {
             EXPECT_STREQ(error.what(), "The shader file \"shaders/small.shader\" is damaged or was made by another version of the Haylen shader compiler. Compile it again with \"haylen app shaders\".");
             return error.getProblem();
         }
 
         return std::nullopt;
+    }
+
+    // Writes the small shader with a change and returns the rule that the package breaks, or nothing when it reads.
+    template <typename Change> [[nodiscard]] static std::optional<Problem> changeError(Change change) {
+        Contents contents = test::ShaderPackages::small();
+        change(contents);
+        return readError(test::ShaderPackages::write(contents));
+    }
+
+    [[nodiscard]] static graphics::ShaderPackage::Program& sprite(Contents& contents) {
+        return contents.programs.front();
     }
 };
 
@@ -69,9 +67,13 @@ TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
     EXPECT_EQ(shader.getName(), "tint");
     EXPECT_EQ(shader.getVersion(), 1U);
 
-    for (const std::string_view program : graphics2d::Material::kPrograms) {
-        EXPECT_TRUE(shader.hasProgram(program)) << program;
+    EXPECT_EQ(shader.getSourcePrograms(), std::vector<std::string>{"tint"});
+    for (std::size_t variant = 0; variant < graphics2d::Material::kVariants.size(); ++variant) {
+        EXPECT_TRUE(shader.findVariant("tint", graphics2d::Material::getFeatures(variant)).has_value()) << variant;
     }
+
+    EXPECT_TRUE(shader.hasProgram("tint_batch_lit"));
+    EXPECT_EQ(shader.getProgramFeatures("tint_batch_lit"), (std::vector<std::string_view>{"batch", "lit"}));
 
     EXPECT_FALSE(shader.hasProgram("light"));
 
@@ -128,23 +130,28 @@ TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
     EXPECT_FALSE(graphics::Shader::uniformTypeFromName("mat3").has_value());
 }
 
-TEST_F(ShaderTest, RejectsFilesThatAreNotShaders) {
-    // clang-format off
-    const auto problem = [](const std::string& text) -> std::optional<Problem> {
-        try {
-            (void)graphics::Shader::parse(test::TestFiles::bytes(text));
-        } catch (const graphics::ShaderPackageError& error) {
-            return error.getProblem();
-        }
+// The reader refuses bytes that are no package of this version, and every count, offset and size that points past the bytes it holds, before it allocates for it.
+TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
+    const std::vector<std::uint8_t> valid = test::ShaderPackages::write(test::ShaderPackages::small());
+    EXPECT_EQ(readError(valid), std::nullopt);
+    EXPECT_EQ(readError(test::TestFiles::bytes("not a package")), Problem::Structure);
+    EXPECT_EQ(readError(std::span(valid).first(19)), Problem::Structure);
 
-        return std::nullopt;
-    };
-    // clang-format on
-    EXPECT_EQ(problem("not json"), Problem::Structure);
-    EXPECT_EQ(problem(R"({"format": "haylen-shader", "version": 1, "name": "x", "sources": [], "programs": {"p": {}}})"), Problem::Version);
-    EXPECT_EQ(problem(R"({"format": "haylen-shader", "version": 5, "name": "x", "sources": [], "programs": {}, "extra": 1})"), Problem::Structure);
-    EXPECT_EQ(problem(R"({"format": "haylen-shader", "version": 5, "name": "x", "sources": [], "programs": {}})"), Problem::NoPrograms);
-    EXPECT_EQ(problem(R"({"format": "haylen-shader", "version": 5, "name": "x", "sources": [], "programs": []})"), Problem::NoPrograms);
+    std::vector<std::uint8_t> version = valid;
+    version[8] = 5;
+    EXPECT_EQ(readError(version), Problem::Version);
+
+    // A compressed index that ends early, a declared size of the index that differs from its frame and one past the limit of the reader.
+    EXPECT_EQ(readError(std::span(valid).first(30)), Problem::Structure);
+    std::vector<std::uint8_t> length = valid;
+    length[16] ^= 1U;
+    EXPECT_EQ(readError(length), Problem::Code);
+    std::vector<std::uint8_t> huge = valid;
+    huge[19] = 0x7F;
+    EXPECT_EQ(readError(huge), Problem::Code);
+
+    // Every chunk lies inside the file and decodes to the size it declares.
+    EXPECT_EQ(readError(std::span(valid).first(valid.size() - 1)), Problem::Code);
 
     const graphics::Shader empty;
     EXPECT_FALSE(empty.isValid());
@@ -154,50 +161,71 @@ TEST_F(ShaderTest, RejectsFilesThatAreNotShaders) {
 }
 
 TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
-    const std::string program = "/programs/sprite";
-    const std::string glsl = program + "/targets/glsl430";
-    const std::string metal = program + "/targets/msl-macos";
-    EXPECT_EQ(parseError(core::Json::object()), std::nullopt);
+    // Every slot and source index stays inside the bind slots of every GPU device and the sources of the package of its target.
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).attributes[0].location = 16; }), Problem::SlotRange);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].slot = 8; }), Problem::SlotRange);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).textures[0].slot = 32; }), Problem::SlotRange);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).samplers[0].slot = 12; }), Problem::SlotRange);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).pairs[0].texture = 2; }), Problem::UnknownPair);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).codes[1].fragment.source = 0; }), Problem::MissingSource);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).outputs = 9; }), Problem::Outputs);
+    EXPECT_FALSE(changeError([](Contents& contents) { sprite(contents).outputs = 0; }).has_value());
 
-    // Every slot and source index stays inside the bind slots of every GPU device and the sources of the package.
-    EXPECT_EQ(parseError({{program + "/attributes/0/location", 16}}), Problem::SlotRange);
-    EXPECT_EQ(parseError({{program + "/blocks/0/slot", 8}}), Problem::SlotRange);
-    EXPECT_EQ(parseError({{program + "/textures/0/slot", 32}}), Problem::SlotRange);
-    EXPECT_EQ(parseError({{program + "/samplers/0/slot", 12}}), Problem::SlotRange);
-    EXPECT_EQ(parseError({{program + "/pairs/0/texture", 2}}), Problem::UnknownPair);
-    EXPECT_EQ(parseError({{glsl + "/fragment/source", 1}}), Problem::MissingSource);
-    EXPECT_EQ(parseError({{glsl + "/vertex/source", -1}}), Problem::MissingSource);
-    EXPECT_EQ(parseError({{program + "/outputs", -1}}), Problem::Outputs);
-    EXPECT_FALSE(parseError({{program + "/outputs", 0}}).has_value());
-    EXPECT_TRUE(parseError({{glsl + "/fragment", nullptr}}).has_value());
-
-    // Names outside the ones the shader compiler writes fail instead of taking a default.
-    EXPECT_EQ(parseError({{program + "/blocks/0/stage", "compute"}}), Problem::Stage);
-    EXPECT_EQ(parseError({{program + "/textures/0/type", "1d"}}), Problem::TextureType);
-    EXPECT_EQ(parseError({{program + "/textures/0/sampleType", "half"}}), Problem::SampleType);
-    EXPECT_EQ(parseError({{program + "/samplers/0/type", "anisotropic"}}), Problem::SamplerType);
-    EXPECT_EQ(parseError({{program + "/blocks/0/members/0/type", "mat3"}}), Problem::UniformType);
-    EXPECT_EQ(parseError({{program + "/targets/dxil", core::Json::object()}}), Problem::UnknownLanguage);
+    // Values outside the ones the shader compiler writes fail instead of taking a default.
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].stage = 2; }), Problem::Stage);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).textures[0].type = 6; }), Problem::TextureType);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).textures[0].sampleType = 5; }), Problem::SampleType);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).samplers[0].type = 3; }), Problem::SamplerType);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].members[0].type = "mat3"; }), Problem::UniformType);
+    EXPECT_EQ(changeError([](Contents& contents) { contents.targets[1] = 9; }), Problem::UnknownLanguage);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).key = 1; }), Problem::Structure);
+    EXPECT_EQ(changeError([](Contents& contents) { contents.programs.push_back(contents.programs.front()); }), Problem::Structure);
 
     // Blocks hold whole vectors, OpenGL finds each block of the program by a name, and every other language binds every slot.
-    EXPECT_EQ(parseError({{program + "/blocks/0/size", 24}}), Problem::BlockSize);
-    EXPECT_EQ(parseError({{glsl + "/blocks/1", ""}}), Problem::OpenGlBlock);
-    EXPECT_EQ(parseError({{glsl + "/blocks/2", "extra"}}), Problem::OpenGlBlock);
-    EXPECT_EQ(parseError({{metal + "/textures", core::Json::object()}}), Problem::MissingBinding);
-    EXPECT_EQ(parseError({{metal + "/samplers/1", 256}}), Problem::BindingRange);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].size = 24; }), Problem::BlockSize);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).codes[1].blockNames[0].second.clear(); }), Problem::OpenGlBlock);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).codes[1].blockNames.emplace_back(2, "extra"); }), Problem::OpenGlBlock);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).codes[0].textures.clear(); }), Problem::MissingBinding);
 
     // Materials write every uniform inside its block.
-    EXPECT_EQ(parseError({{program + "/blocks/0/members/0/offset", 4}}), Problem::UniformLayout);
-    EXPECT_EQ(parseError({{program + "/blocks/0/members/0/count", 2}}), Problem::UniformLayout);
-    EXPECT_EQ(parseError({{program + "/blocks/0/members/0/count", 0}}), Problem::UniformLayout);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].members[0].offset = 4; }), Problem::UniformLayout);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].members[0].count = 2; }), Problem::UniformLayout);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].members[0].count = 0; }), Problem::UniformLayout);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].members[0].offset = 4294967295; }), Problem::UniformLayout);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].size = 4294967280; }), std::nullopt);
+}
 
-    // Counts, sizes, offsets and slots read in 64 bits, so a number past 32 bits never wraps around to one that fits.
-    EXPECT_EQ(parseError({{program + "/outputs", 4294967297}}), Problem::Outputs);
-    EXPECT_EQ(parseError({{program + "/pairs/0/texture", 4294967297}}), Problem::SlotRange);
-    EXPECT_EQ(parseError({{program + "/pairs/0/sampler", -4294967295}}), Problem::SlotRange);
-    EXPECT_EQ(parseError({{program + "/blocks/0/size", 4294967312}}), Problem::BlockSize);
-    EXPECT_EQ(parseError({{program + "/blocks/0/members/0/offset", 4294967296}}), Problem::UniformLayout);
-    EXPECT_EQ(parseError({{program + "/blocks/0/members/0/count", 4294967297}}), Problem::UniformLayout);
+// A package reads its index alone, and the code of a program decodes on the queue of preparations, only the chunks of the programs that a draw asks for.
+TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
+    // Forty copies of the program with sources of their own fill several chunks of each target.
+    Contents contents = test::ShaderPackages::small();
+    std::vector<graphics::ShaderPackageWriter::Source> metal{contents.sources[0]};
+    std::vector<graphics::ShaderPackageWriter::Source> glsl{contents.sources[1]};
+    for (int copy = 0; copy < 40; ++copy) {
+        graphics::ShaderPackage::Program program = contents.programs.front();
+        program.name = std::format("sprite_{}", copy);
+        metal.push_back({.target = test::ShaderPackages::kMetalMacos, .code = test::ShaderPackages::bytes(std::format("void main() {{ /* {} */ }}", copy))});
+        glsl.push_back({.target = test::ShaderPackages::kGlsl430, .code = test::ShaderPackages::bytes(std::format("void main() {{ /* {} */ }}", copy))});
+        program.codes[0].vertex.source = program.codes[0].fragment.source = metal.size() - 1;
+        program.codes[1].vertex.source = program.codes[1].fragment.source = glsl.size() - 1;
+        contents.programs.push_back(std::move(program));
+    }
+
+    for (graphics::ShaderPackage::Program& program : contents.programs) {
+        program.codes[1].vertex.source = program.codes[1].fragment.source = program.codes[1].vertex.source + metal.size();
+    }
+
+    contents.sources = metal;
+    contents.sources.insert(contents.sources.end(), glsl.begin(), glsl.end());
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
+    const std::shared_ptr<const graphics::ShaderPackage>& package = shader.getResource()->package;
+    EXPECT_EQ(package->getChunkCount(), 6U);
+    EXPECT_EQ(package->getDecodedChunkCount(), 0U);
+
+    test::EngineFixture fixture;
+    gpu::NullDevice device(gpu::Device::Language::MetalMacos);
+    (void)shader.getResource()->getProgram(device, fixture.engine().getGraphics().getPreparations(), "sprite_39");
+    EXPECT_EQ(package->getDecodedChunkCount(), 1U);
 }
 
 // The renderer makes each of its programs the first time a draw needs it, so starting an engine compiles no shader and a frame of sprites compiles only the sprite program.
@@ -229,40 +257,60 @@ TEST_F(ShaderTest, MakesTheProgramsOfTheRendererWhenDrawsFirstNeedThem) {
     EXPECT_EQ(shaders(), 1);
 }
 
+// The frame thread finds a program by its name without building a string of it, so handing a program of a long name to the GPU device once its decode ended, asking for it and making it again allocate nothing, whatever frame the decode ends in.
+TEST_F(ShaderTest, FindsProgramsOfLongNamesWithoutAllocating) {
+    constexpr std::string_view kName = "sprite_with_a_name_longer_than_any_string_keeps_inline";
+    graphics::ShaderPackageWriter::Contents contents = test::ShaderPackages::small();
+    contents.programs[0].name = std::string(kName);
+    contents.programs[0].program = std::string(kName);
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
+    test::EngineFixture fixture;
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    shader.request(graphics, kName);
+    EXPECT_EQ(graphics.getPreparations().drain(), nullptr);
+    gpu::NullDevice metal(gpu::Device::Language::MetalMacos);
+    static_cast<void>(shader.getResource()->getProgram(metal, graphics.getPreparations(), kName));
+
+    const test::AllocationTracker tracker;
+    graphics.processPreparations();
+    EXPECT_TRUE(shader.hasProgram(kName));
+    shader.request(graphics, kName);
+    static_cast<void>(shader.getResource()->getProgram(metal, graphics.getPreparations(), kName));
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
 // A package compiled without the language of the device names the program and the command that compiles it again, and only the programs with code in the language of the device start compiling ahead.
 TEST_F(ShaderTest, NamesTheLanguageAProgramLacks) {
-    const graphics::Shader shader = graphics::Shader::parse(test::TestFiles::bytes(kSmallShader));
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
+    test::EngineFixture fixture;
+    core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
     gpu::NullDevice gles(gpu::Device::Language::Glsl300es);
     try {
-        (void)shader.getResource()->getProgram(gles, "sprite");
+        (void)shader.getResource()->getProgram(gles, preparations, "sprite");
         ADD_FAILURE() << "A program without the language of the device was made.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The shader program \"small/sprite\" has no code for the graphics API that this device draws with. Compile it again with \"haylen app shaders\".");
     }
 
-    test::EngineFixture fixture;
-    core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
-    shader.getResource()->prepare(gles, preparations);
+    shader.getResource()->prepare(gles, preparations, "sprite");
     EXPECT_EQ(gles.getPreparedPrograms(), 0);
     gpu::NullDevice metal(gpu::Device::Language::MetalMacos);
-    shader.getResource()->prepare(metal, preparations);
+    const graphics::ShaderResource::Decode& decode = shader.getResource()->request(metal, preparations, "sprite");
+    decode.task.wait();
+    shader.getResource()->prepare(metal, preparations, "sprite");
     EXPECT_EQ(metal.getPreparedPrograms(), 1);
-    EXPECT_NE(shader.getResource()->getProgram(metal, "sprite").program.get().id, 0U);
+    EXPECT_NE(shader.getResource()->getProgram(metal, preparations, "sprite").program.get().id, 0U);
 }
 
-// The SPIR-V target holds each module as the Base64 text of its words and names the descriptor set and the binding of every slot, which reach the device as they are.
-TEST_F(ShaderTest, DecodesTheSpirvModulesAndTheirDescriptorSets) {
-    const std::string program = "/programs/sprite";
-    core::Json document = core::Json::parse(kSmallShader);
-    document["sources"].push_back("AwIjBwAAAQA=");
-    // clang-format off
-    document[core::Json::json_pointer(program + "/targets/spirv")] = core::Json::parse(R"({"vertex": {"source": 1, "entry": "main"}, "fragment": {"source": 1, "entry": "main"},
-        "blocks": {"1": {"set": 0, "binding": 1}}, "textures": {"1": {"set": 1, "binding": 1}}, "samplers": {"1": {"set": 1, "binding": 65}}})");
-    // clang-format on
-    const graphics::Shader shader = graphics::Shader::parse(test::TestFiles::bytes(document.dump()));
+// The SPIR-V target holds each module as the bytes of its words and names the descriptor set and the binding of every slot, which reach the device as they are.
+TEST_F(ShaderTest, ReadsTheSpirvModulesAndTheirDescriptorSets) {
+    const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 1, .binding = 1}, {.slot = 1, .set = 1, .binding = 65}};
+    const std::vector<std::byte> module{std::byte{0x03}, std::byte{0x02}, std::byte{0x23}, std::byte{0x07}, std::byte{0x00}, std::byte{0x00}, std::byte{0x01}, std::byte{0x00}};
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, module, bindings)));
 
+    test::EngineFixture fixture;
     gpu::NullDevice vulkan(gpu::Device::Language::Spirv);
-    const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, "sprite").program.get());
+    const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite").program.get());
     EXPECT_EQ(record.vertexBytes, 8U);
     EXPECT_EQ(record.fragmentBytes, 8U);
     ASSERT_EQ(record.blocks.size(), 1U);
@@ -275,49 +323,33 @@ TEST_F(ShaderTest, DecodesTheSpirvModulesAndTheirDescriptorSets) {
     EXPECT_EQ(record.samplers.front().set, 1);
     EXPECT_EQ(record.samplers.front().binding, 65);
 
-    // The cases below give the small shader one source, which the SPIR-V target reads too.
-    core::Json spirv = document.at(core::Json::json_pointer(program + "/targets/spirv"));
-    spirv["vertex"]["source"] = 0;
-    spirv["fragment"]["source"] = 0;
-    EXPECT_EQ(parseError({{"/sources/0", "AwIj"}, {program + "/targets/spirv", spirv}}), Problem::Code);
-    EXPECT_EQ(parseError({{"/sources/0", "AwIjBwAAAQA="}, {program + "/targets/spirv", spirv}}), std::nullopt);
-    spirv["samplers"]["1"] = 65;
-    EXPECT_TRUE(parseError({{"/sources/0", "AwIjBwAAAQA="}, {program + "/targets/spirv", spirv}}).has_value());
+    // A module that holds no whole words fails where a draw needs it.
+    const graphics::Shader broken = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(6), bindings)));
+    EXPECT_THROW((void)broken.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite"), graphics::ShaderPackageError);
 }
 
-// A shader that reloads takes the SPIR-V modules of its new package, so the next program runs the edited code.
-TEST_F(ShaderTest, ReplacesTheSpirvModulesWhenItReloads) {
-    const std::string program = "/programs/sprite";
-    core::Json document = core::Json::parse(kSmallShader);
-    document["sources"].push_back("AwIjBwAAAQA=");
-    // clang-format off
-    document[core::Json::json_pointer(program + "/targets/spirv")] = core::Json::parse(R"({"vertex": {"source": 1, "entry": "main"}, "fragment": {"source": 1, "entry": "main"},
-        "blocks": {"1": {"set": 0, "binding": 1}}, "textures": {"1": {"set": 1, "binding": 1}}, "samplers": {"1": {"set": 1, "binding": 65}}})");
-    // clang-format on
-    graphics::Shader shader = graphics::Shader::parse(test::TestFiles::bytes(document.dump()));
-    document["sources"][1] = "AwIjBwAAAQAAAAAA";
-    shader.replace(graphics::Shader::parse(test::TestFiles::bytes(document.dump())));
+// A shader that reloads takes the code of its new package, so the next program runs the edited code.
+TEST_F(ShaderTest, ReplacesTheCodeWhenItReloads) {
+    const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 1, .binding = 1}, {.slot = 1, .set = 1, .binding = 65}};
+    graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(8), bindings)));
+    shader.replace(graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(12), bindings))));
 
+    test::EngineFixture fixture;
     gpu::NullDevice vulkan(gpu::Device::Language::Spirv);
-    const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, "sprite").program.get());
+    const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite").program.get());
     EXPECT_EQ(record.vertexBytes, 12U);
     EXPECT_EQ(record.fragmentBytes, 12U);
 }
 
-// The target of a port holds the code that the shader tool of the port wrote as Base64 text of bytes in any count, with the descriptor set and the binding of every slot, which reach the device of the port as they are.
-TEST_F(ShaderTest, DecodesTheCodeOfAPortAndItsBindings) {
-    const std::string program = "/programs/sprite";
-    core::Json document = core::Json::parse(kSmallShader);
-    document["sources"].push_back("UE9SVA==");
-    // clang-format off
-    document[core::Json::json_pointer(program + "/targets/port")] = core::Json::parse(R"({"vertex": {"source": 1, "entry": "main"}, "fragment": {"source": 1, "entry": "main"},
-        "blocks": {"1": {"set": 2, "binding": 3}}, "textures": {"1": {"set": 4, "binding": 5}}, "samplers": {"1": {"set": 4, "binding": 6}}})");
-    // clang-format on
-    const graphics::Shader shader = graphics::Shader::parse(test::TestFiles::bytes(document.dump()));
+// The target of a port holds the code that the shader tool of the port wrote, bytes in any count, with the descriptor set and the binding of every slot, which reach the device of the port as they are.
+TEST_F(ShaderTest, ReadsTheCodeOfAPortAndItsBindings) {
+    const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 2, .binding = 3}, {.slot = 1, .set = 4, .binding = 5}, {.slot = 1, .set = 4, .binding = 6}};
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kPort, test::ShaderPackages::bytes("PORT"), bindings)));
 
+    test::EngineFixture fixture;
     gpu::NullDevice port(gpu::Device::Language::Port, gpu::NullDevice::getDefaultCapabilities(), gpu::Device::Api::Port);
     EXPECT_EQ(port.getApi(), gpu::Device::Api::Port);
-    const gpu::NullDevice::ProgramRecord& record = port.getProgramRecord(shader.getResource()->getProgram(port, "sprite").program.get());
+    const gpu::NullDevice::ProgramRecord& record = port.getProgramRecord(shader.getResource()->getProgram(port, fixture.engine().getGraphics().getPreparations(), "sprite").program.get());
     EXPECT_EQ(record.vertexBytes, 4U);
     EXPECT_EQ(record.fragmentBytes, 4U);
     ASSERT_EQ(record.blocks.size(), 1U);
@@ -328,12 +360,6 @@ TEST_F(ShaderTest, DecodesTheCodeOfAPortAndItsBindings) {
     EXPECT_EQ(record.textures.front().binding, 5);
     ASSERT_EQ(record.samplers.size(), 1U);
     EXPECT_EQ(record.samplers.front().binding, 6);
-
-    core::Json code = document.at(core::Json::json_pointer(program + "/targets/port"));
-    code["vertex"]["source"] = 0;
-    code["fragment"]["source"] = 0;
-    EXPECT_EQ(parseError({{"/sources/0", "@@@"}, {program + "/targets/port", code}}), Problem::Code);
-    EXPECT_EQ(parseError({{"/sources/0", "UE9SVA=="}, {program + "/targets/port", code}}), std::nullopt);
 }
 
 TEST_F(ShaderTest, ReportsAFullShaderPool) {
@@ -343,7 +369,7 @@ TEST_F(ShaderTest, ReportsAFullShaderPool) {
     std::string error;
     try {
         while (shaders.size() <= static_cast<std::size_t>(gpu::NullDevice::kProgramPoolSize)) {
-            shaders.push_back(graphics::Shader::parse(test::TestFiles::bytes(kSmallShader)));
+            shaders.push_back(graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small())));
             (void)shaders.back().getProgram(device, "sprite");
         }
     } catch (const std::runtime_error& failure) {

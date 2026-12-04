@@ -51,13 +51,9 @@ int Shader::getComponentCount(UniformType type) noexcept {
 Shader Shader::parse(std::span<const std::uint8_t> bytes, std::string_view file) {
     auto resource = std::make_shared<ShaderResource>();
     try {
-        resource->read(core::Json::parse(bytes.begin(), bytes.end()));
+        resource->read(ShaderPackage::read(std::vector<std::uint8_t>(bytes.begin(), bytes.end())));
     } catch (const ShaderPackageError& error) {
         throw ShaderPackageError(error.getProblem(), file);
-    } catch (const core::Json::exception&) {
-        throw ShaderPackageError(ShaderPackageError::Problem::Structure, file);
-    } catch (const std::invalid_argument&) {
-        throw ShaderPackageError(ShaderPackageError::Problem::Structure, file);
     }
 
     return Shader(std::move(resource));
@@ -104,7 +100,44 @@ const Shader::TextureSlot* Shader::findTexture(std::string_view name) const {
 }
 
 bool Shader::hasProgram(std::string_view name) const {
-    return getChecked().programs.contains(std::string(name));
+    return getChecked().programs.contains(name);
+}
+
+std::vector<std::string> Shader::getSourcePrograms() const {
+    std::vector<std::string> names;
+    for (const auto& [name, info] : getChecked().programs) {
+        if (std::ranges::find(names, info.program) == names.end()) {
+            names.push_back(info.program);
+        }
+    }
+
+    std::ranges::sort(names);
+    return names;
+}
+
+std::optional<std::string> Shader::findVariant(std::string_view program, std::span<const std::string_view> features) const {
+    const ShaderResource& shader = getChecked();
+    for (const auto& [name, info] : shader.programs) {
+        if (info.program == program && std::ranges::equal(shader.package->getFeatureNames(info.key), features)) {
+            return name;
+        }
+    }
+
+    return std::nullopt;
+}
+
+std::vector<std::string_view> Shader::getFeatures() const {
+    std::vector<std::string_view> names;
+    for (const ShaderPackage::Feature& feature : getChecked().package->getFeatures()) {
+        names.emplace_back(feature.name);
+    }
+
+    return names;
+}
+
+std::vector<std::string_view> Shader::getProgramFeatures(std::string_view program) const {
+    const ShaderResource& shader = getChecked();
+    return shader.package->getFeatureNames(shader.getInfo(program).key);
 }
 
 std::uint32_t Shader::getVersion() const {
@@ -118,7 +151,7 @@ const Shader::Program& Shader::getProgram(Device& device, std::string_view progr
         shader.graveyard = device.state->graveyard;
     }
 
-    return shader.getProgram(device.getGpu(), program);
+    return shader.getProgram(device.getGpu(), device.getPreparations(), program);
 }
 
 std::optional<int> Shader::findAttribute(std::string_view program, std::string_view input) const {
@@ -126,8 +159,20 @@ std::optional<int> Shader::findAttribute(std::string_view program, std::string_v
     return attribute != nullptr ? std::optional(attribute->location) : std::nullopt;
 }
 
+void Shader::request(Device& device, std::string_view program) const {
+    ShaderResource& shader = getWritable();
+    if (shader.compiled.contains(program)) {
+        return;
+    }
+
+    const ShaderResource::Decode& decode = shader.request(device.getGpu(), device.getPreparations(), program);
+    device.prepareDecoded(resource, std::string(program), decode.task);
+}
+
 void Shader::prepare(Device& device) const {
-    getChecked().prepare(device.getGpu(), device.getPreparations());
+    for (const auto& [name, info] : getChecked().programs) {
+        request(device, name);
+    }
 }
 
 gpu::Device::Pipeline Shader::findPipeline(std::uint64_t key) const {
@@ -153,9 +198,9 @@ void Shader::replace(const Shader& fresh) {
     target.blocks = source.blocks;
     target.uniforms = source.uniforms;
     target.textures = source.textures;
-    target.sources = source.sources;
-    target.modules = source.modules;
+    target.package = source.package;
     target.programs = source.programs;
+    target.decodes.clear();
     ++target.version;
 }
 

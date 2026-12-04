@@ -15,7 +15,6 @@
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ViewLight3D.hpp"
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -74,7 +73,7 @@ struct LensFlares3D::State {
 
     State(graphics::Device& graphics, const Options& settings);
 
-    void loadShader();
+    void loadShader(const Shaders3D& shaders);
     [[nodiscard]] Flares& prepareFlares(std::size_t view, int width, int height);
     void prepareSeen(Seen& seen, int width);
     void measureSeen(const Frame& frame, const Seen& seen);
@@ -122,12 +121,12 @@ void LensFlares3D::Options::check() const {
     }
 }
 
-void LensFlares3D::State::loadShader() {
+void LensFlares3D::State::loadShader(const Shaders3D& shaders) {
     if (shader) {
         return;
     }
 
-    shader = graphics::Shader::parse(core::EmbeddedFiles::getFlare3DShader());
+    shader = shaders.get("flare3d");
     shader->prepare(device);
 }
 
@@ -249,7 +248,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
         return {.light = frame.light};
     }
 
-    current.loadShader();
+    current.loadShader(frame.shaders);
     current.placements.clear();
     current.flaring.clear();
     for (const RenderWorld3D::LightOptions& light : frame.lights) {

@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -43,7 +42,7 @@ struct Smaa3D::State {
 
     State(graphics::Device& graphics, const Options& settings);
 
-    void loadShader();
+    void loadShader(const Shaders3D& shaders);
     [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height);
     [[nodiscard]] static int getReachedSteps(int steps, int reach) noexcept;
 
@@ -73,12 +72,12 @@ void Smaa3D::Options::check() const {
     }
 }
 
-void Smaa3D::State::loadShader() {
+void Smaa3D::State::loadShader(const Shaders3D& shaders) {
     if (shader) {
         return;
     }
 
-    shader = graphics::Shader::parse(core::EmbeddedFiles::getSmaa3DShader());
+    shader = shaders.get("smaa3d");
     shader->prepare(device);
 }
 
@@ -155,7 +154,7 @@ std::vector<std::string> Smaa3D::getTileChanges(int reach) const {
 // The edges of the light, the weights of each edge and the blend of the light by its weights each take a pass of their own, the last into the output image of the view.
 Antialiasing3D::Result Smaa3D::render(const Frame& frame) {
     State& current = *state;
-    current.loadShader();
+    current.loadShader(frame.shaders);
     const State::Images& images = current.prepareImages(frame.view, frame.width, frame.height);
     const Options& options = current.options;
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});

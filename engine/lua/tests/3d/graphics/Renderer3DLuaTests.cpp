@@ -269,7 +269,7 @@ TEST_F(Renderer3DLuaTest, TakesTheToneMappingThatTheCameraNames) {
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     EXPECT_NE(render("graphics3d.render(world, camera)").find("No tone mapping of 3D views has the name \"soft\". Add the tone mapping with \"addToneMapping\" before a camera names it."), std::string::npos);
     EXPECT_NE(lua("graphics3d.addToneMapping('agx', assets.shader('shaders/soft.shader'))").find("Another tone mapping of 3D views already has the name \"agx\"."), std::string::npos);
-    EXPECT_NE(lua("graphics3d.addToneMapping('tint', assets.shader('shaders/tint.shader'))").find("The shader of the tone mapping of 3D views \"tint\" holds no program \"output3d\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addToneMapping('tint', assets.shader('shaders/tint.shader'))").find("The shader of the tone mapping of 3D views \"tint\" holds no variant of one program with the features of a color table and an automatic exposure."), std::string::npos);
     EXPECT_NE(lua("camera.outputColorSpace = 'adobeRgb'").find("adobeRgb"), std::string::npos);
 }
 

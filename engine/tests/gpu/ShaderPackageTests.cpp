@@ -28,7 +28,7 @@ TEST_P(GpuShaderPackageTest, MakesEveryProgramOfTheRenderer) {
         const std::shared_ptr<graphics::ShaderResource>& resource = shader.getResource();
         resource->graveyard = programGraveyard;
         for (const auto& [name, info] : resource->programs) {
-            EXPECT_NO_THROW(static_cast<void>(resource->getProgram(device(), name))) << "The program \"" << resource->name << "/" << name << "\" did not make.";
+            EXPECT_NO_THROW(static_cast<void>(resource->getProgram(device(), getPreparations(), name))) << "The program \"" << resource->name << "/" << name << "\" did not make.";
             ++programs;
         }
     }

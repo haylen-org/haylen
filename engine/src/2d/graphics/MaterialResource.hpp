@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -20,6 +22,13 @@ struct MaterialResource {
 
     // The submission of the renderer that last kept the material alive until it ends.
     std::uint64_t retainEpoch = 0;
+
+    // The names of the variants of `Material::kVariants` in the shader, which the version of the shader they were found for keeps until the shader takes new contents.
+    std::array<std::string, 10> programs;
+    std::uint32_t programsVersion = 0;
+
+    // The name of a variant of `Material::kVariants` in the shader, found again once the shader took new contents.
+    [[nodiscard]] const std::string& getProgram(std::size_t variant);
 
     // Appends the uniform blocks of the shader one after another, each at its size, with the values that fit their uniforms and zeros elsewhere.
     void pack(std::vector<std::uint8_t>& bytes) const;

@@ -16,6 +16,7 @@
 #include "gpu/ImageRules.hpp"
 #include "graphics/BufferResource.hpp"
 #include "graphics/DeviceState.hpp"
+#include "graphics/ShaderResource.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -161,6 +162,34 @@ gpu::Device& Device::getGpu() noexcept {
 
 core::SerialQueue& Device::getPreparations() noexcept {
     return state->preparations;
+}
+
+void Device::prepareDecoded(const std::shared_ptr<ShaderResource>& shader, std::string program, core::TaskHandle decode) {
+    const bool kept = std::ranges::any_of(state->preparing, [&](const DeviceState::Preparation& preparation) { return preparation.program == program && preparation.shader.lock() == shader; });
+    if (!kept) {
+        state->preparing.push_back({.shader = shader, .program = std::move(program), .decode = std::move(decode), .version = shader->version});
+    }
+}
+
+// A shader whose contents changed or whose last handle went since its decode started has nothing left to prepare, and a decode that failed reaches the draw that needs the program.
+void Device::processPreparations() {
+    // clang-format off
+    std::erase_if(state->preparing, [this](const DeviceState::Preparation& preparation) {
+        if (!preparation.decode.isDone()) {
+            return false;
+        }
+
+        const std::shared_ptr<ShaderResource> shader = preparation.shader.lock();
+        if (shader && shader->version == preparation.version && !shader->compiled.contains(preparation.program)) {
+            const auto found = shader->decodes.find(preparation.program);
+            if (found != shader->decodes.end() && !found->second.outcome->failure) {
+                shader->prepare(*state->gpu, state->preparations, preparation.program);
+            }
+        }
+
+        return true;
+    });
+    // clang-format on
 }
 
 // An image of Display P3 reaches the GPU as the half floats of a prepared image, which this converts on the frame thread.

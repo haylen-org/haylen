@@ -268,7 +268,7 @@ Result: `id` and `folder`.
 haylen project inspect [app] [--target] [--config] [--engine-config] [--architecture]
 ```
 
-Shows the resolved project of the app for a target without generating anything. It shows the target, the backend and the SDK slice of every architecture, and the oldest system version with where it comes from and why. It lists the plugins in load order with their parameters. It lists the settings of the sections of `platforms` that apply to the target, each with the key of `haylen.json` it comes from or, for a setting that the app leaves out, the default of the backend, such as `platforms.ios.devices`, with the `afterPrepare` scripts of the app, and every merged contribution with its owners. Each part is a group with a table.
+Shows the resolved project of the app for a target without generating anything. It shows the target, the backend and the SDK slice of every architecture, and the oldest system version with where it comes from and why. It lists the plugins in load order with their parameters. It lists the settings of the sections of `platforms` that apply to the target, each with the key of `haylen.json` it comes from or, for a setting that the app leaves out, the default of the backend, such as `platforms.ios.devices`, with the `afterPrepare` scripts of the app, and every merged contribution with its owners. It lists the shader packages of 3D with the variants and the bytes that the [features of 3D](../3d/rendering.md#features-of-3d) of the app keep against the full packages of the SDK, which the content tool of the desktop SDK of this machine measures without writing anything, so the command stops with the `haylen sdk build` command to run when no installed SDK holds that tool. Each part is a group with a table.
 
 ```text
 Haylen Tests for web, Debug, with the backend web
@@ -288,7 +288,18 @@ Contributions  2
   webModule  native-demo  {"path": "web/native-demo.js"}
 ```
 
-Result: `app`, `backend`, `identity` and `targets`. The `app` holds `folder`, `name`, `identifier`, `identifierGenerated`, which is `true` for an identifier that the tooling generated, `version`, `build`, `category`, which is `null` without one, and `kind`. The `targets` hold one entry per architecture, with `target`, `targetName`, `platform`, `kind`, `engineConfiguration`, `sdk`, `minimumSystemVersion`, `plugins`, `contributions`, `settings`, `nativeLibraries` and `permissions`. The `minimumSystemVersion` holds `value`, `origin` and `justification`, and each contribution holds `type`, `fields`, `owners` and `origins`. The `settings` hold each key of each section with its `value` and its `origin`, such as `haylen.json at platforms.apple.team`, or a sentence that names the default of the backend.
+The group of the shader packages of 3D lists every package. On Linux, for an app whose `graphics3d.features` is `["shadows"]`, it starts like this:
+
+```text
+Shaders of 3D  25
+  Package     Variants  Bytes
+  bloom3d     4 of 4    7 KB of 7 KB
+  contact3d   0 of 2    0 KB of 8 KB
+  denoise3d   0 of 2    0 KB of 9 KB
+  exposure3d  3 of 3    4 KB of 4 KB
+```
+
+Result: `app`, `backend`, `identity`, `targets` and `shaders`. The `shaders` hold `declared`, which is `false` for an app without `graphics3d.features`, `bytes` and `fullBytes` of every package, and `packages`, each with `name`, `keptVariants`, `variants`, `bytes` and `fullBytes`. The `app` holds `folder`, `name`, `identifier`, `identifierGenerated`, which is `true` for an identifier that the tooling generated, `version`, `build`, `category`, which is `null` without one, and `kind`. The `targets` hold one entry per architecture, with `target`, `targetName`, `platform`, `kind`, `engineConfiguration`, `sdk`, `minimumSystemVersion`, `plugins`, `contributions`, `settings`, `nativeLibraries` and `permissions`. The `minimumSystemVersion` holds `value`, `origin` and `justification`, and each contribution holds `type`, `fields`, `owners` and `origins`. The `settings` hold each key of each section with its `value` and its `origin`, such as `haylen.json at platforms.apple.team`, or a sentence that names the default of the backend.
 
 ## Machine and SDKs
 
@@ -436,7 +447,7 @@ The commands of protected releases are explained in the [content guide](../conte
 haylen content build [app] --target <name> [--previous-release <folder>]
 ```
 
-Builds the protected release of the app with the content tool of the desktop SDK of this machine. It follows the last release of the build folder, or the release that `--previous-release` names, so unchanged content keeps its shards.
+Builds the protected release of the app with the content tool of the desktop SDK of this machine. The release carries the shader packages of 3D that the [features of 3D](../3d/rendering.md#features-of-3d) of the app keep, which the tool writes from the SDK of the target as a Release build does, so the command stops with the `haylen sdk build` command to run when no installed SDK holds the target. It follows the last release of the build folder, or the release that `--previous-release` names, so unchanged content keeps its shards.
 
 Result: `profile`, `folder`, `shipped` (the part that ships inside the app) and `packs` (each named pack with its folder).
 

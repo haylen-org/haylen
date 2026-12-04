@@ -47,8 +47,8 @@ else()
 endif()
 # The Metal device loads the programs of the renderer from the libraries that the build precompiled and compiles the other sources in the compiler service of Metal.
 if("metal" IN_LIST HAYLEN_GRAPHICS_APIS)
-  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/metal/PrecompiledLibrariesTests.mm" "${haylen_tests_dir}/gpu/metal/LibraryCacheTests.mm")
-  set_source_files_properties("${haylen_tests_dir}/gpu/metal/PrecompiledLibrariesTests.mm" "${haylen_tests_dir}/gpu/metal/LibraryCacheTests.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/metal/MetalLibrariesTests.mm" "${haylen_tests_dir}/gpu/metal/LibraryCacheTests.mm")
+  set_source_files_properties("${haylen_tests_dir}/gpu/metal/MetalLibrariesTests.mm" "${haylen_tests_dir}/gpu/metal/LibraryCacheTests.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_link_libraries(haylen-gpu-tests PRIVATE "-framework Metal")
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -56,11 +56,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_libraries(haylen-gpu-tests PRIVATE X11::X11)
 endif()
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/conformance.glsl" SYMBOL getConformanceShader)
-# The materials of the image tests compile into every program of a material, the way `haylen app shaders` compiles the materials of apps.
-haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/scattered-sampling.glsl" SYMBOL getScatteredSamplingShader VARIANTS "sprite=" "sprite_lit=HAYLEN_LIT" "batch=HAYLEN_BATCH" "batch_lit=HAYLEN_BATCH,HAYLEN_LIT" "text=HAYLEN_TEXT" "text_lit=HAYLEN_TEXT,HAYLEN_LIT" "mesh=HAYLEN_MESH" "mesh_lit=HAYLEN_MESH,HAYLEN_LIT" "shape=HAYLEN_SHAPE" "shape_lit=HAYLEN_SHAPE,HAYLEN_LIT")
-haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/backdrop-shift.glsl" SYMBOL getBackdropShiftShader VARIANTS "sprite=" "sprite_lit=HAYLEN_LIT" "batch=HAYLEN_BATCH" "batch_lit=HAYLEN_BATCH,HAYLEN_LIT" "text=HAYLEN_TEXT" "text_lit=HAYLEN_TEXT,HAYLEN_LIT" "mesh=HAYLEN_MESH" "mesh_lit=HAYLEN_MESH,HAYLEN_LIT" "shape=HAYLEN_SHAPE" "shape_lit=HAYLEN_SHAPE,HAYLEN_LIT")
-# The tone mapping of the image tests of 3D compiles into the four programs of a tone mapping, the way `haylen app shaders` compiles the tone mappings of apps.
-haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/soft-tone.glsl" SYMBOL getSoftToneShader VARIANTS "output3d=" "output3d_lut=HAYLEN_LUT" "output3d_auto=HAYLEN_AUTO_EXPOSURE" "output3d_lut_auto=HAYLEN_LUT,HAYLEN_AUTO_EXPOSURE")
+# The materials of the image tests compile into every variant of a material that the shader library declares, the way `haylen app shaders` compiles the materials of apps.
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/scattered-sampling.glsl" SYMBOL getScatteredSamplingShader)
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/backdrop-shift.glsl" SYMBOL getBackdropShiftShader)
+# The tone mapping of the image tests of 3D compiles into the four variants of a tone mapping that the shader library declares, the way `haylen app shaders` compiles the tone mappings of apps.
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/soft-tone.glsl" SYMBOL getSoftToneShader)
 haylen_enable_warnings(haylen-gpu-tests)
 # The drivers of a laptop with two GPUs read which one the tests want from variables of the executable itself, which the variable `HAYLEN_TEST_GPU_LOW_POWER` turns to the integrated GPU.
 if(WIN32)
@@ -75,9 +75,14 @@ if(HAYLEN_PLATFORM MATCHES "^(ios|tvos)$" AND NOT HAYLEN_CATALYST AND NOT CMAKE_
     "${haylen_tests_dir}/gpu/apple/GpuTestFiles.mm"
     "${haylen_tests_dir}/gpu/apple/GpuTestMain.cpp"
     "${haylen_tests_dir}/gpu/apple/HaylenGpuTestSceneDelegate.mm"
+    "${haylen_tests_dir}/gpu/apple/TestShaders.mm"
     ${haylen_gpu_references}
   )
   set_source_files_properties(${haylen_gpu_references} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/gpu")
+  # The app carries the shader packages of 3D of the build, which the engine fixtures play with.
+  get_target_property(haylen_gpu_shaders haylen-engine HAYLEN_SHADER_FILES)
+  target_sources(haylen-gpu-tests PRIVATE ${haylen_gpu_shaders})
+  set_source_files_properties(${haylen_gpu_shaders} PROPERTIES GENERATED ON MACOSX_PACKAGE_LOCATION "Resources/shaders/haylen-shaders")
   set_target_properties(haylen-gpu-tests PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>"
     MACOSX_BUNDLE ON
@@ -97,6 +102,7 @@ elseif(ANDROID)
     "${haylen_tests_dir}/gpu/android/GpuTestActivity.cpp"
     "${haylen_tests_dir}/gpu/android/GpuTestFiles.cpp"
     "${haylen_tests_dir}/gpu/android/GpuTestMain.cpp"
+    "${haylen_tests_dir}/gpu/android/TestShaders.cpp"
   )
   target_link_libraries(haylen-gpu-tests PRIVATE GTest::gtest android log)
   # The APK carries the library without its debug information, which would not fit the storage of small devices and emulators, while the tree keeps the whole library for the symbols of crashes.
@@ -108,18 +114,19 @@ elseif(ANDROID)
 elseif(EMSCRIPTEN)
   # The page preloads the reference images into its files and reads the images of the scenes that differ from them, at folders of their own.
   set_target_properties(haylen-gpu-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/web/GpuTestFiles.cpp")
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/web/GpuTestFiles.cpp" "${haylen_tests_dir}/gpu/web/TestShaders.cpp")
   target_link_libraries(haylen-gpu-tests PRIVATE GTest::gtest_main)
 else()
   # The simulators of iOS and tvOS run the tests as a plain executable that `simctl spawn` starts, never as an app bundle, which finds the reference images and its output folder in the paths file next to it, as the program of a machine does.
   set_target_properties(haylen-gpu-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>" MACOSX_BUNDLE OFF)
-  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/GpuTestFiles.cpp" "${haylen_tests_dir}/support/TestPaths.cpp" "${haylen_tests_dir}/support/TestProgram.cpp")
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/GpuTestFiles.cpp" "${haylen_tests_dir}/support/TestPaths.cpp" "${haylen_tests_dir}/support/TestProgram.cpp" "${haylen_tests_dir}/support/TestShaders.cpp")
   target_link_libraries(haylen-gpu-tests PRIVATE GTest::gtest)
   include("${haylen_tests_dir}/cmake/test-paths.cmake")
-  haylen_write_test_paths(haylen-gpu-tests data "${haylen_tests_dir}/data" gpuTestOutput "${CMAKE_BINARY_DIR}/gpu-test-output")
+  get_filename_component(haylen_gpu_tests_shaders "${HAYLEN_SHADERS_DIR}" DIRECTORY)
+  haylen_write_test_paths(haylen-gpu-tests data "${haylen_tests_dir}/data" gpuTestOutput "${CMAKE_BINARY_DIR}/gpu-test-output" shaders "${haylen_gpu_tests_shaders}")
 endif()
 
-# On the web the tests run in the page of `tests/web/gpu-tests.html`, which names the API through the environment and reads the images of the scenes that differ from their files as the runtime exits, before the files close. They wait for the GPU in turns of the event loop of the browser through the promise integration of WebAssembly, and read the reference images that the page preloads into the folder `/gpu` of its files.
+# On the web the tests run in the page of `tests/web/gpu-tests.html`, which names the API through the environment and reads the images of the scenes that differ from their files as the runtime exits, before the files close. They wait for the GPU in turns of the event loop of the browser through the promise integration of WebAssembly, and read the reference images and the shader packages of 3D that the page preloads into the folders `/gpu` and `/shaders` of its files.
 if(EMSCRIPTEN)
   target_link_options(haylen-gpu-tests PRIVATE
     -sJSPI
@@ -128,6 +135,7 @@ if(EMSCRIPTEN)
     -sSTACK_SIZE=1048576
     "-sEXPORTED_RUNTIME_METHODS=[ENV,FS,addOnExit]"
     "--preload-file=${haylen_tests_dir}/data/gpu@/gpu"
+    "--preload-file=${HAYLEN_SHADERS_DIR}@/shaders/haylen-shaders"
   )
   set_property(TARGET haylen-gpu-tests APPEND PROPERTY LINK_DEPENDS "${haylen_tests_dir}/web/gpu-tests.html")
   add_custom_command(TARGET haylen-gpu-tests POST_BUILD

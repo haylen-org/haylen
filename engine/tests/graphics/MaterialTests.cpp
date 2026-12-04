@@ -28,6 +28,7 @@
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
+#include "support/ShaderPackages.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::graphics2d {
@@ -101,8 +102,7 @@ TEST_F(MaterialTest, SetsUniformsByNameAndPacksThemInTheirBlocks) {
 
     EXPECT_THROW(graphics2d::Material{graphics::Shader{}}, std::invalid_argument);
     EXPECT_THROW((void)graphics2d::Material{}.getShader(), std::logic_error);
-    const std::string bare = R"({"format": "haylen-shader", "version": 5, "name": "bare", "sources": [], "programs": {"sprite": {"attributes": [], "blocks": [], "textures": [], "samplers": [], "pairs": [], "outputs": 1, "targets": {}}}})";
-    EXPECT_THROW(graphics2d::Material{graphics::Shader::parse(test::TestFiles::bytes(bare))}, std::invalid_argument);
+    EXPECT_THROW(graphics2d::Material{graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()))}, std::invalid_argument);
 }
 
 // A value an app sets every frame, such as a time, and the copy every frame packs of it reuse their storage.
