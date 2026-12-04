@@ -1,4 +1,4 @@
-// The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material or the threshold of hashed alpha, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen, `HAYLEN_SHADOWS` for a lit surface of a view whose lights cast shadows, `HAYLEN_OCCLUSION` for a lit surface of a view whose effects write the light of its screen, its occlusion image and its images of reflections and indirect light, `HAYLEN_LOG_DEPTH` for a view whose camera spreads its depth by the logarithm of the distance, `HAYLEN_GBUFFER` for the thin G-buffer of a view, where an opaque or masked surface writes its normal and roughness instead of its light, and `HAYLEN_MOTION` for a G-buffer that also writes how far each pixel moved since the frame before.
+// The forward program of the meshes of 3D, which draws a surface in linear light, times the exposure of its view, into the color image of the view. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material or the threshold of hashed alpha, `HAYLEN_LIT` for a surface that reflects the lights of its view by the metallic and roughness model of glTF, `HAYLEN_NORMAL` for a lit mesh with normals, while a lit mesh without them takes the normal of each face, `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, `HAYLEN_TANGENT` for such a surface of a mesh with tangents, while one without them takes the directions of its texture coordinates on the screen, `HAYLEN_SHADOWS` for a lit surface of a view whose lights cast shadows, `HAYLEN_OCCLUSION` for a lit surface of a view whose effects write the light of its screen, its occlusion image and its images of reflections and indirect light, `HAYLEN_TRANSMISSION` for a lit surface that lets the light behind it through, which reads a copy of the light of its view, its shadows and the light of its screen, `HAYLEN_LOG_DEPTH` for a view whose camera spreads its depth by the logarithm of the distance, `HAYLEN_GBUFFER` for the thin G-buffer of a view, where an opaque or masked surface writes its normal and roughness instead of its light, and `HAYLEN_MOTION` for a G-buffer that also writes how far each pixel moved since the frame before.
 @include haylen/view3d.glsl
 @include haylen/tone3d.glsl
 @include haylen/alpha3d.glsl
@@ -50,6 +50,9 @@ flat out vec4 motion_pixels;
 #ifdef HAYLEN_MASK
 out vec3 object_position;
 #endif
+#ifdef HAYLEN_TRANSMISSION
+flat out float model_scale;
+#endif
 flat out vec4 instance_tint;
 
 void main() {
@@ -86,17 +89,23 @@ void main() {
 #ifdef HAYLEN_MASK
     object_position = position;
 #endif
+#ifdef HAYLEN_TRANSMISSION
+    // The thickness of a transmissive surface follows the scale of its instance, the mean of the lengths of its axes.
+    model_scale = (length(model[0].xyz) + length(model[1].xyz) + length(model[2].xyz)) / 3.0;
+#endif
     instance_tint = tint;
 }
 @end
 
 @fs mesh3d_fs
-// The base color in linear light, which the renderer decodes from the sRGB of the material, the settings: the alpha cutoff, 1 when the base color texture holds sRGB values that the sampler does not decode, how the surface draws its alpha, 0 with an alpha of 1, 1 premultiplied over what lies behind it, 2 as the share of the samples of each pixel that it covers, 3 against the threshold of hashed alpha and 4 premultiplied and weighed by its distance for weighted transparency, and the turn of the noise of hashed alpha, below 0 for noise that stays on the surface, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode.
+// The base color in linear light, which the renderer decodes from the sRGB of the material, the settings: the alpha cutoff, 1 when the base color texture holds sRGB values that the sampler does not decode, how the surface draws its alpha, 0 with an alpha of 1, 1 premultiplied over what lies behind it, 2 as the share of the samples of each pixel that it covers, 3 against the threshold of hashed alpha and 4 premultiplied and weighed by its distance for weighted transparency, and the turn of the noise of hashed alpha, below 0 for noise that stays on the surface, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode, the transmission: its share, the index of refraction, the thickness in meters and 1 over the attenuation distance, and the attenuation color in linear light.
 layout(binding=2) uniform mesh3d_material {
     vec4 base_color;
     vec4 material_settings;
     vec4 surface;
     vec4 emission;
+    vec4 transmission;
+    vec4 attenuation;
 };
 
 // The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the clusters of the lights with a position, the size of a tile in pixels, the height of the image and 1 when its rows run from the bottom, and their near distance, the scale of their slices and their far distance, 1 in its first number when the effects of the view write the ambient occlusion into the occlusion image, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity.
@@ -169,6 +178,16 @@ layout(binding=8) uniform sampler view_occlusion_sampler;
 layout(binding=11) uniform texture2D view_reflections;
 layout(binding=12) uniform texture2D view_indirect;
 #endif
+#ifdef HAYLEN_TRANSMISSION
+// The copy of the light of the view that the transmissive surfaces show behind them, the light times the exposure of the view, kept compressed in a view of 8 bits, with smaller mip levels that blur it for rough surfaces, and the turn of the world into the clip space of the view with the size of the view in pixels, 1 when its rows run from the bottom and the count of the mip levels of the copy.
+layout(binding=5) uniform mesh3d_transmission {
+    mat4 transmission_view_projection;
+    vec4 transmission_pixels;
+};
+layout(binding=13) uniform texture2D view_copy;
+layout(binding=11) uniform sampler view_copy_sampler;
+flat in float model_scale;
+#endif
 #ifdef HAYLEN_COLOR
 in vec4 vertex_color;
 #endif
@@ -201,6 +220,7 @@ layout(location=1) out vec4 frag_motion;
 @include_block haylen_gamut3d
 @include_block haylen_srgb3d
 @include_block haylen_alpha3d
+@include_block haylen_expand3d
 
 #ifdef HAYLEN_LIT
 const float kPi = 3.14159265;
@@ -512,8 +532,10 @@ int find_cluster(float depth) {
 
 // The light of the surface: the direct light of each light without a position and of each light of the cluster of the pixel, which the shadows of a light that casts them hold back, and the light of the ambient and hemisphere lights, which act as a sky of their colors around the surface, whose diffuse light the occlusion darkens, since it comes from every side, and whose reflection it darkens by the narrower share that a surface reflects the sky from. A hemisphere light reflects the color of the side of its sky that the reflection of the view points to, turned toward the normal as the roughness spreads the reflection.
 vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float metallic, float roughness, float occlusion) {
-    vec3 diffuse_color = base * (1.0 - metallic);
-    vec3 f0 = mix(vec3(0.04), base, metallic);
+    // A dielectric reflects at a head-on view the share that its index of refraction gives, 0.04 for the default of 1.5, and the light that passes through a transmissive surface takes the place of the light it scatters.
+    vec3 diffuse_color = base * (1.0 - metallic) * (1.0 - transmission.x);
+    float reflectance = (transmission.y - 1.0) / (transmission.y + 1.0);
+    vec3 f0 = mix(vec3(reflectance * reflectance), base, metallic);
     float alpha = max(roughness * roughness, kMinAlpha);
     float n_dot_v = max(dot(n, v), 0.0001);
     vec3 reflected = normalize(mix(reflect(-v, n), n, alpha));
@@ -594,6 +616,29 @@ vec3 light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float
 #endif
     vec2 sky_share = reflect_sky(n_dot_v, roughness);
     return direct + diffuse_color / kPi * diffuse_light + mirrored * (f0 * sky_share.x + sky_share.y);
+}
+#endif
+
+#ifdef HAYLEN_TRANSMISSION
+// The light behind a transmissive surface that passes through it: the ray of the view bends into the surface by the index of refraction and leaves the volume behind it after its thickness, where the copy of the light of the view shows what lies there, blurred by the roughness as the index of refraction spreads it, tinted by the base color, by the attenuation color over the distance the light crossed, and by the share that the surface does not reflect.
+vec3 transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roughness) {
+    vec3 ray = refract(-v, n, 1.0 / transmission.y) * (transmission.z * model_scale);
+    vec4 clip = transmission_view_projection * vec4(p + ray, 1.0);
+    vec2 device = clip.xy / max(clip.w, 1e-6);
+    if (transmission_pixels.z < 0.5) {
+        device.y = -device.y;
+    }
+    float spread = roughness * clamp(transmission.y * 2.0 - 2.0, 0.0, 1.0);
+    float level = log2(max(transmission_pixels.x, transmission_pixels.y)) * spread;
+    vec3 behind = textureLod(sampler2D(view_copy, view_copy_sampler), device * 0.5 + 0.5, min(level, transmission_pixels.w - 1.0)).rgb;
+    if (light_counts.z > 0.5) {
+        behind = haylen_expand_light(behind);
+    }
+    vec3 crossed = transmission.w > 0.0 ? pow(attenuation.rgb, vec3(length(ray) * transmission.w)) : vec3(1.0);
+    float reflectance = (transmission.y - 1.0) / (transmission.y + 1.0);
+    float f0 = reflectance * reflectance;
+    float fresnel = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+    return behind / eye.w * base * crossed * (transmission.x * (1.0 - metallic) * (1.0 - fresnel));
 }
 #endif
 
@@ -697,7 +742,11 @@ void main() {
     emitted *= glow;
 #endif
     roughness = filter_roughness(roughness, n);
-    result.rgb = light_surface(n, v, world_position, surface_normal, result.rgb, metallic, roughness, occlusion) + emitted;
+    vec3 base = result.rgb;
+    result.rgb = light_surface(n, v, world_position, surface_normal, base, metallic, roughness, occlusion) + emitted;
+#ifdef HAYLEN_TRANSMISSION
+    result.rgb += transmit_light(n, v, world_position, base, metallic, roughness);
+#endif
 #endif
     // Opaque surfaces and the points that a hashed surface draws hide what lies behind them.
     if (material_settings.z < 0.5 || (material_settings.z > 2.5 && material_settings.z < 3.5)) {

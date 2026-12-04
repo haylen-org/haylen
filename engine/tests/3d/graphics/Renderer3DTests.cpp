@@ -708,6 +708,25 @@ TEST_F(Renderer3DTest, DrawsBlendedSurfacesByTheirFacesAndTheirDepthAndHashedOne
     EXPECT_EQ(frame.passes[2].draws, 3);
 }
 
+// A view with a transmissive surface ends its pass after the sky, copies its light into an image whose smaller levels the device fills, and draws the transmissive surface and the blended ones over the copy in a second pass.
+TEST_F(Renderer3DTest, CopiesTheLightOfAViewBehindItsTransmissiveSurfaces) {
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.transmission = 1.0F, .thickness = 0.5F})));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend})));
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    // The samples of the view resolve before the copy and again after the second pass.
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_GE(frame.passes.size(), 5U);
+    EXPECT_EQ(frame.passes[0].draws, 1);
+    EXPECT_EQ(frame.passes[1].draws, 1);
+    EXPECT_EQ(frame.passes[2].draws, 1);
+    EXPECT_EQ(frame.passes[3].draws, 2);
+    EXPECT_EQ(frame.passes[4].draws, 1);
+    EXPECT_EQ(frame.mipmapGenerations, 1);
+}
+
 // A camera that weighs its blended surfaces draws the others in the pass of its view, adds the weighted ones into their sums and multiplies their revealage in two passes of their own, and lays them over the view in a pass that also draws the overlays, while a blended surface that writes its depth stays sorted in the pass of the view and a camera that sorts draws one pass.
 TEST_F(Renderer3DTest, WeighsTheBlendedSurfacesOfACameraInPassesOfTheirOwn) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));

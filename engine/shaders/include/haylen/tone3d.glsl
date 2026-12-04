@@ -25,6 +25,13 @@ vec3 haylen_decode_srgb(vec3 encoded) {
 }
 @end
 
+// The expansion of the light that a view of 8 bits keeps compressed as x / (1 + x) on each channel back into light, up to 255 times white for a channel that reached 1, which a program pastes in with `@include_block haylen_expand3d`.
+@block haylen_expand3d
+vec3 haylen_expand_light(vec3 compressed) {
+    return compressed / max(1.0 - compressed, vec3(1.0 / 256.0));
+}
+@end
+
 // The curves that take the linear light of a 3D view to the linear colors of a display, the grading of the light before them, the expansion of the light that a view of 8 bits keeps compressed, and the fit of the gamut above, which the output of a view and the tone mappings of `haylen/output3d.glsl` run. A program pastes them into its fragment stage with `@include_block haylen_tone3d`. A curve returns colors from 0 to 1 that may reach a little past them, which the output clamps.
 @block haylen_tone3d
 // Takes the light through the rows of the matrix of white balance, hue and saturation of a grading.
@@ -109,9 +116,5 @@ vec3 haylen_neutral(vec3 light) {
     return mix(color, vec3(new_peak), toward_white);
 }
 @include_block haylen_gamut3d
-
-// Turns light that a view of 8 bits keeps compressed as x / (1 + x) on each channel back into light, up to 255 times white for a channel that reached 1.
-vec3 haylen_expand_light(vec3 compressed) {
-    return compressed / max(1.0 - compressed, vec3(1.0 / 256.0));
-}
+@include_block haylen_expand3d
 @end

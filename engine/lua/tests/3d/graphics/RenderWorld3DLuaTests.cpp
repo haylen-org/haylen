@@ -45,6 +45,7 @@ TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirOptionsAsProperties) {
     EXPECT_EQ(lua("other.overlay = true return tostring(material.overlay) .. ' ' .. tostring(graphics3d.newMaterial({overlay = true}).overlay)"), "true true");
     EXPECT_EQ(lua("return material.depthWrite .. ' ' .. graphics3d.newMaterial({alphaMode = 'hashed', depthWrite = 'prepass'}).depthWrite"), "auto prepass");
     EXPECT_EQ(lua("other.alphaMode = 'hashed' other.depthWrite = 'never' return material.alphaMode .. ' ' .. material.depthWrite"), "hashed never");
+    EXPECT_EQ(lua("local glass = graphics3d.newMaterial({transmission = 1, ior = 1.33, thickness = 0.1, attenuationColor = {r = 0.5, g = 1, b = 1, a = 1}, attenuationDistance = 2}) glass.thickness = 0.2 return f(glass.transmission, glass.ior) .. ' ' .. f(glass.thickness, glass.attenuationDistance) .. ' ' .. f(glass.attenuationColor.r) .. ' ' .. tostring(graphics3d.newMaterial().attenuationDistance == math.huge)"), "1.00 1.33 0.20 2.00 0.50 true");
 
     EXPECT_EQ(lua("return material.model .. ' ' .. f(material.metallic, material.roughness)"), "lit 0.00 0.50");
     fixture.runLua("material.model = 'unlit' material.metallic = 1 material.roughness = 0.2");

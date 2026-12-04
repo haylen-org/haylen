@@ -47,6 +47,18 @@ TEST_F(Material3DTest, RefusesSharesOutsideTheirRangeAndAColorThatIsNotFinite) {
     EXPECT_EQ(material.getVersion(), 1U);
 }
 
+// The transmission of a material is a share, its index of refraction 1 or more, its thickness 0 or more and its attenuation distance above 0, and only a lit surface whose alpha mode lets light through all of it transmits.
+TEST_F(Material3DTest, TakesTransmissionOnlyForALitSurfaceThatItPassesThroughWhole) {
+    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .transmission = 1.0F, .ior = 1.33F, .thickness = 0.2F, .attenuationDistance = 0.5F})));
+    EXPECT_THROW(static_cast<void>(Material3D::create({.transmission = 1.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.ior = 0.9F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.thickness = -1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.attenuationDistance = 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.attenuationColor = {.g = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.model = Material3D::Model::Unlit, .transmission = 0.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Hashed, .transmission = 0.5F})), std::invalid_argument);
+}
+
 // The metallic and roughness, normal and occlusion textures hold values, so a texture of colors there is a mistake that the material names, while its color textures take colors.
 TEST_F(Material3DTest, TakesOnlyLinearTexturesForItsValues) {
     test::EngineFixture fixture;

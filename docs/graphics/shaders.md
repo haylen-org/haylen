@@ -204,7 +204,7 @@ void main() {
 @end
 ```
 
-The file `haylen/tone3d.glsl` holds the curves that take the linear light of a 3D view to linear colors, the grading of the light before them, the expansion of the light of a view of 8 bits and the fit of a color into a gamut, the same functions that the output of a view runs, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. A program pastes them into its fragment stage with `@include_block haylen_tone3d`, the fit alone with `@include_block haylen_gamut3d`, and the decoding of sRGB values that a sampler does not decode, `haylen_decode_srgb`, with `@include_block haylen_srgb3d`. A curve returns colors from 0 to 1 that may reach a little past them, which the output of a view clamps.
+The file `haylen/tone3d.glsl` holds the curves that take the linear light of a 3D view to linear colors, the grading of the light before them, the expansion of the light of a view of 8 bits and the fit of a color into a gamut, the same functions that the output of a view runs, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. A program pastes them into its fragment stage with `@include_block haylen_tone3d`, the fit alone with `@include_block haylen_gamut3d`, the expansion of the light of a view of 8 bits alone with `@include_block haylen_expand3d`, and the decoding of sRGB values that a sampler does not decode, `haylen_decode_srgb`, with `@include_block haylen_srgb3d`. A curve returns colors from 0 to 1 that may reach a little past them, which the output of a view clamps.
 
 | Name | Kind | Meaning |
 | --- | --- | --- |

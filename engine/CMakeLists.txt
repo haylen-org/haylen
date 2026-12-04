@@ -957,7 +957,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/light.glsl" SYMBOL get
 
 # The outputs of views and the filters of images read the vertex stage of the programs that cover the viewport in the shader library, and the shadow program compiles for every mix of the alpha mask of a caster.
 # The variants of the mesh program take their names from their parts in this order, with the defines of each part.
-set(haylen_mesh3d_parts lit=HAYLEN_LIT normal=HAYLEN_NORMAL tangent=HAYLEN_TANGENT "maps=HAYLEN_MAPS,HAYLEN_UV" uv=HAYLEN_UV color=HAYLEN_COLOR mask=HAYLEN_MASK shadows=HAYLEN_SHADOWS occlusion=HAYLEN_OCCLUSION gbuffer=HAYLEN_GBUFFER motion=HAYLEN_MOTION logdepth=HAYLEN_LOG_DEPTH)
+set(haylen_mesh3d_parts lit=HAYLEN_LIT normal=HAYLEN_NORMAL tangent=HAYLEN_TANGENT "maps=HAYLEN_MAPS,HAYLEN_UV" uv=HAYLEN_UV color=HAYLEN_COLOR mask=HAYLEN_MASK shadows=HAYLEN_SHADOWS occlusion=HAYLEN_OCCLUSION transmission=HAYLEN_TRANSMISSION gbuffer=HAYLEN_GBUFFER motion=HAYLEN_MOTION logdepth=HAYLEN_LOG_DEPTH)
 function(haylen_add_mesh3d_variant list)
   string(REPLACE ":" ";" parts "${ARGN}")
   set(name mesh3d)
@@ -977,7 +977,7 @@ function(haylen_add_mesh3d_variant list)
   set(${list} ${${list}} "${name}=${joined}" PARENT_SCOPE)
 endfunction()
 
-# Unlit surfaces take a texture, vertex colors and a mask, lit ones also their normals, the textures of their materials, shadows and the light of the screen, which reads the occlusion image and the images of reflections and indirect light, and the G-buffer the normals, the alpha of a mask and the motion, each with and without logarithmic depth.
+# Unlit surfaces take a texture, vertex colors and a mask, lit ones also their normals, the textures of their materials, shadows and the light of the screen, which reads the occlusion image and the images of reflections and indirect light, transmissive ones read the shadows, the light of the screen and every texture of their material whatever they hold, so they take only their normals, tangents, textures and vertex colors, and the G-buffer the normals, the alpha of a mask and the motion, each with and without logarithmic depth.
 set(haylen_mesh3d_variants "")
 foreach(depth IN ITEMS "" logdepth)
   foreach(texture IN ITEMS "" uv)
@@ -996,6 +996,11 @@ foreach(depth IN ITEMS "" logdepth)
           endforeach()
         endforeach()
       endforeach()
+    endforeach()
+  endforeach()
+  foreach(surface IN ITEMS "" maps normal "normal:maps" "normal:tangent:maps")
+    foreach(color IN ITEMS "" color)
+      haylen_add_mesh3d_variant(haylen_mesh3d_variants "lit:${surface}:${color}:shadows:occlusion:transmission:${depth}")
     endforeach()
   endforeach()
   foreach(motion IN ITEMS "" motion)
