@@ -126,12 +126,13 @@ struct Renderer3D::State {
         std::vector<std::uint32_t> moving{};
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and four values of each light, whose extras hold the channel of the occlusion image of its contact shadows in their fourth number. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and four values of each light, whose extras hold the channel of the occlusion image of its contact shadows in their fourth number. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
         std::array<float, 4> depthRow{};
         std::array<float, 4> logDepth{};
+        std::array<float, 4> fragmentDistance{};
         std::array<float, 4> clusterTiles{};
         std::array<float, 4> clusterSlices{};
         std::array<float, 4> screen{};
@@ -283,6 +284,7 @@ struct Renderer3D::State {
         math::Mat4 inverseViewProjection;
         ViewBlock block;
         std::array<float, 4> logDepth{};
+        std::array<float, 4> fragmentDistance{};
         bool logarithmicDepth = false;
         bool prepassed = false;
 
@@ -1876,6 +1878,7 @@ void Renderer3D::State::placeDepth(View& view) const {
     view.block.pixels = {static_cast<float>(view.width), static_cast<float>(view.height), device.getGpu().getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F};
     view.block.clipDepth = {};
     view.logDepth = {};
+    view.fragmentDistance = {};
     if (!view.logarithmicDepth) {
         return;
     }
@@ -1891,6 +1894,18 @@ void Renderer3D::State::placeDepth(View& view) const {
     const float scale = (farValue * farW - nearValue * nearW) / (farPlane - nearPlane);
     view.block.clipDepth = {scale, nearValue * nearW - scale * nearPlane, 0.0F, 0.0F};
     view.logDepth = {1.0F / nearPlane, 1.0F / std::log2(farPlane / nearPlane), depth.reversedDepth ? 1.0F : 0.0F, 0.0F};
+
+    // A fragment takes its distance from its position: the w of clip space, the reciprocal of the w of the position, grows with the distance through every projection but an orthographic one, whose w stays, so there the depth of the position gives it, by the depth of clip space above and the range of depth of the graphics API.
+    if (view.camera.projection != Camera3D::Projection::Orthographic) {
+        view.fragmentDistance = {projection[15] / projection[11], -1.0F / projection[11], 0.0F, 0.0F};
+        return;
+    }
+
+    const float rangeScale = negativeOne ? 0.5F : 1.0F;
+    const float rangeOffset = negativeOne ? 0.5F : 0.0F;
+    const float depthScale = rangeScale * scale / projection[15];
+    const float depthOffset = rangeScale * (nearValue * nearW - scale * nearPlane) / projection[15] + rangeOffset;
+    view.fragmentDistance = {-depthOffset / depthScale, 0.0F, 1.0F / depthScale, 0.0F};
 }
 
 void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size_t taken) const {
@@ -1907,6 +1922,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     LightsBlock& block = view.lights;
     block.depthRow = view.block.depthRow;
     block.logDepth = view.logDepth;
+    block.fragmentDistance = view.fragmentDistance;
     block.clusterTiles = view.clusters.getTiles();
     block.clusterSlices = view.clusters.getSlices();
 }

@@ -62,8 +62,8 @@ class Renderer3D final : public graphics::FrameSource {
     // The most lights that light the surfaces of one view, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in.
     static constexpr std::size_t kMaxViewLights = 128;
 
-    // The data of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the settings of the clusters and the shares of the light of the screen in seven rows of four numbers, and four rows for each light.
-    static constexpr std::size_t kLightsBlockSize = (7 + 4 * kMaxViewLights) * 16;
+    // The data of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters and the shares of the light of the screen in eight rows of four numbers, and four rows for each light.
+    static constexpr std::size_t kLightsBlockSize = (8 + 4 * kMaxViewLights) * 16;
 
     Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders);
     ~Renderer3D() override;

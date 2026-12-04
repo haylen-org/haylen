@@ -1316,22 +1316,27 @@ TEST_P(GpuRenderer3DTest, DrawsTheOverlayQueueOverEverySurface) {
     expectColor(image, kSize / 2, kSize / 2 + 14, math::Color::fromHex(0x0000FFFFU));
 }
 
-// A view that draws the depth of its opaque surfaces before it lights them shows the same image as one that does not, with every surface lit once and no surface hidden by its own depth, also with logarithmic depth.
+// A view that draws the depth of its opaque surfaces before it lights them shows the same image as one that does not, with every surface lit once and no surface hidden by its own depth, also with logarithmic depth, whose depth every program takes from the position of the fragment, through a perspective and through an orthographic projection alike.
 TEST_P(GpuRenderer3DTest, DrawsTheSameImageWithADepthPrepass) {
     addLit(makeSphere(0.8F), math::Mat4::compose({0.4F, 0.0F, 0.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
     addLit(makeCube(1.2F), math::Mat4::compose({-0.5F, 0.2F, 0.0F}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 0.6F), {1.0F, 1.0F, 1.0F}));
     addWall(makeWall(true), {});
     static_cast<void>(world->addLight({.direction = math::Vec3{0.3F, -0.6F, -1.0F}.getNormalized(), .castsShadows = true}));
-    for (const bool logarithmic : {false, true}) {
-        camera.logarithmicDepth = logarithmic;
-        camera.farPlane = 100.0F;
-        camera.depthPrepass = false;
-        const graphics::Image plain = readScene();
-        camera.depthPrepass = true;
-        const graphics::Image prepassed = readScene();
-        for (int y = 0; y < kSize; ++y) {
-            for (int x = 0; x < kSize; ++x) {
-                expectColor(prepassed, x, y, plain.getPixel(x, y));
+    camera.farPlane = 100.0F;
+    camera.orthographicSize = 3.0F;
+    for (const graphics3d::Camera3D::Projection projection : {graphics3d::Camera3D::Projection::Perspective, graphics3d::Camera3D::Projection::Orthographic}) {
+        for (const bool logarithmic : {false, true}) {
+            SCOPED_TRACE(std::format("{} projection, {} depth", projection == graphics3d::Camera3D::Projection::Perspective ? "Perspective" : "Orthographic", logarithmic ? "logarithmic" : "linear"));
+            camera.projection = projection;
+            camera.logarithmicDepth = logarithmic;
+            camera.depthPrepass = false;
+            const graphics::Image plain = readScene();
+            camera.depthPrepass = true;
+            const graphics::Image prepassed = readScene();
+            for (int y = 0; y < kSize; ++y) {
+                for (int x = 0; x < kSize; ++x) {
+                    expectColor(prepassed, x, y, plain.getPixel(x, y));
+                }
             }
         }
     }
@@ -1871,6 +1876,31 @@ TEST_P(GpuRenderer3DTest, EndsAViewWithLogarithmicDepthAtTheFarPlaneOfItsCamera)
 
     camera.farPlane = 200.0F;
     expectColor(readScene(), 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
+}
+
+// An orthographic view with logarithmic depth, whose fragments take their distance from their depth since their w stays, shows the nearer of two walls half a meter apart and ends at the far plane of its camera, with and without its depth prepass.
+TEST_P(GpuRenderer3DTest, SortsAnOrthographicViewWithLogarithmicDepth) {
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    const graphics3d::Material3D green = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 1.0F, 0.0F, 1.0F}});
+    const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 1.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = wall, .materials = {red}, .transform = math::Mat4::compose({-10.0F, 0.0F, -6.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {green}, .transform = math::Mat4::compose({-10.0F, 0.0F, -5.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {blue}, .transform = math::Mat4::compose({10.0F, 0.0F, -60.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 4.0F;
+    camera.farPlane = 50.0F;
+    camera.logarithmicDepth = true;
+
+    for (const bool prepass : {false, true}) {
+        camera.depthPrepass = prepass;
+        const graphics::Image image = readScene();
+        expectColor(image, 2, kSize / 2, {0.0F, 1.0F, 0.0F, 1.0F});
+        expectColor(image, kSize - 3, kSize / 2, math::Color::black());
+    }
+
+    camera.farPlane = 100.0F;
+    expectColor(readScene(), kSize - 3, kSize / 2, {0.0F, 0.0F, 1.0F, 1.0F});
 }
 
 // The ambient occlusion darkens the ambient light in the crease where a floor meets a wall, by the points of the hemisphere and by the horizons with their history, with standard and logarithmic depth, and leaves the light of the surfaces away from the crease as it is.

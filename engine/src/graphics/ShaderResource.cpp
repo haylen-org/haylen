@@ -245,7 +245,7 @@ void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
 }
 
 const ShaderResource::ProgramInfo& ShaderResource::getInfo(std::string_view program) const {
-    const auto found = programs.find(std::string(program));
+    const auto found = programs.find(program);
     if (found == programs.end()) {
         throw std::invalid_argument(std::format("The shader \"{}\" has no \"{}\" program.", name, program));
     }
@@ -335,7 +335,7 @@ void ShaderResource::describe(const ShaderPackage& package, const ProgramInfo& p
 }
 
 const ShaderResource::Decode& ShaderResource::request(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
-    const auto found = decodes.find(std::string(program));
+    const auto found = decodes.find(program);
     if (found != decodes.end()) {
         return found->second;
     }
@@ -386,8 +386,7 @@ void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparation
 }
 
 const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
-    const std::string key(program);
-    if (const auto found = compiled.find(key); found != compiled.end()) {
+    if (const auto found = compiled.find(program); found != compiled.end()) {
         return found->second;
     }
 
@@ -442,7 +441,7 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
         }
     }
 
-    return compiled.emplace(key, std::move(made)).first->second;
+    return compiled.emplace(std::string(program), std::move(made)).first->second;
 }
 
 // The pipelines go before the programs they were made from, and the graveyard destroys them in that order too.

@@ -100,7 +100,7 @@ const Shader::TextureSlot* Shader::findTexture(std::string_view name) const {
 }
 
 bool Shader::hasProgram(std::string_view name) const {
-    return getChecked().programs.contains(std::string(name));
+    return getChecked().programs.contains(name);
 }
 
 std::vector<std::string> Shader::getSourcePrograms() const {
@@ -161,7 +161,7 @@ std::optional<int> Shader::findAttribute(std::string_view program, std::string_v
 
 void Shader::request(Device& device, std::string_view program) const {
     ShaderResource& shader = getWritable();
-    if (shader.compiled.contains(std::string(program))) {
+    if (shader.compiled.contains(program)) {
         return;
     }
 

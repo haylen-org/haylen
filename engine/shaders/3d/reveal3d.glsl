@@ -26,17 +26,13 @@ out vec2 uv;
 in vec4 color;
 out vec4 vertex_color;
 #endif
-#ifdef HAYLEN_LOG_DEPTH
-out float view_depth;
-#endif
 flat out float instance_alpha;
 
 void main() {
     vec4 world = model * vec4(position, 1.0);
     gl_Position = view_projection * world;
 #ifdef HAYLEN_LOG_DEPTH
-    view_depth = dot(view_depth_row, world);
-    gl_Position.z = view_depth * clip_depth.x + clip_depth.y;
+    gl_Position.z = dot(view_depth_row, world) * clip_depth.x + clip_depth.y;
 #endif
 #ifdef HAYLEN_UV
     uv = uv0;
@@ -55,14 +51,14 @@ layout(binding=2) uniform reveal3d_material {
 };
 
 #ifdef HAYLEN_LOG_DEPTH
-// The rows of the lights block of the mesh program up to the logarithmic depth of the view, which this program reads to write the depth that the mesh program writes.
+// The rows of the lights block of the mesh program up to the numbers of the distance of a fragment, which this program reads to write the depth that the mesh program writes.
 layout(binding=3) uniform reveal3d_lights {
     vec4 eye;
     vec4 light_counts;
     vec4 depth_row;
     vec4 log_depth;
+    vec4 fragment_distance;
 };
-in float view_depth;
 #endif
 #ifdef HAYLEN_UV
 layout(binding=0) uniform texture2D base_color_texture;
@@ -80,7 +76,7 @@ layout(location=0) out vec4 frag_alpha;
 
 void main() {
 #ifdef HAYLEN_LOG_DEPTH
-    gl_FragDepth = haylen_log_depth(view_depth, log_depth);
+    gl_FragDepth = haylen_log_depth(haylen_fragment_distance(gl_FragCoord, fragment_distance), log_depth);
 #endif
     float alpha = base_color.a * instance_alpha;
 #ifdef HAYLEN_UV

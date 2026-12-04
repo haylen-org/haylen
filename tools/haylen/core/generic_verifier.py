@@ -45,7 +45,8 @@ class GenericVerifier:
     def shaders(product: BuildProduct) -> VerificationCheck:
         """The package of an app carries its shader packages of 3D unless `graphics3d.features` of `haylen.json` is an empty list, which leaves 3D out of it."""
         resolved = product.prepared.product
-        if resolved.app.section("graphics3d").get("features") == []:
+        features = resolved.app.section("graphics3d").get("features")
+        if features is not None and len(features) == 0:
             return VerificationCheck.passed("shaders", "The app leaves 3D out, so its package carries no shader package of 3D.", GenericVerifier.SOURCE)
         if GenericVerifier.MESH_PACKAGE not in resolved.package.files():
             return VerificationCheck.failed(

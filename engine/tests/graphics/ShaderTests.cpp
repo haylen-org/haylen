@@ -24,6 +24,7 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
@@ -254,6 +255,28 @@ TEST_F(ShaderTest, MakesTheProgramsOfTheRendererWhenDrawsFirstNeedThem) {
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(shaders(), 1);
+}
+
+// The frame thread finds a program by its name without building a string of it, so handing a program of a long name to the GPU device once its decode ended, asking for it and making it again allocate nothing, whatever frame the decode ends in.
+TEST_F(ShaderTest, FindsProgramsOfLongNamesWithoutAllocating) {
+    constexpr std::string_view kName = "sprite_with_a_name_longer_than_any_string_keeps_inline";
+    graphics::ShaderPackageWriter::Contents contents = test::ShaderPackages::small();
+    contents.programs[0].name = std::string(kName);
+    contents.programs[0].program = std::string(kName);
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
+    test::EngineFixture fixture;
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    shader.request(graphics, kName);
+    EXPECT_EQ(graphics.getPreparations().drain(), nullptr);
+    gpu::NullDevice metal(gpu::Device::Language::MetalMacos);
+    static_cast<void>(shader.getResource()->getProgram(metal, graphics.getPreparations(), kName));
+
+    const test::AllocationTracker tracker;
+    graphics.processPreparations();
+    EXPECT_TRUE(shader.hasProgram(kName));
+    shader.request(graphics, kName);
+    static_cast<void>(shader.getResource()->getProgram(metal, graphics.getPreparations(), kName));
+    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 // A package compiled without the language of the device names the program and the command that compiles it again, and only the programs with code in the language of the device start compiling ahead.

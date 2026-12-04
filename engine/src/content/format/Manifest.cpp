@@ -43,7 +43,7 @@ bool Manifest::belongsToDomain(std::string_view path, Domain domain) noexcept {
         return io::Path::isInside(path, io::Path::kContentDirectory);
     }
 
-    return path == io::Path::kAppConfigFile || io::Path::isInside(path, io::Path::kSourceDirectory) || io::Path::isInside(path, io::Path::kPluginsDirectory);
+    return path == io::Path::kAppConfigFile || io::Path::isInside(path, io::Path::kSourceDirectory) || io::Path::isInside(path, io::Path::kShadersDirectory) || io::Path::isInside(path, io::Path::kPluginsDirectory);
 }
 
 Manifest Manifest::read(std::vector<std::uint8_t> file, std::span<const VerifyingKey> trustedKeys) {

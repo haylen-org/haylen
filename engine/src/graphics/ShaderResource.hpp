@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -117,8 +118,17 @@ struct ShaderResource {
     std::vector<Shader::Block> blocks;
     std::vector<Shader::Uniform> uniforms;
     std::vector<Shader::TextureSlot> textures;
+    // Hashes the names of programs as views, so the frame thread finds a program by its name without building a string of it.
+    struct NameHash {
+        using is_transparent = void;
+
+        [[nodiscard]] std::size_t operator()(std::string_view value) const noexcept {
+            return std::hash<std::string_view>{}(value);
+        }
+    };
+
     std::shared_ptr<const ShaderPackage> package;
-    std::unordered_map<std::string, ProgramInfo> programs;
+    std::unordered_map<std::string, ProgramInfo, NameHash, std::equal_to<>> programs;
     std::uint32_t version = 1;
 
     // How a decode on the queue of preparations ended: whether it finished and the failure it hands back to the frame thread, which `getProgram` throws.
@@ -136,8 +146,8 @@ struct ShaderResource {
     };
 
     // The decodes that the programs asked for, by program, which `getProgram` waits for.
-    std::unordered_map<std::string, Decode> decodes;
-    std::unordered_map<std::string, Shader::Program> compiled;
+    std::unordered_map<std::string, Decode, NameHash, std::equal_to<>> decodes;
+    std::unordered_map<std::string, Shader::Program, NameHash, std::equal_to<>> compiled;
     std::unordered_map<std::uint64_t, GpuObject<gpu::Device::Pipeline>> pipelines;
     std::weak_ptr<ResourceGraveyard> graveyard;
 
