@@ -331,6 +331,18 @@ class CommandsTest:
         assert described["shaders"]["packages"][0] == {"name": "mesh3d", "keptVariants": 16, "variants": 300, "bytes": 420_000, "fullBytes": 2_870_000}
         assert not (tmp_path / "apps").exists()
 
+    def test_an_sdk_without_the_shader_packages_of_3d_stops_with_the_command_that_builds_it_again(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        sdk = fixture.sdk()
+        (sdk.folder / "share" / "haylen" / "shaders" / "haylen-shaders").rmdir()
+        tool = CommandsTest.shader_tool(fixture, monkeypatch)
+
+        with pytest.raises(IncompatibleSdkError) as raised:
+            CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["project", "inspect", str(fixture.app({})), "--target", "fake"])
+        build = '"haylen sdk build --target fake --config Release"'
+        assert raised.value.message == f'The SDK `{sdk.folder}` of "fake" is incomplete, since it holds no shader packages of 3D. Build it again with {build}.'
+        assert tool.commands == []
+
     def test_the_release_of_the_content_build_carries_the_shader_packages_of_3d_of_its_target(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))

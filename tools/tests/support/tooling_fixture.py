@@ -99,7 +99,7 @@ class ToolingFixture:
             "configuration": configuration,
             "slices": slices,
         }
-        folder.mkdir(parents=True)
+        (folder / "share" / "haylen" / "shaders" / "haylen-shaders").mkdir(parents=True)
         (folder / SdkManifest.FILE).write_text(json.dumps(document), encoding="utf-8")
         manifest = SdkManifest.load(folder)
         self.sdks.append(manifest)

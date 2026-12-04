@@ -12,6 +12,10 @@ class SelectedSdk:
     manifest: SdkManifest
     slice: SdkSlice
 
+    def has_file(self, name: str) -> bool:
+        """Whether the slice or the SDK names a file of that name."""
+        return name in self.slice.files or name in self.manifest.files
+
     def file(self, name: str) -> Path:
         """Returns a file of the slice by its name, or a shared file of the SDK when the slice has none of that name."""
         if name in self.slice.files:

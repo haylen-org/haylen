@@ -48,7 +48,7 @@ void Shaders3D::load(core::Engine& engine) {
             }
 
             {
-                const std::scoped_lock lock(shared->mutex);
+                const std::scoped_lock recording(shared->mutex);
                 Entry& read = shared->entries.at(key);
                 read.shader = std::move(shader);
                 read.failure = std::move(failure);

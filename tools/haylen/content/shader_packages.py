@@ -1,7 +1,11 @@
 import json
 from dataclasses import dataclass
+from pathlib import Path
 
 from haylen.content.content_tool import ContentTool
+from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
+from haylen.core.package_layout import PackageLayout
+from haylen.core.repository import Repository
 from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.tooling_context import ToolingContext
 from haylen.sdk.sdk_slice import SdkSlice
@@ -30,8 +34,20 @@ class ShaderPackages:
         return self.report(product, [])
 
     def report(self, product: ResolvedProduct, output: list[object]) -> dict[str, object]:
-        sdk = product.primary.sdk.file(SdkSlice.SHADERS)
+        sdk = ShaderPackages.sdk_folder(product)
         return json.loads(self.tool.capture(["shaders", "--app", product.app.folder, "--sdk", sdk, *output, "--json"]))
+
+    @staticmethod
+    def sdk_folder(product: ResolvedProduct) -> Path:
+        """The folder of the SDK of the product that holds its full shader packages of 3D in `haylen-shaders`, or fails with the command that builds the SDK again when the SDK holds none."""
+        sdk = product.primary.sdk
+        folder = sdk.file(SdkSlice.SHADERS) if sdk.has_file(SdkSlice.SHADERS) else None
+        if folder is None or not (folder / PackageLayout.SHADERS).is_dir():
+            build = f'"haylen sdk build --target {product.target_name} --config {sdk.manifest.configuration.value}"'
+            raise IncompatibleSdkError(
+                f'The SDK `{Repository.shown(sdk.manifest.folder)}` of "{product.target_name}" is incomplete, since it holds no shader packages of 3D. Build it again with {build}.'
+            )
+        return folder
 
     @staticmethod
     def size(count: int) -> str:

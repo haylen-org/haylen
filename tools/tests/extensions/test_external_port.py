@@ -144,7 +144,7 @@ class ExternalPortTest:
         assert failure["code"] == "unsupportedTarget"
         assert failure["message"] == f'The target "test-port" builds for "{Host.architecture()}", not for "{other}".'
 
-    def test_an_sdk_whose_slice_lacks_its_files_stops_the_preparation(self, installed: ExtensionEnvironment, tmp_path: Path):
+    def test_an_sdk_whose_slice_lacks_its_files_stops_the_preparation(self, installed: ExtensionEnvironment, sdk: dict, tmp_path: Path):
         architecture = Host.architecture()
         incomplete = {
             "format": 1,
@@ -170,9 +170,22 @@ class ExternalPortTest:
             ],
         }
         (tmp_path / "haylen-sdk.json").write_text(json.dumps(incomplete), encoding="utf-8")
-
         command = ("app", "build", ExternalPortTest.APP, "--target", ExternalPortTest.TARGET, "--engine-config", "Release", "--json")
-        failure = ExtensionEnvironment.error(installed.haylen(*command, environment={"HAYLEN_SDK_PATH": str(tmp_path)}))
+        environment = {"HAYLEN_SDK_PATH": str(tmp_path)}
+
+        failure = ExtensionEnvironment.error(installed.haylen(*command, environment=environment))
+        assert failure["code"] == "incompatibleSdk"
+        assert "is incomplete, since it holds no shader packages of 3D" in failure["message"]
+        assert 'Build it again with "haylen sdk build --target test-port --config Release".' in failure["message"]
+
+        # With the shader packages of the SDK that the proof built, the preparation reaches the files of the port and stops at its CMake package.
+        shaders = f"test-port-{architecture}/share/haylen/shaders"
+        built = Repository.SDKS / f"{ExternalPortTest.TARGET}-{ExternalPortTest.CONFIGURATION.lower()}"
+        shutil.copytree(built / sdk["slices"][0]["files"]["shaders"], tmp_path / shaders)
+        incomplete["slices"][0]["files"]["shaders"] = shaders
+        (tmp_path / "haylen-sdk.json").write_text(json.dumps(incomplete), encoding="utf-8")
+
+        failure = ExtensionEnvironment.error(installed.haylen(*command, environment=environment))
         assert failure["code"] == "incompatibleSdk"
         assert "is incomplete, since its slice names the CMake package" in failure["message"]
         assert 'Build it again with "haylen sdk build --target test-port --config Release".' in failure["message"]
