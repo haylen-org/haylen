@@ -23,7 +23,7 @@ ShadowPlanner3D::ShadowPlanner3D(const DepthConvention3D& convention, bool topLe
 std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
     std::uint32_t bits = options.doubleSided ? kDoubleSidedBit : 0U;
-    if (options.alphaMode == Material3D::AlphaMode::Mask) {
+    if (options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed) {
         bits |= kMaskBit;
         if (options.baseColorTexture.isValid() && mesh.has(MeshData3D::Semantic::Uv0)) {
             bits |= kTextureBit;

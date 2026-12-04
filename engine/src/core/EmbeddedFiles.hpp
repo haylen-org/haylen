@@ -35,6 +35,8 @@ class EmbeddedFiles final {
     // The shader packages of the programs of 3D: the meshes, their shadows, the output of a view onto its destination through each tone mapping of the engine, the resolve of the samples of a view by their weights, the ambient occlusion of a view and its automatic exposure.
     [[nodiscard]] static std::span<const std::uint8_t> getMesh3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getShadow3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getReveal3DShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getWeighted3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getAgxTone3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getAcesTone3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getReinhardTone3DShader();

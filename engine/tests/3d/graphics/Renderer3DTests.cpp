@@ -680,6 +680,57 @@ TEST_F(Renderer3DTest, SharesOneProgramBetweenMaterialsWithDifferentTextures) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 3);
 }
 
+// A double-sided blended surface draws twice, its back faces and then its front faces, a blended surface whose depth draws first draws its depth and then its color, and a hashed surface draws with the masked ones before the background, writes the G-buffer and casts its shadow.
+TEST_F(Renderer3DTest, DrawsBlendedSurfacesByTheirFacesAndTheirDepthAndHashedOnesWithTheMaskedOnes) {
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true})));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .depthWrite = Material3D::DepthWrite::Prepass})));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .depthWrite = Material3D::DepthWrite::Prepass, .doubleSided = true})));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 6);
+
+    world = std::make_shared<RenderWorld3D>();
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Hashed})));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend})));
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    camera.clear = Camera3D::Clear::Image;
+    camera.background.image = fixture.engine().getGraphics().createTexture(4, 2, math::Color::white());
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    camera.effects = {"recorded"};
+    fixture.frames(1);
+
+    // The shadows and the G-buffer take the hashed surface alone, and the view draws it, the background and the blended surface.
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_GE(frame.passes.size(), 3U);
+    EXPECT_GE(frame.passes[0].draws, 1);
+    EXPECT_EQ(frame.passes[1].draws, 1);
+    EXPECT_EQ(frame.passes[2].draws, 3);
+}
+
+// A camera that weighs its blended surfaces draws the others in the pass of its view, adds the weighted ones into their sums and multiplies their revealage in two passes of their own, and lays them over the view in a pass that also draws the overlays, while a blended surface that writes its depth stays sorted in the pass of the view and a camera that sorts draws one pass.
+TEST_F(Renderer3DTest, WeighsTheBlendedSurfacesOfACameraInPassesOfTheirOwn) {
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend})));
+    static_cast<void>(addAt({0.5F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend})));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .depthWrite = Material3D::DepthWrite::Always})));
+    static_cast<void>(addAt({0.0F, 1.0F, 0.0F}, Material3D::create({.overlay = true})));
+    camera.transparency = Camera3D::Transparency::Weighted;
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    const gpu::NullDevice::FrameRecord& weighted = getGpu().getLastFrame();
+    ASSERT_GE(weighted.passes.size(), 4U);
+    EXPECT_EQ(weighted.passes[0].draws, 2);
+    EXPECT_EQ(weighted.passes[1].draws, 2);
+    EXPECT_EQ(weighted.passes[2].draws, 2);
+    EXPECT_EQ(weighted.passes[3].draws, 2);
+
+    camera.transparency = Camera3D::Transparency::Sorted;
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 5);
+}
+
 // The casters of a sun of four cascades and of a spot light draw into five tiles of one shadow atlas in a pass before the view, an instance that casts no shadow and a blended one stay out of them, and a world whose lights cast no shadows draws no such pass.
 TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     const Material3D solid = Material3D::create();
@@ -1130,10 +1181,12 @@ TEST(Renderer3DDeviceTest, WeighsTheSamplesOfViewsWhereTheDeviceReadsThem) {
 // Once its storage has grown, a frame that draws a lit world with shadows through two cameras, with more lights than a view takes, allocates no more than an empty frame.
 TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     const Material3D opaque = Material3D::create();
-    const Material3D blended = Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend});
+    const Material3D blended = Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true});
+    const Material3D hashed = Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Hashed});
     std::vector<MeshInstance3D> instances;
     for (int index = 0; index < 50; ++index) {
-        instances.push_back(addAt({static_cast<float>(index % 10) * 0.3F - 1.5F, static_cast<float>(index / 10) * 0.3F - 0.75F, 0.0F}, index % 3 == 0 ? blended : opaque));
+        const Material3D& material = index % 3 == 0 ? blended : (index % 5 == 0 ? hashed : opaque);
+        instances.push_back(addAt({static_cast<float>(index % 10) * 0.3F - 1.5F, static_cast<float>(index / 10) * 0.3F - 0.75F, 0.0F}, material));
     }
 
     static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
@@ -1148,6 +1201,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     side.viewport = {0.75F, 0.0F, 0.25F, 0.25F};
     side.clear = Camera3D::Clear::Depth;
     side.antialiasing = "smaa";
+    side.transparency = Camera3D::Transparency::Weighted;
     camera.antialiasing = "temporal";
     camera.postEffects = {"bloom", "lensFlares", "lightShafts"};
     camera.depthPrepass = true;

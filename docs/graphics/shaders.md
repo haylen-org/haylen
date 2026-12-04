@@ -173,6 +173,7 @@ The file `haylen/view3d.glsl` holds what the programs of the [effects of 3D view
 | `haylen_fold_normal(vec3 n)` | `vec2` | A normal of length 1 folded onto an octahedron and that onto a square from 0 to 1, as the image of normals of the G-buffer keeps it in its red and green channels. |
 | `haylen_unfold_normal(vec2 folded)` | `vec3` | The normal of the world that the red and green channels of the image of normals hold. |
 | `haylen_view_distance(float depth, vec4 size, vec4 offsets, vec4 numbers)` | `float` | The distance along the camera of the point whose depth the depth image holds, in meters in front of the camera, through the projection of the view or through its logarithmic depth. |
+| `haylen_log_depth(float distance, vec4 numbers)` | `float` | The depth that logarithmic depth writes for a distance in meters along the camera, from 0 at the near plane to 1 at the far plane, reversed where the third number is 1, with the first three numbers of the depth row. |
 | `haylen_view_position(vec2 pixel, float depth, vec4 size, vec4 projection, vec4 offsets, vec4 numbers)` | `vec3` | The point in the space of the camera that the pixel shows at the depth, with the camera looking along negative `z`. |
 | `haylen_view_pixel(vec3 point, vec4 size, vec4 projection, vec4 offsets)` | `vec2` | The pixel of the framebuffer where a point in the space of the camera lands. |
 
@@ -225,6 +226,23 @@ The file `haylen/tone3d.glsl` holds the curves that take the linear light of a 3
 
 vec3 shown(vec3 light) {
     return haylen_aces(light * 2.0);
+}
+@end
+```
+
+The file `haylen/alpha3d.glsl` holds the threshold of [hashed alpha](../3d/rendering.md#hashed-alpha), which a program pastes into its fragment stage with `@include_block haylen_alpha3d`. The function `haylen_hashed_alpha_threshold(vec3 point, vec2 pixel, float turn)` returns a threshold from 0 to 1 that a surface draws a point above. With a `turn` below 0, it is noise that stays on `point`, a point in the space of the mesh, in grains about one pixel wide. With a `turn` from 0 to 1, it is noise spread evenly over the pixels of the screen at `pixel`, such as `gl_FragCoord.xy`, turned by that much, which a view that gathers frames changes every frame.
+
+```glsl
+@include haylen/alpha3d.glsl
+
+@fs leaf_fs
+@include_block haylen_alpha3d
+in vec3 object_position;
+
+void main() {
+    if (0.4 < haylen_hashed_alpha_threshold(object_position, gl_FragCoord.xy, -1.0)) {
+        discard;
+    }
 }
 @end
 ```

@@ -66,6 +66,12 @@ class Camera3D final {
         None,
     };
 
+    // How the view draws its blended surfaces that write no depth: sorted from back to front, each over what lies behind it, or weighted, where each one adds its light weighed by its alpha and its distance into images of its own in any order, which a pass then lays over the view, so crossing and interleaved surfaces need no order.
+    enum class Transparency : std::uint8_t {
+        Sorted,
+        Weighted,
+    };
+
     // How the background image fills the view: stretched to its size, covering it with its aspect kept and its edges cut, or contained in it with its aspect kept and the clear color in the bars around it.
     enum class BackgroundFit : std::uint8_t {
         Stretch,
@@ -236,6 +242,9 @@ class Camera3D final {
 
     // Whether the view draws the depth of its opaque surfaces before it lights them, so each pixel lights only the surface in front, which pays where many lit surfaces cover each other on a GPU that shades every surface it draws, and costs a second draw of every opaque surface on a GPU that hides what lies behind by itself, as the GPUs of phones and of Apple do.
     bool depthPrepass = false;
+
+    // How the view draws its blended surfaces. A device that draws or blends no images of half floats draws them sorted, and the log says once why.
+    Transparency transparency = Transparency::Sorted;
 
     // The offset of the view in pixels, right and down, which the antialiasing of the camera adds its own jitter to when it gathers samples over frames.
     math::Vec2 jitter{};
@@ -434,6 +443,20 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::Clear> {
     using Value = haylen::graphics3d::Camera3D::Clear;
 
     static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"color", Value::Color}, {"image", Value::Image}, {"depth", Value::Depth}, {"none", Value::None}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::graphics3d::Camera3D::Transparency> {
+    using Value = haylen::graphics3d::Camera3D::Transparency;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"sorted", Value::Sorted}, {"weighted", Value::Weighted}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);

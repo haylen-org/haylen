@@ -1,4 +1,5 @@
-// The program of the shadow casters of 3D, which draws the depth of a mesh as a light sees it into a tile of the shadow atlas and writes no color. The renderer compiles it with `HAYLEN_MASK` for a caster that casts only where its alpha reaches the cutoff of its material, with `HAYLEN_UV` for a base color texture and `HAYLEN_COLOR` for the colors of the vertices, which the alpha reads.
+// The program of the shadow casters of 3D, which draws the depth of a mesh as a light sees it into a tile of the shadow atlas and writes no color. The renderer compiles it with `HAYLEN_MASK` for a caster that casts only where its alpha reaches the cutoff of its material or the threshold of hashed alpha, with `HAYLEN_UV` for a base color texture and `HAYLEN_COLOR` for the colors of the vertices, which the alpha reads.
+@include haylen/alpha3d.glsl
 @vs shadow3d_vs
 layout(binding=0) uniform shadow3d_view {
     mat4 view_projection;
@@ -21,6 +22,7 @@ out vec2 uv;
 in vec4 color;
 out vec4 vertex_color;
 #endif
+out vec3 object_position;
 flat out float instance_alpha;
 #endif
 
@@ -33,6 +35,7 @@ void main() {
 #ifdef HAYLEN_COLOR
     vertex_color = color;
 #endif
+    object_position = position;
     instance_alpha = tint.a;
 #endif
 }
@@ -40,7 +43,7 @@ void main() {
 
 @fs shadow3d_fs
 #ifdef HAYLEN_MASK
-// The base color of the material in linear light and its settings, of which this program reads the alpha cutoff, as the mesh program lays them out.
+// The base color of the material in linear light and its settings, of which this program reads the alpha cutoff, whether the caster casts against the threshold of hashed alpha, 3 in the third number, and the turn of its noise, as the mesh program lays them out.
 layout(binding=2) uniform shadow3d_material {
     vec4 base_color;
     vec4 material_settings;
@@ -54,7 +57,10 @@ in vec2 uv;
 #ifdef HAYLEN_COLOR
 in vec4 vertex_color;
 #endif
+in vec3 object_position;
 flat in float instance_alpha;
+
+@include_block haylen_alpha3d
 #endif
 
 void main() {
@@ -66,7 +72,8 @@ void main() {
 #ifdef HAYLEN_COLOR
     alpha *= vertex_color.a;
 #endif
-    if (alpha < material_settings.x) {
+    float threshold = material_settings.z > 2.5 ? haylen_hashed_alpha_threshold(object_position, gl_FragCoord.xy, material_settings.w) : material_settings.x;
+    if (alpha < threshold) {
         discard;
     }
 #endif

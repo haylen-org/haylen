@@ -108,6 +108,7 @@ TEST_F(Camera3DLuaTest, ClearsToABackgroundImageAndDrawsADepthPrepassWhenItAsksF
 
     fixture.runLua("camera.background = nil");
     EXPECT_EQ(lua("return tostring(camera.background.image) .. ' ' .. tostring(graphics3d.newCamera().depthPrepass)"), "nil false");
+    EXPECT_EQ(lua("camera.transparency = 'weighted' return camera.transparency .. ' ' .. graphics3d.newCamera().transparency .. ' ' .. graphics3d.newCamera({transparency = 'weighted'}).transparency"), "weighted sorted weighted");
     EXPECT_NE(lua("camera.background = {intensity = -1}").find("The intensity of the background of a camera must be a finite number of at least 0."), std::string::npos);
     EXPECT_NE(lua("camera.background = {fit = 'fill'}").find("unknown value 'fill'"), std::string::npos);
     EXPECT_NE(lua("camera.background = {picture = image}").find("Unknown option \"picture\"."), std::string::npos);
