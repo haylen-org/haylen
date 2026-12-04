@@ -24,6 +24,9 @@ class TestPaths final {
     [[nodiscard]] static std::filesystem::path getToolingRoot();
     [[nodiscard]] static std::filesystem::path getShaderCompiler();
 
+    // The folder that holds `haylen-shaders` with the shader packages of 3D of the build.
+    [[nodiscard]] static std::filesystem::path getShaders();
+
     // The folder `docs` of the checkout.
     [[nodiscard]] static std::filesystem::path getDocs();
 

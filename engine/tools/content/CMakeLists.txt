@@ -1,4 +1,4 @@
-# The content tool `haylen-content` builds, verifies, inspects, compares and publishes the protected releases of apps on the machine that builds them, with the format library of the engine, and bakes the convex hulls of the colliders of their glTF files, and the tests link its library to check it.
+# The content tool `haylen-content` builds, verifies, inspects, compares and publishes the protected releases of apps on the machine that builds them, with the format library of the engine, writes the shader packages of 3D of apps from those of the SDK and bakes the convex hulls of the colliders of their glTF files, and the tests link its library to check it.
 # The implementation of V-HACD compiles once, in a library of its own without the warnings of the engine, since its code is the code of a dependency.
 add_library(haylen-vhacd STATIC VhacdImplementation.cpp)
 target_include_directories(haylen-vhacd SYSTEM PUBLIC "${vhacd_SOURCE_DIR}/include")
@@ -15,6 +15,7 @@ add_library(haylen-content-tool STATIC
   ReleaseInspector.cpp
   ReleaseStager.cpp
   SecureRandom.cpp
+  ShaderStripper.cpp
 )
 target_include_directories(haylen-content-tool PUBLIC "${HAYLEN_ENGINE_DIR}/tools" "${HAYLEN_ENGINE_DIR}/src" "${HAYLEN_ENGINE_DIR}/lua/src")
 target_link_libraries(haylen-content-tool PUBLIC haylen-content-writer haylen-lua haylen-monocypher PRIVATE haylen-vhacd)

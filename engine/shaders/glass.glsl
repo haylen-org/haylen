@@ -65,3 +65,4 @@ void main() {
 @end
 
 @program glass haylen_vs glass_fs
+@variants glass shape

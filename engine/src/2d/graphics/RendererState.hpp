@@ -379,7 +379,7 @@ struct RendererState {
     [[nodiscard]] const graphics::Shader::Program& getProgram(Program program, bool lit);
     [[nodiscard]] static std::uint64_t pipelineKey(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) noexcept;
     [[nodiscard]] static gpu::Device::Blend lightBlend(std::uint8_t blend) noexcept;
-    [[nodiscard]] static const char* materialProgramName(Program program, PassTarget2D target);
+    [[nodiscard]] static std::size_t materialVariant(Program program, PassTarget2D target);
 
     [[nodiscard]] math::Vec2 getAxisPixels();
     [[nodiscard]] static bool reachesInto(const FadeEdge& edge, const math::Rect& area) noexcept;

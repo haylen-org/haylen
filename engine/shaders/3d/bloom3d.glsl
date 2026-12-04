@@ -1,4 +1,7 @@
-// The bloom of 3D views, the glow that bright light spreads around itself as it scatters in a lens and in the eye. The program `bloom3d_down` shrinks an image to half its size with thirteen lookups that overlap, which keep the shape of small lights without flicker, and `bloom3d_down_first`, compiled with `HAYLEN_FIRST`, takes the light of the view there, past a soft threshold, and weighs each group of lookups by the inverse of its brightness, so a single very bright pixel does not shimmer as it moves. The program `bloom3d_up`, compiled with `HAYLEN_UP`, spreads an image over the one twice its size with a tent of nine lookups, which the blend of its pipeline adds to what that image holds, and `bloom3d_combine`, compiled with `HAYLEN_COMBINE`, adds the glow to the light of the view, times its intensity, and the glow seen through the dirt of a lens.
+// The bloom of 3D views, the glow that bright light spreads around itself as it scatters in a lens and in the eye. The program `bloom3d` shrinks an image to half its size with thirteen lookups that overlap, which keep the shape of small lights without flicker, and `bloom3d_first`, compiled with `HAYLEN_FIRST`, takes the light of the view there, past a soft threshold, and weighs each group of lookups by the inverse of its brightness, so a single very bright pixel does not shimmer as it moves. The program `bloom3d_up`, compiled with `HAYLEN_UP`, spreads an image over the one twice its size with a tent of nine lookups, which the blend of its pipeline adds to what that image holds, and `bloom3d_combine`, compiled with `HAYLEN_COMBINE`, adds the glow to the light of the view, times its intensity, and the glow seen through the dirt of a lens.
+@feature first HAYLEN_FIRST
+@feature up HAYLEN_UP
+@feature combine HAYLEN_COMBINE
 @include haylen/screen.glsl
 @include haylen/tone3d.glsl
 
@@ -107,3 +110,4 @@ void main() {
 @end
 
 @program bloom3d screen_vs bloom3d_fs
+@variants bloom3d [first|up|combine]

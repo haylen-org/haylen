@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -51,7 +50,7 @@ struct Denoiser3D::State {
 
     State(graphics::Device& graphics, gpu::Device::PixelFormat imageFormat, const Options& settings);
 
-    void loadShader();
+    void loadShader(const Shaders3D& shaders);
     [[nodiscard]] Slot& prepareSlot(std::size_t view, int width, int height);
     void drawPass(graphics::FrameComposer& composer, gpu::Device::Image destination, int width, int height, bool spatial, const gpu::Device::Bindings& bindings, const Block& block);
 
@@ -75,12 +74,12 @@ void Denoiser3D::Options::check() const {
 }
 
 // The programs are made the first time a view needs them, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
-void Denoiser3D::State::loadShader() {
+void Denoiser3D::State::loadShader(const Shaders3D& shaders) {
     if (shader) {
         return;
     }
 
-    shader = graphics::Shader::parse(core::EmbeddedFiles::getDenoise3DShader());
+    shader = shaders.get("denoise3d");
     shader->prepare(device);
 }
 
@@ -108,7 +107,7 @@ Denoiser3D::State::Slot& Denoiser3D::State::prepareSlot(std::size_t view, int wi
 }
 
 void Denoiser3D::State::drawPass(graphics::FrameComposer& composer, gpu::Device::Image destination, int width, int height, bool spatial, const gpu::Device::Bindings& bindings, const Block& block) {
-    const std::string_view program = spatial ? "denoise3d_spatial" : "denoise3d_temporal";
+    const std::string_view program = spatial ? "denoise3d_spatial" : "denoise3d";
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, spatial ? 1U : 0U, program, format, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment color{.image = destination, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), spatial ? "haylen-denoise3d-spatial-pass" : "haylen-denoise3d-temporal-pass");
@@ -138,7 +137,7 @@ void Denoiser3D::setOptions(const Options& value) {
 // The temporal step writes the history of this frame, which the spatial step then blurs, and a view without motion or a slot that did not draw the frame before takes the image as it is in place of the history.
 gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, gpu::Device::Image noisy, int width, int height) {
     State& current = *state;
-    current.loadShader();
+    current.loadShader(surfaces.shaders);
     State::Slot& slot = current.prepareSlot(surfaces.view, width, height);
     const bool continues = slot.filled && slot.frame + 1 == surfaces.frame && surfaces.history;
     slot.frame = surfaces.frame;

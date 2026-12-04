@@ -1,5 +1,12 @@
-// The Haylen shader library for 2D draws. A material is a fragment shader that includes this file, declares its program with the `haylen_vs` vertex stage and writes its color with `haylen_output`. The engine compiles every material for sprites, sprite batches with several textures or sprite data, text, meshes and shapes, and for lit canvases, through the `HAYLEN_BATCH`, `HAYLEN_TEXT`, `HAYLEN_MESH`, `HAYLEN_SHAPE` and `HAYLEN_LIT` defines. Glass draws use the shape program of their material.
+// The Haylen shader library for 2D draws. A material is a fragment shader that includes this file, declares its program with the `haylen_vs` vertex stage and writes its color with `haylen_output`. Every program of a material compiles for sprites, sprite batches with several textures or sprite data, text, meshes and shapes, and for lit canvases, through the features `batch`, `text`, `mesh`, `shape` and `lit`, so a material `ripple` holds `ripple`, `ripple_batch`, `ripple_text`, `ripple_mesh`, `ripple_shape` and each of them with `_lit`. Glass draws use the shape program of their material.
 @include haylen/output.glsl
+
+@feature batch HAYLEN_BATCH
+@feature text HAYLEN_TEXT
+@feature mesh HAYLEN_MESH
+@feature shape HAYLEN_SHAPE
+@feature lit HAYLEN_LIT
+@variants * [batch|text|mesh|shape] [lit]
 
 // The vertex stage of every 2D program, which programs with attributes of their own include and call from their `main`.
 @block haylen_vertex

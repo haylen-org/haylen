@@ -58,6 +58,26 @@ int Graphics3DBinding::colorFormat(lua_State* L) {
     return 1;
 }
 
+// The features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or nil for an app without the key, which keeps every feature.
+int Graphics3DBinding::features(lua_State* L) {
+    const haylen::graphics3d::Features3D& declared = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics3DPlugin>().getShaders().getFeatures();
+    if (!declared.isDeclared()) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_newtable(L);
+    lua_Integer place = 1;
+    for (const std::string_view feature : haylen::graphics3d::Features3D::kNames) {
+        if (declared.has(feature)) {
+            lua_pushlstring(L, feature.data(), feature.size());
+            lua_rawseti(L, -2, place++);
+        }
+    }
+
+    return 1;
+}
+
 int Graphics3DBinding::tier(lua_State* L) {
     lua::Stack::push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getTier());
     return 1;
@@ -192,7 +212,7 @@ void Graphics3DBinding::pushConnection(lua_State* L, int owner, haylen::core::Co
 
 int Graphics3DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"addAntialiasing", &lua::Binding::native<&addAntialiasing>}, {"capture", &lua::Binding::native<&capture>}, {"addEffect", &lua::Binding::native<&addEffect>}, {"addPostEffect", &lua::Binding::native<&addPostEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newBloom", &lua::Binding::native<&Bloom3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newContactShadows", &lua::Binding::native<&ContactShadows3DBinding::create>}, {"newFxaa", &lua::Binding::native<&Fxaa3DBinding::create>}, {"newLensFlares", &lua::Binding::native<&LensFlares3DBinding::create>}, {"newLightShafts", &lua::Binding::native<&LightShafts3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"newScreenGlobalIllumination", &lua::Binding::native<&ScreenGlobalIllumination3DBinding::create>}, {"newScreenReflections", &lua::Binding::native<&ScreenReflections3DBinding::create>}, {"newSmaa", &lua::Binding::native<&Smaa3DBinding::create>}, {"newTemporalAntialiasing", &lua::Binding::native<&TemporalAntialiasing3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {"tier", &lua::Binding::native<&tier>}, {nullptr, nullptr},
+        {"addAntialiasing", &lua::Binding::native<&addAntialiasing>}, {"capture", &lua::Binding::native<&capture>}, {"addEffect", &lua::Binding::native<&addEffect>}, {"addPostEffect", &lua::Binding::native<&addPostEffect>}, {"addToneMapping", &lua::Binding::native<&addToneMapping>}, {"colorFormat", &lua::Binding::native<&colorFormat>}, {"features", &lua::Binding::native<&features>}, {"newAmbientOcclusion", &lua::Binding::native<&AmbientOcclusion3DBinding::create>}, {"newBloom", &lua::Binding::native<&Bloom3DBinding::create>}, {"newCamera", &lua::Binding::native<&Camera3DBinding::create>}, {"newContactShadows", &lua::Binding::native<&ContactShadows3DBinding::create>}, {"newFxaa", &lua::Binding::native<&Fxaa3DBinding::create>}, {"newLensFlares", &lua::Binding::native<&LensFlares3DBinding::create>}, {"newLightShafts", &lua::Binding::native<&LightShafts3DBinding::create>}, {"newMaterial", &lua::Binding::native<&Material3DBinding::create>}, {"newMesh", &lua::Binding::native<&Mesh3DBinding::create>}, {"newRenderWorld", &lua::Binding::native<&RenderWorld3DBinding::create>}, {"newScreenGlobalIllumination", &lua::Binding::native<&ScreenGlobalIllumination3DBinding::create>}, {"newScreenReflections", &lua::Binding::native<&ScreenReflections3DBinding::create>}, {"newSmaa", &lua::Binding::native<&Smaa3DBinding::create>}, {"newTemporalAntialiasing", &lua::Binding::native<&TemporalAntialiasing3DBinding::create>}, {"render", &lua::Binding::native<&render>}, {"tier", &lua::Binding::native<&tier>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

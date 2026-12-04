@@ -19,6 +19,7 @@
 #include "content/ReleaseBuilder.hpp"
 #include "content/ReleasePackage.hpp"
 #include "content/ReleaseStager.hpp"
+#include "content/ShaderStripper.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/Application.hpp"
@@ -132,7 +133,7 @@ ContentTool::ContentTool(std::ostream& standardOutput, std::ostream& errorOutput
 int ContentTool::run(std::span<const std::string> arguments) {
     try {
         if (arguments.empty()) {
-            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\" or \"collision\".");
+            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\" or \"shaders\".");
         }
 
         const std::string& command = arguments.front();
@@ -157,8 +158,10 @@ int ContentTool::run(std::span<const std::string> arguments) {
             runBootstrap(rest);
         } else if (command == "collision") {
             runCollision(rest);
+        } else if (command == "shaders") {
+            runShaders(rest);
         } else {
-            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\" and \"collision\".");
+            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\" and \"shaders\".");
         }
 
         return 0;
@@ -420,6 +423,38 @@ void ContentTool::runCollision(Arguments& arguments) {
     }
 
     output << std::format("Wrote the hulls into \"{}\".\n", target);
+}
+
+// Writes the shader packages of 3D of an app from those of the SDK by the features of 3D that its `haylen.json` declares, and prints each package with the variants and the bytes it keeps, as JSON with "--json".
+void ContentTool::runShaders(Arguments& arguments) {
+    const std::filesystem::path app = arguments.takeOption("app");
+    const std::filesystem::path sdk = arguments.takeOption("sdk");
+    const std::filesystem::path target = arguments.takeOption("output");
+    const bool json = arguments.takeFlag("json");
+    arguments.finish();
+
+    const core::AppConfig config = core::AppConfig::fromPackage(*io::Package::openDirectory(app), lua::Application::kSections);
+    const graphics3d::Features3D features = graphics3d::Features3D::readSection(config.graphics3d);
+    const std::vector<ShaderStripper::Package> packages = ShaderStripper::strip(sdk, features, target);
+    core::Json report = core::Json::array();
+    std::uint64_t bytes = 0;
+    std::uint64_t fullBytes = 0;
+    for (const ShaderStripper::Package& package : packages) {
+        report.push_back({{"name", package.name}, {"keptVariants", package.keptVariants}, {"variants", package.variants}, {"bytes", package.bytes}, {"fullBytes", package.fullBytes}});
+        bytes += package.bytes;
+        fullBytes += package.fullBytes;
+    }
+
+    if (json) {
+        output << core::Json{{"declared", features.isDeclared()}, {"bytes", bytes}, {"fullBytes", fullBytes}, {"packages", report}}.dump() << '\n';
+        return;
+    }
+
+    for (const ShaderStripper::Package& package : packages) {
+        output << std::format("{}: {} of {} variants, {} of {} bytes.\n", package.name, package.keptVariants, package.variants, package.bytes, package.fullBytes);
+    }
+
+    output << std::format("The shaders of 3D of the app take {} of {} bytes.\n", bytes, fullBytes);
 }
 
 void ContentTool::runBootstrap(Arguments& arguments) {

@@ -1,4 +1,7 @@
 // The program of the revealage of weighted transparency in 3D, which draws the alpha of a blended surface of a view, so the blending of its image keeps the product of 1 minus the alpha of every surface that covers a pixel, the share of what lies behind them that still shows. The renderer compiles it with `HAYLEN_UV` for a base color texture, `HAYLEN_COLOR` for the colors of the vertices and `HAYLEN_LOG_DEPTH` for a view whose camera spreads its depth by the logarithm of the distance, as the mesh program does.
+@feature uv HAYLEN_UV
+@feature color HAYLEN_COLOR
+@feature logdepth HAYLEN_LOG_DEPTH
 @include haylen/view3d.glsl
 @vs reveal3d_vs
 // The blocks of the view and of the instance that the mesh program reads, of which this program reads the matrix of the view, the rows of its depth, the world matrix and the tint.
@@ -91,3 +94,4 @@ void main() {
 @end
 
 @program reveal3d reveal3d_vs reveal3d_fs
+@variants reveal3d [uv] [color] [logdepth]

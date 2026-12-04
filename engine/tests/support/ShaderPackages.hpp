@@ -1,0 +1,36 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "graphics/ShaderPackageWriter.hpp"
+
+namespace haylen::test {
+
+// The contents of small shader packages that the tests of shaders change field by field and write, the way the Haylen shader compiler writes packages.
+class ShaderPackages final {
+  public:
+    // The numbers of the targets as the format gives them.
+    static constexpr std::uint8_t kMetalMacos = 0;
+    static constexpr std::uint8_t kGlsl430 = 4;
+    static constexpr std::uint8_t kSpirv = 7;
+    static constexpr std::uint8_t kPort = 8;
+
+    ShaderPackages() = delete;
+
+    // A package `small` with one program `sprite` with a uniform block, a texture, a sampler and their pair, for desktop GLSL and Metal, whose sources are the same text for both.
+    [[nodiscard]] static graphics::ShaderPackageWriter::Contents small();
+
+    // The package `small` with a third target, whose stages share one source of the code.
+    [[nodiscard]] static graphics::ShaderPackageWriter::Contents withTarget(std::uint8_t target, std::vector<std::byte> code, std::vector<graphics::ShaderPackage::Binding> bindings);
+
+    // A material whose every variant of `Material::kVariants` has the program, without code, as a shader of another version of the shader library would be.
+    [[nodiscard]] static graphics::ShaderPackageWriter::Contents material(std::string_view name, const graphics::ShaderPackage::Program& program);
+
+    [[nodiscard]] static std::vector<std::uint8_t> write(const graphics::ShaderPackageWriter::Contents& contents);
+    [[nodiscard]] static std::vector<std::byte> bytes(std::string_view text);
+};
+
+} // namespace haylen::test

@@ -5,9 +5,11 @@ from haylen.platforms.verification_report import VerificationReport
 
 
 class GenericVerifier:
-    """The checks of every built product, whatever its platform: the product exists and holds something, it has a component for every target of its product and only for those, and every component and auxiliary file it declares exists. The backend adds its own checks to the same report."""
+    """The checks of every built product, whatever its platform: the product exists and holds something, it has a component for every target of its product and only for those, every component and auxiliary file it declares exists, and the package of an app that draws in 3D carries its shader packages of 3D in `haylen-shaders`. The backend adds its own checks to the same report."""
 
     SOURCE = "core"
+    # The shader package of 3D that every app that draws in 3D carries, whatever features it declares.
+    MESH_PACKAGE = "haylen-shaders/mesh3d.shader"
 
     @staticmethod
     def verify(product: BuildProduct) -> VerificationReport:
@@ -36,4 +38,19 @@ class GenericVerifier:
         for path in (*(component.path for component in product.components), *product.auxiliary):
             if not path.exists():
                 checks.append(VerificationCheck.failed("files", f"The product declares `{Repository.shown(path)}`, which does not exist.", GenericVerifier.SOURCE))
+        checks.append(GenericVerifier.shaders(product))
         return VerificationReport(tuple(checks))
+
+    @staticmethod
+    def shaders(product: BuildProduct) -> VerificationCheck:
+        """The package of an app carries its shader packages of 3D unless `graphics3d.features` of `haylen.json` is an empty list, which leaves 3D out of it."""
+        resolved = product.prepared.product
+        if resolved.app.section("graphics3d").get("features") == []:
+            return VerificationCheck.passed("shaders", "The app leaves 3D out, so its package carries no shader package of 3D.", GenericVerifier.SOURCE)
+        if GenericVerifier.MESH_PACKAGE not in resolved.package.files():
+            return VerificationCheck.failed(
+                "shaders",
+                f'The package of the app carries no "{GenericVerifier.MESH_PACKAGE}", the shaders of 3D that it draws with. Build the app again with "haylen app build", which writes them.',
+                GenericVerifier.SOURCE,
+            )
+        return VerificationCheck.passed("shaders", "The package of the app carries its shader packages of 3D.", GenericVerifier.SOURCE)

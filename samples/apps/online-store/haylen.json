@@ -27,5 +27,8 @@
     "clearColor": "#FFFAF7F2",
     "lua": {
         "autoloads": ["orders"]
+    },
+    "graphics3d": {
+        "features": []
     }
 }

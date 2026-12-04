@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewTile3D.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -71,10 +72,11 @@ class ViewEffect3D {
         int channel = 1;
     };
 
-    // What an effect reads of a view: the devices it draws with, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew and of those in a row that drew the same camera, instances and lights, the size of the view in pixels, its matrices and the numbers that place its pixels, the depth image of its G-buffer with the depth it holds where no surface drew and the image of normals and roughness, and the images of the light of the screen. Where the effect asked for them, the motion image holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels and its distance along the camera in that frame in its blue one, and the view holds its depth image, its matrices and its numbers of that frame and the light it drew, without exposure, which `history` says hold that frame of the same view. The lights that ask for contact shadows come in the order of their channels. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter.
+    // What an effect reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew and of those in a row that drew the same camera, instances and lights, the size of the view in pixels, its matrices and the numbers that place its pixels, the depth image of its G-buffer with the depth it holds where no surface drew and the image of normals and roughness, and the images of the light of the screen. Where the effect asked for them, the motion image holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels and its distance along the camera in that frame in its blue one, and the view holds its depth image, its matrices and its numbers of that frame and the light it drew, without exposure, which `history` says hold that frame of the same view. The lights that ask for contact shadows come in the order of their channels. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter.
     struct Surfaces {
         graphics::Device& device;
         graphics::FrameComposer& composer;
+        const Shaders3D& shaders;
         const Camera3D& camera;
         Tier3D tier = Tier3D::Modern;
         std::size_t view = 0;

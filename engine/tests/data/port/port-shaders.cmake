@@ -1,11 +1,2 @@
-# The shader tool of the test port, which runs on each shader package that "haylen-shaderc" wrote, with the path of the package after the script. It gives every program a "port" target that holds its SPIR-V code, where a real port writes the code that the shader compiler of its SDK makes from the SPIR-V or the HLSL of the package.
-set(package "${CMAKE_ARGV3}")
-file(READ "${package}" document)
-string(JSON count LENGTH "${document}" programs)
-math(EXPR last "${count} - 1")
-foreach(index RANGE ${last})
-  string(JSON program MEMBER "${document}" programs ${index})
-  string(JSON spirv GET "${document}" programs "${program}" targets spirv)
-  string(JSON document SET "${document}" programs "${program}" targets port "${spirv}")
-endforeach()
-file(WRITE "${package}" "${document}")
+# The shader tool of the test port, which the shader compiler runs on every stage of the SPIR-V code of a package, with the file of the code and the file to write after the script. It copies the SPIR-V code as the code of the port, where a real port writes the code that the shader compiler of its SDK makes from the SPIR-V or the HLSL of the stage.
+file(COPY_FILE "${CMAKE_ARGV3}" "${CMAKE_ARGV4}")

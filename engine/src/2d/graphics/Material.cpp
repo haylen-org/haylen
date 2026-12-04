@@ -1,25 +1,34 @@
 #include "haylen/2d/graphics/Material.hpp"
 
+#include <algorithm>
 #include <format>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "2d/graphics/MaterialResource.hpp"
 #include "gpu/ImageInfo.hpp"
 
 namespace haylen::graphics2d {
 
-const std::array<std::string_view, 10> Material::kPrograms = {"sprite", "sprite_lit", "batch", "batch_lit", "text", "text_lit", "mesh", "mesh_lit", "shape", "shape_lit"};
+const std::array<std::array<std::string_view, 2>, 10> Material::kVariants{{{}, {"lit"}, {"batch"}, {"batch", "lit"}, {"text"}, {"text", "lit"}, {"mesh"}, {"mesh", "lit"}, {"shape"}, {"shape", "lit"}}};
+
+std::span<const std::string_view> Material::getFeatures(std::size_t variant) noexcept {
+    const std::array<std::string_view, 2>& features = kVariants[variant];
+    const auto count = static_cast<std::size_t>(std::ranges::count_if(features, [](std::string_view feature) { return !feature.empty(); }));
+    return std::span(features).first(count);
+}
 
 Material::Material(graphics::Shader shader) {
     if (!shader.isValid()) {
         throw std::invalid_argument("A material needs a shader.");
     }
 
-    for (const std::string_view program : kPrograms) {
-        if (!shader.hasProgram(program)) {
-            throw std::invalid_argument(std::format("The shader \"{}\" has no \"{}\" program. Compile it with \"haylen app shaders\" from a source that includes \"haylen/material.glsl\".", shader.getName(), program));
+    const std::vector<std::string> programs = shader.getSourcePrograms();
+    for (std::size_t variant = 0; variant < kVariants.size(); ++variant) {
+        if (programs.size() != 1 || !shader.findVariant(programs.front(), getFeatures(variant))) {
+            throw std::invalid_argument(std::format("The shader \"{}\" holds no variant of one program for every kind of draw. Compile it with \"haylen app shaders\" from a source that declares one \"@program\" and includes \"haylen/material.glsl\".", shader.getName()));
         }
     }
 

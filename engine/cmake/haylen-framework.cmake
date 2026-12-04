@@ -47,6 +47,9 @@ file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/haylen-framework/haylen-apple.json" C
 
 install(FILES "${framework_library}" "${lua_framework_library}" DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT haylen-framework)
 install(FILES "${CMAKE_BINARY_DIR}/haylen-framework/haylen-apple.json" DESTINATION "${CMAKE_INSTALL_DATADIR}/haylen" COMPONENT haylen-framework)
+# The shader packages of 3D of the slice, whose Metal libraries are those of the kind of device it builds for.
+get_target_property(framework_shaders haylen-engine HAYLEN_SHADER_FILES)
+install(FILES ${framework_shaders} DESTINATION "${CMAKE_INSTALL_DATADIR}/haylen/shaders/haylen-shaders" COMPONENT haylen-framework)
 # The CMake package of the Apple SDK gives native libraries the headers of the native API, since Xcode builds the apps themselves.
 install(FILES "${HAYLEN_CMAKE_DIR}/haylen-apple-config.cmake" DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/haylen" RENAME haylen-config.cmake COMPONENT haylen-framework)
 install(FILES "${sdk}/haylen-config-version.cmake" DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/haylen" COMPONENT haylen-framework)

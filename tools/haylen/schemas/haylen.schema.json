@@ -169,6 +169,18 @@
                 "memoryBudget": {"type": "number", "minimum": 16, "maximum": 4096}
             }
         },
+        "graphics3d": {
+            "type": "object",
+            "description": "The features of 3D that the app draws with, so it carries only the variants of the shaders of 3D that they need. Without the key the app keeps every feature, and an empty list leaves 3D out of the app.",
+            "additionalProperties": false,
+            "properties": {
+                "features": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {"enum": ["alphaMask", "logarithmicDepth", "materialTextures", "screenEffects", "shadows", "transmission", "vertexColors", "weightedTransparency"]}
+                }
+            }
+        },
         "physics3d": {
             "type": "object",
             "description": "The settings that every 3D physics world of the app starts from, in meters and seconds, which the engine reads before any Lua runs.",

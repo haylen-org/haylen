@@ -9,3 +9,4 @@ void main() {
 @end
 
 @program shape haylen_vs shape_fs
+@variants shape shape [lit]

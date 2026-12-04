@@ -1,4 +1,6 @@
 // The ambient occlusion of 3D views, which reads the thin G-buffer of a view. The program `occlusion3d` measures at half the size of the view how much of the hemisphere above each surface the surfaces around it hide by points spread through the hemisphere, `occlusion3d_horizons`, compiled with `HAYLEN_HORIZONS`, measures it by the horizons that the surfaces around it raise along slices of the hemisphere, which gives the share of the cosine-weighted sky that each surface sees, and `occlusion3d_blur`, compiled with `HAYLEN_BLUR`, blurs that image at the size of the view across the surfaces of one depth only into the red channel of the occlusion image, so the occlusion of one surface never bleeds onto another. Every lookup stays inside its image.
+@feature horizons HAYLEN_HORIZONS
+@feature blur HAYLEN_BLUR
 @include haylen/screen.glsl
 @include haylen/view3d.glsl
 
@@ -244,3 +246,4 @@ void main() {
 @end
 
 @program occlusion3d screen_vs occlusion3d_fs
+@variants occlusion3d [horizons|blur]

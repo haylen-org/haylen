@@ -1,4 +1,7 @@
 // The program of the shadow casters of 3D, which draws the depth of a mesh as a light sees it into a tile of the shadow atlas and writes no color. The renderer compiles it with `HAYLEN_MASK` for a caster that casts only where its alpha reaches the cutoff of its material or the threshold of hashed alpha, with `HAYLEN_UV` for a base color texture and `HAYLEN_COLOR` for the colors of the vertices, which the alpha reads.
+@feature uv HAYLEN_UV
+@feature color HAYLEN_COLOR
+@feature mask HAYLEN_MASK
 @include haylen/alpha3d.glsl
 @vs shadow3d_vs
 layout(binding=0) uniform shadow3d_view {
@@ -81,3 +84,4 @@ void main() {
 @end
 
 @program shadow3d shadow3d_vs shadow3d_fs
+@variants shadow3d [mask|uv mask|color mask|uv color mask]

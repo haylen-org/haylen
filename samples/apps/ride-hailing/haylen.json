@@ -27,5 +27,8 @@
     "clearColor": "#FFE9E6DC",
     "lua": {
         "autoloads": ["rides"]
+    },
+    "graphics3d": {
+        "features": []
     }
 }

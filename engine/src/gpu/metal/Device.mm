@@ -895,7 +895,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     return {native->samplers.add(std::move(sampler))};
 }
 
-// The stages come from the library cache, where a program that `prepareProgram` announced finds its libraries made or in the making on the queue of preparations.
+// The stages come from the library cache, where a program that `prepareProgram` announced finds its libraries made or in the making on the queue of preparations. The bytecode of a stage is the Metal library that its package holds next to its source.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     ProgramSlots::check(desc, native->capabilities);
 
@@ -938,12 +938,12 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     const auto started = std::chrono::steady_clock::now();
     std::string error;
-    entry.vertexLibrary = native->libraries.acquire(desc.vertex.source, error);
+    entry.vertexLibrary = native->libraries.acquire(desc.vertex.source, desc.vertex.bytecode, error);
     if (entry.vertexLibrary == nil) {
         throw std::runtime_error(std::format("The vertex stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
     }
 
-    entry.fragmentLibrary = native->libraries.acquire(desc.fragment.source, error);
+    entry.fragmentLibrary = native->libraries.acquire(desc.fragment.source, desc.fragment.bytecode, error);
     if (entry.fragmentLibrary == nil) {
         native->releaseLibraries(entry);
         throw std::runtime_error(std::format("The fragment stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
@@ -970,11 +970,11 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
 void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
     if (!desc.vertex.source.empty()) {
-        native->libraries.prepare(desc.vertex.source, preparations);
+        native->libraries.prepare(desc.vertex.source, desc.vertex.bytecode, preparations);
     }
 
     if (!desc.fragment.source.empty()) {
-        native->libraries.prepare(desc.fragment.source, preparations);
+        native->libraries.prepare(desc.fragment.source, desc.fragment.bytecode, preparations);
     }
 }
 

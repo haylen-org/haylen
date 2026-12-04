@@ -15,7 +15,6 @@
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ViewLight3D.hpp"
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -70,7 +69,7 @@ struct LightShafts3D::State {
 
     State(graphics::Device& graphics, const Options& settings);
 
-    void loadShader();
+    void loadShader(const Shaders3D& shaders);
     [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height);
     [[nodiscard]] gpu::Device::Pipeline getSumPipeline();
     [[nodiscard]] static bool isCasting(const RenderWorld3D::LightOptions& light) noexcept;
@@ -97,12 +96,12 @@ void LightShafts3D::Options::check() const {
     }
 }
 
-void LightShafts3D::State::loadShader() {
+void LightShafts3D::State::loadShader(const Shaders3D& shaders) {
     if (shader) {
         return;
     }
 
-    shader = graphics::Shader::parse(core::EmbeddedFiles::getShafts3DShader());
+    shader = shaders.get("shafts3d");
     shader->prepare(device);
 }
 
@@ -189,7 +188,7 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
         return {.light = frame.light};
     }
 
-    current.loadShader();
+    current.loadShader(frame.shaders);
     const State::Images& images = current.prepareImages(frame.view, frame.width, frame.height);
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});

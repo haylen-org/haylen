@@ -29,6 +29,7 @@
 #include "platform/LaunchOptions.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/MemoryWarning.hpp"
+#include "platform/SdkShaders.hpp"
 #include "platform/Services.hpp"
 
 namespace haylen::platform {
@@ -82,7 +83,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
 
     // clang-format off
     runtime.pending = runtime.load([&options] {
-        return options.package.empty() ? Services::openBundledPackage() : std::shared_ptr<io::Package>(io::Package::open(options.package));
+        return options.package.empty() ? Services::openBundledPackage() : SdkShaders::mount(io::Package::open(options.package), SdkShaders::find());
     });
     // clang-format on
     runtime.package = runtime.pending.package;

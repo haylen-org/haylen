@@ -80,11 +80,12 @@ class AndroidGpuTests:
         return {"tree": str(tree.folder), "abi": abi, "graphicsApi": api, "output": str(output)}
 
     def package(self, folder: Path, abi: str) -> Path:
-        """Packages the library of the tests without its debug information, which the build strips, and the reference images into the APK of the test app, aligned and signed with a key that the tree keeps."""
+        """Packages the library of the tests without its debug information, which the build strips, the reference images and the shader packages of 3D of the tree into the APK of the test app, aligned and signed with a key that the tree keeps."""
         apk = folder / "apk"
         assets = apk / "assets"
         Folders.remove(assets)
         shutil.copytree(AndroidGpuTests.REFERENCES, assets / "gpu")
+        shutil.copytree(folder / "share" / "haylen" / "shaders" / "haylen-shaders", assets / "shaders" / "haylen-shaders")
         jar, level = self.sdk.platform_jar()
         unsigned = apk / "unsigned.apk"
         link = [self.sdk.build_tool("aapt2"), "link", "--manifest", AndroidGpuTests.MANIFEST, "-I", jar, "--min-sdk-version", str(AndroidNdk.MINIMUM_API), "--target-sdk-version", str(level)]

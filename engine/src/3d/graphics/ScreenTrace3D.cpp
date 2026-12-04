@@ -5,7 +5,6 @@
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/TilePlace3D.hpp"
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -48,7 +47,7 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
     }
 
     if (!shader) {
-        shader = graphics::Shader::parse(core::EmbeddedFiles::getReflection3DShader());
+        shader = surfaces.shaders.get("reflection3d");
         shader->prepare(device);
     }
 

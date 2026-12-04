@@ -14,6 +14,7 @@
 #include "graphics/TextureUploads.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
+#include "haylen/core/TaskHandle.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -23,6 +24,7 @@
 namespace haylen::graphics {
 
 class TextureResource;
+struct ShaderResource;
 
 // The private state of a graphics device: the GPU device, the queue of the preparations of its programs, the graveyard of its objects, its samplers, the uploads of dynamic textures, the reads, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
 struct DeviceState {
@@ -32,6 +34,16 @@ struct DeviceState {
 
     // The drivers of some GPU devices keep memory for every thread that calls them, which the end of the thread never gives back, so programs prepare one at a time on the workers of the task pool, which live as long as the engine, and never on the I/O pool, whose idle workers end and whose bursts start a worker for each waiting job.
     core::SerialQueue preparations;
+
+    // A program whose code decodes on the queue of preparations, for the version of the contents of its shader that asked for it, which the frame thread hands to the GPU device to prepare once it decoded.
+    struct Preparation {
+        std::weak_ptr<ShaderResource> shader;
+        std::string program;
+        core::TaskHandle decode;
+        std::uint32_t version = 0;
+    };
+
+    std::vector<Preparation> preparing;
     std::shared_ptr<ResourceGraveyard> graveyard = std::make_shared<ResourceGraveyard>();
     SamplerCache samplers;
     TextureUploads uploads;

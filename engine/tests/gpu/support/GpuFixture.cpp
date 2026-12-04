@@ -122,7 +122,7 @@ void GpuFixture::TearDown() {
 }
 
 gpu::Device::Program GpuFixture::program(std::string_view name) {
-    return shaders.getResource()->getProgram(*made, name).program.get();
+    return shaders.getResource()->getProgram(*made, preparations, name).program.get();
 }
 
 int GpuFixture::attribute(std::string_view programName, std::string_view input) const {

@@ -44,6 +44,7 @@
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
+#include "support/ShaderPackages.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::graphics2d {
@@ -436,16 +437,8 @@ TEST(Renderer2DTest, RejectsDrawsThatSampleTheirOwnTarget) {
 // A material compiled with another version of the shader library fails when a pass first draws with it, and the pass ends with the frame, so the next frames draw normally.
 TEST(Renderer2DTest, EndsTheFrameWhenAMaterialFailsInsideAPass) {
     test::EngineFixture fixture;
-    // clang-format off
-    const core::Json program = core::Json::parse(R"({"attributes": [], "textures": [], "samplers": [], "pairs": [], "outputs": 1, "targets": {},
-        "blocks": [{"name": "haylen_vs_params", "stage": "vertex", "slot": 0, "size": 64, "members": [{"name": "view_projection", "type": "mat4", "count": 1, "offset": 0}]}]})");
-    // clang-format on
-    core::Json document{{"format", "haylen-shader"}, {"version", 5}, {"name", "stale"}, {"sources", core::Json::array()}, {"programs", core::Json::object()}};
-    for (const std::string_view name : Material::kPrograms) {
-        document["programs"][std::string(name)] = program;
-    }
-
-    const Material material{graphics::Shader::parse(test::TestFiles::bytes(document.dump()))};
+    const graphics::ShaderPackage::Program program{.blocks = {{.name = "haylen_vs_params", .stage = 0, .slot = 0, .size = 64, .members = {{.name = "view_projection", .type = "mat4", .count = 1, .offset = 0}}}}, .outputs = 1};
+    const Material material{graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::material("stale", program)))};
     const graphics::Texture white = fixture.engine().getGraphics().getWhiteTexture();
 
     // clang-format off

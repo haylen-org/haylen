@@ -222,12 +222,14 @@ TEST_P(GpuLifetimeTest, MakesProgramsThatItPreparedAhead) {
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
     core::SerialQueue preparations(jobs, core::JobSystem::Pool::Task);
     const graphics::Shader prepared = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());
-    prepared.getResource()->prepare(device(), preparations);
+    static_cast<void>(prepared.getResource()->request(device(), preparations, "plane"));
+    EXPECT_EQ(preparations.drain(), nullptr);
+    prepared.getResource()->prepare(device(), preparations, "plane");
     EXPECT_EQ(preparations.drain(), nullptr);
     EXPECT_EQ(jobs.getScheduler().ioPool().threadCount(), 0U);
 
     const std::array<Device::ColorTarget, 1> formats{};
-    const Device::Pipeline pipeline = device().makePipeline({.program = prepared.getResource()->getProgram(device(), "plane").program.get(), .colors = formats, .label = "haylen-test-prepared"});
+    const Device::Pipeline pipeline = device().makePipeline({.program = prepared.getResource()->getProgram(device(), preparations, "plane").program.get(), .colors = formats, .label = "haylen-test-prepared"});
     const Device::Image target = makeTarget(kSize, kSize);
     const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
     device().beginPass({.colors = colors});
@@ -238,7 +240,7 @@ TEST_P(GpuLifetimeTest, MakesProgramsThatItPreparedAhead) {
     EXPECT_TRUE(isNear(read(target, kSize, kSize).at(4, 4), {0.0F, 1.0F, 0.0F, 1.0F}));
 
     device().destroy(pipeline);
-    device().destroy(prepared.getResource()->getProgram(device(), "plane").program.get());
+    device().destroy(prepared.getResource()->getProgram(device(), preparations, "plane").program.get());
     prepared.getResource()->compiled.clear();
 }
 

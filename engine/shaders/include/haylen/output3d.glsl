@@ -1,6 +1,10 @@
-// The output of a 3D view, which draws the image of the view into its area of the destination through the grading and the tone mapping of its camera, in the color space of its output. Every tone mapping, those of the engine and those of apps and plugins, is a source that includes this file, defines `vec3 haylen_tone_map(vec3 light)` between the blocks `haylen_output3d_fragment` and `haylen_output3d_main` of its fragment stage and declares its program with the vertex stage `haylen_output3d_vs`. The tone mapping takes light without channels below 0 in the primaries of the output, after the exposure and the grading of the light, and returns linear colors of the output from 0 to 1, which the output clamps. The engine and `haylen app shaders` compile such a source as `output3d`, `output3d_lut` with `HAYLEN_LUT` for a camera whose grading ends in a color table, `output3d_auto` with `HAYLEN_AUTO_EXPOSURE` for a camera whose exposure adapts, and `output3d_lut_auto` with both.
+// The output of a 3D view, which draws the image of the view into its area of the destination through the grading and the tone mapping of its camera, in the color space of its output. Every tone mapping, those of the engine and those of apps and plugins, is a source that includes this file, defines `vec3 haylen_tone_map(vec3 light)` between the blocks `haylen_output3d_fragment` and `haylen_output3d_main` of its fragment stage and declares its program with the vertex stage `haylen_output3d_vs`. The tone mapping takes light without channels below 0 in the primaries of the output, after the exposure and the grading of the light, and returns linear colors of the output from 0 to 1, which the output clamps. Its program compiles with the feature `lut` for a camera whose grading ends in a color table, `auto` for a camera whose exposure adapts, and both, so a tone mapping `aces` holds `aces`, `aces_lut`, `aces_auto` and `aces_lut_auto`.
 @include haylen/screen.glsl
 @include haylen/tone3d.glsl
+
+@feature lut HAYLEN_LUT
+@feature auto HAYLEN_AUTO_EXPOSURE
+@variants * [lut] [auto]
 
 @vs haylen_output3d_vs
 @include_block haylen_screen_vertex

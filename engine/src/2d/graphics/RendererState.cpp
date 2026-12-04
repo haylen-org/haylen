@@ -30,19 +30,19 @@ const std::array<RendererState::ProgramSource, RendererState::kProgramCount> Ren
     {.package = 1, .program = "text", .lit = "text_lit"},
     {.package = 2, .program = "mesh", .lit = "mesh_lit"},
     {.package = 3, .program = "blend", .lit = "blend_lit"},
-    {.package = 4, .program = "composite", .lit = ""},
+    {.package = 4, .program = "composite_lighting_effects", .lit = ""},
     {.package = 5, .program = "light", .lit = ""},
     {.package = 6, .program = "metaball", .lit = "metaball_lit"},
     {.package = 7, .program = "recolor", .lit = "recolor_lit"},
     {.package = 12, .program = "filter", .lit = ""},
     {.package = 8, .program = "effect", .lit = "effect_lit"},
     {.package = 9, .program = "shape", .lit = "shape_lit"},
-    {.package = 0, .program = "batch", .lit = "batch_lit"},
+    {.package = 0, .program = "sprite_batch", .lit = "sprite_batch_lit"},
     {.package = 10, .program = "backdrop", .lit = ""},
     {.package = 1, .program = "text_gradient", .lit = "text_gradient_lit"},
     {.package = 11, .program = "glass", .lit = ""},
-    {.package = 4, .program = "composite_lit", .lit = ""},
-    {.package = 4, .program = "composite_plain", .lit = ""},
+    {.package = 4, .program = "composite_lighting", .lit = ""},
+    {.package = 4, .program = "composite", .lit = ""},
     {.package = 5, .program = "light_shadowed", .lit = ""},
     {.package = 5, .program = "light_uniform", .lit = ""},
     {.package = 5, .program = "light_uniform_shadowed", .lit = ""},
@@ -967,22 +967,23 @@ gpu::Device::Pipeline RendererState::getPipeline(Program program, std::uint8_t b
     return created;
 }
 
-const char* RendererState::materialProgramName(Program program, PassTarget2D target) {
-    const bool lit = target == PassTarget2D::LitScene;
+// The variants of a material follow `Material::kVariants`: a kind of draw, each also lit.
+std::size_t RendererState::materialVariant(Program program, PassTarget2D target) {
+    const std::size_t lit = target == PassTarget2D::LitScene ? 1U : 0U;
     switch (program) {
     case Program::Sprite:
-        return lit ? "sprite_lit" : "sprite";
+        return lit;
     case Program::Text:
     case Program::PlainText:
-        return lit ? "text_lit" : "text";
+        return 4 + lit;
     case Program::Mesh:
-        return lit ? "mesh_lit" : "mesh";
+        return 6 + lit;
     case Program::Shape:
-        return lit ? "shape_lit" : "shape";
+        return 8 + lit;
     case Program::Glass:
-        return "shape";
+        return 8;
     case Program::Batch:
-        return lit ? "batch_lit" : "batch";
+        return 2 + lit;
     case Program::ImageBlend:
     case Program::Backdrop:
     case Program::Composite:
@@ -1005,7 +1006,7 @@ const char* RendererState::materialProgramName(Program program, PassTarget2D tar
 
 const graphics::Shader::Program& RendererState::getMaterialProgram(MaterialResource& material, Program program, PassTarget2D target) {
     const graphics::Shader& shader = material.shader;
-    const graphics::Shader::Program& made = shader.getProgram(device, materialProgramName(program, target));
+    const graphics::Shader::Program& made = shader.getProgram(device, material.getProgram(materialVariant(program, target)));
 
     // The renderer fills the blocks of the shader library itself, so a shader compiled with another version of the library cannot draw.
     const bool lit = target == PassTarget2D::LitScene;
@@ -1023,7 +1024,7 @@ gpu::Device::Pipeline RendererState::getMaterialPipeline(MaterialResource& mater
         return found;
     }
 
-    const char* programName = materialProgramName(program, target);
+    const std::string& programName = material.getProgram(materialVariant(program, target));
     const graphics::Shader::Program& made = getMaterialProgram(material, program, target);
     const std::string label = std::format("{}/{}", shader.getName(), programName);
     return shader.keepPipeline(key, device.own(makePipeline(shader, programName, made.program.get(), program, blend, target, layout, label)));

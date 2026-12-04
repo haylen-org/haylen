@@ -34,6 +34,7 @@ class GpuTestActivity final {
     static void readEnvironment(ANativeActivity* activity);
     static void take(const std::string& name, const std::string& value);
     static void copyReferences(AAssetManager* assets);
+    static void copyAssets(AAssetManager* assets, const std::string& source, const std::filesystem::path& target);
     static void forwardOutput();
     static void runTests();
     static void destroy(ANativeActivity* activity);

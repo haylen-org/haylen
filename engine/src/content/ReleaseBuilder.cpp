@@ -142,6 +142,8 @@ std::vector<ContentBuilder::Input> ReleaseBuilder::listFiles(const io::Package& 
     } else {
         paths = app.list(io::Path::kSourceDirectory);
         paths.emplace_back(io::Path::kAppConfigFile);
+        std::vector<std::string> shaders = app.list(io::Path::kShadersDirectory);
+        paths.insert(paths.end(), std::make_move_iterator(shaders.begin()), std::make_move_iterator(shaders.end()));
         for (const auto& [id, plugin] : config.plugins) {
             paths.push_back(io::Path::plugin(id, io::Path::kPluginManifestFile));
             std::vector<std::string> sources = app.list(io::Path::plugin(id, io::Path::kSourceDirectory));

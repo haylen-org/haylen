@@ -665,6 +665,12 @@ void Engine::render(std::size_t plugins) {
     }
 
     try {
+        current.graphics->processPreparations();
+    } catch (const std::exception& exception) {
+        reportError(exception);
+    }
+
+    try {
         for (std::size_t index = 0; index < plugins; ++index) {
             current.startedPlugins[index]->endFrame(*this);
         }

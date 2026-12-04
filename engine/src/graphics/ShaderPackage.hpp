@@ -1,0 +1,214 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/graphics/ShaderPackageError.hpp"
+
+namespace haylen::graphics {
+
+// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: its index is read whole, and its chunks of code decode one at a time, the first time a source they hold is asked for. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
+class ShaderPackage final {
+  public:
+    static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
+    static constexpr std::uint32_t kVersion = 6;
+    static constexpr std::size_t kHeaderSize = 20;
+
+    // The targets in the order the format numbers them, the last one written by the shader tool of a port.
+    static constexpr std::array<std::string_view, 9> kTargetNames{"msl-macos", "msl-ios", "msl-ios-simulator", "hlsl5", "glsl430", "glsl300es", "wgsl", "spirv", "port"};
+    static constexpr std::size_t kMaxFeatures = 64;
+
+    // The largest index and chunk a package declares, past which the reader refuses it before it allocates their bytes.
+    static constexpr std::size_t kMaxIndexLength = std::size_t{64} << 20;
+    static constexpr std::size_t kMaxChunkLength = std::size_t{64} << 20;
+
+    struct Feature {
+        std::string name;
+        std::vector<std::string> defines;
+    };
+
+    struct Attribute {
+        int location = 0;
+        std::string name;
+        std::string type;
+    };
+
+    struct Member {
+        std::string name;
+        std::string type;
+        std::uint32_t count = 1;
+        std::uint32_t offset = 0;
+    };
+
+    struct Block {
+        std::string name;
+        std::uint8_t stage = 0;
+        int slot = 0;
+        std::uint32_t size = 0;
+        std::vector<Member> members;
+    };
+
+    struct Texture {
+        std::string name;
+        std::uint8_t stage = 0;
+        int slot = 0;
+        std::uint8_t type = 0;
+        std::uint8_t sampleType = 0;
+    };
+
+    struct Sampler {
+        std::string name;
+        std::uint8_t stage = 0;
+        int slot = 0;
+        std::uint8_t type = 0;
+    };
+
+    struct Pair {
+        std::uint8_t stage = 0;
+        int texture = 0;
+        int sampler = 0;
+        std::string name;
+    };
+
+    struct Binding {
+        int slot = 0;
+        int set = 0;
+        int binding = 0;
+    };
+
+    struct Stage {
+        std::size_t source = 0;
+        std::string entry;
+        std::string profile;
+    };
+
+    // The code of a program for one target: its stages and the bindings of its slots, or for the GLSL targets the names of its uniform blocks.
+    struct Code {
+        std::uint8_t target = 0;
+        Stage vertex;
+        Stage fragment;
+        std::vector<Binding> blocks;
+        std::vector<Binding> textures;
+        std::vector<Binding> samplers;
+        std::vector<std::pair<int, std::string>> blockNames;
+    };
+
+    struct Program {
+        std::string name;
+        std::string program;
+        std::uint64_t key = 0;
+        std::vector<Attribute> attributes;
+        std::vector<Block> blocks;
+        std::vector<Texture> textures;
+        std::vector<Sampler> samplers;
+        std::vector<Pair> pairs;
+        int outputs = 0;
+        std::vector<Code> codes;
+    };
+
+    struct Chunk {
+        std::uint32_t offset = 0;
+        std::uint32_t size = 0;
+        std::uint32_t length = 0;
+    };
+
+    struct Source {
+        std::uint8_t target = 0;
+        std::uint32_t chunk = 0;
+        std::uint32_t offset = 0;
+        std::uint32_t size = 0;
+        std::uint32_t librarySize = 0;
+    };
+
+    // The decoded bytes of a source, which live as long as the package: its code and the Metal library that follows it, empty for a source without one.
+    struct SourceBytes {
+        std::span<const std::byte> code;
+        std::span<const std::byte> library;
+    };
+
+    // Reads the header and the index of a package and checks them against themselves. Throws `ShaderPackageError`.
+    [[nodiscard]] static std::shared_ptr<const ShaderPackage> read(std::vector<std::uint8_t> bytes);
+
+    [[nodiscard]] const std::string& getName() const noexcept {
+        return name;
+    }
+    [[nodiscard]] const std::vector<Feature>& getFeatures() const noexcept {
+        return features;
+    }
+    [[nodiscard]] const std::vector<std::uint8_t>& getTargets() const noexcept {
+        return targets;
+    }
+    [[nodiscard]] const std::vector<Program>& getPrograms() const noexcept {
+        return programs;
+    }
+    [[nodiscard]] const std::vector<Source>& getSources() const noexcept {
+        return sources;
+    }
+    [[nodiscard]] std::size_t getChunkCount() const noexcept {
+        return chunks.size();
+    }
+
+    // Decodes the chunk of the source the first time one of its sources is asked for. Throws `ShaderPackageError` for a chunk that does not decompress to the size it declares.
+    [[nodiscard]] SourceBytes getSource(std::size_t index) const;
+
+    // The number of chunks decoded so far.
+    [[nodiscard]] std::size_t getDecodedChunkCount() const;
+
+    // The names of the features that a key holds, in the order of the features.
+    [[nodiscard]] std::vector<std::string_view> getFeatureNames(std::uint64_t key) const;
+
+    ShaderPackage(const ShaderPackage&) = delete;
+    ShaderPackage& operator=(const ShaderPackage&) = delete;
+
+  private:
+    // Reads the numbers and strings of the index, and throws `ShaderPackageError` for a read past its end.
+    class Cursor final {
+      public:
+        explicit Cursor(std::span<const std::uint8_t> value) noexcept : bytes(value) {}
+
+        [[nodiscard]] std::uint8_t readByte();
+        [[nodiscard]] std::uint16_t readShort();
+        [[nodiscard]] std::uint32_t readWord();
+        [[nodiscard]] std::uint64_t readLong();
+        [[nodiscard]] std::string readString();
+        [[nodiscard]] std::span<const std::uint8_t> readBytes(std::size_t count);
+
+        [[nodiscard]] bool isAtEnd() const noexcept {
+            return position == bytes.size();
+        }
+
+      private:
+        std::span<const std::uint8_t> bytes;
+        std::size_t position = 0;
+    };
+
+    ShaderPackage() = default;
+
+    [[nodiscard]] static std::vector<std::byte> decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit);
+    [[nodiscard]] static std::vector<Binding> readBindings(Cursor& index);
+    [[nodiscard]] Program readProgram(Cursor& index) const;
+    [[nodiscard]] Stage readStage(Cursor& index, std::uint8_t target) const;
+    void readIndex(std::span<const std::uint8_t> index, std::size_t area);
+
+    std::vector<std::uint8_t> bytes;
+    std::size_t chunkArea = 0;
+    std::string name;
+    std::vector<Feature> features;
+    std::vector<std::uint8_t> targets;
+    std::vector<Chunk> chunks;
+    std::vector<Source> sources;
+    std::vector<Program> programs;
+
+    mutable std::mutex decoding;
+    mutable std::vector<std::shared_ptr<const std::vector<std::byte>>> decoded;
+};
+
+} // namespace haylen::graphics

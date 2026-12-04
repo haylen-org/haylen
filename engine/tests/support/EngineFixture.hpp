@@ -26,12 +26,15 @@ class EngineFixture {
     // Makes the application of the fixture when a test gives none, at the start and at every restart.
     using ApplicationMaker = std::function<std::unique_ptr<core::Application>()>;
 
-    // A fixture in development plays its apps the way the player does with "--dev", so changes queued in the development session of the host reach them. With the address of a development server, the session connects to it and the package plays under an overlay that takes the files the server sends. An audio output gives the mixer a device that opens through that output, and a maker of GPU devices draws the apps through the devices it makes instead of the null device.
+    // A fixture in development plays its apps the way the player does with "--dev", so changes queued in the development session of the host reach them. With the address of a development server, the session connects to it and the package plays under an overlay that takes the files the server sends. An audio output gives the mixer a device that opens through that output, a maker of GPU devices draws the apps through the devices it makes instead of the null device, and a wrapper of the package takes the package that the engine plays.
     struct Options {
         bool development = false;
         std::string developmentServer{};
         std::shared_ptr<port::AudioOutput> audioOutput{};
         std::function<std::unique_ptr<gpu::Device>()> gpuDevice{};
+
+        // Wraps the package that the engine plays, such as in a package that records where the engine reads its files.
+        std::function<std::shared_ptr<io::Package>(std::shared_ptr<io::Package>)> wrapPackage{};
     };
 
     explicit EngineFixture(std::map<std::string, std::string> files = {}, std::unique_ptr<core::Application> application = nullptr);

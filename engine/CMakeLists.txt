@@ -247,13 +247,14 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/gltf/UriResolver.cpp
   src/3d/graphics/AmbientOcclusion3D.cpp
   src/3d/graphics/Bloom3D.cpp
-  src/3d/graphics/LensFlares3D.cpp
-  src/3d/graphics/LightShafts3D.cpp
   src/3d/graphics/Camera3D.cpp
   src/3d/graphics/ContactShadows3D.cpp
-  src/3d/graphics/Fxaa3D.cpp
   src/3d/graphics/Denoiser3D.cpp
+  src/3d/graphics/Features3D.cpp
+  src/3d/graphics/Fxaa3D.cpp
+  src/3d/graphics/LensFlares3D.cpp
   src/3d/graphics/LightClusters3D.cpp
+  src/3d/graphics/LightShafts3D.cpp
   src/3d/graphics/Material3D.cpp
   src/3d/graphics/Mesh3D.cpp
   src/3d/graphics/MeshData3D.cpp
@@ -263,6 +264,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/ScreenPass3D.cpp
   src/3d/graphics/ScreenReflections3D.cpp
   src/3d/graphics/ScreenTrace3D.cpp
+  src/3d/graphics/Shaders3D.cpp
   src/3d/graphics/ShadowPlanner3D.cpp
   src/3d/graphics/Smaa3D.cpp
   src/3d/graphics/TangentSpace3D.cpp
@@ -530,6 +532,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/SamplerCache.cpp
   src/graphics/Shader.cpp
   src/graphics/ShaderPackageError.cpp
+  src/graphics/ShaderPackage.cpp
   src/graphics/ShaderResource.cpp
   src/graphics/SvgDocument.cpp
   src/graphics/Texture.cpp
@@ -656,6 +659,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/Screens.cpp
   src/platform/LaunchOptions.cpp
   src/platform/LinkRelay.cpp
+  src/platform/SdkShaders.cpp
   src/platform/System.cpp
   src/platform/SystemInfo.cpp
   src/platform/SystemAnswer.cpp
@@ -845,6 +849,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Widgets.cpp
 )
 
+# The folder of the executable comes from the system interface of the build, and a system without one tells none.
+if(HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
+  list(APPEND HAYLEN_ENGINE_SOURCES src/platform/${HAYLEN_SYSTEM_API}/ExecutableFolder.cpp)
+else()
+  list(APPEND HAYLEN_ENGINE_SOURCES src/platform/unavailable/ExecutableFolder.cpp)
+endif()
+
 # Native libraries load at run time through the dynamic linker of the system where the platform allows `dynamicLibraries`, and only the libraries linked into the app load elsewhere.
 if("dynamicLibraries" IN_LIST HAYLEN_CAPABILITIES AND HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/${HAYLEN_SYSTEM_API}/LibraryLoader.cpp)
@@ -939,104 +950,48 @@ if(APPLE)
   target_link_libraries(haylen-engine PRIVATE "-framework Foundation")
 endif()
 
-# Programs that draw into lit canvases also compile with HAYLEN_LIT, which writes the images the light pass reads, the sprite program compiles once more with HAYLEN_BATCH for the sprite batches with several textures or sprite data, and the text program with HAYLEN_TEXT_GRADIENT for text filled with a gradient.
+# The shader packages of 2D are embedded in the engine, since every app draws through them, and every source declares the variants it compiles with.
 set(shader_dir "${CMAKE_CURRENT_LIST_DIR}/shaders")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/sprite.glsl" SYMBOL getSpriteShader VARIANTS "sprite=" "sprite_lit=HAYLEN_LIT" "batch=HAYLEN_BATCH" "batch_lit=HAYLEN_BATCH,HAYLEN_LIT")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/text.glsl" SYMBOL getTextShader VARIANTS "text=HAYLEN_TEXT" "text_lit=HAYLEN_TEXT,HAYLEN_LIT" "text_plain=HAYLEN_TEXT,HAYLEN_TEXT_PLAIN" "text_plain_lit=HAYLEN_TEXT,HAYLEN_TEXT_PLAIN,HAYLEN_LIT" "text_gradient=HAYLEN_TEXT,HAYLEN_TEXT_GRADIENT" "text_gradient_lit=HAYLEN_TEXT,HAYLEN_TEXT_GRADIENT,HAYLEN_LIT")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/mesh.glsl" SYMBOL getMeshShader VARIANTS "mesh=HAYLEN_MESH" "mesh_lit=HAYLEN_MESH,HAYLEN_LIT")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/shape.glsl" SYMBOL getShapeShader VARIANTS "shape=HAYLEN_SHAPE" "shape_lit=HAYLEN_SHAPE,HAYLEN_LIT")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/blend.glsl" SYMBOL getBlendShader VARIANTS "blend=" "blend_lit=HAYLEN_LIT")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/sprite.glsl" SYMBOL getSpriteShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/text.glsl" SYMBOL getTextShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/mesh.glsl" SYMBOL getMeshShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/shape.glsl" SYMBOL getShapeShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/blend.glsl" SYMBOL getBlendShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/backdrop.glsl" SYMBOL getBackdropShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/glass.glsl" SYMBOL getGlassShader VARIANTS "glass=HAYLEN_SHAPE")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/metaball.glsl" SYMBOL getMetaballShader VARIANTS "metaball=" "metaball_lit=HAYLEN_LIT")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/recolor.glsl" SYMBOL getRecolorShader VARIANTS "recolor=" "recolor_lit=HAYLEN_LIT")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/composite.glsl" SYMBOL getCompositeShader VARIANTS "composite=HAYLEN_COMPOSITE_LIGHTING,HAYLEN_COMPOSITE_EFFECTS" "composite_lit=HAYLEN_COMPOSITE_LIGHTING" "composite_plain=")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/glass.glsl" SYMBOL getGlassShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/metaball.glsl" SYMBOL getMetaballShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/recolor.glsl" SYMBOL getRecolorShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/composite.glsl" SYMBOL getCompositeShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL getFilterShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/effect.glsl" SYMBOL getEffectShader VARIANTS "effect=" "effect_lit=HAYLEN_LIT")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/light.glsl" SYMBOL getLightShader VARIANTS "light=" "light_shadowed=HAYLEN_SHADOWS" "light_uniform=HAYLEN_UNIFORM_LIGHTING" "light_uniform_shadowed=HAYLEN_SHADOWS,HAYLEN_UNIFORM_LIGHTING")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/effect.glsl" SYMBOL getEffectShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/light.glsl" SYMBOL getLightShader)
 
-# The outputs of views and the filters of images read the vertex stage of the programs that cover the viewport in the shader library, and the shadow program compiles for every mix of the alpha mask of a caster.
-# The variants of the mesh program take their names from their parts in this order, with the defines of each part.
-set(haylen_mesh3d_parts lit=HAYLEN_LIT normal=HAYLEN_NORMAL tangent=HAYLEN_TANGENT "maps=HAYLEN_MAPS,HAYLEN_UV" uv=HAYLEN_UV color=HAYLEN_COLOR mask=HAYLEN_MASK shadows=HAYLEN_SHADOWS occlusion=HAYLEN_OCCLUSION transmission=HAYLEN_TRANSMISSION gbuffer=HAYLEN_GBUFFER motion=HAYLEN_MOTION logdepth=HAYLEN_LOG_DEPTH)
-function(haylen_add_mesh3d_variant list)
-  string(REPLACE ":" ";" parts "${ARGN}")
-  set(name mesh3d)
-  set(defines "")
-  foreach(part IN LISTS parts)
-    if(part STREQUAL "")
-      continue()
-    endif()
-    string(APPEND name "_${part}")
-    foreach(pair IN LISTS haylen_mesh3d_parts)
-      if(pair MATCHES "^${part}=(.*)$")
-        list(APPEND defines "${CMAKE_MATCH_1}")
-      endif()
-    endforeach()
-  endforeach()
-  list(JOIN defines "," joined)
-  set(${list} ${${list}} "${name}=${joined}" PARENT_SCOPE)
-endfunction()
-
-# Unlit surfaces take a texture, vertex colors and a mask, lit ones also their normals, the textures of their materials, shadows and the light of the screen, which reads the occlusion image and the images of reflections and indirect light, transmissive ones read the shadows, the light of the screen and every texture of their material whatever they hold, so they take only their normals, tangents, textures and vertex colors, and the G-buffer the normals, the alpha of a mask and the motion, each with and without logarithmic depth.
-set(haylen_mesh3d_variants "")
-foreach(depth IN ITEMS "" logdepth)
-  foreach(texture IN ITEMS "" uv)
-    foreach(color IN ITEMS "" color)
-      foreach(mask IN ITEMS "" mask)
-        haylen_add_mesh3d_variant(haylen_mesh3d_variants "${texture}:${color}:${mask}:${depth}")
-      endforeach()
-    endforeach()
-  endforeach()
-  foreach(screen IN ITEMS "" occlusion)
-    foreach(surface IN ITEMS "" uv maps normal "normal:uv" "normal:maps" "normal:tangent:maps")
-      foreach(color IN ITEMS "" color)
-        foreach(mask IN ITEMS "" mask)
-          foreach(shadows IN ITEMS "" shadows)
-            haylen_add_mesh3d_variant(haylen_mesh3d_variants "lit:${surface}:${color}:${mask}:${shadows}:${screen}:${depth}")
-          endforeach()
-        endforeach()
-      endforeach()
-    endforeach()
-  endforeach()
-  foreach(surface IN ITEMS "" maps normal "normal:maps" "normal:tangent:maps")
-    foreach(color IN ITEMS "" color)
-      haylen_add_mesh3d_variant(haylen_mesh3d_variants "lit:${surface}:${color}:shadows:occlusion:transmission:${depth}")
-    endforeach()
-  endforeach()
-  foreach(motion IN ITEMS "" motion)
-    foreach(normal IN ITEMS "" normal)
-      foreach(alpha IN ITEMS "" mask "uv:mask" "color:mask" "uv:color:mask")
-        haylen_add_mesh3d_variant(haylen_mesh3d_variants "gbuffer:${normal}:${alpha}:${motion}:${depth}")
-      endforeach()
-    endforeach()
-  endforeach()
+# The shader packages of 3D are files that the SDK installs, of which every app carries the variants that the features of 3D it declares need.
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reveal3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadow3d.glsl")
+foreach(curve agx aces reinhard cineon neutral none)
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/tone/${curve}.glsl" FILE "tone3d-${curve}")
 endforeach()
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl" SYMBOL getMesh3DShader VARIANTS ${haylen_mesh3d_variants})
-# The revealage of weighted transparency compiles for every mix of a base color texture, the colors of the vertices and logarithmic depth, which the alpha of a blended surface reads.
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reveal3d.glsl" SYMBOL getReveal3DShader VARIANTS "reveal3d=" "reveal3d_uv=HAYLEN_UV" "reveal3d_color=HAYLEN_COLOR" "reveal3d_uv_color=HAYLEN_UV,HAYLEN_COLOR" "reveal3d_logdepth=HAYLEN_LOG_DEPTH" "reveal3d_uv_logdepth=HAYLEN_UV,HAYLEN_LOG_DEPTH" "reveal3d_color_logdepth=HAYLEN_COLOR,HAYLEN_LOG_DEPTH" "reveal3d_uv_color_logdepth=HAYLEN_UV,HAYLEN_COLOR,HAYLEN_LOG_DEPTH")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl" SYMBOL getWeighted3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadow3d.glsl" SYMBOL getShadow3DShader VARIANTS "shadow3d=" "shadow3d_mask=HAYLEN_MASK" "shadow3d_uv_mask=HAYLEN_MASK,HAYLEN_UV" "shadow3d_color_mask=HAYLEN_MASK,HAYLEN_COLOR" "shadow3d_uv_color_mask=HAYLEN_MASK,HAYLEN_UV,HAYLEN_COLOR")
-# Every tone mapping of 3D, built in or of an app, compiles as the four programs of the output of a view, with and without a color table and an automatic exposure.
-set(haylen_tone3d_variants "output3d=" "output3d_lut=HAYLEN_LUT" "output3d_auto=HAYLEN_AUTO_EXPOSURE" "output3d_lut_auto=HAYLEN_LUT,HAYLEN_AUTO_EXPOSURE")
-foreach(curve Agx Aces Reinhard Cineon Neutral None)
-  string(TOLOWER "${curve}" file)
-  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/tone/${file}.glsl" SYMBOL get${curve}Tone3DShader VARIANTS ${haylen_tone3d_variants})
-endforeach()
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/exposure3d.glsl" SYMBOL getExposure3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl" SYMBOL getResolve3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/occlusion3d.glsl" SYMBOL getOcclusion3DShader VARIANTS "occlusion3d=" "occlusion3d_horizons=HAYLEN_HORIZONS" "occlusion3d_blur=HAYLEN_BLUR")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/denoise3d.glsl" SYMBOL getDenoise3DShader VARIANTS "denoise3d_temporal=" "denoise3d_spatial=HAYLEN_SPATIAL")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/contact3d.glsl" SYMBOL getContact3DShader VARIANTS "contact3d=" "contact3d_apply=HAYLEN_APPLY")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reflection3d.glsl" SYMBOL getReflection3DShader VARIANTS "reflection3d=" "reflection3d_indirect=HAYLEN_INDIRECT" "reflection3d_upsample=HAYLEN_UPSAMPLE")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/history3d.glsl" SYMBOL getHistory3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl" SYMBOL getSky3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/taa3d.glsl" SYMBOL getTaa3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl" SYMBOL getFxaa3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl" SYMBOL getSmaa3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scale3d.glsl" SYMBOL getScale3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl" SYMBOL getFlare3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl" SYMBOL getShafts3DShader)
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl" SYMBOL getBloom3DShader VARIANTS "bloom3d_down=" "bloom3d_down_first=HAYLEN_FIRST" "bloom3d_up=HAYLEN_UP" "bloom3d_combine=HAYLEN_COMBINE")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/exposure3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/occlusion3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/denoise3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/contact3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reflection3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/history3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/taa3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scale3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl")
+get_target_property(haylen_shader_files haylen-engine HAYLEN_SHADER_FILES)
+add_custom_target(haylen-shaders ALL DEPENDS ${haylen_shader_files})
+add_dependencies(haylen-engine haylen-shaders)
 haylen_embed_file(haylen-engine "${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf" getDefaultFont)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/fonts/space-mono-regular.ttf" getMonospaceFont)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/ltc-ggx.bin" getLtcTable)
@@ -1075,6 +1030,7 @@ add_library(haylen-content-writer STATIC EXCLUDE_FROM_ALL
   src/content/RecordCache.cpp
   src/content/ReleaseBuilder.cpp
   src/content/ShardWriter.cpp
+  src/graphics/ShaderPackageWriter.cpp
 )
 target_include_directories(haylen-content-writer PUBLIC "${CMAKE_CURRENT_LIST_DIR}/src")
 target_link_libraries(haylen-content-writer PUBLIC haylen-engine PRIVATE haylen-monocypher libzstd_static)

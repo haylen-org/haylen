@@ -1,5 +1,7 @@
 #include "platform/native/LibraryLoader.hpp"
 
+#include "platform/ExecutableFolder.hpp"
+
 #include <windows.h>
 
 #include <array>
@@ -17,15 +19,7 @@ std::vector<std::string> LibraryLoader::getFileNames(std::string_view name) {
 
 // Windows apps keep their libraries next to their executable.
 std::vector<std::filesystem::path> LibraryLoader::getFolders() {
-    std::wstring buffer(MAX_PATH, L'\0');
-    DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
-    while (length == buffer.size()) {
-        buffer.resize(buffer.size() * 2);
-        length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
-    }
-
-    buffer.resize(length);
-    return {std::filesystem::path(buffer).parent_path()};
+    return {ExecutableFolder::get().value()};
 }
 
 // Wide paths reach folders with any name, and the flags keep the dependencies of the library to its own folder and the system folders.

@@ -1,4 +1,6 @@
 // Draws the glyphs of distance field fonts. With HAYLEN_TEXT_GRADIENT the record after each glyph in the instance stream holds the gradient of its fill: the axis and base that give the position along the gradient at a point of the canvas, and up to four stops.
+@feature plain HAYLEN_TEXT_PLAIN
+@feature gradient HAYLEN_TEXT_GRADIENT
 @include haylen/material.glsl
 
 @vs text_vs
@@ -70,3 +72,4 @@ void main() {
 @end
 
 @program text text_vs text_fs
+@variants text text [plain|gradient] [lit]

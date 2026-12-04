@@ -21,5 +21,8 @@
         "width": 1600,
         "height": 200,
         "scaling": "expand"
+    },
+    "graphics3d": {
+        "features": []
     }
 }

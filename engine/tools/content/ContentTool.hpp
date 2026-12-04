@@ -66,6 +66,7 @@ class ContentTool final {
     void runCompact(Arguments& arguments);
     void runBootstrap(Arguments& arguments);
     void runCollision(Arguments& arguments);
+    void runShaders(Arguments& arguments);
 
     void printKeys(const KeyStore& store);
     void printDomain(const ReleaseInspector::Domain& domain, bool chunks);

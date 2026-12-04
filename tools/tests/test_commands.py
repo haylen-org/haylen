@@ -299,6 +299,8 @@ class CommandsTest:
 
     def test_an_app_build_builds_the_sdk_that_no_installed_sdk_of_the_sources_holds_while_an_inspection_never_builds(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
+        # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
+        ContentToolTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.sdk(revision="b" * 64)
         requests: list[SdkRequest] = []
@@ -330,6 +332,8 @@ class CommandsTest:
 
     def test_a_build_never_stops_on_or_names_an_sdk_of_other_targets_that_this_tooling_cannot_use(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
+        # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
+        ContentToolTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.unusable_sdk("other-older", system="otheros")
         fixture.unusable_sdk("other-damaged", system="otheros", damaged=True)
@@ -345,6 +349,8 @@ class CommandsTest:
 
     def test_an_sdk_of_the_target_that_an_older_haylen_built_is_built_again_and_an_inspection_says_how(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
+        # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
+        ContentToolTest.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.unusable_sdk("fake-release")
         requests: list[SdkRequest] = []
@@ -401,7 +407,7 @@ class CommandsTest:
         assert listed["sdks"] == []
         assert [(entry["folder"], entry["readable"]) for entry in listed["unusable"]] == [(str(older.resolve()), True), (str(damaged.resolve()), False)]
 
-    def test_a_release_build_builds_the_sdk_of_this_machine_that_carries_the_content_tool_when_none_holds_it(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_a_build_builds_the_sdk_of_this_machine_that_carries_the_content_tool_when_none_holds_it(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
         fixture.sdk()
@@ -411,12 +417,12 @@ class CommandsTest:
         session = CommandSession(fixture.context, False)
         session.registry = BackendRegistry(fixture.context, [("HostBackend", lambda: CommandsTest.HostBackend)], [("FakePort", lambda: FakePort), ("HostPort", lambda: port)])
         app = fixture.app({})
-        session.pipeline.resolve(ProductRequest(app, "fake", Configuration.DEBUG, Configuration.RELEASE, ("arm64",)), build_sdk=True)
-        session.pipeline.resolve(ProductRequest(app, "fake", Configuration.RELEASE, Configuration.RELEASE, ("arm64",)), build_sdk=False)
+        release = ProductRequest(app, "fake", Configuration.RELEASE, Configuration.RELEASE, ("arm64",))
+        session.pipeline.resolve(release, build_sdk=False)
         assert requests == []
 
-        release = ProductRequest(app, "fake", Configuration.RELEASE, Configuration.RELEASE, ("arm64",))
-        session.pipeline.resolve(release, build_sdk=True)
+        # Every build writes the shader packages of 3D with the content tool, so a Debug build builds its SDK too, once.
+        session.pipeline.resolve(ProductRequest(app, "fake", Configuration.DEBUG, Configuration.RELEASE, ("arm64",)), build_sdk=True)
         session.pipeline.resolve(release, build_sdk=True)
         assert [(built.targets, built.architectures, built.configuration) for built in requests] == [(("fake-host-port",), None, Configuration.RELEASE)]
         assert AppPipeline.HOST_TOOLS_NOTE in fixture.output.getvalue()

@@ -7,10 +7,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/Base64.hpp"
-#include "haylen/core/JobSystem.hpp"
-#include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/SerialQueue.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
+#include "haylen/port/Contract.hpp"
 
 namespace haylen::graphics {
 
@@ -19,182 +18,91 @@ const ShaderResource::Attribute* ShaderResource::ProgramInfo::findAttribute(std:
     return found == attributes.end() ? nullptr : &*found;
 }
 
-std::optional<gpu::Device::Language> ShaderResource::languageFromName(std::string_view value) noexcept {
-    const auto found = std::ranges::find(kLanguageNames, value);
-    if (found == kLanguageNames.begin() || found == kLanguageNames.end()) {
-        return std::nullopt;
-    }
-
-    return static_cast<gpu::Device::Language>(found - kLanguageNames.begin());
+gpu::Device::Language ShaderResource::getLanguage(std::uint8_t target) noexcept {
+    return static_cast<gpu::Device::Language>(target + 1U);
 }
 
 bool ShaderResource::isBinary(gpu::Device::Language language) noexcept {
     return language == gpu::Device::Language::Spirv || language == gpu::Device::Language::Port;
 }
 
-gpu::Device::Stage ShaderResource::readStage(const core::Json& value) {
-    const std::string& stage = value.get_ref<const std::string&>();
-    if (stage == "vertex") {
-        return gpu::Device::Stage::Vertex;
+gpu::Device::Stage ShaderResource::readStage(std::uint8_t value) {
+    if (value > 1) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Stage);
     }
 
-    if (stage == "fragment") {
-        return gpu::Device::Stage::Fragment;
-    }
-
-    throw ShaderPackageError(ShaderPackageError::Problem::Stage);
+    return value == 0 ? gpu::Device::Stage::Vertex : gpu::Device::Stage::Fragment;
 }
 
-int ShaderResource::readSlot(const core::Json& value, std::size_t limit) {
-    const auto slot = value.get<std::int64_t>();
-    if (slot < 0 || static_cast<std::uint64_t>(slot) >= limit) {
+int ShaderResource::readSlot(int value, std::size_t limit) {
+    if (value < 0 || static_cast<std::size_t>(value) >= limit) {
         throw ShaderPackageError(ShaderPackageError::Problem::SlotRange);
     }
 
-    return static_cast<int>(slot);
+    return value;
 }
 
-// The size reads in 64 bits, so no size of a hostile file wraps around to one that a block holds.
-std::uint32_t ShaderResource::readBlockSize(const core::Json& value) {
-    const auto size = value.get<std::int64_t>();
-    if (size <= 0 || size % 16 != 0) {
+std::uint32_t ShaderResource::readBlockSize(std::uint32_t value) {
+    if (value == 0 || value % 16 != 0) {
         throw ShaderPackageError(ShaderPackageError::Problem::BlockSize);
     }
 
-    if (std::cmp_greater(size, std::numeric_limits<std::uint32_t>::max())) {
-        throw ShaderPackageError(ShaderPackageError::Problem::BlockSize);
-    }
-
-    return static_cast<std::uint32_t>(size);
+    return value;
 }
 
-gpu::Device::TextureType ShaderResource::readTextureType(const core::Json& value) {
-    const std::string& type = value.get_ref<const std::string&>();
-    if (type == "2d" || type == "2d_multisample") {
-        return gpu::Device::TextureType::Flat;
+// The format numbers the types of textures `2d`, `2d_array`, `3d`, `cube`, `cube_array` and `2d_multisample`, of which the last reads a flat image with samples.
+gpu::Device::TextureType ShaderResource::readTextureType(std::uint8_t value) {
+    static constexpr std::array<gpu::Device::TextureType, 6> kTypes{gpu::Device::TextureType::Flat, gpu::Device::TextureType::Array, gpu::Device::TextureType::Volume, gpu::Device::TextureType::Cube, gpu::Device::TextureType::CubeArray, gpu::Device::TextureType::Flat};
+    if (value >= kTypes.size()) {
+        throw ShaderPackageError(ShaderPackageError::Problem::TextureType);
     }
 
-    if (type == "2d_array") {
-        return gpu::Device::TextureType::Array;
-    }
-
-    if (type == "3d") {
-        return gpu::Device::TextureType::Volume;
-    }
-
-    if (type == "cube") {
-        return gpu::Device::TextureType::Cube;
-    }
-
-    if (type == "cube_array") {
-        return gpu::Device::TextureType::CubeArray;
-    }
-
-    throw ShaderPackageError(ShaderPackageError::Problem::TextureType);
+    return kTypes[value];
 }
 
-gpu::Device::SampleType ShaderResource::readSampleType(const core::Json& value) {
-    const std::string& type = value.get_ref<const std::string&>();
-    if (type == "float") {
-        return gpu::Device::SampleType::Float;
+gpu::Device::SampleType ShaderResource::readSampleType(std::uint8_t value) {
+    static constexpr std::array<gpu::Device::SampleType, 5> kTypes{gpu::Device::SampleType::Float, gpu::Device::SampleType::UnfilterableFloat, gpu::Device::SampleType::Depth, gpu::Device::SampleType::SignedInteger, gpu::Device::SampleType::UnsignedInteger};
+    if (value >= kTypes.size()) {
+        throw ShaderPackageError(ShaderPackageError::Problem::SampleType);
     }
 
-    if (type == "unfilterable_float") {
-        return gpu::Device::SampleType::UnfilterableFloat;
-    }
-
-    if (type == "depth") {
-        return gpu::Device::SampleType::Depth;
-    }
-
-    if (type == "sint") {
-        return gpu::Device::SampleType::SignedInteger;
-    }
-
-    if (type == "uint") {
-        return gpu::Device::SampleType::UnsignedInteger;
-    }
-
-    throw ShaderPackageError(ShaderPackageError::Problem::SampleType);
+    return kTypes[value];
 }
 
-gpu::Device::SamplerType ShaderResource::readSamplerType(const core::Json& value) {
-    const std::string& type = value.get_ref<const std::string&>();
-    if (type == "filtering") {
-        return gpu::Device::SamplerType::Filtering;
+gpu::Device::SamplerType ShaderResource::readSamplerType(std::uint8_t value) {
+    static constexpr std::array<gpu::Device::SamplerType, 3> kTypes{gpu::Device::SamplerType::Filtering, gpu::Device::SamplerType::NonFiltering, gpu::Device::SamplerType::Comparison};
+    if (value >= kTypes.size()) {
+        throw ShaderPackageError(ShaderPackageError::Problem::SamplerType);
     }
 
-    if (type == "nonfiltering") {
-        return gpu::Device::SamplerType::NonFiltering;
-    }
-
-    if (type == "comparison") {
-        return gpu::Device::SamplerType::Comparison;
-    }
-
-    throw ShaderPackageError(ShaderPackageError::Problem::SamplerType);
-}
-
-int ShaderResource::readNumber(const core::Json& value) {
-    const auto number = value.get<std::int64_t>();
-    if (number < 0 || number > 255) {
-        throw ShaderPackageError(ShaderPackageError::Problem::BindingRange);
-    }
-
-    return static_cast<int>(number);
+    return kTypes[value];
 }
 
 // Every slot the program declares needs a binding in every language. SPIR-V and the language of a port name the descriptor set and the binding of each slot, WGSL places the uniform blocks in the bind group 0 and the textures and samplers in 1, and the other languages have no sets.
-std::vector<ShaderResource::Binding> ShaderResource::readBindings(const core::Json& target, const char* key, std::span<const int> slots, gpu::Device::Language language) {
+std::vector<ShaderResource::Binding> ShaderResource::readBindings(const std::vector<ShaderPackage::Binding>& entries, std::span<const int> slots, gpu::Device::Language language) {
     std::vector<Binding> bindings;
-    if (slots.empty()) {
-        return bindings;
-    }
-
-    const bool images = std::string_view(key) != "blocks";
-    const int group = language == gpu::Device::Language::Wgsl && images ? 1 : 0;
-    const core::Json& entries = target.at(key);
     for (const int slot : slots) {
-        const std::string name = std::to_string(slot);
-        if (!entries.contains(name)) {
+        const auto found = std::ranges::find(entries, slot, &ShaderPackage::Binding::slot);
+        if (found == entries.end()) {
             throw ShaderPackageError(ShaderPackageError::Problem::MissingBinding);
         }
 
-        const core::Json& entry = entries.at(name);
-        if (!isBinary(language)) {
-            bindings.push_back({.slot = slot, .binding = readNumber(entry), .set = group});
-            continue;
-        }
-
-        core::JsonValidator::requireKnownKeys(entry, {"set", "binding"}, "a binding");
-        bindings.push_back({.slot = slot, .binding = readNumber(entry.at("binding")), .set = readNumber(entry.at("set"))});
+        const int set = isBinary(language) || language == gpu::Device::Language::Wgsl ? found->set : 0;
+        bindings.push_back({.slot = slot, .binding = found->binding, .set = set});
     }
 
     return bindings;
 }
 
-ShaderResource::StageCode ShaderResource::readStageCode(const core::Json& value) const {
-    core::JsonValidator::requireKnownKeys(value, {"source", "entry", "profile"}, "a stage");
-    const auto source = value.at("source").get<std::int64_t>();
-    if (source < 0 || static_cast<std::uint64_t>(source) >= sources.size()) {
-        throw ShaderPackageError(ShaderPackageError::Problem::MissingSource);
-    }
-
-    return {.source = static_cast<std::size_t>(source), .entry = value.at("entry").get<std::string>(), .profile = value.value("profile", std::string())};
-}
-
-ShaderResource::ProgramInfo ShaderResource::readProgram(const core::Json& value) const {
-    core::JsonValidator::requireKnownKeys(value, {"attributes", "blocks", "textures", "samplers", "pairs", "outputs", "targets"}, "a program");
-    ProgramInfo info;
-    for (const core::Json& attribute : value.at("attributes")) {
-        info.attributes.push_back({.location = readSlot(attribute.at("location"), gpu::Device::kMaxAttributes), .name = attribute.at("name").get<std::string>()});
+ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage::Program& program) {
+    ProgramInfo info{.program = program.program, .key = program.key};
+    for (const ShaderPackage::Attribute& attribute : program.attributes) {
+        info.attributes.push_back({.location = readSlot(attribute.location, gpu::Device::kMaxAttributes), .name = attribute.name});
     }
 
     std::vector<int> blockSlots;
-    for (const core::Json& block : value.at("blocks")) {
-        std::string blockName = block.at("name").get<std::string>();
-        const std::uint32_t size = readBlockSize(block.at("size"));
-        Block read{.name = std::move(blockName), .stage = readStage(block.at("stage")), .slot = readSlot(block.at("slot"), gpu::Device::kMaxBlocks), .size = size};
+    for (const ShaderPackage::Block& block : program.blocks) {
+        Block read{.name = block.name, .stage = readStage(block.stage), .slot = readSlot(block.slot, gpu::Device::kMaxBlocks), .size = readBlockSize(block.size)};
         if (std::ranges::find(blockSlots, read.slot) != blockSlots.end()) {
             throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
         }
@@ -204,9 +112,8 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const core::Json& value)
     }
 
     std::vector<int> textureSlots;
-    for (const core::Json& texture : value.at("textures")) {
-        const core::Json& type = texture.at("type");
-        TextureInfo read{.name = texture.at("name").get<std::string>(), .stage = readStage(texture.at("stage")), .slot = readSlot(texture.at("slot"), gpu::Device::kMaxTextures), .type = readTextureType(type), .sampleType = readSampleType(texture.at("sampleType")), .multisampled = type == "2d_multisample"};
+    for (const ShaderPackage::Texture& texture : program.textures) {
+        TextureInfo read{.name = texture.name, .stage = readStage(texture.stage), .slot = readSlot(texture.slot, gpu::Device::kMaxTextures), .type = readTextureType(texture.type), .sampleType = readSampleType(texture.sampleType), .multisampled = texture.type == 5};
         if (std::ranges::find(textureSlots, read.slot) != textureSlots.end()) {
             throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
         }
@@ -216,8 +123,8 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const core::Json& value)
     }
 
     std::vector<int> samplerSlots;
-    for (const core::Json& sampler : value.at("samplers")) {
-        SamplerInfo read{.name = sampler.at("name").get<std::string>(), .stage = readStage(sampler.at("stage")), .slot = readSlot(sampler.at("slot"), gpu::Device::kMaxSamplers), .type = readSamplerType(sampler.at("type"))};
+    for (const ShaderPackage::Sampler& sampler : program.samplers) {
+        SamplerInfo read{.name = sampler.name, .stage = readStage(sampler.stage), .slot = readSlot(sampler.slot, gpu::Device::kMaxSamplers), .type = readSamplerType(sampler.type)};
         if (std::ranges::find(samplerSlots, read.slot) != samplerSlots.end()) {
             throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
         }
@@ -226,8 +133,8 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const core::Json& value)
         info.samplers.push_back(std::move(read));
     }
 
-    for (const core::Json& pair : value.at("pairs")) {
-        Pair read{.stage = readStage(pair.at("stage")), .texture = readSlot(pair.at("texture"), gpu::Device::kMaxTextures), .sampler = readSlot(pair.at("sampler"), gpu::Device::kMaxSamplers), .name = pair.at("name").get<std::string>()};
+    for (const ShaderPackage::Pair& pair : program.pairs) {
+        Pair read{.stage = readStage(pair.stage), .texture = readSlot(pair.texture, gpu::Device::kMaxTextures), .sampler = readSlot(pair.sampler, gpu::Device::kMaxSamplers), .name = pair.name};
         if (std::ranges::find(textureSlots, read.texture) == textureSlots.end() || std::ranges::find(samplerSlots, read.sampler) == samplerSlots.end()) {
             throw ShaderPackageError(ShaderPackageError::Problem::UnknownPair);
         }
@@ -236,72 +143,63 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const core::Json& value)
     }
 
     // A program without color outputs draws depth alone, such as into a shadow map.
-    const auto outputs = value.at("outputs").get<std::int64_t>();
-    if (outputs < 0 || std::cmp_greater(outputs, gpu::Device::kMaxColorTargets)) {
+    if (std::cmp_greater(program.outputs, gpu::Device::kMaxColorTargets)) {
         throw ShaderPackageError(ShaderPackageError::Problem::Outputs);
     }
 
-    info.outputs = static_cast<int>(outputs);
-
-    for (const auto& [languageName, target] : value.at("targets").items()) {
-        const std::optional<gpu::Device::Language> language = languageFromName(languageName);
-        if (!language) {
-            throw ShaderPackageError(ShaderPackageError::Problem::UnknownLanguage);
-        }
-
-        core::JsonValidator::requireKnownKeys(target, {"vertex", "fragment", "blocks", "textures", "samplers"}, "a target");
-        Target read{.vertex = readStageCode(target.at("vertex")), .fragment = readStageCode(target.at("fragment"))};
-        const bool glsl = *language == gpu::Device::Language::Glsl430 || *language == gpu::Device::Language::Glsl300es;
+    info.outputs = program.outputs;
+    for (const ShaderPackage::Code& code : program.codes) {
+        const gpu::Device::Language language = getLanguage(code.target);
+        Target read{.vertex = {.source = code.vertex.source, .entry = code.vertex.entry, .profile = code.vertex.profile}, .fragment = {.source = code.fragment.source, .entry = code.fragment.entry, .profile = code.fragment.profile}};
+        const bool glsl = language == gpu::Device::Language::Glsl430 || language == gpu::Device::Language::Glsl300es;
         if (glsl) {
-            const core::Json& names = target.at("blocks");
-            if (names.size() != info.blocks.size()) {
+            if (code.blockNames.size() != info.blocks.size()) {
                 throw ShaderPackageError(ShaderPackageError::Problem::OpenGlBlock);
             }
 
             for (const Block& block : info.blocks) {
-                const std::string& blockName = names.at(std::to_string(block.slot)).get_ref<const std::string&>();
-                if (blockName.empty()) {
+                const auto found = std::ranges::find(code.blockNames, block.slot, &std::pair<int, std::string>::first);
+                if (found == code.blockNames.end() || found->second.empty()) {
                     throw ShaderPackageError(ShaderPackageError::Problem::OpenGlBlock);
                 }
 
-                read.glslBlocks.push_back({.slot = block.slot, .name = blockName});
+                read.glslBlocks.push_back({.slot = block.slot, .name = found->second});
             }
         } else {
-            read.blockBindings = readBindings(target, "blocks", blockSlots, *language);
+            read.blockBindings = readBindings(code.blocks, blockSlots, language);
+            read.textureBindings = readBindings(code.textures, textureSlots, language);
+            read.samplerBindings = readBindings(code.samplers, samplerSlots, language);
         }
 
-        if (!glsl) {
-            read.textureBindings = readBindings(target, "textures", textureSlots, *language);
-            read.samplerBindings = readBindings(target, "samplers", samplerSlots, *language);
-        }
-
-        info.targets[static_cast<std::size_t>(*language)] = std::move(read);
+        info.targets[static_cast<std::size_t>(language)] = std::move(read);
     }
 
     return info;
 }
 
-// The stages of the SPIR-V target and of the target of a port name sources that hold the Base64 text of their code, which is decoded once, when the package is read. A SPIR-V module holds whole words of four bytes.
-void ShaderResource::readModules(const ProgramInfo& program, gpu::Device::Language language) {
-    const std::optional<Target>& target = program.targets[static_cast<std::size_t>(language)];
-    if (!target) {
-        return;
-    }
-
-    const bool spirv = language == gpu::Device::Language::Spirv;
-    for (const std::size_t source : {target->vertex.source, target->fragment.source}) {
-        if (modules.contains(source)) {
+// The members of the material blocks come from the program that declares each block first. The count and the offset of a member never go past the bytes of its block, so the bytes of a uniform never wrap around.
+void ShaderResource::readMaterialBlocks(const ShaderPackage::Program& program) {
+    for (const ShaderPackage::Block& block : program.blocks) {
+        if (readStage(block.stage) != gpu::Device::Stage::Fragment || std::ranges::find(kEngineBlocks, block.name) != kEngineBlocks.end() || std::ranges::find(blocks, block.name, &Shader::Block::name) != blocks.end()) {
             continue;
         }
 
-        std::optional<std::vector<std::uint8_t>> decoded = core::Base64::decode(sources[source]);
-        if (!decoded || decoded->empty() || (spirv && decoded->size() % 4 != 0)) {
-            throw ShaderPackageError(ShaderPackageError::Problem::Code);
-        }
+        blocks.push_back({.name = block.name, .slot = readSlot(block.slot, gpu::Device::kMaxBlocks), .size = readBlockSize(block.size)});
+        for (const ShaderPackage::Member& member : block.members) {
+            const std::optional<Shader::UniformType> type = Shader::uniformTypeFromName(member.type);
+            if (!type) {
+                throw ShaderPackageError(ShaderPackageError::Problem::UniformType);
+            }
 
-        std::vector<std::byte>& module = modules[source];
-        module.resize(decoded->size());
-        std::ranges::transform(*decoded, module.begin(), [](std::uint8_t value) { return static_cast<std::byte>(value); });
+            const std::uint32_t size = blocks.back().size;
+            const std::uint64_t element = static_cast<std::uint64_t>(Shader::getComponentCount(*type)) * 4U;
+            const bool bounded = member.count >= 1 && member.count <= size && member.offset <= size;
+            if (!bounded || std::uint64_t{member.offset} + (std::uint64_t{member.count} - 1U) * Shader::getArrayStride(*type) + element > size) {
+                throw ShaderPackageError(ShaderPackageError::Problem::UniformLayout);
+            }
+
+            uniforms.push_back({.name = member.name, .type = *type, .count = static_cast<int>(member.count), .offset = member.offset, .block = blocks.size() - 1});
+        }
     }
 }
 
@@ -329,59 +227,21 @@ void ShaderResource::readMaterialBindings(const ProgramInfo& program) {
     }
 }
 
-void ShaderResource::read(const core::Json& document) {
-    core::JsonValidator::requireKnownKeys(document, {"format", "version", "name", "sources", "programs"}, "a shader file");
-
-    if (document.at("format") != "haylen-shader" || document.at("version") != 5) {
-        throw ShaderPackageError(ShaderPackageError::Problem::Version);
+void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
+    name = read->getName();
+    for (const ShaderPackage::Program& program : read->getPrograms()) {
+        readMaterialBlocks(program);
     }
 
-    name = document.at("name").get<std::string>();
-    sources = document.at("sources").get<std::vector<std::string>>();
-    const core::Json& entries = document.at("programs");
-    if (!entries.is_object() || entries.empty()) {
-        throw ShaderPackageError(ShaderPackageError::Problem::NoPrograms);
-    }
-
-    // The members of the material blocks come from the program that declares each block first.
-    for (const auto& [program, value] : entries.items()) {
-        for (const core::Json& block : value.at("blocks")) {
-            const std::string& blockName = block.at("name").get_ref<const std::string&>();
-            if (readStage(block.at("stage")) != gpu::Device::Stage::Fragment || std::ranges::find(kEngineBlocks, blockName) != kEngineBlocks.end() || std::ranges::find(blocks, blockName, &Shader::Block::name) != blocks.end()) {
-                continue;
-            }
-
-            blocks.push_back({.name = blockName, .slot = readSlot(block.at("slot"), gpu::Device::kMaxBlocks), .size = readBlockSize(block.at("size"))});
-            for (const core::Json& member : block.at("members")) {
-                const std::string& typeName = member.at("type").get_ref<const std::string&>();
-                const std::optional<Shader::UniformType> type = Shader::uniformTypeFromName(typeName);
-                if (!type) {
-                    throw ShaderPackageError(ShaderPackageError::Problem::UniformType);
-                }
-
-                // The count and the offset read in 64 bits, and neither goes past the bytes of the block, so the bytes of the uniform never wrap around.
-                std::string uniformName = member.at("name").get<std::string>();
-                const auto count = member.at("count").get<std::int64_t>();
-                const auto offset = member.at("offset").get<std::int64_t>();
-                const std::uint32_t size = blocks.back().size;
-                const std::uint64_t element = static_cast<std::uint64_t>(Shader::getComponentCount(*type)) * 4U;
-                const bool bounded = count >= 1 && offset >= 0 && std::cmp_less_equal(count, size) && std::cmp_less_equal(offset, size);
-                if (!bounded || static_cast<std::uint64_t>(offset) + (static_cast<std::uint64_t>(count) - 1U) * Shader::getArrayStride(*type) + element > size) {
-                    throw ShaderPackageError(ShaderPackageError::Problem::UniformLayout);
-                }
-
-                uniforms.push_back({.name = std::move(uniformName), .type = *type, .count = static_cast<int>(count), .offset = static_cast<std::uint32_t>(offset), .block = blocks.size() - 1});
-            }
+    for (const ShaderPackage::Program& program : read->getPrograms()) {
+        ProgramInfo info = readProgram(program);
+        readMaterialBindings(info);
+        if (!programs.emplace(program.name, std::move(info)).second) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
         }
     }
 
-    for (const auto& [program, value] : entries.items()) {
-        ProgramInfo info = readProgram(value);
-        readMaterialBindings(info);
-        readModules(info, gpu::Device::Language::Spirv);
-        readModules(info, gpu::Device::Language::Port);
-        programs.emplace(program, std::move(info));
-    }
+    package = std::move(read);
 }
 
 const ShaderResource::ProgramInfo& ShaderResource::getInfo(std::string_view program) const {
@@ -398,15 +258,33 @@ ShaderResource::Binding ShaderResource::findBinding(const std::vector<Binding>& 
     return found == bindings.end() ? Binding{.slot = slot} : *found;
 }
 
-gpu::Device::StageCode ShaderResource::describeStage(const StageCode& stage, gpu::Device::Language language) const {
-    if (isBinary(language)) {
-        return {.bytecode = modules.at(stage.source), .entry = stage.entry};
+// A SPIR-V module and the code of a port hold whole words of four bytes, which the decode checks once, off the frame thread.
+void ShaderResource::decode(const ShaderPackage& package, const ProgramInfo& program, gpu::Device::Language language) {
+    const std::optional<Target>& target = program.targets[static_cast<std::size_t>(language)];
+    if (!target) {
+        return;
     }
 
-    return {.source = sources[stage.source], .entry = stage.entry, .profile = stage.profile};
+    for (const std::size_t source : {target->vertex.source, target->fragment.source}) {
+        const ShaderPackage::SourceBytes bytes = package.getSource(source);
+        if (language == gpu::Device::Language::Spirv && bytes.code.size() % 4 != 0) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Code);
+        }
+    }
 }
 
-void ShaderResource::describe(const ProgramInfo& program, gpu::Device::Language language, std::string_view label, Described& described) const {
+gpu::Device::StageCode ShaderResource::describeStage(const ShaderPackage& package, const StageCode& stage, gpu::Device::Language language) {
+    const ShaderPackage::SourceBytes bytes = package.getSource(stage.source);
+    if (isBinary(language)) {
+        return {.bytecode = bytes.code, .entry = stage.entry};
+    }
+
+    // A Metal stage hands the device its library as its bytecode next to its source, which keys the library.
+    const std::string_view text(reinterpret_cast<const char*>(bytes.code.data()), bytes.code.size());
+    return {.source = text, .bytecode = bytes.library, .entry = stage.entry, .profile = stage.profile};
+}
+
+void ShaderResource::describe(const ShaderPackage& package, const ProgramInfo& program, gpu::Device::Language language, std::string_view label, Described& described) {
     const std::optional<Target>& target = program.targets[static_cast<std::size_t>(language)];
     if (language != gpu::Device::Language::None && !target) {
         throw std::invalid_argument(std::format("The shader program \"{}\" has no code for the graphics API that this device draws with. Compile it again with \"haylen app shaders\".", label));
@@ -451,15 +329,73 @@ void ShaderResource::describe(const ProgramInfo& program, gpu::Device::Language 
     described.desc.pairs = described.pairs;
     described.desc.label = label;
     if (target) {
-        described.desc.vertex = describeStage(target->vertex, language);
-        described.desc.fragment = describeStage(target->fragment, language);
+        described.desc.vertex = describeStage(package, target->vertex, language);
+        described.desc.fragment = describeStage(package, target->fragment, language);
     }
 }
 
-const Shader::Program& ShaderResource::getProgram(gpu::Device& device, std::string_view program) {
+const ShaderResource::Decode& ShaderResource::request(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
+    const auto found = decodes.find(std::string(program));
+    if (found != decodes.end()) {
+        return found->second;
+    }
+
+    const ProgramInfo& info = getInfo(program);
+    auto outcome = std::make_shared<Outcome>();
+    // clang-format off
+    core::TaskHandle task = preparations.post([read = package, info, language = device.getLanguage(), outcome] {
+        std::exception_ptr failure;
+        try {
+            decode(*read, info, language);
+        } catch (...) {
+            failure = std::current_exception();
+        }
+
+        {
+            const std::scoped_lock lock(outcome->mutex);
+            outcome->failure = failure;
+            outcome->done = true;
+        }
+
+        outcome->finished.notify_all();
+    });
+    // clang-format on
+    return decodes.emplace(std::string(program), Decode{.task = std::move(task), .outcome = std::move(outcome)}).first->second;
+}
+
+// A platform with workers decodes there while the frame thread waits, and a page, whose one thread runs every job, runs the decode in the wait.
+void ShaderResource::wait(const Decode& decode) {
+    if (!port::Contract::hasThreads()) {
+        decode.task.wait();
+        return;
+    }
+
+    std::unique_lock lock(decode.outcome->mutex);
+    decode.outcome->finished.wait(lock, [&decode] { return decode.outcome->done; });
+}
+
+void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) const {
+    const ProgramInfo& info = getInfo(program);
+    if (!info.targets[static_cast<std::size_t>(device.getLanguage())]) {
+        return;
+    }
+
+    Described described;
+    describe(*package, info, device.getLanguage(), program, described);
+    device.prepareProgram(described.desc, preparations);
+}
+
+const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
     const std::string key(program);
     if (const auto found = compiled.find(key); found != compiled.end()) {
         return found->second;
+    }
+
+    // The frame thread never decodes the code itself: it waits for the decode that the queue of preparations runs, which a worker takes at once unless every worker is busy.
+    const Decode decoded = request(device, preparations, program);
+    wait(decoded);
+    if (decoded.outcome->failure) {
+        std::rethrow_exception(decoded.outcome->failure);
     }
 
     const ProgramInfo& info = getInfo(program);
@@ -477,7 +413,7 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, std::stri
 
     const std::string label = std::format("{}/{}", name, program);
     Described described;
-    describe(info, device.getLanguage(), label, described);
+    describe(*package, info, device.getLanguage(), label, described);
 
     Shader::Program made;
     made.program = GpuObject<gpu::Device::Program>(graveyard, device.makeProgram(described.desc));
@@ -507,17 +443,6 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, std::stri
     }
 
     return compiled.emplace(key, std::move(made)).first->second;
-}
-
-void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparations) const {
-    const gpu::Device::Language language = device.getLanguage();
-    for (const auto& [program, info] : programs) {
-        if (info.targets[static_cast<std::size_t>(language)]) {
-            Described described;
-            describe(info, language, program, described);
-            device.prepareProgram(described.desc, preparations);
-        }
-    }
 }
 
 // The pipelines go before the programs they were made from, and the graveyard destroys them in that order too.

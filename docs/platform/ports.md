@@ -46,7 +46,7 @@ The folder holds a `port.cmake`, which describes the port with one call of `hayl
 
 ```cmake
 haylen_port(
-  CONTRACT 23
+  CONTRACT 24
   PLATFORM console
   SYSTEM_API posix
   THREADS ON
@@ -89,7 +89,7 @@ haylen_port(
 | `DEVICE_SOURCES` | The sources of the device of the API `port`, which `haylen-gpu` compiles. They define `port::PortDevice::create`. |
 | `DEVICE_LIBRARIES` | The libraries that the device links. |
 | `SHADER_LANGUAGES` | The languages of `haylen-shaderc` that the shader tool of the port reads, such as `spirv` or `hlsl5`. The shader packages of the engine carry them. |
-| `SHADER_COMMAND` | The command that runs on every shader package of the engine after `haylen-shaderc` wrote it, with the path of the package after its last argument. It writes the code of the device of the port into the package. |
+| `SHADER_COMMAND` | The shader tool of the port, which the shader compiler runs on every stage of the first language of `SHADER_LANGUAGES`, with the file of the code of the stage and the file to write after its last argument. The compiler writes what it wrote into the `port` target of the package. |
 | `HOST_TOOLS` | The programs of the port that run on the build machine, such as its shader tool, which the SDK of the port installs in `bin/`. |
 | `APP_FUNCTION` | The CMake function that [`haylen_add_app`](../tools/embedding.md) calls to build an app of the platform, instead of the branches of the platforms of the engine. It receives the target, `SOURCES` with the sources of the app and its bootstrap, `LIBRARIES` with `haylen::runtime` and, for a Lua app, `haylen::player`, `CONTENT` with the folder that the app ships, and `RELEASE` when that folder is a protected release. |
 | `APP_MODULE` | The CMake file that defines `APP_FUNCTION`, which the engine includes and the SDK of the port installs. |
@@ -117,7 +117,7 @@ A port with `SDK ON` installs the SDK of its platform like any other platform, w
 ```json
 {
   "platform": "console",
-  "contract": 23,
+  "contract": 24,
   "capabilities": ["dynamicLibraries"],
   "hostTools": ["port-shaders"],
   "appFunction": "console_add_app",
@@ -279,12 +279,12 @@ The enums `gpu::Device::Api` and `gpu::Device::Language` stay closed, with one v
 `haylen-shaderc` compiles the shaders of the engine into packages with the code of every language of the build, as the [shader guide](../graphics/shaders.md) explains. The compiler is public and writes only public languages, so a port compiles its own code from one of them:
 
 1. `SHADER_LANGUAGES` names the language its tool reads, such as `spirv` for SPIR-V or `hlsl5` for HLSL text, and every package of the engine carries it.
-2. After `haylen-shaderc` writes a package, the build runs `SHADER_COMMAND` on it. The command reads the code of each program, compiles it with the shader compiler of the SDK of the console, through a translator such as SPIRV-Cross where that compiler reads another language, and writes the result into the package as the target `port` of the program.
+2. The build hands `SHADER_COMMAND` to `haylen-shaderc` with `--port-from` and `--port-command`, and the compiler runs it once for every distinct stage of the first language of `SHADER_LANGUAGES`, with the file of the code of the stage and the file to write after its arguments. The command compiles the stage with the shader compiler of the SDK of the console, through a translator such as SPIRV-Cross where that compiler reads another language, and writes the result, which the compiler stores as the target `port` of the package.
 3. The device then receives the code of the `port` target as bytes in `StageCode::bytecode`, with the descriptor set and the binding of each slot.
 
-The target `port` has the shape of the target `spirv`: its stages name sources of the package that hold the Base64 text of the code, and its `blocks`, `textures` and `samplers` give each slot an object with `set` and `binding`. The test port shows the smallest shader tool, `engine/tests/data/port/port-shaders.cmake`, which copies the `spirv` target as the `port` target.
+The target `port` has the stages and the bindings of the target it reads, with the set and the binding of each slot, and its sources hold the bytes that the tool wrote. The test port shows the smallest shader tool, `engine/tests/data/port/port-shaders.cmake`, which copies the SPIR-V code of each stage as the code of the port.
 
-The shaders of apps take the `port` target the same way. The SDK of a port lists its shader tool among its host tools with the name `port-shaders`, whatever the suffix of its file, as the test port does with `port-shaders.cmake`. When the SDK of the target of an app holds that tool for this machine, the tooling runs it on every `.shader` package of the app after `haylen-shaderc` writes it, with the path of the package as its last argument and a CMake script through `cmake -P`, and it compiles a package that lacks the target again, so `app prepare`, `app build`, `app run` and the development server give every package of a port app its `port` target.
+The shaders of apps take the `port` target the same way. The SDK of a port lists its shader tool among its host tools with the name `port-shaders`, whatever the suffix of its file, as the test port does with `port-shaders.cmake`. When the SDK of the target of an app holds that tool for this machine, the tooling hands it to `haylen-shaderc` the same way for every shader of the app, a CMake script through `cmake -P`, with the first language that `shaderLanguages` of `share/haylen/haylen-port.json` of the SDK names.
 
 ```json
 {

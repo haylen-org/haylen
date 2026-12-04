@@ -1,0 +1,57 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "graphics/ShaderPackage.hpp"
+
+namespace haylen::graphics {
+
+// Writes shader packages in the format that `ShaderPackage` reads and the Haylen shader compiler writes, the same bytes for the same contents, and keeps the programs of a package that a filter accepts, as the content tool does for the features of 3D of an app. It belongs to the writing side of the tools and the tests, which apps never link.
+class ShaderPackageWriter final {
+  public:
+    // The number of sources that one chunk holds at most, and the level of zstd of the index and the chunks, as the shader compiler writes them.
+    static constexpr std::size_t kChunkSources = 16;
+    static constexpr int kCompressionLevel = 19;
+
+    // The code of a source, with the Metal library that follows it in its chunk.
+    struct Source {
+        std::uint8_t target = 0;
+        std::vector<std::byte> code;
+        std::vector<std::byte> library;
+    };
+
+    // Everything a package holds, with the code of every source decoded, whose programs name their sources by their places in `sources`.
+    struct Contents {
+        std::string name;
+        std::vector<ShaderPackage::Feature> features;
+        std::vector<std::uint8_t> targets;
+        std::vector<Source> sources;
+        std::vector<ShaderPackage::Program> programs;
+    };
+
+    ShaderPackageWriter() = delete;
+
+    // Throws `std::invalid_argument` for contents that the format cannot hold, such as a program that names a source it lacks or a count past what the format counts.
+    [[nodiscard]] static std::vector<std::uint8_t> write(const Contents& contents);
+
+    // The contents of a package with the code of every source decoded.
+    [[nodiscard]] static Contents read(const ShaderPackage& package);
+
+    // Keeps the programs that the filter accepts and the sources that they use, in their order. Throws `std::invalid_argument` when the filter keeps no program.
+    [[nodiscard]] static Contents keep(Contents contents, const std::function<bool(const ShaderPackage::Program& program)>& accepts);
+
+  private:
+    class Bytes;
+
+    [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> bytes);
+    static void writeProgram(Bytes& index, const ShaderPackage::Program& program, std::size_t sources);
+    static void writeBindings(Bytes& index, const std::vector<ShaderPackage::Binding>& bindings);
+};
+
+} // namespace haylen::graphics

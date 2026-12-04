@@ -1,11 +1,26 @@
 #include "2d/graphics/MaterialResource.hpp"
 
+#include "haylen/2d/graphics/Material.hpp"
+
 #include <cmath>
 #include <cstring>
 
 #include "2d/graphics/FrameStorage.hpp"
 
 namespace haylen::graphics2d {
+
+const std::string& MaterialResource::getProgram(std::size_t variant) {
+    if (programsVersion != shader.getVersion()) {
+        const std::string base = shader.getSourcePrograms().front();
+        for (std::size_t index = 0; index < programs.size(); ++index) {
+            programs[index] = shader.findVariant(base, Material::getFeatures(index)).value_or(base);
+        }
+
+        programsVersion = shader.getVersion();
+    }
+
+    return programs[variant];
+}
 
 void MaterialResource::pack(std::vector<std::uint8_t>& bytes) const {
     using Type = graphics::Shader::UniformType;

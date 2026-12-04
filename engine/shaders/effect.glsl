@@ -152,3 +152,4 @@ void main() {
 @end
 
 @program effect effect_vs effect_fs
+@variants effect [lit]

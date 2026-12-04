@@ -71,6 +71,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/Mesh3DTests.cpp
   3d/graphics/MeshData3DTests.cpp
   3d/graphics/Renderer3DTests.cpp
+  3d/graphics/Shaders3DTests.cpp
   3d/graphics/RenderWorld3DTests.cpp
   3d/navigation/CrowdTests.cpp
   3d/navigation/NavMeshTests.cpp
@@ -322,6 +323,8 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/FakeVideoDecoder.cpp
   support/GltfFiles.cpp
   support/MaterialShaders.cpp
+  support/ReadRecordingPackage.cpp
+  support/ShaderPackages.cpp
   support/PhysicsQuery3DInputs.cpp
   support/PhysicsShapeInputs.cpp
   support/ReleaseFixture.cpp
@@ -329,6 +332,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/TestFiles.cpp
   support/TestPaths.cpp
   support/TestProgram.cpp
+  support/TestShaders.cpp
   support/UiFixture.cpp
   support/ZipArchives.cpp
 )
@@ -364,7 +368,8 @@ execute_process(COMMAND "${HAYLEN_UV}" sync --frozen --project "${haylen_checkou
 if(NOT haylen_uv_sync EQUAL 0)
   message(FATAL_ERROR "The command \"uv sync\" could not prepare the environment of the tooling that the material tests run, and printed:\n${haylen_uv_sync_output}")
 endif()
-set(haylen_test_paths uv "${HAYLEN_UV}" toolingRoot "${haylen_checkout_dir}" shaderCompiler "${HAYLEN_SHADERC}" data "${CMAKE_CURRENT_LIST_DIR}/data" docs "${haylen_checkout_dir}/docs")
+get_filename_component(haylen_tests_shaders "${HAYLEN_SHADERS_DIR}" DIRECTORY)
+set(haylen_test_paths uv "${HAYLEN_UV}" toolingRoot "${haylen_checkout_dir}" shaderCompiler "${HAYLEN_SHADERC}" data "${CMAKE_CURRENT_LIST_DIR}/data" docs "${haylen_checkout_dir}/docs" shaders "${haylen_tests_shaders}")
 # On Windows the tests also run the decoder of Media Foundation, the font fallback of DirectWrite and the reader of the accessibility settings, which need no window, on the clip made for the tests in `data/video`.
 if(WIN32)
   target_sources(haylen-tests PRIVATE platform/WindowsAccessibilityTests.cpp platform/WindowsFontsTests.cpp platform/WindowsSettingsTests.cpp platform/WindowsVideoDecoderTests.cpp "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityElement.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityRoot.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsAccessibilityTree.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFonts.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsFontText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsSettings.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsText.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsVideoDecoder.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/windows/WindowsPackageStream.cpp")
@@ -483,6 +488,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-placeholder-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-placeholder-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-placeholder-fuzzer)
+
+  add_executable(haylen-shader-package-fuzzer fuzz/ShaderPackageFuzzer.cpp)
+  set_target_properties(haylen-shader-package-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-shader-package-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-shader-package-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-shader-package-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-shader-package-fuzzer)
 
   add_executable(haylen-color-lut-fuzzer fuzz/ColorLutFuzzer.cpp)
   set_target_properties(haylen-color-lut-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

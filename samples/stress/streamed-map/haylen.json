@@ -16,5 +16,8 @@
         "height": 1080,
         "scaling": "expand"
     },
-    "clearColor": "#FF14202E"
+    "clearColor": "#FF14202E",
+    "graphics3d": {
+        "features": []
+    }
 }

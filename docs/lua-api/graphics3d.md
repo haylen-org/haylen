@@ -18,6 +18,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newRenderWorld()`](#graphics3dnewrenderworld) | An empty render world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
+| [`graphics3d.features()`](#graphics3dfeatures) | A list of strings or `nil` | [Views](#views) |
 | [`graphics3d.capture(world, camera, options)`](#graphics3dcaptureworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.newAmbientOcclusion(options)`](#graphics3dnewambientocclusionoptions) | A new ambient occlusion | [AmbientOcclusion3D](#ambientocclusion3d) |
 | [`graphics3d.newContactShadows(options)`](#graphics3dnewcontactshadowsoptions) | New contact shadows | [ContactShadows3D](#contactshadows3d) |
@@ -670,6 +671,18 @@ if graphics3d.colorFormat() == 'rgba8Srgb' then
 end
 ```
 
+### graphics3d.features()
+
+Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialTextures'`, `'screenEffects'`, `'shadows'`, `'transmission'`, `'vertexColors'` and `'weightedTransparency'`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local features = graphics3d.features()
+if features then
+    print('This app draws 3D with ' .. table.concat(features, ', ') .. '.')
+end
+```
 
 ### graphics3d.capture(world, camera, options)
 
@@ -749,7 +762,7 @@ Offers the tone mapping of the `Shader`, which `haylen app shaders` compiled fro
 | --- | --- | --- | --- |
 | `owner` | table or userdata | the default owner | The owner that the tone mapping ends with. |
 
-An empty name raises `A tone mapping of 3D views needs a name.`, a name that a connected tone mapping holds, such as `'agx'`, raises `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.`, a shader that is no tone mapping raises `The shader of the tone mapping of 3D views "<name>" holds no program "<program>". Compile a source that includes "haylen/output3d.glsl" with "haylen app shaders", which makes the four programs of a tone mapping.`, and an unknown option raises `Unknown option "<key>".`
+An empty name raises `A tone mapping of 3D views needs a name.`, a name that a connected tone mapping holds, such as `'agx'`, raises `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.`, a shader that is no tone mapping raises `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table and an automatic exposure. Compile a source that includes "haylen/output3d.glsl" with "haylen app shaders", which makes the four variants of a tone mapping.`, and an unknown option raises `Unknown option "<key>".`
 
 ```lua
 local assets = require('haylen.assets')

@@ -17,5 +17,8 @@
         "scaling": "expand"
     },
     "maxFrameTime": 0.05,
-    "clearColor": "#FF2B2142"
+    "clearColor": "#FF2B2142",
+    "graphics3d": {
+        "features": []
+    }
 }

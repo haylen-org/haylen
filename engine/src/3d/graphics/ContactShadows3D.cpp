@@ -14,7 +14,6 @@
 
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/TilePlace3D.hpp"
-#include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -50,7 +49,7 @@ struct ContactShadows3D::State {
 
     State(graphics::Device& graphics, const Options& settings);
 
-    void loadShader();
+    void loadShader(const Shaders3D& shaders);
     [[nodiscard]] bool gathers() const noexcept;
     [[nodiscard]] const Shares& prepareShares(std::size_t view, int width, int height);
 
@@ -75,12 +74,12 @@ void ContactShadows3D::Options::check() const {
     Denoiser3D::Options{.history = history}.check();
 }
 
-void ContactShadows3D::State::loadShader() {
+void ContactShadows3D::State::loadShader(const Shaders3D& shaders) {
     if (shader) {
         return;
     }
 
-    shader = graphics::Shader::parse(core::EmbeddedFiles::getContact3DShader());
+    shader = shaders.get("contact3d");
     shader->prepare(device);
 }
 
@@ -153,7 +152,7 @@ std::vector<std::string> ContactShadows3D::getTileChanges(int reach) const {
 // The rays march at the size of the view into the image of shares, which the denoiser gathers over the frames, and a pass writes the shares into the green, blue and alpha channels of the occlusion image, keeping its red channel. A view without lights that ask for contact shadows writes full light there.
 bool ContactShadows3D::render(const Surfaces& surfaces) {
     State& current = *state;
-    current.loadShader();
+    current.loadShader(surfaces.shaders);
     const State::Shares& image = current.prepareShares(surfaces.view, surfaces.width, surfaces.height);
     const bool gathers = current.gathers() && surfaces.motion.isValid();
     const std::array<float, 16>& view = surfaces.viewMatrix.values;

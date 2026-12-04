@@ -32,5 +32,8 @@
         "web": {
             "scripts": ["native/web/app.js"]
         }
+    },
+    "graphics3d": {
+        "features": []
     }
 }

@@ -9,9 +9,12 @@
 
 namespace haylen::plugins {
 
+// The shader packages of 3D that the features of the app need start reading on the I/O pool.
 void Graphics3DPlugin::start(core::Engine& engine) {
+    shaders = std::make_unique<graphics3d::Shaders3D>(graphics3d::Features3D::readSection(engine.getConfig().graphics3d));
+    shaders->load(engine);
     graphics::FrameComposer& composer = engine.getFrameComposer();
-    renderer = std::make_unique<graphics3d::Renderer3D>(engine.getGraphics(), engine.getJobs(), composer);
+    renderer = std::make_unique<graphics3d::Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders);
     composer.addSource(*renderer);
 }
 
@@ -21,6 +24,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     }
 
     renderer.reset();
+    shaders.reset();
 }
 
 // The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt.
@@ -34,6 +38,14 @@ void Graphics3DPlugin::renderOverlay(core::Engine&) {
 
 bool Graphics3DPlugin::isAnimating() const {
     return renderer && (renderer->isSettling() || renderer->isCapturing());
+}
+
+const graphics3d::Shaders3D& Graphics3DPlugin::getShaders() const {
+    if (!shaders) {
+        throw std::logic_error("The shaders of 3D exist only while their plugin runs.");
+    }
+
+    return *shaders;
 }
 
 graphics3d::Renderer3D& Graphics3DPlugin::getRenderer() const {
