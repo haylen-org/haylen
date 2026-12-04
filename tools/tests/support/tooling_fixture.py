@@ -86,6 +86,7 @@ class ToolingFixture:
                 "graphicsApis": ["fakeGl"],
                 "capabilities": list(capabilities),
                 "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},
+                "files": {"shaders": "share/haylen/shaders"},
             }
             for architecture in architectures
         ]

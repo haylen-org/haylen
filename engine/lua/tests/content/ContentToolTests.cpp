@@ -11,9 +11,11 @@
 
 #include "content/ContentTool.hpp"
 #include "content/crypto/Digest.hpp"
+#include "haylen/core/Json.hpp"
 #include "support/PrivateFiles.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::lua::content {
 
@@ -177,6 +179,29 @@ TEST_F(ContentToolTest, BuildsShardsOfTheSizeThatItsTargetNames) {
 
     EXPECT_EQ(build("empty", {"--shard-target", "0"}), 1);
     EXPECT_EQ(errors.str(), "Error: The option \"--shard-target\" takes a size above zero bytes.\n");
+}
+
+TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput) {
+    app.write("haylen.json", R"({"name": "Tool Test", "graphics3d": {"features": ["shadows"]}})");
+    const std::vector<std::string> command = {"shaders", "--app", app.getPath().generic_string(), "--sdk", test::TestPaths::getShaders().generic_string(), "--json"};
+
+    ASSERT_EQ(run(command), 0) << errors.str();
+    const haylen::core::Json measured = haylen::core::Json::parse(output.str());
+    EXPECT_TRUE(measured.at("declared").get<bool>());
+    EXPECT_LT(measured.at("bytes").get<std::uint64_t>(), measured.at("fullBytes").get<std::uint64_t>());
+    EXPECT_FALSE(std::filesystem::exists(app.getPath() / "haylen-shaders"));
+    EXPECT_TRUE(std::filesystem::is_empty(work.getPath()));
+
+    std::vector<std::string> writing = command;
+    writing.insert(writing.end() - 1, {"--output", getPath("product")});
+    ASSERT_EQ(run(writing), 0) << errors.str();
+    EXPECT_EQ(haylen::core::Json::parse(output.str()), measured);
+    std::uint64_t written = 0;
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(getPath("product/haylen-shaders"))) {
+        written += entry.file_size();
+    }
+
+    EXPECT_EQ(written, measured.at("bytes").get<std::uint64_t>());
 }
 
 } // namespace haylen::lua::content

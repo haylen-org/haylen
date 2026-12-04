@@ -22,17 +22,17 @@ class ShaderPackageWriter final {
     // The code of a source, with the Metal library that follows it in its chunk.
     struct Source {
         std::uint8_t target = 0;
-        std::vector<std::byte> code;
-        std::vector<std::byte> library;
+        std::vector<std::byte> code{};
+        std::vector<std::byte> library{};
     };
 
     // Everything a package holds, with the code of every source decoded, whose programs name their sources by their places in `sources`.
     struct Contents {
-        std::string name;
-        std::vector<ShaderPackage::Feature> features;
-        std::vector<std::uint8_t> targets;
-        std::vector<Source> sources;
-        std::vector<ShaderPackage::Program> programs;
+        std::string name{};
+        std::vector<ShaderPackage::Feature> features{};
+        std::vector<std::uint8_t> targets{};
+        std::vector<Source> sources{};
+        std::vector<ShaderPackage::Program> programs{};
     };
 
     ShaderPackageWriter() = delete;

@@ -1,9 +1,12 @@
 from dataclasses import dataclass
+from pathlib import Path
 
 from haylen.assets.app_shaders import AppShaders
 from haylen.content.content_tool import ContentTool
+from haylen.content.release_package import ReleasePackage
 from haylen.content.shader_packages import ShaderPackages
 from haylen.core.app_manifest import AppManifest
+from haylen.core.configuration import Configuration
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.missing_capability_error import MissingCapabilityError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
@@ -118,9 +121,19 @@ class AppPipeline:
         backend = self.backend(product, Capability.PREPARE)
         self.check(product)
         AppShaders(self.context, product.primary.sdk).update(product.app.folder)
-        ShaderPackages(self.context, ContentTool.locate(self.context, self.registry)).write(product)
+        self.shader_packages().write(product)
         self.context.terminal.step(f'Preparing the project of "{product.app.name}" for "{product.target_name}" in the "{product.configuration.value}" configuration')
         return backend.prepare(product, ProductFolders.of(product.app.folder, product.identity))
+
+    def shader_packages(self) -> ShaderPackages:
+        """The shader packages of 3D of products, which the content tool of an installed SDK of this machine writes and measures, or fails with the command that builds that SDK."""
+        return ShaderPackages(self.context, ContentTool.locate(self.context, self.registry))
+
+    def release_package(self, app_folder: Path, target_name: str) -> ReleasePackage:
+        """The package that `content build` makes the protected release of for a target: the product of the app for the target in Release, with the shader packages of 3D that the content tool writes from the SDK of the target first, as a Release build does. It never builds an SDK and stops with the command that builds a missing one."""
+        product = self.resolve(ProductRequest(app_folder, target_name, Configuration.RELEASE, Configuration.RELEASE, None), build_sdk=False)
+        self.shader_packages().write(product)
+        return ReleasePackage.of(product)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
         backend = self.backend(prepared.product, Capability.BUILD)

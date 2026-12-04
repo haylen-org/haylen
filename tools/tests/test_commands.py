@@ -1,6 +1,7 @@
 import functools
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
@@ -12,6 +13,7 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command_session import CommandSession
 from haylen.cli.commands.doctor import DoctorCommand
 from haylen.content.content_tool import ContentTool
+from haylen.content.shader_packages import ShaderPackages
 from haylen.core.app_pipeline import AppPipeline
 from haylen.core.configuration import Configuration
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
@@ -100,6 +102,42 @@ class CommandsTest:
         def build_sdk(self, request: SdkRequest) -> SdkManifest:
             self.requests.append(request)
             return ContentToolTest.sdk(self.folder / "sdk" / "host")
+
+    class ShaderTool(ContentTool):
+        """A content tool that records its commands and answers the command of the shader packages of 3D with the report of two packages, one of which the app leaves out, writing the kept one into the folder of `--output`."""
+
+        REPORT = MappingProxyType(
+            {
+                "declared": True,
+                "bytes": 420_000,
+                "fullBytes": 2_970_000,
+                "packages": (
+                    {"name": "mesh3d", "keptVariants": 16, "variants": 300, "bytes": 420_000, "fullBytes": 2_870_000},
+                    {"name": "occlusion3d", "keptVariants": 0, "variants": 2, "bytes": 0, "fullBytes": 100_000},
+                ),
+            }
+        )
+
+        def __init__(self, context: ToolingContext) -> None:
+            super().__init__(context, Path("haylen-content"))
+            self.commands: list[list[str]] = []
+
+        def capture(self, arguments: Sequence[object]) -> str:
+            command = [str(argument) for argument in arguments]
+            self.commands.append(command)
+            if "--output" in command:
+                folder = Path(command[command.index("--output") + 1]) / "haylen-shaders"
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / "mesh3d.shader").write_bytes(b"shader")
+            return json.dumps(dict(CommandsTest.ShaderTool.REPORT))
+
+    @staticmethod
+    def shader_tool(fixture: ToolingFixture, monkeypatch: pytest.MonkeyPatch) -> CommandsTest.ShaderTool:
+        """Makes the pipeline measure and write the shader packages of 3D with a recording tool, into the build folders of apps in the folder of the fixture, and returns it."""
+        monkeypatch.setattr(Repository, "APPS", fixture.folder / "apps")
+        tool = CommandsTest.ShaderTool(fixture.context)
+        monkeypatch.setattr(AppPipeline, "shader_packages", lambda pipeline: ShaderPackages(pipeline.context, tool))
+        return tool
 
     @staticmethod
     def host_abis() -> MappingProxyType:
@@ -260,6 +298,7 @@ class CommandsTest:
     def test_inspect_shows_the_settings_of_the_target_with_their_origins(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()
+        CommandsTest.shader_tool(fixture, monkeypatch)
         app = fixture.app({"platforms": {"fake": {"signing": "team", "minimumSystemVersion": "2.0"}}})
         origin = f"{fixture.resolve(app).app.origin} at platforms.fake.signing"
 
@@ -273,6 +312,37 @@ class CommandsTest:
         described = CommandsTest.run(CommandsTest.session(fixture, monkeypatch, structured=True), ["project", "inspect", str(app), "--target", "fake"])
         default = f"the default of the backend, since {fixture.resolve(app).app.origin} sets no platforms.fake.screens"
         assert described["targets"][0]["settings"] == {"fake": {"screens": {"value": ["small", "large"], "origin": default}, "signing": {"value": "team", "origin": origin}}}
+
+    def test_inspect_shows_the_variants_and_the_bytes_of_the_shader_packages_of_3d_that_the_app_keeps_without_writing_them(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        sdk = fixture.sdk()
+        tool = CommandsTest.shader_tool(fixture, monkeypatch)
+        app = fixture.app({"graphics3d": {"features": ["shadows"]}})
+
+        CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["project", "inspect", str(app), "--target", "fake"])
+        lines = fixture.output.getvalue().splitlines()
+        shaders = lines.index("Shaders of 3D  2")
+        assert re.fullmatch(r"  Package +Variants +Bytes", lines[shaders + 1])
+        assert re.fullmatch(r"  mesh3d +16 of 300 +420 KB of 2\.9 MB", lines[shaders + 2])
+        assert re.fullmatch(r"  occlusion3d +0 of 2 +0 KB of 100 KB", lines[shaders + 3])
+        assert tool.commands == [["shaders", "--app", str(app), "--sdk", str(sdk.folder / "share" / "haylen" / "shaders"), "--json"]]
+
+        described = CommandsTest.run(CommandsTest.session(fixture, monkeypatch, structured=True), ["project", "inspect", str(app), "--target", "fake"])
+        assert described["shaders"]["packages"][0] == {"name": "mesh3d", "keptVariants": 16, "variants": 300, "bytes": 420_000, "fullBytes": 2_870_000}
+        assert not (tmp_path / "apps").exists()
+
+    def test_the_release_of_the_content_build_carries_the_shader_packages_of_3d_of_its_target(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        fixture.sdk()
+        tool = CommandsTest.shader_tool(fixture, monkeypatch)
+        session = CommandSession(fixture.context, False)
+        session.registry = fixture.registry()
+
+        source = session.pipeline.release_package(fixture.app({"graphics3d": {"features": ["shadows"]}}), "fake")
+
+        assert "haylen-shaders/mesh3d.shader" in source.package.files()
+        assert [command[:1] + command[-3:] for command in tool.commands] == [["shaders", "--output", str(source.package.shaders), "--json"]]
 
     def test_a_cpp_app_without_lua_runs_and_warns_once_about_its_lua_files(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)

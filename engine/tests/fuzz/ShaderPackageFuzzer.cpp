@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "graphics/ShaderPackage.hpp"
+#include "graphics/ShaderResource.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
 

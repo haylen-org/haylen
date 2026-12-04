@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,8 +25,8 @@ class ShaderStripper final {
 
     ShaderStripper() = delete;
 
-    // Writes the packages into the folder `haylen-shaders` under the output, which loses the packages of earlier runs that the features leave out. Throws `std::invalid_argument` for an SDK folder without a package of 3D, which names the command that builds the SDK.
-    [[nodiscard]] static std::vector<Package> strip(const std::filesystem::path& sdk, const graphics3d::Features3D& features, const std::filesystem::path& output);
+    // Measures the packages and writes them into the folder `haylen-shaders` under the output, which loses the packages of earlier runs that the features leave out, or only measures them without an output. Throws `std::invalid_argument` for an SDK folder without a package of 3D, which names the command that builds the SDK.
+    [[nodiscard]] static std::vector<Package> strip(const std::filesystem::path& sdk, const graphics3d::Features3D& features, const std::optional<std::filesystem::path>& output);
 
   private:
     [[nodiscard]] static std::vector<std::uint8_t> readFile(const std::filesystem::path& path);

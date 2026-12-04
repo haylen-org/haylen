@@ -14,10 +14,13 @@
 
 namespace haylen::content {
 
-std::vector<ShaderStripper::Package> ShaderStripper::strip(const std::filesystem::path& sdk, const graphics3d::Features3D& features, const std::filesystem::path& output) {
-    const std::filesystem::path folder = output / io::Path::kShadersDirectory;
-    std::filesystem::remove_all(folder);
-    std::filesystem::create_directories(folder);
+std::vector<ShaderStripper::Package> ShaderStripper::strip(const std::filesystem::path& sdk, const graphics3d::Features3D& features, const std::optional<std::filesystem::path>& output) {
+    std::optional<std::filesystem::path> folder;
+    if (output) {
+        folder = *output / io::Path::kShadersDirectory;
+        std::filesystem::remove_all(*folder);
+        std::filesystem::create_directories(*folder);
+    }
 
     std::vector<Package> packages;
     for (const auto& [name, needed] : graphics3d::Features3D::kPackages) {
@@ -44,7 +47,10 @@ std::vector<ShaderStripper::Package> ShaderStripper::strip(const std::filesystem
             written.keptVariants = written.variants;
         }
 
-        writeFile(folder / std::format("{}.shader", name), bytes);
+        if (folder) {
+            writeFile(*folder / std::format("{}.shader", name), bytes);
+        }
+
         written.bytes = bytes.size();
         packages.push_back(std::move(written));
     }

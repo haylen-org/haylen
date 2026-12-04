@@ -32,14 +32,14 @@ namespace haylen::graphics {
 struct ShaderResource {
     struct StageCode {
         std::size_t source = 0;
-        std::string entry;
-        std::string profile;
+        std::string entry{};
+        std::string profile{};
     };
 
     // A uniform block that the OpenGL languages find by its name.
     struct GlslBlock {
         int slot = 0;
-        std::string name;
+        std::string name{};
     };
 
     // The binding number that a language gives a slot, and the descriptor set or bind group that holds it where the language has them.
@@ -51,8 +51,8 @@ struct ShaderResource {
 
     // The code of a program in one shader language, with the binding of every slot.
     struct Target {
-        StageCode vertex;
-        StageCode fragment;
+        StageCode vertex{};
+        StageCode fragment{};
         std::vector<Binding> blockBindings{};
         std::vector<Binding> textureBindings{};
         std::vector<Binding> samplerBindings{};
@@ -60,14 +60,14 @@ struct ShaderResource {
     };
 
     struct Block {
-        std::string name;
+        std::string name{};
         gpu::Device::Stage stage = gpu::Device::Stage::Vertex;
         int slot = 0;
         std::uint32_t size = 0;
     };
 
     struct TextureInfo {
-        std::string name;
+        std::string name{};
         gpu::Device::Stage stage = gpu::Device::Stage::Fragment;
         int slot = 0;
         gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
@@ -76,7 +76,7 @@ struct ShaderResource {
     };
 
     struct SamplerInfo {
-        std::string name;
+        std::string name{};
         gpu::Device::Stage stage = gpu::Device::Stage::Fragment;
         int slot = 0;
         gpu::Device::SamplerType type = gpu::Device::SamplerType::Filtering;
@@ -86,25 +86,25 @@ struct ShaderResource {
         gpu::Device::Stage stage = gpu::Device::Stage::Fragment;
         int texture = 0;
         int sampler = 0;
-        std::string name;
+        std::string name{};
     };
 
     struct Attribute {
         int location = 0;
-        std::string name;
+        std::string name{};
     };
 
     // One program of the package: the program of the source it is a variant of, the features of its key, its vertex inputs, its bindings and its code for each shader language it was compiled for.
     struct ProgramInfo {
-        std::string program;
+        std::string program{};
         std::uint64_t key = 0;
-        std::vector<Attribute> attributes;
-        std::vector<Block> blocks;
-        std::vector<TextureInfo> textures;
-        std::vector<SamplerInfo> samplers;
-        std::vector<Pair> pairs;
+        std::vector<Attribute> attributes{};
+        std::vector<Block> blocks{};
+        std::vector<TextureInfo> textures{};
+        std::vector<SamplerInfo> samplers{};
+        std::vector<Pair> pairs{};
         int outputs = 1;
-        std::array<std::optional<Target>, 10> targets;
+        std::array<std::optional<Target>, 10> targets{};
 
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
     };
@@ -131,8 +131,8 @@ struct ShaderResource {
 
     // A decode of the code of a program on the queue of preparations.
     struct Decode {
-        core::TaskHandle task;
-        std::shared_ptr<Outcome> outcome;
+        core::TaskHandle task{};
+        std::shared_ptr<Outcome> outcome{};
     };
 
     // The decodes that the programs asked for, by program, which `getProgram` waits for.

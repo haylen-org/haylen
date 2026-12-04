@@ -15,7 +15,7 @@ from haylen.plugins.plugin_source import PluginSource
 
 @dataclass(frozen=True)
 class ReleasePackage:
-    """The app and the package that a protected release is built from, with the plugins of the platform of a target, and what `haylen.json` says about its delivery: the server of its content updates and the named packs that stores deliver on their own. A backend takes it from its resolved product, and the content commands resolve it without an SDK, since the content tool runs on the host."""
+    """The app and the package that a protected release is built from, with the plugins of the platform of a target, and what `haylen.json` says about its delivery: the server of its content updates and the named packs that stores deliver on their own. A backend and `content build` take it from the resolved product of a target, whose package carries the shader packages of 3D that the content tool writes from the SDK of the target, and `content publish`, which publishes only the content domain, resolves it without an SDK, since the content tool runs on the host."""
 
     app: AppManifest
     package: PackageLayout

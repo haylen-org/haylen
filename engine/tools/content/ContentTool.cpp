@@ -425,11 +425,11 @@ void ContentTool::runCollision(Arguments& arguments) {
     output << std::format("Wrote the hulls into \"{}\".\n", target);
 }
 
-// Writes the shader packages of 3D of an app from those of the SDK by the features of 3D that its `haylen.json` declares, and prints each package with the variants and the bytes it keeps, as JSON with "--json".
+// Writes the shader packages of 3D of an app from those of the SDK by the features of 3D that its `haylen.json` declares, or only measures them without "--output", and prints each package with the variants and the bytes it keeps, as JSON with "--json".
 void ContentTool::runShaders(Arguments& arguments) {
     const std::filesystem::path app = arguments.takeOption("app");
     const std::filesystem::path sdk = arguments.takeOption("sdk");
-    const std::filesystem::path target = arguments.takeOption("output");
+    const std::optional<std::filesystem::path> target = arguments.takeOptional("output");
     const bool json = arguments.takeFlag("json");
     arguments.finish();
 

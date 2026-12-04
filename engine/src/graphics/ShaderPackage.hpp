@@ -31,33 +31,33 @@ class ShaderPackage final {
     static constexpr std::size_t kMaxChunkLength = std::size_t{64} << 20;
 
     struct Feature {
-        std::string name;
-        std::vector<std::string> defines;
+        std::string name{};
+        std::vector<std::string> defines{};
     };
 
     struct Attribute {
         int location = 0;
-        std::string name;
-        std::string type;
+        std::string name{};
+        std::string type{};
     };
 
     struct Member {
-        std::string name;
-        std::string type;
+        std::string name{};
+        std::string type{};
         std::uint32_t count = 1;
         std::uint32_t offset = 0;
     };
 
     struct Block {
-        std::string name;
+        std::string name{};
         std::uint8_t stage = 0;
         int slot = 0;
         std::uint32_t size = 0;
-        std::vector<Member> members;
+        std::vector<Member> members{};
     };
 
     struct Texture {
-        std::string name;
+        std::string name{};
         std::uint8_t stage = 0;
         int slot = 0;
         std::uint8_t type = 0;
@@ -65,7 +65,7 @@ class ShaderPackage final {
     };
 
     struct Sampler {
-        std::string name;
+        std::string name{};
         std::uint8_t stage = 0;
         int slot = 0;
         std::uint8_t type = 0;
@@ -75,7 +75,7 @@ class ShaderPackage final {
         std::uint8_t stage = 0;
         int texture = 0;
         int sampler = 0;
-        std::string name;
+        std::string name{};
     };
 
     struct Binding {
@@ -86,32 +86,32 @@ class ShaderPackage final {
 
     struct Stage {
         std::size_t source = 0;
-        std::string entry;
-        std::string profile;
+        std::string entry{};
+        std::string profile{};
     };
 
     // The code of a program for one target: its stages and the bindings of its slots, or for the GLSL targets the names of its uniform blocks.
     struct Code {
         std::uint8_t target = 0;
-        Stage vertex;
-        Stage fragment;
-        std::vector<Binding> blocks;
-        std::vector<Binding> textures;
-        std::vector<Binding> samplers;
-        std::vector<std::pair<int, std::string>> blockNames;
+        Stage vertex{};
+        Stage fragment{};
+        std::vector<Binding> blocks{};
+        std::vector<Binding> textures{};
+        std::vector<Binding> samplers{};
+        std::vector<std::pair<int, std::string>> blockNames{};
     };
 
     struct Program {
-        std::string name;
-        std::string program;
+        std::string name{};
+        std::string program{};
         std::uint64_t key = 0;
-        std::vector<Attribute> attributes;
-        std::vector<Block> blocks;
-        std::vector<Texture> textures;
-        std::vector<Sampler> samplers;
-        std::vector<Pair> pairs;
+        std::vector<Attribute> attributes{};
+        std::vector<Block> blocks{};
+        std::vector<Texture> textures{};
+        std::vector<Sampler> samplers{};
+        std::vector<Pair> pairs{};
         int outputs = 0;
-        std::vector<Code> codes;
+        std::vector<Code> codes{};
     };
 
     struct Chunk {
