@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (282 tasks) | DOING (20 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (96 tasks, 30 days) |
+| TODO (288 tasks) | DOING (20 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (96 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-420 · O teclado do Android começa uma vez só em cada campo que recebe o foco](#kb-420)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-413 · Uma árvore de build guarda o toolchain que a configurou e configura de novo quando ele muda, como já faz com o compilador](#kb-413)**<br>🟠 high · `bug` · 3/10 |
@@ -278,6 +278,12 @@
 | **[KB-426 · Os testes de interface do iOS rodam estáveis no runner de macOS do GitHub](#kb-426)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-427 · O compilador de shaders reescreve `continue` e `return` dentro de laços para os alvos de GLSL ES](#kb-427)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | — |
 | **[KB-428 · A escuta do mixer ouve exatamente o que a saída da plataforma toca, mesmo com a máquina carregada](#kb-428)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | — |
+| **[KB-431 · A GUI retida desenha, mede e recebe input sem o Dear ImGui](#kb-431)**<br>🟡 medium · `improvement` · 9/10 | — | — | — | — | — |
+| **[KB-432 · Editor de código como componente da GUI](#kb-432)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-433 · Vários motores no mesmo processo, com um app rodando dentro de outro](#kb-433)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | — |
+| **[KB-434 · A vista de runtime mostra o app filho e entrega a ele o input](#kb-434)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-435 · A GUI aguenta o uso de um editor no celular e no desktop](#kb-435)**<br>🟡 medium · `bug` · 5/10 | — | — | — | — | — |
+| **[KB-436 · O hot reload informa o resultado real de cada revisão](#kb-436)**<br>🟡 medium · `improvement` · 4/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -11722,6 +11728,135 @@ Em 2026-12-04, no SwiftShader antigo (GLES 3.0 4.0.0.1) que o emulador do Androi
 
 - None
 
+### KB-431
+
+- **Title:** A GUI retida desenha, mede e recebe input sem o Dear ImGui
+- **Status:** todo
+- **Type:** improvement
+- **Priority:** medium
+- **Complexity:** 9
+
+#### Description
+
+O `haylen.ui` é retido, mas o desenho, o hit test, o scroll, os IDs, o foco e as janelas das GUIs passam pelo Dear ImGui, e o SDK, o CMake e os headers públicos carregam essa dependência. A GUI passa a ter um backend próprio sobre o renderizador 2D, o texto e o input do motor: medida e arranjo por restrições, lista de desenho própria com recorte aninhado igual para o desenho e o hit test, roteamento de input com captura de ponteiro, gerenciador de foco com escopos, cache de layout e de desenho por mudança e a árvore de acessibilidade a partir do mesmo layout. O modelo público de `haylen.ui` (componentes, temas, navegação, apresentações, mensagens e owners) continua, e os componentes migram por famílias até o ImGui sair do núcleo, do SDK e dos binários. O `haylen.imgui` deixa de existir no núcleo, e a arquitetura de plugins C++ tem de permitir que um plugin traga o Dear ImGui de volta para quem quiser, sem mudar a GUI do motor, mas o repositório não cria esse plugin. As janelas de depuração do motor passam a usar a GUI própria. O AGENTS.md muda as regras que hoje citam o ImGui.
+
+#### Acceptance criteria
+
+- [ ] Nenhum header, símbolo, alvo do CMake ou patch do Dear ImGui fica no núcleo, no SDK ou nos binários padrão.
+- [ ] Todos os componentes de `haylen.ui` e as janelas de depuração funcionam com o backend próprio em todas as plataformas, com os testes de UI, de GPU e de alocação zero no quadro repetido.
+- [ ] Um teste de extensão prova que um plugin C++ pode trazer uma GUI imediata própria pela interface pública de plugins e renderizador.
+- [ ] O AGENTS.md e a documentação descrevem a GUI nova.
+
+#### Attachments
+
+- None
+
+### KB-432
+
+- **Title:** Editor de código como componente da GUI
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 8
+
+#### Description
+
+Um componente `codeEditor` sobre um modelo de texto compartilhado com o campo e a área de texto: toque ou clique posiciona o cursor e já edita, seleção por mouse, toque e teclado, área de transferência, IME, desfazer e refazer por transações, gutter com números de linha, recuo e tabulação configuráveis, realce de sintaxe incremental por linguagens plugáveis (Lua e JSON primeiro), busca e troca, ir para linha, decorações e marcadores para depurador e erros, completar por um provedor assíncrono, rolagem horizontal e vertical, e documentos grandes por uma estrutura incremental com linhas virtualizadas. Depende da GUI própria do KB-431. No tvOS o componente existe, mas a edição de código não é um uso suportado, porque o controle remoto não serve para digitar código.
+
+#### Acceptance criteria
+
+- [ ] O componente existe em C++ e em Lua com testes de núcleo, Lua e UI, incluindo IME, emoji, texto bidirecional e arquivos grandes.
+- [ ] Um teste do projeto de testes edita um arquivo Lua real e mostra o realce, a seleção e o desfazer.
+
+#### Attachments
+
+- None
+
+### KB-433
+
+- **Title:** Vários motores no mesmo processo, com um app rodando dentro de outro
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 9
+
+#### Description
+
+Hoje um processo roda um motor por vez. Um editor que roda o app que edita precisa de um runtime incorporado: cada app filho com o seu motor, estado Lua, pacote, configuração, serviços, jobs e armazenamento, sobre um host virtual com tamanho, densidade, área segura e ciclo de vida próprios; todos dividindo um dispositivo de GPU, com cada filho desenhando numa textura; um árbitro do processo para o áudio, o input físico, o IME, a área de transferência e os serviços globais; e uma API `haylen.runtime` em C++ e Lua para criar, iniciar, pausar, reiniciar, recarregar, capturar e destruir, com eventos de log, erro e estado. Pedidos de tela cheia, saída, orientação e cursor do filho valem só para a superfície dele. Um erro de Lua, um `quit` ou o limite de tempo do filho não afeta o host, e um crash nativo ou falta de memória derruba o processo, o que fica documentado. Viável no desktop, no Android, no iPhone e iPad, no Catalyst, no visionOS e na web, onde o dispositivo único é obrigatório porque o WebGL2 não divide texturas entre contextos. O `haylen.launch` continua sendo a troca do app. Depende das regras do AGENTS.md sobre um motor por processo, que mudam juntas.
+
+#### Acceptance criteria
+
+- [ ] Dois ou mais motores rodam no mesmo processo em todas as plataformas suportadas, com testes de ciclo de vida, de isolamento de erros e de destruição sem vazamento.
+- [ ] O filho desenha numa textura sem cópia pela CPU, com 2D, 3D, GUI e a tela de erro.
+- [ ] O AGENTS.md e a documentação descrevem o runtime incorporado e os seus limites por plataforma.
+
+#### Attachments
+
+- None
+
+### KB-434
+
+- **Title:** A vista de runtime mostra o app filho e entrega a ele o input
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+
+#### Description
+
+Um componente `runtimeView` mostra a textura de um runtime incorporado com encaixe, recorte e alinhamento e entrega a ele mouse, roda, toque com vários dedos, teclado, texto com IME, gamepad, controle remoto e caneta, convertendo as coordenadas pela transformação da vista. O foco alterna entre o editor e o app, os toques e teclas pressionados são soltos ao trocar de foco, pausar ou destruir, e um evento nunca chega aos dois ao mesmo tempo. Inclui a vista em tela cheia dentro do app no celular, com voltar e parar controlados pelo host. Depende do KB-433.
+
+#### Acceptance criteria
+
+- [ ] Testes de UI em desktop, Android e iOS provam o input do app filho pela vista e a troca de foco.
+- [ ] Captura por runtime para ferramentas de desenvolvimento, sem ler o quadro do editor.
+
+#### Attachments
+
+- None
+
+### KB-435
+
+- **Title:** A GUI aguenta o uso de um editor no celular e no desktop
+- **Status:** todo
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 5
+
+#### Description
+
+Defeitos e lacunas da GUI que um editor revela: a área de texto com várias linhas às vezes não começa a editar no toque ou perde o foco; popups e menus se posicionam pela âncora sem limitar a largura e a altura à área útil, e as linhas do `PopupList` ficam baixas para o toque; o layout precisa de contrato e testes para recorte, área segura, rolagem aninhada, teclado virtual e modais em telas pequenas; e faltam painéis divididos redimensionáveis por arraste e toque, com tamanhos mínimos e modo de painel único em telas compactas. Cada defeito tem de ser reproduzido antes de corrigir.
+
+#### Acceptance criteria
+
+- [ ] Cada defeito tem um teste de UI que falha antes da correção.
+- [ ] Os painéis divididos existem em C++ e Lua com testes.
+
+#### Attachments
+
+- None
+
+### KB-436
+
+- **Title:** O hot reload informa o resultado real de cada revisão
+- **Status:** todo
+- **Type:** improvement
+- **Priority:** medium
+- **Complexity:** 4
+
+#### Description
+
+Uma falha num módulo não impede os outros módulos do mesmo salvamento de recarregar, então uma revisão pode ficar aplicada em parte. O reload passa a responder por revisão do pacote, com o resultado de cada arquivo e um estado geral (aplicada, sem mudança, recusada, parcial ou pede reinício), valida o pacote, a sequência e o runtime de destino, ignora respostas de gerações antigas e diz quando uma mudança de manifesto, autoload ou plugin pede reinício. Vale para o runtime local e para o incorporado.
+
+#### Acceptance criteria
+
+- [ ] Testes de reload com falha parcial, revisão antiga e mudança que pede reinício.
+- [ ] A documentação do hot reload descreve os estados.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -11746,7 +11881,7 @@ Em 2026-12-04, no SwiftShader antigo (GLES 3.0 4.0.0.1) que o emulador do Androi
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-431. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-437. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
