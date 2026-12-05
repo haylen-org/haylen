@@ -6,18 +6,18 @@
     "orientation": "any",
     "window": {
         "title": "Car Dashboard",
-        "width": 1600,
-        "height": 900,
+        "width": 1440,
+        "height": 810,
         "resizable": true,
         "maxPixelDensity": 0
     },
     "design": {
-        "width": 1920,
-        "height": 1080,
-        "scaling": "expand"
+        "width": 1672,
+        "height": 941,
+        "scaling": "fit"
     },
     "splash": {
-        "background": "#FF060A14"
+        "background": "#FF020712"
     },
-    "clearColor": "#FF060A14"
+    "clearColor": "#FF020712"
 }

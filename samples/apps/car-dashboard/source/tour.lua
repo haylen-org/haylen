@@ -1,48 +1,159 @@
--- The automatic run of the headless platform: it drives for a while, warms the cabin, heats the seat of the passenger, goes through the apps of the dock, logs each step with what the dashboard shows and quits, so an unattended run checks every part of the app.
+local async = require('async')
+local accessibility = require('haylen.accessibility')
 local haylen = require('haylen')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
-local timer = require('haylen.timer')
+local ui = require('haylen.ui')
+
+local Drive = require('drive')
 
 local Tour = {}
 
-Tour.interval = 2
+function Tour.checkRoutes()
+    local drive = Drive.new()
+    assert(drive:distanceToTurn() == 800 and drive:distanceToDestination() == 12000)
+    for index in ipairs(Drive.routes) do
+        drive:startRoute(index)
+        local distance = drive:distanceToDestination()
+        local first = drive:distanceToTurn()
+        assert(drive:advance(first + 10) == first + 10 and drive.segment == 2 and drive.segmentDistance == 10)
+        assert(drive:distanceToDestination() == distance - first - 10)
+        assert(drive:advance(distance) == distance - first - 10)
+        assert(drive.arrived and drive:distanceToDestination() == 0)
+    end
 
-function Tour.controls()
-    return scene.top().controls
+    drive:startRoute(1)
+    drive:advance(790)
+    local before = drive.energy
+    for _ = 1, 20 do
+        drive:update(1 / 60)
+    end
+    assert(drive.power < 0 and drive.energy > before, 'Braking should charge the battery.')
+
+    drive:startRoute(1)
+    drive:advance(drive:distanceToDestination() - 8)
+    drive.speed, drive.acceleration = 3, 0
+    for _ = 1, 480 do
+        drive:update(1 / 60)
+    end
+    assert(drive.arrived and drive.speed == 0, 'The car should stop at the destination.')
+    assert(math.abs(drive.consumption) < math.huge, 'The energy chart must stay finite on arrival.')
 end
 
-function Tour.report(name)
-    local drive = scene.top().drive
-    log.info(string.format('%s: %.0f km/h, %.0f m to the turn, battery %.1f %%, %.1f kWh/100 km.', name, drive.speed * 3.6, drive:distanceToTurn(), drive:charge() * 100, drive.consumption))
-end
-
-function Tour.steps()
-    return {
-        {'Drive', function() end},
-        {'Warm the driver', function() Tour.controls():change(Tour.controls().zones[1], 1) end},
-        {'Heat the passenger seat', function() Tour.controls():heatSeat(Tour.controls().zones[2]) end},
-        {'Open the navigation', function() Tour.controls():select('navigation') end},
-        {'Open the music', function() Tour.controls():select('music') end},
-        {'Open the phone', function() Tour.controls():select('phone') end},
-        {'Back home', function() Tour.controls():select('home') end},
-        {'Keep driving', function() end},
-    }
-end
-
-function Tour.start()
-    local steps = Tour.steps()
-    local index = 0
-    timer.every(Tour.interval, function()
-        index = index + 1
-        if index > #steps then
-            log.info('The tour finished.')
-            haylen.quit()
-            return
+function Tour.waitFor(check, message)
+    local deadline = haylen.elapsed() + 8
+    repeat
+        local result = check()
+        if result then
+            return result
         end
-        steps[index][2]()
-        Tour.report(string.format('Step %d of %d, %s', index, #steps, steps[index][1]))
-    end, {owner = Tour})
+        async.sleep(16):await()
+    until haylen.elapsed() >= deadline
+    error(message)
+end
+
+function Tour.activate(label)
+    local control = Tour.waitFor(function()
+        for _, element in ipairs(accessibility.elements()) do
+            if element.label == label and not element.disabled and element.bounds.width > 0 and element.bounds.height > 0 then
+                return element
+            end
+        end
+    end, 'The dashboard did not show the control "' .. label .. '".')
+    accessibility.perform(control.id, 'activate')
+end
+
+function Tour.open(cockpit, label)
+    Tour.activate(label)
+    Tour.waitFor(function()
+        local presentation = cockpit.controls.presentation
+        return presentation and ui.screenState(presentation.screen) == 'shown'
+    end, 'The dashboard sheet did not open for "' .. label .. '".')
+end
+
+function Tour.close(cockpit)
+    Tour.activate('Fechar')
+    Tour.waitFor(function() return not cockpit.controls.presentation end, 'The dashboard sheet did not close.')
+end
+
+function Tour.checkControls(cockpit)
+    local drive, controls, map = cockpit.drive, cockpit.controls, cockpit.panels.map
+    local driver, passenger = controls.zones[1], controls.zones[2]
+    Tour.waitFor(function() return drive.travelled > 0 and drive:charge() < 0.72 end, 'The driving simulation did not advance.')
+    Tour.activate('Aumentar temperatura do motorista')
+    Tour.waitFor(function() return driver.setpoint == 22.5 end, 'The driver temperature did not change.')
+    Tour.activate('Aquecimento do banco do passageiro')
+    Tour.waitFor(function() return passenger.seat == 0 end, 'The passenger seat did not cycle from level three to off.')
+    Tour.activate('Climatização automática do motorista')
+    Tour.waitFor(function() return not driver.automatic end, 'The driver climate did not switch off.')
+
+    Tour.activate('Aproximar mapa')
+    Tour.waitFor(function() return map.zoom > 1 end, 'The map did not zoom in.')
+    Tour.activate('Afastar mapa')
+    Tour.waitFor(function() return math.abs(map.zoom - 1) < 1e-9 end, 'The map did not zoom out.')
+    Tour.activate('Alternar orientação do mapa')
+    Tour.waitFor(function() return map.northUp end, 'The map did not switch to north up.')
+    Tour.open(cockpit, 'Escolher destino')
+    Tour.activate('Parque do Lago')
+    Tour.waitFor(function() return drive.routeIndex == 2 and not controls.presentation end, 'The destination did not change.')
+end
+
+function Tour.checkMedia(cockpit)
+    local media = cockpit.media
+    Tour.open(cockpit, 'Música')
+    Tour.activate('Reproduzir')
+    Tour.waitFor(function() return media:playing() end, 'The music did not play.')
+    Tour.activate('Próxima')
+    Tour.waitFor(function() return media.index == 2 and media:playing() end, 'The next track did not play.')
+    Tour.activate('Pausar')
+    Tour.waitFor(function() return not media:playing() end, 'The music did not pause.')
+    Tour.close(cockpit)
+
+    Tour.open(cockpit, 'Telefone')
+    Tour.activate('Ligar para Assistência')
+    Tour.waitFor(function() return media.callState == 'connected' end, 'The simulated call did not connect.')
+    Tour.activate('Encerrar chamada')
+    Tour.waitFor(function() return media.callState == 'idle' end, 'The simulated call did not end.')
+    Tour.close(cockpit)
+end
+
+function Tour.checkSettings(cockpit)
+    local drive = cockpit.drive
+    Tour.open(cockpit, 'Configurações')
+    Tour.activate('Aumentar velocidade de cruzeiro')
+    Tour.waitFor(function() return drive.cruise == 105 end, 'The cruise target did not change.')
+    Tour.activate('Modo Eco')
+    Tour.waitFor(function() return not drive.eco end, 'Eco mode did not switch off.')
+    Tour.activate('Assistente de faixa')
+    Tour.waitFor(function() return not drive.laneAssist end, 'Lane assistance did not switch off.')
+    Tour.activate('Pista molhada')
+    Tour.waitFor(function() return drive.wet end, 'The road did not switch to wet.')
+    Tour.activate('Pausar condução')
+    Tour.waitFor(function() return drive.paused end, 'The drive did not pause.')
+    Tour.close(cockpit)
+
+    local range = drive:range()
+    Tour.open(cockpit, 'Apps')
+    Tour.activate('Zerar Trip A')
+    Tour.waitFor(function() return drive.trip.distance == 0 end, 'The trip was not reset.')
+    assert(drive:averageEfficiency() == nil and drive:range() == range, 'A trip reset must preserve the range estimate.')
+    Tour.close(cockpit)
+end
+
+function Tour.start(cockpit)
+    scene.spawn(cockpit, function()
+        local enabled = accessibility.treeEnabled()
+        accessibility.setTreeEnabled(true)
+        Tour.checkRoutes()
+        Tour.checkControls(cockpit)
+        log.info('Dashboard tour verified driving, map and climate.')
+        Tour.checkMedia(cockpit)
+        log.info('Dashboard tour verified music and phone.')
+        Tour.checkSettings(cockpit)
+        accessibility.setTreeEnabled(enabled)
+        log.info('Dashboard tour passed.')
+        haylen.quit()
+    end)
 end
 
 return Tour

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1672" height="941" viewBox="0 0 1672 941">
+  <defs>
+    <linearGradient id="header" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#040917"/><stop offset="1" stop-color="#081629"/>
+    </linearGradient>
+    <linearGradient id="spectrum">
+      <stop stop-color="#0b1b36"/><stop offset=".24" stop-color="#733fff"/>
+      <stop offset=".36" stop-color="#f365fa"/><stop offset=".44" stop-color="#211462"/>
+      <stop offset=".57" stop-color="#1a2065"/><stop offset=".635" stop-color="#36eaff"/>
+      <stop offset=".735" stop-color="#007bff"/><stop offset=".94" stop-color="#0a203e"/>
+    </linearGradient>
+    <linearGradient id="lower" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#11324d"/><stop offset=".55" stop-color="#061525"/><stop offset="1" stop-color="#020914"/>
+    </linearGradient>
+    <linearGradient id="lip">
+      <stop stop-color="#0c1023"/><stop offset=".21" stop-color="#132549"/><stop offset=".49" stop-color="#00c8ff"/>
+      <stop offset=".58" stop-color="#00a1ff"/><stop offset=".79" stop-color="#152448"/><stop offset="1" stop-color="#0a1127"/>
+    </linearGradient>
+    <linearGradient id="wings" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#191931"/><stop offset=".52" stop-color="#0f1025"/><stop offset="1" stop-color="#090a17"/>
+    </linearGradient>
+    <linearGradient id="wingEdge">
+      <stop stop-color="#101530"/><stop offset=".16" stop-color="#4d3476"/><stop offset=".48" stop-color="#c389bf"/>
+      <stop offset=".79" stop-color="#35326c"/><stop offset="1" stop-color="#131b3b"/>
+    </linearGradient>
+    <radialGradient id="sideLeft" cx="0" cy=".68" r=".7" gradientTransform="scale(.35 1)">
+      <stop stop-color="#933e60" stop-opacity=".7"/><stop offset=".5" stop-color="#391935" stop-opacity=".32"/><stop offset="1" stop-color="#111122" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sideRight" cx="0" cy=".68" r=".7" gradientTransform="translate(1 0) scale(-.35 1)">
+      <stop stop-color="#874555" stop-opacity=".7"/><stop offset=".5" stop-color="#391b37" stop-opacity=".32"/><stop offset="1" stop-color="#111122" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="redLip">
+      <stop stop-color="#e27386" stop-opacity=".8"/><stop offset=".22" stop-color="#3e244e" stop-opacity=".4"/>
+      <stop offset=".5" stop-color="#161d35" stop-opacity="0"/><stop offset=".78" stop-color="#3e244e" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#e27386" stop-opacity=".8"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 0H718C669 15 662 74 612 74H550C464 74 426 91 372 91H82C40 91 15 81 0 59ZM952 0H1672V59C1657 81 1632 91 1590 91H1300C1246 91 1208 74 1122 74H1060C1010 74 1003 15 952 0Z" fill="url(#header)"/>
+  <path d="M0 59C15 81 40 91 82 91H372C426 91 464 74 550 74H612C662 74 669 15 718 0M952 0C1003 15 1010 74 1060 74H1122C1208 74 1246 91 1300 91H1590C1632 91 1657 81 1672 59" fill="none" stroke="url(#spectrum)" stroke-width="3"/>
+  <path d="M0 580H1672V739C1589 777 1519 783 1444 791H228C153 783 83 777 0 739Z" fill="url(#sideLeft)"/>
+  <path d="M0 580H1672V739C1589 777 1519 783 1444 791H228C153 783 83 777 0 739Z" fill="url(#sideRight)"/>
+  <path d="M0 741C83 777 153 783 228 791M1672 741C1589 777 1519 783 1444 791" fill="none" stroke="url(#redLip)" stroke-width="2.5"/>
+  <path d="M365 905C430 825 448 787 551 786Q836 779 1121 786C1224 787 1242 825 1307 905Z" fill="url(#lower)" stroke="url(#lip)" stroke-width="2"/>
+  <path d="M0 855C50 808 72 788 131 788H344C413 788 443 798 461 854C473 890 482 899 515 904C470 907 450 901 415 901H0ZM1672 855C1622 808 1600 788 1541 788H1328C1259 788 1229 798 1211 854C1199 890 1190 899 1157 904C1202 907 1222 901 1257 901H1672Z" fill="url(#wings)" stroke="url(#wingEdge)" stroke-width="2"/>
+</svg>

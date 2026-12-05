@@ -1,78 +1,58 @@
--- The texts of the readouts, kept once they were made, so a frame that shows the same values as the one before builds no string.
 local Text = {}
 
-Text.numbers = {}
-Text.cache = {}
+local cache = {}
+local cacheSize = 64
 
--- A whole number as text.
-function Text.number(value)
-    local text = Text.numbers[value]
-    if not text then
-        text = tostring(value)
-        Text.numbers[value] = text
-    end
-    return text
-end
-
--- A text made from a pattern and a value rounded to the step of the readout, such as a tenth of a bar.
 function Text.format(pattern, value, step)
     local rounded = math.floor(value / step + 0.5)
-    local texts = Text.cache[pattern]
-    if not texts then
-        texts = {}
-        Text.cache[pattern] = texts
+    local steps = cache[pattern]
+    if not steps then
+        steps = {}
+        cache[pattern] = steps
     end
-    local text = texts[rounded]
-    if not text then
-        text = string.format(pattern, rounded * step)
-        texts[rounded] = text
+    local bucket = steps[step]
+    if not bucket then
+        bucket = {values = {}, strings = {}}
+        steps[step] = bucket
     end
-    return text
+    local slot = rounded % cacheSize + 1
+    if bucket.values[slot] ~= rounded then
+        bucket.values[slot] = rounded
+        bucket.strings[slot] = string.format(pattern, rounded * step):gsub('%.', ',')
+    end
+    return bucket.strings[slot]
 end
 
--- The power of the motor in kilowatts, with its sign.
-function Text.power(kilowatts)
-    return Text.format('%+.0f kW', kilowatts, 1)
-end
+local clocks, durations = {}, {}
 
--- A time of the day from the seconds since midnight, such as 10:24.
 function Text.clock(seconds)
-    local minutes = math.floor(seconds / 60) % (24 * 60)
-    local texts = Text.cache.clock
-    if not texts then
-        texts = {}
-        Text.cache.clock = texts
+    local minutes = math.floor(seconds / 60) % 1440
+    if not clocks[minutes] then
+        clocks[minutes] = string.format('%02d:%02d', minutes // 60, minutes % 60)
     end
-    local text = texts[minutes]
-    if not text then
-        text = string.format('%d:%02d', minutes // 60, minutes % 60)
-        texts[minutes] = text
-    end
-    return text
+    return clocks[minutes]
 end
 
--- A distance in meters as the navigation says it: meters in steps of ten below one kilometer, and kilometers with a tenth above.
-function Text.distance(meters)
+function Text.distance(meters, instruction)
     if meters < 995 then
-        return Text.format('%.0f m', math.max(meters, 0), 10)
+        return Text.format(instruction and 'Em %.0f m' or '%.0f m', math.max(0, meters), 10)
     end
-    return Text.format('%.1f km', meters / 1000, 0.1)
+    if meters >= 10e3 then
+        return Text.format(instruction and 'Em %.0f km' or '%.0f km', meters / 1000, 1)
+    end
+    return Text.format(instruction and 'Em %.1f km' or '%.1f km', meters / 1000, 0.1)
 end
 
--- A duration in hours and minutes, such as 1 h 36 min.
 function Text.duration(seconds)
     local minutes = math.floor(seconds / 60)
-    local texts = Text.cache.duration
-    if not texts then
-        texts = {}
-        Text.cache.duration = texts
+    local slot = minutes % cacheSize + 1
+    local entry = durations[slot]
+    if not entry or entry.minutes ~= minutes then
+        local text = minutes < 60 and string.format('%d min', minutes) or string.format('%dh %02d min', minutes // 60, minutes % 60)
+        entry = {minutes = minutes, text = text}
+        durations[slot] = entry
     end
-    local text = texts[minutes]
-    if not text then
-        text = minutes >= 60 and string.format('%d h %d min', minutes // 60, minutes % 60) or string.format('%d min', minutes)
-        texts[minutes] = text
-    end
-    return text
+    return entry.text
 end
 
 return Text
