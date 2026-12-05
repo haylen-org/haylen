@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (290 tasks) | DOING (20 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (96 tasks, 30 days) |
+| TODO (291 tasks) | DOING (20 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (96 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-420 · O teclado do Android começa uma vez só em cada campo que recebe o foco](#kb-420)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-413 · Uma árvore de build guarda o toolchain que a configurou e configura de novo quando ele muda, como já faz com o compilador](#kb-413)**<br>🟠 high · `bug` · 3/10 |
@@ -286,6 +286,7 @@
 | **[KB-436 · O hot reload informa o resultado real de cada revisão](#kb-436)**<br>🟡 medium · `improvement` · 4/10 | — | — | — | — | — |
 | **[KB-437 · Componentes de ferramentas e vistas de mídia na GUI](#kb-437)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-438 · Ferramentas de desenvolvimento para GUI e runtimes incorporados](#kb-438)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-439 · Módulos do motor que se desligam no CMake e que um app escolhe](#kb-439)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -11901,6 +11902,28 @@ Ferramentas gerais de desenvolvimento: runtimes incorporados no host headless, g
 
 - None
 
+### KB-439
+
+- **Title:** Módulos do motor que se desligam no CMake e que um app escolhe
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 8
+
+#### Description
+
+Pedido do dono em 2026-12-05: o CMake tem de permitir desligar partes do motor, como o Lua, o 3D, a física 2D, a física 3D e outras. Hoje só o Lua é uma biblioteca separada (`haylen::lua`), que um app em C++ deixa de fora, e `plugins::BuiltInPlugins` registra todos os outros subsistemas, então todo app carrega o 3D, as duas físicas, a navegação, o áudio, o vídeo e o resto. A solução: cada subsistema opcional vira um módulo com a sua biblioteca, o seu plugin e o seu módulo Lua, ligado por uma opção do CMake (`HAYLEN_MODULE_<NOME>`) para quem compila o motor, como um consumidor por `add_subdirectory` ou um port. O SDK traz todos os módulos como bibliotecas separadas, e um app escolhe os seus em `haylen.json`, com o mesmo padrão que o KB-069 usa para `graphics3d.features`: sem a chave o app leva todos, e com a lista leva só os módulos dela e os módulos de que eles dependem. O núcleo (janela, render 2D, texto, input, áudio, arquivos, rede, ciclo de vida, plugins) fica sempre. O registro dos plugins passa a seguir os módulos ligados, e um app que chama um módulo desligado recebe um erro que nomeia o módulo e a chave a adicionar, em C++ e em Lua. A regra de camadas que já existe (2D e 3D não dependem um do outro, o renderizador 3D não depende de física) é o que torna isso possível, e os testes de isolamento passam a valer também para os módulos.
+
+#### Acceptance criteria
+
+- [ ] Cada módulo opcional compila e liga sozinho e desligado, e o CI compila um motor mínimo (só o núcleo) e um completo.
+- [ ] Um app que declara poucos módulos fica menor, medido por alvo, e um app que usa um módulo não declarado falha com a frase que nomeia a chave.
+- [ ] O `haylen project inspect` mostra os módulos do app, e o AGENTS.md e a documentação descrevem os módulos, as opções do CMake e a chave do `haylen.json`.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -11925,7 +11948,7 @@ Ferramentas gerais de desenvolvimento: runtimes incorporados no host headless, g
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-439. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-440. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
