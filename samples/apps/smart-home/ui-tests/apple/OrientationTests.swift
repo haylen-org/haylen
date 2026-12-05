@@ -9,11 +9,39 @@ class OrientationTests: HaylenUITestCase {
     }
 
     func testThePanelTurnsWithTheDevice() throws {
-        waitFor(element("Morning scene"))
+        waitFor(element("Atrium House"))
         turnDevice(.landscapeLeft)
+        waitFor(element("Energy today"))
         try saveScreenshot("landscape")
         turnDevice(.portrait)
+        waitFor(element("Atrium House"))
         try saveScreenshot("portrait")
+    }
+
+    func testClimateSecurityAndPlaybackRespondToTouch() throws {
+        waitFor(element("Atrium House"))
+
+        tap("Climate")
+        waitFor(element("21.5"))
+        tap("Raise target temperature")
+        waitFor(element("22.0"))
+        let mode = waitFor(element("Climate mode"))
+        mode.coordinate(withNormalizedOffset: CGVector(dx: 0.375, dy: 0.5)).tap()
+        waitFor(element("Cooling"))
+        try saveScreenshot("climate")
+
+        tap("Security")
+        waitFor(element("2 of 3 locked"))
+        tap("Front door locked")
+        waitFor(element("1 of 3 locked"))
+        try saveScreenshot("security")
+
+        tap("Devices")
+        tap("Play")
+        waitFor(element("Playing"), timeout: 12)
+        tap("Pause")
+        waitFor(element("Paused"))
+        try saveScreenshot("devices")
     }
 }
 #endif

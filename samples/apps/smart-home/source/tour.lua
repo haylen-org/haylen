@@ -1,48 +1,162 @@
--- The automatic run of the headless platform: it goes through the scenes, dims a room, warms the climate, unlocks a door, arms the alarm and lets the day run, logs each step with what the panel shows and quits, so an unattended run checks every part of the app.
+local accessibility = require('haylen.accessibility')
+local async = require('async')
 local haylen = require('haylen')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
-local timer = require('haylen.timer')
+local ui = require('haylen.ui')
+
+local Home = require('home')
 
 local Tour = {}
 
-Tour.interval = 2
-
-function Tour.home()
-    return scene.top().home
-end
-
-function Tour.report(name)
-    local home = Tour.home()
-    log.info(string.format('%s: %s, %d lights on, %.1f° toward %.1f°, solar %.1f kW, home %.1f kW, battery %.0f %%.', name, require('text').clock(home.minute * 60), home:lightsOn(), home.climate.current, home.climate.target, home:solar(), home:consumption(), home.battery * 100))
-end
-
-function Tour.steps()
-    return {
-        {'Morning', function() end},
-        {'Movie scene', function() Tour.home():applyScene('movie') end},
-        {'Dim the kitchen', function() local room = Tour.home():room('kitchen') room.on, room.level = true, 35 scene.top().panel:showRoom(room) end},
-        {'Warm the climate', function() Tour.home().climate.target = 23 end},
-        {'Unlock the patio', function() Tour.home().locks[3].locked = false scene.top().panel:showControls() end},
-        {'Away scene', function() Tour.home():applyScene('away') end},
-        {'Night scene', function() Tour.home():applyScene('night') end},
-        {'Morning scene', function() Tour.home():applyScene('morning') end},
-    }
-end
-
-function Tour.start()
-    local steps = Tour.steps()
-    local index = 0
-    timer.every(Tour.interval, function()
-        index = index + 1
-        if index > #steps then
-            log.info('The tour finished.')
-            haylen.quit()
-            return
+local function waitFor(check, message)
+    local deadline = haylen.elapsed() + 8
+    repeat
+        local result = check()
+        if result then
+            return result
         end
-        steps[index][2]()
-        Tour.report(string.format('Step %d of %d, %s', index, #steps, steps[index][1]))
-    end, {owner = Tour})
+        async.sleep(16):await()
+    until haylen.elapsed() >= deadline
+    error(message)
+end
+
+local function element(label, action)
+    return waitFor(function()
+        for _, item in ipairs(accessibility.elements()) do
+            if item.label == label and not item.disabled and item.bounds.width > 0 and item.bounds.height > 0 then
+                if not action then
+                    return item
+                end
+                for _, available in ipairs(item.actions or {}) do
+                    if available == action then
+                        return item
+                    end
+                end
+            end
+        end
+    end, 'The panel did not show "' .. label .. '".')
+end
+
+local function activate(label, action)
+    action = action or 'activate'
+    accessibility.perform(element(label, action).id, action)
+end
+
+local function open(panel, id, label)
+    activate(label)
+    waitFor(function()
+        local stack = panel.tabs.current
+        return stack and stack.top and panel.tabs.selected == id and ui.screenState(stack.top) == 'shown'
+    end, 'The panel did not open "' .. label .. '".')
+end
+
+local function checkScenes(home)
+    activate('Away scene')
+    waitFor(function() return home.scene == 'away' end, 'The Away scene did not apply.')
+    assert(home:lightsOn() == 0 and home:unlockedDoors() == 0 and home.alarm == 'away')
+    activate('Night scene')
+    waitFor(function() return home.scene == 'night' end, 'The Night scene did not apply.')
+    assert(home:lightsOn() == 2 and home.alarm == 'home')
+    activate('Movie scene')
+    waitFor(function() return home.scene == 'movie' end, 'The Movie scene did not apply.')
+    assert(home.blinds == 0 and home:room('living').level == 15)
+    activate('Arrive home scene')
+    waitFor(function() return home.scene == 'home' end, 'The Arrive home scene did not apply.')
+    assert(home:lightsOn() == 9 and home:unlockedDoors() == 1)
+    activate('Toggle living room lights')
+    waitFor(function() return not home:room('living').on end, 'The lighting shortcut did not switch off the living room.')
+    activate('Toggle climate')
+    waitFor(function() return home.climate.mode == 'off' end, 'The climate shortcut did not switch off climate control.')
+    activate('Toggle blinds')
+    waitFor(function() return home.blinds == 0 end, 'The blinds shortcut did not close the blinds.')
+end
+
+local function checkRoomsAndClimate(panel, home)
+    open(panel, 'rooms', 'Rooms')
+    local kitchen = home:room('kitchen')
+    activate('Kitchen warm light')
+    waitFor(function() return kitchen.color == 'warm' and kitchen.on end, 'The kitchen did not change light color.')
+    local level = kitchen.level
+    activate('Kitchen brightness', 'increment')
+    waitFor(function() return kitchen.level == level + 1 end, 'The kitchen did not change brightness.')
+    activate('Kitchen lights')
+    waitFor(function() return not kitchen.on end, 'The kitchen lights stayed on.')
+
+    open(panel, 'climate', 'Climate')
+    local target = home.climate.target
+    activate('Raise target temperature')
+    waitFor(function() return home.climate.target == target + 0.5 end, 'The thermostat did not raise the target.')
+    activate('Lower target temperature')
+    waitFor(function() return home.climate.target == target end, 'The thermostat did not lower the target.')
+    activate('Climate mode', 'decrement')
+    waitFor(function() return home.climate.mode == 'auto' end, 'The thermostat did not switch to automatic.')
+    activate('Climate mode', 'decrement')
+    waitFor(function() return home.climate.mode == 'cool' end, 'The thermostat did not switch to cooling.')
+end
+
+local function checkSecurityAndEnergy(panel, home)
+    open(panel, 'security', 'Security')
+    activate('Front door locked')
+    waitFor(function() return not home.locks[1].locked end, 'The front door did not unlock.')
+    activate('Alarm mode', 'increment')
+    waitFor(function() return home.alarm == 'home' end, 'The alarm did not arm in home mode.')
+    activate('Alarm mode', 'increment')
+    waitFor(function() return home.alarm == 'away' end, 'The alarm did not arm.')
+    home:recordEntry(Home.events[1])
+    element('Doorbell rang')
+
+    open(panel, 'energy', 'Energy')
+    element('Solar output')
+    element('Household use')
+    element('Grid exchange')
+    assert(#home.solarCurve == 96 and #home.usage == 96 and home:consumption() > 0)
+end
+
+local function checkDevices(wall)
+    local panel, home = wall.panel, wall.home
+    open(panel, 'devices', 'Devices')
+    activate('Open blinds')
+    waitFor(function() return home.blinds == 100 end, 'The blinds did not open.')
+    activate('Blinds position', 'decrement')
+    waitFor(function() return home.blinds == 95 end, 'The blinds did not move to an intermediate position.')
+    activate('Close blinds')
+    waitFor(function() return home.blinds == 0 end, 'The blinds did not close.')
+    activate('Play')
+    waitFor(function() return wall.speaker.voice and wall.speaker.playing end, 'The speaker did not play the local track.')
+    local volume = home.speaker.volume
+    activate('Speaker volume', 'increment')
+    waitFor(function() return wall.speaker.volume == volume + 1 end, 'The speaker volume did not change.')
+    activate('Pause')
+    waitFor(function() return not wall.speaker.playing end, 'The speaker did not pause.')
+    activate('Pause cycle')
+    waitFor(function() return not home.washer.running end, 'The washer did not pause.')
+    activate('Resume cycle')
+    waitFor(function() return home.washer.running end, 'The washer did not resume.')
+
+    open(panel, 'overview', 'Home')
+    activate('Toggle speaker')
+    waitFor(function() return wall.speaker.playing end, 'The speaker shortcut did not resume the track.')
+end
+
+function Tour.start(wall)
+    scene.spawn(wall, function()
+        local enabled = accessibility.treeEnabled()
+        accessibility.setTreeEnabled(true)
+        local panel, home = wall.panel, wall.home
+        checkScenes(home)
+        checkRoomsAndClimate(panel, home)
+        checkSecurityAndEnergy(panel, home)
+        checkDevices(wall)
+        local house = Home.new()
+        house:update(house.washer.left / Home.minutesPerSecond)
+        assert(not house.washer.running and house.washer.left == 0)
+        house:toggleWasher()
+        assert(house.washer.running and house.washer.left == house.washer.total)
+        accessibility.setTreeEnabled(enabled)
+        log.info('The Smart Home tour verified the scenes, lighting, climate, security, energy and devices.')
+        haylen.quit()
+    end)
 end
 
 return Tour

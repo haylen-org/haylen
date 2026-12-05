@@ -1,52 +1,58 @@
--- The only screen: it runs the day of the home, keeps the texts of the panel current, paints the wall behind the cards and draws the live pictures into their targets.
 local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local scene = require('haylen.scene')
-local viewport = require('haylen.viewport')
+local ui = require('haylen.ui')
 
 local Home = require('home')
 local Panel = require('panel')
-local Style = require('style')
+local Speaker = require('speaker')
 local Views = require('views')
 
 local Wall = haylen.class('Wall', scene.Scene)
 
--- The frames after a change of the window in which the pictures follow the size the GUI gives them, while the cards lay out again.
-Wall.layoutFrames = 3
+function Wall:load(context)
+    assets.defineGroup('smart-home', {'icons/'})
+    context:preload('smart-home'):await()
+    local artwork, reason = assets.loadAsync('images/lounge.webp', 'texture', {filter = 'linear', mipmaps = true}):await()
+    self.artwork = assert(artwork, reason)
+    self.icons = Panel.loadIcons()
+    self.speaker = Speaker.load()
+end
 
 function Wall:enter()
-    Style.load()
-    Views.prepare()
     self.home = Home.new()
-    self.views = Views.new({house = assets.texture('images/house.png', {filter = 'linear', mipmaps = true})})
-    self.panel = Panel.new(self, self.home)
-    self.wall = {pivotX = 0, pivotY = 0, x = 0, y = 0, width = 0, height = 0}
-    self.layoutFrames = Wall.layoutFrames
-    for _, name in ipairs({'windowResized', 'windowSafeAreaChanged'}) do
-        self:listen(name, function()
-            self.layoutFrames = Wall.layoutFrames
-        end)
+    self.views = Views.new()
+    self.panel = Panel.new(self, self.home, self.icons, self.artwork)
+    self.home.onNotice = function(text)
+        ui.showMessage{style = 'banner', text = text, tone = 'information', indicator = 'icon', owner = self}
+    end
+    self:listen('windowResized', function() self.panel:layout() end)
+    self:listen('windowSafeAreaChanged', function() self.panel:layout() end)
+    if haylen.platform == 'headless' then
+        require('tour').start(self)
     end
 end
 
 function Wall:update(dt)
     self.home:update(dt)
-    self.panel:update()
-    if self.layoutFrames > 0 then
-        self.layoutFrames = self.layoutFrames - 1
-        self.views:fit(self.panel.gui)
-        local visible = viewport.visibleRect()
-        local wall = self.wall
-        wall.x, wall.y, wall.width, wall.height = visible.x, visible.y, visible.width, visible.height
-    end
+    self.speaker:sync(self.home.speaker)
+    self.panel:update(self.home.minute)
 end
 
 function Wall:render()
-    self.views:draw(self.home)
-    graphics2d.beginScreen()
-    local wall = self.wall
-    graphics2d.draw(Style.wall, wall.x, wall.y, wall)
+    local selected = self.panel.tabs.selected
+    if selected == 'overview' or selected == 'climate' then
+        self.views:drawDial(self.home.climate)
+    end
+    if selected == 'overview' or selected == 'energy' then
+        self.views:drawEnergy(self.home)
+    end
+end
+
+function Wall:exit()
+    self.panel:close()
+    self.views:close()
+    self.speaker:close()
 end
 
 return Wall
