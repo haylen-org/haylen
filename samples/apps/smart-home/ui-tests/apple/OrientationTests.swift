@@ -11,7 +11,7 @@ class OrientationTests: HaylenUITestCase {
     func testThePanelTurnsWithTheDevice() throws {
         waitFor(element("Atrium House"))
         turnDevice(.landscapeLeft)
-        waitFor(element("Energy today"))
+        waitFor(element("Energy use"))
         try saveScreenshot("landscape")
         turnDevice(.portrait)
         waitFor(element("Atrium House"))
@@ -42,6 +42,16 @@ class OrientationTests: HaylenUITestCase {
         tap("Pause")
         waitFor(element("Paused"))
         try saveScreenshot("devices")
+    }
+
+    func testLivingRoomCardOpensScenesAndRoomControls() throws {
+        waitFor(element("Atrium House"))
+        tap("Open scenes")
+        tap("Movie scene")
+        tap("Home")
+        waitFor(element("Movie"))
+        tap("Open living room controls")
+        waitFor(element("Living room lights"))
     }
 }
 #endif

@@ -13,7 +13,7 @@ local Wall = haylen.class('Wall', scene.Scene)
 function Wall:load(context)
     assets.defineGroup('smart-home', {'icons/'})
     context:preload('smart-home'):await()
-    local artwork, reason = assets.loadAsync('images/lounge.webp', 'texture', {filter = 'linear', mipmaps = true}):await()
+    local artwork, reason = assets.loadAsync('images/penthouse.webp', 'texture', {filter = 'linear', mipmaps = true}):await()
     self.artwork = assert(artwork, reason)
     self.icons = Panel.loadIcons()
     self.speaker = Speaker.load()
@@ -21,6 +21,7 @@ end
 
 function Wall:enter()
     self.home = Home.new()
+    self.home.speaker.length = self.speaker.sound.duration
     self.views = Views.new()
     self.panel = Panel.new(self, self.home, self.icons, self.artwork)
     self.home.onNotice = function(text)
@@ -44,7 +45,10 @@ function Wall:render()
     if selected == 'overview' or selected == 'climate' then
         self.views:drawDial(self.home.climate)
     end
-    if selected == 'overview' or selected == 'energy' then
+    if selected == 'overview' then
+        self.views:drawWeek(self.home, self.panel.tabs.current.top.day)
+        self.views:drawSun(self.home.minute)
+    elseif selected == 'energy' then
         self.views:drawEnergy(self.home)
     end
 end

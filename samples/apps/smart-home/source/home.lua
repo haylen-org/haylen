@@ -5,6 +5,18 @@ Home.__index = Home
 -- One second of the app is one minute of the simulated day.
 Home.minutesPerSecond = 1
 Home.startMinute = 18 * 60 + 24
+Home.minutesPerDay = 24 * 60
+Home.sunrise, Home.sunset = 6 * 60, 20 * 60
+Home.daysShown = 5
+
+local weekdays = {'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'}
+local weather = {
+    {icon = 'partly', text = 'Partly cloudy', mean = 18, swing = 6},
+    {icon = 'rain', text = 'Light rain', mean = 15, swing = 4},
+    {icon = 'cloud', text = 'Cloudy', mean = 16, swing = 5},
+    {icon = 'sun', text = 'Sunny', mean = 19, swing = 6},
+    {icon = 'partly', text = 'Partly cloudy', mean = 17, swing = 5},
+}
 
 -- The colors a light takes, by name, as the panel paints them.
 Home.lightColors = {
@@ -52,19 +64,33 @@ function Home.new()
         {id = 'garage', text = 'Garage'},
         {id = 'patio', text = 'Patio door'},
     }
-    self.speaker = {volume = 40, playing = false}
+    self.speaker = {volume = 40, playing = false, cursor = 0}
     self.washer = {running = true, total = 95, left = 41}
     self.battery = 0.58
     self:setScene(Home.startScene)
     self.usage = {}
     self.solarCurve = {}
+    local estimate, soFar = 0, 0
     for slot = 1, 96 do
-        self.usage[slot] = Home.usualUsage((slot - 1) * 15)
-        self.solarCurve[slot] = Home.solarAt((slot - 1) * 15)
+        local minute = (slot - 1) * 15
+        local usage = Home.usualUsage(minute)
+        self.usage[slot] = usage
+        self.solarCurve[slot] = Home.solarAt(minute)
+        estimate = estimate + usage * 0.25
+        soFar = soFar + usage * math.max(0, math.min(15, self.minute - minute)) / 60
     end
+    self.dailyEnergy = {}
+    for index, factor in ipairs({1.05, 0.69, 1.25, 1.65}) do
+        self.dailyEnergy[index] = estimate * factor
+    end
+    self.dailyEnergy[Home.daysShown] = soFar
     self.nextEvent = 20
     self.eventIndex = 1
-    self.activity = {{icon = 'parcel', title = 'Parcel delivered', detail = 'Front porch', minute = self.minute - 17}}
+    self.activity = {}
+    for index, age in ipairs({17, 34, 51}) do
+        local event = Home.events[#Home.events - index + 1]
+        self.activity[index] = {icon = event.icon, title = event.title, detail = event.detail, minute = self.minute - age}
+    end
     self.activityRevision = 1
     self.revision = 0
     return self
@@ -72,7 +98,7 @@ end
 
 -- The power of the panels on the roof in kilowatts for a minute of the day: nothing at night and up to 6 kW at noon.
 function Home.solarAt(minute)
-    local daylight = (minute - 6 * 60) / (14 * 60)
+    local daylight = (minute - Home.sunrise) / (Home.sunset - Home.sunrise)
     if daylight <= 0 or daylight >= 1 then
         return 0
     end
@@ -93,17 +119,35 @@ function Home:dayShare()
 end
 
 -- The power the home uses in kilowatts: a base, the lights, the climate working toward its target, the washer and the speaker.
-function Home:consumption()
+function Home:devicePower()
     local lights = 0
     for _, room in ipairs(self.rooms) do
         if room.on then
             lights = lights + room.lights * 0.009 * room.level / 100
         end
     end
-    local climate = self.climate.mode == 'off' and 0 or math.min(2.4, math.abs(self.climate.target - self.climate.current) * 1.6)
+    local difference = self.climate.target - self.climate.current
+    local mode = self.climate.mode
+    local running = mode == 'auto' or (mode == 'heat' and difference > 0) or (mode == 'cool' and difference < 0)
+    local climate = running and math.min(2.4, math.abs(difference) * 1.6) or 0
     local washer = self.washer.running and 0.8 + 0.6 * math.max(0, math.sin(self.time * 0.9)) or 0
     local speaker = self.speaker.playing and 0.03 or 0
+    return lights, climate, washer, speaker
+end
+
+function Home:consumption()
+    local lights, climate, washer, speaker = self:devicePower()
     return 0.35 + lights + climate + washer + speaker
+end
+
+function Home:usageDay(index)
+    local day = math.floor(self.minute / Home.minutesPerDay)
+    return weekdays[(day + index + 1) % #weekdays + 1]
+end
+
+function Home:weather(offset)
+    local day = math.floor(self.minute / Home.minutesPerDay) + offset
+    return weather[day % #weather + 1], weekdays[(day + 6) % #weekdays + 1]
 end
 
 function Home:solar()
@@ -124,7 +168,16 @@ end
 function Home:update(dt)
     self.time = self.time + dt
     local minutes = dt * Home.minutesPerSecond
+    local day = math.floor(self.minute / Home.minutesPerDay)
+    local endOfDay = (day + 1) * Home.minutesPerDay
+    local consumption = self:consumption()
+    local applied = math.min(minutes, endOfDay - self.minute)
+    self.dailyEnergy[Home.daysShown] = self.dailyEnergy[Home.daysShown] + consumption * applied / 60
     self.minute = self.minute + minutes
+    if self.minute >= endOfDay then
+        table.remove(self.dailyEnergy, 1)
+        self.dailyEnergy[Home.daysShown] = consumption * (minutes - applied) / 60
+    end
 
     -- The battery of 13.5 kWh follows the balance of the sun and the home.
     local battery = self:balance()
@@ -165,7 +218,8 @@ function Home:update(dt)
 end
 
 function Home:outdoorTemperature()
-    return 16 + 6 * math.sin((self:dayShare() - 0.3) * math.pi * 2)
+    local today = self:weather(0)
+    return today.mean + today.swing * math.sin((self:dayShare() - 0.3) * math.pi * 2)
 end
 
 function Home:notify(text)
@@ -199,6 +253,7 @@ function Home:setScene(id)
     self.alarm = scene.alarm
     self.climate.target = scene.target
     self.climate.mode = scene.mode
+    self.climate.activeMode = scene.mode
     self.speaker.playing = false
 end
 
@@ -225,6 +280,18 @@ end
 function Home:adjustTemperature(delta)
     self.climate.target = math.max(10, math.min(30, self.climate.target + delta))
     self:customize()
+end
+
+function Home:setClimateMode(mode)
+    self.climate.mode = mode
+    if mode ~= 'off' then
+        self.climate.activeMode = mode
+    end
+    self:customize()
+end
+
+function Home:toggleClimate()
+    self:setClimateMode(self.climate.mode == 'off' and self.climate.activeMode or 'off')
 end
 
 function Home:setRoomPower(room, on)

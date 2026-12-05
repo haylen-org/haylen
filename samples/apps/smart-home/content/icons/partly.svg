@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <defs>
+    <linearGradient id="sun" x2="0" y2="100%"><stop stop-color="#ffe96e"/><stop offset="1" stop-color="#ff8736"/></linearGradient>
+    <linearGradient id="cloud" x2="0" y2="100%"><stop stop-color="#fff"/><stop offset="1" stop-color="#bccbe2"/></linearGradient>
+  </defs>
+  <circle cx="48" cy="23" r="19" fill="url(#sun)"/>
+  <path fill="url(#cloud)" d="M19 64a16 16 0 0 1-3-32 18 18 0 0 1 32 3 14 14 0 1 1 7 29Z"/>
+</svg>

@@ -10,12 +10,15 @@ function Speaker.load()
 end
 
 function Speaker:sync(model)
+    local seek = model.seek
     if self.voice and not audio.active(self.voice) then
         self.voice = nil
     end
     if model.playing and not self.voice then
-        self.voice = audio.play(self.sound, {bus = 'music', volume = model.volume / 100, loop = true, fadeIn = 0.12})
+        local start = seek or model.cursor
+        self.voice = audio.play(self.sound, {bus = 'music', volume = model.volume / 100, loop = true, fadeIn = 0.12, startAt = start})
         self.playing, self.volume = true, model.volume
+        seek = nil
     elseif self.voice then
         if self.playing ~= model.playing then
             self.playing = model.playing
@@ -29,6 +32,15 @@ function Speaker:sync(model)
             self.volume = model.volume
             audio.setVolume(self.voice, model.volume / 100)
         end
+    end
+    if model.seek then
+        if self.voice and seek then
+            audio.setCursor(self.voice, seek)
+        end
+        model.cursor = model.seek
+        model.seek = nil
+    elseif self.voice then
+        model.cursor = audio.cursor(self.voice)
     end
 end
 

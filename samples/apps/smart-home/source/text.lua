@@ -62,4 +62,17 @@ function Text.duration(seconds)
     return text
 end
 
+function Text.timestamp(seconds)
+    local whole = math.floor(seconds)
+    local texts = Text.cache.timestamp
+    if not texts then
+        texts = {}
+        Text.cache.timestamp = texts
+    end
+    if not texts[whole] then
+        texts[whole] = string.format('%d:%02d', whole // 60, whole % 60)
+    end
+    return texts[whole]
+end
+
 return Text

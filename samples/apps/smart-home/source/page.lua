@@ -10,18 +10,10 @@ local Page = haylen.class('HomePage', ui.Screen)
 local modes = {{id = 'heat', text = 'Heat'}, {id = 'cool', text = 'Cool'}, {id = 'auto', text = 'Auto'}, {id = 'off', text = 'Off'}}
 local modeText = {heat = 'Heating', cool = 'Cooling', auto = 'Automatic', off = 'Off'}
 local alarms = {{id = 'off', text = 'Disarmed'}, {id = 'home', text = 'Home'}, {id = 'away', text = 'Away'}}
-local alarmText = {off = 'Disarmed', home = 'Armed home', away = 'Armed away'}
 local colorNames = {}
 for _, color in ipairs(Home.lightColors) do
     colorNames[color.id] = color.text
 end
-local deviceStyles = {
-    lights = {background = '#FF573E30', border = '#FF8D6549', color = Style.color.accent},
-    climate = {background = '#FF2C4767', border = '#FF4B789F', color = Style.color.sky},
-    blinds = {background = '#FF2C4C4E', border = '#FF4B7776', color = Style.color.teal},
-    speaker = {background = '#FF493B64', border = '#FF786499', color = Style.color.violet},
-}
-
 local function icon(name, size, color)
     return ui.icon{image = '@home-' .. name, size = size or 27, color = color or 'accentText'}
 end
@@ -65,41 +57,46 @@ function Page:build()
     }
 end
 
-function Page:hero()
-    return ui.stack{
-        height = 478,
-        ui.image{image = '@home-artwork', fit = 'cover', radius = 27, anchor = 'stretch', anchorTo = 'parent', accessibilityLabel = 'Atrium House at dusk'},
-        ui.image{image = '@home-shade', fit = 'fill', radius = 27, anchor = 'stretch', anchorTo = 'parent', accessibilityHidden = true},
-        ui.column{
-            anchor = 'stretchBottom', anchorTo = 'parent', margin = {0, 27, 25, 27}, gap = 6,
-            ui.label{text = 'Atrium House', font = 'title', style = {fonts = {title = {size = 55, bold = true}}}, wrap = false, minScale = 0.72},
-            ui.label{id = 'hero-summary', text = '', font = 'body', color = 'textMuted'},
+function Page:scenes()
+    local cards = {}
+    for index, id in ipairs(Home.sceneOrder) do
+        local scene = Home.scenes[id]
+        local lit = 0
+        for _, room in ipairs(self.home.rooms) do
+            if scene.rooms[room.id] > 0 then
+                lit = lit + room.lights
+            end
+        end
+        cards[index] = card{
+            gap = 13,
+            ui.row{justify = 'center', icon(scene.icon, 49)},
+            ui.label{text = string.format('%d lights on · %.1f °C', lit, scene.target), font = 'caption', color = 'textMuted', textAlign = 'center'},
+            control{id = 'scene-' .. id, text = scene.text, height = 61, align = 'stretch',
+                accessibilityLabel = scene.text .. ' scene', onClick = function() self.home:applyScene(id) end},
+        }
+    end
+    return ui.row{gap = 19, lineGap = 19, wrap = true, alignItems = 'stretch',
+        ui.grid{columns = 2, grow = 1, minWidth = 360, minColumnWidth = 158, gap = 14, alignItems = 'stretch', children = cards},
+        ui.stack{grow = 1.1, minWidth = 340, height = 404,
+            ui.image{image = '@home-artwork', fit = 'cover', radius = 27, anchor = 'stretch', anchorTo = 'parent', accessibilityHidden = true},
+            ui.image{image = '@home-shade', fit = 'fill', radius = 27, anchor = 'stretch', anchorTo = 'parent', accessibilityHidden = true},
+            ui.column{anchor = 'stretchBottom', anchorTo = 'parent', margin = {0, 23, 23, 23}, gap = 4,
+                ui.label{id = 'current-scene', text = '', font = 'title'},
+                ui.label{id = 'scene-status', text = '', font = 'caption', color = 'textMuted'},
+            },
         },
     }
 end
 
-function Page:sceneButtons()
-    local buttons = {}
-    for index, id in ipairs(Home.sceneOrder) do
-        local scene = Home.scenes[id]
-        buttons[index] = control{id = 'scene-' .. id, text = scene.text, icon = scene.icon, iconPlacement = 'top', height = 106, accessibilityLabel = scene.text .. ' scene', onClick = function() self.home:applyScene(id) end}
-    end
-    return card{
-        gap = 17,
-        title('moon', 'Scenes'),
-        ui.grid{columns = 2, gap = 12, alignItems = 'stretch', children = buttons},
-    }
-end
-
-function Page:thermostat(large)
+function Page:thermostat()
     local home = self.home
     local dial = ui.stack{
-        width = large and 425 or 321, height = large and 425 or 321,
+        width = 425, height = 425,
         ui.image{image = '@home-dial', anchor = 'stretch', anchorTo = 'parent', fit = 'contain', accessibilityHidden = true},
         ui.column{
             gap = 1, anchor = 'center', anchorTo = 'parent', alignItems = 'center',
             ui.row{justify = 'center', gap = 4,
-                ui.label{id = 'target', text = '', font = 'title', style = {fonts = {title = {size = large and 69 or 56, bold = true}}}},
+                ui.label{id = 'target', text = '', font = 'title', style = {fonts = {title = {size = 69, bold = true}}}},
                 ui.label{text = '°C', font = 'body', color = 'textMuted'},
             },
             ui.label{text = 'Target', font = 'caption', color = 'textMuted'},
@@ -120,8 +117,7 @@ function Page:thermostat(large)
         ui.segmentedControl{
             id = 'mode', items = modes, selected = home.climate.mode, align = 'stretch', accessibilityLabel = 'Climate mode',
             onChange = function(event)
-                home.climate.mode = event.value
-                home:customize()
+                home:setClimateMode(event.value)
             end,
         },
     }
@@ -140,105 +136,6 @@ local function gridReading(grid)
         return 'Balanced'
     end
     return Text.format(grid < 0 and '%.1f kW out' or '%.1f kW in', math.abs(grid), 0.1)
-end
-
-function Page:overviewEnergy()
-    return card{
-        gap = 14,
-        title('energy', 'Energy today'),
-        ui.row{
-            gap = 14,
-            ui.label{id = 'overview-energy', text = '', font = 'title'},
-            ui.label{text = 'Household use', font = 'caption', color = 'textMuted'},
-        },
-        ui.panel{style = Style.inset, padding = {10, 12}, gap = 8,
-            ui.image{image = '@home-power-chart', height = 237, fit = 'fill', align = 'stretch', accessibilityLabel = 'Today’s solar profile and household use'},
-            ui.row{justify = 'spaceBetween',
-                ui.label{text = '00:00', font = 'caption', color = 'textMuted'},
-                ui.label{text = '12:00', font = 'caption', color = 'textMuted'},
-                ui.label{text = '24:00', font = 'caption', color = 'textMuted'},
-            },
-        },
-        ui.row{padding = {3, 0, 0, 0}, gap = 14,
-            icon('sun', 22), ui.label{text = 'Solar output', font = 'caption', color = 'textMuted', grow = 1},
-            ui.label{id = 'overview-solar', text = '', font = 'body'},
-        },
-        ui.divider{},
-        ui.row{gap = 14,
-            icon('energy', 22, 'success'), ui.label{text = 'Grid exchange', font = 'caption', color = 'textMuted', grow = 1},
-            ui.label{id = 'overview-grid', text = '', font = 'body'},
-        },
-    }
-end
-
-function Page:overviewEnvironment()
-    return card{
-        gap = 14,
-        title('sun', 'Environment'),
-        ui.row{gap = 14, height = 115,
-            icon('sun', 63),
-            ui.column{gap = 1,
-                ui.label{id = 'overview-outdoor', text = '', font = 'title', style = {fonts = {title = {size = 50, bold = true}}}},
-                ui.label{text = 'Outdoor temperature', font = 'caption', color = 'textMuted'},
-            },
-        },
-        ui.divider{},
-        summaryRow('overview-indoor', 'Indoor', 'thermostat'),
-        summaryRow('overview-humidity', 'Humidity', 'drop'),
-    }
-end
-
-local function quickDevice(id, label, symbol, action)
-    return control{
-        id = 'quick-' .. id, text = label, icon = symbol, iconPlacement = 'top', height = 165,
-        accessibilityLabel = 'Toggle ' .. label:lower(), onClick = action,
-    }
-end
-
-function Page:overviewDevices()
-    local home = self.home
-    return card{
-        title('devices', 'Quick controls'),
-        ui.grid{columns = 2, gap = 12, alignItems = 'stretch',
-            quickDevice('lights', 'Living room lights', 'bulb', function()
-                local room = home:room('living')
-                home:setRoomPower(room, not room.on)
-            end),
-            quickDevice('climate', 'Climate', 'thermostat', function()
-                home.climate.mode = home.climate.mode == 'off' and 'auto' or 'off'
-                home:customize()
-            end),
-            quickDevice('blinds', 'Blinds', 'blinds', function()
-                home.blinds = home.blinds == 0 and 100 or 0
-                home:customize()
-            end),
-            quickDevice('speaker', 'Speaker', 'speaker', function()
-                home.speaker.playing = not home.speaker.playing
-                home:customize()
-            end),
-        },
-    }
-end
-
-function Page:overview()
-    return ui.row{
-        gap = 18, lineGap = 18, wrap = true, alignItems = 'stretch',
-        ui.column{grow = 1.58, minWidth = 412, gap = 18, self:hero(), self:overviewEnergy()},
-        ui.column{grow = 1, minWidth = 328, gap = 18,
-            self:overviewEnvironment(),
-            card{
-                gap = 8,
-                title('shield', 'Home status'),
-                summaryRow('overview-lights', 'Lighting', 'bulb'),
-                ui.divider{},
-                summaryRow('overview-security', 'Alarm', 'shield'),
-                ui.divider{},
-                summaryRow('overview-battery', 'Battery', 'battery'),
-            },
-            self:sceneButtons(),
-        },
-        ui.column{grow = 1.18, minWidth = 420, gap = 18, self:thermostat(), self:overviewDevices()},
-    }
 end
 
 function Page:roomCard(room)
@@ -273,9 +170,14 @@ end
 function Page:climate()
     return ui.row{
         gap = 20, lineGap = 20, wrap = true, alignItems = 'stretch',
-        self:thermostat(true),
+        self:thermostat(),
         ui.column{grow = 1, minWidth = 300, gap = 18,
-            self:overviewEnvironment(),
+            card{
+                title('drop', 'Room conditions'),
+                summaryRow('overview-outdoor', 'Outdoor', 'sun'),
+                summaryRow('overview-indoor', 'Indoor', 'thermostat'),
+                summaryRow('overview-humidity', 'Humidity', 'drop'),
+            },
             card{
                 title('thermostat', 'Temperature difference'),
                 ui.label{id = 'temperature-gap', text = '', font = 'title'},
@@ -415,46 +317,6 @@ function Page:updateEnvironment()
     self:show('overview-humidity', Text.format('%.0f%%', home.climate.humidity, 1))
 end
 
-function Page:updateQuickDevices()
-    local home = self.home
-    local states = {lights = home:room('living').on, climate = home.climate.mode ~= 'off', blinds = home.blinds > 0, speaker = home.speaker.playing}
-    for id, active in pairs(states) do
-        local style = deviceStyles[id]
-        self.gui:set('quick-' .. id, {
-            checked = active, iconColor = active and 'accentText' or 'textMuted',
-            style = {
-                colors = {selection = style.background, raised = active and style.background or Style.color.raised, border = active and style.border or Style.color.line, accentText = style.color},
-                metrics = {controlRadius = 20, controlPaddingX = 7, iconSize = 36, contentSpacing = 9},
-                fonts = {button = {size = 20}},
-            },
-        })
-    end
-end
-
-function Page:updateOverview()
-    local home = self.home
-    local locked = #home.locks - home:unlockedDoors()
-    local scene = home.scene and Home.scenes[home.scene].text or 'Custom'
-    local _, grid = home:balance()
-    self:show('hero-summary', Text.number(locked) .. ' of ' .. Text.number(#home.locks) .. ' doors locked · ' .. scene)
-    self:show('overview-lights', Text.format('%d lights on', home:lightsOn(), 1))
-    self:show('overview-security', alarmText[home.alarm])
-    self:show('overview-energy', Text.format('%.1f kW', home:consumption(), 0.1))
-    self:show('overview-solar', Text.format('%.1f kW', home:solar(), 0.1))
-    self:show('overview-grid', gridReading(grid))
-    self:show('overview-battery', Text.format('%d%% charged', home.battery * 100, 1))
-    self:updateEnvironment()
-    if self.revision ~= home.revision then
-        self.revision = home.revision
-        for _, id in ipairs(Home.sceneOrder) do
-            local active = id == home.scene
-            self.gui:set('scene-' .. id, {variant = active and 'primary' or 'default', iconColor = active and 'onAccent' or 'text'})
-        end
-        self:updateQuickDevices()
-    end
-    self:updateClimate()
-end
-
 function Page:updateRooms()
     local home = self.home
     if self.revision == home.revision then
@@ -532,8 +394,17 @@ function Page:updateDevices()
 end
 
 function Page:update()
-    if self.id == 'overview' then
-        self:updateOverview()
+    if self.id == 'scenes' then
+        if self.revision ~= self.home.revision then
+            self.revision = self.home.revision
+            for _, id in ipairs(Home.sceneOrder) do
+                local active = id == self.home.scene
+                self.gui:set('scene-' .. id, {variant = active and 'primary' or 'default'})
+            end
+            local home = self.home
+            self:show('current-scene', home.scene and Home.scenes[home.scene].text or 'Custom scene')
+            self:show('scene-status', string.format('%d lights on · %s', home:lightsOn(), modeText[home.climate.mode]))
+        end
     elseif self.id == 'rooms' then
         self:updateRooms()
     elseif self.id == 'climate' then
