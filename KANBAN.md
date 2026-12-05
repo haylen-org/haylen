@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (293 tasks) | DOING (20 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (100 tasks, 30 days) |
+| TODO (294 tasks) | DOING (20 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (100 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-445 · Reconstruir o Smart Home com a composição do painel de referência](#kb-445)**<br>🟠 high · `feature` · 8/10 |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-443 · Refinar o Smart Home como painel de parede](#kb-443)**<br>🟠 high · `fix` · 7/10 |
@@ -289,6 +289,7 @@
 | **[KB-437 · Componentes de ferramentas e vistas de mídia na GUI](#kb-437)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-438 · Ferramentas de desenvolvimento para GUI e runtimes incorporados](#kb-438)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-439 · Módulos do motor que se desligam no CMake e que um app escolhe](#kb-439)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-446 · Ler os contatos e acertos da física 2D de um passo em lote, numa chamada só](#kb-446)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -12068,6 +12069,28 @@ Reconstruir a UI do Smart Home a partir do painel de parede da referência. O pa
 
 - [Smart Home](samples/apps/smart-home/README.md)
 
+### KB-446
+
+- **Title:** Ler os contatos e acertos da física 2D de um passo em lote, numa chamada só
+- **Status:** todo
+- **Type:** improvement
+- **Priority:** medium
+- **Complexity:** 5
+
+#### Description
+
+Hoje cada contato, acerto e sensor da física 2D chega ao Lua como uma chamada de `world.onContactBegin`, `onContactEnd`, `onHit`, `onSensorBegin` ou `onSensorEnd`. Um jogo que escuta milhares de corpos, como um monte de 4000 caixas que conta as que caem ou toca um som por batida, paga uma chamada pela fronteira do Lua para cada evento de cada passo. A engine já lê os eventos de movimento do Box2D em lote para as transformações (`world:readTransforms`), roda o passo nas threads do job system e usa o Box2D 3.2.0. Falta o mesmo para os contatos: uma leitura em lote dos eventos do último passo, num buffer de floats ou numa lista reaproveitada, com os corpos, o ponto, a normal e a velocidade, que não aloca num passo que repete o anterior, em C++ e em Lua.
+
+#### Acceptance criteria
+
+- [ ] Uma API de C++ e de Lua lê os inícios e fins de contato, os acertos e os sensores de um passo numa chamada, sem alocar num quadro repetido, com testes que mostram isso com `test::AllocationTracker`.
+- [ ] O benchmark de física compara os callbacks com a leitura em lote num monte de milhares de corpos com eventos ligados, e o guia de física diz quando usar cada um.
+- [ ] O sample `samples/stress/many-bodies` ganha um contador de batidas lido em lote, e a referência `docs/lua-api/physics2d.md` documenta a API.
+
+#### Attachments
+
+- [Guia de física 2D](docs/2d/physics.md)
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -12092,7 +12115,7 @@ Reconstruir a UI do Smart Home a partir do painel de parede da referência. O pa
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-446. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-447. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
