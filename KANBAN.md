@@ -43,7 +43,7 @@
 | **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 | — | — | — | — | **[KB-323 · Corrigir os defeitos confirmados da revisão da RHI no OpenGL e WebGPU](#kb-323)**<br>🟠 high · `fix` · 6/10 |
 | **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 | — | — | — | — | **[KB-322 · Corrigir os defeitos confirmados da revisão da RHI no Direct3D](#kb-322)**<br>🟠 high · `fix` · 6/10 |
 | **[KB-430 · O OpenGL ES do SwiftShader antigo não registra nenhum erro nos quadros do renderizador 3D](#kb-430)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-321 · Corrigir os defeitos confirmados da revisão da RHI no SDL](#kb-321)**<br>🟠 high · `fix` · 6/10 |
-| **[KB-440 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-440)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-320 · Conferir no Wayland duas telas iguais pelo nome da saída](#kb-320)**<br>🟡 medium · `test` · 2/10 |
+| **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-320 · Conferir no Wayland duas telas iguais pelo nome da saída](#kb-320)**<br>🟡 medium · `test` · 2/10 |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-318 · A mensagem de aviso do áudio não repete o texto de erro da biblioteca de áudio](#kb-318)**<br>🟡 medium · `fix` · 2/10 |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-317 · O Vulkan devolve a memória de GPU que sobra depois de uma rajada de cargas](#kb-317)**<br>🟡 medium · `performance` · 4/10 |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-316 · No Wayland, a linha de quadros não trava quando a tela apaga ou a janela some](#kb-316)**<br>🟠 high · `bug` · 5/10 |
@@ -11972,6 +11972,28 @@ Revisar o sample Car Dashboard contra as imagens fornecidas. Corrigir posicionam
 
 - [Car Dashboard](samples/apps/car-dashboard/README.md)
 
+### KB-442
+
+- **Title:** A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 3
+
+#### Description
+
+Em 2026-12-05 o dono viu no teste G3D-005 (First-person view), com a ferramenta no modo "With the world", em que ela é desenhada com o mundo e entra na parede, a parte cinza no canto da vista piscar enquanto o teste roda. O modo existe para mostrar a ferramenta entrando na parede, mas nenhuma superfície pode piscar: a causa tem de ser achada, como z-fighting entre faces quase no mesmo plano com a profundidade logarítmica ou invertida, o recorte de near e far da câmera, uma sombra que oscila com o balanço da câmera, ou o histórico do TAA ou dos efeitos de tela rejeitado a cada quadro. A plataforma e a API gráfica em que pisca têm de ser confirmadas, e o teste conferido em todas as APIs.
+
+#### Acceptance criteria
+
+- [ ] A causa está provada com capturas de quadros seguidos na plataforma em que pisca.
+- [ ] A correção ataca a causa, e um teste de GPU falha antes dela, comparando quadros seguidos da mesma cena parada.
+- [ ] As capturas antes e depois do G3D-005 estão conferidas em todas as APIs.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -11996,7 +12018,7 @@ Revisar o sample Car Dashboard contra as imagens fornecidas. Corrigir posicionam
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-442. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-443. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
