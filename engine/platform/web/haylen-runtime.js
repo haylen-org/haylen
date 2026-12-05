@@ -627,18 +627,20 @@ class HaylenDownloads {
         };
     }
 
-    // Downloads the WebAssembly module with its progress, unless the page instantiates it or holds its bytes.
+    // Instantiates the module from the supplied bytes or downloads it with progress.
     instantiateModule() {
-        if (Module.instantiateWasm || Module.wasmBinary) {
+        if (Module.instantiateWasm) {
             return;
         }
 
         Module.instantiateWasm = (imports, receive) => {
-            const url = findWasmBinary();
-            this.fetch(url)
+            const supplied = Module.wasmBinary;
+            const source = supplied ? "the supplied bytes" : findWasmBinary();
+            const bytes = supplied ? Promise.resolve(supplied) : this.fetch(source);
+            bytes
                 .then((bytes) => WebAssembly.instantiate(bytes, imports))
                 .then((result) => receive(result.instance))
-                .catch((error) => this.runtime.page.reportError({ message: "The WebAssembly module \"" + url + "\" could not be loaded, and the browser reported \"" + error.message + "\".", file: "", line: 0, traceback: "" }));
+                .catch((error) => this.runtime.page.reportError({ message: "The WebAssembly module could not be loaded from " + source + ": " + error.message, file: "", line: 0, traceback: "" }));
         };
     }
 

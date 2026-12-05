@@ -79,6 +79,7 @@ class WebBackendTest:
         built = backend.build(backend.prepare(product, DesktopFixture.folders(product)))
 
         config = json.loads((built.path / "config.json").read_text(encoding="utf-8"))
+        assert config["wasmEncoding"] == "identity"
         assert config["sizes"] == {"app.zip": (built.path / "app.zip").stat().st_size, "haylen.wasm": (built.path / "haylen.wasm").stat().st_size}
         assert "release" not in config
         assert backend.verify(built).passed

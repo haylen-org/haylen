@@ -40,6 +40,7 @@ class WebSite:
 
         config = json.loads((self.project / WebProject.CONFIG).read_text(encoding="utf-8"))
         downloads = [f"{WebSite.RELEASE}/{name}" for name in release_files] if release is not None else [WebProject.ARCHIVE]
+        config["wasmEncoding"] = "identity"
         config["sizes"] = {path: (self.folder / path).stat().st_size for path in (*downloads, WebSite.RUNTIME)}
         if release is not None:
             config["release"] = {"files": list(release_files)}

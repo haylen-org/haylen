@@ -208,11 +208,21 @@ class HaylenLoader {
     // A protected release downloads only its manifests and its app domain before the app starts, and the content streams in as the app needs it, while development downloads the zipped package. The runtime compiles the bytes of the module downloaded here, so the browser fetches it only once, and in the Worker mode the bytes go to the worker, which compiles them.
     async startRuntime() {
         const config = this.config;
+        const compressed = config.wasmEncoding === "gzip";
+        if (!compressed && config.wasmEncoding !== "identity") {
+            throw new Error("The WebAssembly encoding must be \"identity\" or \"gzip\".");
+        }
+        if (compressed && typeof DecompressionStream !== "function") {
+            throw new Error("This browser cannot decompress the WebAssembly module. Update the browser to run this app.");
+        }
         await this.checkGraphics();
         const files = config.release ? config.release.files.map((name) => ({ url: "app/" + name, size: config.sizes["app/" + name] })) : [{ url: "app.zip", size: config.sizes["app.zip"] }];
         HaylenLoader.mapPlugins(config.plugins);
-        const downloads = this.downloadAll([{ url: "haylen.wasm", size: config.sizes["haylen.wasm"] }, ...files]);
-        const [plugins, [wasm, ...packageFiles]] = await Promise.all([Promise.all(config.plugins.map(HaylenLoader.importPlugin)), downloads]);
+        const moduleFile = compressed ? "haylen.wasm.gz" : "haylen.wasm";
+        const downloads = this.downloadAll([{ url: moduleFile, size: config.sizes[moduleFile] }, ...files]);
+        const [plugins, [runtime, ...packageFiles]] = await Promise.all([Promise.all(config.plugins.map(HaylenLoader.importPlugin)), downloads]);
+        const decoded = compressed ? new Blob([runtime]).stream().pipeThrough(new DecompressionStream("gzip")) : null;
+        const wasm = decoded === null ? runtime : new Uint8Array(await new Response(decoded).arrayBuffer());
         if (Module.haylen.hosting === "worker") {
             Module.wasmBinary = wasm;
         } else {
