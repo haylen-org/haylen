@@ -64,16 +64,17 @@ function Tour.activate(label)
 end
 
 function Tour.open(cockpit, label)
+    local previous = cockpit.controls.tabs.selected
     Tour.activate(label)
     Tour.waitFor(function()
-        local presentation = cockpit.controls.presentation
-        return presentation and ui.screenState(presentation.screen) == 'shown'
-    end, 'The dashboard sheet did not open for "' .. label .. '".')
+        local stack = cockpit.controls.tabs.current
+        return stack and stack.top and cockpit.controls.tabs.selected ~= previous and ui.screenState(stack.top) == 'shown'
+    end, 'The cockpit tab did not open for "' .. label .. '".')
 end
 
 function Tour.close(cockpit)
     Tour.activate('Fechar')
-    Tour.waitFor(function() return not cockpit.controls.presentation end, 'The dashboard sheet did not close.')
+    Tour.waitFor(function() return cockpit.controls:home() end, 'The cockpit tab did not close.')
 end
 
 function Tour.checkControls(cockpit)
@@ -95,7 +96,7 @@ function Tour.checkControls(cockpit)
     Tour.waitFor(function() return map.northUp end, 'The map did not switch to north up.')
     Tour.open(cockpit, 'Escolher destino')
     Tour.activate('Parque do Lago')
-    Tour.waitFor(function() return drive.routeIndex == 2 and not controls.presentation end, 'The destination did not change.')
+    Tour.waitFor(function() return drive.routeIndex == 2 and controls:home() end, 'The destination did not change.')
 end
 
 function Tour.checkMedia(cockpit)
@@ -105,6 +106,10 @@ function Tour.checkMedia(cockpit)
     Tour.waitFor(function() return media:playing() end, 'The music did not play.')
     Tour.activate('Próxima')
     Tour.waitFor(function() return media.index == 2 and media:playing() end, 'The next track did not play.')
+    Tour.open(cockpit, 'Configurações')
+    Tour.waitFor(function() return cockpit.controls.tabs.selected == 'settings' end, 'The dock did not switch directly to settings.')
+    assert(media:playing(), 'Changing the cockpit tab must keep the music playing.')
+    Tour.open(cockpit, 'Música')
     Tour.activate('Pausar')
     Tour.waitFor(function() return not media:playing() end, 'The music did not pause.')
     Tour.close(cockpit)

@@ -37,6 +37,8 @@ function Cockpit:enter()
     self.cluster = Cluster.new(images, icons)
     self.panels = Panels.new(images, icons)
     self.controls = Controls.new(self, self.drive, self.panels.map, self.media)
+    self.camera = graphics2d.newCamera()
+    self.canvas = {debugDrawings = false}
     self.backdrop = {pivotX = 0, pivotY = 0}
     self:layOut()
     self:listen('windowResized', function() self:layOut() end)
@@ -61,8 +63,12 @@ function Cockpit:layOut()
     if self.layout:update(safe, landscape) then
         self.cluster:layOut(self.layout.gauge)
         self.controls:build(self.layout)
-        local bounds = self.layout.bounds
-        self.backdrop.width, self.backdrop.height = bounds.width, bounds.height
+        local layout = self.layout
+        local bounds = layout.bounds
+        self.camera.viewport = {bounds.x, bounds.y, bounds.width, bounds.height}
+        self.camera.zoom = {layout.scale, layout.scale}
+        self.camera.x, self.camera.y = layout.width * 0.5, layout.height * 0.5
+        self.backdrop.width, self.backdrop.height = layout.width, layout.height
     end
 end
 
@@ -77,11 +83,11 @@ function Cockpit:render()
     if not layout.bounds then
         return
     end
-    graphics2d.beginScreen()
-    graphics2d.draw(Style.backdrop, layout.x, layout.y, self.backdrop)
+    graphics2d.beginWorld(self.camera, self.canvas)
+    graphics2d.draw(Style.backdrop, 0, 0, self.backdrop)
     if layout.landscape then
-        graphics2d.drawVector(self.chrome, layout.x, layout.y, self.backdrop)
-        cluster:drawSideGauges(layout, drive)
+        graphics2d.drawVector(self.chrome, 0, 0, self.backdrop)
+        cluster:drawSideGauges(drive)
     end
 
     cluster:drawGauge(layout.gauge, drive)
@@ -89,8 +95,12 @@ function Cockpit:render()
     cluster:drawSpeed(layout.gauge, drive)
     cluster:drawStrip(layout.strip, drive)
     panels:drawStatus(layout.status, drive, self.controls)
-    panels:drawNavigation(layout.navigation, drive)
-    panels:drawTrip(layout.trip, drive, layout.scale)
+    if self.controls:home() then
+        panels:drawNavigation(layout.navigation, drive)
+    else
+        Style.drawCard(layout.navigation, Style.consolePanel)
+    end
+    panels:drawTrip(layout.trip, drive)
     panels:drawBattery(layout.battery, drive)
     panels:drawConsumption(layout.consumption, drive)
     panels:drawTyres(layout.tyres, drive)

@@ -26,6 +26,7 @@ function Style.load()
     Style.backdrop = gradient(4, 256, {angle = vertical, stops = {{0, '#FF050A18'}, {0.42, '#FF020A15'}, {0.79, '#FF020610'}, {1, '#FF050D1B'}}})
     Style.panel = {texture = gradient(64, 128, {angle = 1.05, stops = {{0, '#FF163754'}, {0.24, '#FF071D34'}, {0.57, '#FF061424'}, {1, '#FF101A30'}}}), borderWidth = 1.7, borderColor = '#FF205485'}
     Style.energyPanel = {texture = gradient(64, 128, {angle = 1.1, stops = {{0, '#FF0A2938'}, {0.28, '#FF05202B'}, {0.6, '#FF061624'}, {1, '#FF102C3F'}}}), borderWidth = 1.7, borderColor = '#FF155969'}
+    Style.consolePanel = {texture = gradient(96, 128, {angle = 1.28, stops = {{0, '#FF153F64'}, {0.24, '#FF0A253F'}, {0.72, '#FF061323'}, {1, '#FF121D36'}}}), borderWidth = 1.8, borderColor = '#FF286797'}
     Style.routePanel = {texture = gradient(64, 128, {angle = vertical, stops = {{0, '#FF0C3054'}, {0.34, '#FF06213E'}, {1, '#FF08192F'}}}), borderWidth = 1.7, borderColor = '#FF195D99'}
     Style.mapShade = {texture = gradient(4, 64, {angle = vertical, stops = {{0, '#FF0A2744'}, {0.42, '#EE092643'}, {1, '#00092643'}}})}
     Style.tripPanel = {texture = gradient(64, 128, {angle = vertical, stops = {{0, '#FF08233D'}, {0.54, '#FF071529'}, {1, '#FF172852'}}}), borderWidth = 1.7, borderColor = '#FF3677BD'}
@@ -53,15 +54,16 @@ function Style.registerTheme()
             textMuted = Style.color.muted,
             hover = '#25AFCFFF',
             pressed = '#46AFCFFF',
-            accent = '#FF5936AE',
-            accentHover = '#FF7950CC',
-            accentStrong = '#FF512497',
-            accentText = '#FFD374FF',
+            accent = '#FF15608C',
+            accentHover = '#FF2375A1',
+            accentStrong = '#FF12486A',
+            accentText = '#FF76E1FF',
+            selection = '#FF173B56',
             onAccent = '#FFFFFFFF',
             focus = Style.color.cyan,
         },
         metrics = {controlHeight = 48, controlRadius = 15, panelRadius = 25, iconSize = 30, controlPaddingX = 12, contentSpacing = 7},
-        fonts = {body = {size = 23}, caption = {size = 18}, button = {size = 19}, heading = {size = 28}, title = {size = 36}},
+        fonts = {body = {size = 21}, caption = {size = 17}, button = {size = 18}, heading = {size = 25}, title = {size = 31}},
     }, 'dark'))
 end
 
@@ -93,6 +95,19 @@ function Style.drawText(text, x, y, size, color, anchorX, anchorY, bold)
     textStyle.anchor[1], textStyle.anchor[2] = anchorX or 0, anchorY or 0
     textStyle.bold = bold or false
     graphics2d.drawText(nil, text, x, y, textStyle)
+end
+
+local readingText = {size = 0, bold = true}
+local readingUnit = {size = 0}
+
+function Style.drawReading(value, unit, x, y, size, unitSize, align)
+    readingText.size, readingUnit.size = size, unitSize
+    local numberWidth = graphics2d.measureText(nil, value, readingText)
+    local unitWidth = graphics2d.measureText(nil, unit, readingUnit)
+    local gap = 5
+    local start = x - (numberWidth + gap + unitWidth) * align
+    Style.drawText(value, start, y, size, Style.color.text, 0, 0.5, true)
+    Style.drawText(unit, start + numberWidth + gap, y + (size - unitSize) * 0.22, unitSize, Style.color.muted, 0, 0.5)
 end
 
 function Style.drawIcon(icon, x, y, size, color)

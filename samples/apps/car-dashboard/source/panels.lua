@@ -8,7 +8,6 @@ local Text = require('text')
 local Panels = {}
 Panels.__index = Panels
 
-local outline = {borderWidth = 1.7, borderColor = '#FF215B8E'}
 local terminal = {borderWidth = 1.7, borderColor = '#FFA0B7D4'}
 local tileEdge = {borderWidth = 1.2, borderColor = '#FF153955'}
 local greenEdge = {borderWidth = 1.2, borderColor = '#FF115246'}
@@ -49,15 +48,15 @@ function Panels:drawStatus(status, drive, climate)
     local cabinX = compact and x + 163 or x + 213
 
     Style.drawIcon(icons.weather, x + 21, y + 42, 47, '#FFFFFFFF')
-    Style.drawText('24 °C', x + 62, y + 33, 28, Style.color.text, 0, 0.5, true)
+    Style.drawReading('24', '°C', x + 62, y + 33, 29, 23, 0)
     Style.drawText('Externo', x + 66, y + 62, 17, Style.color.muted, 0, 0.5)
     graphics2d.drawLine(cabinX - 36, y + 24, cabinX - 36, y + 65, 1, '#FF34476B')
     Style.drawIcon(icons.thermometer, cabinX + 20, y + 43, 46, Style.color.muted)
-    Style.drawText(Text.format('%.0f °C', climate.cabinTemperature, 1), cabinX + 54, y + 33, 28, Style.color.text, 0, 0.5, true)
+    Style.drawReading(Text.format('%.0f', climate.cabinTemperature, 1), '°C', cabinX + 54, y + 33, 29, 23, 0)
     Style.drawText('Cabine', cabinX + 57, y + 62, 17, Style.color.muted, 0, 0.5)
 
     graphics2d.drawVector(icons.haylen, center - 83, y + 39, self.brandOptions)
-    Style.drawText('Haylen', center - 43, y + 39, 38, Style.color.text, 0, 0.5, true)
+    Style.drawText('Haylen', center - 43, y + 39, 36, Style.color.text, 0, 0.5, true)
     local statusText = drive.paused and 'SIMULAÇÃO PAUSADA' or 'SIMULAÇÃO'
     Style.drawText(statusText, center - 9, y + 69, 10, '#FFA2B5D8', 0.5, 0.5)
 
@@ -91,8 +90,8 @@ function Panels:drawNavigation(card, drive)
     Style.drawCard(card, Style.routePanel)
     local x, y, width, height = card.x, card.y, card.width, card.height
     local footer = y + height - 65
-    self.map:draw(x + 1.8, y + 45, width - 3.6, footer - y - 45, drive)
-    Style.drawShape(x + 1.8, y + 45, width - 3.6, 79, 0, '#FFFFFFFF', Style.mapShade)
+    self.map:draw(x + 1.8, y + 47, width - 3.6, footer - y - 47, drive)
+    Style.drawShape(x + 1.8, y + 47, width - 3.6, 76, 0, '#FFFFFFFF', Style.mapShade)
     if drive.segment == #drive.route.blocks then
         Style.drawIcon(self.icons.flag, x + 66, y + 55, 55, Style.color.text)
     else
@@ -102,8 +101,8 @@ function Panels:drawNavigation(card, drive)
     end
     local distance = drive.arrived and 'Você chegou' or Text.distance(drive:distanceToTurn(), true)
     local street = drive.arrived and drive.route.name or drive.route.streets[drive.segment]
-    Style.drawText(distance, x + 124, y + 40, 34, Style.color.text, 0, 0.5, true)
-    Style.drawText(street, x + 124, y + 76, 23, Style.color.muted, 0, 0.5)
+    Style.drawText(distance, x + 124, y + 40, 33, Style.color.text, 0, 0.5, true)
+    Style.drawText(street, x + 124, y + 76, 22, Style.color.muted, 0, 0.5)
 
     graphics2d.drawLine(x + 2, footer, x + width - 2, footer, 1, '#FF22558C')
     local mid = footer + 32
@@ -118,24 +117,21 @@ function Panels:drawNavigation(card, drive)
     end
 end
 
-local function reading(label, value, x, y, scale)
-    Style.drawText(label, x, y, 17 * scale, Style.color.muted, 0.5, 0.5)
-    Style.drawText(value, x, y + 39 * scale, 24 * scale, Style.color.text, 0.5, 0.5, true)
-end
-
-function Panels:drawTrip(card, drive, scale)
+function Panels:drawTrip(card, drive)
     Style.drawCard(card, Style.tripPanel)
     local x, y, width = card.x, card.y, card.width
     Style.drawIcon(self.icons.trip, x + 41, y + 30, 29, Style.color.cyan)
     Style.drawText('Computador de bordo', x + 68, y + 30, 21, Style.color.text, 0, 0.5, true)
+    local left, center, right = x + width * 0.178, x + width * 0.515, x + width * 0.85
+    Style.drawText('Trip A', left, y + 73, 17, Style.color.muted, 0.5, 0.5)
+    Style.drawText('Cons. médio', center, y + 73, 17, Style.color.muted, 0.5, 0.5)
+    Style.drawText('Tempo', right, y + 73, 17, Style.color.muted, 0.5, 0.5)
+    Style.drawReading(Text.format('%.1f', drive.trip.distance, 0.1), 'km', left, y + 113, 25, 17, 0.5)
     local average = drive:averageEfficiency()
-    reading('Trip A', Text.format('%.1f km', drive.trip.distance, 0.1), x + width * 0.175, y + 73 * scale, scale)
-    reading('Cons. médio', average and Text.format('%.1f km/kWh', average, 0.1) or '— km/kWh', x + width * 0.51, y + 73 * scale, scale)
-    reading('Tempo', Text.duration(drive.trip.seconds), x + width * 0.85, y + 73 * scale, scale)
-    for _, fraction in ipairs({0.335, 0.69}) do
-        local line = x + width * fraction
-        graphics2d.drawLine(line, y + 66 * scale, line, y + 126 * scale, 1, '#FF193857')
-    end
+    Style.drawReading(average and Text.format('%.1f', average, 0.1) or '—', 'km/kWh', center, y + 113, 25, 16, 0.5)
+    Style.drawText(Text.duration(drive.trip.seconds), right, y + 113, 23, Style.color.text, 0.5, 0.5, true)
+    graphics2d.drawLine(x + width * 0.335, y + 66, x + width * 0.335, y + 126, 1, '#FF193857')
+    graphics2d.drawLine(x + width * 0.69, y + 66, x + width * 0.69, y + 126, 1, '#FF193857')
 end
 
 function Panels:drawBattery(card, drive)
@@ -144,13 +140,13 @@ function Panels:drawBattery(card, drive)
     Style.drawIcon(self.icons.bolt, x + 54, mid, 64, Style.color.green)
     local charge = drive:charge()
     local left = x + 95
-    Style.drawText(Text.format('%.0f %%', charge * 100, 1), left, mid - 17, 37, Style.color.text, 0, 0.5, true)
+    Style.drawReading(Text.format('%.0f', charge * 100, 1), '%', left, mid - 17, 39, 25, 0)
     local barWidth = width - 262
     Style.drawShape(left, mid + 8, barWidth, 26, 6, '#FF092036', terminal)
     Style.drawShape(left + 4, mid + 12, (barWidth - 8) * charge, 18, 3, '#FFFFFFFF', Style.battery)
     Style.drawShape(left + barWidth - 1, mid + 16, 5, 10, 1, '#FFA0B7D4')
     Style.drawText('Autonomia', x + width - 27, mid - 22, 20, Style.color.muted, 1, 0.5)
-    Style.drawText(Text.format('%.0f km', drive:range(), 1), x + width - 27, mid + 14, 32, Style.color.text, 1, 0.5, true)
+    Style.drawReading(Text.format('%.0f', drive:range(), 1), 'km', x + width - 27, mid + 14, 34, 24, 1)
 end
 
 function Panels:drawConsumption(card, drive)
@@ -195,14 +191,14 @@ function Panels:drawTyres(card, drive)
         Style.drawShape(tx - 7, ty - 14, 14, 28, 5, '#FF07DC82')
         Style.drawShape(tx - 4, ty - 12, 2, 24, 1, '#FF76FFC5')
         local valueX = cx + offset[1] * width * 0.187
-        Style.drawText(Text.format('%.1f bar', drive.pressure[index], 0.1), valueX, ty - 2, 21, Style.color.text, offset[1] == -1 and 1 or 0, 0.5, true)
+        Style.drawReading(Text.format('%.1f', drive.pressure[index], 0.1), 'bar', valueX, ty - 2, 24, 16, offset[1] == -1 and 1 or 0)
     end
     graphics2d.draw(self.images.top, cx, cy, self.topOptions)
 end
 
 function Panels:drawAssistants(card, drive)
     Style.drawCard(card, Style.energyPanel)
-    local width = (card.width - 41) / 4
+    local width = (card.width - 39) / 4
     local height = card.height - 27
     for index, tile in ipairs(tiles) do
         local x, y = card.x + 12 + (index - 1) * (width + 5), card.y + 13
