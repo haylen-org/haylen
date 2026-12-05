@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (288 tasks) | DOING (20 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (96 tasks, 30 days) |
+| TODO (290 tasks) | DOING (20 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (96 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-420 · O teclado do Android começa uma vez só em cada campo que recebe o foco](#kb-420)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-413 · Uma árvore de build guarda o toolchain que a configurou e configura de novo quando ele muda, como já faz com o compilador](#kb-413)**<br>🟠 high · `bug` · 3/10 |
@@ -278,12 +278,14 @@
 | **[KB-426 · Os testes de interface do iOS rodam estáveis no runner de macOS do GitHub](#kb-426)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-427 · O compilador de shaders reescreve `continue` e `return` dentro de laços para os alvos de GLSL ES](#kb-427)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | — |
 | **[KB-428 · A escuta do mixer ouve exatamente o que a saída da plataforma toca, mesmo com a máquina carregada](#kb-428)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | — |
-| **[KB-431 · A GUI retida desenha, mede e recebe input sem o Dear ImGui](#kb-431)**<br>🟡 medium · `improvement` · 9/10 | — | — | — | — | — |
-| **[KB-432 · Editor de texto de várias linhas completo na GUI, com pontos de extensão para ferramentas](#kb-432)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-431 · A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui](#kb-431)**<br>🟡 medium · `improvement` · 10/10 | — | — | — | — | — |
+| **[KB-432 · Componentes de edição de texto e de código na GUI do motor](#kb-432)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-433 · Vários motores no mesmo processo, com um app rodando dentro de outro](#kb-433)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | — |
 | **[KB-434 · A vista de runtime mostra o app filho e entrega a ele o input](#kb-434)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-435 · A GUI aguenta o uso de um editor no celular e no desktop](#kb-435)**<br>🟡 medium · `bug` · 5/10 | — | — | — | — | — |
 | **[KB-436 · O hot reload informa o resultado real de cada revisão](#kb-436)**<br>🟡 medium · `improvement` · 4/10 | — | — | — | — | — |
+| **[KB-437 · Componentes de ferramentas e vistas de mídia na GUI](#kb-437)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-438 · Ferramentas de desenvolvimento para GUI e runtimes incorporados](#kb-438)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -11730,22 +11732,22 @@ Em 2026-12-04, no SwiftShader antigo (GLES 3.0 4.0.0.1) que o emulador do Androi
 
 ### KB-431
 
-- **Title:** A GUI retida desenha, mede e recebe input sem o Dear ImGui
+- **Title:** A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui
 - **Status:** todo
 - **Type:** improvement
 - **Priority:** medium
-- **Complexity:** 9
+- **Complexity:** 10
 
 #### Description
 
-O `haylen.ui` é retido, mas o desenho, o hit test, o scroll, os IDs, o foco e as janelas das GUIs passam pelo Dear ImGui, e o SDK, o CMake e os headers públicos carregam essa dependência. A GUI passa a ter um backend próprio sobre o renderizador 2D, o texto e o input do motor: medida e arranjo por restrições, lista de desenho própria com recorte aninhado igual para o desenho e o hit test, roteamento de input com captura de ponteiro, gerenciador de foco com escopos, cache de layout e de desenho por mudança e a árvore de acessibilidade a partir do mesmo layout. O modelo público de `haylen.ui` (componentes, temas, navegação, apresentações, mensagens e owners) continua, e os componentes migram por famílias até o ImGui sair do núcleo, do SDK e dos binários. O `haylen.imgui` deixa de existir no núcleo, e a arquitetura de plugins C++ tem de permitir que um plugin traga o Dear ImGui de volta para quem quiser, sem mudar a GUI do motor, mas o repositório não cria esse plugin. As janelas de depuração do motor passam a usar a GUI própria. O AGENTS.md muda as regras que hoje citam o ImGui.
+O `haylen.ui` é retido, mas o desenho, o hit test, o scroll, os IDs, o foco e as janelas das GUIs passam pelo Dear ImGui, e o SDK, o CMake e os headers públicos carregam essa dependência. A GUI passa a ter um backend próprio sobre o renderizador 2D, o texto e o input do motor: medida e arranjo por restrições, hit test sobre a mesma geometria do desenho, propagação e consumo de eventos com captura de ponteiro, gerenciador de foco com escopos, invalidação seletiva de layout e de desenho e redesenho só do que mudou, recorte aninhado e máscaras, e a árvore de acessibilidade a partir do mesmo layout. Continuam e passam para o backend novo o que já existe: componentes, temas, estados visuais (hover, pressed, focused, disabled, selected), animações e transições, gradientes, sombras, bordas e transparências, nine-slice, SVG, fontes e ícones, localização com plurais, navegação, apresentações, mensagens, owners, a montagem por tabelas e JSON e o hot reload. Entram como capacidades gerais: componentes reutilizáveis e templates, data binding opcional, componentes personalizados com desenho próprio em C++ e Lua, registro de componentes e de renderizadores por plugins, GUI sobre texturas e superfícies de objetos 3D e no espaço 3D, GUI nas saídas de outras telas, hot reload de interfaces e temas sem perder foco, rolagem e seleção, e ferramentas de inspeção e depuração visual da árvore, do layout, do recorte, do foco e dos eventos. O ImGui sai do núcleo, do SDK e dos binários. A arquitetura de plugins C++ tem de permitir que um plugin traga uma GUI imediata como o Dear ImGui para quem quiser, sem mudar a GUI do motor, mas o repositório não cria esse plugin. As janelas de depuração do motor passam a usar a GUI própria. Plataformas: tudo vale em todas; várias janelas existem só nos desktops, e nos celulares, TVs e na web a GUI vai para as saídas de `platform::Outputs`, como hoje.
 
 #### Acceptance criteria
 
-- [ ] Nenhum header, símbolo, alvo do CMake ou patch do Dear ImGui fica no núcleo, no SDK ou nos binários padrão.
-- [ ] Todos os componentes de `haylen.ui` e as janelas de depuração funcionam com o backend próprio em todas as plataformas, com os testes de UI, de GPU e de alocação zero no quadro repetido.
-- [ ] Um teste de extensão prova que um plugin C++ pode trazer uma GUI imediata própria pela interface pública de plugins e renderizador.
-- [ ] O AGENTS.md e a documentação descrevem a GUI nova.
+- [ ] Nenhum header, símbolo, alvo do CMake ou patch do Dear ImGui fica no núcleo, no SDK ou nos binários padrão, e a Haylen compila sem essa dependência.
+- [ ] Todos os componentes de `haylen.ui` e as janelas de depuração funcionam no backend próprio em todas as plataformas, com testes de UI, de GPU e de alocação zero no quadro repetido.
+- [ ] Um teste de extensão prova que um plugin C++ registra componentes e renderizadores próprios e uma GUI imediata pela interface pública.
+- [ ] O AGENTS.md e a documentação descrevem a GUI nova, com exemplos de cada componente.
 
 #### Attachments
 
@@ -11753,20 +11755,20 @@ O `haylen.ui` é retido, mas o desenho, o hit test, o scroll, os IDs, o foco e a
 
 ### KB-432
 
-- **Title:** Editor de texto de várias linhas completo na GUI, com pontos de extensão para ferramentas
+- **Title:** Componentes de edição de texto e de código na GUI do motor
 - **Status:** todo
 - **Type:** feature
 - **Priority:** medium
-- **Complexity:** 7
+- **Complexity:** 8
 
 #### Description
 
-Um componente de editor de texto sobre o modelo de texto que o campo e a área de texto dividem: toque ou clique posiciona o cursor e já edita, seleção por mouse, toque e teclado, área de transferência, IME, desfazer e refazer por transações, rolagem horizontal e vertical, quebra de linha opcional, tabulação configurável e documentos grandes por uma estrutura incremental com linhas virtualizadas. Ele oferece pontos de extensão gerais: trechos de texto com estilo, um gutter com marcadores e decorações, intervalos com diagnósticos e um provedor assíncrono de sugestões. Ele serve a qualquer app, como notas, chat, console, logs ou um editor de dados. O que é específico de um editor de código, como as gramáticas e o realce de cada linguagem, o completar de código e a ligação com o depurador, fica no app ou num plugin, que usa esses pontos de extensão. Depende da GUI própria do KB-431. No tvOS a edição de textos longos não é um uso suportado, porque o controle remoto não serve para digitar.
+O motor oferece, como componentes da GUI, um editor de texto e um editor de código sobre o mesmo modelo de documento, separado da vista: toque ou clique posiciona o cursor e já edita, seleção por mouse, toque e teclado, seleção retangular, área de transferência, IME, desfazer por transações, atualização incremental, linhas virtualizadas, documentos grandes, e cursor, seleção, rolagem e histórico guardados por documento. O editor de código acrescenta gutter com números de linha e marcadores, dobra de regiões, realce por um destacador genérico que lê regras de dados (palavras-chave, cadeias, comentários, números), casamento de parênteses, minimapa, comparação de dois documentos, decorações para dicas embutidas e diagnósticos, e provedores assíncronos de sugestões e de ações de código. Um provedor de linguagem pode vir de um plugin, como um cliente de Language Server Protocol ou um parser, e o núcleo não depende de nenhum. O Language Server Protocol precisa de um servidor: nos desktops pode ser um processo, e no iOS, no tvOS e na web, que não abrem processos, só um servidor remoto. Um editor de texto rico, com estilos por trecho, entra no mesmo modelo. No tvOS a edição de textos longos não é um uso suportado. Depende do KB-431.
 
 #### Acceptance criteria
 
-- [ ] O componente existe em C++ e em Lua com testes de núcleo, Lua e UI, incluindo IME, emoji, texto bidirecional e documentos grandes.
-- [ ] Um teste do projeto de testes mostra os pontos de extensão com um realce simples escrito em Lua no próprio teste.
+- [ ] Os componentes existem em C++ e em Lua com testes de núcleo, Lua e UI, incluindo IME, emoji, texto bidirecional, seleção retangular e documentos grandes.
+- [ ] Um teste do projeto de testes monta um editor de Lua com o destacador genérico, a dobra e as sugestões, e um editor de texto rico.
 
 #### Attachments
 
@@ -11782,7 +11784,7 @@ Um componente de editor de texto sobre o modelo de texto que o campo e a área d
 
 #### Description
 
-Hoje um processo roda um motor por vez. Um editor que roda o app que edita precisa de um runtime incorporado: cada app filho com o seu motor, estado Lua, pacote, configuração, serviços, jobs e armazenamento, sobre um host virtual com tamanho, densidade, área segura e ciclo de vida próprios; todos dividindo um dispositivo de GPU, com cada filho desenhando numa textura; um árbitro do processo para o áudio, o input físico, o IME, a área de transferência e os serviços globais; e uma API `haylen.runtime` em C++ e Lua para criar, iniciar, pausar, reiniciar, recarregar, capturar e destruir, com eventos de log, erro e estado. Pedidos de tela cheia, saída, orientação e cursor do filho valem só para a superfície dele. Um erro de Lua, um `quit` ou o limite de tempo do filho não afeta o host, e um crash nativo ou falta de memória derruba o processo, o que fica documentado. Viável no desktop, no Android, no iPhone e iPad, no Catalyst, no visionOS e na web, onde o dispositivo único é obrigatório porque o WebGL2 não divide texturas entre contextos. O `haylen.launch` continua sendo a troca do app. Depende das regras do AGENTS.md sobre um motor por processo, que mudam juntas.
+Hoje um processo roda um motor por vez. Um editor que roda o app que edita precisa de um runtime incorporado: cada app filho com o seu motor, estado Lua, pacote, configuração, serviços, jobs e armazenamento, sobre um host virtual com tamanho, densidade, área segura e ciclo de vida próprios; todos dividindo um dispositivo de GPU, com cada filho desenhando numa textura; um árbitro do processo para o áudio, o input físico, o IME, a área de transferência e os serviços globais; e uma API `haylen.runtime` em C++ e Lua para criar, iniciar, pausar, reiniciar, recarregar, capturar e destruir, com eventos de log, erro e estado. Cada runtime tem o seu orçamento de CPU, GPU e memória, o orçamento de execução do Lua vale sempre para um filho, também fora do desenvolvimento, para que um laço infinito pare só ele, e os estados globais do processo que impedem várias instâncias são removidos ou passam a ser por runtime, inclusive nos plugins, que ganham ciclo de vida por instância. Os runtimes trocam mensagens e eventos por uma API explícita, e dividem recursos só por ela. O sistema de arquivos e os serviços nativos ficam separados por runtime, e a perda do dispositivo de GPU recria os recursos de todos. Pedidos de tela cheia, saída, orientação e cursor do filho valem só para a superfície dele. Um erro de Lua, um `quit` ou o limite de tempo do filho não afeta o host, e um crash nativo ou falta de memória derruba o processo, o que fica documentado. Viável no desktop, no Android, no iPhone e iPad, no Catalyst, no visionOS e na web, onde o dispositivo único é obrigatório porque o WebGL2 não divide texturas entre contextos. O `haylen.launch` continua sendo a troca do app. Depende das regras do AGENTS.md sobre um motor por processo, que mudam juntas.
 
 #### Acceptance criteria
 
@@ -11857,6 +11859,48 @@ Uma falha num módulo não impede os outros módulos do mesmo salvamento de reca
 
 - None
 
+### KB-437
+
+- **Title:** Componentes de ferramentas e vistas de mídia na GUI
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 8
+
+#### Description
+
+Componentes gerais que um editor e muitos apps usam, em C++ e em Lua, sobre a GUI própria: inspetor de propriedades ligado ao `core::TypeRegistry`, paleta de comandos, grade de dados com ordenação, filtro e colunas redimensionáveis, tabela em árvore, linha do tempo, gráficos interativos, seletor de data e hora, contêineres com arrastar e soltar, e vistas de mídia que mostram com o próprio motor uma imagem, uma textura ou um render target, um som com a sua forma de onda, um vídeo e um modelo glTF com câmera orbital, para pré-visualizar um arquivo ao tocar nele. O joystick virtual e os controles de toque que já existem passam para a GUI própria. Depende do KB-431.
+
+#### Acceptance criteria
+
+- [ ] Cada componente tem testes de núcleo, Lua e UI e um teste no projeto de testes.
+- [ ] As vistas de mídia mostram imagem, som, vídeo e glTF em todas as plataformas.
+
+#### Attachments
+
+- None
+
+### KB-438
+
+- **Title:** Ferramentas de desenvolvimento para GUI e runtimes incorporados
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 7
+
+#### Description
+
+Ferramentas gerais de desenvolvimento: runtimes incorporados no host headless, gravação e reprodução de input por runtime, comparação automática de capturas com imagens de referência e tolerância, inspeção remota da árvore da GUI pela sessão de desenvolvimento, detecção de vazamento de recursos da GPU, do áudio, do Lua e dos owners ao fechar um runtime, e testes de estresse com muitos runtimes e muitas GUIs. Já existem e passam a valer por runtime: a simulação de dispositivos, resoluções, densidades, áreas seguras e dobras, os testes de UI, a captura de quadros da GPU (sem navegador, que não oferece captura) e os fuzzers.
+
+#### Acceptance criteria
+
+- [ ] Cada ferramenta tem testes e documentação, com comandos de `haylen` quando for o caso.
+- [ ] Um teste grava e reproduz o input de um runtime incorporado e compara a captura com a referência.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -11881,7 +11925,7 @@ Uma falha num módulo não impede os outros módulos do mesmo salvamento de reca
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-437. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-439. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
