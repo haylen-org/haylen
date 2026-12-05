@@ -279,7 +279,7 @@
 | **[KB-427 · O compilador de shaders reescreve `continue` e `return` dentro de laços para os alvos de GLSL ES](#kb-427)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | — |
 | **[KB-428 · A escuta do mixer ouve exatamente o que a saída da plataforma toca, mesmo com a máquina carregada](#kb-428)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | — |
 | **[KB-431 · A GUI retida desenha, mede e recebe input sem o Dear ImGui](#kb-431)**<br>🟡 medium · `improvement` · 9/10 | — | — | — | — | — |
-| **[KB-432 · Editor de código como componente da GUI](#kb-432)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-432 · Editor de texto de várias linhas completo na GUI, com pontos de extensão para ferramentas](#kb-432)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-433 · Vários motores no mesmo processo, com um app rodando dentro de outro](#kb-433)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | — |
 | **[KB-434 · A vista de runtime mostra o app filho e entrega a ele o input](#kb-434)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-435 · A GUI aguenta o uso de um editor no celular e no desktop](#kb-435)**<br>🟡 medium · `bug` · 5/10 | — | — | — | — | — |
@@ -11753,20 +11753,20 @@ O `haylen.ui` é retido, mas o desenho, o hit test, o scroll, os IDs, o foco e a
 
 ### KB-432
 
-- **Title:** Editor de código como componente da GUI
+- **Title:** Editor de texto de várias linhas completo na GUI, com pontos de extensão para ferramentas
 - **Status:** todo
 - **Type:** feature
 - **Priority:** medium
-- **Complexity:** 8
+- **Complexity:** 7
 
 #### Description
 
-Um componente `codeEditor` sobre um modelo de texto compartilhado com o campo e a área de texto: toque ou clique posiciona o cursor e já edita, seleção por mouse, toque e teclado, área de transferência, IME, desfazer e refazer por transações, gutter com números de linha, recuo e tabulação configuráveis, realce de sintaxe incremental por linguagens plugáveis (Lua e JSON primeiro), busca e troca, ir para linha, decorações e marcadores para depurador e erros, completar por um provedor assíncrono, rolagem horizontal e vertical, e documentos grandes por uma estrutura incremental com linhas virtualizadas. Depende da GUI própria do KB-431. No tvOS o componente existe, mas a edição de código não é um uso suportado, porque o controle remoto não serve para digitar código.
+Um componente de editor de texto sobre o modelo de texto que o campo e a área de texto dividem: toque ou clique posiciona o cursor e já edita, seleção por mouse, toque e teclado, área de transferência, IME, desfazer e refazer por transações, rolagem horizontal e vertical, quebra de linha opcional, tabulação configurável e documentos grandes por uma estrutura incremental com linhas virtualizadas. Ele oferece pontos de extensão gerais: trechos de texto com estilo, um gutter com marcadores e decorações, intervalos com diagnósticos e um provedor assíncrono de sugestões. Ele serve a qualquer app, como notas, chat, console, logs ou um editor de dados. O que é específico de um editor de código, como as gramáticas e o realce de cada linguagem, o completar de código e a ligação com o depurador, fica no app ou num plugin, que usa esses pontos de extensão. Depende da GUI própria do KB-431. No tvOS a edição de textos longos não é um uso suportado, porque o controle remoto não serve para digitar.
 
 #### Acceptance criteria
 
-- [ ] O componente existe em C++ e em Lua com testes de núcleo, Lua e UI, incluindo IME, emoji, texto bidirecional e arquivos grandes.
-- [ ] Um teste do projeto de testes edita um arquivo Lua real e mostra o realce, a seleção e o desfazer.
+- [ ] O componente existe em C++ e em Lua com testes de núcleo, Lua e UI, incluindo IME, emoji, texto bidirecional e documentos grandes.
+- [ ] Um teste do projeto de testes mostra os pontos de extensão com um realce simples escrito em Lua no próprio teste.
 
 #### Attachments
 
