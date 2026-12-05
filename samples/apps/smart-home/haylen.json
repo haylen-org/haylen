@@ -6,14 +6,14 @@
     "orientation": "any",
     "window": {
         "title": "Smart Home",
-        "width": 1366,
+        "width": 1440,
         "height": 900,
         "resizable": true,
         "maxPixelDensity": 0,
-        "statusBar": "dark"
+        "statusBar": "light"
     },
     "design": {
-        "width": 1366,
+        "width": 1440,
         "height": 900,
         "scaling": "none"
     },
@@ -21,7 +21,7 @@
         "scaleMode": "physical"
     },
     "splash": {
-        "background": "#FFF4F1EC"
+        "background": "#FF10191C"
     },
-    "clearColor": "#FFF4F1EC"
+    "clearColor": "#FF10191C"
 }

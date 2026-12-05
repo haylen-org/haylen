@@ -1,12 +1,10 @@
 -- The home that the panel controls: the time of the day, which runs a minute every second, the rooms with their lights, the climate, the doors and the alarm, the sun on the roof, the battery and what the home uses, the blinds, the speaker and the washer, the scenes that set many of them at once and the events at the door. It changes on its own as the day goes on, and the panel only reads it and asks it to change.
-local m = require('haylen.math')
-
 local Home = {}
 Home.__index = Home
 
--- One second of the app is one minute of the day, and the day starts at a quarter past seven in the morning.
+-- One second of the app is one minute of the simulated day.
 Home.minutesPerSecond = 1
-Home.startMinute = 7 * 60 + 15
+Home.startMinute = 18 * 60 + 24
 
 -- The colors a light takes, by name, as the panel paints them.
 Home.lightColors = {
@@ -20,21 +18,21 @@ Home.lightColors = {
 Home.dayLocks = {front = true, garage = true, patio = false}
 Home.allLocks = {front = true, garage = true, patio = true}
 
--- What each scene sets: the brightness of every room and the color of its lights, the blinds, the alarm, the locks of the doors, the target and the mode of the climate and the music. The panel opens with the scene of the morning on.
+-- What each scene sets: the brightness of every room and the color of its lights, the blinds, the alarm, the locks of the doors, the target and the mode of the climate.
 Home.scenes = {
-    morning = {text = 'Morning', icon = 'sun', rooms = {living = 70, kitchen = 90, bedroom = 40, office = 0}, color = 'daylight', blinds = 100, alarm = 'off', locks = Home.dayLocks, target = 21.5, mode = 'heat', music = true},
-    away = {text = 'Away', icon = 'lock', rooms = {living = 0, kitchen = 0, bedroom = 0, office = 0}, color = 'warm', blinds = 30, alarm = 'away', locks = Home.allLocks, target = 17, mode = 'auto', music = false},
-    movie = {text = 'Movie', icon = 'film', rooms = {living = 15, kitchen = 0, bedroom = 0, office = 0}, color = 'violet', blinds = 0, alarm = 'off', locks = Home.dayLocks, target = 22, mode = 'heat', music = false},
-    night = {text = 'Night', icon = 'moon', rooms = {living = 0, kitchen = 0, bedroom = 10, office = 0}, color = 'warm', blinds = 0, alarm = 'home', locks = Home.allLocks, target = 19, mode = 'auto', music = false},
+    home = {text = 'Arrive home', icon = 'sun', rooms = {living = 70, kitchen = 90, bedroom = 40, office = 0}, color = 'daylight', blinds = 100, alarm = 'off', locks = Home.dayLocks, target = 21.5, mode = 'heat'},
+    away = {text = 'Away', icon = 'lock', rooms = {living = 0, kitchen = 0, bedroom = 0, office = 0}, color = 'warm', blinds = 30, alarm = 'away', locks = Home.allLocks, target = 17, mode = 'auto'},
+    movie = {text = 'Movie', icon = 'film', rooms = {living = 15, kitchen = 0, bedroom = 0, office = 0}, color = 'violet', blinds = 0, alarm = 'off', locks = Home.dayLocks, target = 22, mode = 'heat'},
+    night = {text = 'Night', icon = 'moon', rooms = {living = 0, kitchen = 0, bedroom = 10, office = 0}, color = 'warm', blinds = 0, alarm = 'home', locks = Home.allLocks, target = 19, mode = 'auto'},
 }
-Home.sceneOrder = {'morning', 'away', 'movie', 'night'}
-Home.startScene = 'morning'
+Home.sceneOrder = {'home', 'away', 'movie', 'night'}
+Home.startScene = 'home'
 
--- The events at the door that arrive now and then, as a notice and on the camera.
+-- The entry sensor, bell and parcel notifications share the activity history.
 Home.events = {
-    {kind = 'doorbell', text = 'Someone rang the doorbell at the front door.'},
-    {kind = 'motion', text = 'The camera saw motion on the front path.'},
-    {kind = 'parcel', text = 'A parcel was left at the front door.'},
+    {icon = 'bell', title = 'Doorbell rang', detail = 'Front door'},
+    {icon = 'door', title = 'Entry motion detected', detail = 'Front path sensor'},
+    {icon = 'parcel', title = 'Parcel delivered', detail = 'Front porch'},
 }
 Home.eventInterval = 25
 
@@ -54,7 +52,7 @@ function Home.new()
         {id = 'garage', text = 'Garage'},
         {id = 'patio', text = 'Patio door'},
     }
-    self.speaker = {volume = 40, track = 'Morning Light', artist = 'The Quiet Hours'}
+    self.speaker = {volume = 40, playing = false}
     self.washer = {running = true, total = 95, left = 41}
     self.battery = 0.58
     self:setScene(Home.startScene)
@@ -64,9 +62,11 @@ function Home.new()
         self.usage[slot] = Home.usualUsage((slot - 1) * 15)
         self.solarCurve[slot] = Home.solarAt((slot - 1) * 15)
     end
-    self.nextEvent = 8
-    self.motion = 0
-    self.listeners = {}
+    self.nextEvent = 20
+    self.eventIndex = 1
+    self.activity = {{icon = 'parcel', title = 'Parcel delivered', detail = 'Front porch', minute = self.minute - 17}}
+    self.activityRevision = 1
+    self.revision = 0
     return self
 end
 
@@ -128,7 +128,7 @@ function Home:update(dt)
 
     -- The battery of 13.5 kWh follows the balance of the sun and the home.
     local battery = self:balance()
-    self.battery = m.clamp(self.battery - battery * minutes / 60 / 13.5, 0, 1)
+    self.battery = math.max(0.08, math.min(1, self.battery - battery * minutes / 60 / 13.5))
 
     -- The room warms or cools toward the target, and the air dries a little while the heating runs.
     local climate = self.climate
@@ -136,10 +136,10 @@ function Home:update(dt)
         local direction = climate.target - climate.current
         local allowed = (climate.mode == 'heat' and direction > 0) or (climate.mode == 'cool' and direction < 0) or climate.mode == 'auto'
         if allowed then
-            climate.current = climate.current + m.clamp(direction, -1, 1) * minutes * 0.02
+            climate.current = climate.current + math.max(-1, math.min(1, direction)) * minutes * 0.02
         end
     end
-    climate.current = climate.current + (16 + 6 * math.sin((self:dayShare() - 0.3) * math.pi * 2) - climate.current) * minutes * 0.001
+    climate.current = climate.current + (self:outdoorTemperature() - climate.current) * minutes * 0.001
     climate.humidity = 44 + 5 * math.sin(self.time * 0.05)
 
     -- The washer counts down and stops at the end of its program.
@@ -148,7 +148,7 @@ function Home:update(dt)
         washer.left = washer.left - minutes
         if washer.left <= 0 then
             washer.left, washer.running = 0, false
-            self:emit('notice', 'The washer finished its program.')
+            self:notify('The laundry cycle finished.')
         end
     end
 
@@ -156,26 +156,31 @@ function Home:update(dt)
     local slot = math.floor((self.minute % (24 * 60)) / 15) + 1
     self.usage[slot] = self:consumption()
 
-    self.motion = math.max(0, self.motion - dt)
     self.nextEvent = self.nextEvent - dt
     if self.nextEvent <= 0 then
-        self.nextEvent = Home.eventInterval
-        self.eventIndex = (self.eventIndex or 0) % #Home.events + 1
-        self.motion = 6
-        self:emit('notice', Home.events[self.eventIndex].text)
+        self.nextEvent = self.nextEvent + Home.eventInterval
+        self:recordEntry(Home.events[self.eventIndex])
+        self.eventIndex = self.eventIndex % #Home.events + 1
     end
 end
 
--- Calls the listeners of a kind of change, such as a notice or a change of state that the controls show.
-function Home:on(kind, listener)
-    self.listeners[kind] = listener
+function Home:outdoorTemperature()
+    return 16 + 6 * math.sin((self:dayShare() - 0.3) * math.pi * 2)
 end
 
-function Home:emit(kind, value)
-    local listener = self.listeners[kind]
-    if listener then
-        listener(value)
+function Home:notify(text)
+    if self.onNotice then
+        self.onNotice(text)
     end
+end
+
+function Home:recordEntry(event)
+    table.insert(self.activity, 1, {icon = event.icon, title = event.title, detail = event.detail, minute = self.minute})
+    if #self.activity > 5 then
+        table.remove(self.activity)
+    end
+    self.activityRevision = self.activityRevision + 1
+    self:notify(event.title .. ' · ' .. event.detail)
 end
 
 -- Sets everything a scene holds: the lights of every room and their color, the blinds, the alarm, the locks, the climate and the music.
@@ -194,14 +199,13 @@ function Home:setScene(id)
     self.alarm = scene.alarm
     self.climate.target = scene.target
     self.climate.mode = scene.mode
-    self.speaker.playing = scene.music
+    self.speaker.playing = false
 end
 
--- Applies a scene that the person chose, and tells the panel and the person.
 function Home:applyScene(id)
     self:setScene(id)
-    self:emit('changed')
-    self:emit('notice', 'The ' .. string.lower(Home.scenes[id].text) .. ' scene is on.')
+    self.revision = self.revision + 1
+    self:notify(Home.scenes[id].text .. ' scene is active.')
 end
 
 function Home:room(id)
@@ -213,13 +217,41 @@ function Home:room(id)
     error('There is no room with the id "' .. id .. '".')
 end
 
-function Home:lightColor(id)
-    for _, entry in ipairs(Home.lightColors) do
-        if entry.id == id then
-            return entry
-        end
+function Home:customize()
+    self.scene = nil
+    self.revision = self.revision + 1
+end
+
+function Home:adjustTemperature(delta)
+    self.climate.target = math.max(10, math.min(30, self.climate.target + delta))
+    self:customize()
+end
+
+function Home:setRoomPower(room, on)
+    room.on = on
+    if on and room.level == 0 then
+        room.level = 60
     end
-    error('There is no light color with the id "' .. id .. '".')
+    self:customize()
+end
+
+function Home:setRoomLevel(room, level)
+    room.level, room.on = level, level > 0
+    self:customize()
+end
+
+function Home:setRoomColor(room, color)
+    room.color, room.on = color, true
+    room.level = math.max(room.level, 10)
+    self:customize()
+end
+
+function Home:toggleWasher()
+    local washer = self.washer
+    if washer.left <= 0 then
+        washer.left = washer.total
+    end
+    washer.running = not washer.running
 end
 
 -- The number of lights on and of doors unlocked.

@@ -1,79 +1,49 @@
--- The look of the panel: a warm linen wall with white cards, ink text, coral for heat and alerts, teal for the climate that holds, amber for the light and the sun, and sky blue for cooling, in the soft round shapes of a panel on the wall of a home. It also holds the gradients that the drawings share and the theme of the controls.
 local graphics = require('haylen.graphics')
 local ui = require('haylen.ui')
 
 local Style = {}
 
 Style.color = {
-    linen = '#FFF4F1EC',
-    mist = '#FFE9EEF3',
-    card = '#FFFFFFFF',
-    line = '#FFE6E8EE',
-    soft = '#FFF5F6F9',
-    ink = '#FF1D2433',
-    muted = '#FF6B7385',
-    faint = '#FFB7BDC9',
-    coral = '#FFFF7A59',
-    teal = '#FF14B8A6',
-    amber = '#FFFFB547',
-    sky = '#FF5AA9F7',
-    green = '#FF22A06B',
-    red = '#FFE5484D',
-    violet = '#FF8B7CF6',
+    background = '#FF10191C',
+    rail = '#FF142024',
+    panel = '#FF19282D',
+    raised = '#FF22343A',
+    line = '#FF32464D',
+    ink = '#FFF7F8F2',
+    muted = '#FFB5C3C4',
+    accent = '#FFF4C17B',
+    teal = '#FF85DEC5',
+    coral = '#FFFFA881',
+    sky = '#FF87CEFB',
+    violet = '#FFD1BEFA',
 }
 
-Style.space = {xs = 8, s = 12, m = 16, l = 24, xl = 32}
-Style.radius = {card = 28, control = 18}
+Style.card = {colors = {panel = Style.color.panel}, metrics = {panelRadius = 25}}
+Style.rail = {colors = {panel = Style.color.rail}, metrics = {panelRadius = 0}}
+Style.inset = {colors = {panel = '#FF142125'}, metrics = {panelRadius = 15}}
 
--- The cards of the panel: white with a hairline, round corners and room inside.
-Style.card = {colors = {raised = Style.color.card, border = Style.color.line}, metrics = {panelRadius = Style.radius.card, panelPadding = Style.space.l}}
-
--- Loads the gradients once: the sky of the day, of the dusk and of the night behind the house, the ground and the porch of the camera, and the fill under the curve of the sun.
 function Style.load()
-    Style.skies = {
-        day = Style.gradient(4, 256, {angle = math.pi / 2, stops = {{0, '#FF8EC5F5'}, {0.7, '#FFD7ECFB'}, {1, '#FFF4F1EC'}}}),
-        dusk = Style.gradient(4, 256, {angle = math.pi / 2, stops = {{0, '#FF4F5B9C'}, {0.55, '#FFF29E7A'}, {1, '#FFF6D3B0'}}}),
-        night = Style.gradient(4, 256, {angle = math.pi / 2, stops = {{0, '#FF0F1630'}, {0.7, '#FF26315A'}, {1, '#FF3A4470'}}}),
-    }
-    Style.wall = Style.gradient(4, 256, {angle = math.pi / 2, stops = {{0, Style.color.linen}, {1, Style.color.mist}}})
-    Style.solarFill = Style.gradient(4, 256, {angle = math.pi / 2, stops = {{0, '#FFFFD08A'}, {1, '#FFFFFFFF'}}})
-    Style.glow = Style.gradient(128, 128, {kind = 'radial', stops = {{0, '#CCFFD27A'}, {0.5, '#55FFB547'}, {1, '#00FFB547'}}})
-    Style.lens = Style.gradient(128, 128, {kind = 'radial', stops = {{0, '#00000000'}, {0.75, '#00000000'}, {1, '#66000000'}}})
-end
-
-function Style.gradient(width, height, gradient)
-    local image = graphics.newImage(width, height)
-    image:fillGradient(gradient)
+    local image = graphics.newImage(4, 256)
+    image:fillGradient({angle = math.pi * 0.5, stops = {{0, '#00071014'}, {0.34, '#06071014'}, {0.57, '#78071014'}, {0.8, '#C90A1316'}, {1, '#FA0A1316'}}})
     return graphics.newTexture(image, {filter = 'linear'})
 end
 
--- The theme of the controls: the light theme of the engine in the colors of the panel, with round controls a finger finds on a wall.
 function Style.registerTheme()
+    local c = Style.color
     ui.setTheme(ui.addTheme({
-        name = 'home',
+        name = 'atrium',
         imageFilter = 'linear',
         colors = {
-            background = Style.color.linen,
-            window = Style.color.linen,
-            panel = Style.color.card,
-            raised = Style.color.soft,
-            border = Style.color.line,
-            borderStrong = '#FFD5D9E2',
-            text = Style.color.ink,
-            textMuted = Style.color.muted,
-            accent = Style.color.coral,
-            accentHover = '#FFFF8F73',
-            accentStrong = '#FFF0603D',
-            accentText = '#FFE85D3A',
-            accentBackground = '#29FF7A59',
-            onAccent = '#FFFFFFFF',
-            track = '#FFE3E6ED',
-            focus = Style.color.teal,
-            selection = '#29FF7A59',
+            background = c.background, window = c.background, panel = c.panel, raised = c.raised,
+            border = c.line, borderStrong = '#FF4F6D74', text = c.ink, textMuted = c.muted,
+            accent = c.accent, accentHover = '#FFFFD398', accentStrong = '#FFE2AA62',
+            accentText = c.accent, accentBackground = '#FF3D3428', onAccent = '#FF261B10',
+            selection = '#FF29433F', track = '#FF30454B', focus = '#FFFFD8A6', hover = '#2B99C9BD', pressed = '#4799C9BD',
+            success = c.teal, warning = c.accent, info = c.sky, danger = '#FFE19284',
         },
-        metrics = {controlRadius = Style.radius.control, panelRadius = Style.radius.card, controlHeight = 64, iconSize = 30},
-        fonts = {caption = {size = 19}, body = {size = 22}, button = {size = 21}, heading = {size = 27}, title = {size = 40}},
-    }, 'light'))
+        metrics = {controlHeight = 57, controlRadius = 15, panelRadius = 25, panelPadding = 26, contentSpacing = 10, iconSize = 28, controlPaddingX = 17, borderWidth = 1.3},
+        fonts = {caption = {size = 18}, body = {size = 22}, button = {size = 21}, heading = {size = 28}, title = {size = 41}},
+    }, 'dark'))
 end
 
 return Style
