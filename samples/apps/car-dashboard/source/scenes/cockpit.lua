@@ -6,6 +6,7 @@ local viewport = require('haylen.viewport')
 local window = require('haylen.window')
 
 local Cluster = require('cluster')
+local Console = require('console')
 local Controls = require('controls')
 local Drive = require('drive')
 local Layout = require('layout')
@@ -17,12 +18,16 @@ local Cockpit = haylen.class('Cockpit', scene.Scene)
 
 local iconNames = {'haylen', 'weather', 'thermometer', 'wifi', 'bluetooth', 'flag', 'bolt', 'tyre', 'leaf', 'traction', 'lane', 'cruise', 'trip', 'wheel', 'car', 'coolant'}
 
-function Cockpit:load()
+function Cockpit:load(context)
+    assets.defineGroup('cockpit-icons', {'icons/'})
+    context:preload('cockpit-icons'):await()
+    self.consoleIcons = Console.loadIcons()
     self.media = Media.load()
 end
 
 function Cockpit:enter()
     Style.load()
+    Console.installIcons(self.consoleIcons)
     local images = {
         rear = assets.texture('images/car-rear.png', {filter = 'linear', mipmaps = true}),
         top = assets.texture('images/car-top.png', {filter = 'linear', mipmaps = true}),
@@ -94,7 +99,7 @@ function Cockpit:render()
     cluster:drawRoad(layout.gauge, layout.road, drive)
     cluster:drawSpeed(layout.gauge, drive)
     cluster:drawStrip(layout.strip, drive)
-    panels:drawStatus(layout.status, drive, self.controls)
+    panels:drawStatus(layout.status, drive, self.controls, layout.width * 0.5)
     if self.controls:home() then
         panels:drawNavigation(layout.navigation, drive)
     else
@@ -109,6 +114,7 @@ function Cockpit:render()
 end
 
 function Cockpit:exit()
+    Console.removeIcons()
     self.media:close()
 end
 

@@ -5,10 +5,10 @@ local Media = {}
 Media.__index = Media
 
 Media.tracks = {
-    {name = 'Via Noturna', path = 'audio/via-noturna.flac'},
-    {name = 'Linha do Horizonte', path = 'audio/linha-do-horizonte.flac'},
+    {name = 'Night Drive', path = 'audio/night-drive.flac'},
+    {name = 'Horizon Line', path = 'audio/horizon-line.flac'},
 }
-Media.contacts = {'Oficina', 'Assistência'}
+Media.contacts = {'Service Center', 'Roadside Assistance'}
 
 function Media.load()
     local self = setmetatable({index = 1, volume = 0.5, callState = 'idle'}, Media)
@@ -17,7 +17,7 @@ function Media.load()
         local sound, message = assets.loadAsync(track.path):await()
         self.sounds[index] = assert(sound, message)
     end
-    local ringtone, message = assets.loadAsync('audio/toque.flac'):await()
+    local ringtone, message = assets.loadAsync('audio/ringback.flac'):await()
     self.ringtone = assert(ringtone, message)
     return self
 end

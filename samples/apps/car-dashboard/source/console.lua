@@ -1,3 +1,4 @@
+local assets = require('haylen.assets')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -7,13 +8,43 @@ local Text = require('text')
 
 local Console = haylen.class('DashboardConsole', ui.Screen)
 
-local titles = {navigation = 'Navegação', music = 'Música', phone = 'Telefone', apps = 'Apps', settings = 'Configurações'}
+local titles = {navigation = 'Navigation', music = 'Music', phone = 'Phone', apps = 'Apps', settings = 'Settings'}
 local surface = {colors = {panel = '#FF0B2239', border = '#FF205273'}, metrics = {panelRadius = 17, borderWidth = 1}}
-local pickedStyle = {colors = {raised = '#FF122B47', border = '#FF2F678A', accent = '#FF174E72', accentHover = '#FF216A94', accentStrong = '#FF1B5B83'}}
+local pickedStyle = {metrics = {iconSize = 25}, colors = {raised = '#FF122B47', border = '#FF2F678A', accent = '#FF174E72', accentHover = '#FF216A94', accentStrong = '#FF1B5B83'}}
 local glyph = {metrics = {iconSize = 24, controlPaddingX = 8}}
 
+local symbols = {
+    'apps', 'close', 'cruise', 'flag', 'lane', 'leaf', 'minus', 'music', 'navigation', 'next',
+    'pause', 'phone', 'play', 'plus', 'previous', 'reset', 'settings', 'traction', 'trip', 'volume',
+}
+
+function Console.loadIcons()
+    local pending, textures = {}, {}
+    for index, name in ipairs(symbols) do
+        local vector = assets.vectorImage('icons/' .. name .. '.svg')
+        pending[index] = vector:rasterize(3)
+    end
+    for index, name in ipairs(symbols) do
+        local image, message = pending[index]:await()
+        textures[name] = assert(image, message)
+    end
+    return textures
+end
+
+function Console.installIcons(textures)
+    for name, image in pairs(textures) do
+        ui.setImage('@cockpit-' .. name, image)
+    end
+end
+
+function Console.removeIcons()
+    for _, name in ipairs(symbols) do
+        ui.removeImage('@cockpit-' .. name)
+    end
+end
+
 local function icon(name, size)
-    return ui.icon{image = 'icons/' .. name .. '.svg', size = size, color = 'accentText'}
+    return ui.icon{image = '@cockpit-' .. name, size = size, color = 'accentText'}
 end
 
 local function action(options)
@@ -36,10 +67,10 @@ function Console:build()
     return ui.column{
         padding = {18, 23, 18, 23}, gap = 12,
         ui.row{
-            align = 'center', height = 55, gap = 12,
-            ui.panel{width = 48, height = 46, padding = 0, alignItems = 'center', justify = 'center', style = surface, icon(self.page, 26)},
+            height = 55, gap = 14,
+            icon(self.page, 34),
             ui.label{id = 'console-title', text = titles[self.page], font = 'title', grow = 1, wrap = false, minScale = 0.82},
-            ui.button{icon = 'icons/close.svg', accessibilityLabel = 'Fechar', width = 45, height = 44, style = glyph, variant = 'toolbar', onClick = self.home},
+            ui.button{icon = '@cockpit-close', accessibilityLabel = 'Close', width = 45, height = 44, style = glyph, variant = 'toolbar', onClick = self.home},
         },
         ui.divider{},
         ui.scroll{grow = 1, align = 'stretch', self[self.page](self)},
@@ -51,7 +82,7 @@ function Console:navigation()
     local rows = {}
     for index, route in ipairs(Drive.routes) do
         rows[index] = action{
-            id = 'route-' .. index, text = route.name, icon = 'icons/flag.svg', justify = 'start', height = 59,
+            id = 'route-' .. index, text = route.name, icon = '@cockpit-flag', justify = 'start', height = 59,
             onClick = function()
                 drive:startRoute(index)
                 self.home()
@@ -61,7 +92,7 @@ function Console:navigation()
     return ui.column{
         gap = 11,
         ui.row{
-            align = 'center', gap = 10,
+            gap = 10,
             icon('navigation', 22),
             ui.label{id = 'active-route', text = '', font = 'caption', grow = 1},
         },
@@ -76,7 +107,7 @@ function Console:music()
         ui.panel{
             style = surface, padding = 15,
             ui.row{
-                align = 'center', gap = 14,
+                gap = 14,
                 icon('music', 44),
                 ui.column{
                     grow = 1, gap = 5,
@@ -86,12 +117,12 @@ function Console:music()
             },
         },
         ui.row{
-            align = 'center', gap = 8,
-            action{icon = 'icons/previous.svg', accessibilityLabel = 'Anterior', width = 56, height = 55, onClick = function() media:changeTrack(-1) end},
-            action{id = 'play', text = 'Reproduzir', icon = 'icons/play.svg', variant = 'primary', grow = 1, height = 55, onClick = function() media:toggleMusic() end},
-            action{icon = 'icons/next.svg', accessibilityLabel = 'Próxima', width = 56, height = 55, onClick = function() media:changeTrack(1) end},
+            gap = 8,
+            action{icon = '@cockpit-previous', accessibilityLabel = 'Previous', width = 56, height = 55, onClick = function() media:changeTrack(-1) end},
+            action{id = 'play', text = 'Play', icon = '@cockpit-play', variant = 'primary', grow = 1, height = 55, onClick = function() media:toggleMusic() end},
+            action{icon = '@cockpit-next', accessibilityLabel = 'Next', width = 56, height = 55, onClick = function() media:changeTrack(1) end},
         },
-        ui.row{align = 'center', gap = 9, icon('volume', 22), ui.label{text = 'Volume', grow = 1, font = 'caption'}, ui.label{id = 'volume-value', text = '', font = 'caption'}},
+        ui.row{gap = 9, icon('volume', 22), ui.label{text = 'Volume', grow = 1, font = 'caption'}, ui.label{id = 'volume-value', text = '', font = 'caption'}},
         ui.slider{id = 'volume', min = 0, max = 1, value = media.volume, step = 0.05, align = 'stretch', accessibilityLabel = 'Volume', onChange = function(event) media:setVolume(event.value) end},
     }
 end
@@ -100,24 +131,24 @@ function Console:phone()
     local media = self.media
     local contacts = {}
     for index, contact in ipairs(Media.contacts) do
-        contacts[index] = action{id = 'call-' .. index, text = 'Ligar para ' .. contact, icon = 'icons/phone.svg', justify = 'start', height = 50, onClick = function() media:dial(contact) end}
+        contacts[index] = action{id = 'call-' .. index, text = 'Call ' .. contact, icon = '@cockpit-phone', justify = 'start', height = 50, onClick = function() media:dial(contact) end}
     end
     return ui.column{
         gap = 9,
         ui.panel{
             style = surface, padding = {11, 14},
             ui.row{
-                align = 'center', gap = 13,
+                gap = 13,
                 icon('phone', 33),
                 ui.column{
                     grow = 1, gap = 4,
-                    ui.label{id = 'call-status', text = 'Selecione um contato', font = 'heading'},
-                    ui.label{text = 'Chamada simulada', font = 'caption'},
+                    ui.label{id = 'call-status', text = 'Select a contact', font = 'heading'},
+                    ui.label{text = 'Simulated call', font = 'caption'},
                 },
             },
         },
         ui.column{gap = 8, table.unpack(contacts)},
-        action{id = 'hang-up', text = 'Encerrar chamada', variant = 'destructive', enabled = false, onClick = function() media:hangUp() end},
+        action{id = 'hang-up', text = 'Hang up', variant = 'destructive', enabled = false, onClick = function() media:hangUp() end},
     }
 end
 
@@ -126,11 +157,11 @@ function Console:apps()
     return ui.column{
         gap = 11,
         ui.panel{style = surface, padding = 15, gap = 7,
-            ui.row{align = 'center', gap = 10, icon('trip', 29), ui.label{id = 'trip-status', text = '', font = 'heading'}},
+            ui.row{gap = 10, icon('trip', 29), ui.label{id = 'trip-status', text = '', font = 'heading'}},
             ui.label{id = 'trip-details', text = '', font = 'caption'},
         },
-        action{text = 'Zerar Trip A', icon = 'icons/reset.svg', justify = 'start', height = 52, onClick = function() drive:resetTrip() end},
-        action{text = 'Reiniciar percurso', icon = 'icons/navigation.svg', justify = 'start', height = 52, onClick = function()
+        action{text = 'Reset Trip A', icon = '@cockpit-reset', justify = 'start', height = 52, onClick = function() drive:resetTrip() end},
+        action{text = 'Restart route', icon = '@cockpit-navigation', justify = 'start', height = 52, onClick = function()
             drive:startRoute(drive.routeIndex)
             self.home()
         end},
@@ -139,9 +170,10 @@ end
 
 local function setting(label, symbol, drive, field)
     return ui.row{
-        align = 'center', gap = 11, height = 43,
+        gap = 11, height = 43,
         icon(symbol, 24),
-        ui.toggle{text = label, grow = 1, checked = drive[field], onChange = function(event) drive[field] = event.checked end},
+        ui.label{text = label, grow = 1, font = 'body', accessibilityHidden = true},
+        ui.toggle{accessibilityLabel = label, checked = drive[field], onChange = function(event) drive[field] = event.checked end},
     }
 end
 
@@ -149,17 +181,21 @@ function Console:settings()
     local drive = self.drive
     return ui.column{
         gap = 7,
-        setting('Modo Eco', 'leaf', drive, 'eco'),
-        setting('Assistente de faixa', 'lane', drive, 'laneAssist'),
-        setting('Pista molhada', 'traction', drive, 'wet'),
-        setting('Pausar condução', 'pause', drive, 'paused'),
-        ui.divider{},
+        ui.panel{style = surface, padding = {4, 13}, gap = 0,
+            setting('Eco mode', 'leaf', drive, 'eco'),
+            ui.divider{},
+            setting('Lane assist', 'lane', drive, 'laneAssist'),
+            ui.divider{},
+            setting('Wet road', 'traction', drive, 'wet'),
+            ui.divider{},
+            setting('Pause driving', 'pause', drive, 'paused'),
+        },
         ui.row{
-            gap = 9, align = 'center',
+            gap = 9, alignItems = 'center',
             icon('cruise', 25),
             ui.label{id = 'cruise-speed', text = '', font = 'caption', grow = 1},
-            action{icon = 'icons/minus.svg', width = 48, accessibilityLabel = 'Reduzir velocidade de cruzeiro', onClick = function() drive:changeCruise(-5) end},
-            action{icon = 'icons/plus.svg', width = 48, accessibilityLabel = 'Aumentar velocidade de cruzeiro', onClick = function() drive:changeCruise(5) end},
+            action{icon = '@cockpit-minus', width = 48, accessibilityLabel = 'Decrease cruise speed', onClick = function() drive:changeCruise(-5) end},
+            action{icon = '@cockpit-plus', width = 48, accessibilityLabel = 'Increase cruise speed', onClick = function() drive:changeCruise(5) end},
         },
     }
 end
@@ -176,7 +212,7 @@ function Console:update()
     if page == 'navigation' then
         if self.route ~= drive.routeIndex then
             self.route = drive.routeIndex
-            self:setText('active-route', 'Destino atual · ' .. drive.route.name)
+            self:setText('active-route', 'Current destination · ' .. drive.route.name)
             for index in ipairs(Drive.routes) do
                 self.gui:set('route-' .. index, {variant = index == self.route and 'primary' or 'default'})
             end
@@ -187,16 +223,16 @@ function Console:update()
         local playing = media:playing()
         if self.playing ~= playing then
             self.playing = playing
-            self.gui:set('play', {text = playing and 'Pausar' or 'Reproduzir', icon = playing and 'icons/pause.svg' or 'icons/play.svg'})
-            self:setText('transport-status', playing and 'Em reprodução' or 'Pausada')
+            self.gui:set('play', {text = playing and 'Pause' or 'Play', icon = playing and '@cockpit-pause' or '@cockpit-play'})
+            self:setText('transport-status', playing and 'Playing' or 'Paused')
         end
     elseif page == 'phone' then
         self:updatePhone()
     elseif page == 'apps' then
         self:setText('trip-status', Text.format('Trip A · %.1f km', drive.trip.distance, 0.1))
-        self:setText('trip-details', Text.duration(drive.trip.seconds) .. ' de viagem')
+        self:setText('trip-details', Text.duration(drive.trip.seconds) .. ' driving')
     elseif page == 'settings' then
-        self:setText('cruise-speed', Text.format('Cruzeiro · %d km/h', drive.cruise, 1))
+        self:setText('cruise-speed', Text.format('Cruise · %d km/h', drive.cruise, 1))
     end
 end
 
@@ -211,13 +247,13 @@ function Console:updatePhone()
         self.gui:set('hang-up', {enabled = state ~= 'idle'})
     end
     if state == 'dialing' then
-        self:setText('call-status', 'Chamando · ' .. media.contact)
+        self:setText('call-status', 'Calling · ' .. media.contact)
     elseif state == 'connected' then
         local seconds = math.floor(media.callTime)
         local time = string.format('%02d:%02d', seconds // 60, seconds % 60)
         self:setText('call-status', media.contact .. ' · ' .. time)
     else
-        self:setText('call-status', 'Selecione um contato')
+        self:setText('call-status', 'Select a contact')
     end
 end
 

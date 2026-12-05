@@ -18,7 +18,7 @@ function Text.format(pattern, value, step)
     local slot = rounded % cacheSize + 1
     if bucket.values[slot] ~= rounded then
         bucket.values[slot] = rounded
-        bucket.strings[slot] = string.format(pattern, rounded * step):gsub('%.', ',')
+        bucket.strings[slot] = string.format(pattern, rounded * step)
     end
     return bucket.strings[slot]
 end
@@ -35,12 +35,12 @@ end
 
 function Text.distance(meters, instruction)
     if meters < 995 then
-        return Text.format(instruction and 'Em %.0f m' or '%.0f m', math.max(0, meters), 10)
+        return Text.format(instruction and 'In %.0f m' or '%.0f m', math.max(0, meters), 10)
     end
     if meters >= 10e3 then
-        return Text.format(instruction and 'Em %.0f km' or '%.0f km', meters / 1000, 1)
+        return Text.format(instruction and 'In %.0f km' or '%.0f km', meters / 1000, 1)
     end
-    return Text.format(instruction and 'Em %.1f km' or '%.1f km', meters / 1000, 0.1)
+    return Text.format(instruction and 'In %.1f km' or '%.1f km', meters / 1000, 0.1)
 end
 
 function Text.duration(seconds)

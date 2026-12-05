@@ -55,7 +55,7 @@ end
 function Tour.activate(label)
     local control = Tour.waitFor(function()
         for _, element in ipairs(accessibility.elements()) do
-            if element.label == label and not element.disabled and element.bounds.width > 0 and element.bounds.height > 0 then
+            if element.label == label and not element.disabled and element.bounds.width > 0 and element.bounds.height > 0 and element.actions and #element.actions > 0 then
                 return element
             end
         end
@@ -73,7 +73,7 @@ function Tour.open(cockpit, label)
 end
 
 function Tour.close(cockpit)
-    Tour.activate('Fechar')
+    Tour.activate('Close')
     Tour.waitFor(function() return cockpit.controls:home() end, 'The cockpit tab did not close.')
 end
 
@@ -81,65 +81,65 @@ function Tour.checkControls(cockpit)
     local drive, controls, map = cockpit.drive, cockpit.controls, cockpit.panels.map
     local driver, passenger = controls.zones[1], controls.zones[2]
     Tour.waitFor(function() return drive.travelled > 0 and drive:charge() < 0.72 end, 'The driving simulation did not advance.')
-    Tour.activate('Aumentar temperatura do motorista')
+    Tour.activate('Increase driver temperature')
     Tour.waitFor(function() return driver.setpoint == 22.5 end, 'The driver temperature did not change.')
-    Tour.activate('Aquecimento do banco do passageiro')
+    Tour.activate('Passenger seat heating')
     Tour.waitFor(function() return passenger.seat == 0 end, 'The passenger seat did not cycle from level three to off.')
-    Tour.activate('Climatização automática do motorista')
+    Tour.activate('Driver automatic climate')
     Tour.waitFor(function() return not driver.automatic end, 'The driver climate did not switch off.')
 
-    Tour.activate('Aproximar mapa')
+    Tour.activate('Zoom in')
     Tour.waitFor(function() return map.zoom > 1 end, 'The map did not zoom in.')
-    Tour.activate('Afastar mapa')
+    Tour.activate('Zoom out')
     Tour.waitFor(function() return math.abs(map.zoom - 1) < 1e-9 end, 'The map did not zoom out.')
-    Tour.activate('Alternar orientação do mapa')
+    Tour.activate('Change map orientation')
     Tour.waitFor(function() return map.northUp end, 'The map did not switch to north up.')
-    Tour.open(cockpit, 'Escolher destino')
-    Tour.activate('Parque do Lago')
+    Tour.open(cockpit, 'Choose destination')
+    Tour.activate('Lakeside Park')
     Tour.waitFor(function() return drive.routeIndex == 2 and controls:home() end, 'The destination did not change.')
 end
 
 function Tour.checkMedia(cockpit)
     local media = cockpit.media
-    Tour.open(cockpit, 'Música')
-    Tour.activate('Reproduzir')
+    Tour.open(cockpit, 'Music')
+    Tour.activate('Play')
     Tour.waitFor(function() return media:playing() end, 'The music did not play.')
-    Tour.activate('Próxima')
+    Tour.activate('Next')
     Tour.waitFor(function() return media.index == 2 and media:playing() end, 'The next track did not play.')
-    Tour.open(cockpit, 'Configurações')
+    Tour.open(cockpit, 'Settings')
     Tour.waitFor(function() return cockpit.controls.tabs.selected == 'settings' end, 'The dock did not switch directly to settings.')
     assert(media:playing(), 'Changing the cockpit tab must keep the music playing.')
-    Tour.open(cockpit, 'Música')
-    Tour.activate('Pausar')
+    Tour.open(cockpit, 'Music')
+    Tour.activate('Pause')
     Tour.waitFor(function() return not media:playing() end, 'The music did not pause.')
     Tour.close(cockpit)
 
-    Tour.open(cockpit, 'Telefone')
-    Tour.activate('Ligar para Assistência')
+    Tour.open(cockpit, 'Phone')
+    Tour.activate('Call Roadside Assistance')
     Tour.waitFor(function() return media.callState == 'connected' end, 'The simulated call did not connect.')
-    Tour.activate('Encerrar chamada')
+    Tour.activate('Hang up')
     Tour.waitFor(function() return media.callState == 'idle' end, 'The simulated call did not end.')
     Tour.close(cockpit)
 end
 
 function Tour.checkSettings(cockpit)
     local drive = cockpit.drive
-    Tour.open(cockpit, 'Configurações')
-    Tour.activate('Aumentar velocidade de cruzeiro')
+    Tour.open(cockpit, 'Settings')
+    Tour.activate('Increase cruise speed')
     Tour.waitFor(function() return drive.cruise == 105 end, 'The cruise target did not change.')
-    Tour.activate('Modo Eco')
+    Tour.activate('Eco mode')
     Tour.waitFor(function() return not drive.eco end, 'Eco mode did not switch off.')
-    Tour.activate('Assistente de faixa')
+    Tour.activate('Lane assist')
     Tour.waitFor(function() return not drive.laneAssist end, 'Lane assistance did not switch off.')
-    Tour.activate('Pista molhada')
+    Tour.activate('Wet road')
     Tour.waitFor(function() return drive.wet end, 'The road did not switch to wet.')
-    Tour.activate('Pausar condução')
+    Tour.activate('Pause driving')
     Tour.waitFor(function() return drive.paused end, 'The drive did not pause.')
     Tour.close(cockpit)
 
     local range = drive:range()
     Tour.open(cockpit, 'Apps')
-    Tour.activate('Zerar Trip A')
+    Tour.activate('Reset Trip A')
     Tour.waitFor(function() return drive.trip.distance == 0 end, 'The trip was not reset.')
     assert(drive:averageEfficiency() == nil and drive:range() == range, 'A trip reset must preserve the range estimate.')
     Tour.close(cockpit)

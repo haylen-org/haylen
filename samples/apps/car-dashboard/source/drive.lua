@@ -8,9 +8,9 @@ Drive.capacity = 90
 Drive.maxSpeed = 240
 Drive.historySize = 72
 Drive.routes = {
-    {name = 'Centro', streets = {'Av. das Nações', 'Alameda do Lago', 'Av. Horizonte', 'Rua do Mercado', 'Av. Central'}, blocks = {2, 7, 5, 8, 8}, turns = {1, -1, -1, 1, 1}},
-    {name = 'Parque do Lago', streets = {'Alameda do Lago', 'Av. das Flores', 'Ponte do Lago', 'Alameda do Parque'}, blocks = {2, 5, 4, 5}, turns = {-1, 1, 1, -1}},
-    {name = 'Estação Norte', streets = {'Av. Horizonte', 'Rua da Estação', 'Av. Norte'}, blocks = {3, 4, 8}, turns = {1, -1, 1}},
+    {name = 'Downtown', streets = {'Nations Avenue', 'Lake Drive', 'Horizon Avenue', 'Market Street', 'Central Avenue'}, blocks = {2, 7, 5, 8, 8}, turns = {1, -1, -1, 1, 1}},
+    {name = 'Lakeside Park', streets = {'Lake Drive', 'Flower Avenue', 'Lake Bridge', 'Park Drive'}, blocks = {2, 5, 4, 5}, turns = {-1, 1, 1, -1}},
+    {name = 'North Station', streets = {'Horizon Avenue', 'Station Street', 'North Avenue'}, blocks = {3, 4, 8}, turns = {1, -1, 1}},
 }
 
 local turnSpeed = 7

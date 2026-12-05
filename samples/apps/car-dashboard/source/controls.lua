@@ -9,12 +9,12 @@ local Controls = {}
 Controls.__index = Controls
 
 local dock = {
-    {id = 'home', label = 'Início'},
-    {id = 'navigation', label = 'Navegação'},
-    {id = 'music', label = 'Música'},
-    {id = 'phone', label = 'Telefone'},
+    {id = 'home', label = 'Home'},
+    {id = 'navigation', label = 'Navigation'},
+    {id = 'music', label = 'Music'},
+    {id = 'phone', label = 'Phone'},
     {id = 'apps', label = 'Apps'},
-    {id = 'settings', label = 'Configurações'},
+    {id = 'settings', label = 'Settings'},
 }
 
 local smallButton = {borderWidth = 1.25, borderColor = '#FF223859'}
@@ -23,8 +23,8 @@ local mapButton = {borderWidth = 1.6, borderColor = '#FF255986'}
 function Controls.new(owner, drive, map, media)
     local self = setmetatable({owner = owner, drive = drive, map = map, media = media}, Controls)
     self.zones = {
-        {id = 'driver', label = 'motorista', setpoint = 22, actual = 21, seat = 3, automatic = true},
-        {id = 'passenger', label = 'passageiro', setpoint = 22, actual = 21, seat = 3, automatic = true},
+        {id = 'driver', label = 'Driver', setpoint = 22, actual = 21, seat = 3, automatic = true},
+        {id = 'passenger', label = 'Passenger', setpoint = 22, actual = 21, seat = 3, automatic = true},
     }
     self.cabinTemperature = 21
     self.gui = ui.mount(ui.stack{
@@ -66,7 +66,7 @@ end
 
 function Controls:heatSeat(zone)
     zone.seat = (zone.seat + 1) % 4
-    local status = zone.seat == 0 and 'desligado' or Text.format('nível %d', zone.seat, 1)
+    local status = zone.seat == 0 and 'Off' or Text.format('Level %d', zone.seat, 1)
     self.gui:set(zone.id .. '-seat', {accessibilityHint = status})
 end
 
@@ -105,12 +105,12 @@ function Controls:build(layout)
     self.autoStyle = {metrics = {controlHeight = 28 * scale, controlRadius = 8 * scale, controlPaddingX = 0}, fonts = {button = {size = 19 * scale}}, colors = {text = '#FFD369FF'}}
     local mapX, mapY = nav.x + nav.width - 66, nav.y + 149
     local mapActions = {
-        {id = 'search', label = 'Escolher destino', run = function() self:select('navigation') end},
-        {id = 'plus', label = 'Aproximar mapa', run = function() self.map:changeZoom(1.3) end},
-        {id = 'minus', label = 'Afastar mapa', run = function() self.map:changeZoom(1 / 1.3) end},
-        {id = 'compass', label = 'Alternar orientação do mapa', run = function()
+        {id = 'search', label = 'Choose destination', run = function() self:select('navigation') end},
+        {id = 'plus', label = 'Zoom in', run = function() self.map:changeZoom(1.3) end},
+        {id = 'minus', label = 'Zoom out', run = function() self.map:changeZoom(1 / 1.3) end},
+        {id = 'compass', label = 'Change map orientation', run = function()
             self.map.northUp = not self.map.northUp
-            self.gui:set('map-compass', {accessibilityHint = self.map.northUp and 'Norte para cima' or 'Sentido da viagem para cima'})
+            self.gui:set('map-compass', {accessibilityHint = self.map.northUp and 'North up' or 'Heading up'})
         end},
     }
     local offsets = {0, 63, 113, 175}
@@ -162,10 +162,10 @@ function Controls:buildZone(nodes, layout, zone, rect, mirrored)
     local seatX = rect.x + (mirrored and 32 or 321) * gaps
     local y = rect.y + 39
     zone.x, zone.y, zone.first, zone.second, zone.seatX = center, y, first, second, seatX
-    local down = {id = zone.id .. '-down', icon = 'icons/minus.svg', accessibilityLabel = 'Diminuir temperatura do ' .. zone.label, style = self.round, onClick = function() self:change(zone, -0.5) end}
-    local up = {id = zone.id .. '-up', icon = 'icons/plus.svg', accessibilityLabel = 'Aumentar temperatura do ' .. zone.label, style = self.round, onClick = function() self:change(zone, 0.5) end}
-    local seat = {id = zone.id .. '-seat', icon = 'icons/seat.svg', accessibilityLabel = 'Aquecimento do banco do ' .. zone.label, style = self.round, onClick = function() self:heatSeat(zone) end}
-    local automatic = {id = zone.id .. '-auto', text = zone.automatic and 'AUTO' or 'OFF', accessibilityLabel = 'Climatização automática do ' .. zone.label, style = self.autoStyle, onClick = function() self:toggleClimate(zone) end}
+    local down = {id = zone.id .. '-down', icon = 'icons/minus.svg', accessibilityLabel = 'Decrease ' .. zone.label:lower() .. ' temperature', style = self.round, onClick = function() self:change(zone, -0.5) end}
+    local up = {id = zone.id .. '-up', icon = 'icons/plus.svg', accessibilityLabel = 'Increase ' .. zone.label:lower() .. ' temperature', style = self.round, onClick = function() self:change(zone, 0.5) end}
+    local seat = {id = zone.id .. '-seat', icon = 'icons/seat.svg', accessibilityLabel = zone.label .. ' seat heating', style = self.round, onClick = function() self:heatSeat(zone) end}
+    local automatic = {id = zone.id .. '-auto', text = zone.automatic and 'AUTO' or 'OFF', accessibilityLabel = zone.label .. ' automatic climate', style = self.autoStyle, onClick = function() self:toggleClimate(zone) end}
     button(nodes, layout, down, first - 27, y - 27, 54, 54)
     button(nodes, layout, up, second - 27, y - 27, 54, 54)
     button(nodes, layout, seat, seatX - 29, y - 30, 58, 47)

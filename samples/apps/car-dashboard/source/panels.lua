@@ -15,15 +15,15 @@ local arrowStroke = {width = 7, color = Style.color.text, cap = 'round', join = 
 local tyreOffsets = {{-1, -0.255}, {1, -0.255}, {-1, 0.265}, {1, 0.265}}
 local tiles = {
     {icon = 'leaf', first = 'Eco', color = '#FF55FF70'},
-    {icon = 'traction', first = 'Controle', second = 'de tração', color = '#FFBDCCEC'},
+    {icon = 'traction', first = 'Traction', second = 'control', color = '#FFBDCCEC'},
     {icon = 'abs', first = 'ABS', color = '#FFFFD423'},
-    {icon = 'lane', first = 'Assistente', second = 'de faixa', color = '#FF00F1A9'},
+    {icon = 'lane', first = 'Lane', second = 'assist', color = '#FF00F1A9'},
 }
 
 function Panels.new(images, icons)
     local self = setmetatable({images = images, icons = icons, map = Map.new()}, Panels)
     self.arrow = graphics2d.newPath()
-    self.brandOptions = {width = 53, height = 43, pivotX = 0.5, pivotY = 0.5}
+    self.brandOptions = {width = 198, height = 198 * 406 / 1347, pivotX = 0.5, pivotY = 0.5}
     self.topOptions = {pivotX = 0.5, pivotY = 0.5}
     self.chartLine, self.chartArea, self.chartIndices = {}, {}, {}
     for index = 1, Drive.historySize do
@@ -40,25 +40,24 @@ function Panels.new(images, icons)
     return self
 end
 
-function Panels:drawStatus(status, drive, climate)
+function Panels:drawStatus(status, drive, climate, center)
     local icons = self.icons
     local x, y = status.x, status.y
-    local center, right = x + status.width * 0.5, x + status.width
+    local right = x + status.width
     local compact = status.width < 1200
     local cabinX = compact and x + 163 or x + 213
 
     Style.drawIcon(icons.weather, x + 21, y + 42, 47, '#FFFFFFFF')
     Style.drawReading('24', '°C', x + 62, y + 33, 29, 23, 0)
-    Style.drawText('Externo', x + 66, y + 62, 17, Style.color.muted, 0, 0.5)
+    Style.drawText('Outside', x + 66, y + 62, 17, Style.color.muted, 0, 0.5)
     graphics2d.drawLine(cabinX - 36, y + 24, cabinX - 36, y + 65, 1, '#FF34476B')
     Style.drawIcon(icons.thermometer, cabinX + 20, y + 43, 46, Style.color.muted)
     Style.drawReading(Text.format('%.0f', climate.cabinTemperature, 1), '°C', cabinX + 54, y + 33, 29, 23, 0)
-    Style.drawText('Cabine', cabinX + 57, y + 62, 17, Style.color.muted, 0, 0.5)
+    Style.drawText('Cabin', cabinX + 57, y + 62, 17, Style.color.muted, 0, 0.5)
 
-    graphics2d.drawVector(icons.haylen, center - 83, y + 39, self.brandOptions)
-    Style.drawText('Haylen', center - 43, y + 39, 36, Style.color.text, 0, 0.5, true)
-    local statusText = drive.paused and 'SIMULAÇÃO PAUSADA' or 'SIMULAÇÃO'
-    Style.drawText(statusText, center - 9, y + 69, 10, '#FFA2B5D8', 0.5, 0.5)
+    graphics2d.drawVector(icons.haylen, center, y + 37, self.brandOptions)
+    local statusText = drive.paused and 'SIMULATION PAUSED' or 'SIMULATION'
+    Style.drawText(statusText, center, y + 73, 10, '#FFA2B5D8', 0.5, 0.5)
 
     Style.drawText(Text.clock(drive.clock), right, y + 42, 38, Style.color.text, 1, 0.5, true)
     Style.drawIcon(icons.bluetooth, right - 324, y + 42, 31, Style.color.muted)
@@ -99,7 +98,7 @@ function Panels:drawNavigation(card, drive)
         self:shapeArrow(direction)
         self.arrow:stroke(x + (direction == 1 and 49 or 87), y + 56, arrowStroke)
     end
-    local distance = drive.arrived and 'Você chegou' or Text.distance(drive:distanceToTurn(), true)
+    local distance = drive.arrived and 'You have arrived' or Text.distance(drive:distanceToTurn(), true)
     local street = drive.arrived and drive.route.name or drive.route.streets[drive.segment]
     Style.drawText(distance, x + 124, y + 40, 33, Style.color.text, 0, 0.5, true)
     Style.drawText(street, x + 124, y + 76, 22, Style.color.muted, 0, 0.5)
@@ -121,11 +120,11 @@ function Panels:drawTrip(card, drive)
     Style.drawCard(card, Style.tripPanel)
     local x, y, width = card.x, card.y, card.width
     Style.drawIcon(self.icons.trip, x + 41, y + 30, 29, Style.color.cyan)
-    Style.drawText('Computador de bordo', x + 68, y + 30, 21, Style.color.text, 0, 0.5, true)
+    Style.drawText('Trip computer', x + 68, y + 30, 21, Style.color.text, 0, 0.5, true)
     local left, center, right = x + width * 0.178, x + width * 0.515, x + width * 0.85
     Style.drawText('Trip A', left, y + 73, 17, Style.color.muted, 0.5, 0.5)
-    Style.drawText('Cons. médio', center, y + 73, 17, Style.color.muted, 0.5, 0.5)
-    Style.drawText('Tempo', right, y + 73, 17, Style.color.muted, 0.5, 0.5)
+    Style.drawText('Avg. efficiency', center, y + 73, 17, Style.color.muted, 0.5, 0.5)
+    Style.drawText('Time', right, y + 73, 17, Style.color.muted, 0.5, 0.5)
     Style.drawReading(Text.format('%.1f', drive.trip.distance, 0.1), 'km', left, y + 113, 25, 17, 0.5)
     local average = drive:averageEfficiency()
     Style.drawReading(average and Text.format('%.1f', average, 0.1) or '—', 'km/kWh', center, y + 113, 25, 16, 0.5)
@@ -145,14 +144,14 @@ function Panels:drawBattery(card, drive)
     Style.drawShape(left, mid + 8, barWidth, 26, 6, '#FF092036', terminal)
     Style.drawShape(left + 4, mid + 12, (barWidth - 8) * charge, 18, 3, '#FFFFFFFF', Style.battery)
     Style.drawShape(left + barWidth - 1, mid + 16, 5, 10, 1, '#FFA0B7D4')
-    Style.drawText('Autonomia', x + width - 27, mid - 22, 20, Style.color.muted, 1, 0.5)
+    Style.drawText('Range', x + width - 27, mid - 22, 20, Style.color.muted, 1, 0.5)
     Style.drawReading(Text.format('%.0f', drive:range(), 1), 'km', x + width - 27, mid + 14, 34, 24, 1)
 end
 
 function Panels:drawConsumption(card, drive)
     Style.drawCard(card, Style.panel)
     local x, y = card.x, card.y
-    Style.drawText('Consumo de energia', x + 27, y + 25, 19, Style.color.text, 0, 0.5, true)
+    Style.drawText('Energy consumption', x + 27, y + 25, 19, Style.color.text, 0, 0.5, true)
     local chartX, chartY = x + 27, y + 36
     local chartWidth, chartHeight = card.width - 138, card.height - 52
     local low, high = math.huge, -math.huge
@@ -182,7 +181,7 @@ function Panels:drawTyres(card, drive)
     Style.drawCard(card, Style.panel)
     local x, y, width, height = card.x, card.y, card.width, card.height
     Style.drawIcon(self.icons.tyre, x + 41, y + 25, 28, Style.color.amber)
-    Style.drawText('Pressão dos pneus', x + 69, y + 25, 19, Style.color.text, 0, 0.5, true)
+    Style.drawText('Tire pressure', x + 69, y + 25, 19, Style.color.text, 0, 0.5, true)
     local cx, cy = x + width * 0.505, y + height * 0.59
     local carHeight = height - 47
     self.topOptions.width, self.topOptions.height = carHeight * 0.5, carHeight
