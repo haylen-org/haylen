@@ -100,8 +100,9 @@ int HeadlessPlayer::play(const Options& options) {
             engine = launch(host, playing);
         } else if (const std::optional<core::Engine::Launch> request = engine->getLaunchRequest()) {
             const std::span<const std::string> arguments = host.getLaunchArguments();
-            launchers.push_back({.package = playing, .development = host.exchangeDevelopmentSession(nullptr), .nativeAccess = host.hasNativeAccess(), .arguments = {arguments.begin(), arguments.end()}});
+            launchers.push_back({.package = playing, .development = host.exchangeDevelopmentSession(nullptr), .nativeAccess = host.hasNativeAccess(), .arguments = {arguments.begin(), arguments.end()}, .returnOverlay = host.getReturnOverlayStyle()});
             host.setLaunched(true);
+            host.setReturnOverlayStyle(request->returnOverlay);
             host.setLaunchArguments({});
             host.setNativeAccess(host.hasNativeAccess() && request->nativeAccess);
             engine.reset();
@@ -144,6 +145,7 @@ std::unique_ptr<core::Engine> HeadlessPlayer::returnToLauncher(HeadlessHost& hos
     Launcher launcher = std::move(launchers.back());
     launchers.pop_back();
     host.setLaunched(!launchers.empty());
+    host.setReturnOverlayStyle(launcher.returnOverlay);
     host.setNativeAccess(launcher.nativeAccess);
     host.setLaunchArguments(std::move(launcher.arguments));
     (void)host.exchangeDevelopmentSession(std::move(launcher.development));

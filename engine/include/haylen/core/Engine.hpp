@@ -25,6 +25,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
+#include "haylen/platform/ReturnOverlayStyle.hpp"
 #include "haylen/plugins/PluginRegistry.hpp"
 
 namespace haylen::platform {
@@ -519,6 +520,7 @@ class Engine final {
         std::optional<std::string> address{};
         std::string developmentServer{};
         bool nativeAccess = true;
+        platform::ReturnOverlayStyle returnOverlay{};
     };
 
     // Asks the runtime to run an app in place of this app once this frame ends, and to start this app again when that app quits. Throws `std::invalid_argument` when nothing is at the path, the address holds no "://" or the development server is not a "ws://" or "wss://" address.

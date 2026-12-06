@@ -3,13 +3,11 @@
 #include <algorithm>
 #include <cstddef>
 
-#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
-#include "haylen/math/Color.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/Style.hpp"
@@ -68,15 +66,15 @@ void ReturnHoldPlugin::renderOverlay(core::Engine& engine) {
     const math::Rect safe = viewport.getSafeRect();
     const float width = std::min(kWidth * unit, safe.width - 2.0F * kMargin * unit);
     const math::Rect panel{safe.x + (safe.width - width) * 0.5F, safe.y + kMargin * unit, width, kHeight * unit};
-    const float radius = 12.0F * unit;
+    const platform::ReturnOverlayStyle& style = host.getReturnOverlayStyle();
 
     canvas.begin({});
-    canvas.drawPanel({.bounds = panel, .radius = radius, .color = math::Color::fromHex(0x161925E6U)});
-    canvas.drawText(*engine.getDefaultFont(), "Keep holding to leave the app", {panel.x + panel.width * 0.5F, panel.y + 12.0F * unit}, {.size = kTextSize * unit, .color = math::Color::fromHex(0xECEEF4FFU), .align = text::Alignment::Center, .anchor = {0.5F, 0.0F}});
+    canvas.drawPanel({.bounds = panel, .radius = 8.0F * unit, .color = style.panel, .borderWidth = unit, .borderColor = style.border});
+    canvas.drawText(*engine.getDefaultFont(), "Keep holding to return", {panel.x + panel.width * 0.5F, panel.y + 12.0F * unit}, {.size = kTextSize * unit, .color = style.text, .align = text::Alignment::Center, .anchor = {0.5F, 0.0F}});
     const math::Rect track{panel.x + 16.0F * unit, panel.getBottom() - 18.0F * unit, panel.width - 32.0F * unit, 6.0F * unit};
     const float round = track.height * 0.5F;
-    canvas.drawPanel({.bounds = track, .radius = round, .color = math::Color::fromHex(0xFFFFFF33U)});
-    canvas.drawPanel({.bounds = {track.x, track.y, std::max(track.height, track.width * progress), track.height}, .radius = round, .color = math::Color::fromHex(0xF5C26BFFU)});
+    canvas.drawPanel({.bounds = track, .radius = round, .color = style.track});
+    canvas.drawPanel({.bounds = {track.x, track.y, std::max(track.height, track.width * progress), track.height}, .radius = round, .color = style.progress});
 }
 
 } // namespace haylen::plugins

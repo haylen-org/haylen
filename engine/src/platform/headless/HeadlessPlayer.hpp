@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/platform/ReturnOverlayStyle.hpp"
 
 namespace haylen::io {
 class Package;
@@ -43,6 +44,7 @@ class HeadlessPlayer final {
         std::unique_ptr<DevelopmentSession> development;
         bool nativeAccess = true;
         std::vector<std::string> arguments;
+        ReturnOverlayStyle returnOverlay{};
     };
 
     static int play(const Options& options);

@@ -406,8 +406,9 @@ void Player::enableDevelopment(std::optional<std::filesystem::path> folder, std:
 // The app that launches keeps its package, its development session and its native access for its return, and the launched app opens like any package, in development with a session of its own when it names a development server, with native access only when both apps have it, and with the error screen when it cannot open.
 void Player::launchPackage(const core::Engine::Launch& request) {
     const std::span<const std::string> arguments = host->getLaunchArguments();
-    launchers.push_back({.package = package, .development = host->exchangeDevelopmentSession(nullptr), .nativeAccess = host->hasNativeAccess(), .arguments = {arguments.begin(), arguments.end()}});
+    launchers.push_back({.package = package, .development = host->exchangeDevelopmentSession(nullptr), .nativeAccess = host->hasNativeAccess(), .arguments = {arguments.begin(), arguments.end()}, .returnOverlay = host->getReturnOverlayStyle()});
     host->setLaunched(true);
+    host->setReturnOverlayStyle(request.returnOverlay);
     host->setLaunchArguments({});
     host->setNativeAccess(host->hasNativeAccess() && request.nativeAccess);
 
@@ -424,6 +425,7 @@ void Player::returnToLauncher() {
     Launcher launcher = std::move(launchers.back());
     launchers.pop_back();
     host->setLaunched(!launchers.empty());
+    host->setReturnOverlayStyle(launcher.returnOverlay);
     host->setNativeAccess(launcher.nativeAccess);
     host->setLaunchArguments(std::move(launcher.arguments));
     // A hold of back that left the launched app ends with a release, which the app that starts again never hears.

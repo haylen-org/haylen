@@ -129,6 +129,18 @@ int CoreBinding::rootLaunch(lua_State* L) {
         }
         lua::Table::readField(L, 2, "developmentServer", launch.developmentServer);
         lua::Table::readField(L, 2, "nativeAccess", launch.nativeAccess);
+
+        lua_getfield(L, 2, "returnOverlay");
+        if (!lua_isnil(L, -1)) {
+            luaL_checktype(L, -1, LUA_TTABLE);
+            lua::Table::checkFields(L, -1, {kReturnOverlayFields});
+            lua::Table::readField(L, -1, "panel", launch.returnOverlay.panel);
+            lua::Table::readField(L, -1, "border", launch.returnOverlay.border);
+            lua::Table::readField(L, -1, "text", launch.returnOverlay.text);
+            lua::Table::readField(L, -1, "track", launch.returnOverlay.track);
+            lua::Table::readField(L, -1, "progress", launch.returnOverlay.progress);
+        }
+        lua_pop(L, 1);
     }
 
     lua::Runtime::getEngine(L).requestLaunch(std::move(launch));

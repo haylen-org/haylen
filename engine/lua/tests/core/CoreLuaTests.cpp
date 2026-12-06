@@ -85,6 +85,15 @@ TEST(CoreLuaTest, LaunchesAnotherAppPackageOnceTheFrameEnds) {
     fixture.runLua("require('haylen').launch('" + path + "', {developmentServer = 'ws://192.168.0.10:8000/haylen/development?token=run'})");
     ASSERT_TRUE(fixture.engine().getLaunchRequest().has_value());
     EXPECT_EQ(fixture.engine().getLaunchRequest()->developmentServer, "ws://192.168.0.10:8000/haylen/development?token=run");
+    fixture.runLua("require('haylen').launch('" + path + "', {returnOverlay = {panel = '#181D29', border = '#33394A', text = '#E2E6F1', track = '#11131C', progress = '#6A50E5'}})");
+    ASSERT_TRUE(fixture.engine().getLaunchRequest().has_value());
+    const platform::ReturnOverlayStyle& style = fixture.engine().getLaunchRequest()->returnOverlay;
+    EXPECT_EQ(style.panel, math::Color::fromHex(0x181D29FFU));
+    EXPECT_EQ(style.border, math::Color::fromHex(0x33394AFFU));
+    EXPECT_EQ(style.text, math::Color::fromHex(0xE2E6F1FFU));
+    EXPECT_EQ(style.track, math::Color::fromHex(0x11131CFFU));
+    EXPECT_EQ(style.progress, math::Color::fromHex(0x6A50E5FFU));
+    EXPECT_NE(fixture.lua("require('haylen').launch('" + path + "', {returnOverlay = {delay = 3}})").find("Unknown option \"delay\"."), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen').launch('" + (guest.getPath() / "missing.zip").generic_string() + "')").find("No app package is at"), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen').launch('" + path + "', {developmentServer = 'http://192.168.0.10:8000/'})").find("The development server \"http://192.168.0.10:8000/\" is not an address that starts with \"ws://\" or \"wss://\"."), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen').launch('" + path + "', {server = 'ws://192.168.0.10:8000/'})").find("Unknown option \"server\"."), std::string::npos);

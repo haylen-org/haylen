@@ -36,7 +36,8 @@ class CoreBinding final {
     };
 
     static constexpr std::array<std::string_view, 1> kQuitFields{"status"};
-    static constexpr std::array<std::string_view, 3> kLaunchFields{"address", "developmentServer", "nativeAccess"};
+    static constexpr std::array<std::string_view, 4> kLaunchFields{"address", "developmentServer", "nativeAccess", "returnOverlay"};
+    static constexpr std::array<std::string_view, 5> kReturnOverlayFields{"panel", "border", "text", "track", "progress"};
     static constexpr std::array<std::string_view, 3> kLifecycleFields{"pauseOnBackground", "pauseOnFocusLoss", "muteOnFocusLoss"};
 
     [[nodiscard]] static std::string joinArguments(lua_State* L);

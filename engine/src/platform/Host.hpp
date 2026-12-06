@@ -21,6 +21,7 @@
 #include "haylen/platform/AccessibilitySettings.hpp"
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/Output.hpp"
+#include "haylen/platform/ReturnOverlayStyle.hpp"
 #include "haylen/platform/ScreenRequest.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemFont.hpp"
@@ -200,6 +201,14 @@ class Host : public Window {
     // Whether the app that plays was launched by another app of the process, which starts again when it quits.
     [[nodiscard]] virtual bool isLaunched() const noexcept = 0;
 
+    [[nodiscard]] const ReturnOverlayStyle& getReturnOverlayStyle() const noexcept {
+        return returnOverlayStyle;
+    }
+
+    void setReturnOverlayStyle(const ReturnOverlayStyle& style) noexcept {
+        returnOverlayStyle = style;
+    }
+
     // The arguments that the launch of the process gave the app, every argument after `--` of its command line, which an app that another app launched never has.
     [[nodiscard]] virtual std::span<const std::string> getLaunchArguments() const noexcept = 0;
 
@@ -208,6 +217,9 @@ class Host : public Window {
 
     // Whether the person holds the back button of the platform down, such as the back button or gesture of Android, which apps hear only as presses.
     [[nodiscard]] virtual bool isBackHeld() const noexcept = 0;
+
+  private:
+    ReturnOverlayStyle returnOverlayStyle;
 };
 
 } // namespace haylen::platform
