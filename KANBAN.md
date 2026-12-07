@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (350 tasks) | DOING (32 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (102 tasks, 30 days) |
+| TODO (371 tasks) | DOING (32 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (102 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-448 · O aviso de saída usa o tema do app que abriu o projeto](#kb-448)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · O `core::Engine` vira um núcleo, e cada subsistema vira um plugin que dá o seu serviço](#kb-378)**<br>🔴 critical · `refactor` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-447 · Carregar módulos WebAssembly compactados em hospedagem estática](#kb-447)**<br>🟠 high · `fix` · 5/10 |
@@ -26,86 +26,104 @@
 | **[KB-495 · Bloco 19 da GUI: acessibilidade a partir da lista de exibição](#kb-495)**<br>🔴 critical · `refactor` · 7/10 | **[KB-134 · Luzes em haylen::lighting3d (engine/src/3d/lighting/, Lua haylen.lighting3d, componente de nó)](#kb-134)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-095 · Bloom, brilho e luz](#kb-095)**<br>🟡 medium · `feature` · 5/10 | **[KB-178 · Ganchos de passo e ajudantes em C++](#kb-178)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-498 · Bloco 22 da GUI: as janelas de depuração na GUI própria](#kb-498)**<br>🔴 critical · `refactor` · 6/10 | **[KB-135 · Culling de luzes](#kb-135)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-096 · Efeitos de espaço de tela](#kb-096)**<br>🟡 medium · `feature` · 5/10 | **[KB-177 · Eventos de contato](#kb-177)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-499 · Bloco 23 da GUI: a remoção do Dear ImGui](#kb-499)**<br>🔴 critical · `refactor` · 6/10 | **[KB-136 · Sombras](#kb-136)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-163 · Ragdoll e animação física](#kb-163)**<br>🟡 medium · `feature` · 3/10 | **[KB-176 · Consultas](#kb-176)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-156 · Clipes e trilhas em haylen::animation3d (engine/src/3d/animation/, Lua haylen.animation3d)](#kb-156)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-175 · Corpos moles](#kb-175)**<br>🟡 medium · `feature` · 3/10 | **[KB-173 · Personagem](#kb-173)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-157 · Esqueletos e skin](#kb-157)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-186 · Navegação no espaço para agentes que voam e nadam](#kb-186)**<br>🟡 medium · `feature` · 3/10 | **[KB-404 · Parar as máquinas de nuvem em execução](#kb-404)**<br>🟡 medium · `task` · 2/10 |
-| **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-158 · Alvos de morph](#kb-158)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-188 · Sentidos da IA](#kb-188)**<br>🟡 medium · `feature` · 7/10 | **[KB-354 · O pacote pronto do OpenSSL que o Varn importa é achado pelo `find_package` no Windows](#kb-354)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-012 · O AGENTS.md com tudo o que for relevante do que este grupo muda no projeto](#kb-012)**<br>🟠 high · `feature` · 3/10 | **[KB-170 · Formas](#kb-170)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-345 · Os builds de Linux linkam com o lld, que usa muito menos memória que o ld do GNU](#kb-345)**<br>🟡 medium · `improvement` · 4/10 | **[KB-352 · A navegação 3D tem uma corrida entre threads ao assar a navmesh em segundo plano](#kb-352)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-174 · Veículos](#kb-174)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-347 · As informações de debug guardam caminhos relativos, como os nomes de arquivo das macros](#kb-347)**<br>🟡 medium · `improvement` · 5/10 | **[KB-143 · Árvore de nós 3D em haylen::nodes3d (engine/src/3d/nodes/, Lua haylen.nodes3d)](#kb-143)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-055 · Render targets completos em graphics::RenderTarget (hoje só cor)](#kb-055)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-069 · Variantes de shader sem explosão](#kb-069)**<br>🟠 high · `feature` · 5/10 | **[KB-452 · Desenhar de novo o ícone de girar a tela com um SVG bem feito](#kb-452)**<br>🟡 medium · `improvement` · 3/10 | — | — | — | **[KB-344 · Os testes não deixam pastas temporárias para trás e não engolem o erro de apagá-las](#kb-344)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 | **[KB-455 · Abrir projetos no Runner por links haylen-runner://open/url e open/path](#kb-455)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-343 · Os testes parametrizados têm nomes estáveis no CTest](#kb-343)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-366 · A camada Lua organizada em `toolkit/`, `runtime/`, `development/` e `debug/`, com um `lua::Module` por módulo e o `haylen.bridge`](#kb-366)**<br>🟠 high · `refactor` · 7/10 | **[KB-456 · Botão para copiar a URL do zip de cada exemplo do playground do site](#kb-456)**<br>🟡 medium · `feature` · 2/10 | — | — | — | **[KB-342 · Dois testes do Lua falham quando a máquina está carregada](#kb-342)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-454 · O comando haylen serve toma a pasta atual quando não recebe pasta](#kb-454)**<br>🟢 low · `improvement` · 2/10 | — | — | — | **[KB-335 · O teste do corpo grande pelo TLS do Varn falha às vezes no Windows arm64](#kb-335)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-372 · Os dispositivos de GPU dividem as regras do contrato e as peças que não dependem da API](#kb-372)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-334 · O `haylen app verify` de um produto da Apple acha o projeto do último build](#kb-334)**<br>🟠 high · `bug` · 2/10 |
-| **[KB-373 · Uma tabela de nomes por enum, `core::EnumTable`, com o `EnumNames` ao lado de cada enum no núcleo](#kb-373)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | **[KB-333 · No Android, o campo levantado não cai e sobe de novo quando o aparelho gira com o teclado aberto](#kb-333)**<br>🟡 medium · `bug` · 4/10 |
-| **[KB-374 · A física 2D com o vocabulário, o modelo de formas e os pontos de extensão da física 3D, e o `Character2D`](#kb-374)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-332 · O teste de UI do tvOS espera o teclado do sistema aceitar teclas antes de digitar](#kb-332)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-331 · A verificação de cada commit pega os avisos que só o GCC e o MSVC dão](#kb-331)**<br>🟡 medium · `improvement` · 5/10 |
-| **[KB-379 · Uma pilha de rede só, no laço do Varn, com uma API pública em C++, e o Poco sai](#kb-379)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-330 · No Android, o teclado fecha às vezes quando o aparelho gira com um campo editando](#kb-330)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-380 · A engine recebe a janela e os serviços da plataforma separados, por capacidade, e toda plataforma relata pela API de port](#kb-380)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-329 · No Mac Catalyst e no iPad, cliques e teclas vêm do UIKit, de qualquer origem](#kb-329)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-383 · Um `input::InputSystem` com dispositivos registrados por caminho de controle, uma ordem de entrada e ações completas](#kb-383)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-327 · As mensagens da camada SDL não repetem o texto de erro do SDL](#kb-327)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-384 · O áudio com um dono só, decodificadores registrados e um `audio::Spatializer` com o ouvinte 3D](#kb-384)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-326 · Um app que redesenha só quando algo muda continua enviando pelo WebSocket enquanto há bytes à espera](#kb-326)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-385 · Assets tipados, registrados pelo plugin dono do tipo, e todo arquivo do pacote como um asset](#kb-385)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-324 · Corrigir os defeitos confirmados da revisão da RHI no Vulkan](#kb-324)**<br>🟠 high · `fix` · 6/10 |
-| **[KB-386 · Toda chamada que devolve uma promise termina em `Async`, com o cancelamento nas opções, uma forma de erro e um tempo só para as esperas](#kb-386)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | **[KB-323 · Corrigir os defeitos confirmados da revisão da RHI no OpenGL e WebGPU](#kb-323)**<br>🟠 high · `fix` · 6/10 |
-| **[KB-387 · A camada SDL só com o SDL, a janela da página web numa classe e um desktop Wayland nativo no Linux](#kb-387)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-322 · Corrigir os defeitos confirmados da revisão da RHI no Direct3D](#kb-322)**<br>🟠 high · `fix` · 6/10 |
-| **[KB-388 · O headless é um port de verdade, com serviços de teste, e o lançamento de apps tem uma pilha só](#kb-388)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | **[KB-321 · Corrigir os defeitos confirmados da revisão da RHI no SDL](#kb-321)**<br>🟠 high · `fix` · 6/10 |
-| **[KB-389 · Uma só linguagem de animação: esqueleto e pose, clipe, animador, e a máquina de estados sem dimensão](#kb-389)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-320 · Conferir no Wayland duas telas iguais pelo nome da saída](#kb-320)**<br>🟡 medium · `test` · 2/10 |
-| **[KB-391 · Uma cena é dona de um `nodes::World`, com as árvores e os subsistemas do seu mundo](#kb-391)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-318 · A mensagem de aviso do áudio não repete o texto de erro da biblioteca de áudio](#kb-318)**<br>🟡 medium · `fix` · 2/10 |
-| **[KB-393 · O vocabulário da API Lua: handles, um verbo para criar e um para acabar, um jeito de ouvir, `save` e `restore`](#kb-393)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-317 · O Vulkan devolve a memória de GPU que sobra depois de uma rajada de cargas](#kb-317)**<br>🟡 medium · `performance` · 4/10 |
-| **[KB-394 · Cada capacidade de cada plataforma é uma instância com o seu estado, com as mesmas palavras em toda plataforma](#kb-394)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-316 · No Wayland, a linha de quadros não trava quando a tela apaga ou a janela some](#kb-316)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-397 · Tudo numa classe e num namespace em toda linguagem, com a regra de cada linguagem e o seu teste](#kb-397)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-315 · O player gera o mesmo identificador quando roda direto uma pasta sem identificador](#kb-315)**<br>🟡 medium · `fix` · 2/10 |
-| **[KB-399 · As pastas, os alvos e os namespaces da plataforma: um namespace por pasta, o runtime numa pasta própria e cada variante ao lado do seu cabeçalho](#kb-399)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-314 · O projeto do app tem controle total sobre o projeto nativo de cada plataforma](#kb-314)**<br>🟠 high · `task` · 6/10 |
-| **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-313 · O app escolhe os aparelhos do iOS em que roda: iPhone, iPad ou os dois](#kb-313)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-401 · O projeto de testes com as categorias por dimensão, uma categoria para cada módulo 3D e as regras das amostras guardadas](#kb-401)**<br>🟠 high · `test` · 7/10 | — | — | — | — | **[KB-312 · O haylen test compila o runtime da plataforma desta máquina](#kb-312)**<br>🟠 high · `fix` · 3/10 |
-| **[KB-402 · A API Lua completa: os pontos de extensão do C++ em Lua, a prova da exportação e a referência conferida na hora de rodar](#kb-402)**<br>🟠 high · `test` · 7/10 | — | — | — | — | **[KB-230 · Jolt Physics como dependência em engine/cmake/haylen-dependencies.cmake](#kb-230)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 | — | — | — | — | **[KB-190 · Estruturas espaciais em haylen::spatial3d (engine/src/3d/spatial/, Lua haylen.spatial3d)](#kb-190)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 | — | — | — | — | **[KB-185 · Consultas e agentes](#kb-185)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 | — | — | — | — | **[KB-184 · Obstáculos e ligações](#kb-184)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-430 · O OpenGL ES do SwiftShader antigo não registra nenhum erro nos quadros do renderizador 3D](#kb-430)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-183 · Malha de navegação 3D em haylen::navigation3d pela Recast e Detour](#kb-183)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-432 · Componentes de edição de texto e de código na GUI do motor](#kb-432)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-172 · Restrições](#kb-172)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-435 · A GUI aguenta o uso de um editor no celular e no desktop](#kb-435)**<br>🟠 high · `bug` · 5/10 | — | — | — | — | **[KB-171 · Camadas de colisão](#kb-171)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-437 · Componentes de ferramentas e vistas de mídia na GUI](#kb-437)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-169 · Corpos physics3d::Body](#kb-169)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-168 · Mundo physics3d::World (engine/src/3d/physics/)](#kb-168)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-444 · A luz da iluminação global de tela do G3D-013 fica parada numa cena parada](#kb-444)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-114 · Imagens WebP](#kb-114)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 | — | — | — | — | **[KB-106 · Leitor de glTF 2.0 em haylen::gltf (engine/src/3d/gltf/)](#kb-106)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-459 · Controles nativos dentro da GUI do motor, com layout, recorte, ordem e input](#kb-459)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-053 · Samplers completos](#kb-053)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | — | — | — | — | **[KB-052 · Formatos de pixel novos com tabelas de capacidade por API (filtrável, renderizável, mesclável e de storage)](#kb-052)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-462 · Efeitos 3D de tela e de lente escritos num shader, a partir do Lua](#kb-462)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-045 · Usos de buffer separados do modo de atualização em gpu::Device (engine/include/haylen/gpu/Device.hpp)](#kb-045)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-463 · Áudio procedural a partir do Lua](#kb-463)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-032 · Convenções 3D fixas em toda a engine](#kb-032)**<br>🟡 medium · `feature` · 8/10 |
-| **[KB-465 · Desenho próprio e acessibilidade do que o app desenha, numa GUI, a partir do Lua](#kb-465)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-013 · Conferir a entrada de texto no Windows (numa VM da Azure) e no Mac Catalyst por testes automáticos](#kb-013)**<br>🟠 high · `task` · 3/10 |
-| **[KB-488 · Bloco 12 da GUI: o modelo de documento de texto e o `haylen.text`](#kb-488)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-003 · Conferir o Tiny Island no macOS, no Mac Catalyst e no player de desktop](#kb-003)**<br>🟢 low · `test` · 5/10 |
-| **[KB-496 · Bloco 20 da GUI: painéis divididos e o contrato de layout](#kb-496)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-325 · O teste dos bytes que esperam para sair do WebSocket falha às vezes no macOS](#kb-325)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-497 · Bloco 21 da GUI: arrastar e soltar](#kb-497)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-310 · O haylen.json só exige o que a engine e a plataforma realmente precisam](#kb-310)**<br>🟠 high · `fix` · 3/10 |
-| **[KB-500 · Bloco 24 da GUI: quadros de plugins na GPU sem cópia](#kb-500)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-309 · Os shards do sanitizer de endereços perdem a máquina da CI](#kb-309)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-501 · Bloco 25 da GUI: o nó das vistas nativas com o serviço da plataforma e o compositor](#kb-501)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-308 · Conferir na web um app com window.resizable falso](#kb-308)**<br>🟡 medium · `task` · 2/10 |
-| **[KB-502 · Bloco 26 da GUI: vistas nativas nas plataformas da Apple](#kb-502)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-307 · Na web, o canvas do modo de página não acompanha a mudança de densidade da tela](#kb-307)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-503 · Bloco 27 da GUI: vistas nativas no Android](#kb-503)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-306 · Um toque ou clique instantâneo num campo às vezes não começa a edição na web](#kb-306)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-504 · Bloco 28 da GUI: vistas nativas na web](#kb-504)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-305 · No navegador de desktop com tela de alta densidade, o canvas fica preso no tamanho da janela do haylen.json](#kb-305)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-505 · Bloco 29 da GUI: vistas nativas no Windows e no Linux e todas as plataformas juntas](#kb-505)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-302 · A descoberta dos testes do Linux deixa um arquivo na pasta `engine/tests`](#kb-302)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-506 · Bloco 30 da GUI: GUIs em superfícies de saídas e de render targets](#kb-506)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-301 · A tela de erro expõe os seus elementos aos leitores de tela no Windows](#kb-301)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-507 · Bloco 31 da GUI: o editor de texto](#kb-507)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-300 · A tecla segurada no Windows repete no ritmo do sistema](#kb-300)**<br>🟡 medium · `bug` · 4/10 |
-| **[KB-508 · Bloco 32 da GUI: a vista do editor de código](#kb-508)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-299 · O foco pedido por uma GUI não tira o foco que a pessoa já deu](#kb-299)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-509 · Bloco 33 da GUI: os serviços de linguagem do editor de código](#kb-509)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-298 · A página web aborta depois que o runtime termina, e o executor dos testes de GPU esconde](#kb-298)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-510 · Bloco 34 da GUI: o editor de texto rico](#kb-510)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-294 · O teclado do Android não mostra sugestões num campo de texto do app](#kb-294)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-511 · Bloco 35 da GUI: o inspetor e a paleta de comandos](#kb-511)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-293 · Modo do mouse da janela: normal, oculto, travado, preso e preso oculto](#kb-293)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-027 · Vários gamepads ao mesmo tempo sem perder nada em toda plataforma](#kb-027)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-513 · Bloco 37 da GUI: gráficos e seletores de data e hora](#kb-513)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-018 · Medir as texturas de hoje nos aparelhos modestos, como a base de comparação do item de KTX2 e Basis Universal…](#kb-018)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-514 · Bloco 38 da GUI: vistas de mídia](#kb-514)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-009 · Revisar de novo, item por item, a camada de plataforma em SDL3, a RHI, os dispositivos de GPU e os testes em…](#kb-009)**<br>🟠 high · `task` · 3/10 |
-| **[KB-516 · Bloco 40 da GUI: componentes em Lua e as medidas finais](#kb-516)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-008 · Enviar só a região alterada de uma textura dinâmica](#kb-008)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-007 · Rodar os recursos de janela, texto e plataforma do Windows e do Linux numa máquina real, alugada na AWS ou na…](#kb-007)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-303 · Login simulado pelo httpbin no app de fotos, no lugar do plugin sign-in do Tiny Island](#kb-303)**<br>🟠 high · `refactor` · 3/10 |
-| **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-272 · Os builds da CI falham com qualquer aviso nos alvos da engine, para que as correções de avisos tenham um…](#kb-272)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-044 · Estado térmico e de desempenho do sistema em platform::System e haylen.system…](#kb-044)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-037 · Handles e threads de todo objeto 3D](#kb-037)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-034 · Matemática em lote e SIMD](#kb-034)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-038 · Dados em lote entre Lua e C++ sem chamada por objeto](#kb-038)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-028 · Nada silenciado](#kb-028)**<br>🟠 high · `refactor` · 5/10 |
-| **[KB-039 · A API Lua do 3D como uma API só, com as palavras do 2D e de docs/tools/api-policy.md](#kb-039)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-026 · No Apple TV, o analógico de um gamepad não sobe nos menus (só o direcional sobe)](#kb-026)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-025 · O mouse às vezes para por alguns segundos e a janela deixa de receber eventos enquanto um jogo roda: achar a…](#kb-025)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-041 · Seções novas do haylen.json, validadas pelo esquema com erros claros e lidas antes de qualquer Lua](#kb-041)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-024 · Tirar os ganchos de teste da API pública do DebugPlugin](#kb-024)**<br>🟠 high · `refactor` · 5/10 |
-| **[KB-042 · Mouse relativo para câmeras em primeira pessoa e de voo, sobre o window.setMouseMode('locked') e o input.mouseDelta()…](#kb-042)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-023 · Os testes instrumentados das bibliotecas Android rodam pelo haylen test --target android no emulador e num…](#kb-023)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-043 · Acessibilidade no 3D](#kb-043)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-019 · Teste de regressão do cartão de destaque do music-streaming numa janela de iPad mini em retrato, conferindo…](#kb-019)**<br>🟠 high · `test` · 3/10 |
-| **[KB-046 · Compute no gpu::Device](#kb-046)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-017 · Testes pytest das referências de plugins por repositório git (git, ref e path) e do haylen.lock](#kb-017)**<br>🟠 high · `test` · 5/10 |
-| **[KB-047 · Simulação por texturas no nível portátil](#kb-047)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-016 · O check da web confere o carregamento](#kb-016)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-048 · Algoritmos de GPU prontos em graphics::GpuAlgorithms, por compute no nível moderno](#kb-048)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-015 · Testes de UI de PLG-023 em samples/tests/ui-tests/apple e samples/tests/ui-tests/android, que conferem que os…](#kb-015)**<br>🟠 high · `test` · 3/10 |
-| **[KB-049 · Barreiras e hazards](#kb-049)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-517 · Contrato de plugins, bloco 1: a descrição do contrato, os geradores e as checagens](#kb-517)**<br>🔴 critical · `feature` · 7/10 | **[KB-156 · Clipes e trilhas em haylen::animation3d (engine/src/3d/animation/, Lua haylen.animation3d)](#kb-156)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-175 · Corpos moles](#kb-175)**<br>🟡 medium · `feature` · 3/10 | **[KB-173 · Personagem](#kb-173)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-518 · Contrato de plugins, bloco 2: o núcleo, os plugins, os serviços e o escopo de processo](#kb-518)**<br>🔴 critical · `refactor` · 9/10 | **[KB-157 · Esqueletos e skin](#kb-157)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-186 · Navegação no espaço para agentes que voam e nadam](#kb-186)**<br>🟡 medium · `feature` · 3/10 | **[KB-404 · Parar as máquinas de nuvem em execução](#kb-404)**<br>🟡 medium · `task` · 2/10 |
+| **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-158 · Alvos de morph](#kb-158)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-188 · Sentidos da IA](#kb-188)**<br>🟡 medium · `feature` · 7/10 | **[KB-354 · O pacote pronto do OpenSSL que o Varn importa é achado pelo `find_package` no Windows](#kb-354)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-520 · Contrato de plugins, bloco 4: tipos, eventos, tempos de vida e assíncrono pela fronteira](#kb-520)**<br>🔴 critical · `refactor` · 8/10 | **[KB-170 · Formas](#kb-170)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-345 · Os builds de Linux linkam com o lld, que usa muito menos memória que o ld do GNU](#kb-345)**<br>🟡 medium · `improvement` · 4/10 | **[KB-352 · A navegação 3D tem uma corrida entre threads ao assar a navmesh em segundo plano](#kb-352)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-174 · Veículos](#kb-174)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-347 · As informações de debug guardam caminhos relativos, como os nomes de arquivo das macros](#kb-347)**<br>🟡 medium · `improvement` · 5/10 | **[KB-143 · Árvore de nós 3D em haylen::nodes3d (engine/src/3d/nodes/, Lua haylen.nodes3d)](#kb-143)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-055 · Render targets completos em graphics::RenderTarget (hoje só cor)](#kb-055)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-452 · Desenhar de novo o ícone de girar a tela com um SVG bem feito](#kb-452)**<br>🟡 medium · `improvement` · 3/10 | — | — | — | **[KB-344 · Os testes não deixam pastas temporárias para trás e não engolem o erro de apagá-las](#kb-344)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-012 · O AGENTS.md com tudo o que for relevante do que este grupo muda no projeto](#kb-012)**<br>🟠 high · `feature` · 3/10 | **[KB-455 · Abrir projetos no Runner por links haylen-runner://open/url e open/path](#kb-455)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-343 · Os testes parametrizados têm nomes estáveis no CTest](#kb-343)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-456 · Botão para copiar a URL do zip de cada exemplo do playground do site](#kb-456)**<br>🟡 medium · `feature` · 2/10 | — | — | — | **[KB-342 · Dois testes do Lua falham quando a máquina está carregada](#kb-342)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-454 · O comando haylen serve toma a pasta atual quando não recebe pasta](#kb-454)**<br>🟢 low · `improvement` · 2/10 | — | — | — | **[KB-335 · O teste do corpo grande pelo TLS do Varn falha às vezes no Windows arm64](#kb-335)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-069 · Variantes de shader sem explosão](#kb-069)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-334 · O `haylen app verify` de um produto da Apple acha o projeto do último build](#kb-334)**<br>🟠 high · `bug` · 2/10 |
+| **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-333 · No Android, o campo levantado não cai e sobe de novo quando o aparelho gira com o teclado aberto](#kb-333)**<br>🟡 medium · `bug` · 4/10 |
+| **[KB-366 · A camada Lua organizada em `toolkit/`, `runtime/`, `development/` e `debug/`, com um `lua::Module` por módulo e o `haylen.bridge`](#kb-366)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-332 · O teste de UI do tvOS espera o teclado do sistema aceitar teclas antes de digitar](#kb-332)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-331 · A verificação de cada commit pega os avisos que só o GCC e o MSVC dão](#kb-331)**<br>🟡 medium · `improvement` · 5/10 |
+| **[KB-372 · Os dispositivos de GPU dividem as regras do contrato e as peças que não dependem da API](#kb-372)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-330 · No Android, o teclado fecha às vezes quando o aparelho gira com um campo editando](#kb-330)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-373 · Uma tabela de nomes por enum, `core::EnumTable`, com o `EnumNames` ao lado de cada enum no núcleo](#kb-373)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | **[KB-329 · No Mac Catalyst e no iPad, cliques e teclas vêm do UIKit, de qualquer origem](#kb-329)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-374 · A física 2D com o vocabulário, o modelo de formas e os pontos de extensão da física 3D, e o `Character2D`](#kb-374)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-327 · As mensagens da camada SDL não repetem o texto de erro do SDL](#kb-327)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-326 · Um app que redesenha só quando algo muda continua enviando pelo WebSocket enquanto há bytes à espera](#kb-326)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-379 · Uma pilha de rede só, no laço do Varn, com uma API pública em C++, e o Poco sai](#kb-379)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-324 · Corrigir os defeitos confirmados da revisão da RHI no Vulkan](#kb-324)**<br>🟠 high · `fix` · 6/10 |
+| **[KB-380 · A engine recebe a janela e os serviços da plataforma separados, por capacidade, e toda plataforma relata pela API de port](#kb-380)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-323 · Corrigir os defeitos confirmados da revisão da RHI no OpenGL e WebGPU](#kb-323)**<br>🟠 high · `fix` · 6/10 |
+| **[KB-383 · Um `input::InputSystem` com dispositivos registrados por caminho de controle, uma ordem de entrada e ações completas](#kb-383)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-322 · Corrigir os defeitos confirmados da revisão da RHI no Direct3D](#kb-322)**<br>🟠 high · `fix` · 6/10 |
+| **[KB-384 · O áudio com um dono só, decodificadores registrados e um `audio::Spatializer` com o ouvinte 3D](#kb-384)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-321 · Corrigir os defeitos confirmados da revisão da RHI no SDL](#kb-321)**<br>🟠 high · `fix` · 6/10 |
+| **[KB-385 · Assets tipados, registrados pelo plugin dono do tipo, e todo arquivo do pacote como um asset](#kb-385)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-320 · Conferir no Wayland duas telas iguais pelo nome da saída](#kb-320)**<br>🟡 medium · `test` · 2/10 |
+| **[KB-386 · Toda chamada que devolve uma promise termina em `Async`, com o cancelamento nas opções, uma forma de erro e um tempo só para as esperas](#kb-386)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | **[KB-318 · A mensagem de aviso do áudio não repete o texto de erro da biblioteca de áudio](#kb-318)**<br>🟡 medium · `fix` · 2/10 |
+| **[KB-387 · A camada SDL só com o SDL, a janela da página web numa classe e um desktop Wayland nativo no Linux](#kb-387)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-317 · O Vulkan devolve a memória de GPU que sobra depois de uma rajada de cargas](#kb-317)**<br>🟡 medium · `performance` · 4/10 |
+| **[KB-388 · O headless é um port de verdade, com serviços de teste, e o lançamento de apps tem uma pilha só](#kb-388)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | **[KB-316 · No Wayland, a linha de quadros não trava quando a tela apaga ou a janela some](#kb-316)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-389 · Uma só linguagem de animação: esqueleto e pose, clipe, animador, e a máquina de estados sem dimensão](#kb-389)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-315 · O player gera o mesmo identificador quando roda direto uma pasta sem identificador](#kb-315)**<br>🟡 medium · `fix` · 2/10 |
+| **[KB-391 · Uma cena é dona de um `nodes::World`, com as árvores e os subsistemas do seu mundo](#kb-391)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-314 · O projeto do app tem controle total sobre o projeto nativo de cada plataforma](#kb-314)**<br>🟠 high · `task` · 6/10 |
+| **[KB-393 · O vocabulário da API Lua: handles, um verbo para criar e um para acabar, um jeito de ouvir, `save` e `restore`](#kb-393)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-313 · O app escolhe os aparelhos do iOS em que roda: iPhone, iPad ou os dois](#kb-313)**<br>🟠 high · `feature` · 4/10 |
+| **[KB-394 · Cada capacidade de cada plataforma é uma instância com o seu estado, com as mesmas palavras em toda plataforma](#kb-394)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-312 · O haylen test compila o runtime da plataforma desta máquina](#kb-312)**<br>🟠 high · `fix` · 3/10 |
+| **[KB-397 · Tudo numa classe e num namespace em toda linguagem, com a regra de cada linguagem e o seu teste](#kb-397)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-230 · Jolt Physics como dependência em engine/cmake/haylen-dependencies.cmake](#kb-230)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-399 · As pastas, os alvos e os namespaces da plataforma: um namespace por pasta, o runtime numa pasta própria e cada variante ao lado do seu cabeçalho](#kb-399)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-190 · Estruturas espaciais em haylen::spatial3d (engine/src/3d/spatial/, Lua haylen.spatial3d)](#kb-190)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-185 · Consultas e agentes](#kb-185)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-401 · O projeto de testes com as categorias por dimensão, uma categoria para cada módulo 3D e as regras das amostras guardadas](#kb-401)**<br>🟠 high · `test` · 7/10 | — | — | — | — | **[KB-184 · Obstáculos e ligações](#kb-184)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-402 · A API Lua completa: os pontos de extensão do C++ em Lua, a prova da exportação e a referência conferida na hora de rodar](#kb-402)**<br>🟠 high · `test` · 7/10 | — | — | — | — | **[KB-183 · Malha de navegação 3D em haylen::navigation3d pela Recast e Detour](#kb-183)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 | — | — | — | — | **[KB-172 · Restrições](#kb-172)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 | — | — | — | — | **[KB-171 · Camadas de colisão](#kb-171)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 | — | — | — | — | **[KB-169 · Corpos physics3d::Body](#kb-169)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-430 · O OpenGL ES do SwiftShader antigo não registra nenhum erro nos quadros do renderizador 3D](#kb-430)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-168 · Mundo physics3d::World (engine/src/3d/physics/)](#kb-168)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-432 · Componentes de edição de texto e de código na GUI do motor](#kb-432)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-114 · Imagens WebP](#kb-114)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-435 · A GUI aguenta o uso de um editor no celular e no desktop](#kb-435)**<br>🟠 high · `bug` · 5/10 | — | — | — | — | **[KB-106 · Leitor de glTF 2.0 em haylen::gltf (engine/src/3d/gltf/)](#kb-106)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-437 · Componentes de ferramentas e vistas de mídia na GUI](#kb-437)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-053 · Samplers completos](#kb-053)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-052 · Formatos de pixel novos com tabelas de capacidade por API (filtrável, renderizável, mesclável e de storage)](#kb-052)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-444 · A luz da iluminação global de tela do G3D-013 fica parada numa cena parada](#kb-444)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-045 · Usos de buffer separados do modo de atualização em gpu::Device (engine/include/haylen/gpu/Device.hpp)](#kb-045)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 | — | — | — | — | **[KB-032 · Convenções 3D fixas em toda a engine](#kb-032)**<br>🟡 medium · `feature` · 8/10 |
+| **[KB-459 · Controles nativos dentro da GUI do motor, com layout, recorte, ordem e input](#kb-459)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-013 · Conferir a entrada de texto no Windows (numa VM da Azure) e no Mac Catalyst por testes automáticos](#kb-013)**<br>🟠 high · `task` · 3/10 |
+| **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | — | — | — | — | **[KB-003 · Conferir o Tiny Island no macOS, no Mac Catalyst e no player de desktop](#kb-003)**<br>🟢 low · `test` · 5/10 |
+| **[KB-462 · Efeitos 3D de tela e de lente escritos num shader, a partir do Lua](#kb-462)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-325 · O teste dos bytes que esperam para sair do WebSocket falha às vezes no macOS](#kb-325)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-463 · Áudio procedural a partir do Lua](#kb-463)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-310 · O haylen.json só exige o que a engine e a plataforma realmente precisam](#kb-310)**<br>🟠 high · `fix` · 3/10 |
+| **[KB-465 · Desenho próprio e acessibilidade do que o app desenha, numa GUI, a partir do Lua](#kb-465)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-309 · Os shards do sanitizer de endereços perdem a máquina da CI](#kb-309)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-488 · Bloco 12 da GUI: o modelo de documento de texto e o `haylen.text`](#kb-488)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-308 · Conferir na web um app com window.resizable falso](#kb-308)**<br>🟡 medium · `task` · 2/10 |
+| **[KB-496 · Bloco 20 da GUI: painéis divididos e o contrato de layout](#kb-496)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-307 · Na web, o canvas do modo de página não acompanha a mudança de densidade da tela](#kb-307)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-497 · Bloco 21 da GUI: arrastar e soltar](#kb-497)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-306 · Um toque ou clique instantâneo num campo às vezes não começa a edição na web](#kb-306)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-500 · Bloco 24 da GUI: quadros de plugins na GPU sem cópia](#kb-500)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-305 · No navegador de desktop com tela de alta densidade, o canvas fica preso no tamanho da janela do haylen.json](#kb-305)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-501 · Bloco 25 da GUI: o nó das vistas nativas com o serviço da plataforma e o compositor](#kb-501)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-302 · A descoberta dos testes do Linux deixa um arquivo na pasta `engine/tests`](#kb-302)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-502 · Bloco 26 da GUI: vistas nativas nas plataformas da Apple](#kb-502)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-301 · A tela de erro expõe os seus elementos aos leitores de tela no Windows](#kb-301)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-503 · Bloco 27 da GUI: vistas nativas no Android](#kb-503)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-300 · A tecla segurada no Windows repete no ritmo do sistema](#kb-300)**<br>🟡 medium · `bug` · 4/10 |
+| **[KB-504 · Bloco 28 da GUI: vistas nativas na web](#kb-504)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-299 · O foco pedido por uma GUI não tira o foco que a pessoa já deu](#kb-299)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-505 · Bloco 29 da GUI: vistas nativas no Windows e no Linux e todas as plataformas juntas](#kb-505)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-298 · A página web aborta depois que o runtime termina, e o executor dos testes de GPU esconde](#kb-298)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-506 · Bloco 30 da GUI: GUIs em superfícies de saídas e de render targets](#kb-506)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-294 · O teclado do Android não mostra sugestões num campo de texto do app](#kb-294)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-507 · Bloco 31 da GUI: o editor de texto](#kb-507)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-293 · Modo do mouse da janela: normal, oculto, travado, preso e preso oculto](#kb-293)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-508 · Bloco 32 da GUI: a vista do editor de código](#kb-508)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-027 · Vários gamepads ao mesmo tempo sem perder nada em toda plataforma](#kb-027)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-509 · Bloco 33 da GUI: os serviços de linguagem do editor de código](#kb-509)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-018 · Medir as texturas de hoje nos aparelhos modestos, como a base de comparação do item de KTX2 e Basis Universal…](#kb-018)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-510 · Bloco 34 da GUI: o editor de texto rico](#kb-510)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-009 · Revisar de novo, item por item, a camada de plataforma em SDL3, a RHI, os dispositivos de GPU e os testes em…](#kb-009)**<br>🟠 high · `task` · 3/10 |
+| **[KB-511 · Bloco 35 da GUI: o inspetor e a paleta de comandos](#kb-511)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-008 · Enviar só a região alterada de uma textura dinâmica](#kb-008)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-007 · Rodar os recursos de janela, texto e plataforma do Windows e do Linux numa máquina real, alugada na AWS ou na…](#kb-007)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-513 · Bloco 37 da GUI: gráficos e seletores de data e hora](#kb-513)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-303 · Login simulado pelo httpbin no app de fotos, no lugar do plugin sign-in do Tiny Island](#kb-303)**<br>🟠 high · `refactor` · 3/10 |
+| **[KB-514 · Bloco 38 da GUI: vistas de mídia](#kb-514)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-272 · Os builds da CI falham com qualquer aviso nos alvos da engine, para que as correções de avisos tenham um…](#kb-272)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-516 · Bloco 40 da GUI: componentes em Lua e as medidas finais](#kb-516)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-044 · Estado térmico e de desempenho do sistema em platform::System e haylen.system…](#kb-044)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-521 · Contrato de plugins, bloco 5: o núcleo separado da plataforma, da entrada, das cenas e do viewport](#kb-521)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-034 · Matemática em lote e SIMD](#kb-034)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-522 · Contrato de plugins, bloco 6: conteúdo, dados, texto, mídia e ferramentas no contrato](#kb-522)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-028 · Nada silenciado](#kb-028)**<br>🟠 high · `refactor` · 5/10 |
+| **[KB-523 · Contrato de plugins, bloco 7: gráficos no contrato](#kb-523)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-026 · No Apple TV, o analógico de um gamepad não sobe nos menus (só o direcional sobe)](#kb-026)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-524 · Contrato de plugins, bloco 8: simulação, nós e o resto do 2D e do 3D](#kb-524)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-025 · O mouse às vezes para por alguns segundos e a janela deixa de receber eventos enquanto um jogo roda: achar a…](#kb-025)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-525 · Contrato de plugins, bloco 9: a camada Lua no contrato](#kb-525)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-024 · Tirar os ganchos de teste da API pública do DebugPlugin](#kb-024)**<br>🟠 high · `refactor` · 5/10 |
+| **[KB-526 · Contrato de plugins, bloco 10: plugins nativos, binários prontos e vistas nativas](#kb-526)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-023 · Os testes instrumentados das bibliotecas Android rodam pelo haylen test --target android no emulador e num…](#kb-023)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-527 · Contrato de plugins, bloco 11: ports no contrato](#kb-527)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | **[KB-019 · Teste de regressão do cartão de destaque do music-streaming numa janela de iPad mini em retrato, conferindo…](#kb-019)**<br>🟠 high · `test` · 3/10 |
+| **[KB-528 · Contrato de plugins, bloco 12: a GPU e o quadro para middleware](#kb-528)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-017 · Testes pytest das referências de plugins por repositório git (git, ref e path) e do haylen.lock](#kb-017)**<br>🟠 high · `test` · 5/10 |
+| **[KB-529 · Contrato de plugins, bloco 13: recursos do sistema compartilhados e áudio](#kb-529)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-016 · O check da web confere o carregamento](#kb-016)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-530 · Contrato de plugins, bloco 14: ganchos nativos, abertura em segundo plano e produtos extras](#kb-530)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-015 · Testes de UI de PLG-023 em samples/tests/ui-tests/apple e samples/tests/ui-tests/android, que conferem que os…](#kb-015)**<br>🟠 high · `test` · 3/10 |
+| **[KB-531 · Contrato de plugins, bloco 15: binários e arquivos no produto](#kb-531)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-532 · Contrato de plugins, bloco 16: a parte web de um plugin](#kb-532)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-533 · Contrato de plugins, bloco 17: extensões das ferramentas](#kb-533)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | — | — | — | — | — |
+| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
+| **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-037 · Handles e threads de todo objeto 3D](#kb-037)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-038 · Dados em lote entre Lua e C++ sem chamada por objeto](#kb-038)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-039 · A API Lua do 3D como uma API só, com as palavras do 2D e de docs/tools/api-policy.md](#kb-039)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-041 · Seções novas do haylen.json, validadas pelo esquema com erros claros e lidas antes de qualquer Lua](#kb-041)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-042 · Mouse relativo para câmeras em primeira pessoa e de voo, sobre o window.setMouseMode('locked') e o input.mouseDelta()…](#kb-042)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-043 · Acessibilidade no 3D](#kb-043)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-046 · Compute no gpu::Device](#kb-046)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-047 · Simulação por texturas no nível portátil](#kb-047)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-048 · Algoritmos de GPU prontos em graphics::GpuAlgorithms, por compute no nível moderno](#kb-048)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-049 · Barreiras e hazards](#kb-049)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-050 · Draws indiretos](#kb-050)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-054 · Renderização em várias camadas num pass (multiview)](#kb-054)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-056 · Consultas de GPU](#kb-056)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
@@ -344,6 +362,9 @@
 | **[KB-475 · Plugin da Steam no repositório de plugins](#kb-475)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-476 · Plugin dos serviços online da Epic no repositório de plugins](#kb-476)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-515 · Bloco 39 da GUI: as ferramentas de inspeção da GUI](#kb-515)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-534 · Contrato de plugins, bloco 18: runtimes de linguagens como plugins](#kb-534)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-535 · Contrato de plugins, bloco 19: módulos do editor, kit de testes e o guia de cada tipo de plugin](#kb-535)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-536 · Contrato de plugins, bloco 20: perfis de build por canal de distribuição](#kb-536)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -14522,6 +14543,550 @@ Portões: os de todo bloco do plano, e a matriz completa do CI no fim deste bloc
 
 - None
 
+### KB-517
+
+- **Title:** Contrato de plugins, bloco 1: a descrição do contrato, os geradores e as checagens
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 7
+- **Parent:** [KB-365](#kb-365)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O contrato de plugins passa a ser descrito em arquivos JSON de `engine/contract/`, um por contexto, com o esquema `tools/haylen/schemas/contract.schema.json` e o `contract.json` com a versão e o resumo dos arquivos. O gerador em `tools/haylen/contract/` escreve os cabeçalhos em C da fronteira e a camada C++ de cada serviço (a classe que chama e a base que implementa), formatados e no padrão de escrita, e o código gerado fica no repositório como a única exceção à regra de código gerado. O comando `haylen engine contract --check` gera de novo numa pasta temporária e falha numa diferença com a árvore, numa descrição que quebra o esquema ou as regras de entrada do desenho (função de criação sem struct de opções, booleano que não é a chave única, enum sem nomes, função sem thread ou sem erros) e num resumo que mudou sem a versão crescer, e roda no job `format` do CI. O cabeçalho `HaylenContract.h` é escrito à mão com os tipos de valor, o `HaylenStruct` com `type`, `flags` e `next`, os resultados, os erros, os callbacks, os sinks, os objetos, os donos e a assinatura da entrada. O primeiro contexto descrito é o `core.json`, com os serviços do núcleo. Testes em `tools/tests/contract/` cobrem cada tipo de valor e de entrada, cada regra quebrada com a sua frase e o resumo sem versão nova, e `tools/tests/repository/test_contract.py` falha num arquivo gerado editado à mão. Docs: `docs/tools/contract.md`, `docs/reference/commands.md` e a exceção do código gerado no `AGENTS.md`.
+
+#### Acceptance criteria
+
+- [ ] O comando `haylen engine contract --check` passa na árvore e falha em cada regra quebrada com uma frase que nomeia o arquivo e a entrada.
+- [ ] Mudar um arquivo da descrição sem crescer a versão falha a checagem.
+- [ ] Um arquivo gerado editado à mão falha os testes do repositório.
+- [ ] O CI roda a checagem no job `format`.
+- [ ] O guia `docs/tools/contract.md` e o `AGENTS.md` descrevem a descrição, o gerador e a exceção, no presente.
+
+#### Attachments
+
+- None
+
+### KB-518
+
+- **Title:** Contrato de plugins, bloco 2: o núcleo, os plugins, os serviços e o escopo de processo
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 9
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-517](#kb-517)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O núcleo em `engine/src/core/kernel/` carrega as definições dos plugins, guarda o registro de serviços, monta o conjunto de plugins e os inicia e para na ordem das dependências. O `core::PluginSet` tem `add`, `remove` e `choose` e é conferido inteiro antes de qualquer início: outra versão do contrato, um serviço exigido sem provedor, dois provedores sem escolha e um ciclo param a partida com a frase que nomeia os dois lados. A entrada de cada plugin preenche a definição com a versão do contrato primeiro, e o núcleo recusa outra versão antes de ler o resto. Um plugin pode embrulhar um serviço e receber o provedor que embrulha. O `plugins::Plugin`, o `PluginRegistry`, o `Engine::addPlugin`, o `getPlugin`, o `Application::addPlugins` e o `getSections` saem, e cada embutido ganha a sua definição. O bloco também traz o escopo de processo que o SDK fechado de serviços online pediu: um plugin de processo começa uma vez no ponto mais cedo de cada plataforma (o `main` dos desktops, o `willFinishLaunching` da Apple, o início do processo no Android e a carga da página na web), sobrevive a todo motor que o app recria, tem `startProcess` e `stopProcess` além de `start` e `stop` por motor, começa nas fases `haylen.launch.early`, `platform` e `ready` ordenadas por `before` e `after`, publica eventos que esperam o próximo motor e pode encerrar o processo antes do primeiro motor com `haylen.core.Process.exit`, que responde `unsupported` no iOS, iPadOS, tvOS e visionOS. As checagens de desenvolvimento conferem a thread de cada chamada, o tipo de cada struct, as structs exigidas que ninguém conhece e os callbacks nunca liberados. Testes: um plugin de teste em C11 que dá e usa serviços só pela camada C, a recusa de outra versão, cada falha do conjunto, a troca de um embutido, o embrulho de um serviço, cada checagem com a sua frase, e um plugin de processo que começa uma vez em três reinícios do motor, roda as fases na ordem, entrega eventos ao próximo motor e encerra o player de desktop com o seu status e motivo. Docs: `docs/core/plugins.md` e a referência gerada do `core.json`.
+
+#### Acceptance criteria
+
+- [ ] Um plugin escrito em C11 dá e usa serviços pela camada C, num teste.
+- [ ] Um app troca um embutido por outro que dá o mesmo serviço, num teste, e dois provedores sem escolha param a partida com os dois nomes.
+- [ ] Um plugin de processo começa uma única vez em três reinícios do motor, num teste.
+- [ ] Um evento publicado sem motor chega ao próximo motor, num teste.
+- [ ] O código antigo saiu: `plugins::Plugin`, `PluginRegistry`, `getPlugin`, `addPlugins` e `getSections`.
+- [ ] O guia `docs/core/plugins.md` descreve definições, conjunto, escopos, fases, serviços e embrulhos, no presente.
+
+#### Attachments
+
+- None
+
+### KB-519
+
+- **Title:** Contrato de plugins, bloco 3: os estágios do quadro
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 7
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-518](#kb-518)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O executor de estágios roda o quadro como a lista com nome `platform`, `input`, `preUpdate`, `fixedUpdate`, `update`, `lateUpdate`, `prepareRender`, `render`, `ui`, `overlay` e `endFrame`, com os ganchos ordenados por `before` e `after` e depois pelo conjunto, estágios que plugins acrescentam em relação a outros e um `HaylenStageContext` único para todo gancho. O `Engine::frame` vira essa lista junto do [KB-036](#kb-036). As perguntas de todo quadro viram avisos: `isAnimating` vira `Frames.requestFrame(owner)`, `isFrameComplete` vira `markIncomplete`, `isCapturingBack` vira o evento `BackRequested`, `packageChanged` vira o evento `PackageChanged` e `event` vira ouvintes do serviço de entrada. O `Nodes3DPlugin` e o `Animation3DPlugin` pedem quadros enquanto algo se move. Testes: a ordem dos ganchos entre embutidos e plugins de teste, um plugin antes de um embutido, um estágio de plugin que outro engancha, um ciclo recusado, um app em `onChange` que continua desenhando um animador 3D que toca (que falha sem a correção) e a volta consumida pela UI antes de sair do app. Capturas de todas as categorias do projeto de testes antes e depois. Docs: o quadro de `docs/core/architecture.md`, `docs/core/plugins.md` e `docs/core/lifecycle.md`.
+
+#### Acceptance criteria
+
+- [ ] Um plugin roda antes de um embutido num estágio, por `before`, com um teste da ordem.
+- [ ] Um app em `onChange` continua desenhando um animador 3D que toca, num teste que falha sem a correção.
+- [ ] As capturas de todas as categorias são iguais antes e depois.
+- [ ] O código antigo saiu: `isAnimating`, `isFrameComplete`, `isCapturingBack`, `packageChanged` e `event` como ganchos de plugin.
+- [ ] Os docs descrevem o quadro como estágios, no presente.
+
+#### Attachments
+
+- None
+
+### KB-520
+
+- **Title:** Contrato de plugins, bloco 4: tipos, eventos, tempos de vida e assíncrono pela fronteira
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 8
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-519](#kb-519)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O `core::TypeBuilder` monta os acessores do contrato a partir dos ponteiros de membro, e o serviço `haylen.core.Types` deixa um plugin em C registrar tipos, propriedades, métodos e eventos. Todo evento do barramento vira uma struct da descrição, e `haylen.core.Events` ouve por nome de tipo, com donos e prioridades, e publica eventos de plugins. O `haylen.core.Lifetimes` transforma um `core::LifetimeSource` num `HaylenOwner` que encerra e libera tudo o que registrou, na thread do quadro. O `haylen.core.Jobs` agenda trabalho nos pools e nas filas seriais com dependências. As operações assíncronas têm callback de conclusão, dono e um handle que cancela. As opções aceitam cadeias `next`, lidas, puladas ou recusadas com `unsupported` quando são exigidas e desconhecidas. O núcleo ganha os registros do catálogo: sinks do log, o profiler com zonas e sinks, os marcadores de `haylen.core.Frames` legíveis de qualquer thread e o `haylen.core.StartHolds`, que o `Engine::holdStart` vira, para um plugin segurar o começo do app com limite. Testes: um tipo de plugin em C animado por tween e listado no inspetor, um evento de plugin ouvido em C++ e em C, um dono que libera cada callback uma vez, um job que termina na thread do quadro, uma opção encadeada lida, pulada e recusada, um sink de log e um de profiler que recebem tudo, uma espera de começo com limite, e um quadro repetido que cruza o contrato sem alocar no `test::AllocationTracker`. Docs: `docs/core/types.md`, `docs/core/events.md` e `docs/core/plugins.md`.
+
+#### Acceptance criteria
+
+- [ ] Um tipo registrado por um plugin em C tem a sua propriedade animada por nome e listada no inspetor, num teste.
+- [ ] Um quadro repetido que cruza eventos, estágios e serviços não aloca, num teste.
+- [ ] Um dono que termina libera cada callback exatamente uma vez, num teste.
+- [ ] Um plugin segura o começo do app até liberar ou até o limite, num teste.
+- [ ] Os docs de tipos, eventos e plugins descrevem o contrato, no presente.
+
+#### Attachments
+
+- None
+
+### KB-521
+
+- **Title:** Contrato de plugins, bloco 5: o núcleo separado da plataforma, da entrada, das cenas e do viewport
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-520](#kb-520)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365) e anda junto do [KB-378](#kb-378). O `core::Engine` se divide no núcleo e nos plugins centrais: `haylen.platform` com janela, telas, saídas, sistema, entrada de texto, acessibilidade e links em `platform.json`, dado pelo runtime de cada plataforma, `haylen.input` em `input.json` com aparelhos, mapa de ações, gestos, o evento de volta e os registros de aparelhos, reconhecedores e filtros, e o viewport, as cenas, os timers e os tweens nos seus plugins e descrições. A entrada ganha o que os plugins de lojas, de consoles e de controles especiais pedem: as saídas dos aparelhos (vibração, force feedback, luzes e gatilhos adaptativos), os usuários com o pareamento de aparelhos e usuários (um usuário só nas plataformas sem usuários) e o registro de provedores de glifos, que dizem à UI que figura mostra cada botão do aparelho ativo. Os getters que esses serviços substituem saem do `core::Engine`. A seção `engine` do `haylen.json` (`remove` e `choose`) entra no esquema, e as ferramentas escrevem no projeto gerado só as entradas dos plugins do conjunto. Testes: um app que tira um embutido e outro que escolhe entre dois provedores, em C++ e pelo `haylen.json`, um embutido tirado que outro exige com os dois nomes, o projeto gerado que liga só o conjunto, um aparelho de plugin que manda eventos da sua thread com tempo e recebe vibração, dois usuários com dois controles, um provedor de glifos que muda as figuras da UI, e os testes de entrada, cenas e tweens pelos serviços. Docs: `docs/platform/platform.md`, `docs/input/input.md`, `docs/core/scenes.md` e `docs/reference/haylen-json.md`.
+
+#### Acceptance criteria
+
+- [ ] Um app tira um embutido e escolhe um provedor pelo `haylen.json`, num teste.
+- [ ] Um aparelho de entrada de plugin manda eventos de outra thread e recebe vibração, num teste.
+- [ ] Dois usuários ficam pareados com dois controles, num teste.
+- [ ] O código antigo saiu: os getters de serviço do `core::Engine`.
+- [ ] Os docs e a referência do `haylen.json` descrevem o estado novo, no presente.
+
+#### Attachments
+
+- None
+
+### KB-522
+
+- **Title:** Contrato de plugins, bloco 6: conteúdo, dados, texto, mídia e ferramentas no contrato
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-521](#kb-521)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Assets, conteúdo e pacote, armazenamento, localização, conversa, texto, áudio, vídeo, rede, depuração e desenvolvimento ganham as suas descrições e passam a se achar só por serviços: a navegação chega ao `ResumeStore`, a UI ao `FontLibrary`, a física e as estatísticas ao `Drawings` e ao `Monitors`, e os cabeçalhos públicos do texto e do vídeo não recebem mais o host interno. Os dados ganham os registros que os casos de plugins pedem: sistemas de arquivos por esquema, para um arquivo escolhido por `content://`, por URL com escopo de segurança ou por handle de arquivo do navegador carregar como asset e pelo `io` sem cópia em bytes, montagens de pacote para mods e conteúdo de usuários, fontes de catálogos de localização e provedores de chaves de conteúdo no escopo de processo para releases protegidas. Cada plugin vai para a pasta e o namespace do seu subsistema, `engine/src/plugins/` fica só com o conjunto e o `LiveObjects` vai para `core/`. O teste do repositório `test_plugin_boundary.py` falha numa classe concreta de plugin fora da sua pasta, num contexto que inclui `plugins/` e num plugin fora da pasta do subsistema. Testes: cada serviço mantém os seus testes pelo contrato, um plugin que troca o `ResumeStore` e mantém a navegação, um comando de console e uma janela de depuração de plugin, um sistema de arquivos de teste que carrega uma textura, um pacote montado que cobre um asset, uma fonte de catálogo remota que muda um texto e um provedor de chaves que abre uma release protegida. Docs: os guias de cada contexto e a referência de cada descrição.
+
+#### Acceptance criteria
+
+- [ ] Um arquivo de um sistema de arquivos de plugin carrega como textura sem cópia em bytes, num teste.
+- [ ] Um plugin troca o `ResumeStore` e a navegação continua salva, num teste.
+- [ ] Um provedor de chaves de plugin abre uma release protegida, num teste.
+- [ ] O teste do repositório falha num `getPlugin` de classe concreta fora do arquivo do plugin, num contexto que inclui `plugins/` e num plugin fora da pasta do seu subsistema.
+- [ ] Os docs de cada contexto descrevem o estado novo, no presente.
+
+#### Attachments
+
+- None
+
+### KB-523
+
+- **Title:** Contrato de plugins, bloco 7: gráficos no contrato
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 9
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-522](#kb-522), [KB-076](#kb-076)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Os dispositivos de GPU são descritos em `gpu.json`, com cada comando, capacidades, linguagens de shader e ferramentas de captura, e cada API vira uma contribuição de `GpuDevices`. O `graphics.json` descreve o `graphics.Device` e o `FrameComposer` com as fontes de quadro como registro. O `Renderer2D` é descrito com o que os blocos 1, 5, 6 e 10 da GUI trazem e com uma entrada em lote que envia uma lista de desenho como buffer de comandos, e o `Renderer3D` com passes, pós-efeitos, materiais e parâmetros de shader como registros. A UI, as ferramentas de depuração, as transições de cena e a camada Lua passam a esses serviços, e as buscas do `Graphics2DPlugin` e do `Graphics3DPlugin` saem. Testes: uma fonte de quadro de plugin entre telas 2D e vistas 3D, um pós-efeito de plugin, uma lista enviada em lote que desenha o mesmo quadro que as chamadas uma a uma no `gpu::NullDevice` e o teste de alocação de um quadro de UI repetido pela entrada em lote. O tempo de CPU dos samples de stress de sprites e de UI não cresce, e as capturas de toda categoria de gráficos, 2D, 3D, interface e texto são iguais antes e depois. Docs: `docs/graphics/rendering.md`, `docs/graphics/rhi.md`, `docs/2d/graphics.md` e `docs/3d/graphics.md`.
+
+#### Acceptance criteria
+
+- [ ] Um pós-efeito e uma fonte de quadro de plugin desenham, num teste.
+- [ ] Uma lista de desenho em lote desenha o mesmo quadro que as chamadas uma a uma, num teste.
+- [ ] O tempo de CPU dos samples de stress não cresce, medido antes e depois.
+- [ ] O código antigo saiu: as buscas do `Graphics2DPlugin` e do `Graphics3DPlugin`.
+- [ ] Os docs de gráficos descrevem o estado novo, no presente.
+
+#### Attachments
+
+- None
+
+### KB-524
+
+- **Title:** Contrato de plugins, bloco 8: simulação, nós e o resto do 2D e do 3D
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-523](#kb-523), [KB-156](#kb-156), [KB-157](#kb-157), [KB-367](#kb-367)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). A física 2D e 3D é descrita com mundos, corpos e formas como handles de tipos registrados, backends como registros que o app escolhe, ganchos de passo e materiais de plugins por opções encadeadas. A navegação 2D e 3D tem backends como registros, as partículas têm módulos como registro e a animação tem trilhas e nós de mistura como registros. Os nós 2D e 3D têm tipos de componente como registros, junto do [KB-357](#kb-357), e o Tiled, o espacial, o procedural e a IA ganham as suas descrições. Testes: um backend de física de plugin que troca o embutido do 3D roda os testes de física da categoria 3D do projeto de testes sem janela, um tipo de componente de nós 3D de plugin, um módulo de partículas de plugin e os testes de hoje pelos serviços. Capturas das categorias de física, partículas, animação, Tiled e nós antes e depois. Docs: os guias de `docs/2d/` e `docs/3d/` e a referência de cada descrição.
+
+#### Acceptance criteria
+
+- [ ] Um backend de física 3D de plugin passa os testes de física do projeto de testes, num teste.
+- [ ] Um tipo de componente de nós 3D e um módulo de partículas de plugin funcionam, em testes.
+- [ ] As capturas das categorias afetadas são iguais antes e depois.
+- [ ] Os guias de 2D e 3D descrevem o estado novo, no presente.
+
+#### Attachments
+
+- None
+
+### KB-525
+
+- **Title:** Contrato de plugins, bloco 9: a camada Lua no contrato
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-524](#kb-524), [KB-366](#kb-366)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). A camada Lua vira o plugin `haylen.lua`, cujos bindings chegam a todo serviço só pela camada C++ gerada, e um teste do repositório falha num arquivo de `engine/lua/` que inclui um cabeçalho fora do contrato, do toolkit Lua e do Varn. Os módulos Lua viram contribuições de `haylen.lua.Modules`, em fonte Lua de um plugin ou montados a partir de tipos registrados. A exposição genérica mostra os tipos registrados de plugins como classes Lua com propriedades e métodos, e `haylen.plugins.service(name)` mostra os serviços marcados para scripts. Plugins em Lua engancham estágios com `before`, `after` e donos, ouvem e publicam eventos, contribuem para registros e dão serviços. O `lua_State` e o agendador do Varn são serviços só de código fonte. Um teste do repositório confere que toda entrada da descrição chega ao Lua ou diz por que não chega. Testes em `engine/lua/tests/`: o tipo de um plugin em C usado do Lua sem cola, um plugin Lua que troca um serviço embutido e outro que engancha um estágio antes de um embutido, e o módulo Lua de um plugin binário a partir da sua pasta `source/`. Docs: `docs/core/lua.md`, `docs/lua-api/plugins.md` e `docs/lua-api/stages.md`.
+
+#### Acceptance criteria
+
+- [ ] O tipo de um plugin em C funciona no Lua sem código de cola, num teste.
+- [ ] Um plugin em Lua troca um serviço embutido, num teste.
+- [ ] O teste do repositório falha numa entrada da descrição que não chega ao Lua sem motivo.
+- [ ] O código antigo saiu: `ScriptPlugin::addModule` como caminho dos plugins.
+- [ ] As páginas novas estão nos dois índices e descrevem o estado novo, no presente.
+
+#### Attachments
+
+- None
+
+### KB-526
+
+- **Title:** Contrato de plugins, bloco 10: plugins nativos, binários prontos e vistas nativas
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 9
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-525](#kb-525)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365) e cobre o que o [KB-219](#kb-219) pede. O `HaylenNativeApi` entra no contrato: a ponte, os streams, as telas, as coberturas, as bordas reservadas e o registro de vistas nativas viram serviços, e uma biblioteca nativa vira um plugin cuja entrada recebe o núcleo. O `plugin.json` troca `interface` por `contract` e ganha a contribuição `enginePlugin`, com a parte de engine de cada plataforma, pronta ou em projeto CMake, e o seu símbolo de entrada. Todo backend liga as partes de engine do conjunto, estáticas na Apple, no Android, na web e nas releases, e como bibliotecas compartilhadas no player de desktop. O `haylen plugin package` compila a parte de engine para cada plataforma, deixa global só o símbolo de entrada, recusa objetos LTO e serviços só de fonte e grava a versão do contrato, e a preparação recusa um binário ou um `plugin.json` de outra versão. As faces nativas de Objective-C, Swift, Java, Kotlin e JavaScript, o modelo de plugin e o plugin de demonstração passam ao contrato, e os plugins do repositório irmão mudam na mesma janela. As vistas nativas do [KB-459](#kb-459) são feitas aqui como serviços do contrato. Testes: a parte de engine do plugin de demonstração, compilada pronta pelo `haylen plugin package`, dá um serviço e um handler da ponte no player de desktop, no simulador do iOS, no emulador do Android e no navegador, com testes das ferramentas para as regras de empacotamento e as recusas. Docs: `docs/platform/plugins.md`, `docs/reference/plugin-json.md` e `docs/lua-api/native.md`.
+
+#### Acceptance criteria
+
+- [ ] A parte de engine pronta do plugin de demonstração roda no desktop, no iOS, no Android e na web, num teste em cada um.
+- [ ] Um binário ou um `plugin.json` de outra versão do contrato para a preparação com as duas versões na frase.
+- [ ] O `haylen plugin package` deixa global só o símbolo de entrada em toda plataforma, num teste.
+- [ ] O código antigo saiu: `HaylenNative.h` e o campo `interface`.
+- [ ] Os plugins do repositório irmão seguem o contrato novo.
+
+#### Attachments
+
+- None
+
+### KB-527
+
+- **Title:** Contrato de plugins, bloco 11: ports no contrato
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-526](#kb-526)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O serviço de embutir (`embedding.json`) descreve criar, rodar um quadro, entregar eventos, suspender e destruir, que são o `platform::Player` e o `port::Host` de hoje, e todo runtime de `engine/src/platform/` passa a ele. Os serviços de `port::Services` viram serviços de plataforma do contrato, dados pelo plugin de plataforma de cada runtime, com a resposta única da engine onde falta um. O `port::Contract::kVersion` e o `HAYLEN_PORT_CONTRACT_VERSION` dão lugar à versão do contrato. O port de teste de `engine/tests/data/port` e a prova de port externo de `tools/tests/extensions` passam ao contrato. Testes: `haylen test --port` toca o seu app pelo serviço de embutir, um port de outra versão para na configuração com as duas versões, e o port externo compila, verifica e roda o seu app. Docs: `docs/platform/ports.md` e o parágrafo de ports do `AGENTS.md`.
+
+#### Acceptance criteria
+
+- [ ] O port de teste toca o seu app pelo serviço de embutir, num teste.
+- [ ] Um port de outra versão para na configuração com as duas versões na frase.
+- [ ] O port externo compila, verifica e roda o seu app.
+- [ ] O código antigo saiu: `port::Contract::kVersion` e `HAYLEN_PORT_CONTRACT_VERSION`.
+
+#### Attachments
+
+- None
+
+### KB-528
+
+- **Title:** Contrato de plugins, bloco 12: a GPU e o quadro para middleware
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 9
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-523](#kb-523), [KB-061](#kb-061)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Upscalers e geração de quadros dos fabricantes de GPU, redução de latência, runtimes de XR, middleware de UI e de efeitos e plugins de câmera e vídeo precisam descer abaixo da API gráfica da Haylen, e o contrato dá isso de propósito. O `haylen.gpu.NativeInterop` entrega os objetos nativos de cada API (Vulkan, Direct3D 12 e 11, Metal, OpenGL e OpenGL ES com a sua thread, e WebGPU), o objeto nativo e o estado de uma textura ou buffer, e um escopo nativo dentro de um passe do grafo de render que entrega o buffer ou a lista de comandos e recebe de volta os estados que o plugin declara, conferidos no desenvolvimento. O estágio de processo `haylen.gpu.deviceCreation` deixa plugins pedirem extensões, recursos, camadas, o adaptador e uma biblioteca que carrega antes na criação do dispositivo, ou criarem o dispositivo eles mesmos, como o OpenXR faz com o Vulkan, e um pedido exigido que uma API não atende passa para a próxima API da ordem do app. O `graphics.Device.importImage` faz texturas sem cópia de `CVPixelBuffer`, `IOSurface`, `AHardwareBuffer`, handles compartilhados do DXGI, buffers DMA do Linux e `VideoFrame` da web, com YUV e liberação por fence, e os streams de vídeo passam a esse caminho. O renderizador 3D publica os dados do quadro (cor, profundidade, vetores de movimento, máscara reativa, exposição e a cor sem a GUI) com o jitter e as matrizes de cada vista. O `haylen.graphics.Presenter` adquire e apresenta as imagens das swapchains e pode ser embrulhado para inserir quadros gerados, com os marcadores do quadro e o gancho `beforeInputSample`. O `haylen.platform.FrameDriver` decide quando um quadro começa e um runtime de XR o troca, e as saídas do compositor ganham taps com a imagem de cada quadro. Testes: um plugin de GPU roda um passe nativo em cada API no `haylen-gpu-tests` e confere os pixels, uma extensão exigida ligada e uma impossível que passa para a próxima API, uma imagem de cada tipo importada e lida de volta, um presenter que insere um quadro com a contagem de apresentações, um frame driver que fixa o ritmo do host sem janela e um tap que recebe cada imagem. Capturas das categorias de 3D, gráficos e interface antes e depois. Docs: `docs/graphics/rhi.md`, `docs/graphics/rendering.md` e `docs/3d/graphics.md`.
+
+#### Acceptance criteria
+
+- [ ] Um plugin roda um passe nativo em cada API gráfica e os pixels conferem, nos testes de GPU.
+- [ ] Uma imagem da plataforma vira textura sem cópia em cada plataforma que tem esse tipo de imagem, num teste.
+- [ ] Um presenter de plugin insere quadros entre os quadros do app, num teste.
+- [ ] Um pedido exigido na criação do dispositivo que uma API não atende passa para a próxima API, num teste.
+- [ ] As capturas das categorias afetadas são iguais antes e depois, e o tempo de CPU dos samples de stress não cresce.
+- [ ] Os docs de RHI, renderização e gráficos 3D descrevem o estado novo, no presente.
+
+#### Attachments
+
+- None
+
+### KB-529
+
+- **Title:** Contrato de plugins, bloco 13: recursos do sistema compartilhados e áudio
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-522](#kb-522), [KB-384](#kb-384)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Chat de voz, players de vídeo, middleware de áudio, sessões de AR e o próprio app disputam recursos únicos do sistema, e hoje quem escreve por último ganha. Cada recurso vira um serviço que recebe pedidos com dono e os combina por uma regra escrita: a sessão de áudio (a gravação vence só reprodução, o modo de voz vale quando algum pedido pede voz, a mistura com outros apps só quando todo pedido aceita), manter a tela ligada, a trava de orientação, a barra de status e o indicador de início, tela cheia com os modos do mouse e o cursor, e a taxa de quadros. Cada serviço publica o estado combinado e as interrupções, e as funções do app, como `window.lockOrientation`, `window.setKeepScreenOn` e a sessão de áudio do `haylen.json`, viram pedidos do dono do app. O áudio ganha o `haylen.audio.Output`, a saída de cada plataforma com o callback de render na thread de tempo real (o worklet na web), e o `haylen.audio.Input`, a captura por um pedido da sessão. O mixer embutido renderiza pelo `Output`, o módulo Lua `haylen.audio` se liga ao serviço `Mixer` (assim um provedor completo mantém a API Lua) e o mix ganha um tap. Testes: um pedido de voz e um de reprodução combinados como a regra diz no host sem janela com as chamadas da plataforma gravadas, no simulador do iOS e no emulador do Android, a trava de orientação de um plugin acima da trava do app e liberada com o dono, um provedor de teste do `Mixer` que troca o embutido e toca os testes de áudio do projeto de testes, um plugin de áudio tirado que outro exige falhando com os dois nomes, e o callback de tempo real sem alocação. Docs: `docs/audio/` e `docs/platform/`.
+
+#### Acceptance criteria
+
+- [ ] Pedidos de voz e de reprodução da sessão de áudio se combinam pela regra, em testes no host sem janela, no iOS e no Android.
+- [ ] Um provedor de plugin troca o `Mixer` e o `haylen.audio` continua funcionando, num teste.
+- [ ] Um pedido termina junto com o seu dono, num teste.
+- [ ] O callback de tempo real não aloca, num teste.
+- [ ] Os docs de áudio e de plataforma descrevem o estado novo, no presente.
+
+#### Attachments
+
+- None
+
+### KB-530
+
+- **Title:** Contrato de plugins, bloco 14: ganchos nativos, abertura em segundo plano e produtos extras
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-521](#kb-521), [KB-526](#kb-526)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O `haylen.platform.NativeHandles` entrega a janela e a vista de cada plataforma (`NSWindow`, a cena e o view controller do UIKit, a janela nativa e a activity do Android, o `HWND`, a janela do X11 ou a superfície do Wayland e o canvas da web), com a thread de cada uma, e o `haylen.platform.MainThread` roda uma função na thread principal, assim um plugin de desktop abre um diálogo filho, um ícone na bandeja ou um menu no dock. O Windows ganha o `haylen.platform.WindowsMessages`. A contribuição `androidManifest` junta atributos e filhos de `<application>` e da `dev.haylen.HaylenActivity` no manifesto do app, que é como um plugin chega à activity da engine para picture in picture, para a categoria de jogos dos carros e para as categorias de óculos de XR. A contribuição `fileType` declara tipos de documento em todos os backends, e o arquivo aberto chega como `fileOpened`. O `haylen.storage.SharedContainer` dá a pasta do grupo de apps que widgets, Live Activities e extensões leem. A contribuição `companionApp` traz apps de watchOS e de Wear OS, que não rodam a engine. Entram também a contribuição `appVariant`, um segundo produto que roda a engine com parte do conteúdo, como um App Clip, com os limites de 15 MB e 100 MB conferidos pelo `app verify`, e o motor de segundo plano, que roda `source/background.lua` sem janela quando o sistema abre o processo para uma tarefa em segundo plano, com o evento `backgroundTaskStarted` e o `task:complete`. Testes: um plugin pega a janela nativa e roda na thread principal em toda plataforma e consome uma mensagem no Windows, um manifesto mesclado com a categoria de carro e um atributo em conflito, um arquivo aberto com o app nos desktops, no Android e no navegador, um widget que lê o que o app escreveu no simulador do iOS, um companheiro de cada plataforma que compila, um App Clip que compila e falha o `app verify` acima do limite, e uma tarefa em segundo plano que o simulador do iOS e o emulador do Android disparam e que termina no prazo. Docs: `docs/platform/plugins.md`, `docs/reference/plugin-json.md`, `docs/core/lifecycle.md` e `docs/tools/distribution.md`.
+
+#### Acceptance criteria
+
+- [ ] Um plugin recebe a janela nativa em toda plataforma, num teste em cada uma.
+- [ ] Um plugin muda um atributo da activity da engine pelo `androidManifest`, e um conflito nomeia os dois donos, em testes.
+- [ ] Um arquivo de um tipo declarado abre o app e chega como `fileOpened`, em testes no desktop, no Android e na web.
+- [ ] Um widget lê o que o app escreveu no contêiner compartilhado, num teste no simulador do iOS.
+- [ ] Um App Clip roda a engine com parte do conteúdo e o `app verify` confere o limite, e uma tarefa em segundo plano roda `source/background.lua` sem janela, em testes no simulador do iOS e no emulador do Android.
+- [ ] Os docs descrevem o estado novo, no presente.
+
+#### Attachments
+
+- None
+
+### KB-531
+
+- **Title:** Contrato de plugins, bloco 15: binários e arquivos no produto
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-526](#kb-526)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365) e cobre o que o [KB-283](#kb-283) pede, a lista de cobertura de binários do coordenador e as contribuições de arquivos no produto que o SDK fechado de serviços online pediu. A contribuição `productLibrary` coloca bibliotecas prontas de terceiros no produto de cada plataforma (frameworks e xcframeworks na Apple, um `.so` por ABI em `jniLibs` no Android, uma DLL ao lado do executável no Windows, um `.so` em `lib/` no `RUNPATH` do Linux e um arquivo estático de wasm na web), escolhidas pela fatia do SDK. As contribuições `productFile` e `helperExecutable` colocam arquivos e executáveis auxiliares no produto, e a `launcher` nomeia o executável que o pacote, o instalador, o AppImage, o `.deb`, a entrada de desktop e os depots da Steam iniciam, como o lançador de um anti-cheat. A contribuição `license` junta as licenças nos avisos do produto, e a `toolchainRequirement` declara o Xcode, o SDK de compilação do Android, o plugin do Gradle, o Kotlin, o Java, o NDK, o Emscripten, o toolset do MSVC ou o Clang mais antigos que o plugin aceita. A preparação confere todo binário pronto: arquiteturas e interface binária da fatia, sistema mais antigo, nada de bitcode ou objetos LTO, alinhamento de 16 KB de todo segmento ELF no Android (que o Google Play exige a partir de 1º de fevereiro de 2027 para apps que miram o Android 15 ou mais novo), a identidade da assinatura dos frameworks da Apple e o manifesto de privacidade dos SDKs da lista da Apple. Toda release assina cada executável e biblioteca do produto, com o runtime endurecido no macOS e com o `signtool` no Windows quando há certificado. Uma entrada de plugin do `haylen.json` aceita `archive` com `sha256`, guardada no cache e fixada no `haylen.lock`, para fornecedores entregarem um zip por versão. Testes: um plugin de produto compilado pelos testes para cada plataforma entrega uma biblioteca, um auxiliar e um lançador que inicia o app com um token que o app confere, no Windows, no Linux e no macOS, com a biblioteca carregada no emulador do Android e no simulador do iOS, e cada checagem recusada com a sua frase, um auxiliar sem assinatura, um arquivo com hash errado e uma release de arquivo sem fixação. Docs: `docs/platform/plugins.md`, `docs/reference/plugin-json.md`, `docs/reference/haylen-json.md` e `docs/tools/distribution.md`.
+
+#### Acceptance criteria
+
+- [ ] Um plugin pronto com biblioteca, auxiliar e lançador funciona no produto do Windows, do Linux e do macOS, num teste em cada um.
+- [ ] Uma biblioteca do Android sem alinhamento de 16 KB para a preparação com a frase que nomeia o plugin e o arquivo.
+- [ ] Toda release assina cada binário do produto, num teste.
+- [ ] Um plugin por arquivo com hash errado para a preparação, num teste.
+- [ ] Os docs e as referências descrevem as contribuições novas, no presente.
+
+#### Attachments
+
+- None
+
+### KB-532
+
+- **Title:** Contrato de plugins, bloco 16: a parte web de um plugin
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-526](#kb-526)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). A parte web de um plugin tem dois lados: o módulo da página, com o documento, os scripts dos SDKs e as telas, e a parte de engine, ligada no app, que roda com a engine, num worker dedicado no modo Worker. Os dois conversam pela ponte, e no modo Worker a página manda quadros como `ImageBitmap` ou `VideoFrame` transferíveis. A contribuição `webScript` carrega o script de um SDK pelo endereço com o hash `integrity`, ou da pasta do plugin, uma vez por endereço. A `webPolicy` acrescenta fontes à Content Security Policy, recursos à Permissions-Policy e as necessidades de isolamento, com os donos nomeados num conflito, e o site leva um `<meta>` e o `headers.json`, que o `haylen app run` e o `haylen app serve` aplicam. A `serviceWorker` acrescenta scripts ao service worker único do site (push, cliques em notificações, sincronização e caches), e a `webManifest` junta chaves ao `manifest.webmanifest`, que o push da web no iOS exige. As chamadas que o navegador só permite depois de um gesto são marcadas na descrição e respondem `denied` com o motivo quando a ativação acabou. A `wellKnownFile` gera os arquivos de associação de links universais, App Links e pagamentos no `haylen app package`. Testes: um plugin web de teste carrega um script com hash e recusa um com hash diferente, acrescenta uma fonte que a página aplica, recebe um push pelo service worker, instala pelo manifesto, chama uma função de gesto dentro da ativação e é negado depois dela e manda quadros da página para a engine, cada um no modo de página e no modo Worker, no Chromium, no Firefox e no WebKit. Docs: `docs/platform/plugins.md` e `docs/tools/distribution.md`.
+
+#### Acceptance criteria
+
+- [ ] Um script com hash diferente não carrega, num teste.
+- [ ] Um push chega pelo service worker do site, num teste.
+- [ ] Todo teste web de plugin passa no modo de página e no modo Worker.
+- [ ] Uma chamada de gesto depois do fim da ativação responde `denied` com o motivo, num teste.
+- [ ] Os docs descrevem a parte web e os cabeçalhos de cada hospedagem, no presente.
+
+#### Attachments
+
+- None
+
+### KB-533
+
+- **Title:** Contrato de plugins, bloco 17: extensões das ferramentas
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-517](#kb-517), [KB-531](#kb-531)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Uma extensão das ferramentas é um processo que as ferramentas iniciam e com o qual falam por uma mensagem JSON por linha, descrita em `engine/contract/tooling.json` na mesma versão do contrato, assim qualquer linguagem e qualquer executável fechado estendem as ferramentas. A contribuição `toolExtension` diz os tipos e o comando de cada host: um pacote Python na pasta `tooling/` do plugin, que o uv roda pela trava do próprio plugin, ou um executável pronto para `windows-x64`, `linux-x64`, `linux-arm64`, `macos-arm64` e `macos-x64`. Os tipos entram no fluxo: `command` como `haylen plugin run`, `importer`, `assetProcessor` e `compiler` na preparação e no desenvolvimento com recarga, `preparationStep`, `buildStep`, `packageStep` (como o catálogo de integridade de um anti-cheat), `packageFormat`, `symbolProcessor` (que recebe a pasta `symbols/` de cada release para os relatórios de crash), `contentPublisher`, `signer` e `report` (coleta de dados, tamanho por plugin e licenças). Um plugin pode dizer em que formatos de pacote funciona, e outro formato para com os dois nomes. Parâmetros `secret` vêm só do ambiente e só chegam às extensões. A contribuição `developmentEnvironment` põe variáveis nos processos das execuções de Debug, como o id do app que um SDK de loja lê fora do seu cliente. Uma mudança na parte nativa de um plugin numa execução de Debug compila e inicia o processo de novo com a sessão de desenvolvimento. O backend de desktop ganha o formato `msix`, o pacote do Windows com identidade que compras e push da loja do Windows exigem, assinado com o certificado que o ambiente nomeia. Testes: uma extensão de teste de cada tipo em Python e como executável pronto, rodada por fluxos gravados, um segredo que nunca chega a projeto, pacote ou log, uma entrada mudada que refaz a preparação e uma igual que não refaz, o ambiente de desenvolvimento no player de desktop e em nenhum produto, e uma parte nativa mudada que reinicia o player com a sessão. Docs: `docs/tools/extensions.md`, `docs/reference/commands.md` e `docs/reference/plugin-json.md`.
+
+#### Acceptance criteria
+
+- [ ] Cada tipo de extensão roda em Python e como executável pronto, em testes.
+- [ ] Um parâmetro secreto nunca aparece em projeto, pacote ou log, num teste.
+- [ ] A preparação continua determinística com extensões, num teste.
+- [ ] Uma mudança numa parte nativa reinicia o app de Debug com a sessão, num teste.
+- [ ] O `haylen app package --format msix` gera um pacote MSIX assinado que instala e abre o app, num teste no Windows.
+- [ ] O guia `docs/tools/extensions.md` descreve o protocolo e cada tipo, no presente.
+
+#### Attachments
+
+- None
+
+### KB-534
+
+- **Title:** Contrato de plugins, bloco 18: runtimes de linguagens como plugins
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 7
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-525](#kb-525), [KB-533](#kb-533)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Um runtime de C#, JavaScript, Python, convidados WebAssembly ou outra linguagem é um plugin como a camada Lua e recebe o que o Lua tem. A contribuição `languageRuntime` declara o tipo de app, a pasta no pacote, as extensões dos fontes e a entrada, e o `kind` do `haylen.json` aceita os tipos dos runtimes que o app lista. O registro `haylen.core.Applications` dá a aplicação de cada tipo, e o player pede ao registro a aplicação do tipo do pacote. Uma extensão `compiler` transforma os fontes no que o runtime carrega. O runtime registra o tipo de conteúdo do seu código compilado no catálogo das releases protegidas, como o `LuaBytecode`, e a verificação de release falha em fontes simples de toda linguagem registrada. Onde a capacidade `executableMemory` é falsa, como no iOS, no tvOS, no visionOS e nos consoles, as ferramentas recusam um runtime que só compila em tempo de execução. O runtime dá à sessão de desenvolvimento a sua extensão de recarga e um adaptador de depuração servido em `--debugger-port`. Um runtime de teste de uma linguagem pequena escrito em C, com a sua extensão `compiler`, prova tudo isso. Testes: um app do tipo de teste roda no host sem janela e no player de desktop, recarrega um fonte mudado, para num breakpoint pelo adaptador, entrega o código compilado cifrado numa release que a verificação aceita e falha a verificação com um fonte simples. Docs: `docs/core/languages.md`.
+
+#### Acceptance criteria
+
+- [ ] Um app de outra linguagem roda pelo registro de aplicações, num teste.
+- [ ] O app de teste recarrega um fonte e para num breakpoint no desenvolvimento, em testes.
+- [ ] A verificação de release falha num fonte simples de uma linguagem registrada, num teste.
+- [ ] Um runtime só com compilação em tempo de execução é recusado para iOS, num teste.
+- [ ] O guia `docs/core/languages.md` descreve como escrever um runtime, no presente.
+
+#### Attachments
+
+- None
+
+### KB-535
+
+- **Title:** Contrato de plugins, bloco 19: módulos do editor, kit de testes e o guia de cada tipo de plugin
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-526](#kb-526), [KB-533](#kb-533), [KB-408](#kb-408)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365) e cobre o que o [KB-224](#kb-224) pede. A contribuição `editorModule` nomeia um módulo ES do plugin que o editor web carrega com um contexto do contrato do editor: inspetores e editores de propriedade por nome de tipo sobre os metadados do [KB-222](#kb-222), gizmos, painéis e comandos, com um teste de página que carrega um módulo no contrato do editor do runtime. O SDK instala o `haylen::test` com um núcleo sem janela, a plataforma nula, o dispositivo de GPU nulo e falsos de todo serviço gerados da descrição, que gravam as chamadas, e `haylen test --plugin <pasta>` roda os testes do plugin ali e os testes de UI nos aparelhos. O `templates/plugin` ganha uma parte de engine, uma parte de processo, uma extensão das ferramentas e uma pasta `tests/`, que compilam e passam em toda plataforma no primeiro build. O plugin de demonstração do projeto de testes usa todo mecanismo do contrato, com um teste do projeto para cada um. O guia `docs/platform/plugin-kinds.md` lista cada tipo de plugin, de anúncios a runtimes de linguagens, com os mecanismos que usa, as contribuições de cada plataforma, as regras das lojas e os limites de cada plataforma, como vídeo protegido que nunca vira textura, extensões que nunca rodam a engine, a falta de webview no tvOS e o fim do Google Play Instant em dezembro de 2025. Testes: os falsos gerados gravam chamadas e respondem o que o teste define, o `haylen test --plugin` roda os testes do plugin do modelo, o modelo compila e roda em toda plataforma e o projeto de testes roda os testes novos sem janela. Docs: `docs/platform/plugins.md` e `docs/tools/testing.md`.
+
+#### Acceptance criteria
+
+- [ ] Um módulo de editor de plugin carrega no contrato do editor, num teste de página.
+- [ ] O `haylen test --plugin` roda os testes de um plugin com os falsos gerados.
+- [ ] Um plugin novo do modelo compila e roda em toda plataforma no primeiro build.
+- [ ] O guia `docs/platform/plugin-kinds.md` cobre todo tipo de plugin e está nos índices.
+
+#### Attachments
+
+- None
+
+### KB-536
+
+- **Title:** Contrato de plugins, bloco 20: perfis de build por canal de distribuição
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-531](#kb-531), [KB-533](#kb-533)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Um jogo costuma entregar plugins diferentes por loja: o SDK de uma loja só no build dela, o sandbox só no build da Mac App Store e um atualizador só no build direto. A seção `profiles` do `haylen.json` nomeia perfis, cada um acrescenta e tira plugins, define parâmetros e nomeia os seus formatos de pacote, e todo comando de app aceita `--profile`. O perfil fica no `haylen-preparation.json`, cada perfil tem a sua pasta de build e o `haylen project inspect` mostra o perfil e a origem de cada valor. Debug e Release continuam declarando o mesmo dentro de um perfil. Testes: dois perfis de um app preparam plugins e parâmetros diferentes, um perfil da Steam empacota os depots com o seu plugin de loja e um perfil direto sem ele, e o `ConfigurationDeclarationsTest` confere Debug e Release de cada perfil. Docs: `docs/reference/haylen-json.md` e `docs/tools/distribution.md`.
+
+#### Acceptance criteria
+
+- [ ] Dois perfis de um app preparam plugins diferentes, num teste.
+- [ ] Debug e Release de cada perfil declaram o mesmo, no `ConfigurationDeclarationsTest`.
+- [ ] A referência do `haylen.json` descreve os perfis, no presente.
+
+#### Attachments
+
+- None
+
+### KB-537
+
+- **Title:** Contrato de plugins, bloco 21: a prova, os docs e o fechamento
+- **Status:** todo
+- **Type:** test
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-527](#kb-527), [KB-528](#kb-528), [KB-529](#kb-529), [KB-530](#kb-530), [KB-532](#kb-532), [KB-534](#kb-534), [KB-535](#kb-535), [KB-536](#kb-536)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine consumers` compila a camada Lua e os plugins de armazenamento e física 2D como arquivos estáticos separados só contra os cabeçalhos do SDK instalado, liga no player sem janela e roda os seus testes ali. Um deles compila como biblioteca compartilhada com outras opções de compilador que as da engine, como a outra configuração do runtime do MSVC no Windows e o GCC no Linux, e carrega no player de desktop. O projeto de testes roda inteiro sem janela, o plugin de teste de cada mecanismo roda em toda plataforma que ele nomeia, e os testes de UI dos samples que usam plugins rodam em toda plataforma. Os samples, os modelos de apps C++ e de plugins e os samples C++ passam à camada C++ gerada onde os blocos anteriores não passaram. O `AGENTS.md` ganha a regra do contrato, os parágrafos de plugins e de ports, a seção de plugins nativos com escopos, contribuições do produto, a parte web, extensões das ferramentas e runtimes de linguagens, a seção de bindings Lua e o layout do repositório, e o `docs/tools/api-policy.md` ganha o contrato como API pública de C++ e de plugins. A árvore de docs fica completa com `docs/core/plugins.md`, `docs/tools/contract.md`, `docs/tools/extensions.md`, `docs/platform/plugin-kinds.md` e `docs/reference/contract.md`, todos nos índices, com as regras do `DocsTest` para a referência gerada. Roda a matriz completa do CI no `main`.
+
+#### Acceptance criteria
+
+- [ ] Dois embutidos compilam à parte só contra o SDK instalado e passam os seus testes, e um deles carrega como biblioteca compartilhada com outras opções de compilador.
+- [ ] O plugin de teste de cada mecanismo passa em toda plataforma que ele nomeia.
+- [ ] O `AGENTS.md` e os docs descrevem o contrato inteiro, no presente.
+- [ ] A matriz completa do CI passa no `main`.
+- [ ] O [KB-365](#kb-365) fecha com todos os critérios marcados.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -14546,7 +15111,7 @@ Portões: os de todo bloco do plano, e a matriz completa do CI no fim deste bloc
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-517. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-538. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
