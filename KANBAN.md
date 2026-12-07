@@ -15318,6 +15318,10 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as 
 - [ ] O que toca aparece nos controles do sistema e os comandos remotos chegam ao app, em testes.
 - [ ] O README descreve o uso no carro em cada plataforma.
 
+#### Progress
+
+- Em 2026-12-07 a Apple deu à conta pessoal do dono a permissão do CarPlay para apps de áudio (o framework CarPlay). A permissão de navegação, pedida para `com.haylen.cardashboard`, ainda espera a resposta. A permissão é ligada no App ID `com.haylen.music` quando este cartão começar, junto com o perfil que assina o app.
+
 #### Attachments
 
 - None
