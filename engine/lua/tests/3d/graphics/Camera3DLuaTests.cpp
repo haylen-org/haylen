@@ -139,7 +139,9 @@ TEST_F(Camera3DLuaTest, AnswersWithClearSentencesForWrongValues) {
 
     EXPECT_NE(lua("graphics3d.newCamera({fieldOfVeiw = 1})").find("Unknown option \"fieldOfVeiw\"."), std::string::npos);
     EXPECT_NE(lua("camera.fieldOfView = 4").find("The field of view of a camera must be an angle above 0 and below pi radians."), std::string::npos);
-    EXPECT_NE(lua("camera.viewport = {x = 0.5, y = 0, width = 0.6, height = 1}").find("The viewport and the scissor of a camera must be parts of its destination, from 0 to 1 on each axis, with a width and a height above 0."), std::string::npos);
+    EXPECT_NE(lua("camera.viewport = {x = 0.5, y = 0, width = 0, height = 1}").find("The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0."), std::string::npos);
+    EXPECT_NE(lua("camera.scissor = {x = 0, y = 0 / 0, width = 1, height = 1}").find("The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0."), std::string::npos);
+    EXPECT_EQ(lua("camera.viewport = {x = -0.25, y = 0, width = 1.5, height = 1} return camera.viewport.x"), "-0.25");
     EXPECT_NE(lua("camera.physical = {aperture = 0}").find("The focal length, the sensor, the aperture, the shutter time and the ISO of a physical camera must be finite numbers above 0."), std::string::npos);
     EXPECT_NE(lua("camera.projection = 'fisheye'").find("fisheye"), std::string::npos);
     EXPECT_NE(lua("camera:lookAt(camera.position)").find("A camera cannot look at its own position, so the point it looks at must lie apart from it."), std::string::npos);

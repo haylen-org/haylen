@@ -61,8 +61,8 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `whitePoint` | number | `4` | The light that `'reinhard'` takes to white, 1 or more. |
 | `grading` | table | changes nothing | The grading of the colors of the view, with `temperature`, `tint`, `hue`, `saturation`, `contrast`, `brightness`, `lift`, `gamma`, `gain`, `lut`, a color table of the asset type `colorLut`, and `lutStrength`, as [color grading](../3d/rendering.md#color-grading) describes. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `obliquePlane` | `Plane` or `nil` | `nil` | A plane of the world that replaces the near plane, which faces away from the camera. |
-| `viewport` | `Rect` | `{x = 0, y = 0, width = 1, height = 1}` | The part of the destination the view covers, from 0 to 1 on each axis. |
-| `scissor` | `Rect` or `nil` | `nil` | The part of the destination outside which the view draws nothing, the viewport when `nil`. |
+| `viewport` | `Rect` | `{x = 0, y = 0, width = 1, height = 1}` | The part of the destination the view covers, from 0 to 1 on each axis. It may reach past the edges, and the view then draws only the part inside the destination. |
+| `scissor` | `Rect` or `nil` | `nil` | The part of the destination outside which the view draws nothing, the viewport when `nil`. It may reach past the edges too. |
 | `layers` | integer | `0xFFFFFFFF` | The layers the camera sees, as bits. |
 | `clear` | string | `'color'` | `'color'`, `'image'`, `'depth'` or `'none'`, what the view holds before it draws, as the [guide](../3d/cameras.md#what-a-view-clears) explains. A camera that clears to `'image'` without a background image raises `A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.` when it draws. |
 | `clearColor` | `Color` | black | The color that `'color'` and `'image'` clear to. |
@@ -95,7 +95,7 @@ A value that a check refuses raises its sentence:
 - `The field of view of a camera must be an angle above 0 and below pi radians.`
 - `The orthographic size of a camera must be a finite number of meters above 0.`
 - `The exposure of a camera must be a finite number above 0.`
-- `The viewport and the scissor of a camera must be parts of its destination, from 0 to 1 on each axis, with a width and a height above 0.`
+- `The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0.`
 - `The focal length, the sensor, the aperture, the shutter time and the ISO of a physical camera must be finite numbers above 0.`
 - `The white point of a camera must be a finite number of 1 or more.`
 - `The stops of the automatic exposure of a camera must be finite numbers, with the least at most the most.`
@@ -630,7 +630,7 @@ A view draws a render world through a camera into the frame. The [rendering guid
 
 ### graphics3d.render(world, camera, options)
 
-Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or of the capture that `graphics.beginCapture` opened, covering the `viewport` of the camera. A stereo camera draws a view for each eye and lays them out by the `layout` of its `stereo`, as the [guide](../3d/cameras.md#stereo) shows. Call it in the `render` hook of a scene. The view draws the world as it is when the frame ends, so a change later in the same frame shows in this frame too.
+Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or of the capture that `graphics.beginCapture` opened, covering the `viewport` of the camera. A viewport that reaches past the destination keeps the projection of its whole part and draws only what lies inside the destination, and a view wholly outside it draws nothing. A stereo camera draws a view for each eye and lays them out by the `layout` of its `stereo`, as the [guide](../3d/cameras.md#stereo) shows. Call it in the `render` hook of a scene. The view draws the world as it is when the frame ends, so a change later in the same frame shows in this frame too.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

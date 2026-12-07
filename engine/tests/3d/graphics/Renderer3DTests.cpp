@@ -275,6 +275,21 @@ TEST_F(Renderer3DTest, SkipsWhatTheCameraCannotSee) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
 }
 
+// A viewport that reaches past the screen keeps the view of its whole part and draws what lies on the screen, and a view wholly off the screen draws nothing.
+TEST_F(Renderer3DTest, DrawsThePartOfAViewportOnTheScreen) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    camera.viewport = {-0.5F, 0.25F, 1.0F, 1.0F};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().views, 1U);
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1);
+
+    camera.viewport = {1.25F, 0.0F, 0.5F, 1.0F};
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().views, 0U);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 1U);
+}
+
 // A thousand triangles of two materials added in shuffled order draw with one change of pipeline for each material, since opaque and masked surfaces sort by pipeline first.
 TEST_F(Renderer3DTest, SortsShuffledDrawsSoEachPipelineAppliesOnce) {
     const Material3D opaque = Material3D::create();

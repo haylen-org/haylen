@@ -230,7 +230,7 @@ class Camera3D final {
     // A plane of the world that replaces the near plane, so nothing in front of the camera and behind the plane draws, such as the world behind a mirror or a portal. The plane faces away from the camera, which lies behind it.
     std::optional<math::Plane> obliquePlane{};
 
-    // The part of the destination the view covers, and the part outside which it draws nothing, from (0, 0) at the top-left to (1, 1) at the bottom-right. The scissor is the viewport when it has none.
+    // The part of the destination the view covers, and the part outside which it draws nothing, from (0, 0) at the top-left to (1, 1) at the bottom-right. Both may reach past the edges of the destination, such as a pane that scrolls half off the screen, whose view keeps the projection of its whole viewport and draws only inside the destination. The scissor is the viewport when it has none.
     math::Rect viewport{0.0F, 0.0F, 1.0F, 1.0F};
     std::optional<math::Rect> scissor{};
 

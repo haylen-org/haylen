@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -10,6 +11,8 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Photometry.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 
@@ -206,10 +209,23 @@ TEST_F(Camera3DTest, CoversItsViewportOfTheDestination) {
     EXPECT_NEAR(camera.project({0.5F, 0.5F, 0.5F}, destination).x - 150.0F, facingOrigin().project({0.5F, 0.5F, 0.5F}, kSquare).x - 50.0F, kTolerance);
 }
 
+// A viewport that reaches past the destination, such as a pane scrolled half off the screen, keeps the projection of its whole part.
+TEST_F(Camera3DTest, KeepsTheViewOfAViewportThatReachesPastTheDestination) {
+    Camera3D camera = facingOrigin();
+    camera.viewport = {-0.5F, 0.0F, 1.0F, 1.0F};
+
+    const math::Rect area = camera.getViewArea(kSquare);
+    EXPECT_EQ(area, (math::Rect{-50.0F, 0.0F, 100.0F, 100.0F}));
+    EXPECT_NEAR(camera.project({0.0F, 0.0F, 0.0F}, kSquare).x, 0.0F, kTolerance);
+    EXPECT_NEAR(camera.getRay({0.0F, 50.0F}, kSquare).direction.x, 0.0F, kTolerance);
+}
+
 TEST_F(Camera3DTest, RefusesWhatItCannotUseWithClearSentences) {
     Camera3D camera = facingOrigin();
-    camera.viewport = {0.5F, 0.0F, 0.6F, 1.0F};
-    EXPECT_EQ(refusal([&] { (void)camera.getViewArea(kSquare); }), "The viewport and the scissor of a camera must be parts of its destination, from 0 to 1 on each axis, with a width and a height above 0.");
+    camera.viewport = {0.5F, 0.0F, 0.0F, 1.0F};
+    EXPECT_EQ(refusal([&] { (void)camera.getViewArea(kSquare); }), "The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0.");
+    camera.viewport = {std::numeric_limits<float>::infinity(), 0.0F, 0.5F, 1.0F};
+    EXPECT_EQ(refusal([&] { (void)camera.getViewArea(kSquare); }), "The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0.");
 
     camera.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
     camera.fieldOfView = 4.0F;

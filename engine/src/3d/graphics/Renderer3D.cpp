@@ -3696,6 +3696,12 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         throw std::invalid_argument(std::format("A 3D view of {} by {} pixels at the resolution scale {} draws {} by {} pixels, more than this device holds in an image, {} pixels on a side. Lower the resolution scale of the camera.", size.x, size.y, camera.resolutionScale, scaledWidth, scaledHeight, largest));
     }
 
+    // A view whose viewport and scissor lie wholly outside the destination shows nothing, so it draws nothing.
+    const math::Rect shown = camera.scissor ? State::placePart(*camera.scissor, destination).intersection(area) : area;
+    if (shown.intersection(destination).isEmpty()) {
+        return;
+    }
+
     if (!camera.stereo) {
         const math::Mat4 projection = camera.getProjectionMatrix(size, current.depth.depthRange, current.depth.reversedDepth);
         const State::Sight sight{.camera = &camera, .position = camera.position, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getViewMatrix(), .projection = projection, .area = area};

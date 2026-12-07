@@ -559,7 +559,7 @@ scene.push({
 | `minZoom`, `maxZoom` | number | `0.05`, `20` | The limits of every zoom change. The smallest zoom must be above 0 and not above the largest, or the assignment raises `The smallest zoom must be above 0 and not above the largest zoom.` or `The largest zoom must not be below the smallest zoom.`. |
 | `rotation` | number | `0` | The rotation of the view in radians. |
 | `ignoreRotation` | boolean | `false` | Keeps the view upright, ignoring `rotation` and the rotation of the shake. |
-| `viewport` | Rect or nil | `nil` | The part of the screen the camera draws into, in design coordinates, for split screens and minimaps. The value `nil` covers the whole visible area. |
+| `viewport` | Rect or nil | `nil` | The part of the screen the camera draws into, in design coordinates, for split screens and minimaps. It may reach past the edges of the screen, and the canvas then draws only the part on the screen with the view of the whole viewport. The value `nil` covers the whole visible area. |
 | `limits` | Rect or nil | `nil` | The world area the view stays inside while following or clamping. A limit smaller than the view centers the view on it. |
 | `limitSmoothing` | boolean | `false` | With position smoothing, eases the view into the limits instead of stopping it at them. |
 | `positionSmoothing` | boolean | `false` | Eases the position toward the target at `positionSmoothingSpeed`, and the zoom of `camera:frame` too. |

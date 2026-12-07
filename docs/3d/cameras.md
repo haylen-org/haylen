@@ -71,6 +71,23 @@ print(camera:verticalFieldOfView(16 / 9), camera:appliedExposure())
 
 The `viewport` is the part of the destination that the view covers, from `(0, 0)` at the top-left to `(1, 1)` at the bottom-right. Two cameras with the left and the right halves draw a split screen, and a small viewport in a corner draws a rear-view mirror. The `scissor` is the part outside which the view draws nothing, the viewport when it has none.
 
+A viewport may reach past the edges of the destination, such as a pane of the UI that scrolls half off the screen or a pane that a GUI laid out in the frame before the window turned. The view keeps the projection of its whole viewport, so what it shows does not squeeze or move, and it draws only the part that lies inside the destination and the scissor, the way a graphics API clips a viewport. A view whose viewport and scissor lie wholly outside the destination draws nothing and costs nothing. A scissor may reach past the edges as well, and the destination cuts it.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local viewport = require('haylen.viewport')
+
+local world = graphics3d.newRenderWorld()
+local camera = graphics3d.newCamera({position = m.vec3(0, 1, 5)})
+
+-- The pane starts a quarter of its width left of the screen, and the view draws its right three quarters.
+local visible = viewport.visibleRect()
+local pane = {x = visible.x - 200, y = visible.y, width = 800, height = visible.height}
+camera.viewport = {x = (pane.x - visible.x) / visible.width, y = 0, width = pane.width / visible.width, height = 1}
+graphics3d.render(world, camera)
+```
+
 The `layers` of a camera are bits, and the camera draws only what shares a bit with them, such as a camera of a minimap that skips the effects of the player.
 
 ## What a view clears

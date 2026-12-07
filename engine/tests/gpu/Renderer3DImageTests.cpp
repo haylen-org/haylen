@@ -853,6 +853,39 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
+// A view whose viewport reaches past the left edge of the image keeps the projection of its whole viewport and draws only its part inside the image, over the view of the whole image under it.
+TEST_P(GpuRenderer3DTest, DrawsThePartOfAViewportInsideTheImage) {
+    triangle = makeTriangle();
+    addAt(triangle, 0.0F, math::Color::fromHex(0xFF0000FFU));
+    graphics3d::Camera3D backdrop = camera;
+    backdrop.clearColor = math::Color::fromHex(0x0000FFFFU);
+    backdrop.layers = 0;
+    camera.viewport = math::Rect{-0.5F, 0.0F, 1.0F, 1.0F};
+
+    // clang-format off
+    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &backdrop](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        graphics3d::Renderer3D& renderer = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        renderer.render(world, backdrop);
+        renderer.render(world, camera, {.order = 1});
+        engine.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+    fixture->frames(2);
+    std::optional<graphics::Image> image;
+    const core::LifetimeSource reading;
+    // clang-format off
+    fixture->engine().getGraphics().readTarget(target, [&image](std::optional<graphics::Image> read, const std::string&) {
+        image = std::move(read);
+    }, reading.getLifetime());
+    // clang-format on
+    ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
+
+    expectColor(*image, 1, kSize / 2, math::Color::fromHex(0xFF0000FFU));
+    expectColor(*image, kSize / 2 - 2, 1, math::Color::black());
+    expectColor(*image, kSize - 2, kSize / 2, math::Color::fromHex(0x0000FFFFU));
+}
+
 // A lit scene with the shadows of the sun, ambient occlusion, subpixel morphological antialiasing, bloom, the lens flare of a lamp, whose ghosts cross the image through its middle, and an automatic exposure, captured at 896 by 512 pixels in one tile and in four tiles of 448 pixels, whose guard bands reach across both seams inside the image, comes out the same both ways, so the tiles meet without a seam.
 TEST_P(GpuRenderer3DTest, CapturesTheSameImageInTilesAsInOneTile) {
     constexpr int kWidth = 896;

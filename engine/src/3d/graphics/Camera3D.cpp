@@ -404,9 +404,9 @@ void Camera3D::checkExposure(float value) {
 }
 
 void Camera3D::checkPart(const math::Rect& value) {
-    const bool inside = value.x >= 0.0F && value.y >= 0.0F && value.width > 0.0F && value.height > 0.0F && value.x + value.width <= 1.0F && value.y + value.height <= 1.0F;
-    if (!inside) {
-        throw std::invalid_argument("The viewport and the scissor of a camera must be parts of its destination, from 0 to 1 on each axis, with a width and a height above 0.");
+    const bool valid = std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.width) && std::isfinite(value.height) && value.width > 0.0F && value.height > 0.0F;
+    if (!valid) {
+        throw std::invalid_argument("The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0.");
     }
 }
 

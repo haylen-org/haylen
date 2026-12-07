@@ -280,4 +280,37 @@ TEST_F(Renderer3DLuaTest, AnswersWithClearSentencesForWrongCalls) {
     EXPECT_NE(lua("graphics3d.render(world, camera)").find("A 3D view draws only while the frame draws, such as in the render hook of a scene."), std::string::npos);
 }
 
+// A landscape app laid out on a wide phone draws a pane over the stage that its GUI laid out the frame before, so the frame in which the window turns to portrait places the pane past the edges of the new visible area, which the view clips instead of refusing.
+TEST(Renderer3DTurnLuaTest, DrawsAPaneLaidOutBeforeTheWindowTurned) {
+    // clang-format off
+    test::LuaFixture fixture{{{"haylen.json", R"({"orientation": "landscape", "design": {"width": 1920, "height": 1080, "scaling": "expand"}})"}, {"source/main.lua", R"(
+        local m = require('haylen.math')
+        local graphics3d = require('haylen.graphics3d')
+        local viewport = require('haylen.viewport')
+        local world = graphics3d.newRenderWorld()
+        local camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)})
+        local stage
+        require('haylen.scene').push({render = function()
+            local visible = viewport.visibleRect()
+            local view = stage or visible
+            local ok, message = pcall(function()
+                camera.viewport = {x = (view.x - visible.x) / visible.width, y = (view.y - visible.y) / visible.height, width = view.width / visible.width, height = view.height / visible.height}
+                graphics3d.render(world, camera)
+            end)
+            left = camera.viewport.x
+            renderError = renderError or (not ok and message or nil)
+            stage = visible
+        end})
+    )"}}};
+    // clang-format on
+
+    fixture.host().resize({2340.0F, 1080.0F});
+    fixture.frames(2);
+    fixture.host().resize({1080.0F, 2340.0F});
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(renderError)"), "nil");
+    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().views, 1U);
+    EXPECT_EQ(fixture.lua("return tostring(left < 0)"), "true") << "The pane starts left of the visible area of the turned window.";
+}
+
 } // namespace haylen::lua::graphics3d
