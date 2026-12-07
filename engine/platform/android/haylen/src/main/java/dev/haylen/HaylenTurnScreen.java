@@ -85,7 +85,7 @@ final class HaylenTurnScreen {
         ImageView symbol = new ImageView(activity);
         symbol.setImageResource(R.drawable.haylen_turn_device);
         symbol.setColorFilter(text);
-        symbol.setRotation(landscape ? 90.0f : 0.0f);
+        symbol.setRotation(landscape ? -90.0f : 0.0f);
         symbol.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         int size = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 96.0f, activity.getResources().getDisplayMetrics()));
 

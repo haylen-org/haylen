@@ -1,5 +1,14 @@
-// The splash of a Haylen page and its turn screen, which the default shell of `haylen_add_app` and the loader of the web backend share with the style of `haylen-splash.css`. It follows the elements of the page by their ids: `#splash` with `#splash-logo`, which a page may leave out to show the bar alone, `#splash-progress` with `#splash-bar`, `#splash-percent`, `#splash-status` and `#splash-details`, and `#turn` with `#turn-caption`, which a page may leave out to show the app as the browser holds it.
+// The splash of a Haylen page and its turn screen, which the default shell of `haylen_add_app` and the loader of the web backend share with the style of `haylen-splash.css`. It follows the elements of the page by their ids: `#splash` with `#splash-logo`, which a page may leave out to show the bar alone, `#splash-progress` with `#splash-bar`, `#splash-percent`, `#splash-status` and `#splash-details`, and `#turn` with the empty `<svg>` of `#turn-icon`, which it draws, and `#turn-caption`, which a page may leave out to show the app as the browser holds it.
 class HaylenSplash {
+    // The symbol of the turn screen, which the turn screens of Android and Apple platforms draw with the same lines: a phone held upright with a home indicator at its bottom, between two arrows that turn it clockwise. The style of `#turn-icon` turns it a quarter for an app of landscape.
+    static kTurnIcon =
+        '<g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">' +
+        '<rect x="32" y="22" width="32" height="52" rx="6"/>' +
+        '<path d="M43 66.5H53" stroke-width="3"/>' +
+        '<path d="M28 13.36A40 40 0 0 1 85.59 34.32M77.43 30.51L85.59 34.32L89.4 26.17"/>' +
+        '<path d="M68 82.64A40 40 0 0 1 10.41 61.68M18.57 65.49L10.41 61.68L6.6 69.83"/>' +
+        "</g>";
+
     constructor(page) {
         this.splash = page.getElementById("splash");
         this.logo = page.getElementById("splash-logo");
@@ -9,8 +18,12 @@ class HaylenSplash {
         this.status = page.getElementById("splash-status");
         this.details = page.getElementById("splash-details");
         this.turnScreen = page.getElementById("turn");
+        this.turnIcon = page.getElementById("turn-icon");
         this.turnCaption = page.getElementById("turn-caption");
         this.started = false;
+        if (this.turnIcon !== null) {
+            this.turnIcon.innerHTML = HaylenSplash.kTurnIcon;
+        }
     }
 
     // Shows the content of a splash that waited with the class `starting` for its logo.
@@ -56,6 +69,9 @@ class HaylenSplash {
         }
 
         this.turnCaption.textContent = "Turn your device to " + orientation + ".";
+        if (this.turnIcon !== null) {
+            this.turnIcon.classList.toggle("landscape", orientation === "landscape");
+        }
         this.turnScreen.hidden = !turn;
     }
 

@@ -1,12 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A tablet held upright, whose frame the turn screen tints with the color of its text and turns for an app of landscape. -->
+<!-- The symbol of the turn screen, drawn with the lines of the turn screen of the web: a phone held upright with a home indicator at its bottom, between two arrows that turn it clockwise. The turn screen tints it with the color of its text and turns it a quarter for an app of landscape. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="96dp"
     android:height="96dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="96"
+    android:viewportHeight="96">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M7,2H17A2,2 0,0 1,19,4V20A2,2 0,0 1,17,22H7A2,2 0,0 1,5,20V4A2,2 0,0 1,7,2Z M6.5,3.5V20.5H17.5V3.5Z" />
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M38,22H58A6,6 0,0 1,64,28V68A6,6 0,0 1,58,74H38A6,6 0,0 1,32,68V28A6,6 0,0 1,38,22Z" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M43,66.5H53" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M28,13.36A40,40 0,0 1,85.59,34.32M77.43,30.51L85.59,34.32L89.4,26.17M68,82.64A40,40 0,0 1,10.41,61.68M18.57,65.49L10.41,61.68L6.6,69.83" />
 </vector>

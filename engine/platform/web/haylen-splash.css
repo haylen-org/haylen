@@ -172,6 +172,11 @@ html, body {
     height: min(24vmin, 96px);
 }
 
+/* The phone of the symbol lies on its side, with its home indicator on the right, for an app of landscape. */
+#turn-icon.landscape {
+    transform: rotate(-90deg);
+}
+
 #turn-caption {
     margin: 0;
     max-width: 320px;

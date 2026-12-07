@@ -1,6 +1,8 @@
 #import "platform/apple/AppleTurnScreen.hpp"
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+#include <numbers>
+
 #include "platform/NativeWindow.hpp"
 
 namespace haylen::platform {
@@ -72,13 +74,70 @@ UIColor* AppleTurnScreen::toDynamicColor(const Request& value, bool text) {
     // clang-format on
 }
 
-// The symbol shows an iPad in the orientation that the app takes, and the caption says it in words, which Dynamic Type scales.
+// The symbol takes the color of the text from the tint of its view.
+UIImage* AppleTurnScreen::makeSymbol(bool landscape) {
+    UIGraphicsImageRenderer* renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(kSymbolSize, kSymbolSize)];
+
+    // clang-format off
+    UIImage* image = [renderer imageWithActions:^(UIGraphicsImageRendererContext* context) {
+        drawSymbol(context.CGContext, landscape);
+    }];
+    // clang-format on
+    return [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+}
+
+// The symbol draws the lines of the turn screen of the web in a square of 96 units: a phone held upright with a home indicator at its bottom, between two arrows that turn it clockwise, turned a quarter for an app of landscape so its home indicator lies on the right.
+void AppleTurnScreen::drawSymbol(CGContextRef context, bool landscape) {
+    const CGFloat scale = kSymbolSize / kSymbolUnits;
+    const CGFloat middle = kSymbolUnits / 2.0;
+    CGContextScaleCTM(context, scale, scale);
+    if (landscape) {
+        CGContextTranslateCTM(context, middle, middle);
+        CGContextRotateCTM(context, -std::numbers::pi / 2.0);
+        CGContextTranslateCTM(context, -middle, -middle);
+    }
+    [UIColor.blackColor setStroke];
+
+    UIBezierPath* phone = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(32.0, 22.0, 32.0, 52.0) cornerRadius:6.0];
+    phone.lineWidth = 4.0;
+    [phone stroke];
+
+    UIBezierPath* indicator = [UIBezierPath bezierPath];
+    [indicator moveToPoint:CGPointMake(43.0, 66.5)];
+    [indicator addLineToPoint:CGPointMake(53.0, 66.5)];
+    indicator.lineWidth = 3.0;
+    indicator.lineCapStyle = kCGLineCapRound;
+    [indicator stroke];
+
+    drawArrow(context, 0.0);
+    drawArrow(context, std::numbers::pi);
+}
+
+// An arrow runs clockwise along a circle around the phone, from its upper left to its right, and the other one is the same arrow turned half a turn.
+void AppleTurnScreen::drawArrow(CGContextRef context, CGFloat turn) {
+    const CGFloat middle = kSymbolUnits / 2.0;
+    CGContextSaveGState(context);
+    CGContextTranslateCTM(context, middle, middle);
+    CGContextRotateCTM(context, turn);
+    CGContextTranslateCTM(context, -middle, -middle);
+
+    UIBezierPath* arrow = [UIBezierPath bezierPathWithArcCenter:CGPointMake(middle, middle) radius:40.0 startAngle:-2.0 * std::numbers::pi / 3.0 endAngle:-std::numbers::pi / 9.0 clockwise:YES];
+    [arrow moveToPoint:CGPointMake(77.43, 30.51)];
+    [arrow addLineToPoint:CGPointMake(85.59, 34.32)];
+    [arrow addLineToPoint:CGPointMake(89.4, 26.17)];
+    arrow.lineWidth = 4.0;
+    arrow.lineCapStyle = kCGLineCapRound;
+    arrow.lineJoinStyle = kCGLineJoinRound;
+    [arrow stroke];
+    CGContextRestoreGState(context);
+}
+
+// The symbol shows a phone in the orientation that the app takes between arrows that turn it, and the caption says it in words, which Dynamic Type scales.
 UIView* AppleTurnScreen::makeContent(const Request& value) {
     const bool landscape = value.orientation == Orientation::Landscape;
     UIColor* textColor = toDynamicColor(value, true);
 
-    UIImageSymbolConfiguration* size = [UIImageSymbolConfiguration configurationWithPointSize:kSymbolSize weight:UIImageSymbolWeightRegular];
-    UIImageView* symbol = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:landscape ? @"ipad.landscape" : @"ipad" withConfiguration:size]];
+    UIImageView* symbol = [[UIImageView alloc] initWithImage:makeSymbol(landscape)];
     symbol.tintColor = textColor;
     symbol.isAccessibilityElement = NO;
 

@@ -23,7 +23,7 @@ The engine follows the official rule of both systems. The `Info.plist` of an iPa
 
 - In a window of the shape of its orientation, the design lays out as `design.scaling` says.
 - In a window of the other shape, such as a landscape app in a tall window beside another app, the whole design fits into the window, centered, with the clear color of the app around it, so nothing stretches or leaves the window. The function `viewport.scaling()` returns `'fit'` while it does.
-- In a window that fills the screen in the other shape, the platform covers the app with its turn screen: the symbol of a tablet in the orientation of the app and the caption `Turn your device to landscape.` or `Turn your device to portrait.`, over the background of the splash, with black or white text, whichever reads better. Screen readers read the screen, and the touches and the pointer stay on it. The app runs under it, laid out as it fits, and takes its shape once the person turns the device or makes the window smaller.
+- In a window that fills the screen in the other shape, the platform covers the app with its turn screen: the symbol of a phone in the orientation of the app between two arrows that turn it, drawn with the same lines on every platform, and the caption `Turn your device to landscape.` or `Turn your device to portrait.`, over the background of the splash, with black or white text, whichever reads better. Screen readers read the screen, and the touches and the pointer stay on it. The app runs under it, laid out as it fits, and takes its shape once the person turns the device or makes the window smaller.
 
 An app of `"any"` lays out in every window as its shape asks, so the engine never fits it or covers it.
 

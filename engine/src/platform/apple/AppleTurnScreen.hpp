@@ -10,7 +10,7 @@
 
 namespace haylen::platform {
 
-// The turn screen of an iPad, whose system turns and resizes the window of every app with the device and the person. It covers the window of the app with the symbol of an iPad in the orientation that the app takes and a caption that asks the person to turn the device, over the background of the splash, so screen readers read it and the touches and the pointer stay on it while the app runs under it.
+// The turn screen of an iPad, whose system turns and resizes the window of every app with the device and the person. It covers the window of the app with the symbol of a device in the orientation that the app takes and a caption that asks the person to turn the device, over the background of the splash, so screen readers read it and the touches and the pointer stay on it while the app runs under it.
 class AppleTurnScreen final : public port::TurnScreenService {
   public:
     [[nodiscard]] bool isWindowShapeFree() override;
@@ -20,7 +20,11 @@ class AppleTurnScreen final : public port::TurnScreenService {
 
   private:
     static constexpr CGFloat kSymbolSize = 72.0;
+    static constexpr CGFloat kSymbolUnits = 96.0;
 
+    [[nodiscard]] static UIImage* makeSymbol(bool landscape);
+    static void drawSymbol(CGContextRef context, bool landscape);
+    static void drawArrow(CGContextRef context, CGFloat turn);
     [[nodiscard]] static UIColor* toColor(const math::Color& value);
     [[nodiscard]] static UIColor* toDynamicColor(const Request& value, bool text);
     [[nodiscard]] static UIView* makeContent(const Request& value);
