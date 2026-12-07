@@ -1,10 +1,13 @@
-// Opens the page of the text input check in a headless browser over its debugging protocol, taps or clicks each field of the sheet of the app with a press and a release that arrive at once and types right after, then prints what happened as JSON. Each field must take the keys typed after its press, also the second field while the first one edits. With "touch" the browser emulates a phone with a touch screen, and with "mouse" a desktop window whose mouse rests on the surface of the sheet before each click.
+// Opens the page of the text input check in a headless browser over its debugging protocol, taps or clicks each field of the sheet of the app with a press and a release that arrive at once and types right after, then prints what happened as JSON. Each field must take the keys typed after its press, also the second field while the first one edits, and the text field of the page that edits it must hold its text and select it, which the style of the page that takes the gestures of the browser away leaves to fields. The page address may name the Worker mode with `hosting=worker`. With "touch" the browser emulates a phone with a touch screen, and with "mouse" a desktop window whose mouse rests on the surface of the sheet before each click.
 // Run it with Node: `node text-input-check.mjs <debugging port> <page address> <touch|mouse>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
 class TextInputCheck {
     // The places of the fields in the page, from the fields that the engine lists to the text fields of the page side.
     static kFields = "(() => { const fields = Module.haylenPage?.textFields?.fields ?? []; const canvas = Module.canvas; const box = canvas.getBoundingClientRect(); const scale = box.width / canvas.width; return fields.map((field) => ({ x: box.left + (field.bounds[0] + field.bounds[2] / 2) * scale, y: box.top + (field.bounds[1] + field.bounds[3] / 2) * scale, top: box.top + field.bounds[1] * scale, bottom: box.top + (field.bounds[1] + field.bounds[3]) * scale })); })()";
+
+    // The text field of the page that edits a field: whether it holds the text typed into the field, lets the person select text and selects all of it.
+    static kSelection = '(() => { const field = document.activeElement; if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) { return false; } const style = getComputedStyle(field); field.setSelectionRange(0, field.value.length); return field.value.includes("pw") && style.userSelect !== "none" && style.webkitUserSelect !== "none" && field.selectionEnd - field.selectionStart === field.value.length; })()';
 
     constructor(session, touch) {
         this.session = session;
@@ -83,6 +86,7 @@ class TextInputCheck {
                 const rest = { x: fields[0].x, y: (fields[0].bottom + fields[1].top) / 2 };
                 await check.typeInto("the first field took the keys", fields[0], rest, "ana", 'The fields hold "ana" and "".');
                 await check.typeInto("the second field took the keys", fields[1], rest, "pw", 'The fields hold "ana" and "pw".');
+                session.step("the field of the page selects its text", (await session.evaluate(TextInputCheck.kSelection)) === true);
             }
         }
 

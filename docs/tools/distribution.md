@@ -1020,6 +1020,22 @@ For example, an app with its brand color on the bar and a larger logo gives a `l
 
 A deeper change, such as another layout, adds rules of its own to `loader.css` and gives its own `index.html` through `files`, which keeps the mark `{{SCRIPTS}}` where the tooling loads the splash, the loader and the page scripts. The splash needs only the ids `splash`, `splash-progress`, `splash-bar`, `splash-percent`, `splash-status` and `splash-details`, and `splash-logo` when the splash shows a logo. It removes the class `starting`, which hides the content of `#splash` until the basic files arrived, and sets the classes `light`, `failed` and `hidden` on `#splash` and `indeterminate` on `#splash-progress` while the size of a download is unknown.
 
+### What the page takes from the browser
+
+The page of an app belongs to the app, as the screen of a native app does, so a tap, a drag or a pinch reaches the app and never moves, zooms or selects the page. Browsers give a page gestures of their own, and Safari on iOS ignores the `user-scalable=no` of the viewport tag, so the style `haylen-splash.css` and the class `HaylenSplash`, which both pages load, take them away:
+
+| Gesture of the browser | What takes it away | Why |
+| --- | --- | --- |
+| Zoom by a double tap | `touch-action: none` on every element. | Safari zooms over any element whose own `touch-action` lets it, whatever its ancestors say. |
+| Zoom by a pinch | `touch-action: none`, and the page cancels the `gesturestart`, `gesturechange` and `gestureend` events of Safari. | Safari zooms on a pinch whatever the `touch-action` of the page. |
+| Selection of text and the callout of a long press | `user-select: none` and `-webkit-touch-callout: none` on the page. | A long press of a game would select the page and open the menu of the selection. |
+| The menu of a right click or a long press | The page cancels `contextmenu`. | The right button and a long press belong to the app. |
+| The highlight of a tap | `-webkit-tap-highlight-color: transparent`. | Safari and Chrome on Android tint the element that a finger taps. |
+| Pull to refresh and the bounce of the page | `overscroll-behavior: none` and a page that never scrolls. | A drag down would reload the app, and a drag past an edge would move the whole page. |
+| Drag of an image | `-webkit-user-drag: none` and the page cancels `dragstart`. | A drag that starts on the logo of the splash would lift a copy of it. |
+
+The text fields of the page keep what a person needs: the hidden fields of the [text input](../ui/text-input.md) take what the person types and pastes, and the details of a failure that keeps the app from starting scroll and select, so the person copies them with the menu of the browser. A style of an app or of a plugin that sets `touch-action`, `user-select` or `-webkit-touch-callout` on its own elements, such as a list of a plugin that scrolls, keeps its value there, since the rules of the page are the most general ones.
+
 ## Platform support
 
 | Platform | Status | How it runs |

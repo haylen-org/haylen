@@ -24,6 +24,25 @@ class HaylenSplash {
         if (this.turnIcon !== null) {
             this.turnIcon.innerHTML = HaylenSplash.kTurnIcon;
         }
+
+        HaylenSplash.holdGestures(page);
+    }
+
+    // The page belongs to the app, as the style of `haylen-splash.css` says. Safari zooms on a pinch whatever the `touch-action` of the page, and a browser drags images and opens its menu on a long press or a right click, so the page cancels them, except the menu over a field and over the details of a failure, whose text the person copies.
+    static holdGestures(page) {
+        for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+            page.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+        }
+
+        page.addEventListener("dragstart", (event) => event.preventDefault());
+        page.addEventListener("contextmenu", (event) => HaylenSplash.holdMenu(event));
+    }
+
+    static holdMenu(event) {
+        const target = event.target instanceof Element ? event.target : null;
+        if (target === null || target.closest("input, textarea, [contenteditable], #splash-details") === null) {
+            event.preventDefault();
+        }
     }
 
     // Shows the content of a splash that waited with the class `starting` for its logo.

@@ -24,15 +24,34 @@
     --splash-details-text: #101418;
 }
 
+/* The page belongs to the app, as the screen of a native app does, so the browser takes none of its gestures: no zoom by a double tap or a pinch, no selection of text, no callout of a long press, no highlight of a tap, no pull to refresh, no bounce of the page and no drag of an image. A style of the app or of a plugin that sets these on its own elements keeps them there. */
 html, body {
     margin: 0;
     width: 100%;
     height: 100%;
     overflow: hidden;
+    overscroll-behavior: none;
     background: var(--splash-background);
-    touch-action: none;
     -webkit-user-select: none;
     user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Safari zooms on a double tap over any element whose own `touch-action` lets it, whatever its ancestors say, so every element holds the gestures back. */
+*,
+*::before,
+*::after {
+    touch-action: none;
+    -webkit-user-drag: none;
+}
+
+/* The fields of the page take the text that the person types, pastes and copies. */
+input,
+textarea {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
 }
 
 #canvas {
@@ -141,8 +160,10 @@ html, body {
     color: var(--splash-details-text);
     font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
     white-space: pre-wrap;
+    touch-action: pan-x pan-y;
     -webkit-user-select: text;
     user-select: text;
+    -webkit-touch-callout: default;
 }
 
 /* The turn screen takes the background and the text of the splash, and covers the canvas and the splash. */

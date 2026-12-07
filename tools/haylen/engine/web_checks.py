@@ -74,7 +74,7 @@ class WebChecks:
         "noGraphics": "offers no graphics API to the canvas of the app",
     }
     # The text input check: a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also the second field while the first one edits.
-    TEXT_INPUT_STEPS: ClassVar[list[str]] = ["ready", "the first field took the keys", "the second field took the keys"]
+    TEXT_INPUT_STEPS: ClassVar[list[str]] = ["ready", "the first field took the keys", "the second field took the keys", "the field of the page selects its text"]
     TEXT_INPUT_BROWSERS: ClassVar[dict[str, str]] = {"touch": "emulates a phone with a touch screen", "mouse": "clicks with the mouse of a desktop"}
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.
     GAMEPADS_STEPS: ClassVar[list[str]] = ["ready", "connected two gamepads", "told two gamepads apart", "kept the other in its slot", "reconnected in its place", "pressed again in its place"]
@@ -334,11 +334,14 @@ class WebChecks:
         site = self.site(WebChecks.DATA / "web-text-input")
         with ServedSite(site) as served:
             for mode, browser in WebChecks.TEXT_INPUT_BROWSERS.items():
-                self.context.terminal.step(f"Running the text input check of the web in a headless browser that {browser}")
-                report = self.drive("text-input-check.mjs", (), "the text input check of the web", served.page(WebChecks.query(api)), mode)
-                WebChecks.check_steps(report, WebChecks.TEXT_INPUT_STEPS, f"The page of the text input check in a browser that {browser}")
+                for hosting in ("page", "worker"):
+                    query = WebChecks.query(api, *(["hosting=worker"] if hosting == "worker" else []))
+                    place = " in the Worker mode" if hosting == "worker" else ""
+                    self.context.terminal.step(f"Running the text input check of the web{place} in a headless browser that {browser}")
+                    report = self.drive("text-input-check.mjs", (), "the text input check of the web", served.page(query), mode)
+                    WebChecks.check_steps(report, WebChecks.TEXT_INPUT_STEPS, f"The page of the text input check{place} in a browser that {browser}")
         self.context.terminal.success(
-            "A tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited, and the keys typed right after them reached that field."
+            "A tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited, and the keys typed right after them reached that field, whose text field of the page held the text and selected it, on the page and in the Worker mode."
         )
 
     def gamepads(self, api: str | None) -> None:
