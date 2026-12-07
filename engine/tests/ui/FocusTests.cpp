@@ -375,6 +375,19 @@ TEST_F(FocusTest, RestoresTheFocusWhenAnAlertLeaves) {
     EXPECT_FALSE(getEngine().isBackCaptured());
 }
 
+// An alert whose only answer besides cancel destroys something starts the focus on cancel, so an accept pressed without reading keeps what the alert asks about.
+TEST_F(FocusTest, StartsTheFocusOfAnAlertAwayFromItsDestructiveAction) {
+    mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "button", "id": "remove", "text": "Remove", "autofocus": true}]})");
+    key(input::Key::Down);
+
+    const std::shared_ptr<Presentation> alert = getUi().getNavigation().presentAlert({.title = "Remove?", .actions = {{.id = "cancel", .text = "Cancel", .role = Navigation::Alert::Role::Cancel}, {.id = "remove", .text = "Remove", .role = Navigation::Alert::Role::Destructive}}});
+    frames(20);
+    key(input::Key::Enter);
+
+    frames(20);
+    EXPECT_EQ(alert->getResult(), "cancel");
+}
+
 // A popover opens with the focus on the control inside it that asks for it, and the back takes it away and gives the focus back to the control it points at.
 TEST_F(FocusTest, OpensPopoversWithTheFocusInsideAndTheBackClosesThem) {
     auto gui = mount(R"({"kind": "column", "id": "screen", "padding": 20, "children": [{"kind": "button", "id": "help", "text": "Help", "autofocus": true}]})");

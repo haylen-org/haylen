@@ -686,7 +686,7 @@ scene.push(setmetatable({}, Menu))
 
 ### The focus ring
 
-The focused control shows a ring in the `focus` color of the theme. It follows the corners of the control. The ring appears once the player navigates with the keyboard, a gamepad or a remote, and a click or a touch hides it again. A focus that your code moves keeps the ring as the player last saw it. It shows the ring at once when a gamepad was the last device used. So a mouse or touch player never sees a ring appear on its own. While the ring is hidden, the first direction only shows it, and the first accept shows it and presses the focused control. Dialogs give the focus to their last button.
+The focused control shows a ring in the `focus` color of the theme. It follows the corners of the control. The ring appears once the player navigates with the keyboard, a gamepad or a remote, and a click or a touch hides it again. A focus that your code moves keeps the ring as the player last saw it. It shows the ring at once when a gamepad was the last device used. So a mouse or touch player never sees a ring appear on its own. While the ring is hidden, the first direction only shows it, and the first accept shows it and presses the focused control. Dialogs give the focus to their last button that is not destructive.
 
 ### Who gets a press
 

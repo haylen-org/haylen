@@ -548,8 +548,11 @@ TEST_F(NavigationTest, ReturnsTheResultOfAPresentedFlow) {
 // An alert leaves with the action the person chose, the back chooses its cancel action, and an alert without one stays until one of its actions closes it.
 TEST_F(NavigationTest, PresentsAlertsWhoseChosenActionIsTheResult) {
     const haylen::ui::Navigation::Alert discard{.title = "Discard the draft?", .actions = {{.id = "keep", .text = "Keep", .role = haylen::ui::Navigation::Alert::Role::Cancel}, {.id = "discard", .text = "Discard", .role = haylen::ui::Navigation::Alert::Role::Destructive}}};
+    // The focus starts on the cancel action, and the person moves to the destructive one beside it.
     const std::shared_ptr<haylen::ui::Presentation> chosen = getNavigation().presentAlert(discard);
     settle();
+    key(haylen::input::Key::Right);
+    key(haylen::input::Key::Right);
     key(haylen::input::Key::Enter);
     settle();
     EXPECT_EQ(chosen->getResult(), "discard");

@@ -147,6 +147,16 @@ float Dialog::getRowWidth(Context& context) const {
     return row;
 }
 
+std::size_t Dialog::getFocusedButton() const {
+    for (std::size_t index = buttons.size(); index > 0; --index) {
+        if (buttons[index - 1].variant != Widgets::ButtonVariant::Destructive) {
+            return index - 1;
+        }
+    }
+
+    return buttons.size() - 1;
+}
+
 // A stacked answer takes at least the height of a control, and grows when its label wraps across the width.
 float Dialog::getStackedButtonHeight(Context& context, const Answer& button, float width) {
     const float measured = Widgets::measureButton(context, context.getText(button.text), false, button.variant, {}, width).y;
@@ -186,10 +196,11 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
         ImGui::EndChild();
     }
 
-    // Buttons line up at the bottom end, the right or the left of a right-to-left UI, or stack across the width when they do not fit in one row, with the last one, usually the main answer, at the end of the row or on top of the stack. That one starts with the navigation focus. They draw in the order people read them, from the start of the row or the top of the stack, so the focus and screen readers move through them in that order.
+    // Buttons line up at the bottom end, the right or the left of a right-to-left UI, or stack across the width when they do not fit in one row, with the last one, usually the main answer, at the end of the row or on top of the stack. The last answer that destroys nothing starts with the navigation focus. They draw in the order people read them, from the start of the row or the top of the stack, so the focus and screen readers move through them in that order.
     const float row = getRowWidth(context);
     const bool stacked = row > inner.width;
     const std::size_t count = buttons.size();
+    const std::size_t focus = count > 0 ? getFocusedButton() : 0;
     float x = inner.getRight() - row;
     float y = inner.getBottom() - buttonsHeight;
     for (std::size_t order = 0; order < count; ++order) {
@@ -211,7 +222,7 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
         const bool pressed = Widgets::button(context, place, text, nullptr, button.variant, false, {}, {});
         context.getAccessibility().addPart(context, ImGui::GetItemID(), place, platform::AccessibilityElement::Role::Button, text, 0);
 
-        if (index == count - 1 && !focused) {
+        if (index == focus && !focused) {
             focused = true;
             Widgets::focusItem(context);
         }

@@ -186,7 +186,7 @@ local answer = ui.presentAlert{
 }.result:await()
 ```
 
-Every action has a role. The cancel action leads, and the person also chooses it by dismissing the alert. A destructive action shows in the danger color. The last default action is the preferred one and starts with the focus. An alert without a cancel action stays until the person picks an action, such as an update that the app needs.
+Every action has a role. The cancel action leads, and the person also chooses it by dismissing the alert. A destructive action shows in the danger color. The last default action is the preferred one and starts with the focus. An alert without one starts the focus on its cancel action, so a destructive action never takes it first. An alert without a cancel action stays until the person picks an action, such as an update that the app needs.
 
 An action sheet points at its anchor as a popover on a wide screen, and rises from the bottom of a compact one as a sheet as tall as its actions.
 
