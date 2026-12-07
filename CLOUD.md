@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | contract2, one spot Linux machine | US$43.25 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | contract2 and gui1, two spot Linux machines | US$43.25 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-07 20:18 UTC
+Last updated: 2026-12-07 20:21 UTC
 
 ## 🏃 Running Now
 
@@ -20,6 +20,7 @@ Last updated: 2026-12-07 20:18 UTC
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | contract2 | 🐧 Linux | c8i.8xlarge | spot | us-east-1 | 2026-12-07 20:16 | 2026-12-07 23:16, terminating timer | Block 2 of the plugin contract (KB-518) with clang, GCC, AddressSanitizer and ThreadSanitizer | About US$0.60 | Running |
+| 🟢 | gui1 | 🐧 Linux | c8i.8xlarge | spot | us-east-1 | 2026-12-07 20:21 | 2026-12-07 00:21, terminating timer | GUI blocks 1, 2 and 12 (KB-477, KB-478, KB-488) | About US$0.60 | Running |
 
 ### 🟣 Scaleway
 
