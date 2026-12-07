@@ -187,13 +187,14 @@ TEST(SceneLuaTest, LoadsScenesInCoroutinesBehindALoadingView) {
         require('haylen.assets').defineGroup('world', {'world/'})
         log = {}
         phases = {}
+        mapRead, readMap = async.deferred()
         menu = {name = 'menu'}
         level = {
             load = function(self, context)
                 self.context = context
                 log[#log + 1] = 'load ' .. context.params.name
                 context:progress(0.5, 'reading the map')
-                async.sleep(30):await()
+                mapRead:await()
                 context:preload('world'):await()
                 log[#log + 1] = 'loaded'
             end,
@@ -221,6 +222,8 @@ TEST(SceneLuaTest, LoadsScenesInCoroutinesBehindALoadingView) {
     EXPECT_EQ(fixture.lua("return view.progress .. ' ' .. view.message .. ' ' .. view.rendered"), "0.5 reading the map 0.5");
     EXPECT_EQ(fixture.lua("local value, message = scene.loadProgress(level) return value .. ' ' .. message"), "0.5 reading the map");
 
+    // The load reads its map until the test lets it go on, so a slow machine sees the same progress.
+    fixture.runLua("readMap()");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(done)") == "true"; }));
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "load forest, view enter, loaded, view exit, enter forest, finished");
     EXPECT_EQ(fixture.lua("return tostring(view.lowest < 1) .. ' ' .. scene.loadingViewOpacity()"), "true 0.0");
