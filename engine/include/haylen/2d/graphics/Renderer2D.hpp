@@ -202,6 +202,9 @@ class Renderer2D final : public graphics::FrameSource {
     void drawText(text::Font& font, std::string_view content, math::Vec2 position, const text::Style& style = {}, const DrawOrder& order = {});
     void drawText(text::FontFamily& family, std::string_view content, math::Vec2 position, const text::Style& style = {}, const DrawOrder& order = {});
 
+    // Draws text that a font or a family laid out with the style, turned and stretched by the style around the position, where its anchor lands, so text laid out once draws every frame without shaping it again. The fonts of the layout must live through the call.
+    void drawText(const text::Layout& layout, math::Vec2 position, const text::Style& style = {}, const DrawOrder& order = {});
+
     // Draws rich text with the top-left of its block at the position, scaled from that corner and with its colors multiplied by the tint. A y-sorted canvas sorts it by the bottom of the block.
     void drawRichText(text::RichText& richText, math::Vec2 position, const DrawOrder& order = {}, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white());
 
@@ -218,7 +221,7 @@ class Renderer2D final : public graphics::FrameSource {
     void drawStroke(const math::Spline2D& spline, const Stroke& stroke, const DrawOrder& order = {});
     void drawImageBlend(const ImageBlend& blend, const DrawOrder& order = {});
 
-    // Lights and occluders belong to lit canvases, and a light draws in the order it was drawn over the lights before it. Disabled lights draw nothing.
+    // Lights and occluders belong to lit canvases, and a light draws in the order it was drawn over the lights before it. Disabled lights draw nothing. Both take the coordinates of the canvas, so they throw `std::logic_error` while a transform is pushed.
     void drawLight(const lighting2d::Light& light);
     void drawOccluder(const lighting2d::Occluder& occluder);
 
@@ -277,7 +280,7 @@ class Renderer2D final : public graphics::FrameSource {
         return picking != nullptr && picking->isSearching();
     }
 
-    // Offers a thing that the open canvas draws to the picking, with its placement in the coordinates of the canvas: the transform from the space of its position to the canvas and its corners in the canvas. Only world and screen canvases that reach the screen take part, and a draw inside a group takes the place of the canvas around the group. It needs an active canvas.
+    // Offers a thing that the open canvas draws to the picking, with its placement in the coordinates of the pushed transforms: the transform from the space of its position to the canvas and its corners in the canvas. Only world and screen canvases that reach the screen take part, and a draw inside a group takes the place of the canvas around the group. It needs an active canvas.
     void offerPick(const debug::Picking::Tag& tag, const debug::Picking::Placement& placement, int layer);
 
     // Runs an overlay in every canvas just before it closes, with the clips and layer offsets of the canvas cleared, such as the debug drawings of the engine. Overlays never run while an overlay draws. The returned id removes the overlay.
@@ -293,9 +296,17 @@ class Renderer2D final : public graphics::FrameSource {
     // Names the canvas kinds `world`, `screen` and `target`.
     [[nodiscard]] static std::string_view canvasKindName(CanvasKind value) noexcept;
 
-    // Restricts following draws of the current canvas to a rectangle in canvas coordinates until popped.
-    void pushClip(const math::Rect& rect);
+    // Restricts the following draws of the open canvas to a rectangle in the coordinates of the pushed transforms until popped, inside the clips around it. A rectangle that the transforms keep upright clips by the scissor of the GPU. A rectangle with rounded corners, or one that the transforms turn or skew, clips through a mask of its shape, whose edge fades over one pixel of the destination, so what it holds draws as one image with the default draw order, as a mask draws. Throws `std::invalid_argument` for a negative radius, and `popClip` throws `std::logic_error` while a group or mask that began inside the clip is open.
+    void pushClip(const math::Rect& rect, float radius = 0.0F);
     void popClip();
+
+    // Places the following draws of the open canvas through the transform, after the transforms pushed before it, until popped: sprites, batches, nine-slices, text, meshes, strokes, shapes, polygons, paths, glass, image blends and metaballs, whose edges still fade over one pixel of the destination wherever the transform puts them. The clips and fades pushed while it is open take its coordinates too. A canvas starts without transforms and tints, and the groups and masks inside it keep them.
+    void pushTransform(const math::Transform2D& transform);
+    void popTransform();
+
+    // Multiplies the color and the alpha of the following draws of the open canvas by the tint, after the tints pushed before it, until popped. Lights keep their own colors.
+    void pushTint(math::Color tint);
+    void popTint();
 
     // Draws what follows until `endGroup` into an image of the open canvas, which then draws as one with the opacity, the dither and the draw order of the options, so overlapping parts fade together. A group sorts its draws among themselves like a canvas of its own and composites with the blend of its order, unlit and without post-processing of its own, a blend that mixes with what lies below reads a copy of what its canvas drew before it, and a canvas that ends closes the groups and masks it has open.
     void beginGroup(const GroupOptions& options);
@@ -361,7 +372,8 @@ class Renderer2D final : public graphics::FrameSource {
     // Returns how much the transform stretches lengths along the axis it stretches the least.
     [[nodiscard]] static float getLeastScale(const math::Transform2D& transform) noexcept;
 
-    void drawTextLayout(const text::Layout& layout, math::Vec2 position, const text::Style& style, const DrawOrder& order);
+    // Adds a clip of the scissor of the GPU, a rectangle in canvas coordinates inside the clips around it.
+    void openScissor(const math::Rect& rect);
     void addMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order, const math::Transform2D* transform, bool fadeEdges);
 
     static constexpr std::array<std::pair<std::string_view, MaskMode>, 2> kMaskModeNames{{{"inside", MaskMode::Inside}, {"outside", MaskMode::Outside}}};

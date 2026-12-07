@@ -116,9 +116,43 @@ Every such canvas keeps render targets of its own, with the pixel size of its vi
 
 Only offscreen canvases take a `clear` color. Screen canvases and world canvases without lighting or post-processing draw straight onto the screen, over what earlier canvases drew, so they reject a `clear` option with an error. A render target canvas clears to transparent by default.
 
+### Transforms and tints
+
+A transform moves, turns, scales and skews the next draws of the open canvas as one piece, like a card that a person picks up and tilts. The functions `graphics2d.pushTransform(transform)` and `graphics2d.popTransform()` open and close one, `Renderer2D::pushTransform` and `Renderer2D::popTransform` in C++, with a `Transform2D` of `haylen.math`. Every draw inside takes it: sprites, shapes, text, meshes, paths, strokes, nine-slices, glass, metaballs and image blends. Nested transforms compose, so the last one pushed applies first, as in a tree of nodes. Clips, fades and masks pushed under a transform lie in its coordinates too. The transform folds into the view of each draw call, so draws under one transform still merge, and a frame that pushes the same transforms as the frame before it allocates nothing.
+
+Lights and occluders light the whole canvas, so they take the coordinates of the canvas, and drawing one under a transform raises an error.
+
+A tint multiplies the color of the next draws, alpha included, so a whole card fades out or takes a color at once. The functions `graphics2d.pushTint(color)` and `graphics2d.popTint()` open and close one, `Renderer2D::pushTint` and `Renderer2D::popTint` in C++. Nested tints multiply. The tint reaches the shaders in the draw block, so it never splits a batch of draws that share it, and every material and shader that writes with `haylen_output` takes it.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local time = 0
+
+scene.push({
+    update = function(self, dt)
+        time = time + dt
+    end,
+    renderUi = function(self)
+        graphics2d.beginScreen()
+        -- The card turns around its center and fades in and out.
+        graphics2d.pushTransform(m.transform2d({400, 300}, math.sin(time) * 0.2))
+        graphics2d.pushTint(m.color(1, 1, 1, 0.5 + math.sin(time) * 0.5))
+        graphics2d.drawShape({-150, -60, 300, 120}, {radius = 16, color = '#2A9D8F'})
+        graphics2d.drawText(nil, 'Level up', -110, -24, {size = 40})
+        graphics2d.popTint()
+        graphics2d.popTransform()
+    end,
+})
+```
+
 ### Clips
 
-The functions `graphics2d.pushClip(rect)` and `graphics2d.popClip()` limit the next draws of the open canvas to a rectangle in the coordinates of the canvas. A clip keeps the pixels whose centers lie inside it, and each edge rounds to the nearest pixel boundary on its own. Nested clips intersect, and a new canvas starts without clips.
+The functions `graphics2d.pushClip(rect, radius)` and `graphics2d.popClip()` limit the next draws of the open canvas to a rectangle in the coordinates of the canvas and of the transforms pushed around the clip. A clip keeps the pixels whose centers lie inside it, and each edge rounds to the nearest pixel boundary on its own. Nested clips intersect, and a new canvas starts without clips.
+
+A clip that stays upright and square cuts with the scissor of the GPU, which costs nothing. A clip with a `radius` rounds its corners, and a clip that a transform turns or skews keeps its shape too. Both draw what they hold into the image of a [mask](#groups-and-masks) of their shape, a rounded rectangle whose edge fades over one pixel like every curve, inside a scissor of their bounds. So they cost the passes of a mask, and a group or a mask that begins inside such a clip ends before the clip pops.
 
 Every canvas also covers whole pixels of its destination. The viewport of the screen starts and ends on pixel boundaries, and so does the part of the screen that a camera viewport covers. So the canvases of a split screen share their edges without a gap.
 
@@ -131,6 +165,11 @@ scene.push({
         graphics2d.beginScreen()
         graphics2d.pushClip({100, 100, 300, 80})
         graphics2d.drawText(nil, 'This line stops at the edge of its box', 100, 110, {size = 40})
+        graphics2d.popClip()
+        -- A card with rounded corners keeps the picture inside its corners.
+        graphics2d.pushClip({100, 220, 300, 160}, 24)
+        graphics2d.drawRect({100, 220, 300, 160}, '#E9C46A')
+        graphics2d.drawCircle(380, 240, 80, '#E76F51')
         graphics2d.popClip()
     end,
 })
@@ -686,6 +725,8 @@ scene.push({
 
 Text draws in batches like sprites. Plain text of one TrueType font is one run of glyph quads of the text program, with the atlas of the font as its texture. Each font has its own atlas, so switching fonts between draws starts a new draw call, and a bitmap font draws its pages through the sprite program. Rich text draws in layers through a text painter, and the glyphs of one font share a draw call. Outlines and shadows add more quads. The [text guide](../graphics/text.md#how-glyphs-are-drawn) explains how fonts make their glyphs, how the text program draws them and how layouts are cached.
 
+A text that an app draws every frame can be laid out once. The function `text.layout(font, text, style)` of [`haylen.text`](../lua-api/text.md) shapes it into a `TextLayout`, and `graphics2d.drawText(layout, x, y, style)` draws it, `Renderer2D::drawText(layout, position, style, order)` in C++ with a `text::Layout` that `Font::layout` or `FontFamily::layout` made. The style of the layout gives the size, the wrap and the alignment, and the style of the draw gives the paint: the color, the outline, the shadow, the gradient, the anchor, the scale, the rotation and the pixel snap. So one layout draws in several colors without shaping it again.
+
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
@@ -696,6 +737,23 @@ scene.push({
         -- Both lines use the default font, so they share one draw call.
         graphics2d.drawText(nil, 'Gold 120', 40, 40, {size = 40})
         graphics2d.drawText(nil, 'Wood 35', 40, 90, {size = 40})
+    end,
+})
+```
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local text = require('haylen.text')
+
+-- The title is shaped once and drawn twice every frame, as a shadow and as the text.
+local title = text.layout(nil, 'Tiny Island', {size = 64})
+
+scene.push({
+    renderUi = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawText(title, 44, 44, {color = '#80000000'})
+        graphics2d.drawText(title, 40, 40, {color = '#FFD166'})
     end,
 })
 ```

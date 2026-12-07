@@ -220,6 +220,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/Spatial2DModule.cpp
   src/modules/Spatial3DModule.cpp
   src/modules/StorageModule.cpp
+  src/modules/TextModule.cpp
   src/modules/TiledModule.cpp
   src/modules/UiModule.cpp
   src/modules/VideoModule.cpp
@@ -267,6 +268,8 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/WeakReference.cpp
   src/storage/PreferencesBinding.cpp
   src/storage/StorageBinding.cpp
+  src/text/LayoutBinding.cpp
+  src/text/TextBinding.cpp
   src/ui/CollectionBinding.cpp
   src/ui/ImGuiBinding.cpp
   src/ui/ScriptedItemSource.cpp

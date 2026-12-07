@@ -209,6 +209,20 @@ class NullDevice final : public Device {
         recordingWrites = value;
     }
 
+    // A draw of the frame that the device committed last, with the scissor it drew inside and the bytes of the uniform blocks that `applyUniforms` fed it by their slots, which the device keeps only while a test records draws.
+    struct DrawRecord {
+        math::Rect scissor{};
+        std::vector<std::pair<int, std::vector<std::byte>>> uniforms;
+    };
+
+    void setRecordingDraws(bool value) noexcept {
+        recordingDraws = value;
+    }
+
+    [[nodiscard]] const std::vector<DrawRecord>& getLastDraws() const noexcept {
+        return lastDraws;
+    }
+
     [[nodiscard]] const std::vector<WrittenRegion>& getLastWrites() const noexcept {
         return writtenRegions;
     }
@@ -389,6 +403,13 @@ class NullDevice final : public Device {
     std::vector<WrittenRegion> writtenRegions;
     std::vector<WrittenBuffer> bufferWrites;
     std::vector<WrittenBuffer> lastBufferWrites;
+
+    // The scissor and the uniform blocks that the pass applied last, and the draws of the frame that records and of the frame before it, while a test records draws.
+    bool recordingDraws = false;
+    math::Rect appliedScissor{};
+    std::vector<std::pair<int, std::vector<std::byte>>> appliedUniforms;
+    std::vector<DrawRecord> draws;
+    std::vector<DrawRecord> lastDraws;
 };
 
 } // namespace haylen::gpu

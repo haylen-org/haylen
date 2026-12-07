@@ -4,7 +4,8 @@
 
 #include "2d/graphics/Program.hpp"
 #include "haylen/graphics/BlendMode.hpp"
-#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Transform2D.hpp"
 
 namespace haylen::graphics {
 class TextureResource;
@@ -23,7 +24,8 @@ struct Command {
     std::uint32_t shade = 0;
     graphics::TextureResource* texture = nullptr;
     StaticBatchResource* batch = nullptr;
-    math::Vec2 offset{};
+    math::Transform2D transform{};
+    math::Color tint = math::Color::white();
     std::uint32_t first = 0;
     std::uint32_t count = 0;
 };

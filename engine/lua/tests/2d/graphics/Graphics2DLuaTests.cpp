@@ -673,6 +673,36 @@ TEST_F(Graphics2DLuaTest, DirectsCamerasThroughZonesAndRailsAndScrollsPixelCanva
     EXPECT_NE(lua("graphics2d.newPixelCanvas(10, 10, {crisp = true})").find("Unknown option \"crisp\"."), std::string::npos);
 }
 
+// Transforms and tints pushed around draws place and color them until their pop, a clip takes a corner radius, and a text that `haylen.text` laid out draws with the paint and the draw order of its style.
+TEST_F(Graphics2DLuaTest, PlacesTintsAndClipsDraws) {
+    // clang-format off
+    const std::string body = R"(
+        local laid = require('haylen.text').layout(nil, 'Placed', {size = 20})
+        graphics2d.beginScreen()
+        graphics2d.pushTransform(m.transform2d({100, 50}, 0.5, {2, 2}))
+        graphics2d.pushTint('#FF8040FF')
+        graphics2d.pushClip({0, 0, 60, 30}, 8)
+        graphics2d.drawRect({0, 0, 100, 100}, '#FFFFFFFF')
+        graphics2d.drawText(laid, 4, 4, {color = '#FF000000', outlineWidth = 1, layer = 2})
+        graphics2d.popClip()
+        graphics2d.popTint()
+        graphics2d.popTransform()
+        graphics2d.pushClip({0, 0, 60, 30})
+        graphics2d.drawText(laid, 4, 4)
+        graphics2d.popClip()
+    )";
+    // clang-format on
+    EXPECT_EQ(render(body), "nil");
+    EXPECT_EQ(lua("return graphics2d.stats().canvases"), "3");
+
+    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.popTransform()").find("The \"popTransform\" call has no matching \"pushTransform\"."), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.popTint()").find("The \"popTint\" call has no matching \"pushTint\"."), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.pushClip({0, 0, 10, 10}, -2)").find("A clip needs a corner radius of zero or more."), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.pushTransform({1, 2})").find("haylen.Transform2D"), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera(), {ambientLight = '#000000'}) graphics2d.pushTransform(m.translation({4, 4})) graphics2d.drawLight({x = 0, y = 0, radius = 4})").find("Lights take the coordinates of the canvas."), std::string::npos);
+    EXPECT_NE(render("graphics2d.pushTransform(m.translation({4, 4}))").find("No canvas is active."), std::string::npos);
+}
+
 // A frame that draws through every draw function and method of the module what the frame before it drew allocates nothing, whatever lists of points, outlines, vertices, sprites, colors and fields its tables hold.
 TEST_F(Graphics2DLuaTest, DrawsEveryKindOfDrawWithoutAllocating) {
     // clang-format off
@@ -696,6 +726,7 @@ TEST_F(Graphics2DLuaTest, DrawsEveryKindOfDrawWithoutAllocating) {
         family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
         target = graphics.newRenderTarget(16, 16)
         maskShape = function() graphics2d.drawCircle(8, 8, 8, '#FFFFFFFF') end
+        laid = require('haylen.text').layout(nil, 'Laid out', {size = 16}) placement = m.transform2d({4, 4}, 0.3, {2, 2})
     )");
     const std::string frame = R"(
         camera:frame({{0, 0}, {10, 10}}, 4, 0.016)
@@ -747,6 +778,9 @@ TEST_F(Graphics2DLuaTest, DrawsEveryKindOfDrawWithoutAllocating) {
         graphics2d.drawImageBlend(hero, hero, {0, 0, 10, 10}, {pattern = 'dissolve', progress = 0.5})
         graphics2d.pushClip({0, 0, 10, 10}) graphics2d.pushFade({0, 0, 10, 10}, {length = 2, left = 1}) graphics2d.pushLayerOffset(2)
         graphics2d.popLayerOffset() graphics2d.popFade() graphics2d.popClip()
+        graphics2d.pushTransform(placement) graphics2d.pushTint('#80FFFFFF') graphics2d.pushClip({0, 0, 40, 20}, 4)
+        graphics2d.drawText(laid, 0, 0, {color = '#FFFFFFFF', layer = 1})
+        graphics2d.popClip() graphics2d.popTint() graphics2d.popTransform()
         path:fill(0, 0, {color = '#FFFFFFFF', rotation = 0.1})
         path:fill(0, 0, {fillRule = 'evenOdd', scaleX = 2, scaleY = 2})
         path:stroke(0, 0, {width = 4, dashes = {4, 2}})

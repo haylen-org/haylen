@@ -46,7 +46,11 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/text/Font.hpp"
+#include "haylen/text/Layout.hpp"
+#include "haylen/text/Style.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -621,6 +625,45 @@ TEST_P(GpuRenderer2DTest, DithersGroupsAndMasks) {
         renderer.endMaskShape();
         renderer.drawRect({0.0F, 64.0F, 128.0F, 64.0F}, math::Color::fromHex(0xE9C46AFFU));
         renderer.popMask();
+    });
+    // clang-format on
+}
+
+// Draws placed by transforms, colored by tints and cut by a clip with rounded corners and a clip that a transform turns, with a text laid out once and drawn twice.
+TEST_P(GpuRenderer2DTest, PlacesTintsAndClipsDraws) {
+    // clang-format off
+    expectScene("placement", [](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
+        const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0xF1FAEEFFU, 0x457B9DFFU, 0xFFB703FFU};
+
+        renderer.pushClip({6.0F, 6.0F, 52.0F, 52.0F}, 14.0F);
+        for (std::size_t index = 0; index < stripes.size(); ++index) {
+            renderer.drawRect({0.0F, static_cast<float>(index) * 16.0F, 64.0F, 16.0F}, math::Color::fromHex(stripes[index]));
+        }
+        renderer.popClip();
+
+        renderer.pushTransform(math::Transform2D::compose({96.0F, 32.0F}, 0.5F, {1.0F, 1.0F}));
+        renderer.pushClip({-20.0F, -20.0F, 40.0F, 40.0F});
+        for (std::size_t index = 0; index < stripes.size(); ++index) {
+            renderer.drawRect({-32.0F, -32.0F + static_cast<float>(index) * 16.0F, 64.0F, 16.0F}, math::Color::fromHex(stripes[index]));
+        }
+        renderer.popClip();
+        renderer.popTransform();
+
+        const text::Style style{.size = 16.0F, .color = math::Color::white(), .outlineWidth = 1.0F, .outlineColor = math::Color::black()};
+        const std::shared_ptr<const text::Layout> layout = engine.getDefaultFont()->layout("Placed", style);
+        renderer.pushTransform(math::Transform2D::compose({12.0F, 76.0F}, 0.0F, {1.5F, 1.5F}));
+        renderer.pushTint(math::Color::fromHex(0x2A9D8FFFU));
+        renderer.drawShape({.bounds = {0.0F, 0.0F, 64.0F, 20.0F}, .radii = {6.0F, 6.0F, 6.0F, 6.0F}, .color = math::Color::white()});
+        renderer.popTint();
+        renderer.drawText(*layout, {4.0F, 1.0F}, style);
+        renderer.popTransform();
+
+        renderer.pushTransform(math::Transform2D::compose({70.0F, 110.0F}, -0.3F, {1.0F, 1.0F}));
+        renderer.pushTint(math::Color{1.0F, 0.8F, 0.3F, 0.8F});
+        renderer.drawText(*layout, {0.0F, 0.0F}, style);
+        renderer.popTint();
+        renderer.popTransform();
     });
     // clang-format on
 }

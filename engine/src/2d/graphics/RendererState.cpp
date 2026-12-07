@@ -191,26 +191,31 @@ math::Rect RendererState::getPassRect(const Canvas& canvas) const {
 }
 
 // The view takes canvas units to the units of the view size, which the pass stretches over its pixels.
-math::Vec2 RendererState::getAxisPixels() {
+math::Vec2 RendererState::getAxisPixels(const math::Transform2D& placement) {
     const Canvas& canvas = getCanvas();
     const math::Vec2 pixels = getPassRect(canvas).getSize() / canvas.viewSize;
-    const math::Transform2D& view = canvas.view;
+    const math::Transform2D view = canvas.view * placement;
     return {std::hypot(view.a, view.b) * pixels.x, std::hypot(view.c, view.d) * pixels.y};
 }
 
 float RendererState::getPixelsPerUnit() {
-    const math::Vec2 axisPixels = getAxisPixels();
+    const math::Vec2 axisPixels = getAxisPixels(transform);
     return std::max(axisPixels.x, axisPixels.y);
 }
 
 float RendererState::getPixelSize() {
-    const math::Vec2 axisPixels = getAxisPixels();
+    const math::Vec2 axisPixels = getAxisPixels(transform);
+    return 1.0F / std::min(axisPixels.x, axisPixels.y);
+}
+
+float RendererState::getCanvasPixelSize() {
+    const math::Vec2 axisPixels = getAxisPixels({});
     return 1.0F / std::min(axisPixels.x, axisPixels.y);
 }
 
 std::optional<TextPainter::PixelGrid> RendererState::getPixelGrid() {
     const Canvas& canvas = getCanvas();
-    const math::Transform2D& view = canvas.view;
+    const math::Transform2D view = canvas.view * transform;
     if (view.b != 0.0F || view.c != 0.0F) {
         return std::nullopt;
     }
@@ -280,6 +285,14 @@ void RendererState::openCanvas(Canvas next) {
     layerOffset = 0;
     canvasOpen = true;
     ++stats.canvases;
+}
+
+void RendererState::clearPlacement() noexcept {
+    transform = {};
+    tint = math::Color::white();
+    transforms.clear();
+    tints.clear();
+    openClips.clear();
 }
 
 std::size_t RendererState::acquireGroupTarget(math::Vec2 size) {
@@ -355,7 +368,7 @@ void RendererState::resetFrame() noexcept {
     canvasOpen = false;
 }
 
-// Each edge that fades starts at its strength below full coverage and reaches full coverage at the length inside the rectangle.
+// Each edge that fades starts at its strength below full coverage and reaches full coverage at the length inside the rectangle, which lies in the coordinates of the transform of the next draw. The draws under a transform without an inverse cover no pixel, so their fade keeps no edge.
 void RendererState::pushFade(const math::Rect& rect, const Renderer2D::Fade& value) {
     const std::array<float, 4> strengths{value.left, value.top, value.right, value.bottom};
     if (!(value.length >= 0.0F) || std::ranges::any_of(strengths, [](float strength) { return !(strength >= 0.0F && strength <= 1.0F); })) {
@@ -365,16 +378,18 @@ void RendererState::pushFade(const math::Rect& rect, const Renderer2D::Fade& val
     FrameStorage::append(fadeMarks, static_cast<std::uint32_t>(openFadeEdges.size()));
     fadeClip.reset();
 
-    if (value.length <= 0.0F) {
+    if (value.length <= 0.0F || !transform.isInvertible()) {
         return;
     }
 
+    const math::Transform2D toDraw = transform.getInverse();
     const std::array<std::pair<math::Vec2, float>, 4> sides{{{{1.0F, 0.0F}, rect.x}, {{0.0F, 1.0F}, rect.y}, {{-1.0F, 0.0F}, -rect.getRight()}, {{0.0F, -1.0F}, -rect.getBottom()}}};
     for (std::size_t side = 0; side < sides.size(); ++side) {
         const float rate = strengths[side] / value.length;
         if (rate > 0.0F) {
             const auto& [inward, start] = sides[side];
-            FrameStorage::append(openFadeEdges, {.slope = inward * rate, .offset = 1.0F - strengths[side] - start * rate});
+            const FadeEdge edge{.slope = inward * rate, .offset = 1.0F - strengths[side] - start * rate};
+            FrameStorage::append(openFadeEdges, edge.through(toDraw));
         }
     }
 }
@@ -616,9 +631,10 @@ DrawItem& RendererState::addItem(Program program, const DrawOrder& order, graphi
     const bool distorts = order.distortion > 0.0F;
     const std::uint32_t clip = clipStack.empty() ? 0U : clipStack.back();
 
-    // The coverage of distortion draws adds up in the distortion map, whatever their blend.
+    // The coverage of distortion draws adds up in the distortion map, whatever their blend. A transformed draw stands where its transform moves the point of its standing y on the y axis.
+    const float standing = transform.apply({0.0F, standingY}).y;
     DrawItem item{
-        .key = DrawItem::makeKey(order, layerOffset, current.options.sort, standingY),
+        .key = DrawItem::makeKey(order, layerOffset, current.options.sort, standing),
         .sortId = order.sortId,
         .sequence = sequence++,
         .program = program,
@@ -627,6 +643,8 @@ DrawItem& RendererState::addItem(Program program, const DrawOrder& order, graphi
         .fade = getFade(clip),
         .shade = getShade(program, order, textures),
         .texture = texture,
+        .transform = transform,
+        .tint = tint,
         .distortion = distorts,
     };
 
@@ -660,7 +678,7 @@ void RendererState::addShape(const Shape& shape, const DrawOrder& order) {
     addInstances(Program::Shape, order, texture, std::span(&packed, 1), lowest);
 }
 
-// The glass reads the corners of its turned rectangle, moved out by the reach of its quad, where its edge fades, and by its refraction, which reads that far past the edge.
+// The glass reads the corners of its turned rectangle, moved out by the reach of its quad, where its edge fades, and by its refraction, which reads that far past the edge, placed in its canvas by the transform of the draw.
 void RendererState::addGlass(const Shape& shape, const Glass& glass, const DrawOrder& order) {
     const float margin = getPixelSize() + shape.softness * 0.5F;
     const GpuInstance packed = GpuInstance::makeShape(shape, margin, false);
@@ -670,7 +688,7 @@ void RendererState::addGlass(const Shape& shape, const Glass& glass, const DrawO
     const float sine = std::sin(shape.rotation);
     std::array<math::Vec2, 4> corners{math::Vec2{-half.x, -half.y}, math::Vec2{half.x, -half.y}, math::Vec2{half.x, half.y}, math::Vec2{-half.x, half.y}};
     for (math::Vec2& corner : corners) {
-        corner = center + math::Vec2{corner.x * cosine - corner.y * sine, corner.x * sine + corner.y * cosine};
+        corner = transform.apply(center + math::Vec2{corner.x * cosine - corner.y * sine, corner.x * sine + corner.y * cosine});
     }
 
     const float lowest = center.y + std::fabs(sine) * shape.bounds.width * 0.5F + std::fabs(cosine) * shape.bounds.height * 0.5F;
@@ -723,15 +741,15 @@ void RendererState::addMesh(const graphics::Texture& texture, std::span<const Gp
     }
 }
 
-void RendererState::addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color tint, const math::Transform2D& transform, const DrawOrder& order) {
+void RendererState::addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color color, const math::Transform2D& placement, const DrawOrder& order) {
     const bool flipped = texture.getResource()->isFlipped();
-    const std::uint32_t rgb = tint.toRgba8() & 0x00FFFFFFU;
-    const float alpha = std::clamp(tint.a, 0.0F, 1.0F);
+    const std::uint32_t rgb = color.toRgba8() & 0x00FFFFFFU;
+    const float alpha = std::clamp(color.a, 0.0F, 1.0F);
     std::vector<GpuVertex>& packed = scratchVertices;
     packed.clear();
     FrameStorage::reserveFor(packed, meshVertices.size());
     for (const GpuVertex& vertex : meshVertices) {
-        const math::Vec2 position = transform.apply({vertex.position[0], vertex.position[1]});
+        const math::Vec2 position = placement.apply({vertex.position[0], vertex.position[1]});
         const auto coverage = static_cast<std::uint32_t>(std::lround(static_cast<float>(vertex.color >> 24U) * alpha));
         packed.push_back({{position.x, position.y}, {vertex.uv[0], flipped ? 1.0F - vertex.uv[1] : vertex.uv[1]}, rgb | (coverage << 24U)});
     }

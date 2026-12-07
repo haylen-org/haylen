@@ -146,7 +146,7 @@ scene.push({
 
 ## Default fonts
 
-The engine embeds two fonts. Roboto Medium, from Dear ImGui, is the default font, which `graphics2d.defaultFont()` and `Engine::getDefaultFont()` return and which every text function uses when it gets `nil` as its font. Space Mono, from `engine/fonts/` with its license, is the monospace font of the UI and the mono face of the default family, which draws the `[code]` of rich text.
+The engine embeds two fonts from `engine/fonts/`, each with its license. Roboto Medium is the default font, which `graphics2d.defaultFont()` and `Engine::getDefaultFont()` return and which every text function uses when it gets `nil` as its font. Space Mono is the monospace font of the UI and the mono face of the default family, which draws the `[code]` of rich text.
 
 The function `assets.font(path, options)` loads other fonts, TrueType or BMFont by the extension of the file. A larger `bakeSize` keeps corners sharper at large sizes, at the price of atlas space. Each font has its own atlas texture, so switching fonts between draws starts a new draw call. The [assets reference](../lua-api/assets.md#assetsfontpath-options) describes the options.
 
@@ -661,6 +661,8 @@ scene.push({
 })
 ```
 
+A plain text that the app draws every frame can be shaped once. The function `text.layout(font, text, style)` of [`haylen.text`](../lua-api/text.md) returns a `TextLayout`, which `graphics2d.drawText(layout, x, y, style)` draws in the paint of the style of the draw, as the [2D graphics guide](../2d/graphics.md#text) shows.
+
 ## Rich text in the UI
 
 A `ui.richText` node draws markup in the family of its theme font role. The function `ui.addFont(name, family)` registers a family under a name. When a theme role names it, the node gets real bold, italic and mono faces and fallbacks. The labels and other components of the role draw with the same faces and fallbacks. The node starts in the style of its role, bold or italic when the role asks for it. It draws at the size of the role, the size of its em square, like the labels of the role.
@@ -694,7 +696,7 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 - The class `text::Gradient` holds the 1 to 4 color stops and the angle of the `gradient` of a `text::Style`, of a run of rich text and of a `text::Layout::Look`.
 - The types `text::Direction` and `text::Alignment` set the direction and alignment of a `text::Style`. The style also owns their names, `Style::alignmentFromName`, `Style::directionName` and the tables behind them, for Lua, markup and GUIs.
 - The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons lays it out into a `text::Layout` and animates it.
-- The method `graphics2d::Renderer2D::drawText` draws plain text with a font or a family, and `graphics2d::Renderer2D::drawRichText` draws the frame of this moment.
+- The method `graphics2d::Renderer2D::drawText` draws plain text with a font or a family, or a `text::Layout` that `Font::layout` or `FontFamily::layout` made, which draws every frame without shaping it again, and `graphics2d::Renderer2D::drawRichText` draws the frame of this moment.
 - The registry of an engine belongs to `plugins::TextPlugin`, which also registers the `bitmapFont` and `gridFont` asset types. Its `getImage` loads the images of `[img]` tags for rich text from Lua and keeps each one while frames draw it. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.
 
 ```cpp

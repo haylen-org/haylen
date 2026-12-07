@@ -47,6 +47,8 @@ struct Transform2D {
     [[nodiscard]] bool isInvertible() const noexcept;
     // Throws `std::invalid_argument` for a transform without an inverse, as `isInvertible` tells.
     [[nodiscard]] Transform2D getInverse() const;
+
+    friend constexpr bool operator==(const Transform2D&, const Transform2D&) = default;
 };
 
 } // namespace haylen::math

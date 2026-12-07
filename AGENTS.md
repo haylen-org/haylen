@@ -185,7 +185,7 @@ CLOUD.md                  The tracker of the cloud work: the machines that run, 
 CONTRIBUTING.md           The terms of contributions, which become part of Haylen under its MIT License, and the promise that Haylen is free forever.
 engine/
   CMakeLists.txt          Standalone engine project, consumable by other projects.
-  fonts/                  Space Mono, the monospace font that the engine embeds for the UI, with its license.
+  fonts/                  The fonts that the engine embeds, each with its license: Roboto Medium, the default font, and Space Mono, the monospace font of the UI.
   data/                   The tables that the engine embeds: the linearly transformed cosines of the reflection of GGX that rectangle lights read, which "uv run python -m haylen_art.ltc_tables" fits and "--check" fits again and compares.
   contract/               The description of the plugin contract, one JSON file for each context with contract.json, which holds its version and the digest of the description.
   cmake/                  Engine CMake modules: CPM bootstrap, the ports of HAYLEN_PORT_DIR, the GPU devices, dependencies and their patches, the compile settings of release binaries, haylen_add_app with the placement of the content of apps, embedded files, shaders, SDK install, the merge of static libraries, warnings, coverage, the xcframework slice merge and the Mac Catalyst toolchain.

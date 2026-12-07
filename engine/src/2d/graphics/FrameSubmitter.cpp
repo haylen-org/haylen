@@ -26,12 +26,15 @@ template <typename Block> void FrameSubmitter::applyBlock(int slot, const Block&
     state.getGpu().applyUniforms(slot, std::as_bytes(std::span(&block, 1)));
 }
 
-FrameSubmitter::Matrix FrameSubmitter::translated(Matrix matrix, math::Vec2 offset) noexcept {
+FrameSubmitter::Matrix FrameSubmitter::transformed(const Matrix& matrix, const math::Transform2D& transform) noexcept {
+    Matrix result = matrix;
     for (std::size_t row = 0; row < 4; ++row) {
-        matrix[12 + row] += matrix[row] * offset.x + matrix[4 + row] * offset.y;
+        result[row] = matrix[row] * transform.a + matrix[4 + row] * transform.b;
+        result[4 + row] = matrix[row] * transform.c + matrix[4 + row] * transform.d;
+        result[12 + row] = matrix[row] * transform.tx + matrix[4 + row] * transform.ty + matrix[12 + row];
     }
 
-    return matrix;
+    return result;
 }
 
 FrameSubmitter::Matrix FrameSubmitter::projection(const math::Transform2D& view, math::Vec2 viewSize) noexcept {
@@ -369,7 +372,7 @@ void FrameSubmitter::appendCanvas(const std::vector<std::uint32_t>& order, bool 
 }
 
 void FrameSubmitter::append(const DrawItem& item) {
-    Command command{.program = item.program, .blend = item.blend, .clip = item.clip, .fade = item.fade, .shade = item.shade, .texture = item.texture, .batch = item.batch, .offset = item.offset, .count = item.count};
+    Command command{.program = item.program, .blend = item.blend, .clip = item.clip, .fade = item.fade, .shade = item.shade, .texture = item.texture, .batch = item.batch, .transform = item.transform, .tint = item.tint, .count = item.count};
 
     if (item.program == Program::Mesh) {
         command.first = static_cast<std::uint32_t>(state.uploadIndices.size());
@@ -388,7 +391,8 @@ void FrameSubmitter::append(const DrawItem& item) {
     if (state.commands.size() > commandFloor) {
         Command& previous = state.commands.back();
         const bool sameShade = previous.shade == command.shade || state.shades[previous.shade].matches(state.shades[command.shade]);
-        const bool sameState = previous.program == command.program && previous.blend == command.blend && previous.clip == command.clip && previous.fade == command.fade && sameShade && previous.texture == command.texture;
+        const bool samePlacement = previous.transform == command.transform && previous.tint == command.tint;
+        const bool sameState = previous.program == command.program && previous.blend == command.blend && previous.clip == command.clip && previous.fade == command.fade && sameShade && previous.texture == command.texture && samePlacement;
         const bool single = command.program == Program::ImageBlend || command.program == Program::Backdrop || command.program == Program::Metaball || command.program == Program::Glass;
         const bool mergeable = !single && previous.batch == nullptr && command.batch == nullptr && previous.first + previous.count == command.first;
         if (sameState && mergeable) {
@@ -474,13 +478,13 @@ void FrameSubmitter::renderOffscreen(std::size_t index) {
 
 // Every point of a metaball draw adds its soft circle to the field, which covers the view of the canvas.
 void FrameSubmitter::renderFields(const Canvas& canvas) {
-    const Matrix matrix = projection(canvas.view, canvas.viewSize);
+    const Matrix view = projection(canvas.view, canvas.viewSize);
     const graphics::TextureResource& kernel = *state.metaball.getResource();
     for (std::size_t index = canvas.metaballBegin; index < canvas.metaballEnd; ++index) {
         const MetaballDraw& draw = state.metaballs[index];
         beginOffscreenPass(state.fields[draw.field], math::Color::transparent());
         state.getGpu().applyPipeline(state.getPipeline(Program::Sprite, static_cast<std::uint8_t>(graphics::BlendMode::Type::Additive), PassTarget2D::Offscreen, passLayout));
-        applyUniforms(matrix, graphics::BlendMode::Type::Additive, state.fields[draw.field].getSize());
+        applyUniforms(transformed(view, draw.transform), graphics::BlendMode::Type::Additive, state.fields[draw.field].getSize());
         applyDraw(0, {}, getTextureForm(kernel));
 
         gpu::Device::Bindings bindings;
@@ -933,7 +937,8 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
     std::optional<std::uint32_t> currentClip;
     std::uint32_t currentShade = 0;
     std::uint32_t currentFade = 0;
-    math::Vec2 currentOffset{};
+    math::Transform2D currentTransform{};
+    math::Color currentTint = math::Color::white();
     TextureForm currentForm = TextureForm::Levels;
     std::optional<std::uint32_t> checkedClip;
     bool clipShows = true;
@@ -952,9 +957,10 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
         }
 
         const Shade& shade = state.shades[command.shade];
+        const Matrix placed = transformed(matrix, command.transform);
 
         if (command.program == Program::Backdrop) {
-            drawBackdrop(canvas, command, matrix, passRect);
+            drawBackdrop(canvas, command, placed, passRect);
             currentPipeline = {};
             currentClip.reset();
             continue;
@@ -969,7 +975,7 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
                 prepareGlasses(canvas, index, end, passRect, *image);
             }
 
-            drawGlass(canvas, command, matrix, passRect);
+            drawGlass(canvas, command, placed, passRect);
             currentPipeline = {};
             currentClip.reset();
             continue;
@@ -982,9 +988,9 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
             applyShade(shade, pass, command.program, command.blend);
 
             if (command.program == Program::ImageBlend) {
-                drawImageBlend(command, matrix);
+                drawImageBlend(command, placed);
             } else {
-                drawMetaball(command, matrix);
+                drawMetaball(command, placed);
             }
 
             currentPipeline = {};
@@ -1002,10 +1008,11 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
         }
 
         const TextureForm form = command.program == Program::Batch ? TextureForm::Levels : getTextureForm(*command.texture);
-        if (fresh || command.offset != currentOffset || command.fade != currentFade || form != currentForm) {
-            applyUniforms(translated(matrix, command.offset), command.blend, passRect.getSize());
-            applyDraw(command.fade, command.offset, form);
-            currentOffset = command.offset;
+        if (fresh || command.transform != currentTransform || command.tint != currentTint || command.fade != currentFade || form != currentForm) {
+            applyUniforms(placed, command.blend, passRect.getSize());
+            applyDraw(command.fade, command.transform, form, command.tint);
+            currentTransform = command.transform;
+            currentTint = command.tint;
             currentFade = command.fade;
             currentForm = form;
         }
@@ -1100,7 +1107,7 @@ void FrameSubmitter::drawImageBlend(const Command& command, const Matrix& matrix
     vertex.columns[1] = draw.columns.y;
     vertex.premultiply = RendererState::expectsPremultiplied(command.blend) ? 1.0F : 0.0F;
     applyBlock(RendererState::kVertexBlock, vertex);
-    applyDraw(command.fade, {}, getTextureForm(from));
+    applyDraw(command.fade, command.transform, getTextureForm(from), command.tint);
 
     const float flips = (from.isFlipped() ? 1.0F : 0.0F) + (to.isFlipped() ? 2.0F : 0.0F);
     const float rows = draw.rows.getLength();
@@ -1146,7 +1153,7 @@ void FrameSubmitter::drawBackdrop(const Canvas& canvas, const Command& command, 
     vertex.columns[0] = draw.columns.x;
     vertex.columns[1] = draw.columns.y;
     applyBlock(RendererState::kVertexBlock, vertex);
-    applyDraw(command.fade, {}, getTextureForm(image));
+    applyDraw(command.fade, command.transform, getTextureForm(image), command.tint);
     const float mode = static_cast<float>(static_cast<int>(command.blend) - static_cast<int>(graphics::BlendMode::Type::Overlay));
     const BackdropFragmentParams fragment{
         .settings = {mode, draw.blend.progress, draw.blend.reversed ? 1.0F : 0.0F, draw.opacity},
@@ -1246,8 +1253,8 @@ std::optional<math::Rect> FrameSubmitter::getCommandPixels(const Canvas& canvas,
         return std::nullopt;
     }
 
-    const math::Rect moved = units->translated(command.offset);
-    const std::array<math::Vec2, 4> corners{moved.getMin(), math::Vec2{moved.getRight(), moved.y}, moved.getMax(), math::Vec2{moved.x, moved.getBottom()}};
+    const math::Transform2D& placed = command.transform;
+    const std::array<math::Vec2, 4> corners{placed.apply(units->getMin()), placed.apply({units->getRight(), units->y}), placed.apply(units->getMax()), placed.apply({units->x, units->getBottom()})};
     return getPixels(canvas, corners, passRect, true).intersection(getClipScissor(canvas, command.clip, passRect));
 }
 
@@ -1324,7 +1331,7 @@ void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, con
     applyClip(canvas, command.clip, passRect);
     const graphics::TextureResource& behind = *targets.image.getTexture().getResource();
     applyUniforms(matrix, command.blend, passRect.getSize());
-    applyDraw(command.fade, {}, getTextureForm(behind));
+    applyDraw(command.fade, command.transform, getTextureForm(behind), command.tint);
     applyShade(shade, pass, Program::Glass, command.blend);
 
     gpu::Device::Bindings bindings;
@@ -1368,7 +1375,7 @@ void FrameSubmitter::drawMetaball(const Command& command, const Matrix& matrix) 
     vertex.field[0] = field.isFlipped() ? 1.0F : 0.0F;
     vertex.field[1] = RendererState::expectsPremultiplied(command.blend) ? 1.0F : 0.0F;
     applyBlock(RendererState::kVertexBlock, vertex);
-    applyDraw(command.fade, {}, getTextureForm(field));
+    applyDraw(command.fade, command.transform, getTextureForm(field), command.tint);
 
     const Renderer2D::MetaballStyle& style = draw.style;
     const MetaballFragmentParams fragment{
@@ -1396,19 +1403,19 @@ void FrameSubmitter::applyUniforms(const Matrix& matrix, graphics::BlendMode::Ty
     applyBlock(RendererState::kVertexBlock, params);
 }
 
-void FrameSubmitter::applyDraw(std::uint32_t fade, math::Vec2 offset, TextureForm form) {
-    DrawParams params;
+void FrameSubmitter::applyDraw(std::uint32_t fade, const math::Transform2D& transform, TextureForm form, math::Color tint) {
+    DrawParams params{.tint = {tint.r, tint.g, tint.b, tint.a}};
     if (fade != 0) {
         const auto [begin, count] = state.fades[fade - 1U];
         for (std::uint32_t index = 0; index < count; ++index) {
-            const FadeEdge& edge = state.fadeEdges[begin + index];
+            const FadeEdge edge = state.fadeEdges[begin + index].through(transform);
             const std::size_t lane = index % 4U;
             Vector& x = index < 4U ? params.x : params.moreX;
             Vector& y = index < 4U ? params.y : params.moreY;
             Vector& shift = index < 4U ? params.offset : params.moreOffset;
             x[lane] = edge.slope.x;
             y[lane] = edge.slope.y;
-            shift[lane] = edge.getCoverage(offset);
+            shift[lane] = edge.offset;
         }
 
         params.fadeCount = static_cast<float>(count);

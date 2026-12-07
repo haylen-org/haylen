@@ -49,6 +49,7 @@
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "math/PolygonBinding.hpp"
+#include "text/LayoutBinding.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -583,8 +584,15 @@ int Graphics2DBinding::drawMesh(lua_State* L) {
     return 0;
 }
 
-// Draws text with `drawText(font, text, x, y, style)`, where the font is a `Font`, a `FontFamily` or `nil` for the default font, and the style also takes the keys of the draw order. A family draws what its faces lack from its fallbacks.
+// Draws text with `drawText(font, text, x, y, style)`, where the font is a `Font`, a `FontFamily` or `nil` for the default font, and the style also takes the keys of the draw order. A family draws what its faces lack from its fallbacks. A `TextLayout` of `haylen.text` draws with `drawText(layout, x, y, style)`, whose style gives the paint of the text and the draw order.
 int Graphics2DBinding::drawText(lua_State* L) {
+    if (const haylen::text::Layout* layout = lua::Userdata::test<const haylen::text::Layout>(L, 1)) {
+        const haylen::math::Vec2 at{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
+        const haylen::text::Style paint = lua::TypeConverter::readTextStyle(L, 4, {lua::TypeConverter2D::kDrawOrderFields});
+        getRenderer(L).drawText(*layout, at, paint, lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields}));
+        return 0;
+    }
+
     const std::string_view content = lua::Stack::read<std::string_view>(L, 2);
     const haylen::math::Vec2 position{lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
     const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 5, {lua::TypeConverter2D::kDrawOrderFields});
@@ -712,13 +720,35 @@ int Graphics2DBinding::drawImageBlend(lua_State* L) {
     return 0;
 }
 
+// Clips the draws that follow with `pushClip(rect, radius)`, whose corners round by the radius, in the coordinates of the pushed transforms.
 int Graphics2DBinding::pushClip(lua_State* L) {
-    getRenderer(L).pushClip(lua::Stack::read<haylen::math::Rect>(L, 1));
+    const float radius = lua_isnoneornil(L, 2) ? 0.0F : lua::Stack::read<float>(L, 2);
+    getRenderer(L).pushClip(lua::Stack::read<haylen::math::Rect>(L, 1), radius);
     return 0;
 }
 
 int Graphics2DBinding::popClip(lua_State* L) {
     getRenderer(L).popClip();
+    return 0;
+}
+
+int Graphics2DBinding::pushTransform(lua_State* L) {
+    getRenderer(L).pushTransform(lua::Stack::read<haylen::math::Transform2D>(L, 1));
+    return 0;
+}
+
+int Graphics2DBinding::popTransform(lua_State* L) {
+    getRenderer(L).popTransform();
+    return 0;
+}
+
+int Graphics2DBinding::pushTint(lua_State* L) {
+    getRenderer(L).pushTint(lua::Stack::read<haylen::math::Color>(L, 1));
+    return 0;
+}
+
+int Graphics2DBinding::popTint(lua_State* L) {
+    getRenderer(L).popTint();
     return 0;
 }
 
@@ -846,7 +876,7 @@ int Graphics2DBinding::defaultFont(lua_State* L) {
 
 int Graphics2DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newSprite", &lua::Binding::native<&newSprite>}, {"newSpriteBatch", &lua::Binding::native<&newSpriteBatch>}, {"newTileLayer", &lua::Binding::native<&TileLayerBinding::create>}, {"newMesh", &lua::Binding::native<&MeshBinding::create>}, {"newCameraRig", &lua::Binding::native<&CameraRigBinding::create>}, {"newPixelCanvas", &lua::Binding::native<&PixelCanvasBinding::create>}, {"newGridMesh", &lua::Binding::native<&MeshBinding::createGrid>}, {"newPath", &lua::Binding::native<&PathBinding::create>}, {"newCamera", &newCamera}, {"newNineSlice", &lua::Binding::native<&newNineSlice>}, {"newParallax", &lua::Binding::native<&newParallax>}, {"blendCameras", &blendCameras}, {"beginWorld", &lua::Binding::native<&beginWorld>}, {"beginScreen", &lua::Binding::native<&beginScreen>}, {"beginTarget", &lua::Binding::native<&beginTarget>}, {"draw", &lua::Binding::native<&draw>}, {"drawVector", &lua::Binding::native<&drawVector>}, {"drawBatch", &lua::Binding::native<&drawBatch>}, {"drawStatic", &lua::Binding::native<&drawStatic>}, {"drawRect", &lua::Binding::native<&drawRect>}, {"drawRectOutline", &lua::Binding::native<&drawRectOutline>}, {"drawLine", &lua::Binding::native<&drawLine>}, {"drawCircle", &lua::Binding::native<&drawCircle>}, {"drawEllipse", &lua::Binding::native<&drawEllipse>}, {"drawPoints", &lua::Binding::native<&drawPoints>}, {"drawRing", &lua::Binding::native<&drawRing>}, {"drawArc", &lua::Binding::native<&drawArc>}, {"drawShape", &lua::Binding::native<&drawShape>}, {"drawGlass", &lua::Binding::native<&GlassBinding::drawGlass>}, {"drawPolygon", &lua::Binding::native<&drawPolygon>}, {"drawPolyline", &lua::Binding::native<&drawPolyline>}, {"drawMesh", &lua::Binding::native<&drawMesh>}, {"drawStroke", &lua::Binding::native<&StrokeBinding::drawStroke>}, {"drawText", &lua::Binding::native<&drawText>}, {"measureText", &lua::Binding::native<&measureText>}, {"drawNineSlice", &lua::Binding::native<&drawNineSlice>}, {"drawLight", &lua::Binding::native<&drawLight>}, {"drawOccluder", &lua::Binding::native<&drawOccluder>}, {"drawMetaballs", &lua::Binding::native<&drawMetaballs>}, {"newMaterial", &lua::Binding::native<&MaterialBinding::newMaterial>}, {"drawImageBlend", &lua::Binding::native<&drawImageBlend>}, {"pushClip", &lua::Binding::native<&pushClip>}, {"popClip", &lua::Binding::native<&popClip>}, {"pushFade", &lua::Binding::native<&pushFade>}, {"popFade", &lua::Binding::native<&popFade>}, {"pushLayerOffset", &lua::Binding::native<&pushLayerOffset>}, {"beginGroup", &lua::Binding::native<&GroupBinding::beginGroup>}, {"endGroup", &lua::Binding::native<&GroupBinding::endGroup>}, {"pushMask", &GroupBinding::pushMask}, {"popMask", &lua::Binding::native<&GroupBinding::popMask>}, {"popLayerOffset", &lua::Binding::native<&popLayerOffset>}, {"stats", &stats}, {"drawn", &lua::Binding::native<&drawn>}, {"canvasBounds", &canvasBounds}, {"canvasUnitSize", &lua::Binding::native<&canvasUnitSize>}, {"canvasLit", &lua::Binding::native<&canvasLit>}, {"lightTexture", &lightTexture}, {"hdrLighting", &hdrLighting}, {"defaultFont", &defaultFont}, {"newRichText", &lua::Binding::native<&RichTextBinding::newRichText>}, {"drawRichText", &lua::Binding::native<&RichTextBinding::drawRichText>}, {"measureRichText", &lua::Binding::native<&RichTextBinding::measureRichText>}, {"registerTextEffect", &lua::Binding::native<&RichTextBinding::registerTextEffect>}, {"registerTextIcon", &lua::Binding::native<&RichTextBinding::registerTextIcon>}, {"textEffectNames", &lua::Binding::native<&RichTextBinding::textEffectNames>}, {nullptr, nullptr},
+        {"newSprite", &lua::Binding::native<&newSprite>}, {"newSpriteBatch", &lua::Binding::native<&newSpriteBatch>}, {"newTileLayer", &lua::Binding::native<&TileLayerBinding::create>}, {"newMesh", &lua::Binding::native<&MeshBinding::create>}, {"newCameraRig", &lua::Binding::native<&CameraRigBinding::create>}, {"newPixelCanvas", &lua::Binding::native<&PixelCanvasBinding::create>}, {"newGridMesh", &lua::Binding::native<&MeshBinding::createGrid>}, {"newPath", &lua::Binding::native<&PathBinding::create>}, {"newCamera", &newCamera}, {"newNineSlice", &lua::Binding::native<&newNineSlice>}, {"newParallax", &lua::Binding::native<&newParallax>}, {"blendCameras", &blendCameras}, {"beginWorld", &lua::Binding::native<&beginWorld>}, {"beginScreen", &lua::Binding::native<&beginScreen>}, {"beginTarget", &lua::Binding::native<&beginTarget>}, {"draw", &lua::Binding::native<&draw>}, {"drawVector", &lua::Binding::native<&drawVector>}, {"drawBatch", &lua::Binding::native<&drawBatch>}, {"drawStatic", &lua::Binding::native<&drawStatic>}, {"drawRect", &lua::Binding::native<&drawRect>}, {"drawRectOutline", &lua::Binding::native<&drawRectOutline>}, {"drawLine", &lua::Binding::native<&drawLine>}, {"drawCircle", &lua::Binding::native<&drawCircle>}, {"drawEllipse", &lua::Binding::native<&drawEllipse>}, {"drawPoints", &lua::Binding::native<&drawPoints>}, {"drawRing", &lua::Binding::native<&drawRing>}, {"drawArc", &lua::Binding::native<&drawArc>}, {"drawShape", &lua::Binding::native<&drawShape>}, {"drawGlass", &lua::Binding::native<&GlassBinding::drawGlass>}, {"drawPolygon", &lua::Binding::native<&drawPolygon>}, {"drawPolyline", &lua::Binding::native<&drawPolyline>}, {"drawMesh", &lua::Binding::native<&drawMesh>}, {"drawStroke", &lua::Binding::native<&StrokeBinding::drawStroke>}, {"drawText", &lua::Binding::native<&drawText>}, {"measureText", &lua::Binding::native<&measureText>}, {"drawNineSlice", &lua::Binding::native<&drawNineSlice>}, {"drawLight", &lua::Binding::native<&drawLight>}, {"drawOccluder", &lua::Binding::native<&drawOccluder>}, {"drawMetaballs", &lua::Binding::native<&drawMetaballs>}, {"newMaterial", &lua::Binding::native<&MaterialBinding::newMaterial>}, {"drawImageBlend", &lua::Binding::native<&drawImageBlend>}, {"pushClip", &lua::Binding::native<&pushClip>}, {"popClip", &lua::Binding::native<&popClip>}, {"pushTransform", &lua::Binding::native<&pushTransform>}, {"popTransform", &lua::Binding::native<&popTransform>}, {"pushTint", &lua::Binding::native<&pushTint>}, {"popTint", &lua::Binding::native<&popTint>}, {"pushFade", &lua::Binding::native<&pushFade>}, {"popFade", &lua::Binding::native<&popFade>}, {"pushLayerOffset", &lua::Binding::native<&pushLayerOffset>}, {"beginGroup", &lua::Binding::native<&GroupBinding::beginGroup>}, {"endGroup", &lua::Binding::native<&GroupBinding::endGroup>}, {"pushMask", &GroupBinding::pushMask}, {"popMask", &lua::Binding::native<&GroupBinding::popMask>}, {"popLayerOffset", &lua::Binding::native<&popLayerOffset>}, {"stats", &stats}, {"drawn", &lua::Binding::native<&drawn>}, {"canvasBounds", &canvasBounds}, {"canvasUnitSize", &lua::Binding::native<&canvasUnitSize>}, {"canvasLit", &lua::Binding::native<&canvasLit>}, {"lightTexture", &lightTexture}, {"hdrLighting", &hdrLighting}, {"defaultFont", &defaultFont}, {"newRichText", &lua::Binding::native<&RichTextBinding::newRichText>}, {"drawRichText", &lua::Binding::native<&RichTextBinding::drawRichText>}, {"measureRichText", &lua::Binding::native<&RichTextBinding::measureRichText>}, {"registerTextEffect", &lua::Binding::native<&RichTextBinding::registerTextEffect>}, {"registerTextIcon", &lua::Binding::native<&RichTextBinding::registerTextIcon>}, {"textEffectNames", &lua::Binding::native<&RichTextBinding::textEffectNames>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

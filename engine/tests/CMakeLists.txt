@@ -16,6 +16,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/MeshFringeTests.cpp
   2d/graphics/NineSliceTests.cpp
   2d/graphics/PathTests.cpp
+  2d/graphics/Renderer2DPlacementTests.cpp
   2d/graphics/ShapeTests.cpp
   2d/graphics/StrokeBuilderTests.cpp
   2d/graphics/SceneTransitionTests.cpp

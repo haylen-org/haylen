@@ -1,5 +1,6 @@
 #pragma once
 
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -12,6 +13,11 @@ struct FadeEdge {
     // Returns how much of a draw at the point the edge keeps, before the clamp.
     [[nodiscard]] float getCoverage(math::Vec2 point) const noexcept {
         return slope.x * point.x + slope.y * point.y + offset;
+    }
+
+    // Returns the edge that covers each point as this edge covers the point the transform moves it to.
+    [[nodiscard]] FadeEdge through(const math::Transform2D& transform) const noexcept {
+        return {.slope = {slope.x * transform.a + slope.y * transform.b, slope.x * transform.c + slope.y * transform.d}, .offset = getCoverage(transform.getTranslation())};
     }
 
     friend bool operator==(const FadeEdge&, const FadeEdge&) = default;

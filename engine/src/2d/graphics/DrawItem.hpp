@@ -6,7 +6,8 @@
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/BlendMode.hpp"
-#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Transform2D.hpp"
 
 namespace haylen::graphics {
 class TextureResource;
@@ -28,7 +29,10 @@ struct DrawItem {
     std::uint32_t shade = 0;
     graphics::TextureResource* texture = nullptr;
     StaticBatchResource* batch = nullptr;
-    math::Vec2 offset{};
+
+    // The transform from the coordinates of the draw to those of its canvas, and the color its result multiplies by, which the transforms and tints pushed around it make.
+    math::Transform2D transform{};
+    math::Color tint = math::Color::white();
     std::uint32_t first = 0;
     std::uint32_t count = 0;
 

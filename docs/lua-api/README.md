@@ -51,6 +51,7 @@ Every module of the engine is a `lua::Module` that the `lua::ScriptPlugin` insta
 | `haylen.spatial3d` | Spatial hashes, loose octrees, dynamic AABB trees, bounding volume hierarchies and k-d trees with box, sphere, point, frustum, ray and nearest queries and batches of many objects, the bounding volume hierarchy of a mesh for exact ray casts and closest points, and the walk of the cells of a voxel grid. | [`spatial3d.md`](spatial3d.md) |
 | `haylen.storage` | Private files of the player, the folder Varn's `fs` shares with them, named save slots with summaries, versions, migrations, backups and cloud copies, and the resume state, on the frame thread or on the I/O pool. | [`storage.md`](storage.md) |
 | `haylen.system` | What the device and its operating system are, the theme, the battery and the languages of the person with their changes and the clipboard. | [`system.md`](system.md) |
+| `haylen.text` | Text laid out once for drawing it every frame. | [`text.md`](text.md) |
 | `haylen.tiled` | Tiled maps and worlds: drawing with y sorting, maps built at run time with terrain painting and saved as Tiled JSON, automapping, collision, objects and spawning, ray casts against tiles and objects, and object outlines for navigation meshes. | [`tiled.md`](tiled.md) |
 | `haylen.timer` | Functions that run after a delay or at an interval, with owners and process modes. | [`timer.md`](timer.md) |
 | `haylen.tween` | Tweens of fields and engine properties, ready-made motions, timelines, staggers and full playback control. | [`tween.md`](tween.md) |

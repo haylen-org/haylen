@@ -201,6 +201,7 @@ void Renderer2D::beginWorld(const Camera& camera, const CanvasOptions& options) 
 
     const math::Rect area = camera.getViewRect(state->visibleRect);
     finishCanvas();
+    state->clearPlacement();
     state->openCanvas({.kind = Canvas::Kind::World, .options = options, .viewSize = area.getSize(), .view = camera.viewTransform(area.getSize()), .frame = Canvas::frameOf(area, state->visibleRect), .flash = camera.getFlash()});
 }
 
@@ -214,6 +215,7 @@ void Renderer2D::beginScreen(const CanvasOptions& options) {
     }
 
     finishCanvas();
+    state->clearPlacement();
     state->openCanvas({.kind = Canvas::Kind::Screen, .options = options, .viewSize = state->visibleRect.getSize(), .view = math::Transform2D::translation(-state->visibleRect.getMin())});
 }
 
@@ -229,6 +231,7 @@ void Renderer2D::beginTarget(const graphics::RenderTarget& target, const Camera&
     const math::Rect whole{0.0F, 0.0F, target.getSize().x, target.getSize().y};
     const math::Rect area = camera.getViewRect(whole);
     finishCanvas();
+    state->clearPlacement();
     state->openCanvas({.kind = Canvas::Kind::Target, .options = options, .target = target, .viewSize = area.getSize(), .view = camera.viewTransform(area.getSize()), .frame = Canvas::frameOf(area, whole)});
 }
 
@@ -420,7 +423,7 @@ void Renderer2D::drawStatic(const StaticSpriteBatch& batch, const DrawOrder& ord
 
     DrawItem& item = state->addItem(Program::Sprite, order, batch.getTexture().getResource().get(), batch.getBounds().getBottom() + offset.y);
     item.batch = batch.getResource().get();
-    item.offset = offset;
+    item.transform = state->transform * math::Transform2D::translation(offset);
     item.count = static_cast<std::uint32_t>(batch.size());
     state->stats.sprites += batch.size();
 }
@@ -484,18 +487,22 @@ void Renderer2D::drawVector(const graphics::VectorImage& image, const Sprite& sp
 
 void Renderer2D::drawText(text::Font& font, std::string_view content, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
     if (state->accepts(order)) {
-        drawTextLayout(*font.layout(content, style), position, style, order);
+        drawText(*font.layout(content, style), position, style, order);
     }
 }
 
 void Renderer2D::drawText(text::FontFamily& family, std::string_view content, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
     if (state->accepts(order)) {
-        drawTextLayout(*family.layout(content, style), position, style, order);
+        drawText(*family.layout(content, style), position, style, order);
     }
 }
 
 // The fonts of the layout upload the glyphs it added before its instances draw.
-void Renderer2D::drawTextLayout(const text::Layout& layout, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
+void Renderer2D::drawText(const text::Layout& layout, math::Vec2 position, const text::Style& style, const DrawOrder& order) {
+    if (!state->accepts(order)) {
+        return;
+    }
+
     for (const text::Layout::Look& look : layout.looks) {
         look.font->sync();
     }
@@ -613,6 +620,10 @@ void Renderer2D::drawLight(const lighting2d::Light& light) {
         throw std::logic_error("Lights can only be drawn in a lit canvas, a world or render target canvas with ambient light.");
     }
 
+    if (!state->transforms.empty()) {
+        throw std::logic_error("Lights take the coordinates of the canvas. Draw them outside \"pushTransform\".");
+    }
+
     light.validate();
 
     if (!light.enabled) {
@@ -630,6 +641,10 @@ void Renderer2D::drawLight(const lighting2d::Light& light) {
 void Renderer2D::drawOccluder(const lighting2d::Occluder& occluder) {
     if (!state->getCanvas().isLit()) {
         throw std::logic_error("Occluders can only be drawn in a lit canvas, a world or render target canvas with ambient light.");
+    }
+
+    if (!state->transforms.empty()) {
+        throw std::logic_error("Occluders take the coordinates of the canvas. Draw them outside \"pushTransform\".");
     }
 
     occluder.validate();
@@ -676,7 +691,7 @@ void Renderer2D::drawMetaballs(std::span<const math::Vec2> points, float radius,
         state->splats.push_back(GpuInstance::make(kernel, {.position = point, .size = {reach * 2.0F, reach * 2.0F}}));
     }
 
-    FrameStorage::append(state->metaballs, {.first = first, .count = static_cast<std::uint32_t>(points.size()), .area = area, .style = style});
+    FrameStorage::append(state->metaballs, {.first = first, .count = static_cast<std::uint32_t>(points.size()), .area = area, .transform = state->transform, .style = style});
 }
 
 void Renderer2D::drawRect(const math::Rect& rect, math::Color color, const DrawOrder& order) {
@@ -977,7 +992,7 @@ graphics::Texture Renderer2D::closeGroup() {
     return state->groupTargets[scope.target].getTexture();
 }
 
-// The image covers the view of the canvas, so its corners follow the view however it turns or stretches. Plain transparency composites the premultiplied image as it is, the blends of the GPU take its colors straight, and a blend that mixes with what lies below reads a copy of it.
+// The image covers the view of the canvas, so its corners follow the view however it turns or stretches, and it draws in the coordinates of the canvas without the transforms and tints its draws took. Plain transparency composites the premultiplied image as it is, the blends of the GPU take its colors straight, and a blend that mixes with what lies below reads a copy of it.
 void Renderer2D::composite(const GroupScope& scope, const graphics::Texture& image) {
     using Mode = graphics::BlendMode::Type;
     DrawOrder order = scope.order;
@@ -1004,6 +1019,9 @@ void Renderer2D::composite(const GroupScope& scope, const graphics::Texture& ima
     state->retain(blend.to);
     const float bottom = std::max({origin.y, origin.y + rows.y, origin.y + columns.y, origin.y + rows.y + columns.y});
     DrawItem& item = state->addItem(backdrop ? Program::Backdrop : Program::ImageBlend, order, image.getResource().get(), bottom);
+    item.key = DrawItem::makeKey(order, state->layerOffset, canvas.options.sort, bottom);
+    item.transform = {};
+    item.tint = math::Color::white();
     item.first = static_cast<std::uint32_t>(state->blends.size());
     item.count = 1;
     FrameStorage::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten});
@@ -1097,6 +1115,7 @@ void Renderer2D::drawFlash() {
     }
 
     state->canvases.back().flash = math::Color::transparent();
+    state->clearPlacement();
     state->clipStack.clear();
     state->clearFades();
     state->layerOffset = 0;
@@ -1115,6 +1134,7 @@ void Renderer2D::runOverlays() {
         overlays.push_back(entry.second);
     }
 
+    state->clearPlacement();
     state->clipStack.clear();
     state->clearFades();
     state->layerOffsets.clear();
@@ -1166,9 +1186,10 @@ void Renderer2D::visitDrawn(const DrawnVisitor& visitor) const {
             continue;
         }
 
+        const math::Transform2D& placed = item.transform;
         if (item.batch != nullptr) {
-            const math::Rect bounds = item.batch->bounds.translated(item.offset);
-            visitor({.corners = {bounds.getMin(), math::Vec2{bounds.getRight(), bounds.y}, bounds.getMax(), math::Vec2{bounds.x, bounds.getBottom()}}});
+            const math::Rect& bounds = item.batch->bounds;
+            visitor({.corners = {placed.apply(bounds.getMin()), placed.apply({bounds.getRight(), bounds.y}), placed.apply(bounds.getMax()), placed.apply({bounds.x, bounds.getBottom()})}});
             continue;
         }
 
@@ -1181,7 +1202,7 @@ void Renderer2D::visitDrawn(const DrawnVisitor& visitor) const {
                 block = block.merged(math::Geometry2D::bounds(state->instances[quad].getCorners()));
             }
 
-            visitor({.corners = {block.getMin(), math::Vec2{block.getRight(), block.y}, block.getMax(), math::Vec2{block.x, block.getBottom()}}, .text = true});
+            visitor({.corners = {placed.apply(block.getMin()), placed.apply({block.getRight(), block.y}), placed.apply(block.getMax()), placed.apply({block.x, block.getBottom()})}, .text = true});
             continue;
         }
 
@@ -1189,7 +1210,12 @@ void Renderer2D::visitDrawn(const DrawnVisitor& visitor) const {
             const bool named = quad == item.first || item.count == stride;
             const std::size_t texture = item.program == Program::Batch ? state->instances[quad + 1].getDataTexture() : 0;
             const graphics::TextureResource* drawn = texture == 0 ? item.texture : state->shades[item.shade].batchTextures[texture - 1];
-            visitor({.corners = state->instances[quad].getCorners(), .label = named ? std::string_view(drawn->getLabel()) : std::string_view()});
+            std::array<math::Vec2, 4> corners = state->instances[quad].getCorners();
+            for (math::Vec2& corner : corners) {
+                corner = placed.apply(corner);
+            }
+
+            visitor({.corners = corners, .label = named ? std::string_view(drawn->getLabel()) : std::string_view()});
         }
     }
 }
@@ -1213,7 +1239,7 @@ void Renderer2D::offerPick(const debug::Picking::Tag& tag, const debug::Picking:
 
     const math::Rect& visible = state->visibleRect;
     const math::Vec2 origin{visible.x + canvas.frame.x * visible.width, visible.y + canvas.frame.y * visible.height};
-    const math::Transform2D toScreen = math::Transform2D::translation(origin) * canvas.view;
+    const math::Transform2D toScreen = math::Transform2D::translation(origin) * canvas.view * state->transform;
 
     debug::Picking::Placement onScreen = placement;
     onScreen.frame = toScreen * placement.frame;
@@ -1224,8 +1250,36 @@ void Renderer2D::offerPick(const debug::Picking::Tag& tag, const debug::Picking:
     picking->offer(tag, onScreen, {.canvasOrder = canvas.options.order, .canvas = index, .layer = layer + state->layerOffset});
 }
 
-void Renderer2D::pushClip(const math::Rect& rect) {
+// A clip through a mask also clips the image of the mask to the bounds of its shape, so the image covers only those pixels as it draws.
+void Renderer2D::pushClip(const math::Rect& rect, float radius) {
     (void)state->getCanvas();
+    if (!(radius >= 0.0F)) {
+        throw std::invalid_argument("A clip needs a corner radius of zero or more.");
+    }
+
+    const math::Transform2D& transform = state->transform;
+    const std::array<math::Vec2, 4> corners{transform.apply(rect.getMin()), transform.apply({rect.getRight(), rect.y}), transform.apply(rect.getMax()), transform.apply({rect.x, rect.getBottom()})};
+    const math::Rect bounds = math::Geometry2D::bounds(corners);
+    const bool upright = transform.b == 0.0F && transform.c == 0.0F;
+    if (upright && radius == 0.0F) {
+        openScissor(bounds);
+        FrameStorage::append(state->openClips, {.masked = false, .depth = state->groups.size()});
+        return;
+    }
+
+    openScissor(bounds.expanded(state->getCanvasPixelSize()));
+    FrameStorage::append(state->openClips, {.masked = true, .depth = state->groups.size()});
+    pushMask({});
+
+    // The shape of the mask covers by its coverage alone, whatever the tint of the draws around it.
+    const math::Color tint = state->tint;
+    state->tint = math::Color::white();
+    drawShape({.bounds = rect, .radii = {radius, radius, radius, radius}, .color = math::Color::white()});
+    state->tint = tint;
+    endMaskShape();
+}
+
+void Renderer2D::openScissor(const math::Rect& rect) {
     math::Rect clip = rect;
     if (!state->clipStack.empty()) {
         clip = clip.intersection(state->clips[state->clipStack.back() - 1U]);
@@ -1240,11 +1294,53 @@ void Renderer2D::pushClip(const math::Rect& rect) {
 }
 
 void Renderer2D::popClip() {
-    if (state->clipStack.empty()) {
+    if (state->openClips.empty()) {
         throw std::logic_error("The \"popClip\" call has no matching \"pushClip\".");
     }
 
+    const RendererState::OpenClip clip = state->openClips.back();
+    const std::size_t inside = clip.masked ? clip.depth + 1 : clip.depth;
+    const bool closes = state->groups.size() == inside && (!clip.masked || state->groups.back().stage == GroupScope::Stage::MaskContent);
+    if (!closes) {
+        throw std::logic_error("The \"popClip\" call would close a clip while a group or mask that began inside it is open. Close them first.");
+    }
+
+    state->openClips.pop_back();
+    if (clip.masked) {
+        popMask();
+    }
+
     state->clipStack.pop_back();
+}
+
+void Renderer2D::pushTransform(const math::Transform2D& transform) {
+    (void)state->getCanvas();
+    FrameStorage::append(state->transforms, state->transform);
+    state->transform = state->transform * transform;
+}
+
+void Renderer2D::popTransform() {
+    if (state->transforms.empty()) {
+        throw std::logic_error("The \"popTransform\" call has no matching \"pushTransform\".");
+    }
+
+    state->transform = state->transforms.back();
+    state->transforms.pop_back();
+}
+
+void Renderer2D::pushTint(math::Color tint) {
+    (void)state->getCanvas();
+    FrameStorage::append(state->tints, state->tint);
+    state->tint = state->tint * tint;
+}
+
+void Renderer2D::popTint() {
+    if (state->tints.empty()) {
+        throw std::logic_error("The \"popTint\" call has no matching \"pushTint\".");
+    }
+
+    state->tint = state->tints.back();
+    state->tints.pop_back();
 }
 
 void Renderer2D::pushFade(const math::Rect& rect, const Fade& fade) {

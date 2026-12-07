@@ -124,6 +124,10 @@ class Graphics2DBinding final {
     static int drawImageBlend(lua_State* L);
     static int pushClip(lua_State* L);
     static int popClip(lua_State* L);
+    static int pushTransform(lua_State* L);
+    static int popTransform(lua_State* L);
+    static int pushTint(lua_State* L);
+    static int popTint(lua_State* L);
     static int pushFade(lua_State* L);
     static int popFade(lua_State* L);
     static int pushLayerOffset(lua_State* L);

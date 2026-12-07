@@ -47,7 +47,11 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.canvasBounds()`](#graphics2dcanvasbounds) | The area that the open canvas shows | [Canvases](#canvases) |
 | [`graphics2d.canvasUnitSize()`](#graphics2dcanvasunitsize) | The length of a unit of the destination | [Canvases](#canvases) |
 | [`graphics2d.canvasLit()`](#graphics2dcanvaslit) | Whether the open canvas is lit | [Canvases](#canvases) |
-| [`graphics2d.pushClip(rect)`](#graphics2dpushcliprect) | Nothing | [Canvases](#canvases) |
+| [`graphics2d.pushTransform(transform)`](#graphics2dpushtransformtransform) | Nothing | [Canvases](#canvases) |
+| [`graphics2d.popTransform()`](#graphics2dpoptransform) | Nothing | [Canvases](#canvases) |
+| [`graphics2d.pushTint(color)`](#graphics2dpushtintcolor) | Nothing | [Canvases](#canvases) |
+| [`graphics2d.popTint()`](#graphics2dpoptint) | Nothing | [Canvases](#canvases) |
+| [`graphics2d.pushClip(rect, radius)`](#graphics2dpushcliprect-radius) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.popClip()`](#graphics2dpopclip) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.pushFade(rect, options)`](#graphics2dpushfaderect-options) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.popFade()`](#graphics2dpopfade) | Nothing | [Canvases](#canvases) |
@@ -83,6 +87,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.newGridMesh(texture, columns, rows, options)`](#graphics2dnewgridmeshtexture-columns-rows-options) | A mesh of a grid of cells | [Mesh](#mesh) |
 | [`graphics2d.newPath()`](#graphics2dnewpath) | An empty path | [Path](#path) |
 | [`graphics2d.drawText(font, text, x, y, style)`](#graphics2ddrawtextfont-text-x-y-style) | Nothing | [Text](#text) |
+| [`graphics2d.drawText(layout, x, y, style)`](#graphics2ddrawtextlayout-x-y-style) | Nothing | [Text](#text) |
 | [`graphics2d.measureText(font, text, style)`](#graphics2dmeasuretextfont-text-style) | The width and height of a text block | [Text](#text) |
 | [`graphics2d.defaultFont()`](#graphics2ddefaultfont) | The default font of the engine | [Text](#text) |
 | [`graphics2d.newRichText(markup, options)`](#graphics2dnewrichtextmarkup-options) | A laid out rich text | [RichText](#richtext) |
@@ -369,9 +374,91 @@ scene.push({
 })
 ```
 
-### graphics2d.pushClip(rect)
+### graphics2d.pushTransform(transform)
 
-Limits the following draws of the open canvas to `rect`, in the coordinates of the canvas. The clip keeps the pixels of the destination whose centers lie inside the rectangle. So a clip whose edges fall between pixels neither shows a row past them nor cuts one inside them. Nested clips intersect with the clip around them. Clips end with `graphics2d.popClip` or when a new canvas begins.
+Places the following draws of the open canvas through `transform`, a `Transform2D` of [`haylen.math`](math.md#transform2d), until `graphics2d.popTransform`. Every kind of draw takes it, and so do the clips, fades and masks pushed under it. Nested transforms compose, so the last one pushed applies first, and transforms end when a new canvas begins. Lights and occluders take the coordinates of the canvas, so `graphics2d.drawLight` and `graphics2d.drawOccluder` under a transform raise `Lights take the coordinates of the canvas. Draw them outside "pushTransform".` and `Occluders take the coordinates of the canvas. Draw them outside "pushTransform".`. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`. The [rendering guide](../2d/graphics.md#transforms-and-tints) explains how draws take transforms and tints.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+scene.push({
+    renderUi = function(self)
+        graphics2d.beginScreen()
+        -- A badge twice its size, turned a little around its corner.
+        graphics2d.pushTransform(m.transform2d({600, 200}, 0.2, {2, 2}))
+        graphics2d.drawShape({0, 0, 120, 40}, {radius = 20, color = '#FFE76F51'})
+        graphics2d.drawText(nil, 'New', 30, 4, {size = 28})
+        graphics2d.popTransform()
+    end,
+})
+```
+
+### graphics2d.popTransform()
+
+Removes the transform that the last `graphics2d.pushTransform` added. A call without a matching push raises `The "popTransform" call has no matching "pushTransform".`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+scene.push({
+    renderUi = function(self)
+        graphics2d.beginScreen()
+        graphics2d.pushTransform(m.translation({200, 100}))
+        graphics2d.drawCircle(0, 0, 40, '#FF4080FF')
+        graphics2d.popTransform()
+        graphics2d.drawCircle(0, 0, 40, '#FFFF8040')
+    end,
+})
+```
+
+### graphics2d.pushTint(color)
+
+Multiplies the color of the following draws of the open canvas, alpha included, by `color` until `graphics2d.popTint`. Nested tints multiply, and tints end when a new canvas begins. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    renderUi = function(self)
+        graphics2d.beginScreen()
+        -- The whole card shows at half its alpha.
+        graphics2d.pushTint('#80FFFFFF')
+        graphics2d.drawShape({100, 100, 300, 160}, {radius = 16, color = '#FF2A9D8F'})
+        graphics2d.drawText(nil, 'Paused', 140, 150, {size = 48})
+        graphics2d.popTint()
+    end,
+})
+```
+
+### graphics2d.popTint()
+
+Removes the tint that the last `graphics2d.pushTint` added. A call without a matching push raises `The "popTint" call has no matching "pushTint".`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    renderUi = function(self)
+        graphics2d.beginScreen()
+        graphics2d.pushTint('#FFFF0000')
+        graphics2d.drawRect({0, 0, 100, 100}, '#FFFFFFFF')
+        graphics2d.popTint()
+        graphics2d.drawRect({100, 0, 100, 100}, '#FFFFFFFF')
+    end,
+})
+```
+
+### graphics2d.pushClip(rect, radius)
+
+Limits the following draws of the open canvas to `rect`, in the coordinates of the canvas and of the transforms pushed around the clip. The optional `radius`, `0` by default, rounds the corners of the clip. The clip keeps the pixels of the destination whose centers lie inside the rectangle. So a clip whose edges fall between pixels neither shows a row past them nor cuts one inside them. Nested clips intersect with the clip around them. Clips end with `graphics2d.popClip` or when a new canvas begins.
+
+A clip with a radius, or one that a transform turns or skews, draws what it holds into the image of a mask of its shape, whose edge fades over one pixel. A group or a mask that begins inside such a clip must end before it, or `graphics2d.popClip` raises `The "popClip" call would close a clip while a group or mask that began inside it is open. Close them first.`. A negative radius raises `A clip needs a corner radius of zero or more.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -382,6 +469,11 @@ scene.push({
         graphics2d.beginScreen()
         graphics2d.pushClip({100, 100, 300, 80})
         graphics2d.drawText(nil, 'This line is cut at the edge of the box', 100, 110, {size = 40})
+        graphics2d.popClip()
+        -- A photo inside a card with rounded corners.
+        graphics2d.pushClip({100, 220, 240, 160}, 20)
+        graphics2d.drawRect({100, 220, 240, 160}, '#FFE9C46A')
+        graphics2d.drawCircle(320, 240, 90, '#FFE76F51')
         graphics2d.popClip()
     end,
 })
@@ -3078,6 +3170,26 @@ scene.push({
         graphics2d.drawText(family, 'مرحبا بالعالم، رقم 42 (Harbor)', 1200, 200, {size = 40, maxWidth = 600, language = 'ar'})
         graphics2d.drawText(family, 'Order 7: السعر 42', 100, 300, {size = 40, direction = 'leftToRight'})
         graphics2d.drawText(family, 'नमस्ते दुनिया', 100, 400, {size = 40, language = 'hi', bold = true, italic = true, underline = true, strike = false, rotation = 0.05, scale = {1.1, 1}, lineSpacing = 1.4, lineHeight = 'natural', outlineWidth = 0, shadowBlur = 0, pixelSnap = false})
+    end,
+})
+```
+
+### graphics2d.drawText(layout, x, y, style)
+
+Draws a `TextLayout` that [`text.layout`](text.md#textlayoutfont-text-style) shaped, without shaping it again. The anchor point of the text block sits at `x`, `y`. The table `style` is optional and takes the [text style](#text-style) and the keys of the [draw order](#draw-order). The style of the layout gave its size, wrap and alignment, so the style of the draw gives only the paint: `color`, `outlineWidth`, `outlineColor`, `shadowOffset`, `shadowColor`, `shadowBlur`, `gradient`, `anchor`, `scale`, `rotation` and `pixelSnap`. A frame that draws the same layouts as the frame before it allocates nothing.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local text = require('haylen.text')
+
+local score = text.layout(nil, 'Score 1200', {size = 48})
+
+scene.push({
+    renderUi = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawText(score, 42, 42, {color = '#80000000'})
+        graphics2d.drawText(score, 40, 40, {color = '#FFFFD166', outlineWidth = 2})
     end,
 })
 ```

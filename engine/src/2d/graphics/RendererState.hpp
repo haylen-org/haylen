@@ -53,6 +53,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Transform2D.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -81,7 +82,7 @@ struct RendererState {
     static constexpr std::uint32_t kLitBlockSize = 32;
     static constexpr int kFragmentBlock = 1;
     static constexpr int kDrawBlock = 6;
-    static constexpr std::uint32_t kDrawBlockSize = 112;
+    static constexpr std::uint32_t kDrawBlockSize = 128;
     static constexpr int kLitBlock = 7;
     static constexpr int kTurnBlock = 1;
     static constexpr int kSpriteTexture = 0;
@@ -109,6 +110,12 @@ struct RendererState {
     static constexpr int kBlendFrom = 0;
     static constexpr int kBlendTo = 1;
     static constexpr int kMetaballField = 0;
+
+    // A clip that `pushClip` opened: a scissor of the canvas, or a mask of its shape, with the number of groups and masks open around it when it opened, which `popClip` must find again.
+    struct OpenClip {
+        bool masked = false;
+        std::size_t depth = 0;
+    };
 
     // The submissions numbered so far on the frame thread, where one engine runs at a time.
     static std::uint64_t submissions;
@@ -161,6 +168,13 @@ struct RendererState {
     std::optional<std::uint32_t> fadeClip;
     std::uint32_t fade = 0;
     std::vector<int> layerOffsets;
+
+    // The transform and the tint that the next draw takes, which the pushes of the open canvas made, the ones each push replaced, and the clips that `pushClip` opened. A canvas starts without them, and the groups and masks inside it keep them.
+    math::Transform2D transform{};
+    math::Color tint = math::Color::white();
+    std::vector<math::Transform2D> transforms;
+    std::vector<math::Color> tints;
+    std::vector<OpenClip> openClips;
     std::vector<Shade> shades;
     std::vector<std::uint8_t> uniformBytes;
     std::vector<graphics::TextureResource*> shadeTextures;
@@ -253,13 +267,16 @@ struct RendererState {
     // Returns the rectangle in pixels of its destination, the screen, a render target or a capture, that a canvas covers.
     [[nodiscard]] math::Rect getPassRect(const Canvas& canvas) const;
 
-    // Returns how many pixels of its destination one unit of the open canvas covers, along the axis the view stretches the most.
+    // Returns how many pixels of its destination one unit of the open canvas covers through the transform of the next draw, along the axis the view stretches the most.
     [[nodiscard]] float getPixelsPerUnit();
 
-    // Returns how many units of the open canvas one pixel of its destination spans, along the axis the view stretches the least.
+    // Returns how many units of the next draw one pixel of its destination spans, along the axis the view and the transform of the draw stretch the least.
     [[nodiscard]] float getPixelSize();
 
-    // Returns the pixels of the destination of the open canvas in its units, or nothing when its view turns or skews them.
+    // Returns how many units of the open canvas one pixel of its destination spans, along the axis the view stretches the least.
+    [[nodiscard]] float getCanvasPixelSize();
+
+    // Returns the pixels of the destination of the open canvas in the units of the next draw, or nothing when its view or the transform of the draw turns or skews them.
     [[nodiscard]] std::optional<TextPainter::PixelGrid> getPixelGrid();
 
     // Tells whether a draw with the order shows in the open canvas, whose visibility mask may leave it out.
@@ -274,6 +291,9 @@ struct RendererState {
     [[nodiscard]] std::size_t acquireGroupTarget(math::Vec2 size);
 
     void openCanvas(Canvas next);
+
+    // Drops the transforms, tints and clips of `pushClip` that the draws of a canvas took, as a new canvas and the overlays of a canvas start without them.
+    void clearPlacement() noexcept;
     void closeCanvas();
     void resetFrame() noexcept;
 
@@ -291,7 +311,7 @@ struct RendererState {
     // Returns the fade that a draw with the clip takes, 0 when no open edge reaches into the clip, which throws `std::length_error` when more than `Renderer2D::kMaxFadeEdges` do.
     [[nodiscard]] std::uint32_t getFade(std::uint32_t clip);
 
-    // The standing y is the point a y-sorted canvas sorts the draw by, and a draw of the batch program names every texture of its batch, the first one being the texture of the draw.
+    // The standing y is the point a y-sorted canvas sorts the draw by, which the transform of the draw moves, and a draw of the batch program names every texture of its batch, the first one being the texture of the draw.
     DrawItem& addItem(Program program, const DrawOrder& order, graphics::TextureResource* texture, float standingY, std::span<const graphics::Texture> textures = {});
 
     // Scales the coverage of the instances or vertices a distortion draw recorded by its distortion, so their alpha adds up in the distortion map.
@@ -309,7 +329,7 @@ struct RendererState {
     void addMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, const DrawOrder& order);
 
     // Adds a mesh of white vertices whose alpha holds their coverage, tinted by the color, placed by the transform and with its rows flipped for a texture that starts at the bottom.
-    void addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color tint, const math::Transform2D& transform, const DrawOrder& order);
+    void addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color color, const math::Transform2D& placement, const DrawOrder& order);
 
     // Adds a shade that copies the values a material has now, for the post-processing passes of the frame.
     std::uint32_t addMaterialShade(const Material& material);
@@ -381,7 +401,8 @@ struct RendererState {
     [[nodiscard]] static gpu::Device::Blend lightBlend(std::uint8_t blend) noexcept;
     [[nodiscard]] static std::size_t materialVariant(Program program, PassTarget2D target);
 
-    [[nodiscard]] math::Vec2 getAxisPixels();
+    // Returns how many pixels of the destination of the open canvas one unit of the placement covers along each of its axes.
+    [[nodiscard]] math::Vec2 getAxisPixels(const math::Transform2D& placement);
     [[nodiscard]] static bool reachesInto(const FadeEdge& edge, const math::Rect& area) noexcept;
     static void checkOrder(Program program, const DrawOrder& order, std::span<const graphics::Texture> textures, const Canvas& canvas);
     void requireReadableSources(Program program, const DrawOrder& order, const graphics::TextureResource* texture, std::span<const graphics::Texture> textures, const Canvas& canvas);

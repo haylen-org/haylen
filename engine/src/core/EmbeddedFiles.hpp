@@ -8,7 +8,7 @@ namespace haylen::core {
 // Files compiled into the engine, so it can draw text before any package loads. The build generates the method bodies.
 class EmbeddedFiles final {
   public:
-    // Roboto Medium, shipped with Dear ImGui under the Apache 2.0 license.
+    // Roboto Medium, under the Apache License 2.0 that `engine/fonts/roboto-license.txt` holds, which draws the text of the default font.
     [[nodiscard]] static std::span<const std::uint8_t> getDefaultFont();
 
     // Space Mono Regular, under the SIL Open Font License 1.1 that `engine/fonts/space-mono-license.txt` holds, which draws the monospace text of the UI.

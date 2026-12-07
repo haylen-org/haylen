@@ -32,6 +32,7 @@
 #include "modules/Spatial2DModule.hpp"
 #include "modules/Spatial3DModule.hpp"
 #include "modules/StorageModule.hpp"
+#include "modules/TextModule.hpp"
 #include "modules/TiledModule.hpp"
 #include "modules/UiModule.hpp"
 #include "modules/VideoModule.hpp"
@@ -43,6 +44,7 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<JobsModule>());
     modules.add(std::make_unique<InputModule>());
     modules.add(std::make_unique<Graphics2DModule>());
+    modules.add(std::make_unique<TextModule>());
     modules.add(std::make_unique<AssetsModule>());
     modules.add(std::make_unique<ContentModule>());
     modules.add(std::make_unique<Animation2DModule>());

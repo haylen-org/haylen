@@ -1,0 +1,329 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <functional>
+#include <memory>
+#include <span>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+#include "2d/graphics/RendererState.hpp"
+#include "gpu/NullDevice.hpp"
+#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/2d/graphics/Path.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/lighting/Light.hpp"
+#include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/math/Insets.hpp"
+#include "haylen/math/Transform2D.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/text/Font.hpp"
+#include "haylen/text/Layout.hpp"
+#include "platform/headless/HeadlessHost.hpp"
+#include "support/AllocationTracker.hpp"
+#include "support/DrawingScene.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::graphics2d {
+
+// The transforms, tints and clips that the draws of a canvas take from the stacks of the renderer, as the null device records the draws of a frame.
+class Renderer2DPlacementTest : public ::testing::Test {
+  protected:
+    // The slots of the uniform blocks of the 2D programs, whose vertex block opens with the view projection and whose draw block holds the tint after six vectors of the fade.
+    static constexpr int kVertexSlot = 0;
+    static constexpr int kDrawSlot = 6;
+    static constexpr std::size_t kTintOffset = 96;
+
+    Renderer2DPlacementTest() {
+        path.moveTo({0.0F, 0.0F});
+        path.lineTo({8.0F, 0.0F});
+        path.lineTo({4.0F, 6.0F});
+        path.close();
+        fixture.host().getGpu().setRecordingDraws(true);
+    }
+
+    ~Renderer2DPlacementTest() override {
+        fixture.host().getGpu().setRecordingDraws(false);
+    }
+
+    Renderer2DPlacementTest(const Renderer2DPlacementTest&) = delete;
+    Renderer2DPlacementTest& operator=(const Renderer2DPlacementTest&) = delete;
+
+    [[nodiscard]] Renderer2D& renderer() {
+        return fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    }
+
+    // Draws one frame with the function and returns the draws the device recorded that read the draw block of the 2D programs.
+    [[nodiscard]] std::vector<gpu::NullDevice::DrawRecord> drawFrame(std::function<void(Renderer2D&)> draw) {
+        // clang-format off
+        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([draw = std::move(draw)](core::Engine& engine) {
+            draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        }));
+        // clang-format on
+        fixture.frames(1);
+
+        std::vector<gpu::NullDevice::DrawRecord> drawn;
+        for (const gpu::NullDevice::DrawRecord& record : fixture.host().getGpu().getLastDraws()) {
+            if (!findBlock(record, kDrawSlot).empty()) {
+                drawn.push_back(record);
+            }
+        }
+
+        return drawn;
+    }
+
+    [[nodiscard]] static std::span<const std::byte> findBlock(const gpu::NullDevice::DrawRecord& record, int slot) {
+        for (const auto& [applied, bytes] : record.uniforms) {
+            if (applied == slot) {
+                return bytes;
+            }
+        }
+
+        return {};
+    }
+
+    // Returns where the view projection of a draw takes a point of the draw, in the coordinates of the clip space of the GPU.
+    [[nodiscard]] static math::Vec2 project(const gpu::NullDevice::DrawRecord& record, math::Vec2 point) {
+        const std::span<const std::byte> block = findBlock(record, kVertexSlot);
+        std::array<float, 16> matrix{};
+        EXPECT_GE(block.size(), sizeof(matrix));
+        std::memcpy(matrix.data(), block.data(), sizeof(matrix));
+        return {matrix[0] * point.x + matrix[4] * point.y + matrix[12], matrix[1] * point.x + matrix[5] * point.y + matrix[13]};
+    }
+
+    [[nodiscard]] static math::Color tintOf(const gpu::NullDevice::DrawRecord& record) {
+        const std::span<const std::byte> block = findBlock(record, kDrawSlot);
+        std::array<float, 4> tint{};
+        EXPECT_GE(block.size(), kTintOffset + sizeof(tint));
+        std::memcpy(tint.data(), block.data() + kTintOffset, sizeof(tint));
+        return {tint[0], tint[1], tint[2], tint[3]};
+    }
+
+    // Returns where a screen canvas takes a point of design units, in the coordinates of the clip space of the GPU.
+    [[nodiscard]] math::Vec2 projectScreen(math::Vec2 point) {
+        const math::Rect visible = fixture.engine().getViewport().getVisibleRect();
+        return {(point.x - visible.x) * 2.0F / visible.width - 1.0F, 1.0F - (point.y - visible.y) * 2.0F / visible.height};
+    }
+
+    // Draws one of every kind of draw that a transform places.
+    void drawEveryKind(Renderer2D& drawing) {
+        drawing.draw({.texture = texture, .position = {4.0F, 4.0F}, .size = {8.0F, 8.0F}});
+        drawing.drawRect({0.0F, 0.0F, 6.0F, 6.0F}, math::Color::white());
+        drawing.drawShape({.bounds = {0.0F, 0.0F, 10.0F, 6.0F}, .radii = {2.0F, 2.0F, 2.0F, 2.0F}, .color = math::Color::white()});
+        drawing.drawText(*fixture.engine().getDefaultFont(), "Placed", {0.0F, 0.0F}, {.size = 12.0F});
+        drawing.drawMesh({}, std::vector<MeshVertex>{{{0.0F, 0.0F}}, {{8.0F, 0.0F}}, {{0.0F, 8.0F}}}, std::vector<std::uint32_t>{0, 1, 2});
+        drawing.drawLine({0.0F, 0.0F}, {10.0F, 10.0F}, 2.0F, math::Color::white());
+        drawing.drawNineSlice(NineSlice::fromBorders(texture, {}, math::Insets::uniform(2.0F)), {0.0F, 0.0F, 20.0F, 12.0F});
+        drawing.fillPath(path);
+    }
+
+    test::EngineFixture fixture;
+    graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(8, 8, math::Color::white()));
+    Path path;
+};
+
+// Every kind of draw under a transform reaches the GPU with the transform folded into its view projection, nested transforms compose from the outermost, and a draw after the last pop takes the canvas alone.
+TEST_F(Renderer2DPlacementTest, PlacesEveryKindOfDrawThroughTheTransform) {
+    const math::Transform2D outer = math::Transform2D::compose({120.0F, 80.0F}, 0.5F, {2.0F, 3.0F});
+    const math::Transform2D inner = math::Transform2D::compose({10.0F, -4.0F}, -0.25F, {0.5F, 1.5F});
+    // clang-format off
+    const std::vector<gpu::NullDevice::DrawRecord> drawn = drawFrame([&](Renderer2D& drawing) {
+        drawing.beginScreen();
+        drawing.pushTransform(outer);
+        drawing.pushTransform(inner);
+        drawEveryKind(drawing);
+        drawing.popTransform();
+        drawing.popTransform();
+        drawing.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, math::Color::white());
+    });
+    // clang-format on
+
+    ASSERT_GE(drawn.size(), 2U);
+    const math::Vec2 point{5.0F, 7.0F};
+    const math::Vec2 placed = projectScreen((outer * inner).apply(point));
+    for (std::size_t index = 0; index + 1 < drawn.size(); ++index) {
+        const math::Vec2 projected = project(drawn[index], point);
+        EXPECT_NEAR(projected.x, placed.x, 1.0e-4F) << index;
+        EXPECT_NEAR(projected.y, placed.y, 1.0e-4F) << index;
+    }
+
+    const math::Vec2 alone = project(drawn.back(), point);
+    EXPECT_NEAR(alone.x, projectScreen(point).x, 1.0e-4F);
+    EXPECT_NEAR(alone.y, projectScreen(point).y, 1.0e-4F);
+}
+
+// The corners that the renderer reports for what a canvas holds follow the transforms of their draws, so the bounds of the debug tools land where the draws show.
+TEST_F(Renderer2DPlacementTest, ReportsTheCornersOfTransformedDraws) {
+    std::vector<Renderer2D::Drawn> visited;
+    // clang-format off
+    (void)drawFrame([&](Renderer2D& drawing) {
+        drawing.beginScreen();
+        drawing.pushTransform(math::Transform2D::translation({100.0F, 50.0F}));
+        drawing.pushTransform(math::Transform2D::scaling({2.0F, 4.0F}));
+        drawing.draw({.texture = texture, .position = {0.0F, 0.0F}, .size = {10.0F, 10.0F}, .pivot = {}});
+        drawing.popTransform();
+        drawing.popTransform();
+        drawing.visitDrawn([&visited](const Renderer2D::Drawn& drawn) { visited.push_back(drawn); });
+    });
+    // clang-format on
+
+    ASSERT_EQ(visited.size(), 1U);
+    EXPECT_EQ(visited[0].corners[0], (math::Vec2{100.0F, 50.0F}));
+    EXPECT_EQ(visited[0].corners[2], (math::Vec2{120.0F, 90.0F}));
+}
+
+// Every kind of draw takes the product of the tints pushed around it, and a draw after the last pop takes none.
+TEST_F(Renderer2DPlacementTest, TintsEveryKindOfDraw) {
+    const math::Color warm{1.0F, 0.5F, 0.25F, 1.0F};
+    const math::Color faded{0.5F, 1.0F, 1.0F, 0.5F};
+    // clang-format off
+    const std::vector<gpu::NullDevice::DrawRecord> drawn = drawFrame([&](Renderer2D& drawing) {
+        drawing.beginScreen();
+        drawing.pushTint(warm);
+        drawing.pushTint(faded);
+        drawEveryKind(drawing);
+        drawing.popTint();
+        drawing.popTint();
+        drawing.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, math::Color::white());
+    });
+    // clang-format on
+
+    ASSERT_GE(drawn.size(), 2U);
+    for (std::size_t index = 0; index + 1 < drawn.size(); ++index) {
+        EXPECT_EQ(tintOf(drawn[index]), (math::Color{0.5F, 0.5F, 0.25F, 0.5F})) << index;
+    }
+
+    EXPECT_EQ(tintOf(drawn.back()), math::Color::white());
+}
+
+// A clip pushed under a transform that keeps it upright takes the coordinates of the transform, so it covers the pixels of the rectangle the transform makes of it.
+TEST_F(Renderer2DPlacementTest, ClipsInTheCoordinatesOfTheTransform) {
+    // clang-format off
+    const std::vector<gpu::NullDevice::DrawRecord> drawn = drawFrame([&](Renderer2D& drawing) {
+        drawing.beginScreen();
+        drawing.pushClip({30.0F, 40.0F, 20.0F, 10.0F});
+        drawing.drawRect({0.0F, 0.0F, 100.0F, 100.0F}, math::Color::white());
+        drawing.popClip();
+        drawing.pushTransform(math::Transform2D::translation({10.0F, 20.0F}) * math::Transform2D::scaling({2.0F, 2.0F}));
+        drawing.pushClip({10.0F, 10.0F, 10.0F, 5.0F});
+        drawing.drawRect({0.0F, 0.0F, 100.0F, 100.0F}, math::Color::white(), {.layer = 1});
+        drawing.popClip();
+        drawing.popTransform();
+    });
+    // clang-format on
+
+    ASSERT_EQ(drawn.size(), 2U);
+    EXPECT_GT(drawn[0].scissor.width, 0.0F);
+    EXPECT_EQ(drawn[1].scissor, drawn[0].scissor);
+}
+
+// A clip with rounded corners, or one that a transform turns, draws what it holds into the image of a mask of its shape, so it opens the canvases of the shape and of the content. A pop closes it only when what began inside it has ended, and a negative radius is refused.
+TEST_F(Renderer2DPlacementTest, ClipsThroughAMaskWhenRoundedOrTurned) {
+    std::size_t upright = 0;
+    std::size_t rounded = 0;
+    std::size_t turned = 0;
+    // clang-format off
+    (void)drawFrame([&](Renderer2D& drawing) {
+        drawing.beginScreen();
+        drawing.pushClip({0.0F, 0.0F, 40.0F, 40.0F});
+        drawing.drawRect({0.0F, 0.0F, 100.0F, 100.0F}, math::Color::white());
+        drawing.popClip();
+        upright = drawing.getStats().canvases;
+
+        drawing.pushClip({0.0F, 0.0F, 40.0F, 40.0F}, 8.0F);
+        drawing.drawRect({0.0F, 0.0F, 100.0F, 100.0F}, math::Color::white());
+        drawing.beginGroup({});
+        EXPECT_THROW(drawing.popClip(), std::logic_error);
+        drawing.endGroup();
+        drawing.popClip();
+        rounded = drawing.getStats().canvases;
+
+        drawing.pushTransform(math::Transform2D::rotation(0.3F));
+        drawing.pushClip({0.0F, 0.0F, 40.0F, 40.0F});
+        drawing.drawRect({0.0F, 0.0F, 100.0F, 100.0F}, math::Color::white());
+        drawing.popClip();
+        drawing.popTransform();
+        turned = drawing.getStats().canvases;
+
+        EXPECT_THROW(drawing.pushClip({0.0F, 0.0F, 4.0F, 4.0F}, -1.0F), std::invalid_argument);
+        EXPECT_THROW(drawing.popClip(), std::logic_error);
+        EXPECT_THROW(drawing.popTransform(), std::logic_error);
+        EXPECT_THROW(drawing.popTint(), std::logic_error);
+    });
+    // clang-format on
+
+    EXPECT_EQ(upright, 1U);
+    EXPECT_EQ(rounded, upright + 3U);
+    EXPECT_EQ(turned, rounded + 2U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A fade pushed under a transform lies in the coordinates of the transform, so its edges reach the canvas where the transform puts the rectangle.
+TEST_F(Renderer2DPlacementTest, FadesInTheCoordinatesOfTheTransform) {
+    RendererState state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), renderer());
+    state.transform = math::Transform2D::translation({100.0F, 0.0F}) * math::Transform2D::scaling({2.0F, 2.0F});
+    state.pushFade({0.0F, 0.0F, 50.0F, 50.0F}, {.length = 10.0F, .left = 1.0F});
+    ASSERT_EQ(state.getFade(0), 1U);
+    const FadeEdge left = state.fadeEdges[state.fades[0].first];
+    EXPECT_FLOAT_EQ(left.getCoverage({100.0F, 30.0F}), 0.0F);
+    EXPECT_FLOAT_EQ(left.getCoverage({110.0F, 30.0F}), 0.5F);
+    EXPECT_FLOAT_EQ(left.getCoverage({120.0F, 30.0F}), 1.0F);
+}
+
+// Lights and occluders take the coordinates of the canvas, so drawing them under a transform is refused.
+TEST_F(Renderer2DPlacementTest, RefusesLightsUnderATransform) {
+    // clang-format off
+    (void)drawFrame([&](Renderer2D& drawing) {
+        drawing.beginWorld(Camera(), {.ambientLight = math::Color::black()});
+        drawing.pushTransform(math::Transform2D::translation({4.0F, 4.0F}));
+        EXPECT_THROW(drawing.drawLight({.radius = 10.0F}), std::logic_error);
+        EXPECT_THROW(drawing.drawOccluder({.points = {{0.0F, 0.0F}, {4.0F, 0.0F}}, .closed = false}), std::logic_error);
+        drawing.popTransform();
+    });
+    // clang-format on
+}
+
+// A text laid out once draws every frame without shaping it again, so a frame that draws it twice under transforms, tints and clips allocates no more than an empty frame once the storage of the renderer has grown.
+TEST_F(Renderer2DPlacementTest, DrawsALaidOutTextWithoutAllocating) {
+    const text::Style style{.size = 18.0F};
+    const std::shared_ptr<const text::Layout> layout = fixture.engine().getDefaultFont()->layout("Laid out once", style);
+    fixture.host().getGpu().setRecordingDraws(false);
+    // clang-format off
+    const auto measure = [this](std::function<void(core::Engine&)> draw) {
+        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine& engine) {
+        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+    });
+    const std::size_t drawn = measure([&layout, &style](core::Engine& engine) {
+        Renderer2D& drawing = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        drawing.beginScreen();
+        drawing.pushTransform(math::Transform2D::compose({40.0F, 40.0F}, 0.2F, {1.5F, 1.5F}));
+        drawing.pushTint(math::Color{1.0F, 1.0F, 1.0F, 0.5F});
+        drawing.pushClip({0.0F, 0.0F, 200.0F, 60.0F}, 6.0F);
+        drawing.drawText(*layout, {0.0F, 0.0F}, style);
+        drawing.drawText(*layout, {0.0F, 30.0F}, style);
+        drawing.popClip();
+        drawing.popTint();
+        drawing.popTransform();
+    });
+    // clang-format on
+
+    EXPECT_EQ(drawn, empty);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+} // namespace haylen::graphics2d

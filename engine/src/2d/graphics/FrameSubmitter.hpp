@@ -80,7 +80,7 @@ class FrameSubmitter final {
         std::array<float, 2> viewport{};
     };
 
-    // The parameters of the fragment stage of a draw as the shader library reads them: the slopes along x, the slopes along y and the offsets of the first four edges of its fade, then of the next four, where the slots past the last edge cover every point, the count of its edges and the form of its texture.
+    // The parameters of the fragment stage of a draw as the shader library reads them: the slopes along x, the slopes along y and the offsets of the first four edges of its fade, then of the next four, where the slots past the last edge cover every point, the tint that multiplies its result, the count of its edges and the form of its texture.
     struct DrawParams {
         Vector x{};
         Vector y{};
@@ -88,6 +88,7 @@ class FrameSubmitter final {
         Vector moreX{};
         Vector moreY{};
         Vector moreOffset{1.0F, 1.0F, 1.0F, 1.0F};
+        Vector tint{1.0F, 1.0F, 1.0F, 1.0F};
         float fadeCount = 0.0F;
         float textureForm = 0.0F;
         std::array<float, 2> padding{};
@@ -207,7 +208,8 @@ class FrameSubmitter final {
     static constexpr int kBackgroundLayer = 0;
 
     // Moves everything drawn with the matrix by an offset in world units.
-    [[nodiscard]] static Matrix translated(Matrix matrix, math::Vec2 offset) noexcept;
+    // Returns the matrix that places a point through the transform before the matrix takes it.
+    [[nodiscard]] static Matrix transformed(const Matrix& matrix, const math::Transform2D& transform) noexcept;
     [[nodiscard]] static Matrix projection(const math::Transform2D& view, math::Vec2 viewSize) noexcept;
     [[nodiscard]] static bool isInstanced(const DrawItem& item) noexcept;
 
@@ -298,7 +300,8 @@ class FrameSubmitter final {
     void applyTurn();
 
     // Applies the fragment parameters of a draw: the edges of a fade of the frame, or of none for 0, moved with draws that the offset moves, and the form of its texture.
-    void applyDraw(std::uint32_t fade, math::Vec2 offset, TextureForm form);
+    // Applies the fade of a draw, taken to the coordinates of the draw through its transform, the form of its texture and its tint.
+    void applyDraw(std::uint32_t fade, const math::Transform2D& transform, TextureForm form, math::Color tint = math::Color::white());
     [[nodiscard]] TextureForm getTextureForm(const graphics::TextureResource& texture) const noexcept;
 
     // Applies the uniforms of how a command is shaded: the lighting of lit passes, with how its blend covers the emission, the surface and the info, and the values of its material.

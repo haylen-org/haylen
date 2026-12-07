@@ -1,4 +1,4 @@
-// The parameters of the fragment stage of a draw. Its fade fades its alpha out toward the edges of the fades around it. Each of the eight edges covers a point by `x * point.x + y * point.y + offset`, clamped to 0 and 1, and the coverages of the edges multiply, where an edge that fades nothing covers every point with 1. The count of edges lets a draw without a fade skip it and a fade of four edges or fewer read only the first four. The form of its texture lets its lookups skip work. Every vertex stage of a program that reads the fade passes `haylen_output_point`, the point of the canvas it draws at.
+// The parameters of the fragment stage of a draw. Its tint multiplies its color and alpha, and its fade fades its alpha out toward the edges of the fades around it. Each of the eight edges covers a point by `x * point.x + y * point.y + offset`, clamped to 0 and 1, and the coverages of the edges multiply, where an edge that fades nothing covers every point with 1. The count of edges lets a draw without a fade skip it and a fade of four edges or fewer read only the first four. The form of its texture lets its lookups skip work. Every vertex stage of a program that reads the fade passes `haylen_output_point`, the point of the canvas it draws at.
 @block haylen_draw
 layout(binding=6) uniform haylen_draw_params {
     vec4 haylen_fade_x;
@@ -7,6 +7,7 @@ layout(binding=6) uniform haylen_draw_params {
     vec4 haylen_fade_more_x;
     vec4 haylen_fade_more_y;
     vec4 haylen_fade_more_offset;
+    vec4 haylen_draw_tint;
     float haylen_fade_count;
     // 0 when the texture of the draw has mip levels or a batch picks one of several textures, 1 when it has a single level, which lookups read without slopes, and 2 for the white texture, whose texels are all 1.
     float haylen_texture_form;
@@ -54,6 +55,7 @@ layout(location=3) out vec4 frag_info;
 
 // Unshaded draws move their color into the emission, so the light map leaves them untouched, and the info image takes the data of a draw only where it covers more than half of the pixel. Every color of the pass blends with the blend of the draw, so a draw that must leave a color as it was writes nothing into it, which no blend of a lit pass changes the color with, and a premultiplied draw premultiplies the surface and the info it covers.
 void haylen_output_surface(vec4 result, vec2 normal, float specular, float shininess) {
+    result *= haylen_draw_tint;
 #ifdef HAYLEN_SHAPE
     result.a *= haylen_shape_cover().x;
 #endif
@@ -82,6 +84,7 @@ void haylen_output(vec4 result) {
 out vec4 frag_color;
 
 void haylen_output(vec4 result) {
+    result *= haylen_draw_tint;
 #ifdef HAYLEN_SHAPE
     result.a *= haylen_shape_cover().x;
 #endif

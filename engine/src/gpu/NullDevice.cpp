@@ -546,6 +546,8 @@ void NullDevice::beginPass(const PassDesc& desc) {
 
     pass = opened;
     applied = {};
+    appliedScissor = {};
+    appliedUniforms.clear();
     bindingsApplied = false;
     interruptedSincePass = false;
 
@@ -567,6 +569,8 @@ void NullDevice::applyScissor(const math::Rect& pixels) {
     if (pixels.width < 0.0F || pixels.height < 0.0F) {
         throw ContractError(ContractError::Rule::Draw);
     }
+
+    appliedScissor = pixels;
 }
 
 // A pipeline draws into attachments of the formats and sample count of the pass, and a pipeline of the swapchain draws only into the swapchain.
@@ -710,6 +714,15 @@ void NullDevice::applyUniforms(int slot, std::span<const std::byte> data) {
     }
 
     appliedBlocks |= bit;
+
+    if (recordingDraws) {
+        const auto kept = std::ranges::find(appliedUniforms, slot, &std::pair<int, std::vector<std::byte>>::first);
+        if (kept == appliedUniforms.end()) {
+            appliedUniforms.emplace_back(slot, std::vector<std::byte>(data.begin(), data.end()));
+        } else {
+            kept->second.assign(data.begin(), data.end());
+        }
+    }
 }
 
 void NullDevice::applyStencilReference(std::uint8_t) {
@@ -755,6 +768,10 @@ void NullDevice::draw(int first, int count, int instances) {
 
     checkIndexRange(first, count);
     ++currentFrame.passes[recordedPasses - 1].draws;
+
+    if (recordingDraws) {
+        draws.push_back({.scissor = appliedScissor, .uniforms = appliedUniforms});
+    }
 }
 
 void NullDevice::endPass() {
@@ -823,6 +840,8 @@ void NullDevice::commit() {
     mipmapsGenerated = false;
     std::swap(lastBufferWrites, bufferWrites);
     bufferWrites.clear();
+    std::swap(lastDraws, draws);
+    draws.clear();
     ++frame;
 }
 
