@@ -11,7 +11,7 @@
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-07 20:34 UTC
+Last updated: 2026-12-07 21:05 UTC
 
 ## 🏃 Running Now
 
@@ -39,7 +39,7 @@ Last updated: 2026-12-07 20:34 UTC
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | The Mac | 🍎 macOS | Yes, one build at a time | 2026-11-30 | The builds and checks of the streams before they land on main | 66 GB |
-| ⚪ | Windows laptop | 🪟 Windows | No | 2026-11-30 | Nothing, parked until the next Windows batch | 80 GB |
+| 🟢 | Windows laptop | 🪟 Windows | Yes, one job at a time behind its own lock | 2026-12-07 | On for the Windows checks of the plugin contract, the GUI and the return combination | 80 GB |
 
 ### 📱 AWS Device Farm
 
