@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (308 tasks) | DOING (32 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (102 tasks, 30 days) |
+| TODO (310 tasks) | DOING (32 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (102 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-448 · O aviso de saída usa o tema do app que abriu o projeto](#kb-448)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · O `core::Engine` vira um núcleo, e cada subsistema vira um plugin que dá o seu serviço](#kb-378)**<br>🔴 critical · `refactor` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-447 · Carregar módulos WebAssembly compactados em hospedagem estática](#kb-447)**<br>🟠 high · `fix` · 5/10 |
@@ -302,6 +302,8 @@
 | **[KB-471 · Efeitos de áudio novos e cadeias descritas por dados](#kb-471)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-472 · Pose 3D e malhas em lote, fora da thread do quadro](#kb-472)**<br>🟡 medium · `improvement` · 4/10 | — | — | — | — | — |
 | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 | — | — | — | — | — |
+| **[KB-475 · Plugin da Steam no repositório de plugins](#kb-475)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-476 · Plugin dos serviços online da Epic no repositório de plugins](#kb-476)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -12788,6 +12790,50 @@ O trabalho troca os ganchos por um serviço `ScriptRuntime` por linguagem numa l
 
 - None
 
+### KB-475
+
+- **Title:** Plugin da Steam no repositório de plugins
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 7
+- **Dependencies:** [KB-365](#kb-365)
+
+#### Description
+
+Em 2026-12-07 o dono pediu tarefas para tudo o que a conversa sobre plugins levantou. O plugin da Steam, no repositório irmão de plugins, embrulha o Steamworks no Windows, no Linux e no macOS: a biblioteca `steam_api` ao lado do executável, `SteamAPI_Init` e `RestartAppIfNecessary` no escopo de processo, `SteamAPI_RunCallbacks` num estágio do quadro, o overlay com o pedido de quadros enquanto ele está aberto num app que redesenha só quando algo muda, o Steam Input como dispositivo de entrada do mapa de ações, o teclado na tela do Steam Deck como sessão de texto, conquistas, estatísticas, placares, nuvem, Workshop como fonte de conteúdo e a rede P2P com pacotes em lote, tudo com API em Lua. Depende do contrato de plugins do [KB-365](#kb-365), do escopo de processo e das contribuições de arquivos no produto desktop.
+
+#### Acceptance criteria
+
+- [ ] O plugin roda num app de teste no Windows, no Linux e no macOS com a Steam aberta, com testes do que dá para automatizar sem conta real.
+- [ ] O README do plugin documenta a API em Lua e a configuração de cada plataforma, e o `app package --format steam` empacota o app com o plugin.
+
+#### Attachments
+
+- None
+
+### KB-476
+
+- **Title:** Plugin dos serviços online da Epic no repositório de plugins
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 7
+- **Dependencies:** [KB-365](#kb-365)
+
+#### Description
+
+Em 2026-12-07 o dono pediu tarefas para tudo o que a conversa sobre plugins levantou, a partir do exemplo do SDK de serviços online da Epic. O plugin, no repositório irmão de plugins, embrulha a API em C do SDK com as bibliotecas prontas de cada plataforma (Windows, Linux, macOS, iOS e Android): a inicialização uma vez por processo no escopo de processo, o tick num estágio do quadro, os callbacks entregues ao Lua na thread do quadro, login, P2P com pacotes em lote, lobbies, sessões, conquistas e placares, com API em Lua. Depende do contrato de plugins do [KB-365](#kb-365), do escopo de processo e das contribuições de bibliotecas prontas no produto.
+
+#### Acceptance criteria
+
+- [ ] O plugin roda num app de teste em cada plataforma suportada, com testes do que dá para automatizar sem conta real.
+- [ ] O README do plugin documenta a API em Lua e a configuração de cada plataforma.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -12812,7 +12858,7 @@ O trabalho troca os ganchos por um serviço `ScriptRuntime` por linguagem numa l
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-475. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-477. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
