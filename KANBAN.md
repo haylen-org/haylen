@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (375 tasks) | DOING (29 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (40 tasks) | DONE (102 tasks, 30 days) |
+| TODO (376 tasks) | DOING (29 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (40 tasks) | DONE (102 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-517 · Contrato de plugins, bloco 1: a descrição do contrato, os geradores e as checagens](#kb-517)**<br>🔴 critical · `feature` · 7/10 | **[KB-448 · O aviso de saída usa o tema do app que abriu o projeto](#kb-448)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · O `core::Engine` vira um núcleo, e cada subsistema vira um plugin que dá o seu serviço](#kb-378)**<br>🔴 critical · `refactor` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-447 · Carregar módulos WebAssembly compactados em hospedagem estática](#kb-447)**<br>🟠 high · `fix` · 5/10 |
@@ -105,7 +105,8 @@
 | **[KB-538 · Contrato de plugins, bloco 22: o motor sem janela, os papéis de cena e as saídas em superfícies](#kb-538)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-017 · Testes pytest das referências de plugins por repositório git (git, ref e path) e do haylen.lock](#kb-017)**<br>🟠 high · `test` · 5/10 |
 | **[KB-548 · O teste de janela alta ao lado de outro app passa no simulador do iPad mini](#kb-548)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-016 · O check da web confere o carregamento](#kb-016)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-549 · Um toque que aperta e solta no mesmo quadro aciona o botão da GUI](#kb-549)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-015 · Testes de UI de PLG-023 em samples/tests/ui-tests/apple e samples/tests/ui-tests/android, que conferem que os…](#kb-015)**<br>🟠 high · `test` · 3/10 |
-| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-553 · As estatísticas de renderização existem com zero antes do primeiro quadro](#kb-553)**<br>🟠 high · `bug` · 2/10 | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
@@ -15451,6 +15452,7 @@ No main, quando o aperto e a soltura do mouse ou do dedo chegam no mesmo quadro,
 - **Type:** improvement
 - **Priority:** high
 - **Complexity:** 5
+- **Dependencies:** [KB-553](#kb-553)
 
 #### Description
 
@@ -15462,6 +15464,10 @@ O dono pediu em 2026-12-07 que os exemplos do playground do site sejam as mesmas
 - [ ] Cada exemplo tem o seu zip em `/examples/`, que o Runner abre pelo QR code e pela URL copiada.
 - [ ] O site não guarda mais cópias próprias de projetos de exemplo.
 - [ ] Os testes do site e a checagem no navegador passam, e a documentação do site descreve o que existe.
+
+#### Progress
+
+- Em 2026-12-07 a mudança ficou pronta na branch `samples-examples` do site, com o build e os 42 testes passando: `samples.json` é o catálogo único da galeria e dos exemplos, cada exemplo é o zip da sample em `/examples/<categoria>/<sample>.zip` com a sua imagem, e as cópias do site saíram. Doze samples viram exemplos, com Photo Social como padrão. Ficam fora `cpp/embedding`, que é C++, e `tests`, que passa do limite de 1000 arquivos e pastas de um projeto do playground. A Busy Interface quebra no primeiro quadro pelo KB-553, que entra antes. A branch entra no site depois que a Apple aprovar o Runner, e as notas de revisão da próxima versão do Runner apontam para `https://haylenengine.com/examples/apps/photo-social.zip`.
 
 #### Attachments
 
@@ -15513,6 +15519,28 @@ O dono achou, em 2026-12-07, que o Runner no Apple TV parece um app de celular, 
 
 - None
 
+### KB-553
+
+- **Title:** As estatísticas de renderização existem com zero antes do primeiro quadro
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 2
+
+#### Description
+
+`debug.stats().rendering` vem vazio antes de o compositor terminar o primeiro quadro, então `drawCalls`, `passes` e `uploadedBytes` são `nil`, e código como o exemplo de `docs/lua-api/debug.md` falha no primeiro update. A sample Busy Interface quebra assim no playground do site, que roda o app desde o primeiro quadro (achado do KB-550). A correção fica na engine: antes do primeiro quadro, `rendering` traz os contadores do compositor com zero, como a documentação promete, sem mexer na sample.
+
+#### Acceptance criteria
+
+- [ ] `debug.stats().rendering.drawCalls`, `passes` e `uploadedBytes` são `0` no primeiro update de um app.
+- [ ] Um teste de Lua falha sem a correção.
+- [ ] A Busy Interface roda no playground do site desde o primeiro quadro.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -15537,7 +15565,7 @@ O dono achou, em 2026-12-07, que o Runner no Apple TV parece um app de celular, 
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-553. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-554. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
