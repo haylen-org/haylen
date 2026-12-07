@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | gui1, one spot Linux machine | US$45.85 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| ⚪ | 🔶 AWS EC2 | None | US$47.60 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-07 22:09 UTC
+Last updated: 2026-12-07 23:17 UTC
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-07 22:09 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | gui1 | 🐧 Linux | c8i.8xlarge | spot | us-east-1 | 2026-12-07 20:21 | 2026-12-07 00:21, terminating timer | GUI blocks 1, 2 and 12 (KB-477, KB-478, KB-488) | About US$0.60 | Running |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -64,13 +64,13 @@ Monthly limit: US$220 from 2026-11-30. Month: 2026-12. Days left in the month: 2
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the cloud Mac US$30, the image US$5) | US$45.85 | Billing data of 2026-12-01 (US$39.48), plus the batches since | US$164.15 | US$6.57 | Follows the batches |
+| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the cloud Mac US$30, the image US$5) | US$47.60 | Billing data of 2026-12-01 (US$39.48), plus the batches since | US$162.40 | US$6.50 | Follows the batches |
 | 🟢 | 🔷 Azure | US$10 | US$0.20 (estimate) | The disk of the deallocated VM | US$9.80 | US$0.33 | US$5.90 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
 | 🟢 | 🟣 Scaleway | Inside the cloud Mac share of AWS EC2 | About US$13 (estimate) | Hourly price × hours | | | About US$40 with the days the owner allowed |
-| 🟢 | **Total** | US$220 | US$59.05 | | US$160.95 | US$6.44 | Follows the batches |
+| 🟢 | **Total** | US$220 | US$60.80 | | US$159.20 | US$6.37 | Follows the batches |
 
 ## 🗓️ Planned
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-07 20:21 | gui1 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 175 min | US$1.75 (estimate) | ✅ GUI blocks 1, 2 and 12 with the fixes of the masks of world canvases and the Metal libraries of the simulators, each commit alone, GCC, AddressSanitizer, ThreadSanitizer, Vulkan, OpenGL, WebGPU, WebGL2, the web checks, the test project, the Android GPU tests and the text benchmark | Not reported | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-07 20:45 | contract2 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge on-demand, since the spot quota was held by the machines of the batch and gui1 | 97 min | US$2.45 (estimate) | ✅ block 2 of the plugin contract with clang (3922 tests), GCC, AddressSanitizer and ThreadSanitizer, the test project on the headless player, the web checks and the Android libraries with their GPU tests on the emulator, after fixes for a warning of the Clang of Linux, a shadowed member under GCC and a test that compared printed lines | 56.4 % | ✅ terminated, no volume, group, key or spot request left |
 | 🔴 | 2026-12-07 20:16 | contract2 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge spot, then a second launch stopped during setup | 11 min and 1 min | US$0.15 (estimate) | ❌ every job of block 2 of the plugin contract stopped at the build on a warning that only the Clang of Linux raises, fixed in the line, which runs again on a new machine | | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-07 15:55 | dec7b | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot | 68 min | US$0.70 (estimate) | ✅ the engine fixes KB-449 to KB-454 on the repinned main, each commit alone, the block with clang, AddressSanitizer, the web checks, the test project, format and pytest, and the block with GCC | 87.0 % | ✅ terminated, no volume, group or key left |
