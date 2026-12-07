@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (381 tasks) | DOING (32 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (102 tasks, 30 days) |
+| TODO (382 tasks) | DOING (32 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (102 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-448 · O aviso de saída usa o tema do app que abriu o projeto](#kb-448)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · O `core::Engine` vira um núcleo, e cada subsistema vira um plugin que dá o seu serviço](#kb-378)**<br>🔴 critical · `refactor` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-447 · Carregar módulos WebAssembly compactados em hospedagem estática](#kb-447)**<br>🟠 high · `fix` · 5/10 |
@@ -110,6 +110,7 @@
 | **[KB-533 · Contrato de plugins, bloco 17: extensões das ferramentas](#kb-533)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | — | — | — | — | — |
 | **[KB-538 · Contrato de plugins, bloco 22: o motor sem janela, os papéis de cena e as saídas em superfícies](#kb-538)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | — |
+| **[KB-548 · O teste de janela alta ao lado de outro app passa no simulador do iPad mini](#kb-548)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -15352,6 +15353,28 @@ Faz parte do [KB-365](#kb-365). O Wear OS é Android, então a engine roda nele 
 
 - None
 
+### KB-548
+
+- **Title:** O teste de janela alta ao lado de outro app passa no simulador do iPad mini
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 4
+
+#### Description
+
+O teste de UI `OrientationTests.testATallWindowBesideAnotherAppFitsTheWholeDesign` falha no main no simulador do iPad mini com A17 Pro, encontrado pelo bloco de correções de 2026-12-07. O teste confere que uma janela alta, ao lado de outro app no iPadOS, mostra o design inteiro de um app de uma orientação com a cor de fundo em volta. A causa é procurada na raiz, no tamanho que a janela informa nessa tela menor ou no próprio teste, e corrigida sem afrouxar o teste. Docs: `docs/platform/orientation.md`, se o comportamento mudar.
+
+#### Acceptance criteria
+
+- [ ] A causa da falha no iPad mini está descrita no cartão.
+- [ ] O teste passa no simulador do iPad mini e nos outros iPads em que já passava.
+- [ ] Um teste de regressão falha sem a correção.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -15376,7 +15399,7 @@ Faz parte do [KB-365](#kb-365). O Wear OS é Android, então a engine roda nele 
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-548. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-549. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
