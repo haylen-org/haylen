@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | dec7, the Linux batch of the engine fixes | US$42.40 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| ⚪ | 🔶 AWS EC2 | None | US$42.55 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-07 11:20 UTC
+Last updated: 2026-12-07 11:45 UTC
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-07 11:20 UTC
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | dec7 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | Spot | us-east-1d | 2026-12-07 11:10 | Its timer | The engine fixes of the joystick, the turn of the viewport, the clipboard of the web, the turn icon and the gestures of iOS on the web | About US$0.60 | Running |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -64,13 +64,13 @@ Monthly limit: US$220 from 2026-11-30. Month: 2026-12. Days left in the month: 2
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the cloud Mac US$30, the image US$5) | US$42.40 | Billing data of 2026-12-01 (US$39.48), plus the batches since | US$167.60 | US$5.60 | Follows the batches |
+| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the cloud Mac US$30, the image US$5) | US$42.55 | Billing data of 2026-12-01 (US$39.48), plus the batches since | US$167.45 | US$5.60 | Follows the batches |
 | 🟢 | 🔷 Azure | US$10 | US$0.20 (estimate) | The disk of the deallocated VM | US$9.80 | US$0.33 | US$5.90 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
 | 🟢 | 🟣 Scaleway | Inside the cloud Mac share of AWS EC2 | About US$13 (estimate) | Hourly price × hours | | | About US$40 with the days the owner allowed |
-| 🟢 | **Total** | US$220 | US$55.60 | | US$164.40 | US$5.49 | Follows the batches |
+| 🟢 | **Total** | US$220 | US$55.75 | | US$164.25 | US$5.49 | Follows the batches |
 
 ## 🗓️ Planned
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🔴 | 2026-12-07 11:10 | dec7 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot | 8 min | US$0.15 (estimate) | ✅ format and pytest of the engine fixes, ❌ every build stopped at configure, since the rebuilt release of the shader compiler no longer matches the pin of main, which the 3D line repins, so the batch runs again after it lands | | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-07 10:22 | g3d-line | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot | 38 min | US$0.40 (estimate) | ✅ the 3D line of transparency, transmission and binary shader packages, its head with clang, GCC, AddressSanitizer, ThreadSanitizer, Vulkan, OpenGL, WebGL2 and WebGPU, and its two first commits alone | 74.2 % | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-11-30 23:36 | haylen-mac-1 | 🟣 Scaleway | 🍎 macOS 27 with Xcode 27 | M4-M hourly | About 4 days and 16 hours | About €32 (estimate) | ✅ two self-hosted runners for the macOS builds of the runs started by hand and the Apple checks of the streams, deleted on 2026-12-04 at the owner's word once nothing more was planned, with the repository variable and both runners removed first | | ✅ deleted, no server left, no runner and no variable left |
 | 🟢 | 2026-12-04 03:01 | batch34 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.16xlarge spot | 36 min | US$0.85 (estimate) | ✅ the second 3D line, its 8 commits each alone with clang, GCC, AddressSanitizer, ThreadSanitizer, Vulkan, OpenGL, WebGL2 and WebGPU, with the toolchain that the run script now installs | 96.3 % | ✅ terminated, no volume, group or key left |
