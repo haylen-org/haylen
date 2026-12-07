@@ -1,0 +1,12 @@
+{
+  "name": "json",
+  "keywords": {
+    "constant": ["false", "null", "true"]
+  },
+  "numbers": "number",
+  "operators": {"token": "number", "list": ["-"]},
+  "punctuation": {"token": "punctuation", "characters": "{}[],:"},
+  "regions": [
+    {"name": "string", "token": "string", "begin": "\"", "end": "\"", "escape": "\\", "escapeToken": "escape", "multiline": false, "followedBy": {"text": ":", "token": "property"}}
+  ]
+}

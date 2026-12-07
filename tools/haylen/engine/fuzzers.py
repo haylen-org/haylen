@@ -13,6 +13,7 @@ class Fuzzers:
         "haylen-content-fuzzer",
         "haylen-input-fuzzer",
         "haylen-messagepack-fuzzer",
+        "haylen-highlight-rules-fuzzer",
         "haylen-placeholder-fuzzer",
         "haylen-image-fuzzer",
         "haylen-color-lut-fuzzer",
@@ -27,7 +28,7 @@ class Fuzzers:
         "haylen-shader-package-fuzzer",
     )
     # The folders of test files of the repository that seed the corpus of a fuzzer, which libFuzzer reads without writing to them.
-    SEEDS: ClassVar[dict[str, tuple[str, ...]]] = {"haylen-gltf-fuzzer": ("engine", "tests", "data", "gltf", "content")}
+    SEEDS: ClassVar[dict[str, tuple[str, ...]]] = {"haylen-gltf-fuzzer": ("engine", "tests", "data", "gltf", "content"), "haylen-highlight-rules-fuzzer": ("engine", "data", "highlight")}
     MAXIMUM_LENGTH = 65536
 
     def __init__(self, context: ToolingContext) -> None:

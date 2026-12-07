@@ -1,6 +1,6 @@
 # 🔤 Text
 
-This guide explains how Haylen draws text. It is for app developers who show text in any language, from a score on the HUD to a dialogue in Arabic or a page of rich text. It covers fonts, font families and bitmap fonts, and how glyphs are made and drawn. It explains how text in every script is shaped, ordered in its direction and broken into lines. It ends with the markup of rich text, its effects and typewriter reveal, and how 2D drawing and the UI show it. The [`haylen.graphics` reference](../lua-api/graphics.md#font) lists the font API, the [`haylen.graphics2d` reference](../lua-api/graphics2d.md#richtext) the rich text API, and the [`haylen.ui` reference](../lua-api/ui.md#uirichtextproperties) the `richText` component.
+This guide explains how Haylen draws text. It is for app developers who show text in any language, from a score on the HUD to a dialogue in Arabic or a page of rich text. It covers fonts, font families and bitmap fonts, and how glyphs are made and drawn. It explains how text in every script is shaped, ordered in its direction and broken into lines. It goes on with the markup of rich text, its effects and typewriter reveal, and how 2D drawing and the UI show it, and it ends with the documents that editors work on, with their undo, highlighting and search. The [`haylen.graphics` reference](../lua-api/graphics.md#font) lists the font API, the [`haylen.graphics2d` reference](../lua-api/graphics2d.md#richtext) the rich text API, and the [`haylen.ui` reference](../lua-api/ui.md#uirichtextproperties) the `richText` component.
 
 ## Fonts
 
@@ -686,6 +686,119 @@ ui.mount(ui.card{padding = 24,
 })
 ```
 
+## Documents
+
+An editor of long text, such as a code editor or a notes app, needs more than a string. The module [`haylen.text`](../lua-api/text.md#documents) holds the parts that every such editor shares, apart from any GUI.
+
+- A document, `TextDocument`, is a text that never changes. It keeps its text in a tree of chunks that knows the bytes, characters, UTF-16 units and line feeds of every part. So the start of any line and a position in any unit are found at once, even in a text of many megabytes. An edit returns a new document that shares every chunk it did not touch, so an old document stays valid and costs almost nothing.
+- A buffer, `TextBuffer`, is the text that an editor changes: a document, its selection and its undo history. Every change goes through it as one edit, with its changes, the selection after it, its kind and its time, and its `change` event tells every listener what changed.
+- A highlighter, `Highlighter`, colors the text of a buffer by the rules of its language and follows its edits.
+- A range set, `RangeSet`, holds ranges with a number each, such as diagnostics or the matches of a search, and moves them with the edits of the text.
+- Line heights, `LineHeights`, keep the height of every line of a view, so a view lays out only the lines it shows.
+
+Offsets count bytes of UTF-8 from 0, and lines count from 1. A selection holds one or more ranges, each from its anchor to its head, where the caret stands, so an editor with several carets works the same way as one with a single caret.
+
+```lua
+local text = require('haylen.text')
+
+local buffer = text.newBuffer('local x = 1\nprint(x)\n')
+buffer:on('change', function(event)
+    print('Changed by', event.source, 'from', event.before.size, 'bytes to', buffer.size)
+end)
+
+-- Two carets, one on each line, type at once as one step of undo.
+buffer.selection = {ranges = {{anchor = 0, head = 0}, {anchor = 12, head = 12}}}
+buffer:apply({changes = {{from = 0, text = '-- '}, {from = 12, text = '-- '}}, kind = 'typing'})
+print(buffer.text)
+buffer:undo()
+```
+
+### Undo and redo
+
+Undo takes back a step, and a step is a group of edits. Typing, deleting and backspacing join the step before them when it is of the same kind and came within the `pause` of the buffer, half a second by default, so undo takes back a word or a phrase rather than one letter. A move of the caret, an edit of another kind and a pause start a new step. Pasting and commands always make steps of their own, and `buffer:beginGroup` and `buffer:endGroup` join every edit between them into one step, as a command that changes many places does. The buffer keeps the last `limit` steps, 200 by default. The step that `buffer:markSaved` marks is the saved one, and `saved` tells whether the text is at it, so an editor shows a dot for unsaved changes that goes away when undo comes back to the saved text.
+
+### Highlight rules
+
+A highlighter reads the rules of a language as data, never as code. The engine has rules for Lua, JSON and the Haylen shader language, and an app gives the rules of any other language as a table in the same format. Each rule names a token, such as `keyword`, `string` or `comment`, and the app picks a color for each name. The highlighter keeps the state at the end of every line, such as a comment that is still open. After an edit, it highlights from the first line that changed until a line ends in the state it ended in before, and every later line keeps its tokens. Its `highlighter:update` takes a budget of time, so a text of any length never holds a frame up.
+
+| Key | Meaning |
+| --- | --- |
+| `name` | The name of the language. It is required. |
+| `keywords` | An object that maps each token to its list of words, such as `{"keyword": ["if", "then"], "constant": ["nil"]}`. |
+| `identifiers` | The characters that may start an identifier, `start`, and continue one, `part`, besides letters and digits, `_` by default. Every character outside ASCII counts as a letter. |
+| `numbers` | The token of numbers, which start with a digit or a point before a digit and take the letters, digits and points after them, with a sign after an exponent. |
+| `calls` | The token of an identifier that a `(` follows, which marks the calls of functions. |
+| `operators` | An object with the `token` of operators and their `list`, where the longest operator wins. |
+| `punctuation` | An object with the `token` of punctuation and its `characters`. |
+| `regions` | The list of regions, such as strings and comments, that the next table describes. A region opens at its `begin`, and the first region of the list whose `begin` matches wins, so a longer delimiter comes before a shorter one. |
+
+| Key of a region | Meaning |
+| --- | --- |
+| `name` | The name of the region, which `contains` names. |
+| `token` | The token of the whole region with its delimiters. |
+| `begin` | The text that opens the region. |
+| `end` | The text that closes the region. Without it, the region ends with its line, as a comment of one line does. |
+| `level` | A character that stands for a run of itself in `begin` and `end`, whose length the end must repeat, such as the `=` of the long brackets of Lua, `[==[` and `]==]`. |
+| `escape` | The character that keeps the character after it inside the region, such as `\` in a string. |
+| `escapeToken` | The token of an escape and the character after it. |
+| `multiline` | Whether the region goes on past the end of its line, `true` by default. A string of one line sets it to `false`, so an unfinished string ends with its line. |
+| `root` | Whether the region opens outside other regions, `true` by default. |
+| `contains` | The names of the regions that may open inside this one, such as a comment that nests. |
+| `followedBy` | An object with a `text` and a `token`, which the region takes when that text follows it on its line, as the keys of JSON take the token `property` before their `:`. |
+
+```lua
+local text = require('haylen.text')
+
+local rules = {
+    name = 'ini',
+    keywords = {constant = {'true', 'false'}},
+    numbers = 'number',
+    punctuation = {token = 'punctuation', characters = '[]='},
+    regions = {
+        {name = 'comment', token = 'comment', begin = ';'},
+        {name = 'string', token = 'string', begin = '"', ['end'] = '"', escape = '\\', multiline = false},
+    },
+}
+
+local buffer = text.newBuffer('[window]\nwidth = 1280 ; pixels\n')
+local highlighter = text.newHighlighter(rules, buffer)
+highlighter:update(0.01)
+for _, token in ipairs(highlighter:tokens(2)) do
+    print(token.token, buffer.document:text(token.from, token.to))
+end
+```
+
+### Search
+
+The method `document:find` finds the next match of a text from an offset, or the previous one, and wraps around the end, and `document:findAll` lists every match of a range, which never overlap. Without `matchCase`, letters compare by the case folding of Unicode in every script that has case, and `wholeWord` takes only matches that stand between characters that are no letters, digits or underscores. A search reads the chunks of the document once, so its time grows with the text and not with the length of what it looks for.
+
+### Line heights of a view
+
+A view of a long text lays out only the lines it shows. `LineHeights` keep a measured height for every line that a view laid out and an estimate for the others, in chunks under a tree of sums, so `heights:lineAt` finds the first line to show at the scroll offset and `heights:top` places a line, both at once. When an edit joins or splits lines, `heights:splice` replaces the lines it touched with estimated ones.
+
+## Performance
+
+A document shares the chunks that an edit leaves alone, so an edit costs the depth of its tree and never a copy of the text. Line lookups walk the same tree, the highlighter starts again only from the line an edit changed and stops once a line ends in the state it ended in before, and line heights find a line by its top through a tree of sums. The command `haylen engine bench --suite text` measures these on a Lua file of 100 thousand lines:
+
+```sh
+haylen engine bench --suite text
+```
+
+These are the numbers of a Linux x86-64 cloud machine with 32 cores in Release. Absolute values vary from machine to machine and from run to run:
+
+| Scene | Average ms |
+| --- | --- |
+| Load a document of 100 thousand lines | 3.149 |
+| Type a character in the middle | 0.001 |
+| Find 10 thousand lines and the lines of their offsets | 4.631 |
+| Highlight 100 thousand lines of Lua | 244.449 |
+| Highlight again after typing in the middle | 0.069 |
+| Find every whole word in 100 thousand lines | 32.344 |
+| Find 10 thousand lines of a view by their tops | 1.886 |
+| Insert and remove 100 lines in a view | 0.001 |
+
+The first highlight of a whole file is the one cost that grows with the file, which `highlighter:update` spreads over frames, and every later edit highlights only the lines it changed.
+
 ## C++
 
 The text types live in `haylen::text` under `engine/include/haylen/text/`:
@@ -697,6 +810,7 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 - The types `text::Direction` and `text::Alignment` set the direction and alignment of a `text::Style`. The style also owns their names, `Style::alignmentFromName`, `Style::directionName` and the tables behind them, for Lua, markup and GUIs.
 - The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons lays it out into a `text::Layout` and animates it.
 - The method `graphics2d::Renderer2D::drawText` draws plain text with a font or a family, or a `text::Layout` that `Font::layout` or `FontFamily::layout` made, which draws every frame without shaping it again, and `graphics2d::Renderer2D::drawRichText` draws the frame of this moment.
+- The class `text::Document` is the document that never changes, with `text::ChangeSet` for the changes of an edit, which map positions, compose and invert, `text::Selection` for the ranges of carets and selections, and `text::Transaction` for one edit. The class `text::Buffer` applies edits to a document with its selection and its `text::History` of undo, and its signal `changed` tells what each edit did. The class `text::RuleHighlighter` highlights a buffer by the `text::HighlightRules` of its language, `text::RangeSet` keeps ranges that follow edits, `text::LineHeights` keeps the heights of the lines of a view, and `text::Search` finds text in a document.
 - The registry of an engine belongs to `plugins::TextPlugin`, which also registers the `bitmapFont` and `gridFont` asset types. Its `getImage` loads the images of `[img]` tags for rich text from Lua and keeps each one while frames draw it. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.
 
 ```cpp
@@ -729,4 +843,6 @@ engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(wor
 - Color glyphs come from the `COLR` table alone. The engine builds HarfBuzz without the readers of the bitmap tables `CBDT` and `sbix` and of the `SVG` table, so a font that holds its emoji only as bitmaps or SVG documents, such as the bitmap build of Noto Color Emoji, draws them from their outlines, and the emoji of such fonts have none, so they draw nothing. Bitmaps blur when they scale and take far more room than the curves of `COLR`, which suit text drawn at any size, so use the `COLR` build of such a font.
 - Vertical text and the ruby annotations of Japanese are not laid out.
 - Text has no tab stops, so a tab takes no room, and columns of text belong in a `[table]` or in separate draws.
+- Search compares plain text, without regular expressions.
+- A highlighter reads its rules line by line, so a token never spans two lines unless a region with an `end` holds it.
 - Text drawn by `haylen.imgui` goes through Dear ImGui, which neither shapes nor orders it and draws no color glyphs, so debug windows show complex scripts unshaped and no color emoji.

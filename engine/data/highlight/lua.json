@@ -1,0 +1,22 @@
+{
+  "name": "lua",
+  "keywords": {
+    "keyword": ["and", "break", "do", "else", "elseif", "end", "for", "function", "goto", "if", "in", "local", "not", "or", "repeat", "return", "then", "until", "while"],
+    "constant": ["false", "nil", "true"],
+    "variable": ["self"]
+  },
+  "numbers": "number",
+  "calls": "function",
+  "operators": {
+    "token": "operator",
+    "list": ["...", "..", "==", "~=", "<=", ">=", "<<", ">>", "//", "::", "+", "-", "*", "/", "%", "^", "#", "&", "~", "|", "<", ">", "="]
+  },
+  "punctuation": {"token": "punctuation", "characters": "(){}[];:,."},
+  "regions": [
+    {"name": "longComment", "token": "comment", "begin": "--[=[", "end": "]=]", "level": "="},
+    {"name": "lineComment", "token": "comment", "begin": "--"},
+    {"name": "longString", "token": "string", "begin": "[=[", "end": "]=]", "level": "="},
+    {"name": "doubleString", "token": "string", "begin": "\"", "end": "\"", "escape": "\\", "escapeToken": "escape", "multiline": false},
+    {"name": "singleString", "token": "string", "begin": "'", "end": "'", "escape": "\\", "escapeToken": "escape", "multiline": false}
+  ]
+}

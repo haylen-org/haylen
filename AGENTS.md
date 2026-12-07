@@ -186,7 +186,7 @@ CONTRIBUTING.md           The terms of contributions, which become part of Hayle
 engine/
   CMakeLists.txt          Standalone engine project, consumable by other projects.
   fonts/                  The fonts that the engine embeds, each with its license: Roboto Medium, the default font, and Space Mono, the monospace font of the UI.
-  data/                   The tables that the engine embeds: the linearly transformed cosines of the reflection of GGX that rectangle lights read, which "uv run python -m haylen_art.ltc_tables" fits and "--check" fits again and compares.
+  data/                   The tables that the engine embeds: the linearly transformed cosines of the reflection of GGX that rectangle lights read, which "uv run python -m haylen_art.ltc_tables" fits and "--check" fits again and compares, and the highlight rules of Lua, JSON and shaders in highlight/.
   contract/               The description of the plugin contract, one JSON file for each context with contract.json, which holds its version and the digest of the description.
   cmake/                  Engine CMake modules: CPM bootstrap, the ports of HAYLEN_PORT_DIR, the GPU devices, dependencies and their patches, the compile settings of release binaries, haylen_add_app with the placement of the content of apps, embedded files, shaders, SDK install, the merge of static libraries, warnings, coverage, the xcframework slice merge and the Mac Catalyst toolchain.
   include/haylen/         Public C++ API. Dimension-agnostic contexts: core, math, io, assets, graphics, gpu, text, input, audio, ui, platform, localization, conversation, storage, ai, debug, net, content and plugins.
@@ -198,7 +198,7 @@ engine/
   platform/web/           The JavaScript runtime, its engine side in haylen-runtime.js and its page side in haylen-page.js, the splash of every page in haylen-splash.css and haylen-splash.js, the worker of its Worker mode, the audio worklet and the worker of the content store, and the HTML shell of the web apps of CMake projects.
   platform/apple/         The PrivacyInfo.xcprivacy of the engine and the Swift helpers of the bridge, which the Apple SDK installs.
   platform/windows/       The application manifest haylen.manifest, which the player and every Windows app embed.
-  bench/                  The benchmark apps (sprites, core, algorithms, procedural, physics, UI, render, particles, content, models, nodes, animation, Lua).
+  bench/                  The benchmark apps (sprites, core, algorithms, procedural, physics, UI, render, particles, content, models, nodes, animation, 3D animation, text, Lua).
   tools/content/          The content tool `haylen-content` and its library, which builds, verifies, inspects, compares and publishes protected releases, writes the shader packages of 3D of apps and bakes the convex hulls of the colliders of glTF files on desktop hosts.
   tests/                  The GoogleTest suite of the core, which builds into `haylen-tests`, with its support helpers, test data and the native test library, the fuzzers of the binary formats, the consumer project that `haylen engine consumers` builds, whose C++ app without Lua runs on the headless host, the runners of the UI tests of apps in ui/apple, ui/android and ui/windows, and the test port in data/port with its app in data/port-app, which `haylen test --port` builds and plays.
 samples/

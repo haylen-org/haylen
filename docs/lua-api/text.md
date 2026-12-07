@@ -1,6 +1,6 @@
 # 📖 `haylen.text`
 
-The module `haylen.text` holds text as data, apart from any GUI. It lays text out once, so a text that an app draws every frame never shapes again.
+The module `haylen.text` holds text as data, apart from any GUI. It lays text out once, so a text that an app draws every frame never shapes again. It also holds the documents that editors work on: texts that never change, buffers that edit them with undo and redo, highlighters that color code, ranges that follow edits, the heights of the lines of a view, and search. Offsets count bytes of UTF-8 from 0, and lines count from 1. The [text guide](../graphics/text.md#documents) explains how these parts fit together.
 
 ```lua
 local text = require('haylen.text')
@@ -9,6 +9,11 @@ local text = require('haylen.text')
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`text.layout(font, text, style)`](#textlayoutfont-text-style) | A text shaped once | [TextLayout](#textlayout) |
+| [`text.newDocument(text)`](#textnewdocumenttext) | A text that never changes | [TextDocument](#textdocument) |
+| [`text.newBuffer(text, options)`](#textnewbuffertext-options) | A text with its selection and its undo history | [TextBuffer](#textbuffer) |
+| [`text.newHighlighter(rules, buffer)`](#textnewhighlighterrules-buffer) | A highlighter that follows a buffer | [Highlighter](#highlighter) |
+| [`text.newRangeSet()`](#textnewrangeset) | Ranges that follow edits | [RangeSet](#rangeset) |
+| [`text.newLineHeights(estimate, count)`](#textnewlineheightsestimate-count) | The heights of the lines of a view | [LineHeights](#lineheights) |
 
 ## Layouts
 
@@ -52,4 +57,301 @@ scene.push({
         graphics2d.drawText(title, 960 - title.width / 2, 80, {color = '#FFFFD166'})
     end,
 })
+```
+
+## Documents
+
+### text.newDocument(text)
+
+Returns a `TextDocument` of the UTF-8 `text`, or of no text when `text` is `nil`. Text that is not valid UTF-8 raises `The text of a document must be valid UTF-8.`.
+
+```lua
+local text = require('haylen.text')
+
+local document = text.newDocument('first line\nsecond line')
+print(document.lineCount, document:line(2))
+```
+
+## TextDocument
+
+A `TextDocument` never changes. An edit returns a new document that shares every part it did not touch, so keeping an old document costs almost nothing. A position inside a character, a range that cuts one or a line outside the text raises an error that says so.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `size` | integer | The bytes of the text. |
+| `lineCount` | integer | The lines of the text, one more than its line feeds. |
+
+### document:text(from, to)
+
+Returns the text from the offset `from` to the offset `to`, the whole text without them.
+
+### document:line(line)
+
+Returns the text of a line without its line feed.
+
+### document:lineStart(line)
+
+Returns the offset where a line starts.
+
+### document:lineEnd(line)
+
+Returns the offset where a line ends, before its line feed.
+
+### document:lineOf(offset)
+
+Returns the line that holds an offset. The offset of a line feed belongs to the line it ends.
+
+### document:count(unit)
+
+Returns how many of the `unit` the text holds: `'byte'`, `'codePoint'` or `'utf16'`, the units that browsers and platforms count text in.
+
+### document:convert(position, from, to)
+
+Converts a position from one unit to another. A position of UTF-16 inside a pair of surrogates stands at the start of its character.
+
+### document:replace(from, to, text)
+
+Returns a new `TextDocument` with the range from `from` to `to` replaced by `text`. The document itself stays as it was.
+
+### document:find(query, options)
+
+Returns the offsets where the next match of `query` starts and ends, or `nil`. The table `options` is optional and takes `from`, the offset to search from, `0` by default, `backward`, which finds the last match that ends before `from`, `false` by default, `wrap`, which goes on from the other end of the text, `true` by default, `matchCase`, `false` by default, and `wholeWord`, `false` by default. Without `matchCase`, letters compare by the case folding of Unicode, so `Ä` finds `ä`. With `wholeWord`, a match stands between characters that are no letters, digits or underscores.
+
+### document:findAll(query, options)
+
+Returns every match of `query` as a list of `{from, to}` tables, which never overlap. The table `options` is optional and takes `from` and `to`, the range to search, the whole text by default, `limit`, the most matches to return, and `matchCase` and `wholeWord` as `document:find` takes them.
+
+```lua
+local text = require('haylen.text')
+
+local document = text.newDocument('Cat, cat and concat.')
+for _, match in ipairs(document:findAll('cat', {wholeWord = true})) do
+    print(match.from, match.to)
+end
+```
+
+### document:column(offset, options)
+
+Returns the column of an offset, counted from 1, where a tab reaches the next stop. The table `options` is optional and takes `tabSize`, `4` by default.
+
+### document:rectangle(anchorLine, anchorColumn, headLine, headColumn, options)
+
+Returns a [selection](#selections) with one range on each line from `anchorLine` to `headLine`, between the columns of both, counted from 1. A line shorter than the columns takes a caret at its end, and the main range is on the line of the head. The table `options` is optional and takes `tabSize`, `4` by default.
+
+## Selections
+
+A selection is a table `{ranges = {{anchor, head, goalColumn}, ...}, main}`. Each range runs from its `anchor`, where it started, to its `head`, where the caret stands, and an empty range is a caret. The optional `goalColumn` is the column that moves up and down aim for. The number `main` counts from 1 and names the main range. Ranges that overlap merge into one. Where a selection is set, a number places one caret at that offset.
+
+## Buffers
+
+### text.newBuffer(text, options)
+
+Returns a `TextBuffer` of the UTF-8 `text`, with a caret at its start. The table `options` is optional and takes `pause`, the seconds within which typing joins one step of undo, `0.5` by default, and `limit`, the most steps that undo keeps, `200` by default.
+
+## TextBuffer
+
+A `TextBuffer` is the text that an editor works on: a document, its selection and its undo history. Every change goes through it, and its `change` event tells every listener what changed.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `document` | TextDocument | The text as it is now, which stays the same when the buffer changes later. |
+| `text` | string | The whole text. |
+| `size` | integer | The bytes of the text. |
+| `lineCount` | integer | The lines of the text. |
+| `selection` | table | The [selection](#selections), which a move of the caret sets and which ends the step of typing it follows. |
+| `canUndo` | boolean | Whether a step can be taken back. |
+| `canRedo` | boolean | Whether a step that was taken back can be done again. |
+| `saved` | boolean | Whether the text is at the step that `buffer:markSaved` marked, which undo and redo reach again. |
+
+### buffer:apply(edit)
+
+Applies the table `edit`, which takes `changes`, a list of `{from, to, text}` tables whose offsets count in the text before the edit, sorted and apart, where `to` is `from` by default, `selection`, the selection after the edit, which follows the changes by default, `kind`, `'typing'`, `'deleting'`, `'backspacing'`, `'pasting'` or `'command'`, `'command'` by default, and `time`, the seconds of the edit, the clock of the system by default. Typing, deleting and backspacing join the step before them when it is of the same kind and came within the pause, and every other edit makes a step of its own. Changes that do not fit the text, or a selection outside the text after the edit, raise an error that says so.
+
+### buffer:replace(from, to, text, options)
+
+Replaces the range from `from` to `to` with `text` as one edit, and moves the selection with the change. The table `options` is optional and takes `kind` and `time` as `buffer:apply` takes them.
+
+### buffer:undo()
+
+Takes back the last step, with the text and the selection it changed, and returns `true`, or `false` when there is none.
+
+### buffer:redo()
+
+Does again the last step that was taken back and returns `true`, or `false` when there is none. An edit after an undo forgets the steps it could redo.
+
+### buffer:reset(text)
+
+Replaces the whole text, as loading a file does, forgets the history and puts the caret at the start.
+
+### buffer:markSaved()
+
+Marks the current step as saved, which `saved` reports.
+
+### buffer:beginGroup()
+
+Joins every edit until the matching `buffer:endGroup` into one step of undo, such as the edits of one command that changes several places. Groups nest, and the inner ones join the outermost one.
+
+### buffer:endGroup()
+
+Ends the group that `buffer:beginGroup` started. A call without a group raises `The "endGroup" call has no matching "beginGroup".`.
+
+### buffer:breakGroup()
+
+Makes the next edit start a step of its own, even when it is typing that comes within the pause.
+
+### buffer:on(event, listener, options)
+
+Listens to `'change'`, which calls the listener after every change of the text with the table `{changes, kind, source, before}`: the list of `{from, to, text}` changes in the offsets of the text before the change, the kind of the edit, what made it, `'edit'`, `'undo'`, `'redo'` or `'reset'`, and the `TextDocument` before it. It returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `Unknown text buffer event "<event>". Text buffers report "change".`.
+
+```lua
+local text = require('haylen.text')
+
+local buffer = text.newBuffer('hello')
+buffer:on('change', function(event)
+    print(event.source, #event.changes, event.before:text())
+end)
+
+buffer:replace(5, 5, ' world')
+buffer:undo()
+```
+
+## Highlighters
+
+### text.newHighlighter(rules, buffer)
+
+Returns a `Highlighter` that colors the text of the `TextBuffer` `buffer` by `rules`: the name of built-in rules, `'lua'`, `'json'` or `'shader'` for the Haylen shader language, or a table of rules in the [format of rule files](../graphics/text.md#highlight-rules). The highlighter follows every change of the buffer and keeps it alive. Rules with a mistake raise an error that names the key, such as `Unknown key "colors" in the table of highlight rules.`.
+
+## Highlighter
+
+A `Highlighter` keeps the tokens of every line and the state at the end of each line, such as an open comment. After an edit it highlights from the first line that changed until a line ends in the state it ended in before.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | The name of the language of the rules. |
+| `tokenNames` | table | The names of the tokens of the rules, such as `keyword` and `string`. |
+| `done` | boolean | Whether every line is highlighted. |
+
+### highlighter:update(budget)
+
+Highlights the lines that wait for about `budget` seconds at most and returns `true` once every line is highlighted. An app calls it every frame with a small budget, so a long text never holds a frame up.
+
+### highlighter:tokens(line)
+
+Returns the tokens of a line as a list of `{from, to, token}` tables, where `token` is the name of the token.
+
+```lua
+local text = require('haylen.text')
+local scene = require('haylen.scene')
+
+local buffer = text.newBuffer('local answer = 42 -- the answer')
+local highlighter = text.newHighlighter('lua', buffer)
+
+scene.push({
+    update = function(self)
+        if highlighter:update(0.002) then
+            for _, token in ipairs(highlighter:tokens(1)) do
+                print(token.token, buffer.document:text(token.from, token.to))
+            end
+        end
+    end,
+})
+```
+
+## Range sets
+
+### text.newRangeSet()
+
+Returns an empty `RangeSet`.
+
+## RangeSet
+
+A `RangeSet` holds ranges of a text with a whole number each, such as diagnostics, the matches of a search or marks, sorted by where they start. It follows the edits of the text through `set:map`: a range moves with the text around it, grows with text typed inside it and goes away when its text is deleted, while an empty range stays.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `size` | integer | The ranges of the set. |
+
+### set:add(from, to, value)
+
+Adds the range from `from` to `to` with the whole number `value`, `0` by default.
+
+### set:replace(begin, finish, ranges)
+
+Removes the ranges that start from `begin` up to `finish` and adds the list of `{from, to, value}` tables `ranges`, which must start there too, as a tool that works line by line does.
+
+### set:clear()
+
+Removes every range.
+
+### set:find(from, to)
+
+Returns the ranges that overlap the range from `from` to `to`, and the empty ones inside it, as a list of `{from, to, value}` tables.
+
+### set:starting(from, to)
+
+Returns the ranges that start from `from` up to `to`, as a list of `{from, to, value}` tables.
+
+### set:map(event)
+
+Moves the ranges through the event of a `change` of a `TextBuffer`.
+
+```lua
+local text = require('haylen.text')
+
+local buffer = text.newBuffer('let value = 1')
+local errors = text.newRangeSet()
+errors:add(4, 9, 1)
+buffer:on('change', function(event) errors:map(event) end)
+
+buffer:replace(0, 0, '-- ')
+print(errors:find(0, buffer.size)[1].from)
+```
+
+## Line heights
+
+### text.newLineHeights(estimate, count)
+
+Returns `LineHeights` for `count` lines, `0` by default, each of the `estimate` height until the view measures it.
+
+## LineHeights
+
+`LineHeights` keep the height of every line of a view, measured for the lines that were laid out and estimated for the others, so a view of a long text finds the line at a height and the top of a line at once, without laying out every line.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `count` | integer | The lines. |
+| `total` | number | The height of every line together. |
+| `estimate` | number | The height of the lines not measured yet, which changes every such line when it is set. |
+
+### heights:get(line)
+
+Returns the height of a line.
+
+### heights:set(line, height)
+
+Sets the measured height of a line.
+
+### heights:measured(line)
+
+Returns whether a line was measured.
+
+### heights:top(line)
+
+Returns the distance from the top of the first line to the top of a line, where the line after the last one gives the total.
+
+### heights:lineAt(top)
+
+Returns the line that holds a distance from the top, the first line above the text and the last line below it.
+
+### heights:splice(line, removed, added)
+
+Replaces `removed` lines from `line` with `added` lines of the estimated height, as an edit that joins or splits lines does. The line after the last one adds lines at the end.
+
+```lua
+local text = require('haylen.text')
+
+local heights = text.newLineHeights(20, 10000)
+heights:set(42, 60)
+local first = heights:lineAt(1200)
+print(first, heights:top(first), heights.total)
 ```

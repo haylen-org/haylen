@@ -24,6 +24,6 @@ Graphics draws everything an app shows: the GPU device and its graphics APIs, te
 | Name | Description | Link |
 | --- | --- | --- |
 | `haylen.graphics` | The graphics API and the texture limit, textures from pixels, colors, images or image files, render targets, images on the CPU with their effects, gradients, palettes and placeholders, pixels read back from the GPU, TrueType and bitmap fonts, font families, shaders and vector images. | [`lua-api/graphics.md`](../lua-api/graphics.md) |
-| `haylen.text` | Text laid out once for drawing it every frame. | [`lua-api/text.md`](../lua-api/text.md) |
+| `haylen.text` | Text laid out once for drawing it every frame, and the documents of editors with their buffers, undo, highlighting, ranges, line heights and search. | [`lua-api/text.md`](../lua-api/text.md) |
 | `haylen.video` | Video files of the package played into a texture with the decoder of each platform, with play, pause, seek, loop, rate, sound through a bus of the mixer, events and asynchronous loads. | [`lua-api/video.md`](../lua-api/video.md) |
 | `haylen.viewport` | The design size and the scaling policy, which change while the app runs, the visible area, the safe area, the edges that native views reserve, conversions between design units and pixels, and the simulated safe area of other devices. | [`lua-api/viewport.md`](../lua-api/viewport.md) |

@@ -704,22 +704,33 @@ set(HAYLEN_ENGINE_SOURCES
   src/storage/UserStorage.cpp
   src/text/BidiParagraph.cpp
   src/text/BitmapFont.cpp
+  src/text/Buffer.cpp
+  src/text/CaseFolding.cpp
+  src/text/ChangeSet.cpp
   src/text/ColorGlyphImage.cpp
   src/text/DistanceField.cpp
+  src/text/Document.cpp
   src/text/Effect.cpp
   src/text/Font.cpp
   src/text/FontFamily.cpp
   src/text/FontFile.cpp
   src/text/Gradient.cpp
+  src/text/HighlightRules.cpp
+  src/text/History.cpp
   src/text/LayoutBuilder.cpp
   src/text/LayoutCache.cpp
+  src/text/LineHeights.cpp
   src/text/MarkupParser.cpp
   src/text/PhraseBreaker.cpp
+  src/text/RangeSet.cpp
   src/text/RichText.cpp
   src/text/RichTextRegistry.cpp
+  src/text/RuleHighlighter.cpp
+  src/text/Search.cpp
   src/text/Segmenter.cpp
-  src/text/SystemFonts.cpp
+  src/text/Selection.cpp
   src/text/Style.cpp
+  src/text/SystemFonts.cpp
   src/text/TextFit.cpp
   src/text/TrueTypeFont.cpp
   src/ui/AccessibilityTree.cpp
@@ -995,6 +1006,9 @@ add_dependencies(haylen-engine haylen-shaders)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/fonts/roboto-medium.ttf" getDefaultFont)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/fonts/space-mono-regular.ttf" getMonospaceFont)
 haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/ltc-ggx.bin" getLtcTable)
+haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/highlight/lua.json" getLuaHighlightRules)
+haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/highlight/json.json" getJsonHighlightRules)
+haylen_embed_file(haylen-engine "${CMAKE_CURRENT_SOURCE_DIR}/data/highlight/shader.json" getShaderHighlightRules)
 haylen_embed_file(haylen-engine "${budoux_SOURCE_DIR}/budoux/models/th.json" getThaiPhraseModel)
 
 haylen_enable_warnings(haylen-engine)
@@ -1342,6 +1356,12 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   target_link_libraries(haylen-animation3d-benchmark PRIVATE haylen::engine)
   set_target_properties(haylen-animation3d-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-animation3d-benchmark)
+
+  # The text benchmark times documents, undo history, highlighting, search and the line heights of views on the CPU.
+  add_executable(haylen-text-benchmark bench/TextBenchmark.cpp)
+  target_link_libraries(haylen-text-benchmark PRIVATE haylen::engine)
+  set_target_properties(haylen-text-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  haylen_enable_warnings(haylen-text-benchmark)
 
   # The algorithm benchmark times path finding, crowds, spatial queries, ray casts and batch math on the CPU, so it is a plain executable too. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless host satisfies.
   add_executable(haylen-algorithm-benchmark bench/AlgorithmBenchmark.cpp)

@@ -1,0 +1,101 @@
+#include <gtest/gtest.h>
+
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "haylen/core/ScopedConnection.hpp"
+#include "haylen/text/Buffer.hpp"
+
+namespace haylen::text {
+
+class BufferTest : public ::testing::Test {
+  protected:
+    // Types the text at the caret as one edit of typing at the time.
+    void type(std::string_view text, double time) {
+        const std::size_t caret = buffer.getSelection().getMain().head;
+        buffer.replace(caret, caret, text, Transaction::Kind::Typing, time);
+    }
+
+    Buffer buffer{Document("hello"), {.pause = 0.5, .limit = 3}};
+};
+
+// Typing within the pause joins one undo step, which takes the text and the caret back together.
+TEST_F(BufferTest, JoinsTypingWithinThePause) {
+    buffer.setSelection(Selection::cursor(5));
+    type(" w", 1.0);
+    type("or", 1.2);
+    type("ld", 1.4);
+    type("!", 3.0);
+    EXPECT_EQ(buffer.getDocument().getText(), "hello world!");
+    EXPECT_EQ(buffer.getHistory().getUndoCount(), 2U);
+
+    ASSERT_TRUE(buffer.undo());
+    EXPECT_EQ(buffer.getDocument().getText(), "hello world");
+    ASSERT_TRUE(buffer.undo());
+    EXPECT_EQ(buffer.getDocument().getText(), "hello");
+    EXPECT_EQ(buffer.getSelection().getMain().head, 5U);
+    EXPECT_FALSE(buffer.undo());
+
+    ASSERT_TRUE(buffer.redo());
+    EXPECT_EQ(buffer.getDocument().getText(), "hello world");
+    EXPECT_EQ(buffer.getSelection().getMain().head, 11U);
+}
+
+// A move of the caret, another kind of edit and an explicit group each decide where a step ends.
+TEST_F(BufferTest, EndsStepsAtMovesKindsAndGroups) {
+    buffer.setSelection(Selection::cursor(5));
+    type("a", 1.0);
+    buffer.setSelection(Selection::cursor(0));
+    type("b", 1.1);
+    buffer.replace(0, 1, "", Transaction::Kind::Deleting, 1.2);
+    EXPECT_EQ(buffer.getHistory().getUndoCount(), 3U);
+
+    buffer.getHistory().beginGroup();
+    buffer.replace(0, 0, "x", Transaction::Kind::Command, 2.0);
+    buffer.replace(6, 6, "y", Transaction::Kind::Pasting, 9.0);
+    buffer.getHistory().endGroup();
+    EXPECT_EQ(buffer.getDocument().getText(), "xhelloya");
+    ASSERT_TRUE(buffer.undo());
+    EXPECT_EQ(buffer.getDocument().getText(), "helloa");
+    EXPECT_THROW(buffer.getHistory().endGroup(), std::logic_error);
+}
+
+// The history keeps the last groups up to its limit, and the saved revision comes back through undo and redo.
+TEST_F(BufferTest, KeepsTheLimitAndTheSavedRevision) {
+    for (int step = 0; step < 5; ++step) {
+        buffer.replace(0, 0, std::to_string(step));
+    }
+
+    EXPECT_EQ(buffer.getHistory().getUndoCount(), 3U);
+    buffer.getHistory().markSaved();
+    EXPECT_TRUE(buffer.getHistory().isSaved());
+    ASSERT_TRUE(buffer.undo());
+    EXPECT_FALSE(buffer.getHistory().isSaved());
+    ASSERT_TRUE(buffer.redo());
+    EXPECT_TRUE(buffer.getHistory().isSaved());
+    buffer.replace(0, 0, "z");
+    EXPECT_FALSE(buffer.getHistory().isSaved());
+    EXPECT_FALSE(buffer.getHistory().canRedo());
+}
+
+TEST_F(BufferTest, TellsListenersWhatEachChangeDid) {
+    std::vector<std::string> heard;
+    const core::ScopedConnection connection(buffer.changed.connect([&heard](const Buffer::Change& change) { heard.push_back(change.before.getText() + ">" + std::to_string(static_cast<int>(change.source))); }));
+    buffer.replace(0, 5, "bye");
+    (void)buffer.undo();
+    (void)buffer.redo();
+    buffer.reset(Document("new"));
+    EXPECT_EQ(heard, (std::vector<std::string>{"hello>0", "bye>1", "hello>2", "bye>3"}));
+    EXPECT_FALSE(buffer.getHistory().canUndo());
+    EXPECT_EQ(buffer.getSelection().getMain().head, 0U);
+}
+
+TEST_F(BufferTest, RefusesEditsThatDoNotFit) {
+    EXPECT_THROW(buffer.apply({.changes = ChangeSet(3, {}), .selectionBefore = {}, .selectionAfter = {}}), std::invalid_argument);
+    EXPECT_THROW(buffer.apply({.changes = ChangeSet(5, {{.from = 0, .to = 0, .text = "x"}}), .selectionBefore = {}, .selectionAfter = Selection::cursor(9)}), std::invalid_argument);
+    EXPECT_THROW(buffer.setSelection(Selection::cursor(6)), std::invalid_argument);
+    EXPECT_EQ(buffer.getDocument().getText(), "hello");
+}
+
+} // namespace haylen::text

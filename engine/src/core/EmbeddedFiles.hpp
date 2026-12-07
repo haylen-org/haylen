@@ -62,6 +62,11 @@ class EmbeddedFiles final {
     // The table of the linearly transformed cosines of the reflection of GGX that rectangle lights read, which `haylen_art.ltc_tables` fits.
     [[nodiscard]] static std::span<const std::uint8_t> getLtcTable();
 
+    // The highlight rules of Lua, JSON and the Haylen shader language, which `text::HighlightRules::getBuiltIn` reads.
+    [[nodiscard]] static std::span<const std::uint8_t> getLuaHighlightRules();
+    [[nodiscard]] static std::span<const std::uint8_t> getJsonHighlightRules();
+    [[nodiscard]] static std::span<const std::uint8_t> getShaderHighlightRules();
+
     // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points, of the material of glass that reads what lies behind it shifted and of the tone mapping of the image tests of 3D, which only `haylen-gpu-tests` embeds.
     [[nodiscard]] static std::span<const std::uint8_t> getConformanceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getScatteredSamplingShader();

@@ -188,6 +188,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   support/ContentAppFixture.cpp
   support/DebugClient.cpp
   support/LuaFixture.cpp
+  text/DocumentLuaTests.cpp
   text/SystemFontTests.cpp
   text/TextLuaTests.cpp
   ui/AccessibilityTreeTests.cpp

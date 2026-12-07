@@ -1,0 +1,22 @@
+{
+  "name": "shader",
+  "keywords": {
+    "keyword": ["break", "case", "const", "continue", "default", "discard", "do", "else", "flat", "for", "highp", "if", "in", "inout", "layout", "lowp", "mediump", "noperspective", "out", "precision", "return", "smooth", "struct", "switch", "uniform", "while"],
+    "type": ["bool", "bvec2", "bvec3", "bvec4", "float", "int", "ivec2", "ivec3", "ivec4", "mat2", "mat3", "mat4", "sampler", "texture2D", "texture2DArray", "texture3D", "textureCube", "uint", "uvec2", "uvec3", "uvec4", "vec2", "vec3", "vec4", "void"],
+    "constant": ["false", "true"]
+  },
+  "identifiers": {"start": "_", "part": "_"},
+  "numbers": "number",
+  "calls": "function",
+  "operators": {
+    "token": "operator",
+    "list": ["<<=", ">>=", "++", "--", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "^^", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "+", "-", "*", "/", "%", "<", ">", "!", "~", "&", "|", "^", "?", "=", ":"]
+  },
+  "punctuation": {"token": "punctuation", "characters": "(){}[];,."},
+  "regions": [
+    {"name": "blockComment", "token": "comment", "begin": "/*", "end": "*/"},
+    {"name": "lineComment", "token": "comment", "begin": "//"},
+    {"name": "directive", "token": "directive", "begin": "@"},
+    {"name": "preprocessor", "token": "directive", "begin": "#"}
+  ]
+}

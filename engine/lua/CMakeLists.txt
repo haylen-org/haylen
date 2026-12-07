@@ -268,7 +268,12 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/WeakReference.cpp
   src/storage/PreferencesBinding.cpp
   src/storage/StorageBinding.cpp
+  src/text/BufferBinding.cpp
+  src/text/DocumentBinding.cpp
+  src/text/HighlighterBinding.cpp
   src/text/LayoutBinding.cpp
+  src/text/LineHeightsBinding.cpp
+  src/text/RangeSetBinding.cpp
   src/text/TextBinding.cpp
   src/ui/CollectionBinding.cpp
   src/ui/ImGuiBinding.cpp
