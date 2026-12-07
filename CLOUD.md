@@ -4,7 +4,7 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | contract2 and gui1, two spot Linux machines | US$43.37 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | contract2 on demand and gui1 on spot, two Linux machines | US$43.37 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
