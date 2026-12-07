@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (375 tasks) | DOING (35 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (31 tasks) | DONE (102 tasks, 30 days) |
+| TODO (376 tasks) | DOING (35 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (31 tasks) | DONE (102 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-448 · O aviso de saída usa o tema do app que abriu o projeto](#kb-448)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · O `core::Engine` vira um núcleo, e cada subsistema vira um plugin que dá o seu serviço](#kb-378)**<br>🔴 critical · `refactor` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-447 · Carregar módulos WebAssembly compactados em hospedagem estática](#kb-447)**<br>🟠 high · `fix` · 5/10 |
@@ -105,7 +105,8 @@
 | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-017 · Testes pytest das referências de plugins por repositório git (git, ref e path) e do haylen.lock](#kb-017)**<br>🟠 high · `test` · 5/10 |
 | **[KB-538 · Contrato de plugins, bloco 22: o motor sem janela, os papéis de cena e as saídas em superfícies](#kb-538)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-016 · O check da web confere o carregamento](#kb-016)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-548 · O teste de janela alta ao lado de outro app passa no simulador do iPad mini](#kb-548)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-015 · Testes de UI de PLG-023 em samples/tests/ui-tests/apple e samples/tests/ui-tests/android, que conferem que os…](#kb-015)**<br>🟠 high · `test` · 3/10 |
-| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-549 · Um toque que aperta e solta no mesmo quadro aciona o botão da GUI](#kb-549)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
@@ -15378,6 +15379,28 @@ O teste de UI `OrientationTests.testATallWindowBesideAnotherAppFitsTheWholeDesig
 
 - None
 
+### KB-549
+
+- **Title:** Um toque que aperta e solta no mesmo quadro aciona o botão da GUI
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 4
+
+#### Description
+
+No main, quando o aperto e a soltura do mouse ou do dedo chegam no mesmo quadro, o botão `ui` não recebe o clique. Um teste de unidade com os arquivos da engine do main mostra a falha, encontrada pelo bloco de correções de 2026-12-07 com um clique rápido de mouse no Chromium, no modo Worker, num build Debug. Toda pessoa que clica rápido, ou um sistema que entrega os dois eventos juntos, perde o clique. A correção fica na raiz, na passagem dos eventos para a GUI, para que cada aperto e cada soltura contem mesmo no mesmo quadro, e vale também para a GUI própria dos blocos do KB-431.
+
+#### Acceptance criteria
+
+- [ ] Um aperto e uma soltura no mesmo quadro acionam o botão, com mouse, toque e caneta, em todas as plataformas.
+- [ ] Um teste de regressão falha sem a correção.
+- [ ] O teste do clique rápido no Chromium, nos modos página e Worker, passa.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -15402,7 +15425,7 @@ O teste de UI `OrientationTests.testATallWindowBesideAnotherAppFitsTheWholeDesig
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-549. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-550. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
