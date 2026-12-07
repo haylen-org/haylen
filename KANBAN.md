@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (371 tasks) | DOING (32 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (102 tasks, 30 days) |
+| TODO (381 tasks) | DOING (32 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (102 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-448 · O aviso de saída usa o tema do app que abriu o projeto](#kb-448)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · O `core::Engine` vira um núcleo, e cada subsistema vira um plugin que dá o seu serviço](#kb-378)**<br>🔴 critical · `refactor` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-447 · Carregar módulos WebAssembly compactados em hospedagem estática](#kb-447)**<br>🟠 high · `fix` · 5/10 |
@@ -109,6 +109,7 @@
 | **[KB-532 · Contrato de plugins, bloco 16: a parte web de um plugin](#kb-532)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-533 · Contrato de plugins, bloco 17: extensões das ferramentas](#kb-533)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | — | — | — | — | — |
+| **[KB-538 · Contrato de plugins, bloco 22: o motor sem janela, os papéis de cena e as saídas em superfícies](#kb-538)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -365,6 +366,13 @@
 | **[KB-534 · Contrato de plugins, bloco 18: runtimes de linguagens como plugins](#kb-534)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-535 · Contrato de plugins, bloco 19: módulos do editor, kit de testes e o guia de cada tipo de plugin](#kb-535)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-536 · Contrato de plugins, bloco 20: perfis de build por canal de distribuição](#kb-536)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-539 · Contrato de plugins, bloco 23: sons remotos em streaming e o mixer sem janela](#kb-539)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-540 · Contrato de plugins, bloco 24: produtos companheiros e de carro nas ferramentas](#kb-540)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-541 · Plugin `audio-player` no repositório de plugins](#kb-541)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-542 · Plugin `car-app` no repositório de plugins](#kb-542)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-543 · Plugin `watch-companion` no repositório de plugins](#kb-543)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-544 · Sample Music Streaming no CarPlay, no Android Auto e no Android Automotive OS](#kb-544)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-547 · O Wear OS vira um alvo da engine, com tela redonda, modo ambiente e entrada rotativa](#kb-547)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -375,6 +383,8 @@
 | **[KB-351 · As suites de testes de tipos têm nomes legíveis no CTest](#kb-351)**<br>🟢 low · `improvement` · 2/10 | — | — | — | — | — |
 | **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-473 · Funções pequenas que faltam ao Lua](#kb-473)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | — |
+| **[KB-545 · Sample Car Dashboard com o mapa na tela do carro](#kb-545)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | — |
 
 <!-- KANBAN:BOARD:END -->
 
@@ -9767,7 +9777,7 @@ Achados cobertos: S-009 e S-010.
 - **Type:** refactor
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** O estudo e o desenho do contrato ficaram prontos em 2026-12-07, fora do repositório, com um plano de 12 blocos. O dono escolheu a fronteira em C com a camada C++ gerada de um arquivo que descreve todos os serviços, que também gera os bindings de Lua e de outras linguagens, com o código gerado guardado no repositório como a única exceção à regra. Um núcleo pequeno (carregador, serviços, estágios, tipos, eventos, jobs, relógio, log) oferece tudo como serviço, e todo o resto da engine vira plugin na pasta do seu sistema. Os blocos 3 em diante da GUI esperam os blocos 3 e 4 deste contrato.
+- **Progress:** O estudo e o desenho do contrato ficaram prontos em 2026-12-07, fora do repositório, com um plano de 24 blocos, com carros, relógios e o player de áudio nos blocos 22 a 24. O dono escolheu a fronteira em C com a camada C++ gerada de um arquivo que descreve todos os serviços, que também gera os bindings de Lua e de outras linguagens, com o código gerado guardado no repositório como a única exceção à regra. Um núcleo pequeno (carregador, serviços, estágios, tipos, eventos, jobs, relógio, log) oferece tudo como serviço, e todo o resto da engine vira plugin na pasta do seu sistema. Os blocos 3 em diante da GUI esperam os blocos 3 e 4 deste contrato.
 - **Dependencies:** [KB-076](#kb-076), pelos commits B1 a B9 da fronteira do renderizador, que criam o `Graphics2DPlugin`; [KB-156](#kb-156) e [KB-157](#kb-157), pelos componentes de nó da animação 3D, que acrescentam o `Animation3DPlugin`.
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
 
@@ -14866,7 +14876,7 @@ Faz parte do [KB-365](#kb-365). Upscalers e geração de quadros dos fabricantes
 
 #### Description
 
-Faz parte do [KB-365](#kb-365). Chat de voz, players de vídeo, middleware de áudio, sessões de AR e o próprio app disputam recursos únicos do sistema, e hoje quem escreve por último ganha. Cada recurso vira um serviço que recebe pedidos com dono e os combina por uma regra escrita: a sessão de áudio (a gravação vence só reprodução, o modo de voz vale quando algum pedido pede voz, a mistura com outros apps só quando todo pedido aceita), manter a tela ligada, a trava de orientação, a barra de status e o indicador de início, tela cheia com os modos do mouse e o cursor, e a taxa de quadros. Cada serviço publica o estado combinado e as interrupções, e as funções do app, como `window.lockOrientation`, `window.setKeepScreenOn` e a sessão de áudio do `haylen.json`, viram pedidos do dono do app. O áudio ganha o `haylen.audio.Output`, a saída de cada plataforma com o callback de render na thread de tempo real (o worklet na web), e o `haylen.audio.Input`, a captura por um pedido da sessão. O mixer embutido renderiza pelo `Output`, o módulo Lua `haylen.audio` se liga ao serviço `Mixer` (assim um provedor completo mantém a API Lua) e o mix ganha um tap. Testes: um pedido de voz e um de reprodução combinados como a regra diz no host sem janela com as chamadas da plataforma gravadas, no simulador do iOS e no emulador do Android, a trava de orientação de um plugin acima da trava do app e liberada com o dono, um provedor de teste do `Mixer` que troca o embutido e toca os testes de áudio do projeto de testes, um plugin de áudio tirado que outro exige falhando com os dois nomes, e o callback de tempo real sem alocação. Docs: `docs/audio/` e `docs/platform/`.
+Faz parte do [KB-365](#kb-365). Chat de voz, players de vídeo, middleware de áudio, sessões de AR e o próprio app disputam recursos únicos do sistema, e hoje quem escreve por último ganha. Cada recurso vira um serviço que recebe pedidos com dono e os combina por uma regra escrita: a sessão de áudio (a gravação vence só reprodução, o modo de voz vale quando algum pedido pede voz, a mistura com outros apps só quando todo pedido aceita), manter a tela ligada, a trava de orientação, a barra de status e o indicador de início, tela cheia com os modos do mouse e o cursor, e a taxa de quadros. Cada serviço publica o estado combinado e as interrupções, e as funções do app, como `window.lockOrientation`, `window.setKeepScreenOn` e a sessão de áudio do `haylen.json`, viram pedidos do dono do app. O áudio ganha o `haylen.audio.Output`, a saída de cada plataforma com o callback de render na thread de tempo real (o worklet na web), e o `haylen.audio.Input`, a captura por um pedido da sessão. O mixer embutido renderiza pelo `Output`, o módulo Lua `haylen.audio` se liga ao serviço `Mixer` (assim um provedor completo mantém a API Lua) e o mix ganha um tap. Testes: um pedido de voz e um de reprodução combinados como a regra diz no host sem janela com as chamadas da plataforma gravadas, no simulador do iOS e no emulador do Android, a trava de orientação de um plugin acima da trava do app e liberada com o dono, um provedor de teste do `Mixer` que troca o embutido e toca os testes de áudio do projeto de testes, um plugin de áudio tirado que outro exige falhando com os dois nomes, e o callback de tempo real sem alocação. Docs: `docs/audio/` e `docs/platform/`. O foco de áudio do Android e a sessão de áudio da Apple também viram pedidos de donos: o mixer só pede os dois enquanto toca uma voz de um barramento que precisa deles, um plugin cujo player da plataforma tem o foco pede como dono, e o mixer abaixa ou pausa os seus barramentos sob esse player em vez de tomar o foco de volta, com testes no emulador do Android e no simulador do iOS.
 
 #### Acceptance criteria
 
@@ -14875,6 +14885,7 @@ Faz parte do [KB-365](#kb-365). Chat de voz, players de vídeo, middleware de á
 - [ ] Um pedido termina junto com o seu dono, num teste.
 - [ ] O callback de tempo real não aloca, num teste.
 - [ ] Os docs de áudio e de plataforma descrevem o estado novo, no presente.
+- [ ] O mixer abaixa sob o player de um plugin que tem o foco de áudio sem tomar o foco de volta, num teste no emulador do Android.
 
 #### Attachments
 
@@ -14892,7 +14903,7 @@ Faz parte do [KB-365](#kb-365). Chat de voz, players de vídeo, middleware de á
 
 #### Description
 
-Faz parte do [KB-365](#kb-365). O `haylen.platform.NativeHandles` entrega a janela e a vista de cada plataforma (`NSWindow`, a cena e o view controller do UIKit, a janela nativa e a activity do Android, o `HWND`, a janela do X11 ou a superfície do Wayland e o canvas da web), com a thread de cada uma, e o `haylen.platform.MainThread` roda uma função na thread principal, assim um plugin de desktop abre um diálogo filho, um ícone na bandeja ou um menu no dock. O Windows ganha o `haylen.platform.WindowsMessages`. A contribuição `androidManifest` junta atributos e filhos de `<application>` e da `dev.haylen.HaylenActivity` no manifesto do app, que é como um plugin chega à activity da engine para picture in picture, para a categoria de jogos dos carros e para as categorias de óculos de XR. A contribuição `fileType` declara tipos de documento em todos os backends, e o arquivo aberto chega como `fileOpened`. O `haylen.storage.SharedContainer` dá a pasta do grupo de apps que widgets, Live Activities e extensões leem. A contribuição `companionApp` traz apps de watchOS e de Wear OS, que não rodam a engine. Entram também a contribuição `appVariant`, um segundo produto que roda a engine com parte do conteúdo, como um App Clip, com os limites de 15 MB e 100 MB conferidos pelo `app verify`, e o motor de segundo plano, que roda `source/background.lua` sem janela quando o sistema abre o processo para uma tarefa em segundo plano, com o evento `backgroundTaskStarted` e o `task:complete`. Testes: um plugin pega a janela nativa e roda na thread principal em toda plataforma e consome uma mensagem no Windows, um manifesto mesclado com a categoria de carro e um atributo em conflito, um arquivo aberto com o app nos desktops, no Android e no navegador, um widget que lê o que o app escreveu no simulador do iOS, um companheiro de cada plataforma que compila, um App Clip que compila e falha o `app verify` acima do limite, e uma tarefa em segundo plano que o simulador do iOS e o emulador do Android disparam e que termina no prazo. Docs: `docs/platform/plugins.md`, `docs/reference/plugin-json.md`, `docs/core/lifecycle.md` e `docs/tools/distribution.md`.
+Faz parte do [KB-365](#kb-365). O `haylen.platform.NativeHandles` entrega a janela e a vista de cada plataforma (`NSWindow`, a cena e o view controller do UIKit, a janela nativa e a activity do Android, o `HWND`, a janela do X11 ou a superfície do Wayland e o canvas da web), com a thread de cada uma, e o `haylen.platform.MainThread` roda uma função na thread principal, assim um plugin de desktop abre um diálogo filho, um ícone na bandeja ou um menu no dock. O Windows ganha o `haylen.platform.WindowsMessages`. A contribuição `androidManifest` junta atributos e filhos de `<application>` e da `dev.haylen.HaylenActivity` no manifesto do app, que é como um plugin chega à activity da engine para picture in picture, para a categoria de jogos dos carros e para as categorias de óculos de XR. A contribuição `fileType` declara tipos de documento em todos os backends, e o arquivo aberto chega como `fileOpened`. O `haylen.storage.SharedContainer` dá a pasta do grupo de apps que widgets, Live Activities e extensões leem. A contribuição `companionApp` traz apps de watchOS e de Wear OS, que não rodam a engine. Entram também a contribuição `appVariant`, um segundo produto que roda a engine com parte do conteúdo, como um App Clip, com os limites de 15 MB e 100 MB conferidos pelo `app verify`, e o motor de segundo plano, que roda `source/background.lua` sem janela quando o sistema abre o processo para uma tarefa em segundo plano, com o evento `backgroundTaskStarted` e o `task:complete`. Testes: um plugin pega a janela nativa e roda na thread principal em toda plataforma e consome uma mensagem no Windows, um manifesto mesclado com a categoria de carro e um atributo em conflito, um arquivo aberto com o app nos desktops, no Android e no navegador, um widget que lê o que o app escreveu no simulador do iOS, um companheiro de cada plataforma que compila, um App Clip que compila e falha o `app verify` acima do limite, e uma tarefa em segundo plano que o simulador do iOS e o emulador do Android disparam e que termina no prazo. Docs: `docs/platform/plugins.md`, `docs/reference/plugin-json.md`, `docs/core/lifecycle.md` e `docs/tools/distribution.md`. A contribuição `companionApp` deste bloco gera as fontes dos companheiros, e o bloco 24 completa a assinatura, o empacotamento, os aparelhos e as mensagens que acordam o telefone.
 
 #### Acceptance criteria
 
@@ -15069,11 +15080,11 @@ Faz parte do [KB-365](#kb-365). Um jogo costuma entregar plugins diferentes por 
 - **Priority:** high
 - **Complexity:** 6
 - **Parent:** [KB-365](#kb-365)
-- **Dependencies:** [KB-527](#kb-527), [KB-528](#kb-528), [KB-529](#kb-529), [KB-530](#kb-530), [KB-532](#kb-532), [KB-534](#kb-534), [KB-535](#kb-535), [KB-536](#kb-536)
+- **Dependencies:** [KB-527](#kb-527), [KB-528](#kb-528), [KB-529](#kb-529), [KB-530](#kb-530), [KB-532](#kb-532), [KB-534](#kb-534), [KB-535](#kb-535), [KB-536](#kb-536), [KB-538](#kb-538), [KB-539](#kb-539), [KB-540](#kb-540)
 
 #### Description
 
-Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine consumers` compila a camada Lua e os plugins de armazenamento e física 2D como arquivos estáticos separados só contra os cabeçalhos do SDK instalado, liga no player sem janela e roda os seus testes ali. Um deles compila como biblioteca compartilhada com outras opções de compilador que as da engine, como a outra configuração do runtime do MSVC no Windows e o GCC no Linux, e carrega no player de desktop. O projeto de testes roda inteiro sem janela, o plugin de teste de cada mecanismo roda em toda plataforma que ele nomeia, e os testes de UI dos samples que usam plugins rodam em toda plataforma. Os samples, os modelos de apps C++ e de plugins e os samples C++ passam à camada C++ gerada onde os blocos anteriores não passaram. O `AGENTS.md` ganha a regra do contrato, os parágrafos de plugins e de ports, a seção de plugins nativos com escopos, contribuições do produto, a parte web, extensões das ferramentas e runtimes de linguagens, a seção de bindings Lua e o layout do repositório, e o `docs/tools/api-policy.md` ganha o contrato como API pública de C++ e de plugins. A árvore de docs fica completa com `docs/core/plugins.md`, `docs/tools/contract.md`, `docs/tools/extensions.md`, `docs/platform/plugin-kinds.md` e `docs/reference/contract.md`, todos nos índices, com as regras do `DocsTest` para a referência gerada. Roda a matriz completa do CI no `main`.
+Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine consumers` compila a camada Lua e os plugins de armazenamento e física 2D como arquivos estáticos separados só contra os cabeçalhos do SDK instalado, liga no player sem janela e roda os seus testes ali. Um deles compila como biblioteca compartilhada com outras opções de compilador que as da engine, como a outra configuração do runtime do MSVC no Windows e o GCC no Linux, e carrega no player de desktop. O projeto de testes roda inteiro sem janela, o plugin de teste de cada mecanismo roda em toda plataforma que ele nomeia, e os testes de UI dos samples que usam plugins rodam em toda plataforma. Os samples, os modelos de apps C++ e de plugins e os samples C++ passam à camada C++ gerada onde os blocos anteriores não passaram. O `AGENTS.md` ganha a regra do contrato, os parágrafos de plugins e de ports, a seção de plugins nativos com escopos, contribuições do produto, a parte web, extensões das ferramentas e runtimes de linguagens, a seção de bindings Lua e o layout do repositório, e o `docs/tools/api-policy.md` ganha o contrato como API pública de C++ e de plugins. A árvore de docs fica completa com `docs/core/plugins.md`, `docs/tools/contract.md`, `docs/tools/extensions.md`, `docs/platform/plugin-kinds.md` e `docs/reference/contract.md`, todos nos índices, com as regras do `DocsTest` para a referência gerada. Roda a matriz completa do CI no `main`. O fechamento roda depois dos blocos 22 a 24 também, e os testes de UI incluem os companheiros em simuladores de relógio e emuladores pareados e os apps de carro na unidade de cabeça e no emulador do Android Automotive OS.
 
 #### Acceptance criteria
 
@@ -15082,6 +15093,260 @@ Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine
 - [ ] O `AGENTS.md` e os docs descrevem o contrato inteiro, no presente.
 - [ ] A matriz completa do CI passa no `main`.
 - [ ] O [KB-365](#kb-365) fecha com todos os critérios marcados.
+
+#### Attachments
+
+- None
+
+### KB-538
+
+- **Title:** Contrato de plugins, bloco 22: o motor sem janela, os papéis de cena e as saídas em superfícies
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 9
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-518](#kb-518), [KB-521](#kb-521), [KB-528](#kb-528), [KB-530](#kb-530)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O CarPlay pode abrir o app só na tela do carro, o Android Auto e o Android Automotive OS ligam o serviço de mídia ou o serviço de app de carro sem nenhuma activity, o relógio acorda o app do telefone em segundo plano, e um app de mídia do Android continua tocando depois que a activity fecha. Hoje o runtime do Android cria o motor com cada `HaylenActivity` e o encerra no `onDestroy`, e o runtime da Apple começa o app quando a cena da janela conecta, então nenhum desses casos roda Lua nem mantém o som. O motor passa a ser do processo, e a janela passa a ser algo que ele ganha e perde. No Android o runtime passa de um por activity a um por processo, e a `HaylenActivity` liga e desliga a sua janela nativa e a sua entrada no motor que roda. Nas plataformas da Apple o motor começa na primeira cena de qualquer papel, e a cena da janela se liga a ele. Um plugin de processo segura o motor com `haylen.core.Process.holdEngine(reason, owner)`, o `haylen.launchReason()` ganha os motivos dos pedidos, como `car`, `mediaBrowser` e `companion`, e os eventos `windowAttached` e `windowDetached` com o `window.attached()` contam o estado ao app. Sem janela o motor roda o `source/main.lua` com o dispositivo de GPU sem swapchain (Metal sem camada, Vulkan sem superfície até a janela chegar e OpenGL ES numa superfície de pixel buffer), carrega assets, faz capturas e leituras de volta, desenha as saídas, toca som e recebe os quadros de um timer. No iOS ele só manda trabalho à GPU enquanto alguma cena do app está em primeiro plano, porque o sistema proíbe isso no fundo. Uma tarefa em segundo plano chega ao motor que já roda como `backgroundTaskStarted`, e o motor de `source/background.lua` só roda quando nenhum outro roda. A contribuição `appleScene` põe papéis de cena de plugins no manifesto de cenas que a engine controla, recusando um papel da engine e dois plugins com o mesmo papel com os dois donos, e o runtime da Apple roteia cada cena pelo papel. O `haylen.platform.Outputs.addSurface` transforma uma superfície nativa que um plugin entrega (a camada da vista base do CarPlay ou o `ANativeWindow` da superfície do Android for Cars) numa saída da engine, com as áreas, o estilo claro ou escuro e os gestos do host como eventos, e o plugin guarda as regras de cada plataforma, como só o mapa de um app de navegação na vista base do CarPlay. Testes: o plugin de demonstração do projeto de testes segura o motor com uma cena de CarPlay no simulador do iOS e com um serviço ligado por um cliente de teste no emulador do Android, e o `source/main.lua` roda e toca som sem janela, uma activity que fecha deixa o motor e a voz rodando e uma nova se liga a ele, uma cena de janela se liga a um motor começado por outro papel, uma tarefa em segundo plano chega ao motor que roda, um papel de cena chega ao manifesto e um papel em conflito falha com os dois donos, e uma saída numa vista de teste desenha os pixels que uma leitura de volta confere em Metal, Vulkan e OpenGL ES. Docs: `docs/core/lifecycle.md`, `docs/platform/displays.md`, `docs/platform/plugins.md`, `docs/reference/plugin-json.md` e `docs/core/architecture.md`.
+
+#### Acceptance criteria
+
+- [ ] Uma cena de CarPlay sozinha no simulador do iOS e um serviço ligado sem activity no emulador do Android rodam o `source/main.lua` e tocam som, em testes.
+- [ ] Uma activity que fecha enquanto um pedido segura o motor deixa o motor e a voz rodando, e uma nova activity se liga ao mesmo motor, num teste no emulador do Android.
+- [ ] Um plugin declara um papel de cena pelo `appleScene`, e um papel em conflito falha com os dois donos, em testes.
+- [ ] Uma saída numa superfície nativa entregue por um plugin desenha os pixels esperados em Metal, Vulkan e OpenGL ES, em testes.
+- [ ] Um quadro repetido sem janela não aloca, num teste.
+- [ ] Os docs descrevem o motor do processo, os pedidos, a janela que vem e vai, os papéis de cena e as saídas em superfícies, no presente.
+
+#### Attachments
+
+- None
+
+### KB-539
+
+- **Title:** Contrato de plugins, bloco 23: sons remotos em streaming e o mixer sem janela
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-522](#kb-522), [KB-529](#kb-529), [KB-538](#kb-538)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Hoje o mixer só toca em streaming arquivos do pacote e bytes na memória, então uma rádio, um podcast ou a música de um jogo vinda de um servidor não passa pelo mixer, e no Linux, que não tem um player do sistema, nenhum app toca áudio remoto. O registro de sistemas de arquivos do bloco 6 ganha o esquema `https`, que lê por faixas pelo cliente HTTP do Varn, guarda um cache limitado de faixas no armazenamento do app e lê adiante do cursor de cada voz no pool de E/S. A função `audio.openStream(address, options)` dá uma promessa de um som em streaming lido por esse sistema de arquivos, com o tamanho do cache e o tempo de leitura adiante nas opções, e cada voz publica `audioBuffering` com o seu estado quando espera dados. Uma fonte sem pedidos de faixa ou sem tamanho, como uma rádio ao vivo, vira um som que não busca posição. Os decodificadores são os da engine, WAV, Ogg Vorbis, MP3 e FLAC, e o guia registra que AAC, HLS e mídia protegida tocam pelo player da plataforma de um plugin. O mixer mantém a saída de áudio, o pedido da sessão e as regras do segundo plano num motor sem janela, então uma voz continua tocando quando a janela sai. Testes: um servidor HTTP local dos testes serve arquivos de cada formato, e vozes tocam pelo mixer sem dispositivo e comparam as amostras com os arquivos decodificados, com busca dentro e fora do cache, um servidor que recusa faixas, uma fonte ao vivo sem tamanho, um servidor parado que dá `audioBuffering` e volta, um cache que nunca passa do limite, um stream que não aloca por quadro depois que toca e uma voz que segue tocando quando a janela sai no emulador do Android, com toda espera limitada. Docs: `docs/audio/audio.md` e `docs/lua-api/audio.md`.
+
+#### Acceptance criteria
+
+- [ ] Um som remoto de cada formato da engine toca pelo mixer e as amostras batem com o arquivo decodificado, em testes.
+- [ ] Uma voz que espera dados publica `audioBuffering` e volta a tocar quando os dados chegam, num teste.
+- [ ] O cache nunca passa do limite das opções, num teste.
+- [ ] Uma fonte ao vivo sem tamanho toca sem busca de posição, num teste.
+- [ ] Os docs de áudio e a referência de `haylen.audio` descrevem os sons remotos e o que fica com o player da plataforma, no presente.
+
+#### Attachments
+
+- None
+
+### KB-540
+
+- **Title:** Contrato de plugins, bloco 24: produtos companheiros e de carro nas ferramentas
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 7
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-530](#kb-530), [KB-531](#kb-531), [KB-536](#kb-536), [KB-538](#kb-538)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). A engine não roda no watchOS, cujo SDK não tem Metal, Game Controller nem AudioToolbox, então um app de relógio é SwiftUI e chega pela contribuição `companionApp` do bloco 14. Este bloco completa o produto em volta dela. O backend da Apple faz do companheiro um alvo de app de relógio do projeto gerado, embutido no app de iOS, com o identificador `<identifier>.watchkitapp`, as suas permissões com o grupo de apps do contêiner compartilhado, a sua extensão de widgets para complicações e para a Smart Stack, o watchOS mais antigo, o time, a versão e o build do app, e o `app package` o arquiva dentro do app de iOS. O backend do Android compila o módulo de Wear OS como um app do mesmo application ID com o seu próprio bundle, assinado com a chave de upload do app, e o `app package` entrega os dois bundles. O `app verify` confere que o app de relógio está embutido e assinado e que o bundle de Wear OS tem o application ID, a versão e a assinatura do app. Os perfis de build do bloco 20 ganham o formato `automotive` do alvo Android, com o recurso exigido `android.hardware.type.automotive`, sem a entrada do launcher em apps de mídia e de templates, e com o bundle desse formato no `app package`. O `haylen devices` lista simuladores de relógio pareados, emuladores de Wear OS, a unidade de cabeça de desktop do SDK do Android e emuladores do Android Automotive OS, o `haylen app run` instala o companheiro junto do app do telefone, e o `haylen test --ui` roda testes de UI neles, a unidade de cabeça pelos seus comandos. Testes: as ferramentas preparam um app com um companheiro de cada plataforma e um perfil `automotive` com ferramentas nativas gravadas e conferem os projetos, um app de relógio de um plugin de teste compila, instala num simulador de relógio pareado e responde a uma mensagem que acorda o app do telefone no simulador do iOS, um módulo de Wear OS faz o mesmo num emulador pareado, e um app de mídia de teste mostra a sua biblioteca na unidade de cabeça e no emulador do Android Automotive OS em testes de UI. Docs: `docs/tools/distribution.md`, `docs/reference/commands.md` e `docs/tools/testing.md`.
+
+#### Acceptance criteria
+
+- [ ] Um app com companheiro gera, compila, verifica e empacota o app de relógio dentro do app de iOS e o bundle de Wear OS, em testes.
+- [ ] Um perfil `automotive` gera o manifesto e o bundle do Android Automotive OS, num teste.
+- [ ] O `haylen devices` lista os relógios pareados, a unidade de cabeça e os emuladores do Android Automotive OS, e o `haylen test --ui` roda testes neles.
+- [ ] Uma mensagem do relógio acorda o app do telefone e recebe a resposta do Lua, em testes no simulador do iOS e no emulador do Android.
+- [ ] Os docs descrevem os produtos companheiros, o formato `automotive` e os testes de relógios e carros, no presente.
+
+#### Attachments
+
+- None
+
+### KB-541
+
+- **Title:** Plugin `audio-player` no repositório de plugins
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 8
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-529](#kb-529), [KB-538](#kb-538), [KB-539](#kb-539), [KB-542](#kb-542)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin de player de áudio para toda plataforma, carros incluídos, do tipo que as bibliotecas de player de mídia dos frameworks móveis de web view dão. O plugin `audio-player`, no repositório irmão de plugins, substitui o `media-session`, porque um processo tem uma só central de informação do que toca, um só conjunto de comandos remotos e uma só sessão de mídia que o carro encontra. A API em Lua tem uma fila de itens, cada um um endereço remoto, um arquivo do app ou um som que o app toca pelo mixer, com tocar, pausar, buscar, pular, velocidade, repetir e embaralhar, eventos de estado, faixa, progresso, buffer, erros e comandos do sistema, a informação do que toca e uma biblioteca de mídia: o app dá a sua árvore como nós e funções de filhos e de busca, que o plugin guarda em cache para responder na hora e atualiza pelo Lua com espera limitada, segurando o motor sem janela quando nenhum roda. Os itens remotos e os arquivos tocam pelo player de cada plataforma, que faz streaming, buffer, cache, troca sem pausa e toca sem motor nenhum: a fila de AVFoundation nas plataformas da Apple, o player do Media3 com o seu cache no Android, um elemento de áudio da página na web (também no modo Worker, porque o iOS suspende o `AudioContext` de uma página no fundo) e o player de mídia do Windows Runtime no Windows. No Linux os itens tocam pelo mixer com os sons remotos do bloco 23, e o plugin serve o MPRIS no barramento de sessão. Os sons do mixer aparecem nos controles do sistema pelo que o Lua conta: a central de informação e os comandos remotos do MediaPlayer, a sessão de mídia da plataforma e um `SimpleBasePlayer` do Media3 sobre o mixer no Android, a Media Session API na web e os controles de transporte de mídia do sistema no Windows. O Android serve a biblioteca por um `MediaLibraryService` do Media3 com o tipo de serviço `mediaPlayback`, que o Android Auto, o Android Automotive OS, o Wear OS e o assistente consultam sem activity, e o CarPlay mostra a biblioteca nos templates de lista, abas e tocando agora do `car-app` com a categoria de áudio. O foco de áudio do Android e a sessão de áudio da Apple são pedidos do dono do player, e o mixer abaixa ou pausa sob ele. O README documenta a API em Lua completa, a configuração de cada plataforma, o que cada plataforma responde e o que o player da plataforma não passa pelo mixer.
+
+#### Acceptance criteria
+
+- [ ] O plugin toca uma fila de itens remotos com buffer e cache no simulador do iOS, no emulador do Android, nos navegadores, no Windows e no Linux, com testes do que dá para automatizar.
+- [ ] A biblioteca de mídia responde ao Android Auto na unidade de cabeça e ao emulador do Android Automotive OS sem activity aberta, em testes de UI.
+- [ ] Um som do mixer aparece nos controles do sistema e recebe os comandos remotos em toda plataforma que o plugin nomeia, em testes.
+- [ ] O `media-session` sai do repositório de plugins, e o seu exemplo passa para o `audio-player`.
+- [ ] O README documenta a API em Lua e a configuração de cada plataforma.
+
+#### Attachments
+
+- None
+
+### KB-542
+
+- **Title:** Plugin `car-app` no repositório de plugins
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 8
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin ou um sample de CarPlay. O plugin `car-app`, no repositório irmão de plugins, é o dono da cena do CarPlay e do `CarAppService` do Android for Cars. A API em Lua descreve os templates uma vez (lista, grade, abas, informação, ponto de interesse, mapa com conteúdo, busca, controle por voz, alerta e folha de ações) e o plugin os mostra pelo framework CarPlay e pela Car App Library. A categoria do app é um parâmetro que escolhe a permissão do CarPlay (áudio, vídeo, comunicação, navegação, recarga de carro elétrico, combustível, estacionamento, pedido rápido de comida, tarefa de direção, segurança pública e conversa por voz) ou a categoria do Android for Cars (navegação, ponto de interesse, IoT e clima), e um template que a categoria não permite falha com uma frase que diz a categoria e o template. O plugin declara a cena pela contribuição `appleScene` com as cenas do painel e do cluster para apps de navegação, segura o motor sem janela quando o carro abre o app sozinho, e entrega a superfície da vista base do CarPlay e a superfície do mapa do Android for Cars, também no cluster, como saídas da engine, onde o app desenha só o mapa, como as plataformas exigem. Ele publica o estado de direção para jogos estacionados e para o som que para com o carro em movimento. O CarPlay não aceita jogos e só deixa apps de navegação desenharem, e o guia do plugin registra cada limite com o motivo. O README documenta a API em Lua, a configuração de cada plataforma, os pedidos de permissão do CarPlay à Apple e as trilhas de teste das categorias em laboratório do Android Auto.
+
+#### Acceptance criteria
+
+- [ ] Um app de teste de cada categoria do Android for Cars roda na unidade de cabeça e no emulador do Android Automotive OS, em testes de UI.
+- [ ] Um app de teste de CarPlay mostra os templates da sua categoria no simulador do iOS, e um template proibido falha com a sua frase, em testes.
+- [ ] O mapa de um app de navegação de teste é desenhado pela engine na vista base do CarPlay e na superfície do Android for Cars.
+- [ ] O README documenta a API em Lua, a configuração de cada plataforma e os limites de cada uma.
+
+#### Attachments
+
+- None
+
+### KB-543
+
+- **Title:** Plugin `watch-companion` no repositório de plugins
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 7
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin ou um sample de watchOS. A engine não roda no relógio, então o plugin `watch-companion`, no repositório irmão de plugins, traz um app de watchOS em SwiftUI e um módulo de Wear OS em Compose pela contribuição `companionApp`. As telas do relógio vêm de uma árvore que o Lua do telefone descreve (listas, interruptores, botões, textos, medidores e imagens), guardada no relógio para funcionar quando o telefone está longe, e as complicações do watchOS, os tiles e os Wear Widgets do Wear OS mostram os mesmos valores. As mensagens, o contexto e as transferências do WatchConnectivity e da Data Layer chegam ao Lua como eventos, e uma mensagem do relógio acorda o app do telefone em segundo plano, onde o plugin segura o motor sem janela e responde com espera limitada. A sessão do WatchConnectivity ativa no escopo de processo, cedo na abertura do app. Um app que quer telas próprias em SwiftUI ou Compose escreve um plugin local com `companionApp`. O README documenta a API em Lua, a configuração de cada plataforma, o orçamento de atualizações de complicações do watchOS e o que o relógio já mostra sem plugin, como o que o telefone toca.
+
+#### Acceptance criteria
+
+- [ ] O app de relógio mostra as telas que o Lua descreve e manda as ações de volta, em testes de UI num simulador de relógio pareado e num emulador de Wear OS pareado.
+- [ ] Uma mensagem do relógio acorda o app do telefone sem janela e recebe a resposta do Lua, em testes.
+- [ ] Uma complicação do watchOS e um tile do Wear OS mostram os valores que o Lua mandou, em testes.
+- [ ] O README documenta a API em Lua e a configuração de cada plataforma.
+
+#### Attachments
+
+- None
+
+### KB-544
+
+- **Title:** Sample Music Streaming no CarPlay, no Android Auto e no Android Automotive OS
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-529](#kb-529), [KB-538](#kb-538), [KB-540](#kb-540)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as músicas que ele mesmo sintetiza pelo mixer da engine no CarPlay, no Android Auto e no Android Automotive OS, com a biblioteca na tela do carro e sem nenhuma activity aberta, e mostra o que toca na tela de bloqueio, nos fones e no relógio. Um plugin local `music-car`, só com as APIs de cada plataforma, declara a cena de áudio do CarPlay pelo `appleScene` e mostra a biblioteca nos templates de lista, abas e tocando agora, publica a informação do que toca e os comandos remotos pelo MediaPlayer, e no Android serve a biblioteca por um `MediaLibraryService` do Media3 com um `SimpleBasePlayer` sobre o mixer, com o tipo de serviço `mediaPlayback`. O plugin segura o motor sem janela quando o carro abre o app sozinho, então as músicas, a fila e o temporizador de sono continuam no Lua. As capas, desenhadas com formas, chegam aos templates por capturas da engine. O README ganha a seção do carro com os comandos de cada plataforma, e os testes de UI rodam na unidade de cabeça e no emulador do Android Automotive OS. O CarPlay depende da permissão de áudio que a Apple concede, e o sample roda no simulador do iOS com o arquivo de permissões enquanto ela não existe.
+
+#### Acceptance criteria
+
+- [ ] A biblioteca do sample aparece e toca no Android Auto e no Android Automotive OS sem activity aberta, em testes de UI.
+- [ ] A biblioteca do sample aparece e toca na janela de CarPlay do simulador do iOS com o app aberto só no carro.
+- [ ] O que toca aparece nos controles do sistema e os comandos remotos chegam ao app, em testes.
+- [ ] O README descreve o uso no carro em cada plataforma.
+
+#### Attachments
+
+- None
+
+### KB-545
+
+- **Title:** Sample Car Dashboard com o mapa na tela do carro
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 5
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O sample `samples/apps/car-dashboard` desenha o seu mapa pela engine na tela do carro, como um app de navegação: na vista base do CarPlay com o mapa no painel e no cluster, e na superfície do Android for Cars com o cluster, pelas saídas em superfícies nativas. Um plugin local `dashboard-car`, só com as APIs de cada plataforma, declara as cenas pelo `appleScene`, mostra os botões do mapa e as manobras nos templates de navegação, segura o motor sem janela e entrega as superfícies, e o Lua desenha só o mapa nelas, com a área segura, o estilo claro ou escuro e os gestos de arrastar e dar zoom que o carro manda. O README ganha a seção do carro e o limite de cada plataforma. Os testes de UI rodam na unidade de cabeça e no emulador do Android Automotive OS, e o CarPlay roda no simulador do iOS com o arquivo de permissões.
+
+#### Acceptance criteria
+
+- [ ] O mapa do sample aparece na tela do carro do Android Auto e do Android Automotive OS e segue os gestos do carro, em testes de UI.
+- [ ] O mapa do sample aparece na vista base e no painel do CarPlay no simulador do iOS.
+- [ ] O README descreve o uso no carro e os limites de cada plataforma.
+
+#### Attachments
+
+- None
+
+### KB-546
+
+- **Title:** Sample Smart Home com app de relógio
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 6
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O sample `samples/apps/smart-home` ganha um app de watchOS e um módulo de Wear OS que ligam e desligam os aparelhos de cada cômodo e mostram o estado da casa numa complicação e num tile. Um plugin local `home-watch`, só com as APIs de cada plataforma, traz o app de relógio em SwiftUI com a sua extensão de widgets e o módulo de Wear OS em Compose pela contribuição `companionApp`, e fala com o telefone pelo WatchConnectivity e pela Data Layer. Um toque no relógio acorda o app do telefone sem janela, o Lua muda o estado e responde, e o app aberto mostra a mudança na hora. A arte do relógio segue o guia de estilo do sample. O README ganha a seção do relógio com os comandos de cada plataforma, e os testes de UI rodam num simulador de relógio pareado e num emulador de Wear OS pareado.
+
+#### Acceptance criteria
+
+- [ ] Um toque no relógio muda um aparelho no app do telefone fechado, e o app aberto mostra a mudança, em testes de UI no watchOS e no Wear OS.
+- [ ] A complicação e o tile mostram o estado da casa, em testes.
+- [ ] O README descreve o app de relógio de cada plataforma.
+
+#### Attachments
+
+- None
+
+### KB-547
+
+- **Title:** O Wear OS vira um alvo da engine, com tela redonda, modo ambiente e entrada rotativa
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 7
+- **Parent:** [KB-365](#kb-365)
+- **Dependencies:** [KB-540](#kb-540)
+
+#### Description
+
+Faz parte do [KB-365](#kb-365). O Wear OS é Android, então a engine roda nele como um alvo de verdade, além dos companheiros do bloco 24. O backend do Android ganha o formato `wear` com o recurso exigido `android.hardware.type.watch`, o app autônomo e o bundle desse formato no `app package`. A engine informa a forma redonda da tela, o recorte e a área segura de um círculo, que a GUI e o 2D respeitam, entra no modo ambiente com poucos quadros, cores reduzidas e sem animação pelo evento `ambientChanged`, e lê a coroa e a moldura giratória como entrada rotativa no mapa de ações e na rolagem da GUI. O áudio, a rede e o armazenamento seguem as regras do relógio, e um app de jogo pede para ficar com a tela ligada pelo mesmo pedido de dono do bloco 13. Testes: um app roda no emulador de Wear OS redondo, a área segura e um teste de UI com a entrada rotativa, o modo ambiente que reduz os quadros, e a checagem do bundle pelo `app verify`. Docs: `docs/tools/distribution.md`, `docs/platform/displays.md` e `docs/input/README.md`.
+
+#### Acceptance criteria
+
+- [ ] Um app Lua roda no emulador de Wear OS redondo com a área segura circular, num teste.
+- [ ] A coroa rola a GUI e chega ao mapa de ações, num teste de UI.
+- [ ] O modo ambiente reduz os quadros e chega ao app como `ambientChanged`, num teste.
+- [ ] O `haylen app package --target android --format wear` gera o bundle que o `app verify` confere.
+- [ ] Os docs descrevem o alvo Wear OS, no presente.
 
 #### Attachments
 
@@ -15111,7 +15376,7 @@ Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-538. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-548. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
