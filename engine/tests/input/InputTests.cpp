@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -273,6 +274,31 @@ TEST_F(InputTest, GamepadEdgesAxesAndDeadzones) {
     EXPECT_FALSE(input.isGamepadReleased(7, GamepadButton::South));
     EXPECT_EQ(input.getGamepadAxis(7, GamepadAxis::LeftX), 0.0F);
     EXPECT_EQ(input.getGamepadStick(7, false), haylen::math::Vec2{});
+}
+
+// A button that the engine finds down as it starts, such as one of the hold that left an app that another app launched, reaches the app only once it is pressed again.
+TEST_F(InputTest, HiddenButtonsCountOnlyOncePressedAgain) {
+    Input input;
+    std::array<GamepadState, 1> states{makeGamepad(GamepadButton::Start, 0.0F)};
+    states[0].buttons[static_cast<std::size_t>(GamepadButton::Back)] = true;
+    input.updateGamepads(states);
+    input.hideHeldButtons();
+    EXPECT_FALSE(input.isGamepadDown(0, GamepadButton::Start));
+    EXPECT_FALSE(input.isGamepadDown(0, GamepadButton::Back));
+
+    states[0].buttons[static_cast<std::size_t>(GamepadButton::South)] = true;
+    input.updateGamepads(states);
+    EXPECT_FALSE(input.isGamepadPressed(0, GamepadButton::Start));
+    EXPECT_TRUE(input.isGamepadPressed(0, GamepadButton::South));
+
+    states[0].buttons[static_cast<std::size_t>(GamepadButton::Start)] = false;
+    input.updateGamepads(states);
+    EXPECT_FALSE(input.isGamepadReleased(0, GamepadButton::Start));
+    EXPECT_FALSE(input.isGamepadDown(0, GamepadButton::Back));
+
+    states[0].buttons[static_cast<std::size_t>(GamepadButton::Start)] = true;
+    input.updateGamepads(states);
+    EXPECT_TRUE(input.isGamepadPressed(0, GamepadButton::Start));
 }
 
 TEST_F(InputTest, LastDeviceFollowsPressesInsteadOfHeldControls) {

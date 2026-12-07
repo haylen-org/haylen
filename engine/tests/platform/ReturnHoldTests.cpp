@@ -1,8 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
 #include "platform/ReturnHold.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -22,11 +25,18 @@ class ReturnHoldTest : public ::testing::Test {
         return event;
     }
 
+    // Holds or lets go of one button of the first gamepad, which the input of the frame then reports.
+    void press(input::GamepadButton button, bool down) {
+        gamepads[0].connected = true;
+        gamepads[0].buttons[static_cast<std::size_t>(button)] = down;
+        input.updateGamepads(gamepads);
+    }
+
     // Advances the hold in steps of a frame for the seconds, and returns whether any step completed it.
-    bool hold(float seconds, bool backHeld = false) {
+    bool hold(float seconds) {
         bool completed = false;
         for (float elapsed = 0.0F; elapsed < seconds; elapsed += kFrame) {
-            completed = returnHold.update(kFrame, backHeld) || completed;
+            completed = returnHold.update(kFrame, input) || completed;
         }
 
         return completed;
@@ -34,6 +44,8 @@ class ReturnHoldTest : public ::testing::Test {
 
     static constexpr float kFrame = 1.0F / 60.0F;
     ReturnHold returnHold;
+    input::Input input;
+    std::array<input::GamepadState, 2> gamepads{};
 };
 
 TEST_F(ReturnHoldTest, CompletesOnceForEscapeHeldForTheWholeHold) {
@@ -70,9 +82,46 @@ TEST_F(ReturnHoldTest, CompletesForPlayAndPauseOfATvRemoteHeld) {
     EXPECT_FALSE(hold(ReturnHold::kSeconds + 0.1F));
 }
 
-TEST_F(ReturnHoldTest, CompletesForTheBackButtonHeld) {
-    EXPECT_FALSE(hold(ReturnHold::kSeconds * 0.5F, true));
-    EXPECT_TRUE(hold(ReturnHold::kSeconds * 0.6F, true));
+// Menu and Options of a gamepad, its Start and Select buttons, leave only while both stay down.
+TEST_F(ReturnHoldTest, CompletesForMenuAndOptionsOfAGamepadHeldTogether) {
+    input.updateGamepads(gamepads);
+    press(input::GamepadButton::Start, true);
+    press(input::GamepadButton::Back, true);
+    EXPECT_FALSE(hold(ReturnHold::kSeconds * 0.5F));
+    EXPECT_GT(returnHold.getProgress(), 0.0F);
+
+    // Letting go of one of the two ends the hold, and the next one starts from nothing.
+    press(input::GamepadButton::Back, false);
+    EXPECT_FALSE(hold(ReturnHold::kSeconds * 2.0F));
+    EXPECT_EQ(returnHold.getProgress(), 0.0F);
+
+    press(input::GamepadButton::Back, true);
+    EXPECT_FALSE(hold(ReturnHold::kSeconds * 0.5F));
+    EXPECT_TRUE(hold(ReturnHold::kSeconds * 0.6F));
+}
+
+// A back button alone is a button of the app, such as B or Circle that a game jumps or cancels with, so holding it never fills the hold.
+TEST_F(ReturnHoldTest, IgnoresABackButtonHeldAlone) {
+    input.updateGamepads(gamepads);
+    for (const input::GamepadButton button : {input::GamepadButton::Back, input::GamepadButton::Start, input::GamepadButton::East}) {
+        press(button, true);
+        EXPECT_FALSE(hold(ReturnHold::kSeconds * 2.0F));
+        EXPECT_EQ(returnHold.getProgress(), 0.0F);
+        press(button, false);
+    }
+
+    // The back button of the platform reaches the app as escape, such as the Menu button of the Apple TV remote, which B and Circle of a gamepad press there.
+    returnHold.handleEvent({.type = Event::Type::KeyDown, .key = input::Key::Escape, .fromBackButton = true}, 1.0F);
+    EXPECT_FALSE(hold(ReturnHold::kSeconds * 2.0F));
+}
+
+// The two buttons of the combination belong to one gamepad, so two players who each hold one never leave.
+TEST_F(ReturnHoldTest, IgnoresTheCombinationSplitBetweenTwoGamepads) {
+    gamepads[1].connected = true;
+    input.updateGamepads(gamepads);
+    gamepads[1].buttons[static_cast<std::size_t>(input::GamepadButton::Back)] = true;
+    press(input::GamepadButton::Start, true);
+    EXPECT_FALSE(hold(ReturnHold::kSeconds * 2.0F));
 }
 
 TEST_F(ReturnHoldTest, CompletesOnlyForThreeFingersHeldStill) {
@@ -104,6 +153,26 @@ TEST(ReturnHoldPluginTest, LeavesOnlyALaunchedApp) {
     fixture.engine().handleEvent({.type = Event::Type::KeyUp, .key = input::Key::Escape});
     fixture.host().setLaunched(true);
     fixture.engine().handleEvent({.type = Event::Type::KeyDown, .key = input::Key::Escape});
+    fixture.frames(60);
+    EXPECT_TRUE(fixture.engine().isRunning());
+    fixture.frames(60);
+    EXPECT_FALSE(fixture.engine().isRunning());
+}
+
+// A launched app leaves for Menu and Options held together on a gamepad, and a back button held alone stays a button of the app.
+TEST(ReturnHoldPluginTest, LeavesALaunchedAppForTheGamepadCombination) {
+    test::EngineFixture fixture;
+    fixture.host().setLaunched(true);
+    fixture.frames(1);
+
+    input::GamepadState gamepad{.connected = true};
+    gamepad.buttons[static_cast<std::size_t>(input::GamepadButton::Back)] = true;
+    fixture.host().setGamepad(0, gamepad);
+    fixture.frames(120);
+    EXPECT_TRUE(fixture.engine().isRunning());
+
+    gamepad.buttons[static_cast<std::size_t>(input::GamepadButton::Start)] = true;
+    fixture.host().setGamepad(0, gamepad);
     fixture.frames(60);
     EXPECT_TRUE(fixture.engine().isRunning());
     fixture.frames(60);

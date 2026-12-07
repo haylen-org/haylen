@@ -360,6 +360,10 @@ void Engine::frame(double frameSeconds) {
     current.gamepadMotion->update(!hidden);
     current.host.pollGamepads(current.gamepads);
     current.input.updateGamepads(current.gamepads);
+    if (!std::exchange(current.gamepadsPolled, true)) {
+        current.input.hideHeldButtons();
+    }
+
     current.actions.update(current.input, current.virtualInput, halted || current.scenes->isInputBlocked());
 
     current.clock.advance(halted ? 0.0 : frameSeconds);

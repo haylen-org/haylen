@@ -488,12 +488,6 @@ class HeadlessHost final : public Host {
     void setNativeAccess(bool value) noexcept {
         nativeAccess = value;
     }
-    [[nodiscard]] bool isBackHeld() const noexcept override {
-        return backHeld;
-    }
-    void setBackHeld(bool value) noexcept {
-        backHeld = value;
-    }
 
     // Plays the apps of this host in development from now on, with a session that scans the package folder when one is given, the way the player does with "--dev", and that connects to a development server when its address is given.
     void enableDevelopment(std::optional<std::filesystem::path> folder = std::nullopt, std::string server = {}) {
@@ -851,7 +845,6 @@ class HeadlessHost final : public Host {
     bool launched = false;
     std::vector<std::string> launchArguments;
     bool nativeAccess = true;
-    bool backHeld = false;
     std::shared_ptr<port::AudioOutput> audioOutput;
     SystemAnswer clipboardAnswer{.state = SystemAnswer::State::Granted};
 

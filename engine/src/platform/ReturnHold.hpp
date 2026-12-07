@@ -5,11 +5,16 @@
 
 #include "haylen/math/Vec2.hpp"
 
+namespace haylen::input {
+class Input;
+struct GamepadState;
+} // namespace haylen::input
+
 namespace haylen::platform {
 
 struct Event;
 
-// The hold that leaves an app that another app launched, on every kind of device: Escape held on a keyboard, play and pause held on a TV remote, which presses the key `pause`, since the Apple TV takes a hold of its Menu button to the Home screen of the system, the back button of Android or of a gamepad held, or three fingers held still on a touch screen. The app receives the same input as always, and only a press held for the whole hold leaves it, so the launched app can never keep the person in it.
+// The hold that leaves an app that another app launched, on every kind of device: Escape held on a keyboard, play and pause held on a TV remote, which presses the key `pause`, Menu and Options of a gamepad, its Start and Select buttons, held together, or three fingers held still on a touch screen. A back button alone never fills it, whether the back button of the platform, of a TV remote or of a gamepad, which games use as a button of their own, so the Escape that a back button presses does not count. The app receives the same input as always, and only a press held for the whole hold leaves it, so the launched app can never keep the person in it.
 class ReturnHold final {
   public:
     static constexpr float kSeconds = 1.5F;
@@ -28,8 +33,8 @@ class ReturnHold final {
     // Forgets the keys and the fingers that hold, for a window that lost the focus or went to the background and hears none of them end.
     void cancel() noexcept;
 
-    // Counts the seconds that passed while a hold lasts, with whether the back button of the platform or of a gamepad is held, and returns whether the hold just completed.
-    [[nodiscard]] bool update(float seconds, bool backHeld);
+    // Counts the seconds that passed while a hold lasts, with the gamepads of the frame, and returns whether the hold just completed.
+    [[nodiscard]] bool update(float seconds, const input::Input& input);
 
     // How far the hold is, from 0 to 1, once it lasted longer than the delay of the hint, or 0.
     [[nodiscard]] float getProgress() const noexcept;
@@ -46,7 +51,8 @@ class ReturnHold final {
         bool still = true;
     };
 
-    [[nodiscard]] bool isHolding(bool backHeld) const noexcept;
+    [[nodiscard]] static bool isCombinationHeld(const input::GamepadState& gamepad) noexcept;
+    [[nodiscard]] bool isHolding(const input::Input& input) const noexcept;
 
     std::vector<Finger> fingers;
     bool escapeHeld = false;

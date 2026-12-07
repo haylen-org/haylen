@@ -172,6 +172,8 @@ void Input::updateGamepads(std::span<const GamepadState> states) {
         if (state.name != source.name) {
             state.name = source.name;
         }
+
+        hideButtons(index);
     }
 
     // Only a press makes the gamepad the last used device, so a button or stick held meanwhile never takes over from a later key press or touch.
@@ -179,6 +181,29 @@ void Input::updateGamepads(std::span<const GamepadState> states) {
         if (gamepads[index].connected && hasGamepadPress(index)) {
             lastDevice = InputDevice::Gamepad;
         }
+    }
+}
+
+void Input::hideHeldButtons() noexcept {
+    for (std::size_t index = 0; index < kMaxGamepads; ++index) {
+        for (std::size_t slot = 0; slot < Controls::kGamepadButtonCount; ++slot) {
+            hiddenButtons[index].set(slot, gamepads[index].buttons[slot]);
+        }
+
+        hideButtons(index);
+    }
+}
+
+// A hidden button shows again once it is let go, and a gamepad that disconnects lets go of every one.
+void Input::hideButtons(std::size_t index) noexcept {
+    GamepadState& state = gamepads[index];
+    std::bitset<Controls::kGamepadButtonCount>& hidden = hiddenButtons[index];
+    for (std::size_t slot = 0; slot < Controls::kGamepadButtonCount; ++slot) {
+        if (!state.connected || !state.buttons[slot]) {
+            hidden.reset(slot);
+        }
+
+        state.buttons[slot] = state.buttons[slot] && !hidden.test(slot);
     }
 }
 

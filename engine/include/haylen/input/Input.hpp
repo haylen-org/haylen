@@ -34,6 +34,9 @@ class Input final {
 
     void handleEvent(const platform::Event& event, const graphics::Viewport& viewport);
     void updateGamepads(std::span<const GamepadState> states);
+
+    // Hides the buttons of the gamepads that are down until they are let go, which the engine does in its first frame, so a press that began before the app, such as the buttons of the hold that left an app that another app launched, never reaches it.
+    void hideHeldButtons() noexcept;
     void updateTouchDurations(float deltaSeconds) noexcept;
     void endFrame();
 
@@ -137,6 +140,7 @@ class Input final {
 
     void handleTouches(const platform::Event& event, const graphics::Viewport& viewport);
     [[nodiscard]] Touch* findActiveTouch(std::uint64_t id) noexcept;
+    void hideButtons(std::size_t index) noexcept;
     [[nodiscard]] bool hasGamepadPress(std::size_t index) const noexcept;
     [[nodiscard]] bool isGamepadActive(std::size_t index) const noexcept;
 
@@ -152,6 +156,7 @@ class Input final {
     std::vector<math::Rect> controlAreas;
     std::array<GamepadState, kMaxGamepads> gamepads{};
     std::array<GamepadState, kMaxGamepads> previousGamepads{};
+    std::array<std::bitset<Controls::kGamepadButtonCount>, kMaxGamepads> hiddenButtons{};
     KeyModifiers modifiers{};
     math::Vec2 mousePosition{};
     math::Vec2 mouseFramebufferPosition{};

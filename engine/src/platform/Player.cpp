@@ -246,12 +246,6 @@ void Player::postBack() {
     ++process.backPresses;
 }
 
-bool Player::holdBack(bool pressed) {
-    Process& process = getProcess();
-    process.backHeld.store(pressed);
-    return !pressed && process.backSwallowed.exchange(false);
-}
-
 int Player::takeBackPresses() {
     Process& process = getProcess();
     const std::scoped_lock lock(process.postedMutex);
@@ -265,8 +259,8 @@ void Player::pressBack() {
         return;
     }
 
-    deliver({.type = Event::Type::KeyDown, .key = input::Key::Escape});
-    deliver({.type = Event::Type::KeyUp, .key = input::Key::Escape});
+    deliver({.type = Event::Type::KeyDown, .key = input::Key::Escape, .fromBackButton = true});
+    deliver({.type = Event::Type::KeyUp, .key = input::Key::Escape, .fromBackButton = true});
 }
 
 Player::Process& Player::getProcess() noexcept {
@@ -378,7 +372,6 @@ void Player::frame(double seconds) {
 
 // The events that wait run before the frame, and the frame decides whether another app takes over.
 void Player::play(double seconds) {
-    host->setBackHeld(getProcess().backHeld.load());
     Services::updateWindow();
 
     if (const std::optional<Event::MemoryLevel> level = MemoryWarning::take()) {
@@ -429,11 +422,6 @@ void Player::returnToLauncher() {
     host->setReturnOverlayStyle(launcher.returnOverlay);
     host->setNativeAccess(launcher.nativeAccess);
     host->setLaunchArguments(std::move(launcher.arguments));
-    // A hold of back that left the launched app ends with a release, which the app that starts again never hears.
-    if (getProcess().backHeld.load()) {
-        getProcess().backSwallowed.store(true);
-    }
-
     const std::unique_ptr<DevelopmentSession> ended = host->exchangeDevelopmentSession(std::move(launcher.development));
     replace(load([&launcher] { return std::move(launcher.package); }));
 }

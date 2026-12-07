@@ -31,10 +31,8 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import androidx.activity.BackEventCompat;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.NonNull;
 import androidx.core.graphics.Insets;
 import androidx.core.view.DisplayCutoutCompat;
 import androidx.core.view.ViewCompat;
@@ -147,23 +145,11 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         getWindow().getDecorView().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> layoutChanged());
         turnScreen.refresh();
 
-        // The engine follows how long back stays down, from the start of the back gesture or press to its end, since a long hold leaves an app that another app launched. Back stays with the app while it starts, until the engine tells whether the app takes it, so a press during the splash screen reaches the app instead of leaving it before the app could say.
+        // Back stays with the app while it starts, until the engine tells whether the app takes it, so a press during the splash screen reaches the app instead of leaving it before the app could say.
         backCallback = new OnBackPressedCallback(true) {
             @Override
-            public void handleOnBackStarted(@NonNull BackEventCompat event) {
-                nativeBackHeld(true);
-            }
-
-            @Override
-            public void handleOnBackCancelled() {
-                nativeBackHeld(false);
-            }
-
-            @Override
             public void handleOnBackPressed() {
-                if (!nativeBackHeld(false)) {
-                    onBack();
-                }
+                onBack();
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
@@ -768,9 +754,6 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static native void nativeOrientation(boolean portrait);
 
     private static native void nativeBack();
-
-    // Tells the engine whether back is down, and returns on a release whether the engine took the whole hold, so the press goes nowhere else.
-    private static native boolean nativeBackHeld(boolean pressed);
 
     private static native void nativeTheme(boolean dark);
 

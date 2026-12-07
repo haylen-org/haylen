@@ -181,7 +181,7 @@ The class `plugins::BuiltInPlugins` in `engine/src/plugins/BuiltInPlugins.cpp` r
 | `physics2d` | Keeps the worlds of the app and steps the helpers that act on them. |
 | `physics3d` | Reads the `physics3d` section of `haylen.json`, holds the backends of 3D physics with the built-in `jolt` selected, which the backend of a plugin registers next to and selects in its own `start`, and makes the worlds and the shapes that Lua asks for, the heavy shapes on the task pool. The backend of Jolt in `engine/src/3d/physics/jolt/` is the only code of the engine that includes the headers of Jolt, whose inline functions use the SIMD instructions Jolt compiles with, and its header `Backend.hpp`, which the plugin includes, holds nothing of Jolt. |
 | `ui` | Starts the ImGui frame in `beginFrame`. At the start of the first `renderUi` of a frame, before any GUI draws, it lets the collections of mounted GUIs bind their cells and run their binders. It draws mounted GUIs in `renderUi`: the GUIs of the scenes of each view into the image of the view, a leaving view in an ImGui window of its own that draws before the frame ends and takes no input, and the GUIs of no scene with the current view, or during an effect that shows both scenes in an ImGui window of their own that takes no input and reaches the screen after the effect. The GUI of a screen of the navigation lays out in the area of a node of another GUI and draws right after it, where the look of its screen moves and fades it during a transition, and the GUIs under the topmost presentation draw in an ImGui window of their own that takes no input. In `update` it hands out the events of the GUIs, moves the transitions of the navigation on and runs the update hooks of the screens that draw, and in `render` their render hooks. |
-| `returnHold` | Leaves an app that another app launched once the person holds Escape, play and pause of a TV remote, the back button of Android or of a gamepad, or three still fingers, and draws the progress of the hold over the app, as [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) lists. The player reports the holds of the back button of the platform, and swallows the release that ends such a hold. |
+| `returnHold` | Leaves an app that another app launched once the person holds Escape, play and pause of a TV remote, Menu and Options of a gamepad together, or three still fingers, and draws the progress of the hold over the app, as [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) lists. A back button alone never fills it, so the escape that the back button of the platform presses carries `fromBackButton` of `platform::Event`. |
 | `net` | Delivers WebSocket events in `beginFrame`. |
 | `platform` | Connects the bridge relay of native code to the running app. Keeps the textures of the video streams that the app draws current at the start of every frame. |
 
@@ -537,8 +537,8 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_theme(int dark) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setTheme(dark != 0); });
 }
 
-JNIEXPORT jboolean JNICALL Java_dev_haylen_HaylenActivity_nativeBackHeld(JNIEnv*, jclass, jboolean pressed) {
-    return haylen::platform::BoundaryGuard::run(__func__, JNI_FALSE, [&] { return static_cast<jboolean>(haylen::platform::AndroidKeys::receiveBackHeld(pressed == JNI_TRUE)); });
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeBack(JNIEnv*, jclass) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidKeys::receiveBack(); });
 }
 }
 ```

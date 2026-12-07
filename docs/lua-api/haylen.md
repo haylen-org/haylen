@@ -549,11 +549,12 @@ When the launched app quits, this app starts again from its own package. The lau
 | --- | --- |
 | Keyboard, on desktops, the web, Mac Catalyst and tablets with a keyboard | `Escape` |
 | Apple TV and Android TV remotes | Play and pause, since the Apple TV takes a hold of its Menu button to the Home screen of the system |
-| Android phones, tablets and TVs | The back button, or the back gesture kept before you let go |
-| Gamepad | The back button, such as View or Select |
+| Gamepad, on every platform | Menu and Options together, the buttons that are also called Start and Select, such as Menu and View of an Xbox controller or Options and Create of a PlayStation controller |
 | Touch screen | Three fingers that stay still |
 
-Apple Vision Pro has the holds of a keyboard and a gamepad, since a pinch there acts as one finger. The launched app hears the keys, buttons and fingers of the hold as always, so a short press does what the app does with it. A panel at the top of the screen fills its bar while the hold lasts, and the release that ends the hold never reaches the app that starts again. A launched app can launch another app in turn.
+A back button alone never fills the bar: the back button of Android, the Menu button of the Apple TV remote, and the B, Circle and View buttons of a gamepad, which games use as buttons of their own. They reach the launched app as always. The back button of the platform, which Android and the Apple TV also give to B and Circle of a gamepad, leaves a launched app at its root when the app does not keep back. Some Android TV remotes have no play and pause button. There, the back button at the root of the app leaves it, and a launched app that keeps back, such as a game, leaves through a gamepad, a keyboard or `haylen.quit`.
+
+Apple Vision Pro has the holds of a keyboard and a gamepad, since a pinch there acts as one finger. On the Apple TV, the Escape key of a keyboard is the Menu button of the remote, so a keyboard there leaves through play and pause or a gamepad. The launched app hears the keys, buttons and fingers of the hold as always, so a short press does what the app does with it. A panel at the top of the screen fills its bar while the hold lasts. The release that ends the hold never reaches the app that starts again, and the buttons of a gamepad that are still down when it starts reach it only once they are pressed again. A launched app can launch another app in turn.
 
 The links that open the process, such as those of a URL scheme that the plugins of this app declare, belong to this app, since the system knows only its schemes. A link that arrives while a launched app plays ends that app, and every app it launched, and this app hears the link as [`linkOpened`](events.md#app-and-plugins) once it starts again. So an app that opens other apps from links, such as from a QR code that the camera of the system reads, takes the next link while it plays one.
 

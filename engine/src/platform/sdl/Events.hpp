@@ -62,6 +62,7 @@ class Events final {
     static constexpr bool kAppStates = false;
 #endif
 
+    [[nodiscard]] static bool isBackKey(SDL_Scancode scancode) noexcept;
     [[nodiscard]] static input::KeyModifiers toModifiers(SDL_Keymod modifiers) noexcept;
     [[nodiscard]] static std::optional<input::MouseButton> toMouseButton(std::uint8_t button) noexcept;
     [[nodiscard]] std::optional<platform::Event> translateKey(const SDL_KeyboardEvent& source) noexcept;

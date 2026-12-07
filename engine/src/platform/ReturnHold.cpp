@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 
+#include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
 
 namespace haylen::platform {
@@ -18,7 +19,7 @@ void ReturnHold::handleEvent(const Event& event, float pointScale) {
     switch (event.type) {
     case Event::Type::KeyDown:
     case Event::Type::KeyUp:
-        if (event.key == input::Key::Escape) {
+        if (event.key == input::Key::Escape && !event.fromBackButton) {
             escapeHeld = event.type == Event::Type::KeyDown;
         } else if (event.key == input::Key::Pause) {
             pauseHeld = event.type == Event::Type::KeyDown;
@@ -54,8 +55,8 @@ void ReturnHold::handleEvent(const Event& event, float pointScale) {
 }
 
 // A hold completes once, and the next one starts only after every key, button and finger of it let go.
-bool ReturnHold::update(float seconds, bool backHeld) {
-    if (!isHolding(backHeld)) {
+bool ReturnHold::update(float seconds, const input::Input& input) {
+    if (!isHolding(input)) {
         held = 0.0F;
         completed = false;
         return false;
@@ -78,9 +79,26 @@ float ReturnHold::getProgress() const noexcept {
     return std::clamp((held - kHintDelay) / (kSeconds - kHintDelay), 0.0F, 1.0F);
 }
 
-bool ReturnHold::isHolding(bool backHeld) const noexcept {
+// Both buttons of the combination belong to one gamepad, so two players who each hold one of them never leave the app.
+bool ReturnHold::isCombinationHeld(const input::GamepadState& gamepad) noexcept {
+    const bool menu = gamepad.buttons[static_cast<std::size_t>(input::GamepadButton::Start)];
+    const bool options = gamepad.buttons[static_cast<std::size_t>(input::GamepadButton::Back)];
+    return gamepad.connected && menu && options;
+}
+
+bool ReturnHold::isHolding(const input::Input& input) const noexcept {
     const bool fingersHeld = static_cast<int>(fingers.size()) == kFingers && std::ranges::all_of(fingers, &Finger::still);
-    return escapeHeld || pauseHeld || backHeld || fingersHeld;
+    if (escapeHeld || pauseHeld || fingersHeld) {
+        return true;
+    }
+
+    for (std::size_t index = 0; index < input::Input::kMaxGamepads; ++index) {
+        if (isCombinationHeld(input.getGamepad(index))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 } // namespace haylen::platform

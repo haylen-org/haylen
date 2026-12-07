@@ -82,6 +82,8 @@ struct Event {
     bool repeat = false;
     // Whether the plain on-screen keyboard typed the key, which the player works with the device in hand, so the key never makes the keyboard the last device used.
     bool typedOnScreen = false;
+    // Whether the back button of the platform pressed the key, such as the Menu button of the Apple TV remote or the back of Android, which reaches the app as escape.
+    bool fromBackButton = false;
     input::KeyModifiers modifiers{};
     char32_t character = 0;
     input::MouseButton mouseButton = input::MouseButton::Left;

@@ -155,12 +155,6 @@ class NativeHost : public Host {
     void setNativeAccess(bool value) noexcept {
         nativeAccess = value;
     }
-    [[nodiscard]] bool isBackHeld() const noexcept override {
-        return backHeld;
-    }
-    void setBackHeld(bool value) noexcept {
-        backHeld = value;
-    }
 
     // Plays the apps of this runtime in development, with a session that scans the package folder it is given or connects to the development server whose address the launch gave.
     void enableDevelopment(std::optional<std::filesystem::path> folder, std::string server) {
@@ -254,7 +248,6 @@ class NativeHost : public Host {
     bool launched = false;
     std::vector<std::string> launchArguments;
     bool nativeAccess = true;
-    bool backHeld = false;
     WindowStyle style;
     Passthrough passthrough = Passthrough::Off;
     StatusBar statusBar = StatusBar::Hidden;

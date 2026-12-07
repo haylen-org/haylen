@@ -124,9 +124,13 @@ bool Events::isOfClosedWindow(const SDL_Event& source) noexcept {
     return window != 0 && SDL_GetWindowFromID(window) == nullptr;
 }
 
-// SDL turns the Menu press of the remote into escape.
 bool Events::isPlatformBack(const SDL_Event& source) noexcept {
-    return kRemote && (source.type == SDL_EVENT_KEY_DOWN || source.type == SDL_EVENT_KEY_UP) && source.key.scancode == SDL_SCANCODE_ESCAPE;
+    return (source.type == SDL_EVENT_KEY_DOWN || source.type == SDL_EVENT_KEY_UP) && isBackKey(source.key.scancode);
+}
+
+// SDL turns the Menu press of the remote into escape.
+bool Events::isBackKey(SDL_Scancode scancode) noexcept {
+    return kRemote && scancode == SDL_SCANCODE_ESCAPE;
 }
 
 input::KeyModifiers Events::toModifiers(SDL_Keymod modifiers) noexcept {
@@ -157,7 +161,7 @@ std::optional<platform::Event> Events::translateKey(const SDL_KeyboardEvent& sou
         held.set(static_cast<std::size_t>(source.scancode), source.down);
     }
 
-    return platform::Event{.type = type, .key = key, .repeat = source.repeat, .modifiers = toModifiers(source.mod)};
+    return platform::Event{.type = type, .key = key, .repeat = source.repeat, .fromBackButton = isBackKey(source.scancode), .modifiers = toModifiers(source.mod)};
 }
 
 // A desktop window that comes back from the taskbar resumes the app, while a window that only leaves its maximized size does not.

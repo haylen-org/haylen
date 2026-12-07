@@ -1,13 +1,11 @@
 #include "plugins/ReturnHoldPlugin.hpp"
 
 #include <algorithm>
-#include <cstddef>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
-#include "haylen/input/Input.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/Style.hpp"
@@ -31,20 +29,8 @@ void ReturnHoldPlugin::event(core::Engine& engine, const platform::Event& event)
     }
 }
 
-// The back button of a gamepad counts too, such as the one of a controller paired with a TV.
 void ReturnHoldPlugin::beginFrame(core::Engine& engine, float deltaSeconds) {
-    if (!engine.isLaunched()) {
-        return;
-    }
-
-    const input::Input& input = engine.getInput();
-    bool backHeld = host.isBackHeld();
-    for (std::size_t index = 0; index < input::Input::kMaxGamepads && !backHeld; ++index) {
-        const input::GamepadState& gamepad = input.getGamepad(index);
-        backHeld = gamepad.connected && gamepad.buttons[static_cast<std::size_t>(input::GamepadButton::Back)];
-    }
-
-    if (hold.update(deltaSeconds, backHeld)) {
+    if (engine.isLaunched() && hold.update(deltaSeconds, engine.getInput())) {
         engine.quit();
     }
 }

@@ -93,6 +93,8 @@ TEST_F(InputLuaTest, TracksTouches) {
 }
 
 TEST_F(InputLuaTest, ReadsGamepads) {
+    // The engine hides the buttons that are down in its first frame, so the pad presses them after it.
+    fixture.frames(1);
     haylen::input::GamepadState pad{.connected = true, .name = "Test Pad"};
     pad.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::South)] = true;
     pad.axes[static_cast<std::size_t>(haylen::input::GamepadAxis::LeftX)] = 1.0F;
@@ -398,6 +400,8 @@ TEST_F(InputLuaTest, GivesEachPlayerAnActionMapWithItsOwnDevices) {
         second = input.newActionMap({keyboard = false, gamepad = 2, actions = document})
     )");
     // clang-format on
+    // The engine hides the buttons that are down in its first frame, so the pad presses them after it.
+    fixture.frames(1);
     haylen::input::GamepadState pad{.connected = true, .name = "Second Pad"};
     pad.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::South)] = true;
     pad.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::West)] = true;
