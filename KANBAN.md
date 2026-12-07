@@ -12326,6 +12326,7 @@ Em 2026-12-07 o dono pediu para continuar a publicação do Runner, que já est�
 - [ ] Cada loja tem pelo menos duas screenshots de marketing para cada tamanho exigido, conferidas antes de enviar.
 - [ ] Subtítulo, países, categoria e subcategoria estão preenchidos na App Store (iOS e tvOS) e no Google Play.
 - [ ] A revisão das lojas lista o que falta, e o que dá para enviar está enviado.
+- [ ] Um build novo do Runner, com o `build` do `haylen.json` aumentado e as correções do Runner (os links do KB-455), está enviado para revisão na App Store (iOS e tvOS) e no Google Play, junto com os dados e as screenshots, como o dono pediu em 2026-12-07.
 
 #### Attachments
 
