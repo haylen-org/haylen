@@ -153,7 +153,7 @@ print(key and ('Press ' .. key .. ' for the debug statistics.') or 'The debug st
 
 ### debug.stats()
 
-Returns a snapshot of the statistics of the engine as a table. The numbers of rendering describe the last frame that the frame composer finished.
+Returns a snapshot of the statistics of the engine as a table. The numbers of rendering describe the last frame that the frame composer finished, and before the first one they hold the counters of the frame composer at zero.
 
 | Field | Contents |
 | --- | --- |

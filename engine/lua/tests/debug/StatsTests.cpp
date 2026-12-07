@@ -381,6 +381,13 @@ TEST(StatsTest, ReturnsTheCountersOfTheComposerAndOfEveryRendererByName) {
     EXPECT_EQ(fixture.lua("local names = {} for name in pairs(debugging.stats().rendering) do names[#names + 1] = name end table.sort(names) return table.concat(names, ' ')"), "canvases culled3D drawCalls effects3D indices instances instances3D lights lights3D lightsCut3D occluders passes pipelineChanges3D shadowTiles3D shadows sprites textureSwitches uploadedBytes vertices views3D");
 }
 
+// An app that reads the statistics in its first update, before the composer finished a frame, reads the counters of the composer at zero.
+TEST(StatsTest, ReturnsTheCountersOfTheComposerAtZeroBeforeTheFirstFrame) {
+    test::LuaFixture fixture;
+    fixture.runLua("debugging = require('haylen.debug')");
+    EXPECT_EQ(fixture.lua("local rendering = debugging.stats().rendering return rendering.drawCalls .. ' ' .. rendering.passes .. ' ' .. rendering.uploadedBytes"), "0 0 0");
+}
+
 // The age of the input reaches Lua in milliseconds where the GPU device reports when the display showed a frame, and stays out of the statistics elsewhere.
 TEST(StatsTest, ReturnsTheAgeOfTheInputWhereTheDeviceReportsIt) {
     test::LuaFixture fixture;

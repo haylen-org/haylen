@@ -53,6 +53,9 @@ void DebugPlugin::start(core::Engine& engine) {
         engine.getSystem().guardCrashes(engine.getStorage().getRoot() / kCrashReportFile);
     }
 
+    // Statistics read before the composer finished a frame hold the counters of the composer, at zero.
+    engine.getFrameComposer().reportStats(lastRendering);
+
     breadcrumbsChanged = true;
     listener = core::Log::addListener([this](core::Log::Level level, std::string_view line) { record(level, line); });
     statsMode = engine.getConfig().debug.stats;
