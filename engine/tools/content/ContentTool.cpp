@@ -21,7 +21,9 @@
 #include "content/ReleaseStager.hpp"
 #include "content/ShaderStripper.hpp"
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/io/Path.hpp"
 #include "haylen/lua/Application.hpp"
 
 namespace haylen::content {
@@ -433,7 +435,10 @@ void ContentTool::runShaders(Arguments& arguments) {
     const bool json = arguments.takeFlag("json");
     arguments.finish();
 
-    const core::AppConfig config = core::AppConfig::fromPackage(*io::Package::openDirectory(app), lua::Application::kSections);
+    // The folder is the source of the app, which holds no plugin that comes from a path or a repository, so only its `haylen.json` is read.
+    const std::unique_ptr<io::Package> source = io::Package::openDirectory(app);
+    const core::Json document = core::JsonValidator::parse(source->readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const core::AppConfig config = core::AppConfig::fromJson(document, lua::Application::kSections);
     const graphics3d::Features3D features = graphics3d::Features3D::readSection(config.graphics3d);
     const std::vector<ShaderStripper::Package> packages = ShaderStripper::strip(sdk, features, target);
     core::Json report = core::Json::array();

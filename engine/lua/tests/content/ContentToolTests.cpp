@@ -204,4 +204,12 @@ TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput
     EXPECT_EQ(written, measured.at("bytes").get<std::uint64_t>());
 }
 
+// The source folder of an app lacks the plugins that come from a path or a repository, which only the staged package holds, and the shaders of 3D need only its `haylen.json`.
+TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppWhosePluginsComeFromElsewhere) {
+    app.write("haylen.json", R"({"name": "Tool Test", "graphics3d": {"features": []}, "plugins": {"near": {"path": "../near"}, "far": {"git": "https://example.com/far.git", "ref": "main"}}})");
+
+    ASSERT_EQ(run({"shaders", "--app", app.getPath().generic_string(), "--sdk", test::TestPaths::getShaders().generic_string(), "--json"}), 0) << errors.str();
+    EXPECT_TRUE(haylen::core::Json::parse(output.str()).at("declared").get<bool>());
+}
+
 } // namespace haylen::lua::content
