@@ -15500,11 +15500,12 @@ O dono viu no Apple TV, em 2026-12-07, que segurar o botão de voltar do control
 
 #### Description
 
-O dono achou, em 2026-12-07, que o Runner no Apple TV parece um app de celular, com a barra de cima e a de baixo. O Runner ganha um layout para cada tipo de aparelho: na TV, no tvOS e no Android TV, telas cheias guiadas pelo foco, com abas no alto e cartões grandes como os apps de TV, sem barra de baixo; no celular, no tablet e no desktop, o layout de cada um. O botão de voltar na tela inicial do Runner sai dele como manda a plataforma. Depois da mudança e do KB-551, o Runner é publicado de novo no iOS, no tvOS e no Google Play, com as capturas das lojas refeitas.
+O dono achou, em 2026-12-07, que o Runner no Apple TV parece um app de celular, com a barra de cima e a de baixo. O Runner ganha um layout para cada tipo de aparelho: na TV, no tvOS e no Android TV, telas cheias guiadas pelo foco, com abas no alto e cartões grandes como os apps de TV, sem barra de baixo; no celular, no tablet e no desktop, o layout de cada um. O botão de voltar na tela inicial do Runner sai dele como manda a plataforma. O dono viu também que o histórico não dava para ler na TV nem para navegar com o controle, e a tela dele na TV fica legível de longe e toda navegável pelo foco. Depois da mudança e do KB-551, o Runner é publicado de novo no iOS, no tvOS e no Google Play, com as capturas das lojas refeitas.
 
 #### Acceptance criteria
 
 - [ ] No tvOS e no Android TV o Runner não mostra as barras do layout de celular e se usa só com o controle remoto e o controle de jogo.
+- [ ] Na TV, o histórico se lê do sofá e se navega todo pelo foco, com o controle remoto e o controle de jogo, para abrir, remover e limpar.
 - [ ] Os testes de UI do Runner passam em cada tipo de aparelho.
 - [ ] A nova build está enviada para revisão nas três lojas, com as capturas novas.
 
