@@ -49,11 +49,11 @@ class FrameSubmitter final {
     // Writes the instances, vertices, indices and lights of the frame.
     void upload();
 
-    // Renders the passes of a canvas of its own, before its destination draws it.
-    void renderOffscreen(std::size_t index);
+    // Renders the passes of the groups of the canvas of an entry of the composer and its own passes, before its destination draws it.
+    void renderOffscreen(std::size_t entry);
 
-    // Draws a world or screen canvas into the pass of its destination.
-    void composite(std::size_t index, const graphics::FramePass& pass);
+    // Draws the world or screen canvas of an entry of the composer into the pass of its destination.
+    void composite(std::size_t entry, const graphics::FramePass& pass);
 
     // Forgets what the last frame recorded, which the next frame records again.
     void clearFrame() noexcept;

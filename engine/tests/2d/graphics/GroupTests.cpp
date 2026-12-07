@@ -6,11 +6,13 @@
 #include <string>
 #include <vector>
 
+#include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
@@ -85,6 +87,33 @@ TEST_F(GroupTest, NestsGroupsAndMasksWithEveryKindOfDraw) {
 
     // The world canvas, the shape and the content of the mask, the group inside the content and the screen canvas.
     EXPECT_EQ(stats.canvases, 5U);
+}
+
+// A mask of a world canvas renders its shape and its content first, and the screen draws the canvas with its own draws around the image of the mask.
+TEST_F(GroupTest, DrawsTheCanvasOfAMaskOnTheScreen) {
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        renderer.beginWorld(camera);
+        renderer.drawRect({-50.0F, -50.0F, 100.0F, 100.0F}, math::Color::fromHex(0x0000FFFFU));
+        renderer.pushMask({});
+        renderer.drawCircle({0.0F, 0.0F}, 30.0F, math::Color::white());
+        renderer.endMaskShape();
+        renderer.drawRect({-50.0F, -50.0F, 100.0F, 100.0F}, math::Color::fromHex(0x00FF00FFU));
+        renderer.popMask();
+        renderer.drawRect({-10.0F, -10.0F, 20.0F, 20.0F}, math::Color::fromHex(0xFF0000FFU));
+    });
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    const gpu::NullDevice::FrameRecord& frame = fixture.host().getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 3U);
+    EXPECT_FALSE(frame.passes[0].swapchain);
+    EXPECT_EQ(frame.passes[0].draws, 1);
+    EXPECT_FALSE(frame.passes[1].swapchain);
+    EXPECT_EQ(frame.passes[1].draws, 1);
+    EXPECT_TRUE(frame.passes[2].swapchain);
+    EXPECT_EQ(frame.passes[2].draws, 3);
 }
 
 TEST_F(GroupTest, ClosesWhatACanvasLeavesOpen) {

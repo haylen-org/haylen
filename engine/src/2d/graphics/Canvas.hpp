@@ -36,6 +36,15 @@ struct Canvas {
     // The capture the canvas renders into, counted from 1, or 0 for the screen.
     std::size_t capture = 0;
 
+    // Whether the canvas belongs to a group, which renders with the canvas it draws over and is no entry of the frame composer.
+    bool group = false;
+
+    // The entry of the canvas in the frame composer, for a canvas of no group.
+    std::size_t entry = 0;
+
+    // How many canvases of groups lie right before the canvas, the groups inside a group before that group, so their images render before the canvases that draw them.
+    std::size_t groups = 0;
+
     // The image a canvas that is not composited draws into, its render target or its capture, which its draws cannot sample.
     const graphics::TextureResource* destination = nullptr;
 

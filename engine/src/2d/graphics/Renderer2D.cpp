@@ -917,7 +917,7 @@ std::string_view Renderer2D::maskModeName(MaskMode value) noexcept {
 // The canvas of a group shares the view and the options of the canvas it draws over, without a clear color, lighting or post-processing, and renders into an image with the pixel size of its pass.
 void Renderer2D::openGroup(GroupScope scope) {
     const Canvas& parent = state->getCanvas();
-    Canvas next{.kind = Canvas::Kind::Target, .options = parent.options, .viewSize = parent.viewSize, .view = parent.view};
+    Canvas next{.kind = Canvas::Kind::Target, .options = parent.options, .viewSize = parent.viewSize, .view = parent.view, .group = true};
     next.options.clear = math::Color::transparent();
     next.options.ambientLight.reset();
     next.options.postProcess.reset();
@@ -977,6 +977,11 @@ graphics::Texture Renderer2D::closeGroup() {
     parent.metaballBegin += metaballsMoved;
     const auto parentPlace = canvases.begin() + static_cast<std::ptrdiff_t>(scope.parent);
     std::rotate(parentPlace, parentPlace + 1, canvases.end());
+    Canvas& moved = canvases.back();
+    moved.groups += canvases.size() - 1 - scope.parent;
+    if (!moved.group) {
+        state->entryCanvases[moved.entry] = canvases.size() - 1;
+    }
 
     state->clipStack.assign(state->savedClips.begin() + static_cast<std::ptrdiff_t>(scope.clipStart), state->savedClips.end());
     state->openFadeEdges.assign(state->savedFadeEdges.begin() + static_cast<std::ptrdiff_t>(scope.fadeEdgeStart), state->savedFadeEdges.end());

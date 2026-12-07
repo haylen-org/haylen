@@ -470,10 +470,13 @@ void FrameSubmitter::writeBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffe
     state.stats.uploadedBytes += data.size();
 }
 
-// Passes run in the order the frame recorded them, so a capture renders once the canvases it holds have their offscreen passes, and before any later canvas that draws its texture. Captures render in the order they closed, which puts a capture inside another one before the outer one.
-void FrameSubmitter::renderOffscreen(std::size_t index) {
-    renderFields(state.canvases[index]);
-    renderCanvasOffscreen(state.canvases[index]);
+// Passes run in the order the frame recorded them, so a capture renders once the canvases it holds have their offscreen passes, and before any later canvas that draws its texture. Captures render in the order they closed, which puts a capture inside another one before the outer one. The images of the groups of a canvas render right before it.
+void FrameSubmitter::renderOffscreen(std::size_t entry) {
+    const std::size_t index = state.entryCanvases[entry];
+    for (std::size_t place = index - state.canvases[index].groups; place <= index; ++place) {
+        renderFields(state.canvases[place]);
+        renderCanvasOffscreen(state.canvases[place]);
+    }
 }
 
 // Every point of a metaball draw adds its soft circle to the field, which covers the view of the canvas.
@@ -656,8 +659,8 @@ void FrameSubmitter::renderPostChain(Canvas& canvas, LitTargets& targets) {
 }
 
 // A canvas draws into the swapchain with alpha 1 there unless the window is transparent, or into an image of the format and samples of the pass, which glass reads. The clip of an earlier canvas stays applied until something sets another one.
-void FrameSubmitter::composite(std::size_t index, const graphics::FramePass& pass) {
-    const Canvas& canvas = state.canvases[index];
+void FrameSubmitter::composite(std::size_t entry, const graphics::FramePass& pass) {
+    const Canvas& canvas = state.canvases[state.entryCanvases[entry]];
     PassTarget2D target = PassTarget2D::Offscreen;
     passLayout = {.color = pass.color, .samples = pass.samples};
     if (pass.kind == graphics::FramePass::Kind::Swapchain) {

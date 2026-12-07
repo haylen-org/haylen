@@ -266,9 +266,14 @@ void RendererState::openCanvas(Canvas next) {
     next.metaballBegin = metaballs.size();
     next.metaballEnd = metaballs.size();
 
-    // A render target canvas renders into its target alone, and the other canvases reach the destination that the composer gives them.
-    const std::optional<int> order = next.kind == Canvas::Kind::Target ? std::nullopt : std::optional(next.options.order);
-    next.capture = composer.addEntry(frameSource, canvases.size(), order);
+    // A render target canvas renders into its target alone, the other canvases reach the destination that the composer gives them, and a group renders with the canvas it draws over.
+    if (!next.group) {
+        const std::optional<int> order = next.kind == Canvas::Kind::Target ? std::nullopt : std::optional(next.options.order);
+        next.entry = entryCanvases.size();
+        next.capture = composer.addEntry(frameSource, next.entry, order);
+        FrameStorage::append(entryCanvases, canvases.size());
+    }
+
     if (!next.isComposited() && next.kind == Canvas::Kind::Target) {
         next.destination = next.target.getTexture().getResource().get();
         next.losesSamples = next.target.losesSamples();
@@ -346,6 +351,7 @@ void RendererState::resetFrame() noexcept {
     items.clear();
     commands.clear();
     canvases.clear();
+    entryCanvases.clear();
     clips.clear();
     clipStack.clear();
     clearFades();

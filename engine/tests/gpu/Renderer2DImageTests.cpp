@@ -603,6 +603,52 @@ TEST_P(GpuRenderer2DTest, ReadsWhatEarlierCanvasesOfACaptureDrew) {
     EXPECT_LT(around.g, 0.1F);
 }
 
+// A mask and a group in a world canvas of a capture whose camera shows a viewport cut where the stage of the camera lies, as on the screen, and not in the coordinates of the whole visible area.
+TEST_P(GpuRenderer2DTest, MasksAndGroupsInAWorldCanvasWithAViewport) {
+    std::optional<graphics::Image> image;
+    // clang-format off
+    readScene("world masks", [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        const math::Rect visible = engine.getViewport().getVisibleRect();
+        const math::Rect stage{visible.x + visible.width * 0.5F, visible.y, visible.width * 0.5F, visible.height};
+        engine.getFrameComposer().beginCapture(into, math::Color::black());
+        renderer.beginScreen();
+        renderer.drawRect(visible, math::Color(1.0F, 0.0F, 0.0F, 1.0F));
+
+        graphics2d::Camera camera = topLeft();
+        camera.viewport = stage;
+        renderer.beginWorld(camera);
+        renderer.drawRect({0.0F, 0.0F, stage.width, stage.height}, math::Color(0.0F, 0.0F, 1.0F, 1.0F));
+        renderer.pushMask({});
+        renderer.drawRect({0.0F, 0.0F, stage.width, stage.height * 0.5F}, math::Color::white());
+        renderer.endMaskShape();
+        renderer.drawRect({0.0F, 0.0F, stage.width, stage.height}, math::Color(0.0F, 1.0F, 0.0F, 1.0F));
+        renderer.popMask();
+        renderer.beginGroup({.opacity = 0.5F});
+        renderer.drawRect({0.0F, stage.height * 0.75F, stage.width, stage.height * 0.25F}, math::Color::white());
+        renderer.endGroup();
+        engine.getFrameComposer().endCapture();
+    }, image);
+    // clang-format on
+    ASSERT_TRUE(image.has_value());
+
+    const math::Color screen = image->getPixel(32, 64);
+    EXPECT_GT(screen.r, 0.9F);
+    EXPECT_LT(screen.g, 0.1F);
+    EXPECT_LT(screen.b, 0.1F);
+    const math::Color masked = image->getPixel(96, 32);
+    EXPECT_LT(masked.r, 0.1F);
+    EXPECT_GT(masked.g, 0.9F);
+    EXPECT_LT(masked.b, 0.1F);
+    const math::Color outside = image->getPixel(96, 80);
+    EXPECT_LT(outside.r, 0.1F);
+    EXPECT_LT(outside.g, 0.1F);
+    EXPECT_GT(outside.b, 0.9F);
+    const math::Color group = image->getPixel(96, 112);
+    EXPECT_NEAR(group.r, 0.5F, 0.1F);
+    EXPECT_NEAR(group.g, 0.5F, 0.1F);
+    EXPECT_GT(group.b, 0.9F);
+}
+
 // A group faded by a dither and masks whose soft circles turn into patterns of whole cells, which stay put on the canvas, over stripes.
 TEST_P(GpuRenderer2DTest, DithersGroupsAndMasks) {
     // clang-format off

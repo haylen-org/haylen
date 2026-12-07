@@ -157,6 +157,9 @@ struct RendererState {
     std::vector<DrawItem> items;
     std::vector<Command> commands;
     std::vector<Canvas> canvases;
+
+    // The canvas of each entry that the canvases gave the frame composer, which moves as a group closes before the canvas it draws over.
+    std::vector<std::size_t> entryCanvases;
     std::vector<math::Rect> clips;
     std::vector<std::uint32_t> clipStack;
 
