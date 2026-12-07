@@ -16,7 +16,7 @@ haylen app bake collision
 haylen serve <folder>
 haylen content build|verify|inspect|diff|publish|compact|keys
 haylen test
-haylen engine configure|build|bench|fuzz|coverage|format|clean|tools|consumers
+haylen engine configure|build|bench|fuzz|coverage|format|contract|clean|tools|consumers
 ```
 
 Every command also takes `--verbose`, `--json` and `--jobs`, and `haylen` alone takes `--version`. With `--json`, a command prints `{"ok": true, "result": {...}}` when it succeeds and `{"ok": false, "error": {...}}` when it fails, as [options of every command](../tools/build.md#options-of-every-command) describes. The sections below list the `result` of each command.
@@ -619,6 +619,16 @@ haylen engine format [--check]
 Formats the C, C++ and Objective-C sources with `clang-format` and every Python file of the repository with Ruff. With `--check` it changes nothing and fails on what is not formatted, on a lint problem of Ruff, on a multi-line lambda and on a multi-line raw string of the tests without its `clang-format off` and `on` markers.
 
 Result: `files`, `checked`, `lambdas`, the lambdas without markers, and `rawStrings`, the raw strings of the tests without markers.
+
+### engine contract
+
+```sh
+haylen engine contract [--check]
+```
+
+Generates the C headers and the C++ layer of the plugin contract and its reference page from the description in `engine/contract/`, formatted with `clang-format`, grows the version of the contract when the description changed and removes the generated files that no entry names. With `--check` it changes nothing and fails on a rule of the description that an entry breaks, on a description that changed without a new version and on a generated file that differs from what the description generates, is missing or comes from no entry. The [guide of the contract](../tools/contract.md) explains the description and its rules.
+
+Result: `version`, the version of the contract, with `written` and `removed`, the files that changed, or with `--check` `files`, the number of generated files.
 
 ### engine clean
 

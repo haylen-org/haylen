@@ -1,0 +1,134 @@
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+from haylen.contract.contract_entry import ContractEntry
+from haylen.contract.contract_type import ContractType
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.schema_validator import SchemaValidator
+
+
+class ContractDescription:
+    """The description of the plugin contract: the JSON file of each context in a folder, checked against `contract.schema.json`, the version and digest that `contract.json` records, and every entry by its qualified name."""
+
+    VERSION_FILE = "contract.json"
+
+    def __init__(self, folder: Path, boundary: Path, contexts: list[tuple[str, dict[str, Any]]], version: int, recorded: str) -> None:
+        self.folder = folder
+        self.boundary = boundary
+        self.contexts = contexts
+        self.version = version
+        self.recorded = recorded
+        self.entries: dict[str, ContractEntry] = {}
+        for file, document in contexts:
+            self.index(file, document)
+
+    @staticmethod
+    def load(folder: Path, boundary: Path, shown: str) -> ContractDescription:
+        """Reads and checks the description in `folder`, which `shown` names in messages, and the hand-written boundary header that its digest covers."""
+        contexts: list[tuple[str, dict[str, Any]]] = []
+        for path in sorted(folder.glob("*.json")):
+            if path.name == ContractDescription.VERSION_FILE:
+                continue
+            document = ContractDescription.read(path, f"{shown}/{path.name}")
+            SchemaValidator.of("contract.schema.json").require(document, f"{shown}/{path.name}")
+            contexts.append((path.name, document))
+        record = ContractDescription.read(folder / ContractDescription.VERSION_FILE, f"{shown}/{ContractDescription.VERSION_FILE}")
+        SchemaValidator.of("contract-version.schema.json").require(record, f"{shown}/{ContractDescription.VERSION_FILE}")
+        return ContractDescription(folder, boundary, contexts, record["version"], record["digest"])
+
+    @staticmethod
+    def read(path: Path, shown: str) -> Any:
+        if not path.is_file():
+            raise InvalidManifestError(f'The file `{shown}` is missing. Write it, or run "haylen engine contract" to write the version and digest of the contract.', origin=shown)
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as error:
+            raise InvalidManifestError(f"The file `{shown}` is not valid JSON at line {error.lineno}, column {error.colno}: {error.msg}.", origin=shown) from error
+
+    @staticmethod
+    def digest_of(folder: Path, boundary: Path) -> str:
+        """The digest of every file of the description and of the boundary header, which grows the version when it changes."""
+        digest = hashlib.sha256()
+        files = [path for path in sorted(folder.glob("*.json")) if path.name != ContractDescription.VERSION_FILE]
+        for path in [*files, boundary]:
+            digest.update(path.name.encode("utf-8"))
+            digest.update(b"\0")
+            digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
+            digest.update(b"\0")
+        return digest.hexdigest()
+
+    def digest(self) -> str:
+        return ContractDescription.digest_of(self.folder, self.boundary)
+
+    def index(self, file: str, document: dict[str, Any]) -> None:
+        context = document["context"]
+        self.add(ContractEntry("context", context, None, context, document, file))
+        for category, key in (("enum", "enums"), ("struct", "structs"), ("event", "events")):
+            for item in document.get(key, []):
+                self.add(ContractEntry(category, context, None, item["name"], item, file))
+        for category, key in (("interface", "interfaces"), ("service", "services")):
+            for holder in document.get(key, []):
+                self.add(ContractEntry(category, context, None, holder["name"], holder, file))
+                for nested_category, nested_key in (("enum", "enums"), ("struct", "structs")):
+                    for item in holder.get(nested_key, []):
+                        self.add(ContractEntry(nested_category, context, holder["name"], item["name"], item, file))
+
+    def add(self, entry: ContractEntry) -> None:
+        key = entry.qualified()
+        existing = self.entries.get(key)
+        if existing is not None:
+            raise InvalidManifestError(f"The files `{existing.file}` and `{entry.file}` both describe `{key}`. Give one of them another name.", origin=entry.file)
+        self.entries[key] = entry
+
+    def resolve(self, context: str, owner: str | None, name: str) -> ContractEntry | None:
+        """Finds the entry that a type names from inside a service or interface of a context: a type of the same holder, of the context, of another holder of the context such as `Log.Record`, or of another context such as `core.Log.Record`."""
+        candidates = []
+        if owner:
+            candidates.append(f"haylen.{context}.{owner}.{name}")
+        candidates += [f"haylen.{context}.{name}", f"haylen.{name}"]
+        for candidate in candidates:
+            entry = self.entries.get(candidate)
+            if entry is not None and entry.category != "context":
+                return entry
+        return None
+
+    def holders(self, document: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+        """The interfaces and services of a context, each with its category."""
+        return [("interface", item) for item in document.get("interfaces", [])] + [("service", item) for item in document.get("services", [])]
+
+    def types_of(self, document: dict[str, Any]) -> list[tuple[ContractType | None, str, str | None, str]]:
+        """Every type that a context writes, with its text, the holder it is written in and the place it is written at, such as `the parameter "index" of the function "Plugins.describe"`."""
+        found: list[tuple[ContractType | None, str, str | None, str]] = []
+        for _, holder in self.holders(document):
+            name = holder["name"]
+            for struct in holder.get("structs", []):
+                for field in struct["fields"]:
+                    found.append((ContractType.parse(field["type"]), field["type"], name, f'the field "{field["name"]}" of the struct "{name}.{struct["name"]}"'))
+            for function in holder.get("functions", []):
+                place = f'the function "{name}.{function["name"]}"'
+                for parameter in function["parameters"]:
+                    found.append((ContractType.parse(parameter["type"]), parameter["type"], name, f'the parameter "{parameter["name"]}" of {place}'))
+                if "returns" in function:
+                    found.append((ContractType.parse(function["returns"]["type"]), function["returns"]["type"], name, f"the result of {place}"))
+        for key in ("structs", "events"):
+            for struct in document.get(key, []):
+                for field in struct["fields"]:
+                    found.append((ContractType.parse(field["type"]), field["type"], None, f'the field "{field["name"]}" of "{struct["name"]}"'))
+        return found
+
+    def holds_variant(self, context: str, owner: str | None, parsed: ContractType | None) -> bool:
+        """Whether a value of a type holds a variant, directly or in a field of a struct, whose conversion to C++ may fail."""
+        if parsed is None:
+            return False
+        if parsed.kind == "variant":
+            return True
+        if parsed.kind == "list":
+            return self.holds_variant(context, owner, parsed.item)
+        if parsed.kind != "struct":
+            return False
+        entry = self.resolve(context, owner, parsed.argument or "")
+        if entry is None:
+            return False
+        return any(self.holds_variant(entry.context, entry.owner, ContractType.parse(field["type"])) for field in entry.data["fields"])

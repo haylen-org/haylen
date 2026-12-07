@@ -1,0 +1,426 @@
+from typing import Any, ClassVar
+
+from haylen.contract.c_header_writer import CHeaderWriter
+from haylen.contract.contract_description import ContractDescription
+from haylen.contract.contract_names import ContractNames
+from haylen.contract.contract_type import ContractType
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+
+
+class CppLayerWriter:
+    """Writes the C++ layer of a context of the description: for each service and interface a client class that calls its table and a provider base that fills one, with the enums and structs of the holder nested in its client, and a file of its own for each enum and struct of the context. Every client converts its arguments to the C forms without allocating and throws the `core::ContractError` that `core::ContractGuard::Collector` makes when a call fails, and every provider runs its functions through `core::ContractGuard`."""
+
+    # The kinds that the C++ layer passes by reference instead of by value.
+    BY_REFERENCE: ClassVar[frozenset[str]] = frozenset({"struct", "mat3", "mat4", "variant"})
+    MATH: ClassVar[dict[str, str]] = {
+        "vec2": "Vec2",
+        "vec3": "Vec3",
+        "vec4": "Vec4",
+        "quat": "Quat",
+        "mat3": "Mat3",
+        "mat4": "Mat4",
+        "rect": "Rect",
+        "color": "Color",
+        "transform2d": "Transform2D",
+    }
+
+    def __init__(self, description: ContractDescription) -> None:
+        self.description = description
+
+    def files(self, document: dict[str, Any]) -> dict[str, str]:
+        """The files of the C++ layer of a context by their paths relative to `engine/include`."""
+        context = document["context"]
+        written = {}
+        for enum in document.get("enums", []):
+            written[f"haylen/{context}/{enum['name']}.hpp"] = self.own_enum(document, enum)
+        for struct in document.get("structs", []) + document.get("events", []):
+            written[f"haylen/{context}/{struct['name']}.hpp"] = self.own_struct(document, struct)
+        for category, holder in self.description.holders(document):
+            written[f"haylen/{context}/{ContractNames.client(holder['name'])}.hpp"] = self.client(document, category, holder)
+            written[f"haylen/{context}/{ContractNames.provider(holder['name'])}.hpp"] = self.provider(document, holder)
+        return written
+
+    def own_enum(self, document: dict[str, Any], enum: dict[str, Any]) -> str:
+        context = document["context"]
+        lines = [
+            "#pragma once",
+            "",
+            *self.includes({"<algorithm>", "<array>", "<cstdint>", "<optional>", "<string_view>", "<utility>", '"haylen/core/EnumNames.hpp"'}),
+            "",
+            f"namespace haylen::{context} {{",
+        ]
+        lines += self.enum_lines(enum, "")
+        lines.append("")
+        lines += self.closing(context, [(f"haylen::{context}::{enum['name']}", enum)])
+        return "\n".join(lines) + "\n"
+
+    def own_struct(self, document: dict[str, Any], struct: dict[str, Any]) -> str:
+        context = document["context"]
+        uses = self.struct_uses(context, None, struct)
+        lines = ["#pragma once", "", *self.includes(uses | {f'"{CHeaderWriter.FOLDER}/{ContractNames.c_header(context)}"'}), "", f"namespace haylen::{context} {{", ""]
+        lines += self.struct_lines(context, None, struct, "")
+        lines += ["", f"}} // namespace haylen::{context}"]
+        return "\n".join(lines) + "\n"
+
+    def client(self, document: dict[str, Any], category: str, holder: dict[str, Any]) -> str:
+        context = document["context"]
+        name = holder["name"]
+        client = ContractNames.client(name)
+        table = ContractNames.c_type(context, name, "Table")
+        uses = {"<string_view>", '"haylen/contract/HaylenContract.h"', f'"{CHeaderWriter.FOLDER}/{ContractNames.c_header(context)}"', '"haylen/core/ContractGuard.hpp"'}
+        for struct in holder.get("structs", []):
+            uses |= self.struct_uses(context, name, struct)
+        if holder.get("enums"):
+            uses |= {"<algorithm>", "<array>", "<cstdint>", "<optional>", "<utility>", '"haylen/core/EnumNames.hpp"'}
+        for function in holder.get("functions", []):
+            uses |= self.function_uses(context, name, function)
+        uses.discard(f'"haylen/{context}/{client}.hpp"')
+
+        word = "service" if category == "service" else "interface"
+        lines = [
+            "#pragma once",
+            "",
+            *self.includes(uses),
+            "",
+            f"namespace haylen::{context} {{",
+            "",
+            f"// The client of the {word} `{ContractNames.qualified(context, None, name)}`, which calls the table of its provider. {holder['documentation']}",
+            f"class {client} final {{",
+            "  public:",
+        ]
+        for enum in holder.get("enums", []):
+            lines += self.enum_lines(enum, "    ")
+            lines.append("")
+        for struct in holder.get("structs", []):
+            lines += self.struct_lines(context, name, struct, "    ")
+            lines.append("")
+        lines += [
+            f'    static constexpr std::string_view kName = "{ContractNames.qualified(context, None, name)}";',
+            "",
+            f"    {client}() = default;",
+            f"    explicit {client}(HaylenObject object) noexcept : table(static_cast<const {table}*>(object.table)), self(object.self) {{}}",
+            "",
+            "    [[nodiscard]] bool isPresent() const noexcept {",
+            "        return table != nullptr;",
+            "    }",
+            "    [[nodiscard]] HaylenObject getObject() const noexcept {",
+            "        return {table, self};",
+            "    }",
+        ]
+        for function in holder.get("functions", []):
+            lines.append("")
+            lines += self.client_function(context, name, function)
+        lines += ["", "  private:", f"    const {table}* table = nullptr;", "    void* self = nullptr;", "};", ""]
+        names = [(f"haylen::{context}::{client}::{enum['name']}", enum) for enum in holder.get("enums", [])]
+        lines += self.closing(context, names)
+        return "\n".join(lines) + "\n"
+
+    def closing(self, context: str, names: list[tuple[str, dict[str, Any]]]) -> list[str]:
+        """The end of the namespace of a context with the tables of the names of its enums, which live in the namespace of the core."""
+        if not names:
+            return [f"}} // namespace haylen::{context}"]
+        if context == "core":
+            return [*self.enum_names_entries(names)[1:], "", "} // namespace haylen::core"]
+        return [f"}} // namespace haylen::{context}", "", "namespace haylen::core {", *self.enum_names_entries(names), "", "} // namespace haylen::core"]
+
+    def provider(self, document: dict[str, Any], holder: dict[str, Any]) -> str:
+        context = document["context"]
+        name = holder["name"]
+        provider = ContractNames.provider(name)
+        table = ContractNames.c_type(context, name, "Table")
+        uses = {'"haylen/contract/HaylenContract.h"', '"haylen/core/ContractGuard.hpp"', f'"haylen/{context}/{ContractNames.client(name)}.hpp"'}
+        for function in holder.get("functions", []):
+            uses |= self.function_uses(context, name, function)
+        lines = [
+            "#pragma once",
+            "",
+            *self.includes(uses),
+            "",
+            f"namespace haylen::{context} {{",
+            "",
+            f"// The base of an implementation of `{ContractNames.qualified(context, None, name)}`, whose object fills the table of the contract with the functions of the class.",
+            f"class {provider} {{",
+            "  public:",
+            f"    virtual ~{provider}() = default;",
+            "",
+            f"    {provider}(const {provider}&) = delete;",
+            f"    {provider}& operator=(const {provider}&) = delete;",
+            "",
+            "    [[nodiscard]] HaylenObject getObject() noexcept {",
+            "        return {&getTable(), this};",
+            "    }",
+        ]
+        functions = holder.get("functions", [])
+        if functions:
+            lines.append("")
+        for function in functions:
+            lines.append(f"    {self.provider_declaration(context, name, function)}")
+        lines += ["", "  protected:", f"    {provider}() = default;", "", "  private:"]
+        for function in functions:
+            lines += self.provider_entry(context, name, provider, function)
+            lines.append("")
+        entries = ", ".join(f".{function['name']} = &{provider}::{function['name']}Entry" for function in functions)
+        lines += [
+            f"    [[nodiscard]] static const {table}& getTable() noexcept {{",
+            f"        static constexpr {table} table{{{entries}}};",
+            "        return table;",
+            "    }",
+            "};",
+            "",
+            f"}} // namespace haylen::{context}",
+        ]
+        return "\n".join(lines) + "\n"
+
+    def enum_lines(self, enum: dict[str, Any], indent: str) -> list[str]:
+        lines = [f"{indent}// {enum['documentation']}", f"{indent}enum class {enum['name']} : std::uint32_t {{"]
+        lines += [f"{indent}    {ContractNames.pascal(value['name'])}," for value in enum["values"]]
+        lines.append(f"{indent}}};")
+        return lines
+
+    def enum_names_entries(self, enums: list[tuple[str, dict[str, Any]]]) -> list[str]:
+        lines = []
+        for qualified, enum in enums:
+            pairs = ", ".join(f'{{"{value["name"]}", Value::{ContractNames.pascal(value["name"])}}}' for value in enum["values"])
+            lines += [
+                "",
+                f"template <> struct EnumNames<{qualified}> {{",
+                f"    using Value = {qualified};",
+                "",
+                f"    static constexpr std::array<std::pair<std::string_view, Value>, {len(enum['values'])}> kNames{{{{{pairs}}}}};",
+                "",
+                "    static std::optional<Value> fromName(std::string_view name) {",
+                "        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);",
+                "        return found != kNames.end() ? std::optional(found->second) : std::nullopt;",
+                "    }",
+                "    static std::string_view name(Value value) {",
+                "        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;",
+                "    }",
+                "};",
+            ]
+        return lines
+
+    def struct_lines(self, context: str, owner: str | None, struct: dict[str, Any], indent: str) -> list[str]:
+        name = struct["name"]
+        c_name = ContractNames.c_type(context, owner, name)
+        constant = ContractNames.c_constant(context, owner, name)
+        lines = [f"{indent}// {struct['documentation']}", f"{indent}struct {name} {{"]
+        for field in struct["fields"]:
+            parsed = ContractType.parse(field["type"])
+            lines.append(f"{indent}    {self.cpp_type(context, owner, parsed)} {field['name']}{self.initializer(parsed)};")
+        lines += [f"{indent}    const HaylenStruct* next = nullptr;", ""]
+
+        lines += [
+            f"{indent}    [[nodiscard]] static {c_name} toC(const {name}& value){self.noexcept_of(struct)} {{",
+            f"{indent}        {c_name} result{{}};",
+            f"{indent}        result.header.type = {constant}_TYPE;",
+            f"{indent}        result.header.next = value.next;",
+        ]
+        for field in struct["fields"]:
+            lines += [f"{indent}        {line}" for line in self.field_to_c(context, owner, ContractType.parse(field["type"]), field["name"])]
+        lines += [f"{indent}        return result;", f"{indent}    }}"]
+
+        lines += [f"{indent}    [[nodiscard]] static {name} fromC(const {c_name}& value){self.noexcept_of(struct)} {{", f"{indent}        {name} result;"]
+        for field in struct["fields"]:
+            lines.append(f"{indent}        {self.field_from_c(context, owner, ContractType.parse(field['type']), field['name'])}")
+        lines += [f"{indent}        result.next = value.header.next;", f"{indent}        return result;", f"{indent}    }}", f"{indent}}};"]
+        return lines
+
+    def noexcept_of(self, struct: dict[str, Any]) -> str:
+        """Conversions of structs that hold a variant may fail, and the others cannot."""
+        return "" if any(ContractType.parse(field["type"]).kind == "variant" for field in struct["fields"]) else " noexcept"
+
+    def initializer(self, parsed: ContractType) -> str:
+        if parsed.kind in ("view",):
+            return " = nullptr"
+        return "{}"
+
+    def field_to_c(self, context: str, owner: str | None, parsed: ContractType, name: str) -> list[str]:
+        if parsed.kind == "list":
+            return [f"result.{name} = value.{name}.data();", f"result.{name}Count = value.{name}.size();"]
+        return [f"result.{name} = {self.to_c(context, owner, parsed, f'value.{name}')};"]
+
+    def field_from_c(self, context: str, owner: str | None, parsed: ContractType, name: str) -> str:
+        if parsed.kind == "list" and parsed.item is not None:
+            item = self.c_type(context, owner, parsed.item)
+            return f"result.{name} = value.{name}Count == 0 ? std::span<const {item}>() : std::span<const {item}>(value.{name}, value.{name}Count);"
+        return f"result.{name} = {self.from_c(context, owner, parsed, f'value.{name}')};"
+
+    def to_c(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
+        if parsed.kind in ContractType.CONVERTED:
+            return f"core::ContractValues::toC({expression})"
+        if parsed.kind == "enum":
+            return f"static_cast<std::uint32_t>({expression})"
+        if parsed.kind == "struct":
+            return f"{self.cpp_type(context, owner, parsed)}::toC({expression})"
+        if parsed.kind == "object":
+            return f"{expression}.getObject()"
+        return expression
+
+    def from_c(self, context: str, owner: str | None, parsed: ContractType, expression: str) -> str:
+        if parsed.kind in ContractType.CONVERTED:
+            return f"core::ContractValues::fromC({expression})"
+        if parsed.kind == "enum":
+            return f"static_cast<{self.cpp_type(context, owner, parsed)}>({expression})"
+        if parsed.kind in ("struct", "object"):
+            cpp = self.cpp_type(context, owner, parsed)
+            return f"{cpp}::fromC({expression})" if parsed.kind == "struct" else f"{cpp}({expression})"
+        return expression
+
+    def client_function(self, context: str, owner: str, function: dict[str, Any]) -> list[str]:
+        fails = bool(function.get("errors"))
+        returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
+        result_type = self.cpp_type(context, owner, returned) if returned is not None else "void"
+        parameters = ", ".join(self.parameter(context, owner, parameter) for parameter in function["parameters"])
+        qualifiers = " const" + ("" if fails else " noexcept")
+        nodiscard = "[[nodiscard]] " if returned is not None else ""
+        lines = [f"    {nodiscard}{result_type} {function['name']}({parameters}){qualifiers} {{"]
+
+        arguments = ["self"]
+        for parameter in function["parameters"]:
+            parsed = ContractType.parse(parameter["type"])
+            name = parameter["name"]
+            if parsed.kind == "struct":
+                lines.append(f"        const {self.c_type(context, owner, parsed)} {name}Value = {self.to_c(context, owner, parsed, name)};")
+                arguments.append(f"&{name}Value")
+            elif parsed.kind == "list":
+                arguments += [f"{name}.data()", f"{name}.size()"]
+            else:
+                arguments.append(self.to_c(context, owner, parsed, name))
+
+        out = returned is not None and (fails or returned.kind == "struct")
+        if out and returned is not None:
+            lines.append(f"        {self.c_type(context, owner, returned)} result{{}};")
+            arguments.append("&result")
+        if fails:
+            lines.append("        core::ContractGuard::Collector failure;")
+            arguments.append("failure.getError()")
+        call = f"table->{function['name']}({', '.join(arguments)})"
+
+        if fails:
+            lines += [f"        const HaylenResult code = {call};", f'        failure.check(code, kName, "{function["name"]}");']
+        elif returned is not None and not out:
+            lines.append(f"        return {self.from_c(context, owner, returned, call)};")
+        else:
+            lines.append(f"        {call};")
+        if out and returned is not None:
+            lines.append(f"        return {self.from_c(context, owner, returned, 'result')};")
+        lines.append("    }")
+        return lines
+
+    def parameter(self, context: str, owner: str, parameter: dict[str, Any]) -> str:
+        parsed = ContractType.parse(parameter["type"])
+        cpp = self.cpp_type(context, owner, parsed)
+        if parsed.kind in CppLayerWriter.BY_REFERENCE:
+            return f"const {cpp}& {parameter['name']}"
+        return f"{cpp} {parameter['name']}"
+
+    def provider_declaration(self, context: str, owner: str, function: dict[str, Any]) -> str:
+        fails = bool(function.get("errors"))
+        returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
+        result_type = self.cpp_type(context, owner, returned) if returned is not None else "void"
+        parameters = ", ".join(self.parameter(context, owner, parameter) for parameter in function["parameters"])
+        nodiscard = "[[nodiscard]] " if returned is not None else ""
+        qualifier = "" if fails else " noexcept"
+        return f"{nodiscard}virtual {result_type} {function['name']}({parameters}){qualifier} = 0;"
+
+    def provider_entry(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
+        declared_fails = bool(function.get("errors"))
+        returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
+        parameters = ["void* self"]
+        arguments = []
+        for parameter in function["parameters"]:
+            parsed = ContractType.parse(parameter["type"])
+            name = parameter["name"]
+            if parsed.kind == "list" and parsed.item is not None:
+                item = self.c_type(context, owner, parsed.item)
+                parameters += [f"const {item}* {name}", f"size_t {name}Count"]
+                arguments.append(f"{name}Count == 0 ? std::span<const {item}>() : std::span<const {item}>({name}, {name}Count)")
+            elif parsed.kind == "struct":
+                parameters.append(f"const {self.c_type(context, owner, parsed)}* {name}")
+                arguments.append(self.from_c(context, owner, parsed, f"*{name}"))
+            else:
+                parameters.append(f"{self.c_type(context, owner, parsed)} {name}")
+                arguments.append(self.from_c(context, owner, parsed, name))
+        out = returned is not None and (declared_fails or returned.kind == "struct")
+        if out and returned is not None:
+            parameters.append(f"{self.c_type(context, owner, returned)}* result")
+        if declared_fails:
+            parameters.append("HaylenError* error")
+        call = f"static_cast<{provider}*>(self)->{function['name']}({', '.join(arguments)})"
+
+        if declared_fails:
+            body = f"*result = {self.to_c(context, owner, returned, call)};" if out and returned is not None else f"{call};"
+            return [f"    static HaylenResult {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        return core::ContractGuard::run(error, [&] {{ {body} }});", "    }"]
+        c_result = "void" if returned is None or out else self.c_type(context, owner, returned)
+        if out and returned is not None:
+            body = f"*result = {self.to_c(context, owner, returned, call)};"
+        elif returned is not None:
+            body = f"return {self.to_c(context, owner, returned, call)};"
+        else:
+            body = f"{call};"
+        call_guard = f"core::ContractGuard::call([&]() noexcept {{ {body} }});"
+        returning = "return " if c_result != "void" else ""
+        return [f"    static {c_result} {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        {returning}{call_guard}", "    }"]
+
+    def cpp_type(self, context: str, owner: str | None, parsed: ContractType | None) -> str:
+        if parsed is None:
+            return "void"
+        if parsed.kind in ContractType.CPP_SCALARS:
+            return ContractType.CPP_SCALARS[parsed.kind]
+        if parsed.kind == "list" and parsed.item is not None:
+            return f"std::span<const {self.c_type(context, owner, parsed.item)}>"
+        simple = {"handle": "HaylenHandle", "callback": "HaylenCallback", "sink": "HaylenSink"}
+        if parsed.kind in simple:
+            return simple[parsed.kind]
+        entry = self.description.resolve(context, owner, parsed.argument or "")
+        if entry is None:
+            raise InvalidManifestError(f'The type "{parsed.text()}" of the description of the context "{context}" names no entry of the description. Describe it, or name one that exists.')
+        return entry.cpp_type(context)
+
+    def c_type(self, context: str, owner: str | None, parsed: ContractType) -> str:
+        return CHeaderWriter(self.description).c_type(context, owner, parsed)
+
+    def struct_uses(self, context: str, owner: str | None, struct: dict[str, Any]) -> set[str]:
+        uses = {"<cstdint>", '"haylen/contract/HaylenContract.h"', f'"{CHeaderWriter.FOLDER}/{ContractNames.c_header(context)}"'}
+        for field in struct["fields"]:
+            uses |= self.type_uses(context, owner, ContractType.parse(field["type"]))
+        return uses
+
+    def function_uses(self, context: str, owner: str, function: dict[str, Any]) -> set[str]:
+        uses: set[str] = set()
+        for parameter in function["parameters"]:
+            uses |= self.type_uses(context, owner, ContractType.parse(parameter["type"]))
+        if "returns" in function:
+            uses |= self.type_uses(context, owner, ContractType.parse(function["returns"]["type"]))
+        return uses
+
+    def type_uses(self, context: str, owner: str | None, parsed: ContractType | None) -> set[str]:
+        if parsed is None:
+            return set()
+        if parsed.kind == "list" and parsed.item is not None:
+            return {"<span>"} | self.type_uses(context, owner, parsed.item)
+        if parsed.kind in ("i32", "u32", "i64", "u64"):
+            return {"<cstdint>"}
+        if parsed.kind == "string":
+            return {"<string_view>", '"haylen/core/ContractValues.hpp"'}
+        if parsed.kind == "bytes":
+            return {"<cstddef>", "<span>", '"haylen/core/ContractValues.hpp"'}
+        if parsed.kind in CppLayerWriter.MATH:
+            return {f'"haylen/math/{CppLayerWriter.MATH[parsed.kind]}.hpp"', '"haylen/core/ContractValues.hpp"'}
+        if parsed.kind == "variant":
+            return {'"haylen/core/Variant.hpp"', '"haylen/core/ContractValues.hpp"'}
+        if parsed.kind in ("struct", "object", "enum"):
+            entry = self.description.resolve(context, owner, parsed.argument or "")
+            if entry is not None:
+                return {"<cstdint>", f'"{entry.cpp_header()}"'}
+        return set()
+
+    def includes(self, uses: set[str]) -> list[str]:
+        """The includes of a file, the headers of the standard library first and the headers of the engine after them, each group sorted."""
+        system = sorted(use for use in uses if use.startswith("<"))
+        engine = sorted(use for use in uses if use.startswith('"'))
+        lines = [f"#include {use}" for use in system]
+        if system and engine:
+            lines.append("")
+        lines += [f"#include {use}" for use in engine]
+        return lines

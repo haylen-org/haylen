@@ -1,0 +1,50 @@
+import re
+
+
+class ContractNames:
+    """How the names of the description become the names of the C boundary and the C++ layer: `Log.Record` of the context `core` is `HaylenCoreLogRecord` in C, `HAYLEN_CORE_LOG_RECORD` in its constants, and `core::LogClient::Record` in C++."""
+
+    WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z0-9]|$)|[A-Z]?[a-z0-9]+|[A-Z]+")
+
+    @staticmethod
+    def pascal(name: str) -> str:
+        return name[:1].upper() + name[1:]
+
+    @staticmethod
+    def upper(name: str) -> str:
+        """The name in upper case with underscores between its words, such as `NOT_FOUND` for `notFound`."""
+        return "_".join(word.upper() for word in ContractNames.WORD.findall(name))
+
+    @staticmethod
+    def c_type(context: str, owner: str | None, name: str) -> str:
+        return "Haylen" + ContractNames.pascal(context) + (owner or "") + name
+
+    @staticmethod
+    def c_constant(context: str, owner: str | None, name: str) -> str:
+        return "_".join(part for part in ("HAYLEN", ContractNames.upper(context), ContractNames.upper(owner or ""), ContractNames.upper(name)) if part)
+
+    @staticmethod
+    def c_header(context: str) -> str:
+        return f"Haylen{ContractNames.pascal(context)}.h"
+
+    @staticmethod
+    def qualified(context: str, owner: str | None, name: str) -> str:
+        """The qualified name of an entry, which names it at run time, such as `haylen.core.Log.Record`."""
+        return ".".join(part for part in ("haylen", context, owner, name) if part)
+
+    @staticmethod
+    def struct_id(qualified: str) -> int:
+        """The id of a struct type, the 64-bit FNV-1a hash of its qualified name."""
+        value = 0xCBF29CE484222325
+        for byte in qualified.encode("utf-8"):
+            value ^= byte
+            value = (value * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+        return value
+
+    @staticmethod
+    def client(name: str) -> str:
+        return f"{name}Client"
+
+    @staticmethod
+    def provider(name: str) -> str:
+        return f"{name}Provider"

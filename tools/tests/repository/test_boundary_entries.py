@@ -7,7 +7,7 @@ from tests.support.exported_entries import ExportedEntries
 
 
 class BoundaryEntriesTest:
-    """Every entry that code of another language calls runs through the one guard of the entries, `platform::BoundaryGuard`, so no C++ exception crosses into a language that cannot carry it: the body of each function of the engine with C linkage, the JNI functions, the functions that the page calls and the entry points of the platforms, is one call of its class through the guard, and so is the body of every callback that the engine hands to a C library or a system. The JNI functions and their registration live in the one file of the exports of Android, and the calls into Java in the bridge to Java alone."""
+    """Every entry that code of another language calls runs through the one guard of the entries, `platform::BoundaryGuard`, so no C++ exception crosses into a language that cannot carry it: the body of each function of the engine with C linkage, the JNI functions, the functions that the page calls and the entry points of the platforms, is one call of its class through the guard, and so is the body of every callback that the engine hands to a C library or a system, while the functions of the tables of the plugin contract run through `core::ContractGuard`, which answers a failure as the result of the call. The JNI functions and their registration live in the one file of the exports of Android, and the calls into Java in the bridge to Java alone."""
 
     EXPORTS = "engine/src/platform/android/AndroidJniExports.cpp"
     JAVA_BRIDGE = "engine/src/platform/android/JavaBridge.cpp"

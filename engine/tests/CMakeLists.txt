@@ -134,6 +134,7 @@ set(HAYLEN_TEST_SOURCES
   core/AppIdentifierTests.cpp
   core/Base64Tests.cpp
   core/ContainerTests.cpp
+  core/ContractLayerTests.cpp
   core/CoreTests.cpp
   core/EngineEventsTests.cpp
   core/EventBusTests.cpp

@@ -1,0 +1,263 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The boundary of the plugin contract, which every plugin binary crosses whatever language and compiler built it. Every value crosses as one of the value kinds below, no C++ exception, jump or unwinding ever crosses, and the generated headers of each context describe the services in these terms.
+
+// The result of every function that can fail, 0 on success and one of the negative codes below otherwise.
+typedef int32_t HaylenResult;
+
+enum HaylenResultCode { HAYLEN_RESULT_OK = 0, HAYLEN_RESULT_INVALID = -1, HAYLEN_RESULT_NOT_FOUND = -2, HAYLEN_RESULT_UNSUPPORTED = -3, HAYLEN_RESULT_DENIED = -4, HAYLEN_RESULT_CANCELLED = -5, HAYLEN_RESULT_TIMEOUT = -6, HAYLEN_RESULT_STALE = -7, HAYLEN_RESULT_WRONG_THREAD = -8, HAYLEN_RESULT_OUT_OF_MEMORY = -9, HAYLEN_RESULT_FAILED = -10 };
+
+// Text in UTF-8, not terminated, which the receiver borrows for the call.
+typedef struct HaylenString {
+    const char* data;
+    size_t size;
+} HaylenString;
+
+// Bytes that the receiver borrows for the call.
+typedef struct HaylenBytes {
+    const void* data;
+    size_t size;
+} HaylenBytes;
+
+// A name that `HaylenKernel::intern` interned, valid in the process and never stored in files, so a hot path compares integers.
+typedef uint32_t HaylenName;
+
+// An object that a service owns, 32 bits of index and 32 bits of generation, so a handle of an object that ended fails with `HAYLEN_RESULT_STALE` instead of reading freed memory.
+typedef uint64_t HaylenHandle;
+
+// A lifetime that `haylen.core.Lifetimes` makes, which ends every registration, callback, task and listener made under it.
+typedef uint64_t HaylenOwner;
+
+// An implementation of an interface that a plugin hands over: the table of its functions and its own pointer, which the receiver never reads inside.
+typedef struct HaylenObject {
+    const void* table;
+    void* self;
+} HaylenObject;
+
+// The flags of a struct header. A reader that meets a struct it does not know skips it, unless the writer marks it required, and then it fails with `HAYLEN_RESULT_UNSUPPORTED` and names it.
+enum HaylenStructFlags { HAYLEN_STRUCT_REQUIRED = 1 };
+
+// The header that every struct that crosses starts with: the id of its type, which is the 64-bit FNV-1a hash of its qualified name, its flags, and the structs that other plugins chain to it, such as the settings that a plugin adds to the options of a service it does not own.
+typedef struct HaylenStruct {
+    uint64_t type;
+    uint32_t flags;
+    const struct HaylenStruct* next;
+} HaylenStruct;
+
+typedef struct HaylenVec2 {
+    float x;
+    float y;
+} HaylenVec2;
+
+typedef struct HaylenVec3 {
+    float x;
+    float y;
+    float z;
+} HaylenVec3;
+
+typedef struct HaylenVec4 {
+    float x;
+    float y;
+    float z;
+    float w;
+} HaylenVec4;
+
+// A rotation as a normalized quaternion.
+typedef struct HaylenQuat {
+    float x;
+    float y;
+    float z;
+    float w;
+} HaylenQuat;
+
+// A matrix stored by columns.
+typedef struct HaylenMat3 {
+    float values[9];
+} HaylenMat3;
+
+// A matrix stored by columns.
+typedef struct HaylenMat4 {
+    float values[16];
+} HaylenMat4;
+
+typedef struct HaylenRect {
+    float x;
+    float y;
+    float width;
+    float height;
+} HaylenRect;
+
+// A color in linear space.
+typedef struct HaylenColor {
+    float r;
+    float g;
+    float b;
+    float a;
+} HaylenColor;
+
+// A 2D affine transform, which maps a point to `(a * x + c * y + tx, b * x + d * y + ty)`.
+typedef struct HaylenTransform2D {
+    float a;
+    float b;
+    float c;
+    float d;
+    float tx;
+    float ty;
+} HaylenTransform2D;
+
+// The kinds of value that a variant holds.
+enum HaylenVariantKind { HAYLEN_VARIANT_NULL = 0, HAYLEN_VARIANT_BOOL = 1, HAYLEN_VARIANT_INTEGER = 2, HAYLEN_VARIANT_NUMBER = 3, HAYLEN_VARIANT_STRING = 4, HAYLEN_VARIANT_VEC2 = 5, HAYLEN_VARIANT_VEC3 = 6, HAYLEN_VARIANT_VEC4 = 7, HAYLEN_VARIANT_QUAT = 8, HAYLEN_VARIANT_COLOR = 9, HAYLEN_VARIANT_HANDLE = 10 };
+
+// Any value of the kinds of `HaylenVariantKind`, for generic access through the type registry. A handle names its registered type in `type`, which is 0 for the other kinds, and a text is borrowed like every text that crosses.
+typedef struct HaylenVariant {
+    uint32_t kind;
+    uint32_t type;
+    union {
+        bool boolean;
+        int64_t integer;
+        double number;
+        HaylenString string;
+        HaylenVec2 vec2;
+        HaylenVec3 vec3;
+        HaylenVec4 vec4;
+        HaylenQuat quat;
+        HaylenColor color;
+        HaylenHandle handle;
+    } value;
+} HaylenVariant;
+
+// Memory that the engine and a plugin share without a copy, the data view of Varn, whose references keep it alive.
+typedef struct varn_dataview varn_dataview;
+
+// Receives the sentence of a failure and the name of a detailed code that a plugin may add, such as `maps.offline`, or an empty name. A function that fails writes into the error that its caller passes, when the caller passes one.
+typedef struct HaylenError {
+    void* user;
+    void (*write)(void* user, HaylenString message, HaylenString code);
+} HaylenError;
+
+// A function that the host calls with one struct, its user pointer, and the function that releases the user pointer, which the host calls exactly once on the frame thread when the registration ends. Every callback runs on the thread that its registration documents.
+typedef struct HaylenCallback {
+    void (*invoke)(void* user, const HaylenStruct* arguments);
+    void* user;
+    void (*release)(void* user);
+} HaylenCallback;
+
+// Receives the items of an output one by one during the call that writes them, so no side frees what the other side allocated.
+typedef struct HaylenSink {
+    void (*write)(void* user, const void* item);
+    void* user;
+} HaylenSink;
+
+// The scope of a plugin: one that starts and stops with each engine, or one that starts once per process and outlives every engine.
+enum HaylenPluginScope { HAYLEN_PLUGIN_SCOPE_ENGINE = 0, HAYLEN_PLUGIN_SCOPE_PROCESS = 1 };
+
+// A provision that wraps the provider it replaces, which the host hands it before it starts, so it changes a detail and forwards the rest.
+enum HaylenProvisionFlags { HAYLEN_PROVISION_WRAPS = 1 };
+
+// A requirement that the plugin set may leave without a provider, which leaves its object empty.
+enum HaylenRequirementFlags { HAYLEN_REQUIREMENT_OPTIONAL = 1 };
+
+// A list of names, such as the plugin ids of `before` and `after`.
+typedef struct HaylenNames {
+    const HaylenString* items;
+    size_t count;
+} HaylenNames;
+
+// A service that a plugin provides: its qualified name, its object, whether it wraps, and where the host writes the provider it wraps before the plugin starts.
+typedef struct HaylenServiceProvision {
+    HaylenString service;
+    HaylenObject object;
+    uint32_t flags;
+    HaylenObject* wrapped;
+} HaylenServiceProvision;
+
+// A service that a plugin uses: its qualified name, whether it may stay without a provider, and where the host writes the provider before the plugin starts.
+typedef struct HaylenServiceRequirement {
+    HaylenString service;
+    uint32_t flags;
+    HaylenObject* resolved;
+} HaylenServiceRequirement;
+
+// What a hook of a stage receives: the stage, the number of the frame, the seconds since the last frame or of the fixed step, and the view of the stages that run once per view, which only the services of the renderers read.
+typedef struct HaylenStageContext {
+    HaylenStruct header;
+    HaylenName stage;
+    uint64_t frame;
+    double delta;
+    double step;
+    const void* view;
+} HaylenStageContext;
+
+// A hook of a stage of the frame, which runs after the hooks of the plugins that `after` names and before those that `before` names, and otherwise in the order of the plugin set.
+typedef struct HaylenStageHook {
+    HaylenString stage;
+    HaylenNames before;
+    HaylenNames after;
+    HaylenResult (*run)(void* self, const HaylenStageContext* context, HaylenError* error);
+} HaylenStageHook;
+
+// A stage that a plugin adds to the frame, which runs inside the stage `parent`, after the hooks of the plugins that `after` names and before those that `before` names.
+typedef struct HaylenStageDeclaration {
+    HaylenString stage;
+    HaylenString parent;
+    HaylenNames before;
+    HaylenNames after;
+} HaylenStageDeclaration;
+
+struct HaylenKernel;
+
+// A hook of a launch phase of the process, such as `haylen.launch.early`, ordered like the hooks of a stage.
+typedef struct HaylenLaunchHook {
+    HaylenString phase;
+    HaylenNames before;
+    HaylenNames after;
+    HaylenResult (*run)(void* self, const struct HaylenKernel* kernel, HaylenError* error);
+} HaylenLaunchHook;
+
+// What the entry of a plugin fills, with the version of the contract it was built for first, so the host refuses a plugin of another version before it reads anything else. Every pointer stays valid while the plugin is loaded. The functions run on the frame thread, and `startProcess` and `stopProcess` of a plugin of the process scope on the main thread of the platform.
+typedef struct HaylenPluginDefinition {
+    uint32_t contractVersion;
+    uint32_t scope;
+    HaylenString id;
+    HaylenString name;
+    HaylenString version;
+    const HaylenServiceProvision* provisions;
+    size_t provisionCount;
+    const HaylenServiceRequirement* requirements;
+    size_t requirementCount;
+    HaylenNames configSections;
+    const HaylenStageDeclaration* declaredStages;
+    size_t declaredStageCount;
+    const HaylenStageHook* stages;
+    size_t stageCount;
+    const HaylenLaunchHook* launchHooks;
+    size_t launchHookCount;
+    void* self;
+    HaylenResult (*start)(void* self, const struct HaylenKernel* kernel, HaylenError* error);
+    void (*stop)(void* self);
+    HaylenResult (*startProcess)(void* self, const struct HaylenKernel* kernel, HaylenError* error);
+    void (*stopProcess)(void* self);
+} HaylenPluginDefinition;
+
+// What the host hands a plugin: the version of the contract of the engine, the interning of names and the lookup of a service by its qualified name, which fails with `HAYLEN_RESULT_NOT_FOUND` for a service without a provider.
+typedef struct HaylenKernel {
+    uint32_t contractVersion;
+    void* self;
+    HaylenName (*intern)(void* self, HaylenString name);
+    HaylenResult (*findService)(void* self, HaylenString service, HaylenObject* found, HaylenError* error);
+} HaylenKernel;
+
+// The entry of a plugin, exported as `haylen_plugin_` followed by its id with underscores, such as `haylen_plugin_camera_scanner` for the id `camera-scanner`. It fills its definition and does nothing else.
+typedef HaylenResult (*HaylenPluginEntry)(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
+
+#ifdef __cplusplus
+}
+#endif

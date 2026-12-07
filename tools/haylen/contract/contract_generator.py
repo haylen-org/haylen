@@ -1,0 +1,144 @@
+import hashlib
+import json
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from haylen.contract.c_header_writer import CHeaderWriter
+from haylen.contract.contract_description import ContractDescription
+from haylen.contract.contract_names import ContractNames
+from haylen.contract.contract_rules import ContractRules
+from haylen.contract.cpp_layer_writer import CppLayerWriter
+from haylen.contract.reference_writer import ReferenceWriter
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.outdated_contract_error import OutdatedContractError
+
+
+class ContractGenerator:
+    """Generates the C headers and the C++ layer of the plugin contract and its reference page from the description, or checks with `check` that the tree holds exactly what the description generates, that the description follows the rules of its entries, and that the version grew with every change of the description. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so a test finds a file edited by hand without running the generator."""
+
+    STAMP = re.compile(r'^// The command "haylen engine contract" generates this file from `([^`]+)`, and the digest of the rest of the file is `([0-9a-f]{64})`\.$')
+
+    @dataclass(frozen=True)
+    class Paths:
+        """Where the description, the boundary header, the public headers and the reference page lie, with the root that messages show paths from."""
+
+        root: Path
+        description: Path
+        boundary: Path
+        include: Path
+        reference: Path
+
+    def __init__(self, paths: ContractGenerator.Paths, clang_format: str) -> None:
+        self.paths = paths
+        self.clang_format = clang_format
+
+    @staticmethod
+    def repository(root: Path, clang_format: str) -> ContractGenerator:
+        paths = ContractGenerator.Paths(
+            root=root,
+            description=root / "engine" / "contract",
+            boundary=root / "engine" / "include" / "haylen" / "contract" / "HaylenContract.h",
+            include=root / "engine" / "include",
+            reference=root / "docs" / "reference" / "contract.md",
+        )
+        return ContractGenerator(paths, clang_format)
+
+    def shown(self, path: Path) -> str:
+        return path.relative_to(self.paths.root).as_posix()
+
+    def load(self) -> ContractDescription:
+        description = ContractDescription.load(self.paths.description, self.paths.boundary, self.shown(self.paths.description))
+        problems = ContractRules(description).problems()
+        if problems:
+            lines = "\n".join(f"  {problem}" for problem in problems)
+            raise InvalidManifestError(f"The description of the plugin contract breaks these rules:\n{lines}", origin=self.shown(self.paths.description))
+        return description
+
+    def generate(self) -> dict[str, object]:
+        """Grows the version when the description changed, writes every generated file and removes the generated files that the description no longer names."""
+        description = self.load()
+        digest = description.digest()
+        if digest != description.recorded:
+            description.version += 1
+            description.recorded = digest
+            record = {"version": description.version, "digest": digest}
+            (self.paths.description / ContractDescription.VERSION_FILE).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        outputs = self.outputs(description)
+        written = []
+        for path, text in outputs.items():
+            if not path.is_file() or path.read_text(encoding="utf-8") != text:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+                written.append(self.shown(path))
+        removed = [self.shown(path) for path in self.generated_files() if path not in outputs]
+        for name in removed:
+            (self.paths.root / name).unlink()
+        return {"version": description.version, "written": written, "removed": removed}
+
+    def check(self) -> dict[str, object]:
+        description = self.load()
+        problems = []
+        if description.digest() != description.recorded:
+            problems.append(
+                f'The description in `{self.shown(self.paths.description)}` changed since version {description.version} of the contract. Run "haylen engine contract", which grows the version and generates the layers again.'
+            )
+        outputs = self.outputs(description)
+        for path, text in outputs.items():
+            if not path.is_file():
+                problems.append(f'The file `{self.shown(path)}` is missing. Run "haylen engine contract" to generate it.')
+            elif path.read_text(encoding="utf-8") != text:
+                problems.append(f'The file `{self.shown(path)}` differs from what the description generates. Edit the description instead and run "haylen engine contract".')
+        problems += [f'The file `{self.shown(path)}` comes from no entry of the description. Run "haylen engine contract" to remove it.' for path in self.generated_files() if path not in outputs]
+        if problems:
+            lines = "\n".join(f"  {problem}" for problem in problems)
+            raise OutdatedContractError(f"The plugin contract is not what its description generates:\n{lines}", origin=self.shown(self.paths.description))
+        return {"version": description.version, "files": len(outputs)}
+
+    def outputs(self, description: ContractDescription) -> dict[Path, str]:
+        """Every generated file with its content."""
+        c_header = CHeaderWriter(description)
+        cpp_layer = CppLayerWriter(description)
+        sources: dict[Path, tuple[str, str]] = {}
+        version_source = f"{self.shown(self.paths.description)}/{ContractDescription.VERSION_FILE}"
+        sources[self.paths.include / CHeaderWriter.VERSION] = (version_source, c_header.version_header())
+        for file, document in description.contexts:
+            source = f"{self.shown(self.paths.description)}/{file}"
+            sources[self.paths.include / CHeaderWriter.FOLDER / ContractNames.c_header(document["context"])] = (source, c_header.header(document))
+            for relative, text in cpp_layer.files(document).items():
+                sources[self.paths.include / relative] = (source, text)
+        outputs = {path: self.stamped(source, self.formatted(path, text)) for path, (source, text) in sources.items()}
+        outputs[self.paths.reference] = ReferenceWriter(description).page()
+        return outputs
+
+    def formatted(self, path: Path, text: str) -> str:
+        """Formats a generated file as `clang-format` formats the file at its path."""
+        command = [self.clang_format, "--style=file", f"--assume-filename={path}"]
+        finished = subprocess.run(command, input=text, capture_output=True, text=True, check=False, cwd=self.paths.root)
+        if finished.returncode != 0:
+            raise OutdatedContractError(f'The command "clang-format" could not format the generated file `{self.shown(path)}`: {finished.stderr.strip()}', origin=self.shown(path))
+        return finished.stdout
+
+    @staticmethod
+    def stamped(source: str, text: str) -> str:
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        return f'// The command "haylen engine contract" generates this file from `{source}`, and the digest of the rest of the file is `{digest}`.\n{text}'
+
+    def generated_files(self) -> list[Path]:
+        """The files under the public headers that start with the line of a generated file."""
+        found = []
+        for path in sorted(self.paths.include.rglob("*")):
+            if path.suffix in (".h", ".hpp") and path.is_file():
+                with path.open(encoding="utf-8") as file:
+                    first = file.readline().rstrip("\n")
+                if ContractGenerator.STAMP.match(first):
+                    found.append(path)
+        return found
+
+    @staticmethod
+    def edited_by_hand(path: Path) -> bool:
+        """Whether a generated file differs from the digest that its first line records, which only an edit by hand makes."""
+        first, _, rest = path.read_text(encoding="utf-8").partition("\n")
+        stamp = ContractGenerator.STAMP.match(first)
+        return stamp is None or hashlib.sha256(rest.encode("utf-8")).hexdigest() != stamp.group(2)

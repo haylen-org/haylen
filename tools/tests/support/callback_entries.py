@@ -6,14 +6,14 @@ from tests.support.namespace_scope import NamespaceScope
 
 
 class CallbackEntries:
-    """Finds the callbacks that the engine hands to C libraries and systems as function pointers, so a rule test checks that each one runs through the guard of the entries, `platform::BoundaryGuard`. A callback is a static member function whose address the engine passes or stores instead of calling it, and it is a callback of C when its signature holds what only C interfaces pass: the `void*` of user data, the `argv` of an entry point, the calling conventions of Windows or the types of a C library that the engine uses. Lambdas that take the `void*` of a C callback count too, since a callback of C is a static member function of its class."""
+    """Finds the callbacks that the engine hands to C libraries and systems as function pointers, so a rule test checks that each one runs through the guard of the entries, `platform::BoundaryGuard`, or, for the functions of the tables of the plugin contract, through `core::ContractGuard`, which turns a failure into the result of the call. A callback is a static member function whose address the engine passes or stores instead of calling it, and it is a callback of C when its signature holds what only C interfaces pass: the `void*` of user data, the `argv` of an entry point, the calling conventions of Windows or the types of a C library that the engine uses. Lambdas that take the `void*` of a C callback count too, since a callback of C is a static member function of its class."""
 
     CLASS = re.compile(r"\b(?:class|struct)\s+(?:\w+::)*(\w+)(?:\s+final)?\s*(?::[^{;()]*)?\{")
     STATIC = re.compile(r"\bstatic\s+(?!constexpr\b|inline\b|const\b)(?:[\w:<>,]+[\s*&]+)+?(\w+)\s*\(")
     DEFINITION = re.compile(r"\b(\w+)::(\w+)\s*\(")
     REFERENCE = re.compile(r"(?<=[=(,{])\s*(&?)\s*((?:\w+::)*)(\w+)\b(?!\s*(?:[(.\[<\w]|::|->))")
     LAMBDA = re.compile(r"\[\]\s*\([^()]*\bvoid\s*\*")
-    GUARD = re.compile(r"^(?:return\s+)?(?:haylen::)?(?:platform::)?BoundaryGuard::run(?:Realtime)?\(__func__,")
+    GUARD = re.compile(r"^(?:return\s+)?(?:haylen::)?(?:(?:platform::)?BoundaryGuard::run(?:Realtime)?\(__func__,|(?:core::)?ContractGuard::(?:run|call)\()")
     C_SIGNATURE = re.compile(
         r"void\s*\*|char\s*\*\s*\w*\s*\[\]|\b(?:b2\w+|ma_\w+|SDL_\w+|wl_\w+|WGPU\w+|Vk\w+|VKAPI_\w+|hb_\w+|ANative\w+|AChoreographer\w*|GameActivity\w*|ALooper\w*|AMedia\w+|HWND|HMONITOR|HDC|LPARAM|WPARAM|BOOLEAN|siginfo_t|ffi_cif|CALLBACK|WINAPI|Gl::Enum)\b"
     )

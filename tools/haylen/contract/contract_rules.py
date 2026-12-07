@@ -1,0 +1,137 @@
+from typing import Any, ClassVar
+
+from haylen.contract.contract_description import ContractDescription
+from haylen.contract.contract_type import ContractType
+
+
+class ContractRules:
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a boolean is only the one switch of a function, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+
+    # The categories that each kind with an argument names.
+    TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
+        "enum": ("enum",),
+        "struct": ("struct", "event"),
+        "object": ("interface",),
+        "callback": ("struct", "event"),
+        "sink": ("struct", "event"),
+    }
+    # The names of members that the C forms of structs use themselves.
+    RESERVED: ClassVar[frozenset[str]] = frozenset({"header", "next", "self", "error", "result"})
+    CREATING: ClassVar[tuple[str, ...]] = ("create", "configure")
+
+    def __init__(self, description: ContractDescription) -> None:
+        self.description = description
+
+    def problems(self) -> list[str]:
+        found: list[str] = []
+        for file, document in self.description.contexts:
+            found += self.type_problems(file, document)
+            found += self.enum_problems(file, document)
+            found += self.member_problems(file, document)
+            found += ContractRules.documentation_problems(file, document, document["context"])
+            for _, holder in self.description.holders(document):
+                for function in holder.get("functions", []):
+                    found += ContractRules.function_problems(file, holder["name"], function)
+                    found += self.result_problems(file, document["context"], holder["name"], function)
+        return found
+
+    def type_problems(self, file: str, document: dict[str, Any]) -> list[str]:
+        found = []
+        context = document["context"]
+        for parsed, text, holder, place in self.description.types_of(document):
+            if parsed is None:
+                found.append(f'The file `{file}` gives {place} the type "{text}", which is no kind of the contract. Use one of the kinds that `docs/tools/contract.md` lists.')
+                continue
+            named = parsed.item if parsed.item is not None else parsed
+            targets = ContractRules.TARGETS.get(named.kind)
+            if targets is None or named.argument is None:
+                continue
+            entry = self.description.resolve(context, holder, named.argument)
+            if entry is None or entry.category not in targets:
+                wanted = " or ".join(targets)
+                found.append(f'The file `{file}` gives {place} the type "{text}", but "{named.argument}" names no {wanted} of the description. Describe it, or name one that exists.')
+        return found
+
+    def enum_problems(self, file: str, document: dict[str, Any]) -> list[str]:
+        found = []
+        enums = [(None, item) for item in document.get("enums", [])]
+        for _, holder in self.description.holders(document):
+            enums += [(holder["name"], item) for item in holder.get("enums", [])]
+        for owner, enum in enums:
+            local = f"{owner}.{enum['name']}" if owner else enum["name"]
+            names = [value["name"] for value in enum.get("values", [])]
+            if not names:
+                found.append(f'The file `{file}` describes the enum "{local}" without the names of its values. Add "values" with the name and the documentation of each value.')
+            elif len(set(names)) != len(names):
+                found.append(f'The file `{file}` gives the enum "{local}" a value name twice. Give every value its own name.')
+        return found
+
+    def member_problems(self, file: str, document: dict[str, Any]) -> list[str]:
+        found = []
+        structs = [(None, item) for key in ("structs", "events") for item in document.get(key, [])]
+        for _, holder in self.description.holders(document):
+            structs += [(holder["name"], item) for item in holder.get("structs", [])]
+        for owner, struct in structs:
+            local = f"{owner}.{struct['name']}" if owner else struct["name"]
+            for field in struct["fields"]:
+                if field["name"] in ContractRules.RESERVED:
+                    found.append(f'The file `{file}` names a field of the struct "{local}" "{field["name"]}", which the C form of every struct keeps for itself. Give the field another name.')
+        return found
+
+    @staticmethod
+    def documentation_problems(file: str, node: Any, place: str) -> list[str]:
+        """Every documentation of the description becomes a comment of the generated headers and a cell of the reference, so each one is a sentence that starts with a capital letter or a reserved expression and ends with a period."""
+        found = []
+        if isinstance(node, list):
+            for item in node:
+                found += ContractRules.documentation_problems(file, item, place)
+            return found
+        if not isinstance(node, dict):
+            return found
+        named = f"{place}.{node['name']}" if isinstance(node.get("name"), str) and node.get("name") != place else place
+        text = node.get("documentation")
+        sentence = isinstance(text, str) and (text[:1].isupper() or text.startswith("`")) and text.endswith(".")
+        if isinstance(text, str) and not sentence:
+            found.append(f'The file `{file}` documents "{named}" with "{text}", which is no sentence. Start it with a capital letter and end it with a period.')
+        for key, value in node.items():
+            if key != "documentation":
+                found += ContractRules.documentation_problems(file, value, named)
+        return found
+
+    def result_problems(self, file: str, context: str, holder: str, function: dict[str, Any]) -> list[str]:
+        found = []
+        place = f'the function "{holder}.{function["name"]}"'
+        returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
+        if returned is not None and returned.kind in ("list", "sink", "callback"):
+            found.append(f'The file `{file}` makes {place} return "{returned.text()}". A function writes many items into a sink parameter and returns one value or one struct.')
+        types = [ContractType.parse(parameter["type"]) for parameter in function["parameters"]] + [returned]
+        if not function.get("errors") and "errors" in function and any(self.description.holds_variant(context, holder, parsed) for parsed in types):
+            found.append(
+                f'The file `{file}` describes {place} without errors, but it carries a variant, whose conversion fails with "invalid" for a value that a language cannot hold. Add "invalid" to its errors.'
+            )
+        return found
+
+    @staticmethod
+    def function_problems(file: str, holder: str, function: dict[str, Any]) -> list[str]:
+        found = []
+        place = f'the function "{holder}.{function["name"]}"'
+        if "thread" not in function:
+            found.append(f'The file `{file}` describes {place} without its thread. Add "thread" with "frame", "any", "worker" or "realtime".')
+        if "errors" not in function:
+            found.append(f'The file `{file}` describes {place} without its errors. Add "errors" with the codes it fails with, or an empty list when it cannot fail.')
+        parameters = function["parameters"]
+        kinds = [ContractType.parse(parameter["type"]) for parameter in parameters]
+        if function["name"].startswith(ContractRules.CREATING):
+            last = kinds[-1] if kinds else None
+            if last is None or last.kind != "struct" or parameters[-1]["name"] != "options":
+                found.append(
+                    f'The file `{file}` describes {place}, which creates or configures something, without an options struct. Take its options in a last parameter "options" of a struct type, so options grow without a new function.'
+                )
+        for parameter, kind in zip(parameters, kinds, strict=True):
+            if kind is not None and kind.kind == "bool" and len(parameters) > 1:
+                found.append(
+                    f'The file `{file}` gives {place} the boolean parameter "{parameter["name"]}" next to other parameters. A boolean is only the one switch of a function, so move it into an options struct or make it an enum.'
+                )
+            if parameter["name"] in ContractRules.RESERVED:
+                found.append(f'The file `{file}` names a parameter of {place} "{parameter["name"]}", which the C form of every function keeps for itself. Give the parameter another name.')
+        return found

@@ -1,0 +1,135 @@
+# 📜 Plugin contract
+
+This page explains the plugin contract: the C boundary that every plugin and the engine meet at, the description in JSON that the boundary comes from, the layers that the tooling generates from it, the rules every entry follows and how its version grows. The [reference of the contract](../reference/contract.md) lists every service, interface, enum and struct that the description holds.
+
+## What the contract is
+
+A plugin talks to the engine, and to other plugins, only through services. A service is a table of C function pointers with an object that the functions receive first, so a plugin written in C, C++, Rust, Swift or any language that calls C reaches it, and a plugin that ships as a prebuilt binary keeps working with every engine of the same contract version. The contract has four layers:
+
+- The boundary header `engine/include/haylen/contract/HaylenContract.h`, written by hand in C11, holds what every service shares: the value types, the results, the errors, the callbacks, the sinks, the objects, the owners, the header of every struct and the definition that a plugin hands to the kernel.
+- The description in `engine/contract/`, one JSON file for each context of the engine, such as `core.json`, lists the services, interfaces, enums and structs of that context with the documentation of each one. The schema `tools/haylen/schemas/contract.schema.json` describes every key.
+- The generated C headers in `engine/include/haylen/contract/c/`, one for each context, such as `HaylenCore.h`, hold the tables, the structs and the enums of the description, and `HaylenContractVersion.h` holds the version.
+- The generated C++ layer in the folder of each context under `engine/include/haylen/`, such as `haylen/core/LogClient.hpp` and `haylen/core/LogProvider.hpp`, holds a client that calls a table and a provider that fills one for every service and interface.
+
+The generated files live in the repository next to the description. They are the one kind of code that a tool writes into the repository, so every reader, editor and build sees the exact code that plugins compile against, and nobody edits them by hand.
+
+## The description
+
+A file of the description names its context and lists its entries. A service is `singleton`, which one plugin provides, or `registry`, which many plugins provide under one name. An interface is a table that a plugin hands over as a value, such as a painter that a service calls back. Every function names the thread it runs on and the results it fails with.
+
+```json
+{
+  "context": "core",
+  "documentation": "The services of the kernel, which every plugin reaches and none removes.",
+  "services": [
+    {
+      "name": "Memory",
+      "kind": "singleton",
+      "documentation": "The accounting of the memory that plugins allocate themselves.",
+      "structs": [
+        {
+          "name": "Usage",
+          "documentation": "The memory of one category.",
+          "fields": [
+            {"name": "bytes", "type": "i64", "documentation": "The bytes in use now."},
+            {"name": "peak", "type": "i64", "documentation": "The most bytes in use at once."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getUsage",
+          "documentation": "Returns the memory of a category.",
+          "thread": "any",
+          "errors": ["notFound"],
+          "parameters": [{"name": "category", "type": "name", "documentation": "The category."}],
+          "returns": {"type": "struct<Usage>", "documentation": "The memory of the category."}
+        }
+      ]
+    }
+  ]
+}
+```
+
+The threads are `frame`, the thread of the frames, `any`, `worker`, a thread of the task pool, and `realtime`, a thread that neither allocates nor locks, such as the one of the audio device. The errors are the results of `HaylenContract.h` by their names: `invalid`, `notFound`, `unsupported`, `denied`, `cancelled`, `timeout`, `stale`, `wrongThread`, `outOfMemory` and `failed`.
+
+## Value kinds
+
+Every field, parameter and return names one kind. A type of the same holder or context is named alone, such as `struct<Usage>`, and a type of another holder by its holder, such as `struct<Plugins.Info>`.
+
+| Kind | C form | C++ form |
+| --- | --- | --- |
+| `bool`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64` | `bool`, `int32_t`, `uint32_t`, `int64_t`, `uint64_t`, `float`, `double` | The same types. |
+| `string` | `HaylenString`, a pointer and a size in UTF-8 | `std::string_view` |
+| `bytes` | `HaylenBytes` | `std::span<const std::byte>` |
+| `name` | `HaylenName`, a name that the kernel interns | `HaylenName` |
+| `vec2`, `vec3`, `vec4`, `quat`, `mat3`, `mat4`, `rect`, `color`, `transform2d` | `HaylenVec2` and the other math types | `math::Vec2` and the other math types |
+| `variant` | `HaylenVariant` | `core::Variant` |
+| `view` | `varn_dataview*`, memory that every language shares | `varn_dataview*` |
+| `owner` | `HaylenOwner`, the lifetime that ends what a plugin registered | `HaylenOwner` |
+| `handle<T>` | `HaylenHandle`, which detects a destroyed object | `HaylenHandle` |
+| `enum<E>` | `uint32_t` | The nested enum class of the client |
+| `struct<S>` | The struct of the C header, by pointer in parameters | The nested struct of the client |
+| `object<I>` | `HaylenObject`, a table and its object | The client of the interface |
+| `callback<S>` | `HaylenCallback`, which receives a struct | `HaylenCallback` |
+| `sink<S>` | `HaylenSink`, which a function writes items into | `HaylenSink` |
+| `list<T>` | A pointer and a count | `std::span<const T>` |
+
+Every struct starts with a `HaylenStruct` header with its type, its flags and `next`, a chain of extension structs, so a struct gains fields in a later version without breaking a plugin built against an earlier one. The type of a struct is the FNV-1a hash of its qualified name, such as `haylen.core.Memory.Usage`, in the constant `HAYLEN_CORE_MEMORY_USAGE_TYPE`.
+
+## The rules of the entries
+
+The command `haylen engine contract` refuses a description that breaks a rule, with a sentence that names the file and the entry:
+
+- A function that creates or configures something, whose name starts with `create` or `configure`, takes its options in a last parameter `options` of a struct type, so options grow without a new function.
+- A boolean parameter is only the one parameter of a function. Anything else is an enum or a field of an options struct.
+- Every enum names its values, each name once.
+- Every function names its thread and its errors, an empty list when it cannot fail.
+- Every type parses as a kind and names an entry that exists.
+- No field takes a name that the C form of a struct keeps for itself: `header`, `next`, `self`, `error` and `result`.
+- A function returns no list, sink or callback, which it takes as a parameter instead.
+- A function without errors carries no variant, whose conversion fails for a value that a language cannot hold.
+- Every documentation is a sentence that starts with a capital letter or a backtick and ends with a period.
+
+## The generated layers
+
+The C header of a context declares a table for each service and interface. A function that can fail returns a `HaylenResult`, writes its value into `result` and its sentence into `error`, and a function that cannot fail returns its value directly.
+
+```c
+typedef struct HaylenCoreMemoryTable {
+    void (*track)(void* self, HaylenName category, int64_t bytes);
+    HaylenResult (*getUsage)(void* self, HaylenName category, HaylenCoreMemoryUsage* result, HaylenError* error);
+} HaylenCoreMemoryTable;
+```
+
+The client of the C++ layer calls a table with C++ types and throws a `core::ContractError` with the result, the sentence and the detailed code of a call that failed. A call that succeeds allocates nothing.
+
+```cpp
+const haylen::core::MemoryClient memory(object);
+try {
+    const haylen::core::MemoryClient::Usage usage = memory.getUsage(category);
+} catch (const haylen::core::ContractError& error) {
+    // The error holds the result, such as "HAYLEN_RESULT_NOT_FOUND", and the sentence of the provider.
+}
+```
+
+The provider of the C++ layer is a base class whose virtual functions a plugin implements. Its table runs every function through `core::ContractGuard`, so no C++ exception crosses the boundary: a `core::ContractError` keeps its result and code, any other exception becomes `failed` with its sentence, and a function without errors is `noexcept`.
+
+```cpp
+class Memory final : public haylen::core::MemoryProvider {
+  public:
+    void track(HaylenName category, std::int64_t bytes) noexcept override;
+    haylen::core::MemoryClient::Usage getUsage(HaylenName category) override;
+};
+```
+
+## The version and the checks
+
+The file `engine/contract/contract.json` holds the version of the contract and the digest of the description, the SHA-256 of every file of the description and of `HaylenContract.h`. The command `haylen engine contract` grows the version when the digest changed, writes the generated files, formats them with `clang-format` and removes the generated files that no entry names anymore.
+
+```sh
+haylen engine contract
+haylen engine contract --check
+```
+
+With `--check` it writes nothing and fails on a broken rule, on a description that changed without a new version and on a generated file that differs from what the description generates or that no entry names, and the `format` job of continuous integration runs it. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so the tests `ContractTest` of `tools/tests/repository/test_contract.py` find a file edited by hand without running the generator.

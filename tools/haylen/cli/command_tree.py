@@ -25,6 +25,7 @@ from haylen.cli.commands.engine_build import EngineBuildCommand
 from haylen.cli.commands.engine_clean import EngineCleanCommand
 from haylen.cli.commands.engine_configure import EngineConfigureCommand
 from haylen.cli.commands.engine_consumers import EngineConsumersCommand
+from haylen.cli.commands.engine_contract import EngineContractCommand
 from haylen.cli.commands.engine_coverage import EngineCoverageCommand
 from haylen.cli.commands.engine_format import EngineFormatCommand
 from haylen.cli.commands.engine_fuzz import EngineFuzzCommand
@@ -49,7 +50,7 @@ class CommandTree:
     GROUPS: ClassVar[dict[tuple[str, ...], str]] = {
         ("app",): "Prepare, build, verify, run and package an app for a target.",
         ("app", "bake"): "Bake the assets of an app ahead of time, such as the convex hulls of the colliders of its models.",
-        ("engine",): "Configure, build, benchmark, fuzz, measure, format and clean the engine itself, and check that other projects consume it.",
+        ("engine",): "Configure, build, benchmark, fuzz, measure, format and clean the engine itself, generate its plugin contract, and check that other projects consume it.",
         ("content",): "Build, verify, inspect, compare and publish the protected releases of an app, and show its keys.",
         ("plugin",): "Add, update, remove, list and create the plugins of an app.",
         ("project",): "Inspect the resolved project of an app.",
@@ -95,6 +96,7 @@ class CommandTree:
         EngineFuzzCommand,
         EngineCoverageCommand,
         EngineFormatCommand,
+        EngineContractCommand,
         EngineCleanCommand,
         EngineToolsCommand,
         EngineConsumersCommand,

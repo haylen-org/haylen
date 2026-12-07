@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A context of the plugin contract",
+  "description": "The services, interfaces, types, events and stages of one context of the plugin contract, from which `haylen engine contract` generates the C boundary and the C++ layer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["context", "documentation"],
+  "properties": {
+    "context": {"type": "string", "pattern": "^[a-z][a-z0-9]*$", "description": "The context, which names the namespace and the folder of the C++ layer, such as `core`."},
+    "documentation": {"$ref": "#/$defs/documentation"},
+    "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
+    "structs": {"type": "array", "items": {"$ref": "#/$defs/struct"}},
+    "interfaces": {"type": "array", "items": {"$ref": "#/$defs/interface"}},
+    "services": {"type": "array", "items": {"$ref": "#/$defs/service"}},
+    "events": {"type": "array", "items": {"$ref": "#/$defs/struct"}},
+    "stages": {"type": "array", "items": {"$ref": "#/$defs/stage"}}
+  },
+  "$defs": {
+    "documentation": {"type": "string", "minLength": 1},
+    "typeName": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"},
+    "memberName": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$"},
+    "type": {"type": "string", "minLength": 1},
+    "enum": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "documentation"],
+      "properties": {
+        "name": {"$ref": "#/$defs/typeName"},
+        "documentation": {"$ref": "#/$defs/documentation"},
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "documentation"],
+            "properties": {"name": {"$ref": "#/$defs/memberName"}, "documentation": {"$ref": "#/$defs/documentation"}}
+          }
+        }
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "documentation"],
+      "properties": {"name": {"$ref": "#/$defs/memberName"}, "type": {"$ref": "#/$defs/type"}, "documentation": {"$ref": "#/$defs/documentation"}}
+    },
+    "struct": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "documentation", "fields"],
+      "properties": {
+        "name": {"$ref": "#/$defs/typeName"},
+        "documentation": {"$ref": "#/$defs/documentation"},
+        "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}}
+      }
+    },
+    "function": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "documentation", "parameters"],
+      "properties": {
+        "name": {"$ref": "#/$defs/memberName"},
+        "documentation": {"$ref": "#/$defs/documentation"},
+        "thread": {"enum": ["frame", "any", "worker", "realtime"]},
+        "errors": {"type": "array", "items": {"enum": ["invalid", "notFound", "unsupported", "denied", "cancelled", "timeout", "stale", "wrongThread", "outOfMemory", "failed"]}, "uniqueItems": true},
+        "parameters": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+        "returns": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "documentation"],
+          "properties": {"type": {"$ref": "#/$defs/type"}, "documentation": {"$ref": "#/$defs/documentation"}}
+        }
+      }
+    },
+    "interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "documentation", "functions"],
+      "properties": {
+        "name": {"$ref": "#/$defs/typeName"},
+        "documentation": {"$ref": "#/$defs/documentation"},
+        "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
+        "structs": {"type": "array", "items": {"$ref": "#/$defs/struct"}},
+        "functions": {"type": "array", "items": {"$ref": "#/$defs/function"}}
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "documentation", "functions"],
+      "properties": {
+        "name": {"$ref": "#/$defs/typeName"},
+        "kind": {"enum": ["singleton", "registry"]},
+        "source": {"type": "boolean", "description": "Whether only code built from source with the SDK may require the service, which prebuilt binaries cannot."},
+        "documentation": {"$ref": "#/$defs/documentation"},
+        "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
+        "structs": {"type": "array", "items": {"$ref": "#/$defs/struct"}},
+        "functions": {"type": "array", "items": {"$ref": "#/$defs/function"}}
+      }
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "documentation"],
+      "properties": {
+        "name": {"$ref": "#/$defs/memberName"},
+        "documentation": {"$ref": "#/$defs/documentation"},
+        "perView": {"type": "boolean", "description": "Whether the stage runs once per view of the frame."}
+      }
+    }
+  }
+}

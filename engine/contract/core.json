@@ -1,0 +1,123 @@
+{
+  "context": "core",
+  "documentation": "The services of the kernel, which every plugin reaches and none removes: the plugin set, the log and the accounting of memory.",
+  "services": [
+    {
+      "name": "Plugins",
+      "kind": "singleton",
+      "documentation": "The plugins of the plugin set of the process and of the engine, in the order they start.",
+      "enums": [
+        {
+          "name": "Scope",
+          "documentation": "Whether a plugin starts with each engine or once for the process.",
+          "values": [
+            {"name": "engine", "documentation": "The plugin starts and stops with each engine."},
+            {"name": "process", "documentation": "The plugin starts once for the process and outlives every engine."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Info",
+          "documentation": "What the plugin set knows of a plugin, whose texts stay valid while the plugin is loaded.",
+          "fields": [
+            {"name": "id", "type": "string", "documentation": "The id of the plugin, such as `haylen.ui`."},
+            {"name": "name", "type": "string", "documentation": "The name of the plugin that people read."},
+            {"name": "version", "type": "string", "documentation": "The version of the plugin."},
+            {"name": "scope", "type": "enum<Scope>", "documentation": "The scope of the plugin."},
+            {"name": "started", "type": "bool", "documentation": "Whether the plugin runs now."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getCount",
+          "documentation": "Returns the number of plugins of the set.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The number of plugins."}
+        },
+        {
+          "name": "describe",
+          "documentation": "Describes the plugin at a place of the start order.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The place of the plugin, from 0."}],
+          "returns": {"type": "struct<Info>", "documentation": "The plugin at that place."}
+        }
+      ]
+    },
+    {
+      "name": "Log",
+      "kind": "singleton",
+      "documentation": "The log of the engine, which writes every record to the log of the platform and the recent log of the debug tools.",
+      "enums": [
+        {
+          "name": "Level",
+          "documentation": "How serious a record is.",
+          "values": [
+            {"name": "debug", "documentation": "Details for whoever debugs the plugin."},
+            {"name": "info", "documentation": "What happened."},
+            {"name": "warning", "documentation": "Something that may be wrong."},
+            {"name": "error", "documentation": "Something that failed."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Record",
+          "documentation": "One record of the log.",
+          "fields": [
+            {"name": "level", "type": "enum<Level>", "documentation": "How serious the record is."},
+            {"name": "message", "type": "string", "documentation": "The sentence of the record."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "write",
+          "documentation": "Writes a record.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [{"name": "record", "type": "struct<Record>", "documentation": "The record to write."}]
+        }
+      ]
+    },
+    {
+      "name": "Memory",
+      "kind": "singleton",
+      "documentation": "The accounting of the memory that plugins allocate themselves, which the memory budget and the statistics of the engine count.",
+      "structs": [
+        {
+          "name": "Usage",
+          "documentation": "The memory of one category.",
+          "fields": [
+            {"name": "bytes", "type": "i64", "documentation": "The bytes that the category holds now."},
+            {"name": "peak", "type": "i64", "documentation": "The most bytes that the category held at once."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "track",
+          "documentation": "Counts bytes that a plugin allocated, or released with a negative count, under a category, such as `maps.tiles`.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "category", "type": "name", "documentation": "The category of the bytes."},
+            {"name": "bytes", "type": "i64", "documentation": "The bytes allocated, or released when negative."}
+          ]
+        },
+        {
+          "name": "getUsage",
+          "documentation": "Returns the memory of a category.",
+          "thread": "any",
+          "errors": ["notFound"],
+          "parameters": [{"name": "category", "type": "name", "documentation": "The category."}],
+          "returns": {"type": "struct<Usage>", "documentation": "The memory of the category."}
+        }
+      ]
+    }
+  ]
+}

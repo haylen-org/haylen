@@ -1,0 +1,273 @@
+import json
+import shutil
+from pathlib import Path
+from typing import Any, ClassVar
+
+import pytest
+
+from haylen.contract.c_header_writer import CHeaderWriter
+from haylen.contract.contract_description import ContractDescription
+from haylen.contract.contract_generator import ContractGenerator
+from haylen.contract.contract_rules import ContractRules
+from haylen.contract.cpp_layer_writer import CppLayerWriter
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.outdated_contract_error import OutdatedContractError
+from haylen.core.repository import Repository
+from haylen.toolchains.build_tools import BuildTools
+
+
+class ContractGeneratorTest:
+    """The generator writes the C and C++ forms of every value kind and every kind of entry, the rules refuse each broken entry with a sentence that names the file and the entry, and the check fails on a description that changed without a new version and on a generated file edited by hand."""
+
+    KINDS: ClassVar[list[tuple[str, str, str]]] = [
+        ("bool", "bool flag", "bool flag{};"),
+        ("i32", "int32_t small", "std::int32_t small{};"),
+        ("u32", "uint32_t count", "std::uint32_t count{};"),
+        ("i64", "int64_t large", "std::int64_t large{};"),
+        ("u64", "uint64_t huge", "std::uint64_t huge{};"),
+        ("f32", "float ratio", "float ratio{};"),
+        ("f64", "double precise", "double precise{};"),
+        ("string", "HaylenString label", "std::string_view label{};"),
+        ("bytes", "HaylenBytes data", "std::span<const std::byte> data{};"),
+        ("name", "HaylenName tag", "HaylenName tag{};"),
+        ("vec2", "HaylenVec2 position", "math::Vec2 position{};"),
+        ("vec3", "HaylenVec3 normal", "math::Vec3 normal{};"),
+        ("vec4", "HaylenVec4 plane", "math::Vec4 plane{};"),
+        ("quat", "HaylenQuat rotation", "math::Quat rotation{};"),
+        ("mat3", "HaylenMat3 basis", "math::Mat3 basis{};"),
+        ("mat4", "HaylenMat4 transform", "math::Mat4 transform{};"),
+        ("rect", "HaylenRect area", "math::Rect area{};"),
+        ("color", "HaylenColor tint", "math::Color tint{};"),
+        ("transform2d", "HaylenTransform2D placement", "math::Transform2D placement{};"),
+        ("variant", "HaylenVariant value", "core::Variant value{};"),
+        ("view", "varn_dataview* memory", "varn_dataview* memory = nullptr;"),
+        ("owner", "HaylenOwner lifetime", "HaylenOwner lifetime{};"),
+        ("handle<Shape>", "HaylenHandle shape", "HaylenHandle shape{};"),
+        ("enum<Mode>", "uint32_t mode", "ShapesClient::Mode mode{};"),
+        ("struct<Point>", "HaylenTestShapesPoint corner", "ShapesClient::Point corner{};"),
+        ("object<Painter>", "HaylenObject painter", "PainterClient painter{};"),
+        ("callback<Point>", "HaylenCallback moved", "HaylenCallback moved{};"),
+        ("sink<Point>", "HaylenSink points", "HaylenSink points{};"),
+        ("list<u32>", "const uint32_t* indices", "std::span<const uint32_t> indices{};"),
+    ]
+
+    @staticmethod
+    def field(kind: str, declaration: str) -> dict[str, str]:
+        name = declaration.rsplit(" ", 1)[1].lstrip("*")
+        if kind.startswith("list<"):
+            name = "indices"
+        return {"name": name, "type": kind, "documentation": "A field."}
+
+    @staticmethod
+    def document() -> dict[str, Any]:
+        fields = [ContractGeneratorTest.field(kind, declaration) for kind, declaration, _ in ContractGeneratorTest.KINDS]
+        return {
+            "context": "test",
+            "documentation": "A context of the tests.",
+            "enums": [{"name": "Side", "documentation": "A side.", "values": [{"name": "left", "documentation": "The left."}, {"name": "right", "documentation": "The right."}]}],
+            "structs": [{"name": "Size", "documentation": "A size.", "fields": [{"name": "width", "type": "f32", "documentation": "The width."}]}],
+            "interfaces": [
+                {
+                    "name": "Painter",
+                    "documentation": "Paints shapes.",
+                    "functions": [
+                        {
+                            "name": "paint",
+                            "documentation": "Paints a point.",
+                            "thread": "frame",
+                            "errors": [],
+                            "parameters": [{"name": "point", "type": "struct<Shapes.Point>", "documentation": "The point."}],
+                        }
+                    ],
+                }
+            ],
+            "services": [
+                {
+                    "name": "Shapes",
+                    "kind": "registry",
+                    "documentation": "Holds shapes.",
+                    "enums": [{"name": "Mode", "documentation": "A mode.", "values": [{"name": "fill", "documentation": "Fills."}, {"name": "stroke", "documentation": "Strokes."}]}],
+                    "structs": [
+                        {"name": "Point", "documentation": "A point.", "fields": [{"name": "x", "type": "f32", "documentation": "The x."}]},
+                        {"name": "Everything", "documentation": "Every kind.", "fields": fields},
+                    ],
+                    "functions": [
+                        {"name": "getCount", "documentation": "Counts.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "u32", "documentation": "The count."}},
+                        {
+                            "name": "find",
+                            "documentation": "Finds.",
+                            "thread": "frame",
+                            "errors": ["notFound"],
+                            "parameters": [{"name": "label", "type": "string", "documentation": "The label."}],
+                            "returns": {"type": "struct<Point>", "documentation": "The point."},
+                        },
+                        {
+                            "name": "createShape",
+                            "documentation": "Creates.",
+                            "thread": "frame",
+                            "errors": ["invalid"],
+                            "parameters": [{"name": "options", "type": "struct<Everything>", "documentation": "The options."}],
+                            "returns": {"type": "handle<Shape>", "documentation": "The shape."},
+                        },
+                        {"name": "fill", "documentation": "Fills.", "thread": "frame", "errors": [], "parameters": [{"name": "indices", "type": "list<u32>", "documentation": "The indices."}]},
+                        {"name": "getBounds", "documentation": "Measures.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Point>", "documentation": "The bounds."}},
+                    ],
+                }
+            ],
+        }
+
+    @staticmethod
+    def folder(tmp_path: Path, documents: list[dict[str, Any]], version: int = 3) -> Path:
+        """Writes a description of the documents with the version and the digest that match it."""
+        folder = tmp_path / "engine" / "contract"
+        folder.mkdir(parents=True)
+        boundary = tmp_path / "engine" / "include" / "haylen" / "contract" / "HaylenContract.h"
+        boundary.parent.mkdir(parents=True)
+        shutil.copy(Repository.ENGINE / "include" / "haylen" / "contract" / "HaylenContract.h", boundary)
+        for document in documents:
+            (folder / f"{document['context']}.json").write_text(json.dumps(document), encoding="utf-8")
+        digest = ContractDescription.digest_of(folder, boundary)
+        (folder / "contract.json").write_text(json.dumps({"version": version, "digest": digest}), encoding="utf-8")
+        (tmp_path / ".clang-format").write_text((Repository.ROOT / ".clang-format").read_text(encoding="utf-8"), encoding="utf-8")
+        return folder
+
+    @staticmethod
+    def description(tmp_path: Path, documents: list[dict[str, Any]]) -> ContractDescription:
+        folder = ContractGeneratorTest.folder(tmp_path, documents)
+        return ContractDescription.load(folder, folder.parent / "include" / "haylen" / "contract" / "HaylenContract.h", "engine/contract")
+
+    def test_every_value_kind_has_its_c_and_cpp_forms(self, tmp_path):
+        description = ContractGeneratorTest.description(tmp_path, [ContractGeneratorTest.document()])
+        header = CHeaderWriter(description).header(description.contexts[0][1])
+        client = CppLayerWriter(description).files(description.contexts[0][1])["haylen/test/ShapesClient.hpp"]
+        for kind, c_form, cpp_form in ContractGeneratorTest.KINDS:
+            assert f"    {c_form};" in header, kind
+            assert f"        {cpp_form}" in client, kind
+        assert "    size_t indicesCount;" in header
+        assert "result.indices = value.indicesCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.indices, value.indicesCount);" in client
+        assert "result.label = core::ContractValues::toC(value.label);" in client
+        assert "result.mode = static_cast<ShapesClient::Mode>(value.mode);" in client
+        assert "result.painter = PainterClient(value.painter);" in client
+        assert "result.corner = ShapesClient::Point::toC(value.corner);" in client
+
+    def test_each_kind_of_entry_has_its_forms(self, tmp_path):
+        description = ContractGeneratorTest.description(tmp_path, [ContractGeneratorTest.document()])
+        document = description.contexts[0][1]
+        header = CHeaderWriter(description).header(document)
+        files = CppLayerWriter(description).files(document)
+
+        assert sorted(files) == [f"haylen/test/{name}.hpp" for name in ("PainterClient", "PainterProvider", "ShapesClient", "ShapesProvider", "Side", "Size")]
+        assert "enum HaylenTestSide { HAYLEN_TEST_SIDE_LEFT = 0, HAYLEN_TEST_SIDE_RIGHT = 1 };" in header
+        assert 'static const char HAYLEN_TEST_SHAPES_SERVICE[] = "haylen.test.Shapes";' in header
+        assert "HAYLEN_TEST_PAINTER_SERVICE" not in header
+        assert "    uint32_t (*getCount)(void* self);" in header
+        assert "    HaylenResult (*find)(void* self, HaylenString label, HaylenTestShapesPoint* result, HaylenError* error);" in header
+        assert "    HaylenResult (*createShape)(void* self, const HaylenTestShapesEverything* options, HaylenHandle* result, HaylenError* error);" in header
+        assert "    void (*fill)(void* self, const uint32_t* indices, size_t indicesCount);" in header
+        assert "    void (*getBounds)(void* self, HaylenTestShapesPoint* result);" in header
+        assert "    void (*paint)(void* self, const HaylenTestShapesPoint* point);" in header
+
+        client = files["haylen/test/ShapesClient.hpp"]
+        provider = files["haylen/test/ShapesProvider.hpp"]
+        assert "    [[nodiscard]] std::uint32_t getCount() const noexcept {" in client
+        assert '        failure.check(code, kName, "find");' in client
+        assert "    void fill(std::span<const uint32_t> indices) const noexcept {" in client
+        assert "    [[nodiscard]] virtual ShapesClient::Point find(std::string_view label) = 0;" in provider
+        assert "    [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;" in provider
+        assert "        return core::ContractGuard::run(error, [&] { *result = ShapesClient::Point::toC(static_cast<ShapesProvider*>(self)->find(core::ContractValues::fromC(label))); });" in provider
+        assert "template <> struct EnumNames<haylen::test::ShapesClient::Mode> {" in client
+        assert "enum class Side : std::uint32_t {" in files["haylen/test/Side.hpp"]
+
+    def test_each_broken_rule_names_the_file_and_the_entry(self, tmp_path):
+        function = {"documentation": "Does it.", "parameters": []}
+        document = {
+            "context": "broken",
+            "documentation": "A broken context.",
+            "enums": [{"name": "Empty", "documentation": "Nothing."}],
+            "services": [
+                {
+                    "name": "Things",
+                    "kind": "singleton",
+                    "documentation": "Things.",
+                    "structs": [{"name": "Thing", "documentation": "A thing.", "fields": [{"name": "next", "type": "u32", "documentation": "The next."}]}],
+                    "functions": [
+                        {**function, "name": "run"},
+                        {**function, "name": "createThing", "thread": "frame", "errors": [], "parameters": [{"name": "size", "type": "u32", "documentation": "The size."}]},
+                        {
+                            **function,
+                            "name": "move",
+                            "thread": "frame",
+                            "errors": [],
+                            "parameters": [{"name": "fast", "type": "bool", "documentation": "Fast."}, {"name": "far", "type": "u32", "documentation": "Far."}],
+                        },
+                        {**function, "name": "use", "thread": "frame", "errors": [], "parameters": [{"name": "thing", "type": "struct<Missing>", "documentation": "A thing."}]},
+                        {**function, "name": "spin", "thread": "frame", "errors": [], "parameters": [{"name": "angle", "type": "angle", "documentation": "An angle."}]},
+                        {**function, "name": "store", "thread": "frame", "errors": [], "parameters": [{"name": "value", "type": "variant", "documentation": "a value"}]},
+                    ],
+                }
+            ],
+        }
+        problems = ContractRules(ContractGeneratorTest.description(tmp_path, [document])).problems()
+        assert problems == [
+            'The file `broken.json` gives the parameter "thing" of the function "Things.use" the type "struct<Missing>", but "Missing" names no struct or event of the description. Describe it, or name one that exists.',
+            'The file `broken.json` gives the parameter "angle" of the function "Things.spin" the type "angle", which is no kind of the contract. Use one of the kinds that `docs/tools/contract.md` lists.',
+            'The file `broken.json` describes the enum "Empty" without the names of its values. Add "values" with the name and the documentation of each value.',
+            'The file `broken.json` names a field of the struct "Things.Thing" "next", which the C form of every struct keeps for itself. Give the field another name.',
+            'The file `broken.json` documents "broken.Things.store.value" with "a value", which is no sentence. Start it with a capital letter and end it with a period.',
+            'The file `broken.json` describes the function "Things.run" without its thread. Add "thread" with "frame", "any", "worker" or "realtime".',
+            'The file `broken.json` describes the function "Things.run" without its errors. Add "errors" with the codes it fails with, or an empty list when it cannot fail.',
+            'The file `broken.json` describes the function "Things.createThing", which creates or configures something, without an options struct. Take its options in a last parameter "options" of a struct type, so options grow without a new function.',
+            'The file `broken.json` gives the function "Things.move" the boolean parameter "fast" next to other parameters. A boolean is only the one switch of a function, so move it into an options struct or make it an enum.',
+            'The file `broken.json` describes the function "Things.store" without errors, but it carries a variant, whose conversion fails with "invalid" for a value that a language cannot hold. Add "invalid" to its errors.',
+        ]
+
+    def test_a_description_that_breaks_its_schema_names_the_file(self, tmp_path):
+        folder = ContractGeneratorTest.folder(tmp_path, [{"context": "Wrong", "documentation": "A context."}])
+        with pytest.raises(InvalidManifestError) as raised:
+            ContractDescription.load(folder, folder.parent / "include" / "haylen" / "contract" / "HaylenContract.h", "engine/contract")
+        assert "engine/contract/Wrong.json" in raised.value.message
+
+    def test_a_description_that_changes_without_a_new_version_fails_the_check_and_the_generator_grows_it(self, tmp_path):
+        document = ContractGeneratorTest.document()
+        folder = ContractGeneratorTest.folder(tmp_path, [document])
+        generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
+        (tmp_path / "docs" / "reference").mkdir(parents=True)
+        assert generator.generate()["version"] == 3
+        assert generator.check()["version"] == 3
+
+        document["documentation"] = "A context of the tests that changed."
+        (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
+        with pytest.raises(OutdatedContractError) as raised:
+            generator.check()
+        assert "The description in `engine/contract` changed since version 3 of the contract." in raised.value.message
+
+        assert generator.generate()["version"] == 4
+        assert generator.check()["version"] == 4
+        assert json.loads((folder / "contract.json").read_text(encoding="utf-8"))["version"] == 4
+
+    def test_a_generated_file_edited_by_hand_fails_the_check_and_is_found_without_the_generator(self, tmp_path):
+        ContractGeneratorTest.folder(tmp_path, [ContractGeneratorTest.document()])
+        generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
+        (tmp_path / "docs" / "reference").mkdir(parents=True)
+        generator.generate()
+        client = tmp_path / "engine" / "include" / "haylen" / "test" / "ShapesClient.hpp"
+        assert not ContractGenerator.edited_by_hand(client)
+
+        client.write_text(client.read_text(encoding="utf-8").replace("getCount", "getTotal"), encoding="utf-8")
+        assert ContractGenerator.edited_by_hand(client)
+        with pytest.raises(OutdatedContractError) as raised:
+            generator.check()
+        assert "The file `engine/include/haylen/test/ShapesClient.hpp` differs from what the description generates." in raised.value.message
+
+    def test_a_generated_file_that_no_entry_names_is_removed(self, tmp_path):
+        document = ContractGeneratorTest.document()
+        folder = ContractGeneratorTest.folder(tmp_path, [document])
+        generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
+        (tmp_path / "docs" / "reference").mkdir(parents=True)
+        generator.generate()
+
+        document["interfaces"] = []
+        document["services"][0]["structs"][1]["fields"] = [field for field in document["services"][0]["structs"][1]["fields"] if field["type"] != "object<Painter>"]
+        (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
+        removed = generator.generate()["removed"]
+        assert removed == ["engine/include/haylen/test/PainterClient.hpp", "engine/include/haylen/test/PainterProvider.hpp"]
