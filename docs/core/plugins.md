@@ -1,0 +1,314 @@
+# 🧩 Plugins
+
+This guide explains plugins: how a plugin describes itself in a definition, how the plugin set of an engine or of the process is built and checked, how plugins provide, require and wrap services, the two scopes with the launch phases of the process, and how an app replaces a built-in part. It is written for C++ developers who extend the engine and for people who write plugins in C or another language. The [contract reference](../reference/contract.md) lists the services of the kernel, and the [contract guide](../tools/contract.md) explains the description that the C and C++ layers come from.
+
+## What a plugin is
+
+Every part of the engine is a plugin, and a plugin of an app, of a port or of a closed library is one in exactly the same way. A plugin reaches the engine through the plugin contract, a C interface whose version is `HAYLEN_CONTRACT_VERSION` of `haylen/contract/HaylenContract.h`, so a plugin built in C, C++ or any language that calls C works with every build of the engine of the same contract version.
+
+A plugin describes itself in a `HaylenPluginDefinition`:
+
+- `contractVersion`, the version of the contract that the plugin was built for, which comes first, so the engine refuses another version before it reads anything else.
+- `scope`, which says whether the plugin starts with each engine or once for the process, as [scopes](#scopes) describes.
+- `id`, `name` and `version`. The id names the plugin in every sentence of the engine, such as `haylen.ui` or `my-studio.leaderboards`.
+- `provisions`, the services that the plugin provides or wraps, and `requirements`, the services that it uses.
+- `configSections`, the sections of `haylen.json` that the plugin reads, which the engine keeps for it instead of refusing them.
+- `stages`, the hooks that run in the stages of each frame, and `launchHooks`, the hooks of the launch phases of the process.
+- `start` and `stop`, and for a plugin of the process `startProcess` and `stopProcess`.
+
+A plugin enters through one function of C named after its id, whose dashes and dots become underscores, which fills the definition and does nothing else.
+
+```c
+// The id "c-counter" makes the symbol haylen_plugin_c_counter.
+HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
+```
+
+## A plugin of C++
+
+A plugin of C++ derives from `haylen::core::Plugin` of `haylen/core/Plugin.hpp` and fills its definition in `define` through a `core::PluginDefinition`, which keeps every text and list that the definition points to. The face of C++ fills the lifecycle with its own virtual functions, `start`, `stop`, `startProcess` and `stopProcess`, and hooks member functions to stages with `hook`, which receive the engine and the context of the stage.
+
+```cpp
+#include <string_view>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+
+namespace app {
+
+// Counts the frames that the app played, which other parts of the app read through the service of the class.
+class FrameCounter final : public haylen::core::Plugin {
+  public:
+    static constexpr std::string_view kService = "app.FrameCounter";
+
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("app.frames");
+        definition.setName("Frame counter");
+        definition.setVersion("1.0.0");
+        definition.provide(*this);
+        definition.hook<&FrameCounter::update>(haylen::core::PluginDefinition::kUpdate);
+    }
+
+    void update(haylen::core::Engine&, const StageContext& stage) {
+        frames = stage.frame;
+    }
+
+    [[nodiscard]] std::uint64_t getFrames() const noexcept {
+        return frames;
+    }
+
+  private:
+    std::uint64_t frames = 0;
+};
+
+} // namespace app
+```
+
+The face of C++ also hears what the stages of the frame do not carry yet. It runs each of these on the frame thread:
+
+| Function | When it runs |
+| --- | --- |
+| `start(core::Engine&)` | Once, when the engine starts, after the plugins that provide what the plugin requires. |
+| `event(core::Engine&, const Event&)` | For every input event of the player: keys, text, the mouse and touches. Every other fact of the platform reaches the plugin as an event of the bus, which the plugin listens to from its `start`. |
+| `isCapturingBack()` | Asked when the player presses the back button of the platform. A plugin that returns `true` takes the press, so it never leaves the app, such as the UI while a popup is open. |
+| `isFrameComplete()` | Asked after each frame that renders. A plugin that returns `false` drew something that still loads, such as the UI while a picture has not arrived, so the splash screen stays over that frame. |
+| `isAnimating()` | Asked before each frame of an app that redraws on change. A plugin that returns `true` changes what it draws by itself, without input, such as the UI while a list glides, so the frame updates and draws. |
+| `packageChanged(core::Engine&, paths)` | In development, after the assets read from the changed paths of the package reloaded. A plugin then rebuilds what it built from files outside the asset cache, such as the texts of localization and the themes of the UI. |
+| `stop(core::Engine&)` | Once, when the engine stops, in reverse order of the starts. |
+
+A failure of a function of a plugin of C++ goes on with its own type, so an error of a script keeps its stack, and a plugin that fails to start shows the error screen with its reason.
+
+## Stages
+
+Each frame runs its stages in this order, and every hook of a stage runs once per frame unless the table says otherwise. The hooks of one stage run in the order of the plugin set.
+
+| Stage | When its hooks run |
+| --- | --- |
+| `haylen.stage.preUpdate` | At the start of every frame that is not in the background, after asynchronous results and the events of the process arrive and before any update. |
+| `haylen.stage.fixedUpdate` | Zero or more times per frame, once per fixed step, with the step in `StageContext::step`. |
+| `haylen.stage.update` | Once per frame, with the scaled frame time in `StageContext::delta`, before the scenes update. |
+| `haylen.stage.lateUpdate` | Once per frame after the scenes updated, so a plugin works on what the app changed before anything draws. |
+| `haylen.stage.render` | After the scenes of the current view draw the world. |
+| `haylen.stage.ui` | After the scenes of each view of the frame draw their UI, once per view, with the view in `StageContext::view`. |
+| `haylen.stage.overlay` | Once per frame, above everything else, scene transitions and the error screen included. |
+| `haylen.stage.endFrame` | After the frame is submitted, even while the error screen shows. |
+
+A plugin of C receives a `HaylenStageContext` whose header names its type, `HAYLEN_STAGE_CONTEXT_TYPE`, with the number of the frame, the seconds of the frame and of the fixed step, and the stage that runs.
+
+## A plugin of C
+
+A plugin of C fills the definition with its own tables and functions, and keeps everything the definition points to for as long as it is loaded. The test plugin of the engine in `engine/tests/data/contract/c-plugin/` is a complete example, compiled as C11, which requires the log and the memory of the kernel, provides a service of its own and hooks the update stage.
+
+```c
+HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
+    static CounterState state;
+    static const TestCounterTable table = {counterGetUpdates, counterGetStarts};
+    static HaylenServiceProvision provisions[1];
+    static HaylenServiceRequirement requirements[2];
+    static HaylenStageHook stages[1];
+    (void)kernel;
+
+    memset(provisions, 0, sizeof provisions);
+    provisions[0].service = counterText(TEST_COUNTER_SERVICE);
+    provisions[0].object.table = &table;
+    provisions[0].object.self = &state;
+
+    memset(requirements, 0, sizeof requirements);
+    requirements[0].service = counterText(HAYLEN_CORE_LOG_SERVICE);
+    requirements[0].resolved = &state.log;
+    requirements[1].service = counterText(HAYLEN_CORE_MEMORY_SERVICE);
+    requirements[1].resolved = &state.memory;
+
+    memset(stages, 0, sizeof stages);
+    stages[0].stage = counterText("haylen.stage.update");
+    stages[0].run = counterUpdate;
+
+    memset(definition, 0, sizeof *definition);
+    definition->contractVersion = HAYLEN_CONTRACT_VERSION;
+    definition->scope = HAYLEN_PLUGIN_SCOPE_ENGINE;
+    definition->id = counterText("c-counter");
+    definition->name = counterText("Counter of C");
+    definition->version = counterText("1.0.0");
+    definition->provisions = provisions;
+    definition->provisionCount = 1;
+    definition->requirements = requirements;
+    definition->requirementCount = 2;
+    definition->stages = stages;
+    definition->stageCount = 1;
+    definition->self = &state;
+    definition->start = counterStart;
+    definition->stop = counterStop;
+    return HAYLEN_RESULT_OK;
+}
+```
+
+An app adds it to its plugin set by its id and its entry, as [the plugin set](#the-plugin-set) shows.
+
+## The plugin set
+
+The plugins of an engine form one `core::PluginSet`, which `Engine::createPlugins` builds before any plugin starts: the built-in plugins of the engine first, in the order that `plugins::BuiltInPlugins` adds them, and then the plugins that the application adds in `Application::configurePlugins`. There the application adds plugins, removes built-ins and chooses the provider of a service that several plugins provide.
+
+```cpp
+class App final : public haylen::core::Application {
+  public:
+    void configurePlugins(haylen::core::PluginSet& set) override {
+        set.add(std::make_unique<FrameCounter>());
+        set.add("c-counter", &haylen_plugin_c_counter);
+        set.remove("haylen.video");
+    }
+
+    void start(haylen::core::Engine& engine) override {
+        const FrameCounter& counter = engine.getService<FrameCounter>();
+        haylen::core::Log::info("The app starts at the frame {}.", counter.getFrames());
+    }
+};
+```
+
+The engine checks the whole set before the first plugin starts, and refuses it with `PluginSet::Error`, whose sentence names both sides of the problem and whose `getProblem` tells which one it is:
+
+| Problem | What is wrong |
+| --- | --- |
+| `Entry` | The entry of a plugin failed to fill its definition or defined another plugin, or a plugin of C++ defines no id. |
+| `Version` | A plugin was built for another version of the contract. |
+| `Duplicate` | Two plugins have the same id. |
+| `Unknown` | The app removed a plugin that the set does not hold. |
+| `Choice` | The app chose a provider that the set does not hold or that does not provide the service. |
+| `TwoProviders` | Two plugins provide one service and the app chose none of them. |
+| `Missing` | No plugin provides a service that a plugin requires or wraps. |
+| `EngineService` | A plugin of the process requires a service that only plugins of an engine provide. |
+| `Cycle` | Plugins require each other, or their wrappers stand before and after each other. |
+| `Scope` | A plugin of the process is in the set of an engine, or a plugin of an engine in the set of the process. |
+| `Stage` | A plugin hooks a stage or a launch phase that does not exist, or a plugin of an engine hooks a launch phase. |
+
+Plugins start after the plugins that provide what they require, and otherwise in the order of the set, and they stop in reverse. The engine publishes `pluginStarted` with the id of each plugin after it started and `pluginStopped` after it stopped, so a plugin that started earlier hears the plugins that start after it.
+
+## Services
+
+A service is an object with a table of functions, named by a qualified name such as `haylen.core.Log`. A plugin provides a service with `provide`, and requires one with `require`, whose object the engine writes before the plugin starts. A required service without a provider fails the set, and an optional one, `PluginDefinition::Need::Optional`, leaves the object empty.
+
+```cpp
+void define(haylen::core::PluginDefinition& definition) override {
+    definition.setId("app.analytics");
+    definition.require(haylen::core::LogClient::kName, log);
+    definition.require("my-studio.Telemetry", telemetry, haylen::core::PluginDefinition::Need::Optional);
+}
+```
+
+The C++ layer gives every service of the contract a client class that calls its table and a provider class that implements it, such as `core::LogClient` and `core::LogProvider`. A plugin of C++ also provides the object of a class as a source-only service named by the `kService` of the class, which only plugins built from the source of the engine find, through `Engine::getService<T>()`, which throws when no plugin provides it, or `Engine::findService<T>()`, which returns a null pointer. Every built-in plugin is such a service, such as `engine.getService<haylen::plugins::Graphics2DPlugin>()`. A Lua binding reaches the engine of its state through `lua::Runtime::getEngine(L)` and finds a service from there.
+
+The kernel provides these services, which no plugin removes:
+
+| Service | What it offers |
+| --- | --- |
+| `haylen.core.Kernel` | The kernel of the process itself, for the plugins of C++. |
+| `haylen.core.Log` | Writes records into the log of the engine from any thread. |
+| `haylen.core.Memory` | Counts the memory that plugins allocate themselves by category, with its usage and its peak. |
+| `haylen.core.Plugins` | The plugins of the set of the process and of the engine, in the order they start. |
+| `haylen.core.Process` | Ends the process while it launches, as [the early exit](#the-early-exit) describes. |
+
+## Wrapping a service
+
+A plugin that changes a detail of a service without replacing all of it wraps the service with `wrap`. The engine writes the object that the wrapper stands in front of before the plugin starts, which is the provider or the wrapper inside it, and the wrapper forwards what it does not change. Wrappers stack in the order of the set, the latest outermost, unless their `before` and `after` name other wrappers: a wrapper that stands `before` another is inside it, and one that stands `after` another is outside it. Services of the kernel can be wrapped too.
+
+```cpp
+// Counts every record of the log before the log writes it.
+class LogCounter final : public haylen::core::Plugin, public haylen::core::LogProvider {
+  public:
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("app.logCounter");
+        definition.wrap(haylen::core::LogClient::kName, getObject(), inner);
+    }
+
+    void write(const haylen::core::LogClient::Record& record) noexcept override {
+        ++records;
+        haylen::core::LogClient(inner).write(record);
+    }
+
+  private:
+    HaylenObject inner{};
+    std::uint64_t records = 0;
+};
+```
+
+## Replacing a built-in
+
+An app replaces a built-in part with a plugin of its own that provides the same service: it removes the built-in by its id and adds its plugin, or keeps both and chooses the provider of the service. The built-in plugins of C++ provide the source-only service of their class, so a replacement derives from the class of the built-in.
+
+```cpp
+// The network of the app, which provides the service of the built-in network under an id of its own.
+class StudioNetwork final : public haylen::plugins::NetPlugin {
+  public:
+    StudioNetwork() : NetPlugin({}, {}) {}
+
+    void define(haylen::core::PluginDefinition& definition) override {
+        NetPlugin::define(definition);
+        definition.setId("my-studio.net");
+    }
+};
+
+void App::configurePlugins(haylen::core::PluginSet& set) {
+    set.remove("haylen.net");
+    set.add(std::make_unique<StudioNetwork>());
+}
+```
+
+Without the `remove`, the set holds two providers of `haylen.net.NetPlugin`, and the engine refuses it with the problem `TwoProviders` and both ids, unless the app calls `set.choose(haylen::plugins::NetPlugin::kService, "my-studio.net")`.
+
+## Scopes
+
+Every plugin has a scope.
+
+- **The engine scope** is the default. The plugin starts with each engine and stops with it, so it starts again whenever the app restarts, in development and for every app that `haylen.launch` starts.
+- **The process scope** belongs to the process, for the SDKs that start once per process and cannot start again, such as a crash reporter or a store client. The plugin starts once, at the earliest point of the platform, and outlives every engine. It sets `definition.setScope(core::PluginDefinition::Scope::Process)` and runs `startProcess` and `stopProcess`.
+
+The plugins of the process come from `Application::configureProcess`, a static function that the executable defines next to `Application::create`, since the process starts them before any application exists. The Lua player defines it for Lua apps, and a C++ app defines it in its own sources, even when it adds nothing.
+
+```cpp
+void haylen::core::Application::configureProcess(haylen::core::PluginSet& set) {
+    set.add(std::make_unique<app::CrashReporter>());
+}
+```
+
+The kernel of the process, `core::Kernel`, holds the services of the kernel and the services of the plugins of the process, and each engine makes a registry of its own on top of it, which finds the services of the process. So a plugin of an engine requires a service of the process like any other, while a plugin of the process never requires a service of an engine, since none may run. A plugin of the process also has a part of the engine: its `start` and `stop` run for every engine, before the plugins of the engine, where it hooks stages, registers types and listens to the events of that engine.
+
+A plugin of the process publishes events for the engine that runs with `Kernel::publish`, from any thread. The engine delivers them on its frame thread at the start of the next frame, and events published while no engine runs, such as from `startProcess`, wait for the next engine. The type of the event is registered by the part of the engine of the plugin in its `start`.
+
+```cpp
+void CrashReporter::startProcess(haylen::core::Kernel& kernel) {
+    install();
+    kernel.publish(CrashFound{.pending = countPendingReports()});
+}
+
+void CrashReporter::start(haylen::core::Engine& engine) {
+    engine.getTypes().add<CrashFound>();
+}
+```
+
+## Launch phases
+
+The plugins of the process start, in the order of their set, before the first launch phase runs, and their hooks of each phase run once, in the order of the set:
+
+| Phase | When it runs |
+| --- | --- |
+| `haylen.launch.early` | Before anything else of the process, for crash reporters and what must come first. |
+| `haylen.launch.platform` | Once the application object of the platform exists. |
+| `haylen.launch.ready` | Right before the first engine. |
+
+Each platform runs the phases at its own points:
+
+| Platform | Early | Platform |
+| --- | --- | --- |
+| macOS, Windows, Linux, iOS, iPadOS, Mac Catalyst, tvOS, visionOS and the web | The `main` of the SDL runtime, before the application object of Apple platforms is prepared. | Once SDL started, and on Apple platforms of UIKit when the application delegate will finish launching, before the native plugins load. |
+| Android | When the library of the app loads. | When the first activity is created. |
+| The Worker mode of the web | When the worker starts its module. | Right after the early phase, since the module of the worker is the application of the platform. |
+| The headless player and the engine tests | Before the first engine. | Before the first engine. |
+
+A phase that a platform reaches late runs every phase before it that has not run, so `haylen.launch.ready` always follows the others, and a port that calls only `port::Player::launchProcess` with the ready phase still runs all three. The plugins of the process stop in reverse order where the platform reports the end of the process, such as a quit on the desktops, while phones end processes without notice and a web page lives until it closes, so a plugin never relies on `stopProcess` to keep its data.
+
+### The early exit
+
+While the process launches, before its first engine, a plugin of the process may end the process with `haylen.core.Process.exit(status, reason)`, or `Kernel::exit` in C++, such as a store client that restarts the game through itself. The kernel logs the reason, the launch hooks after it do not run, and the platform ends the process with the status before any engine starts. Once the process launched, the call answers `invalid`. Where the system forbids an app to end itself, on iOS, iPadOS, tvOS, visionOS and the web, the call answers `unsupported` with that sentence.
+
+## Development checks
+
+A debug build of the engine checks every call that crosses the contract into a provider of the engine: that a function of the frame thread runs on the frame thread, that every struct it passes has the type of its description, and that no struct chained to it is marked required, `HAYLEN_STRUCT_REQUIRED`, while the service does not read it. A failed check fails the call with its sentence, and a function that answers no errors does nothing and writes the sentence to the log instead.

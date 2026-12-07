@@ -199,13 +199,13 @@ TEST_F(NodeTreeTest, DrawsVisibleNodesAndCullsTheOthers) {
     std::size_t inside = 0;
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-        const haylen::math::Rect view = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getCanvasBounds();
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+        const haylen::math::Rect view = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getCanvasBounds();
         for (int index = 0; index < 10; ++index) {
             inside += view.intersects(haylen::math::Rect::fromCenter({static_cast<float>(index) * 400.0F, 0.0F}, {16.0F, 16.0F})) ? 1U : 0U;
         }
 
-        tree->draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        tree->draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
     });
     // clang-format on
 

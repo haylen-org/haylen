@@ -124,7 +124,7 @@ TEST_F(RightToLeftTest, MirrorsLayoutsInARightToLeftUi) {
     ui.getUi().unmount(*mirrored);
 
     // An automatic direction takes the one the current language declares.
-    localization::Catalog& catalog = ui.getEngine().getPlugin<plugins::LocalizationPlugin>().getCatalog();
+    localization::Catalog& catalog = ui.getEngine().getService<plugins::LocalizationPlugin>().getCatalog();
     catalog.add("en", core::Json::parse(R"({"hello": "Hello"})"));
     catalog.add("ar", core::Json::parse(R"({"@direction": "rightToLeft", "hello": "مرحبا"})"));
     ui.getUi().setDirection(text::Direction::Auto);

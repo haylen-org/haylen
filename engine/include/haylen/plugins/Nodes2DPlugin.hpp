@@ -3,17 +3,18 @@
 #include <memory>
 
 #include "haylen/2d/nodes/NodeTree.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::plugins {
 
 // Registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread. It follows the trees that the app creates, so an app that redraws on change draws while the particles of a node live.
-class Nodes2DPlugin final : public Plugin {
+class Nodes2DPlugin final : public core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "nodes2d";
-    }
+    static constexpr std::string_view kService = "haylen.nodes2d.Nodes2DPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 

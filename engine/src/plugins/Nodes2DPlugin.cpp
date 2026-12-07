@@ -9,6 +9,12 @@
 
 namespace haylen::plugins {
 
+void Nodes2DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.nodes2d");
+    definition.setName("2D nodes");
+    definition.provide(*this);
+}
+
 void Nodes2DPlugin::start(core::Engine& engine) {
     // clang-format off
     engine.getAssets().registerType({

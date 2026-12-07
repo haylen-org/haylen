@@ -673,7 +673,7 @@ bool Router::isShowing() const noexcept {
 }
 
 void Router::persist() const {
-    engine.getPlugin<plugins::StoragePlugin>().getNavigationState().set(save());
+    engine.getService<plugins::StoragePlugin>().getNavigationState().set(save());
 }
 
 void Router::close() {

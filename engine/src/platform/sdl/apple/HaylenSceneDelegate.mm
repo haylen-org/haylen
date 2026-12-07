@@ -4,6 +4,7 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/Player.hpp"
 #import "platform/apple/AppleBackgroundAudio.hpp"
 #import "platform/apple/AppleOrientation.hpp"
 #import "platform/apple/ApplePlugins.hpp"
@@ -22,6 +23,7 @@ using haylen::platform::ApplePlugins;
 using haylen::platform::AppleScreens;
 using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeWindow;
+using haylen::platform::Player;
 
 @implementation HaylenSceneDelegate {
     // Whether the scene of this delegate holds the window of the app. UIKit creates a delegate for every scene besides the one of the application.
@@ -33,9 +35,15 @@ using haylen::platform::NativeWindow;
     UISceneConnectionOptions* connectionOptions;
 }
 
-// Plugins load before launching ends, so their SDKs set up in time.
+// The plugins of the process run their platform phase and the native plugins load before launching ends, so their SDKs set up in time.
 - (BOOL)application:(UIApplication*)application willFinishLaunchingWithOptions:(NSDictionary<UIApplicationLaunchOptionsKey, id>*)launchOptions {
-    BoundaryGuard::run(__func__, [] { ApplePlugins::load(); });
+    // clang-format off
+    BoundaryGuard::run(__func__, [] {
+        if (Player::launchProcess(haylen::core::Kernel::Phase::Platform)) {
+            ApplePlugins::load();
+        }
+    });
+    // clang-format on
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
         [plugin application:application willFinishLaunchingWithOptions:launchOptions];

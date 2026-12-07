@@ -5,8 +5,10 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::core {
@@ -23,6 +25,15 @@ class ContractGuard final {
 
         [[nodiscard]] HaylenError* getError() noexcept {
             return &error;
+        }
+
+        // The sentence that the callee wrote, or an empty text when it gave none.
+        [[nodiscard]] const std::string& getMessage() const noexcept {
+            return message;
+        }
+
+        [[nodiscard]] const std::string& getCode() const noexcept {
+            return code;
         }
 
         // Throws the failure of a call of `function` of `service` that did not answer `HAYLEN_RESULT_OK`.
@@ -81,10 +92,28 @@ class ContractGuard final {
         }
     }
 
+    // Runs the body of a function with errors once its call passed the development checks, whose failure becomes the result of the call.
+    template <std::invocable Body> static HaylenResult run(HaylenError* error, const ContractChecks::Call& checked, Body&& body) noexcept {
+        if (const HaylenResult refused = ContractChecks::refuse(error, checked); refused != HAYLEN_RESULT_OK) {
+            return refused;
+        }
+
+        return run(error, std::forward<Body>(body));
+    }
+
     // Runs the body of a function that the description declares without errors, whose implementation cannot throw.
     template <std::invocable Body> static std::invoke_result_t<Body> call(Body&& body) noexcept {
         static_assert(std::is_nothrow_invocable_v<Body>, "A function without errors calls only what cannot throw.");
         return body();
+    }
+
+    // Runs the body of a function without errors once its call passed the development checks, and answers the empty value of its result for a call that failed them.
+    template <std::invocable Body> static std::invoke_result_t<Body> call(const ContractChecks::Call& checked, Body&& body) noexcept {
+        if (!ContractChecks::admit(checked)) {
+            return std::invoke_result_t<Body>();
+        }
+
+        return call(std::forward<Body>(body));
     }
 
   private:

@@ -6,7 +6,7 @@ This guide explains what happens to an app from its start to its stop. It covers
 
 The engine starts an app in a fixed order.
 
-1. The runtime reads `haylen.json` and creates the window and the engine. Every built-in plugin starts and installs its Lua modules, and each one publishes `pluginStarted`.
+1. The plugins of the process start once, before the first app of the process, and run the launch phases of the [plugins guide](plugins.md#launch-phases). Then the runtime reads `haylen.json` and creates the window and the engine. Every plugin of the engine starts and installs its Lua modules, and each one publishes `pluginStarted`.
 2. The autoloads that `haylen.json` lists load in order. Each one gets its `start` hook and publishes `autoloadStarted`.
 3. The file `source/main.lua` runs. It usually adds listeners and pushes the first scene.
 4. The engine publishes `appStarted`, and the first frame begins.

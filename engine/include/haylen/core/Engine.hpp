@@ -16,6 +16,8 @@
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -26,7 +28,6 @@
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/ReturnOverlayStyle.hpp"
-#include "haylen/plugins/PluginRegistry.hpp"
 
 namespace haylen::platform {
 class Accessibility;
@@ -90,6 +91,7 @@ namespace haylen::core {
 class Application;
 class EventBus;
 class FrameClock;
+class Kernel;
 class FrameQueue;
 class JobSystem;
 class SceneManager;
@@ -234,17 +236,17 @@ class Engine final {
         }
     };
     struct PluginStarted {
-        std::string_view name;
+        std::string_view id;
 
         static void describe(TypeBuilder<PluginStarted>& type) {
-            type.name("PluginStarted").category(TypeDescriptor::Category::Event).field<&PluginStarted::name>("name");
+            type.name("PluginStarted").category(TypeDescriptor::Category::Event).field<&PluginStarted::id>("id");
         }
     };
     struct PluginStopped {
-        std::string_view name;
+        std::string_view id;
 
         static void describe(TypeBuilder<PluginStopped>& type) {
-            type.name("PluginStopped").category(TypeDescriptor::Category::Event).field<&PluginStopped::name>("name");
+            type.name("PluginStopped").category(TypeDescriptor::Category::Event).field<&PluginStopped::id>("id");
         }
     };
 
@@ -386,7 +388,14 @@ class Engine final {
         }
     };
 
-    Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application);
+    // The source-only service through which the plugins of C++ find the engine that starts them.
+    static constexpr std::string_view kService = "haylen.core.Engine";
+
+    // Makes the plugin set of an engine of an app: the built-ins, then the plugins that the application adds in `Application::configurePlugins`. The sections of `haylen.json` that they read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`.
+    [[nodiscard]] static PluginSet createPlugins(platform::Host& host, Application& application);
+
+    // Checks the plugin set, which fails the engine with `PluginSet::Error`, and makes the services of its plugins, which start with `start`.
+    Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application, PluginSet plugins);
     ~Engine();
 
     Engine(const Engine&) = delete;
@@ -445,19 +454,27 @@ class Engine final {
     [[nodiscard]] platform::Outputs& getOutputs() noexcept;
     [[nodiscard]] platform::Accessibility& getAccessibility() noexcept;
     [[nodiscard]] platform::Screens& getScreens() noexcept;
-    [[nodiscard]] plugins::PluginRegistry& getPlugins() noexcept;
     [[nodiscard]] const std::shared_ptr<text::Font>& getDefaultFont() noexcept;
     [[nodiscard]] const EventLoopPoll& getEventLoopPoll() const noexcept;
+    [[nodiscard]] Kernel& getKernel() noexcept;
 
-    template <typename T> [[nodiscard]] T& getPlugin() {
-        return getPlugins().get<T>();
+    // Returns the object of a service of the engine or of the process, or an empty object when no plugin provides it.
+    [[nodiscard]] HaylenObject findObject(HaylenName service) const noexcept;
+
+    // Returns the object of the source-only service that the class `T` names in `kService`, such as a built-in plugin, or null when no plugin provides it.
+    template <typename T> [[nodiscard]] T* findService() const {
+        static const HaylenName name = Names::intern(T::kService);
+        return static_cast<T*>(findObject(name).self);
     }
 
-    // Registers a plugin and, when the engine is already running, starts it right away.
-    template <typename T> T& addPlugin(std::unique_ptr<T> plugin) {
-        T& added = getPlugins().add(std::move(plugin));
-        activatePlugin(added);
-        return added;
+    // Returns the object of the source-only service that the class `T` names in `kService`. Throws `std::logic_error` when no plugin provides it.
+    template <typename T> [[nodiscard]] T& getService() const {
+        T* found = findService<T>();
+        if (found == nullptr) {
+            throwMissingService(T::kService);
+        }
+
+        return *found;
     }
 
     // Stops app updates and shows the error screen until the app is restarted. Script errors end up here, and a `core::AppError` keeps its stack. Only the first error of an app counts.
@@ -512,6 +529,9 @@ class Engine final {
     // Asks the runtime to start the app again from its package once this frame ends, which is how edited scripts reload.
     void requestRestart() noexcept;
     [[nodiscard]] bool isRestartRequested() const noexcept;
+
+    // Tells every plugin that started that these files of the package changed in place, such as the files that hot reload applied without a restart.
+    void notifyPackageChanged(std::span<const std::string> paths);
 
     // The app that `requestLaunch` runs: the package at a path, a folder or a zip file, the address of the development server that plays it in development with hot reload, or an empty text for an app that plays as it is, and whether it reaches native code. Without native access the app and every app it launches in turn have no `ffi`, `process` or `haylen.native` module and no `io.popen` or `os.execute`, so it reaches the system only through the engine and the plugins of the process.
     // The package to run, the address it came from, which names an app whose `haylen.json` names no identifier, such as the address that a launcher downloaded it from, the development server that sends its saved files and whether it reaches native code.
@@ -646,12 +666,13 @@ class Engine final {
     static constexpr std::chrono::nanoseconds kMaximumPollBudget = std::chrono::milliseconds(8);
 
     [[nodiscard]] static std::chrono::nanoseconds getPollBudget(double frameSeconds) noexcept;
-    void activatePlugin(plugins::Plugin& plugin);
+    [[noreturn]] static void throwMissingService(std::string_view service);
     void startApplication();
     void applyWindowOptions();
     void leaveErrorScreen();
     void runScripts(double frameSeconds);
-    void updateApp(std::size_t plugins, float delta);
+    [[nodiscard]] HaylenStageContext makeStageContext(float delta, float step, const SceneView* view) const noexcept;
+    void updateApp(float delta);
     [[nodiscard]] bool takeRedraw(bool halted);
     [[nodiscard]] bool isRedrawNeeded(bool halted) const;
     void showError(const core::AppError& error, bool resumable);
@@ -659,10 +680,10 @@ class Engine final {
     void publishKeyboard(const math::Rect& value);
 
     void dispatchEvent(const platform::Event& event);
-    void render(std::size_t plugins);
+    void render();
     [[nodiscard]] bool checkFrameComplete() const;
     void paintStatusBar(math::Color color);
-    void renderScenes(std::size_t plugins);
+    void renderScenes();
     void setAppState(AppState value);
     void releaseHeldInput();
     void refreshForegroundState();

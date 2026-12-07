@@ -35,14 +35,18 @@ namespace haylen::platform {
 
 AndroidRuntime::AndroidRuntime(GameActivity& gameActivity) : activity(gameActivity), window(gameActivity), graphics(window) {}
 
+// The plugins of the process start as the library loads, and a process that ends before its first app closes the activity where that app would start.
 jint AndroidRuntime::load(JavaVM& vm) {
     CrashGuard::install();
     Services::install(AndroidServices::create());
-    return JavaBridge::load(&vm);
+    const jint version = JavaBridge::load(&vm);
+    Player::launchProcess(core::Kernel::Phase::Early);
+    return version;
 }
 
-// The callbacks that the runtime leaves out belong to the Java side of `HaylenActivity`, which reports the insets, the density, the orientation, the theme and the warnings of low memory itself, and keeps the state that outlives the process.
+// The platform phase of the process runs once the first activity exists. The callbacks that the runtime leaves out belong to the Java side of `HaylenActivity`, which reports the insets, the density, the orientation, the theme and the warnings of low memory itself, and keeps the state that outlives the process.
 void AndroidRuntime::create(GameActivity& gameActivity) {
+    Player::launchProcess(core::Kernel::Phase::Platform);
     auto runtime = std::make_unique<AndroidRuntime>(gameActivity);
     GameActivityCallbacks& callbacks = *gameActivity.callbacks;
     callbacks.onResume = &onResume;

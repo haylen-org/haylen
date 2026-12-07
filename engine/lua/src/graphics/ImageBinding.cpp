@@ -99,7 +99,7 @@ int ImageBinding::decodeAsync(lua_State* L) {
     std::string bytes(lua::Stack::read<std::string_view>(L, 1));
     const int maxSide = readMaxSide(L, 2);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     // clang-format off
     engine.getJobs().run([bytes = std::move(bytes), maxSide] {
         return haylen::graphics::Image::decode({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, maxSide);
@@ -250,7 +250,7 @@ int ImageBinding::blitAsync(lua_State* L) {
     const auto x = lua::Stack::read<int>(L, 3);
     const auto y = lua::Stack::read<int>(L, 4);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     // clang-format off
     engine.getJobs().run([target, source, from, x, y, blend] {
         haylen::graphics::Image result = *target;
@@ -307,7 +307,7 @@ int ImageBinding::encodePng(lua_State* L) {
 int ImageBinding::encodePngAsync(lua_State* L) {
     const std::shared_ptr<const haylen::graphics::Image> image = lua::Userdata::checkShared<haylen::graphics::Image>(L, 1);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     // clang-format off
     engine.getJobs().run([image] { return image->encodePng(); }, [promise](haylen::core::JobSystem::Result<std::vector<std::uint8_t>> result) {
         if (!result.isOk()) {
@@ -327,7 +327,7 @@ int ImageBinding::encodePngAsync(lua_State* L) {
 int ImageBinding::readTarget(lua_State* L) {
     const haylen::graphics::RenderTarget target = lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     engine.getGraphics().readTarget(target, settle(promise));
     varn::async::Promise::push(L, promise);
     return 1;
@@ -335,7 +335,7 @@ int ImageBinding::readTarget(lua_State* L) {
 
 int ImageBinding::captureScreen(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     engine.captureScreen(settle(promise));
     varn::async::Promise::push(L, promise);
     return 1;
@@ -533,7 +533,7 @@ int ImageBinding::applyAsync(lua_State* L) {
 
     lua_pop(L, 1);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     // clang-format off
     engine.getJobs().run([source, steps = std::move(steps)] {
         haylen::graphics::Image result = *source;

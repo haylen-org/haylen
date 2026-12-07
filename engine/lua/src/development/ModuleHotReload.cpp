@@ -44,7 +44,7 @@ std::string ModuleHotReload::findRestartReason(haylen::core::Engine& engine, con
         return {};
     }
 
-    if (engine.getPlugin<ScriptPlugin>().getConfig().reload == Config::Reload::Restart) {
+    if (engine.getService<ScriptPlugin>().getConfig().reload == Config::Reload::Restart) {
         return "The module \"" + module->names.front() + "\" changed while \"lua.reload\" of \"haylen.json\" is \"restart\", so the app restarts.";
     }
 
@@ -61,7 +61,7 @@ std::string ModuleHotReload::findRestartReason(haylen::core::Engine& engine, con
         return "The module file \"" + path + "\" was removed, and a file of the app that is no module, such as \"source/main.lua\", requires it, so the app restarts.";
     }
 
-    const Autoloads& autoloads = engine.getPlugin<ScriptPlugin>().getAutoloads();
+    const Autoloads& autoloads = engine.getService<ScriptPlugin>().getAutoloads();
     const bool autoload = std::ranges::any_of(module->names, [&autoloads](const std::string& name) { return autoloads.hasModule(name); });
     if (autoload) {
         return "The module file \"" + path + "\" was removed, and the app keeps it as an autoload, so the app restarts.";
@@ -213,7 +213,7 @@ std::optional<haylen::core::AppError> ModuleHotReload::callHooks(haylen::core::E
 
     lua_pop(L, 1);
 
-    engine.getPlugin<ScriptPlugin>().getAutoloads().pushList(L);
+    engine.getService<ScriptPlugin>().getAutoloads().pushList(L);
     for (lua_Integer index = 1; lua_rawgeti(L, -1, index) != LUA_TNIL; ++index) {
         call(lua_gettop(L));
         lua_pop(L, 1);

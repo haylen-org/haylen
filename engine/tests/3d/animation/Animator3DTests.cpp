@@ -54,11 +54,11 @@ class Animator3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] plugins::Animation3DPlugin& plugin() {
-        return app.engine().getPlugin<plugins::Animation3DPlugin>();
+        return app.engine().getService<plugins::Animation3DPlugin>();
     }
 
     [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree() {
-        return app.engine().getPlugin<plugins::Nodes3DPlugin>().createTree();
+        return app.engine().getService<plugins::Nodes3DPlugin>().createTree();
     }
 
     test::EngineFixture app;
@@ -164,7 +164,7 @@ TEST_F(Animator3DTest, SavesTheNameOfItsClipAndTheWayItPlays) {
     // A loaded animator gets its clips from the app again and starts at the saved time.
     const nodes3d::Node3D copy = tree->add({.name = "Copy"});
     const nodes3d::Node3D hinge = copy.add({.name = "Hinge"});
-    tree->getComponents().load(copy, saved, app.engine().getPlugin<plugins::Nodes3DPlugin>().getComponentTypes());
+    tree->getComponents().load(copy, saved, app.engine().getService<plugins::Nodes3DPlugin>().getComponentTypes());
     Animator3D loaded(copy.findComponent(plugin().getAnimatorType()));
     EXPECT_FALSE(loaded.isPlaying());
     loaded.addClip(rise());

@@ -31,7 +31,7 @@ namespace haylen::lua::ui {
 
 // Every call happens between the frame start and the UI render, which is where scenes update and draw.
 haylen::ui::Backend& ImGuiBinding::requireFrame(lua_State* L) {
-    haylen::ui::Backend& backend = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::UiPlugin>().getBackend();
+    haylen::ui::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::plugins::UiPlugin>().getBackend();
     if (!backend.isFrameActive()) {
         luaL_error(L, "The module \"haylen.imgui\" can only be used while a frame is running.");
     }
@@ -67,7 +67,7 @@ void ImGuiBinding::paintBars(lua_State* L, bool visible) {
         return;
     }
 
-    haylen::ui::Context& context = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::UiPlugin>().getContext();
+    haylen::ui::Context& context = lua::Runtime::getEngine(L).getService<haylen::plugins::UiPlugin>().getContext();
     const ImGuiContext& state = *GImGui;
     window.DrawList->PushClipRect(window.OuterRectClipped.Min, window.OuterRectClipped.Max);
 

@@ -8,7 +8,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 
 
 class CppLayerWriter:
-    """Writes the C++ layer of a context of the description: for each service and interface a client class that calls its table and a provider base that fills one, with the enums and structs of the holder nested in its client, and a file of its own for each enum and struct of the context. Every client converts its arguments to the C forms without allocating and throws the `core::ContractError` that `core::ContractGuard::Collector` makes when a call fails, and every provider runs its functions through `core::ContractGuard`."""
+    """Writes the C++ layer of a context of the description: for each service and interface a client class that calls its table and a provider base that fills one, with the enums and structs of the holder nested in its client, and a file of its own for each enum and struct of the context. Every client converts its arguments to the C forms without allocating and throws the `core::ContractError` that `core::ContractGuard::Collector` makes when a call fails, and every provider runs its functions through `core::ContractGuard` with the development checks of `core::ContractChecks` for the thread of each function that runs on the frame thread and the type of each struct that a call passes."""
 
     # The kinds that the C++ layer passes by reference instead of by value.
     BY_REFERENCE: ClassVar[frozenset[str]] = frozenset({"struct", "mat3", "mat4", "variant"})
@@ -131,6 +131,8 @@ class CppLayerWriter:
         uses = {'"haylen/contract/HaylenContract.h"', '"haylen/core/ContractGuard.hpp"', f'"haylen/{context}/{ContractNames.client(name)}.hpp"'}
         for function in holder.get("functions", []):
             uses |= self.function_uses(context, name, function)
+            if self.checked(context, name, function):
+                uses.add('"haylen/core/ContractChecks.hpp"')
         lines = [
             "#pragma once",
             "",
@@ -347,10 +349,12 @@ class CppLayerWriter:
         if declared_fails:
             parameters.append("HaylenError* error")
         call = f"static_cast<{provider}*>(self)->{function['name']}({', '.join(arguments)})"
+        checks = self.checks(context, owner, function)
 
         if declared_fails:
             body = f"*result = {self.to_c(context, owner, returned, call)};" if out and returned is not None else f"{call};"
-            return [f"    static HaylenResult {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        return core::ContractGuard::run(error, [&] {{ {body} }});", "    }"]
+            checked = "" if checks is None else f"{{{checks}}}, "
+            return [f"    static HaylenResult {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        return core::ContractGuard::run(error, {checked}[&] {{ {body} }});", "    }"]
         c_result = "void" if returned is None or out else self.c_type(context, owner, returned)
         if out and returned is not None:
             body = f"*result = {self.to_c(context, owner, returned, call)};"
@@ -358,9 +362,29 @@ class CppLayerWriter:
             body = f"return {self.to_c(context, owner, returned, call)};"
         else:
             body = f"{call};"
-        call_guard = f"core::ContractGuard::call([&]() noexcept {{ {body} }});"
+        checked = "" if checks is None else f"{{{checks}}}, "
         returning = "return " if c_result != "void" else ""
-        return [f"    static {c_result} {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        {returning}{call_guard}", "    }"]
+        return [f"    static {c_result} {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        {returning}core::ContractGuard::call({checked}[&]() noexcept {{ {body} }});", "    }"]
+
+    def checked(self, context: str, owner: str, function: dict[str, Any]) -> bool:
+        """Whether the provider checks a call of the function in development: one that runs on the frame thread or that passes a struct."""
+        return self.checks(context, owner, function) is not None
+
+    def checks(self, context: str, owner: str, function: dict[str, Any]) -> str | None:
+        """The arguments of the development checks of a call of the function, which name its thread, its service, its name and the structs it passes with their types, or nothing for a function of any thread that passes no struct."""
+        passed = []
+        for parameter in function["parameters"]:
+            parsed = ContractType.parse(parameter["type"])
+            if parsed.kind == "struct" and parsed.argument is not None:
+                entry = self.description.resolve(context, owner, parsed.argument)
+                if entry is not None:
+                    name = parameter["name"]
+                    passed.append(f'{{{name} == nullptr ? nullptr : &{name}->header, {entry.c_constant()}_TYPE, "{entry.qualified()}"}}')
+        thread = function["thread"]
+        if thread != "frame" and not passed:
+            return None
+        arguments = [f"core::ContractChecks::Thread::{ContractNames.pascal(thread)}", f"{ContractNames.client(owner)}::kName", f'"{function["name"]}"', "{" + ", ".join(passed) + "}"]
+        return ", ".join(arguments)
 
     def cpp_type(self, context: str, owner: str | None, parsed: ContractType | None) -> str:
         if parsed is None:

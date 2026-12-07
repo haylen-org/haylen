@@ -20,7 +20,7 @@ std::map<std::string, std::string> LuaFixture::withMain(std::map<std::string, st
 }
 
 lua_State* LuaFixture::lua() noexcept {
-    return engine().getPlugin<lua::ScriptPlugin>().getState();
+    return engine().getService<lua::ScriptPlugin>().getState();
 }
 
 std::string LuaFixture::lua(const std::string& source) {

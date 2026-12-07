@@ -144,6 +144,11 @@ set(HAYLEN_TEST_SOURCES
   core/FunctionTests.cpp
   core/JobSystemTests.cpp
   core/JsonValidatorTests.cpp
+  core/kernel/ContractChecksTests.cpp
+  core/kernel/EnginePluginsTests.cpp
+  core/kernel/KernelTests.cpp
+  core/kernel/PluginSetTests.cpp
+  core/kernel/ProcessTests.cpp
   core/LifetimeTests.cpp
   core/LogTests.cpp
   core/MessagePackTests.cpp
@@ -410,6 +415,13 @@ if("metal" IN_LIST HAYLEN_GRAPHICS_APIS)
 endif()
 haylen_enable_warnings(haylen-tests)
 haylen_enable_coverage(haylen-tests)
+
+# The plugin of the kernel tests that is written in C11 and compiles as C, so the tests prove that a plugin reaches the engine through the headers of the contract alone.
+add_library(haylen-test-c-plugin STATIC data/contract/c-plugin/CounterPlugin.c)
+set_target_properties(haylen-test-c-plugin PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_include_directories(haylen-test-c-plugin PUBLIC "${CMAKE_CURRENT_LIST_DIR}/data/contract/c-plugin" PRIVATE "${HAYLEN_ENGINE_DIR}/include")
+haylen_enable_warnings(haylen-test-c-plugin)
+target_link_libraries(haylen-tests PRIVATE haylen-test-c-plugin)
 
 include("${CMAKE_CURRENT_LIST_DIR}/gpu/gpu-tests.cmake")
 

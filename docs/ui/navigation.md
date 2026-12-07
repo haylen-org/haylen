@@ -325,7 +325,7 @@ class Home final : public haylen::ui::Screen {
   public:
     std::shared_ptr<haylen::ui::Gui> build(haylen::core::Engine& engine, haylen::ui::Placement placement) override {
         const haylen::core::Json tree = {{"kind", "label"}, {"text", "Home"}};
-        return engine.getPlugin<haylen::plugins::UiPlugin>().createGui(tree, placement);
+        return engine.getService<haylen::plugins::UiPlugin>().createGui(tree, placement);
     }
 };
 
@@ -333,7 +333,7 @@ class Frame final {
   public:
     // Shows a home screen in the middle of the frame, and pushes another one over it with a slide.
     static void openHome(haylen::core::Engine& engine, const std::shared_ptr<haylen::ui::Gui>& frame) {
-        haylen::ui::Navigation& navigation = engine.getPlugin<haylen::plugins::UiPlugin>().getNavigation();
+        haylen::ui::Navigation& navigation = engine.getService<haylen::plugins::UiPlugin>().getNavigation();
         const std::shared_ptr<haylen::ui::NavigationStack> stack = navigation.createStack({.gui = frame, .node = "middle"}, std::make_shared<Home>());
         stack->push(std::make_shared<Home>(), {.effect = haylen::ui::NavigationTransition::Effect::Slide});
     }

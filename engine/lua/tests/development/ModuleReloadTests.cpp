@@ -61,7 +61,7 @@ class ModuleReloadTest : public ::testing::Test {
     haylen::core::Json applyAndReport(const std::map<std::string, std::string>& files, const std::vector<std::string>& removed = {}) {
         haylen::core::Json report;
         const haylen::core::LifetimeSource reporting;
-        const haylen::core::Connection connection = fixture->engine().getPlugin<haylen::plugins::HotReloadPlugin>().reloaded.connect([&report](const haylen::plugins::HotReloadPlugin::Report& value) { report = value.toJson(); }, {.owner = reporting.getLifetime()});
+        const haylen::core::Connection connection = fixture->engine().getService<haylen::plugins::HotReloadPlugin>().reloaded.connect([&report](const haylen::plugins::HotReloadPlugin::Report& value) { report = value.toJson(); }, {.owner = reporting.getLifetime()});
         std::vector<std::string> paths;
         for (const auto& [path, source] : files) {
             fixture->package().setFile(path, test::TestFiles::bytes(source));
@@ -399,7 +399,7 @@ require('hud')
     EXPECT_EQ(lua("return #require('haylen.debug').monitors()"), "1");
     EXPECT_EQ(lua("return unmounted"), "1");
     // The handlers of the nodes listen to the events of the GUIs next to the listener that the module registers again.
-    EXPECT_EQ(fixture->engine().getPlugin<haylen::plugins::UiPlugin>().events.size(), 2U);
+    EXPECT_EQ(fixture->engine().getService<haylen::plugins::UiPlugin>().events.size(), 2U);
 }
 
 // A platform handler and a text effect that a module registers without an owner belong to the module, so a reload that no longer registers them leaves neither behind.
@@ -822,7 +822,7 @@ TEST_F(ModuleReloadTest, ResumesOnceAModuleWhoseFirstLoadFailedIsFixed) {
 TEST_F(ModuleReloadTest, LeavesTheErrorOnceAModuleHoldsTheCodeThatRunsAgain) {
     start({{"source/settings.lua", "return {speed = function() return 1 end}"}, {"source/main.lua", "settings = require('settings')"}});
     std::vector<haylen::plugins::HotReloadPlugin::Report> reports;
-    const haylen::core::Connection connection = fixture->engine().getPlugin<haylen::plugins::HotReloadPlugin>().reloaded.connect([&reports](const haylen::plugins::HotReloadPlugin::Report& report) { reports.push_back(report); });
+    const haylen::core::Connection connection = fixture->engine().getService<haylen::plugins::HotReloadPlugin>().reloaded.connect([&reports](const haylen::plugins::HotReloadPlugin::Report& report) { reports.push_back(report); });
     const std::string working = "return {speed = function() return 2 end}";
     edit({{"source/settings.lua", working}});
     edit({{"source/settings.lua", "return {speed = function() return 3 end"}});

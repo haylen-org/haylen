@@ -7,10 +7,11 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/localization/Catalog.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::assets {
 class Manager;
@@ -23,7 +24,7 @@ class Package;
 namespace haylen::plugins {
 
 // Owns the translated text of the app. It loads the languages that the `localization` section of `haylen.json` names before any script runs, holding the start of the app while their files come to the device, hands the catalog the languages of the system whenever they change, and publishes `languageChanged` at the start of the frame after the current language changed, whatever changed it.
-class LocalizationPlugin final : public Plugin {
+class LocalizationPlugin final : public core::Plugin {
   public:
     // The language of the catalog changed, with the language before it, which the plugin registers when it starts.
     struct LanguageChanged {
@@ -35,11 +36,11 @@ class LocalizationPlugin final : public Plugin {
         }
     };
 
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "localization";
-    }
+    static constexpr std::string_view kService = "haylen.localization.LocalizationPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
-    void beginFrame(core::Engine& engine, float deltaSeconds) override;
+    void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Adds a changed language file of a loaded folder again, so `localization.text` returns its new texts at once. A text the file no longer has stays until the app restarts.
     void packageChanged(core::Engine& engine, std::span<const std::string> paths) override;

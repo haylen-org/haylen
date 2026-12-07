@@ -8,6 +8,13 @@
 
 namespace haylen::plugins {
 
+void Navigation3DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.navigation3d");
+    definition.setName("3D navigation");
+    definition.provide(*this);
+    definition.hook<&Navigation3DPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+}
+
 void Navigation3DPlugin::start(core::Engine& engine) {
     // clang-format off
     engine.getAssets().registerType({
@@ -28,7 +35,7 @@ void Navigation3DPlugin::start(core::Engine& engine) {
     // clang-format on
 }
 
-void Navigation3DPlugin::beginFrame(core::Engine& engine, float) {
+void Navigation3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     core::JobSystem& jobs = engine.getJobs();
     meshes.forEach([&jobs](navigation3d::NavMesh& mesh) { mesh.update(&jobs); });
 }

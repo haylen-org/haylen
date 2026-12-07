@@ -10,11 +10,20 @@
 
 namespace haylen::lua::plugins {
 
+void ExecutionBudgetPlugin::define(haylen::core::PluginDefinition& definition) {
+    definition.setId("haylen.lua.executionBudget");
+    definition.setName("Lua execution budget");
+    definition.provide(*this);
+}
+
 // The app stops its scenes and autoloads before the plugins stop, so the budget gives the code that stops the app its whole time and room in memory once the stop begins, before every listener of the app hears it.
 void ExecutionBudgetPlugin::start(haylen::core::Engine& engine) {
+    session = engine.getDevelopmentSession();
     if (session == nullptr) {
         return;
     }
+
+    engine.setEntryObserver(&lua::Development::of(*session).getExecutionBudget());
 
     // clang-format off
     stopping = haylen::core::ScopedConnection(engine.getEvents().on<haylen::core::Engine::AppStopping>([this](const haylen::core::Engine::AppStopping&, haylen::core::EventBus::Event&) {

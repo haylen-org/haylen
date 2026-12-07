@@ -30,7 +30,7 @@ namespace haylen::graphics2d {
 class TextPainterTest : public ::testing::Test {
   protected:
     [[nodiscard]] text::RichText make(const std::string& markup, text::RichTextOptions options = {}) {
-        const std::shared_ptr<text::RichTextRegistry> registry = fixture.engine().getPlugin<plugins::TextPlugin>().getRegistry();
+        const std::shared_ptr<text::RichTextRegistry> registry = fixture.engine().getService<plugins::TextPlugin>().getRegistry();
         if (!options.family) {
             options.family = registry->getDefaultFamily();
         }

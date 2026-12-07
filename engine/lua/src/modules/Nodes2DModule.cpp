@@ -14,7 +14,7 @@ void Nodes2DModule::install(haylen::core::Engine& engine, lua_State* L) {
     lua::nodes2d::Nodes2DBinding::install(L);
 
     // clang-format off
-    AssetsModule& assets = engine.getPlugin<ScriptPlugin>().getModule<AssetsModule>();
+    AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
     assets.registerPusher("prefab", [](lua_State* state, const std::shared_ptr<void>& asset) {
         lua::nodes2d::Nodes2DBinding::pushPrefab(state, std::static_pointer_cast<haylen::nodes2d::Prefab>(asset));
     });

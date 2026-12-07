@@ -13,6 +13,13 @@
 
 namespace haylen::plugins {
 
+void VideoPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.video");
+    definition.setName("Video");
+    definition.provide(*this);
+    definition.hook<&VideoPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+}
+
 void VideoPlugin::stop(core::Engine&) {
     for (const std::shared_ptr<graphics::Video>& video : videos) {
         video->close();
@@ -23,7 +30,7 @@ void VideoPlugin::stop(core::Engine&) {
 }
 
 // A video plays on real time, so the time scale never changes its speed, while its process mode decides whether the pause of the game holds it. Signals of a video may release videos, so the frame walks a copy.
-void VideoPlugin::beginFrame(core::Engine& engine, float) {
+void VideoPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     const core::FrameClock& clock = engine.getClock();
     updating.assign(videos.begin(), videos.end());
     animating = false;

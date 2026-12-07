@@ -266,7 +266,7 @@ int Animation2DBinding::animationCountsTicks(lua_State* L) {
 
 int Animation2DBinding::newAnimator(lua_State* L) {
     const auto animator = std::make_shared<haylen::animation2d::Animator>();
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Animation2DPlugin>().track(animator);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Animation2DPlugin>().track(animator);
     lua::Userdata::emplace<haylen::animation2d::Animator>(L, animator);
     return 1;
 }

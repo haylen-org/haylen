@@ -14,7 +14,7 @@
 namespace haylen::lua::storage {
 
 haylen::plugins::StoragePlugin& PreferencesBinding::getPlugin(lua_State* L) {
-    return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::StoragePlugin>();
+    return lua::Runtime::getEngine(L).getService<haylen::plugins::StoragePlugin>();
 }
 
 // Reads a preference with `get(key[, default])`.

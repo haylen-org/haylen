@@ -11,7 +11,7 @@
 
 namespace haylen::lua {
 
-Promise::Promise(haylen::core::Engine& engine) : promise(std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime())) {}
+Promise::Promise(haylen::core::Engine& engine) : promise(std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime())) {}
 
 bool Promise::isPromise(lua_State* L, int index) {
     return luaL_testudata(L, index, kVarnType) != nullptr;

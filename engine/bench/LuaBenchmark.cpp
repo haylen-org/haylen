@@ -5,6 +5,7 @@
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/Application.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -18,10 +19,11 @@ class LuaBenchmark final {
         platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-lua-benchmark");
         const std::shared_ptr<io::Package> package = io::Package::open(folder);
         auto application = std::make_unique<lua::Application>();
-        core::AppConfig config = core::AppConfig::fromPackage(*package, application->getSections());
+        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
+        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
         application->configure(config);
 
-        core::Engine engine(host, package, std::move(config), std::move(application));
+        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
         engine.start();
 
         while (engine.isRunning() && engine.getError() == nullptr) {

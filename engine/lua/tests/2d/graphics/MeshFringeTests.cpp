@@ -55,7 +55,7 @@ TEST_F(MeshFringeTest, DrawsMeshesWithFadedOutlines) {
     // clang-format off
     const auto render = [&](bool fadeEdges) {
         return test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-            haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(haylen::graphics2d::Camera{});
             renderer.drawMesh({}, quad, triangles, {}, fadeEdges);
         }).vertices;

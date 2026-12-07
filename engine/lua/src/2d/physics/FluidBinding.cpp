@@ -151,7 +151,7 @@ int FluidBinding::draw(lua_State* L) {
     }
 
     if (fluid.size() > 0) {
-        lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawMetaballs(fluid.getPositions(), ball, style, lua::TypeConverter2D::readDrawOrder(L, 2, {kDrawFields}));
+        lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawMetaballs(fluid.getPositions(), ball, style, lua::TypeConverter2D::readDrawOrder(L, 2, {kDrawFields}));
     }
 
     return 0;

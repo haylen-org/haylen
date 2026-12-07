@@ -717,7 +717,7 @@ The backends live in the `physics3d::BackendRegistry` of the `plugins::Physics3D
 
 ```cpp
 void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {
-    haylen::physics3d::BackendRegistry& backends = engine.getPlugin<haylen::plugins::Physics3DPlugin>().getBackends();
+    haylen::physics3d::BackendRegistry& backends = engine.getService<haylen::plugins::Physics3DPlugin>().getBackends();
     backends.add(std::make_unique<AcmeBackend>());
     backends.select("acme");
 }

@@ -47,11 +47,11 @@ class BoneAttachment3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] plugins::Animation3DPlugin& plugin() {
-        return app.engine().getPlugin<plugins::Animation3DPlugin>();
+        return app.engine().getService<plugins::Animation3DPlugin>();
     }
 
     [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree() {
-        return app.engine().getPlugin<plugins::Nodes3DPlugin>().createTree();
+        return app.engine().getService<plugins::Nodes3DPlugin>().createTree();
     }
 
     static void expectNear(math::Vec3 actual, math::Vec3 expected) {

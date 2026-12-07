@@ -248,11 +248,12 @@ class NamespaceScope:
         return len(parts) > 1 and (parts[-2][:1].isupper() or parts[-2].endswith("<>"))
 
     @staticmethod
-    def problems(text: str) -> list[str]:
+    def problems(text: str, c_source: bool = False) -> list[str]:
+        """The problems of a source, where every function and variable of a source of C has C linkage, as those of a block `extern "C"` have in C++."""
         code = NamespaceScope.stripped(text)
         found = []
         for statement, linkage in NamespaceScope.statements(code):
-            problem = NamespaceScope.problem(statement, linkage)
+            problem = NamespaceScope.problem(statement, linkage or c_source)
             if problem:
                 found.append(problem)
         return found

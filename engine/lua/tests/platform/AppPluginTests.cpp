@@ -10,12 +10,14 @@
 
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Module.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
-#include "haylen/plugins/Plugin.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::platform {
@@ -23,12 +25,17 @@ namespace haylen::lua::platform {
 class AppPluginTest : public ::testing::Test {
   protected:
     // A plugin of an app, which counts the updates it saw.
-    class CounterPlugin final : public haylen::plugins::Plugin {
+    class CounterPlugin final : public haylen::core::Plugin {
       public:
-        [[nodiscard]] std::string_view getName() const noexcept override {
-            return "counter";
+        static constexpr std::string_view kService = "game.CounterPlugin";
+
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("game.counter");
+            definition.setName("Counter");
+            definition.provide(*this);
+            definition.hook<&CounterPlugin::update>(haylen::core::PluginDefinition::kUpdate);
         }
-        void update(haylen::core::Engine&, float) override {
+        void update(haylen::core::Engine&, const StageContext&) {
             ++updates;
         }
 
@@ -47,7 +54,7 @@ class AppPluginTest : public ::testing::Test {
 
       private:
         static int getUpdates(lua_State* L) {
-            lua_pushinteger(L, lua::Runtime::getEngine(L).getPlugin<CounterPlugin>().updates);
+            lua_pushinteger(L, lua::Runtime::getEngine(L).getService<CounterPlugin>().updates);
             return 1;
         }
 
@@ -81,15 +88,18 @@ class AppPluginTest : public ::testing::Test {
         std::vector<std::string>& order;
     };
 
-    // Adds the plugin and its module before the Lua of the app runs, the way a C++ app keeps a Lua application. The script plugin runs already, so the module installs at once.
+    // Adds the plugin to the set of the engine and its module before the Lua of the app runs, the way a C++ app keeps a Lua application. The script plugin runs already, so the module installs at once.
     class PluginApplication final : public haylen::core::Application {
       public:
-        void addPlugins(haylen::core::Engine& engine) override {
-            application.addPlugins(engine);
+        void configurePlugins(haylen::core::PluginSet& set) override {
+            application.configurePlugins(set);
+            set.add(std::make_unique<CounterPlugin>());
+        }
+        void configure(haylen::core::AppConfig& config) override {
+            application.configure(config);
         }
         void start(haylen::core::Engine& engine) override {
-            engine.addPlugin(std::make_unique<CounterPlugin>());
-            engine.getPlugin<lua::ScriptPlugin>().addModule(std::make_unique<CounterModule>());
+            engine.getService<lua::ScriptPlugin>().addModule(std::make_unique<CounterModule>());
             application.start(engine);
         }
         void stop(haylen::core::Engine& engine) override {
@@ -105,21 +115,19 @@ TEST_F(AppPluginTest, RunsAPluginOfTheAppWithItsLuaModule) {
     test::LuaFixture fixture({{"source/main.lua", "counter = require('game.counter') before = counter.updates()"}}, std::make_unique<PluginApplication>());
     fixture.frames(3);
     EXPECT_EQ(fixture.lua("return before .. ' ' .. counter.updates()"), "0 3");
-    EXPECT_NE(fixture.engine().getPlugins().find("counter"), nullptr);
+    EXPECT_NE(fixture.engine().findService<CounterPlugin>(), nullptr);
 }
 
 // The modules of the engine install in order when the script plugin starts, and a module added later installs at once, after them.
 TEST_F(AppPluginTest, InstallsModulesInOrderAndAModuleAddedAfterTheStartAtOnce) {
     std::vector<std::string> installed;
-    test::LuaFixture fixture;
-    lua::ScriptPlugin& script = fixture.engine().getPlugin<lua::ScriptPlugin>();
+    test::LuaFixture fixture({}, std::make_unique<PluginApplication>());
+    lua::ScriptPlugin& script = fixture.engine().getService<lua::ScriptPlugin>();
     script.addModule(std::make_unique<OrderModule>("game.first", installed));
     script.addModule(std::make_unique<OrderModule>("game.second", installed));
     EXPECT_EQ(installed, (std::vector<std::string>{"game.first", "game.second"}));
     EXPECT_THROW(script.addModule(std::make_unique<OrderModule>("game.first", installed)), std::invalid_argument);
 
-    script.addModule(std::make_unique<CounterModule>());
-    fixture.engine().addPlugin(std::make_unique<CounterPlugin>());
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return require('game.counter').updates()"), "2");
 }

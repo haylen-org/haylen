@@ -1,0 +1,86 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/EventBus.hpp"
+
+namespace haylen::core {
+
+class PluginScope;
+class PluginSet;
+class ServiceRegistry;
+
+// The kernel of the process, which every engine of the process stands on: the names, the log, the accounting of memory, the plugins of the process with their services, and the events that those plugins publish for the engine that runs. The platform runtime configures it with the plugins of the process and runs its launch phases at the points of the platform that they name, so the plugins of the process start once and outlive every engine.
+class Kernel final {
+  public:
+    // The launch phases in the order they run: before anything else, once the application object of the platform exists, and right before the first engine.
+    enum class Phase : std::uint8_t {
+        Early,
+        Platform,
+        Ready,
+    };
+
+    // The end of the process that a plugin of the process asked for while the process launched.
+    struct Exit {
+        int status = 0;
+        std::string reason;
+    };
+
+    static constexpr std::string_view kService = "haylen.core.Kernel";
+
+    Kernel();
+    ~Kernel();
+    Kernel(const Kernel&) = delete;
+    Kernel& operator=(const Kernel&) = delete;
+
+    // Names why the system forbids an app to end itself, so `haylen.core.Process.exit` answers `unsupported` with the sentence.
+    void refuseExit(std::string reason);
+
+    // Takes the plugins of the process, which the first launch phase starts. Throws `PluginSet::Error` for a set that cannot start.
+    void configure(PluginSet set);
+
+    // Runs every launch phase up to this one that has not run, the first one after the plugins of the process started, until a plugin asks to end the process.
+    void launch(Phase phase);
+
+    [[nodiscard]] bool isLaunched(Phase phase) const noexcept;
+
+    // Ends the process once the launch hook or the start of the plugin of the process that asks returns, with the status and the reason that the log keeps. Throws `ContractError` with `HAYLEN_RESULT_UNSUPPORTED` where the system forbids it and with `HAYLEN_RESULT_INVALID` once the process launched.
+    void exit(int status, std::string_view reason);
+    [[nodiscard]] const std::optional<Exit>& getExit() const noexcept;
+
+    // Stops the plugins of the process in reverse order, where the platform reports the end of the process.
+    void shutdown() noexcept;
+
+    // Queues an event for the engine that runs, or for the next one, from any thread. The type registry of that engine knows the type, which the plugin of the process registers in the start of its part of the engine.
+    template <typename T> void publish(T value) {
+        post([value = std::move(value)](EventBus& events) { events.emit(value); });
+    }
+
+    // Delivers the events that the plugins of the process published since the last call, on the frame thread of the engine that runs, and returns whether there were any.
+    bool deliver(EventBus& events);
+
+    [[nodiscard]] const HaylenKernel& getInterface() const noexcept;
+    [[nodiscard]] bool provides(std::string_view service) const;
+    [[nodiscard]] std::vector<std::string_view> getConfigSections() const;
+    [[nodiscard]] ServiceRegistry& getServices() noexcept;
+
+    // The plugins of the process that started, whose parts of the engine every engine starts first.
+    [[nodiscard]] PluginScope* getScope() noexcept;
+
+  private:
+    struct State;
+
+    static void reportCheck(std::string_view message);
+    void post(std::function<void(EventBus&)> delivery);
+
+    std::unique_ptr<State> state;
+};
+
+} // namespace haylen::core

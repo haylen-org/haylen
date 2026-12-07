@@ -23,6 +23,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -50,9 +51,10 @@ class HotReloadPluginTest : public PackageEditTest {
         explicit WatchedEngine(const std::filesystem::path& folder, std::unique_ptr<haylen::core::Application> application = std::make_unique<test::TestApplication>(nullptr)) : host(folder.parent_path() / "data") {
             host.enableDevelopment(folder);
             const std::shared_ptr<haylen::io::Package> package = haylen::io::Package::openDirectory(folder);
-            haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package);
+            haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
+            haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());
             application->configure(config);
-            engine = std::make_unique<haylen::core::Engine>(host, package, std::move(config), std::move(application));
+            engine = std::make_unique<haylen::core::Engine>(host, package, std::move(config), std::move(application), std::move(plugins));
             engine->start();
         }
 
@@ -86,9 +88,9 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     haylen::core::Engine& engine = fixture.engine();
     const std::shared_ptr<haylen::text::Font> font = engine.getAssets().font("fonts/title.ttf");
     const haylen::math::Vec2 before = font->measure("Hello", {.size = 32.0F});
-    const int uiFontSize = engine.getPlugin<haylen::plugins::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize;
+    const int uiFontSize = engine.getService<haylen::plugins::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize;
     haylen::core::Json report;
-    const haylen::core::Connection connection = engine.getPlugin<haylen::plugins::HotReloadPlugin>().reloaded.connect([&report](const haylen::plugins::HotReloadPlugin::Report& value) { report = value.toJson(); });
+    const haylen::core::Connection connection = engine.getService<haylen::plugins::HotReloadPlugin>().reloaded.connect([&report](const haylen::plugins::HotReloadPlugin::Report& value) { report = value.toJson(); });
 
     fixture.package().setFile("content/fonts/title.ttf", test::FontCollection::read("crimson-text-regular.ttf"));
     fixture.package().setFile("content/sounds/beep.wav", test::TestFiles::wav(22050, 1, std::vector<float>(22050, 0.5F)));
@@ -105,7 +107,7 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     EXPECT_EQ(font->getRevision(), 1U);
     EXPECT_EQ(engine.getAssets().font("fonts/title.ttf"), font);
     EXPECT_NE(font->measure("Hello", {.size = 32.0F}).x, before.x);
-    EXPECT_NE(engine.getPlugin<haylen::plugins::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize, uiFontSize);
+    EXPECT_NE(engine.getService<haylen::plugins::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize, uiFontSize);
     EXPECT_EQ(fixture.lua("return string.format('%.1f', beep.duration)"), "1.0");
 }
 
@@ -130,7 +132,7 @@ TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
 
     WatchedEngine watched(directory.getPath() / "hot");
     haylen::core::Engine& engine = watched.get();
-    EXPECT_TRUE(engine.getPlugin<haylen::plugins::HotReloadPlugin>().isActive());
+    EXPECT_TRUE(engine.getService<haylen::plugins::HotReloadPlugin>().isActive());
     const haylen::graphics::Texture tile = engine.getAssets().texture("tile.png");
     directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(6, 6, 0xFFFFFFFFU)));
     touch(directory.getPath() / "hot/content/tile.png", 5);
@@ -163,7 +165,7 @@ TEST_F(HotReloadPluginTest, ReloadsTheLuaOfAPluginInPlace) {
     directory.write("hot/plugins/ads/plugin.json", R"({"id": "ads", "version": "1.0.0", "implementations": {"ios": "lua"}})");
     directory.write("hot/plugins/ads/source/init.lua", "return {show = function() return 'v1' end}");
     WatchedEngine watched(directory.getPath() / "hot", std::make_unique<lua::Application>());
-    lua_State* L = watched.get().getPlugin<lua::ScriptPlugin>().getState();
+    lua_State* L = watched.get().getService<lua::ScriptPlugin>().getState();
     // clang-format off
     const auto shows = [L] {
         lua_getglobal(L, "ads");
@@ -220,7 +222,7 @@ TEST_F(HotReloadPluginTest, ScansWhileTheAppIsHalted) {
 
 TEST_F(HotReloadPluginTest, StaysIdleForShippedApps) {
     test::LuaFixture fixture;
-    EXPECT_FALSE(fixture.engine().getPlugin<haylen::plugins::HotReloadPlugin>().isActive());
+    EXPECT_FALSE(fixture.engine().getService<haylen::plugins::HotReloadPlugin>().isActive());
     EXPECT_EQ(fixture.host().getDevelopmentSession(), nullptr);
     EXPECT_FALSE(fixture.engine().isRestartRequested());
     fixture.engine().requestRestart();
@@ -251,13 +253,15 @@ TEST_F(HotReloadPluginTest, RestartsFromAFailedAppWhenHaylenJsonChanges) {
     haylen::platform::HeadlessHost host(directory.getPath() / "data");
     host.enableDevelopment(directory.getPath() / "broken");
     // clang-format off
-    haylen::core::Engine engine(host, haylen::io::Package::openDirectory(directory.getPath() / "broken"), haylen::core::AppConfig{}, std::make_unique<test::TestApplication>([](haylen::core::Engine&) {
+    auto application = std::make_unique<test::TestApplication>([](haylen::core::Engine&) {
         throw std::runtime_error("The app could not be loaded. Unknown key \"widht\".");
-    }));
+    });
     // clang-format on
+    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
+    haylen::core::Engine engine(host, haylen::io::Package::openDirectory(directory.getPath() / "broken"), haylen::core::AppConfig{}, std::move(application), std::move(plugins));
     engine.start();
     ASSERT_NE(engine.getError(), nullptr);
-    EXPECT_TRUE(engine.getPlugin<haylen::plugins::HotReloadPlugin>().isActive());
+    EXPECT_TRUE(engine.getService<haylen::plugins::HotReloadPlugin>().isActive());
 
     directory.write("broken/haylen.json", R"({"name": "Broken", "window": {"width": 100}})");
     touch(directory.getPath() / "broken/haylen.json", 5);

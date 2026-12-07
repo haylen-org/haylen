@@ -41,7 +41,7 @@ int AnimatedBatchBinding::create(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Animation2DPlugin>().track(batch);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Animation2DPlugin>().track(batch);
     lua::Userdata::emplace<haylen::animation2d::AnimatedBatch>(L, std::move(batch));
     return 1;
 }
@@ -222,7 +222,7 @@ int AnimatedBatchBinding::finished(lua_State* L) {
 }
 
 int AnimatedBatchBinding::draw(lua_State* L) {
-    check(L).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    check(L).draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 

@@ -9,6 +9,7 @@
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -54,7 +55,7 @@ class App final : public haylen::core::Application {
         }
 
         void renderUi(haylen::core::Engine& engine) override {
-            haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             haylen::text::Font& font = *engine.getDefaultFont();
             const haylen::math::Vec2 center = engine.getViewport().getSafeRect().getCenter();
             renderer.beginScreen();
@@ -102,3 +103,5 @@ class App final : public haylen::core::Application {
 std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
     return std::make_unique<app::App>();
 }
+
+void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}

@@ -16,6 +16,12 @@
 
 namespace haylen::plugins {
 
+void StoragePlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.storage");
+    definition.setName("Storage");
+    definition.provide(*this);
+}
+
 void StoragePlugin::saveQuietly(storage::Preferences& target) noexcept {
     try {
         if (target.isDirty()) {

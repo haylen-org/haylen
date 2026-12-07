@@ -17,7 +17,7 @@ void Navigation3DModule::install(haylen::core::Engine& engine, lua_State* L) {
 
     // The plugin follows a mesh of the cache from the moment it loads, so pushing it only hands it to Lua.
     // clang-format off
-    AssetsModule& assets = engine.getPlugin<ScriptPlugin>().getModule<AssetsModule>();
+    AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
     assets.registerPusher("navmesh", [](lua_State* state, const std::shared_ptr<void>& asset) {
         lua::Userdata::emplace<haylen::navigation3d::NavMesh>(state, std::static_pointer_cast<haylen::navigation3d::NavMesh>(asset));
     });

@@ -132,7 +132,7 @@ TEST_F(ShapingTest, JoinsArabicLettersAndFormsTheLamAlefLigature) {
     EXPECT_EQ(std::ranges::count(isolated(*arabic, U'ل', kArab), lamAlef[1]), 0);
 
     // A letter whose neighbour sits in another style still joins it, since every run shapes with the whole paragraph around it.
-    RichText split("[b]ب[/b]يت", {.family = family, .size = 32.0F}, fixture.engine().getPlugin<plugins::TextPlugin>().getRegistry());
+    RichText split("[b]ب[/b]يت", {.family = family, .size = 32.0F}, fixture.engine().getService<plugins::TextPlugin>().getRegistry());
     std::vector<std::uint32_t> joined;
     for (const Layout::Glyph& glyph : split.getLayout().glyphs) {
         if (glyph.character == 0) {
@@ -312,7 +312,7 @@ TEST_F(ShapingTest, BreaksCodeOnlyBetweenTokens) {
     EXPECT_EQ(code.lines.size(), 2U);
     EXPECT_FALSE(breaksInside(code));
 
-    const std::shared_ptr<RichTextRegistry> registry = fixture.engine().getPlugin<plugins::TextPlugin>().getRegistry();
+    const std::shared_ptr<RichTextRegistry> registry = fixture.engine().getService<plugins::TextPlugin>().getRegistry();
     RichText spanned("[code]local path = 'levels/forest map.json'[/code]", {.family = family, .size = 32.0F, .maxWidth = width, .balance = Balance::None}, registry);
     RichText whole("local path = 'levels/forest map.json'", {.family = family, .size = 32.0F, .maxWidth = width, .balance = Balance::None, .code = true}, registry);
     EXPECT_FALSE(breaksInside(spanned.getLayout()));
@@ -360,7 +360,7 @@ TEST_F(ShapingTest, BalancesTheLinesOfParagraphs) {
     const Layout& narrow = lay("a supercalifragilisticexpialidocious b c", {.size = 32.0F, .maxWidth = 120.0F, .balance = Balance::AllLines});
     EXPECT_LE(widest(narrow), 120.0F);
 
-    const std::shared_ptr<RichTextRegistry> registry = fixture.engine().getPlugin<plugins::TextPlugin>().getRegistry();
+    const std::shared_ptr<RichTextRegistry> registry = fixture.engine().getService<plugins::TextPlugin>().getRegistry();
     RichText broken("one two three four five six seven[br]eight", {.family = family, .size = 32.0F, .maxWidth = width}, registry);
     ASSERT_EQ(broken.getLayout().lines.size(), 3U);
     EXPECT_EQ(broken.getLayout().lines[1].begin, 24U);
@@ -368,7 +368,7 @@ TEST_F(ShapingTest, BalancesTheLinesOfParagraphs) {
 
 // Styles apply across a change of direction, and backgrounds and lines split where it changes so each grows with the reveal from its own start.
 TEST_F(ShapingTest, SpansStylesAcrossDirections) {
-    const std::shared_ptr<RichTextRegistry> registry = fixture.engine().getPlugin<plugins::TextPlugin>().getRegistry();
+    const std::shared_ptr<RichTextRegistry> registry = fixture.engine().getService<plugins::TextPlugin>().getRegistry();
     RichText mixed("[u]שלום abc[/u] [color=red]مرحبا[/color]", {.family = family, .size = 32.0F}, registry);
     const Layout& layout = mixed.getLayout();
     std::vector<const Layout::Box*> underlines;
@@ -394,7 +394,7 @@ TEST_F(ShapingTest, SpansStylesAcrossDirections) {
 
 // The typewriter reveals characters in reading order, which starts at the right of right-to-left text, and a partly revealed underline grows from there.
 TEST_F(ShapingTest, RevealsInReadingOrder) {
-    const std::shared_ptr<RichTextRegistry> registry = fixture.engine().getPlugin<plugins::TextPlugin>().getRegistry();
+    const std::shared_ptr<RichTextRegistry> registry = fixture.engine().getService<plugins::TextPlugin>().getRegistry();
     RichText typed("[u]سلام دنیا[/u]", {.family = family, .size = 32.0F, .revealSpeed = 10.0F}, registry);
     typed.setVisibleCharacters(2);
     const Layout& frame = typed.getFrame();

@@ -38,7 +38,7 @@ int InspectorBinding::inspect(lua_State* L) {
     const std::string_view text = lua_isnoneornil(L, 1) ? std::string_view() : lua::Stack::read<std::string_view>(L, 1);
     const std::vector<std::string> path = haylen::debug::Inspector::splitPath(text);
     haylen::debug::Inspector::Listing listing;
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().getInspector().list(path, listing);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().getInspector().list(path, listing);
     const std::vector<haylen::debug::Inspector::Entry>& entries = listing.entries;
     lua_createtable(L, static_cast<int>(entries.size()), 0);
     for (std::size_t index = 0; index < entries.size(); ++index) {
@@ -61,34 +61,34 @@ int InspectorBinding::inspect(lua_State* L) {
 }
 
 int InspectorBinding::setInspectorVisible(lua_State* L) {
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().setInspectorVisible(lua::Stack::read<bool>(L, 1));
+    lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().setInspectorVisible(lua::Stack::read<bool>(L, 1));
     return 0;
 }
 
 int InspectorBinding::inspectorVisible(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().isInspectorVisible());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().isInspectorVisible());
     return 1;
 }
 
 // Picks the key that shows and hides the inspector with `setInspectorKey(name)`, or turns the shortcut off with `nil`.
 int InspectorBinding::setInspectorKey(lua_State* L) {
     const std::optional<haylen::input::Key> key = lua_isnoneornil(L, 1) ? std::nullopt : std::optional<haylen::input::Key>(lua::Stack::read<haylen::input::Key>(L, 1));
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().setInspectorKey(key);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().setInspectorKey(key);
     return 0;
 }
 
 int InspectorBinding::inspectorKey(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().getInspectorKey());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().getInspectorKey());
     return 1;
 }
 
 int InspectorBinding::setPicking(lua_State* L) {
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().setPicking(lua::Stack::read<bool>(L, 1));
+    lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().setPicking(lua::Stack::read<bool>(L, 1));
     return 0;
 }
 
 int InspectorBinding::picking(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().isPicking());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().isPicking());
     return 1;
 }
 

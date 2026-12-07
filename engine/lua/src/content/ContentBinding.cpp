@@ -243,7 +243,7 @@ int ContentBinding::prefetch(lua_State* L) {
     engine.getContent().prefetch(paths, std::move(onProgress), [&engine, promise, group, paths](std::optional<haylen::content::Error> failure) {
         if (failure) {
             haylen::core::Log::warning("{} did not reach the device ahead of time: {}", describeAssets(group, paths), failure->what());
-            reject(engine.getPlugin<lua::ScriptPlugin>().getState(), promise, *failure);
+            reject(engine.getService<lua::ScriptPlugin>().getState(), promise, *failure);
             return;
         }
 
@@ -260,7 +260,7 @@ int ContentBinding::check(lua_State* L) {
     // clang-format off
     engine.getContent().check([&engine, promise](std::optional<haylen::content::ContentManager::Update> found, std::optional<haylen::content::Error> failure) {
         if (failure) {
-            reject(engine.getPlugin<lua::ScriptPlugin>().getState(), promise, *failure);
+            reject(engine.getService<lua::ScriptPlugin>().getState(), promise, *failure);
             return;
         }
 
@@ -278,7 +278,7 @@ int ContentBinding::download(lua_State* L) {
     // clang-format off
     engine.getContent().download(std::move(onProgress), [&engine, promise](std::optional<haylen::content::Error> failure) {
         if (failure) {
-            reject(engine.getPlugin<lua::ScriptPlugin>().getState(), promise, *failure);
+            reject(engine.getService<lua::ScriptPlugin>().getState(), promise, *failure);
             return;
         }
 

@@ -104,7 +104,7 @@ TEST(SpriteLayoutTest, DrawsAndUpdatesSpritesFromBuffersInLua) {
     EXPECT_EQ(fixture.lua("return summary"), "4 10.0,20.0 60.0 0.0 3.0,0.0,3.0");
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 8U);
+    EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 8U);
 
     EXPECT_NE(fixture.lua("graphics2d.beginScreen() graphics2d.drawBatch(graphics.whiteTexture(), buffer, {width = 4})").find("needs the fields each sprite takes"), std::string::npos);
     EXPECT_NE(fixture.lua("batch:writeFields(buffer, {'x', 'depth'})").find("unknown value 'depth'"), std::string::npos);

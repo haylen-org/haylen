@@ -26,7 +26,7 @@ class RichTextComponentTest : public ::testing::Test, public test::UiFixture {
     }
 
     [[nodiscard]] std::size_t drawnSprites() {
-        return getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
+        return getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites;
     }
 };
 

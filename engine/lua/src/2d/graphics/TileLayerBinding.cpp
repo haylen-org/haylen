@@ -88,7 +88,7 @@ int TileLayerBinding::draw(lua_State* L) {
     haylen::graphics2d::TileLayer& layer = check(L);
     const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 2);
     const haylen::math::Vec2 offset{lua::Converter<float>::readOr(L, 3, 0.0), lua::Converter<float>::readOr(L, 4, 0.0)};
-    layer.draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), order, offset);
+    layer.draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), order, offset);
     return 0;
 }
 

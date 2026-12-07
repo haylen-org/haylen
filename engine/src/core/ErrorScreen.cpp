@@ -159,7 +159,7 @@ bool ErrorScreen::isShown(Action action) const {
 }
 
 bool ErrorScreen::isInDevelopment() const {
-    const auto* hotReload = engine.getPlugins().find<plugins::HotReloadPlugin>();
+    const auto* hotReload = engine.findService<plugins::HotReloadPlugin>();
     return hotReload != nullptr && hotReload->isActive();
 }
 

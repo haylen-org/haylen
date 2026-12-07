@@ -26,7 +26,7 @@ UiFixture::UiFixture(std::unique_ptr<EngineFixture> engineFixture) : fixture(std
 }
 
 plugins::UiPlugin& UiFixture::getUi() {
-    return getEngine().getPlugin<plugins::UiPlugin>();
+    return getEngine().getService<plugins::UiPlugin>();
 }
 
 std::shared_ptr<ui::Gui> UiFixture::mount(const std::string& json, ui::Placement placement, int layer) {

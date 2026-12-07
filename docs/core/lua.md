@@ -751,7 +751,7 @@ A C++ project can add Lua modules of its own, backed by a plugin of its own, whi
 
 A plugin of the engine knows nothing of Lua, so a project gives its plugin a Lua module of its own: a class that derives from `haylen::lua::Module` of `haylen/lua/Module.hpp`. The module names itself with `getName` and registers its Lua modules in `install` with `Binding::preload`. Then `require` builds the module table the first time a script asks for it. `Binding::preload` adds the module to the Varn runtime of the engine with `varn::runtime::Runtime::addModule`. A name that a module of Varn, such as `json`, or another module of the engine already has raises `std::runtime_error` with `The Lua module "<name>" cannot be added, because a built-in module, such as "json", or another module of the engine already has its name. Give the module another name.`, which the error screen shows. The application adds the module to the `lua::ScriptPlugin` with `ScriptPlugin::addModule`, which installs it at once in a Lua state that already runs.
 
-This complete source file adds an `app.score` module to a Lua app. Like the built-in modules, the module keeps its Lua entry points as private static methods, and the plugin keeps the state that the module reaches through the engine.
+This complete source file adds an `app.score` module to a Lua app. Like the built-in modules, the module keeps its Lua entry points as private static methods, and the plugin keeps the state that the module reaches through the engine as the service that its class names in `kService`, as the [plugins guide](plugins.md) describes.
 
 ```cpp
 #include <algorithm>
@@ -766,15 +766,21 @@ This complete source file adds an `app.score` module to a Lua app. Like the buil
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/plugins/Plugin.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
 
 namespace app {
 
 // Keeps the best score of the session.
-class ScorePlugin final : public haylen::plugins::Plugin {
+class ScorePlugin final : public haylen::core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "score";
+    static constexpr std::string_view kService = "app.ScorePlugin";
+
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("app.score");
+        definition.setName("Score");
+        definition.provide(*this);
     }
 
     int submit(int points) {
@@ -803,7 +809,7 @@ class ScoreModule final : public haylen::lua::Module {
 
   private:
     static ScorePlugin& getPlugin(lua_State* L) {
-        return haylen::lua::Runtime::getEngine(L).getPlugin<ScorePlugin>();
+        return haylen::lua::Runtime::getEngine(L).getService<ScorePlugin>();
     }
 
     static int luaSubmit(lua_State* L) {
@@ -830,13 +836,13 @@ class ScoreModule final : public haylen::lua::Module {
 // Adds the script plugin and the plugin of the score, then runs `source/main.lua` exactly like an app written only in Lua.
 class App final : public haylen::core::Application {
   public:
-    void addPlugins(haylen::core::Engine& engine) override {
-        script.addPlugins(engine);
-        engine.addPlugin(std::make_unique<ScorePlugin>());
+    void configurePlugins(haylen::core::PluginSet& set) override {
+        script.configurePlugins(set);
+        set.add(std::make_unique<ScorePlugin>());
     }
 
     void start(haylen::core::Engine& engine) override {
-        engine.getPlugin<haylen::lua::ScriptPlugin>().addModule(std::make_unique<ScoreModule>());
+        engine.getService<haylen::lua::ScriptPlugin>().addModule(std::make_unique<ScoreModule>());
         script.start(engine);
     }
 
@@ -849,6 +855,8 @@ class App final : public haylen::core::Application {
 std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
     return std::make_unique<app::App>();
 }
+
+void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}
 ```
 
 Scripts use the module like any other.

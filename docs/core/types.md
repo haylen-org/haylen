@@ -107,7 +107,7 @@ The debug plugin shows the objects that native code watches under the root `obje
 ```cpp
 #include "haylen/plugins/DebugPlugin.hpp"
 
-haylen::plugins::DebugPlugin& debug = engine.getPlugin<haylen::plugins::DebugPlugin>();
+haylen::plugins::DebugPlugin& debug = engine.getService<haylen::plugins::DebugPlugin>();
 debug.watch("spinner", spinner, spinner.lifetime.getLifetime());
 ```
 

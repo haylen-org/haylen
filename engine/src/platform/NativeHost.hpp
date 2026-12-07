@@ -131,6 +131,7 @@ class NativeHost : public Host {
     [[nodiscard]] std::string getNetworkRequirement() const override;
     void openScreen(const ScreenRequest& request) override;
     void cancelScreen(std::uint64_t id) override;
+    [[nodiscard]] core::Kernel& getKernel() noexcept override;
     [[nodiscard]] DevelopmentSession* getDevelopmentSession() const noexcept override {
         return developmentSession.get();
     }

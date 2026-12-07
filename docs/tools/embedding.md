@@ -7,9 +7,9 @@ This guide is for C++ developers who add Haylen to a CMake project of their own.
 | Name | Kind | Purpose |
 | --- | --- | --- |
 | `haylen::engine` | Library target, the alias of `haylen-engine` | The whole C++ API, the core of the engine, which holds nothing of Lua. Its include folder is `engine/include`, and it carries the C++20 requirement to every target that links it. In browser builds it also carries `-fwasm-exceptions` and `-sSUPPORT_LONGJMP=wasm`, because Lua errors unwind as C++ exceptions and yields jump back to their resume with `longjmp`, both native to WebAssembly. |
-| `haylen::runtime` | Library target, the alias of `haylen-runtime` | The player, the native host, the platform services, the platform layer, which opens the window, runs the frames and holds the entry point, and the GPU devices, which draw the frames. Linking it turns an executable into a Haylen app, whose sources must define `haylen::core::Application::create()`. In a source build it is an object library, so the entry points always reach the final binary. |
+| `haylen::runtime` | Library target, the alias of `haylen-runtime` | The player, the native host, the platform services, the platform layer, which opens the window, runs the frames and holds the entry point, and the GPU devices, which draw the frames. Linking it turns an executable into a Haylen app, whose sources must define `haylen::core::Application::create()` and `haylen::core::Application::configureProcess`. In a source build it is an object library, so the entry points always reach the final binary. |
 | `haylen::lua` | Library target, the alias of `haylen-lua` | The Lua layer: the toolkit of bindings in `engine/lua/include`, the binding of every context, the Lua modules, the runtime of the scripts of an app and the Lua development tools, with the Lua runtime of Varn. It links `haylen::engine`, and only an app that runs Lua links it. |
-| `haylen::player` | Object library target, the alias of `haylen-player` | The Lua player, which links `haylen::lua`, the object that defines `haylen::core::Application::create()` with the application that runs `source/main.lua`. A Lua app links it, and a C++ app defines the function in its own sources instead, so every app holds exactly one. |
+| `haylen::player` | Object library target, the alias of `haylen-player` | The Lua player, which links `haylen::lua`, the object that defines `haylen::core::Application::create()` with the application that runs `source/main.lua`, and `configureProcess`, which adds no plugin of the process. A Lua app links it, and a C++ app defines the function in its own sources instead, so every app holds exactly one. |
 | `haylen::native` | Interface target of the SDK | The headers of the native API, `haylen/platform/native/HaylenNative.h`, with nlohmann/json, for the native libraries of apps and plugins, which link no engine. |
 | `haylen_add_app` | CMake function | Builds the binary of an app for the platform of the build, as [haylen_add_app](#haylen_add_app) explains. |
 
@@ -151,7 +151,7 @@ haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SOURCES <files>...] CONTEN
 | --- | --- |
 | `<target>` | The name of the executable, or of the shared library on Android. |
 | `LUA` | The app runs its Lua modules in the player of the engine. The function links `haylen::player`, whose application runs `source/main.lua`, so a Lua app takes no sources. |
-| `CPP` | The app compiles `SOURCES`, which define `haylen::core::Application::create()`. The function never links the player, so every app holds exactly one application, and without `WITH_LUA` it links nothing of Lua. |
+| `CPP` | The app compiles `SOURCES`, which define `haylen::core::Application::create()` and `haylen::core::Application::configureProcess`. The function never links the player, so every app holds exactly one application, and without `WITH_LUA` it links nothing of Lua. |
 | `WITH_LUA` | A C++ app whose application runs Lua. The function links the Lua layer `haylen::lua`, as the `cpp.lua` of `haylen.json` asks the backends to. |
 | `CONSOLE` | A Windows app in the console subsystem, which opens a console with the app and starts at the same entry point of the runtime, as `platforms.windows.console` of `haylen.json` asks the desktop backend to. The other systems ignore it. |
 | `SOURCES` | The source files of a C++ app, such as its application and the native handlers of the platform bridge. |
@@ -214,7 +214,7 @@ A C++ app is an app like any other, whose `haylen.json` names its kind and its s
 }
 ```
 
-The key `sources` lists the folders and files of C, C++, Objective-C and Objective-C++ sources, relative to the app folder, which define `haylen::core::Application::create()`. The keys `includeDirectories` and `definitions` are optional. Without `--target`, `haylen app run <folder>` builds a C++ app for this machine, with the target `macos`, `windows` or `linux`, and `--target` builds it for any other target, as the [distribution guide](distribution.md) describes.
+The key `sources` lists the folders and files of C, C++, Objective-C and Objective-C++ sources, relative to the app folder, which define `haylen::core::Application::create()` and `haylen::core::Application::configureProcess`. The keys `includeDirectories` and `definitions` are optional. Without `--target`, `haylen app run <folder>` builds a C++ app for this machine, with the target `macos`, `windows` or `linux`, and `--target` builds it for any other target, as the [distribution guide](distribution.md) describes.
 
 ```sh
 haylen new ~/apps/my-game --kind cpp
@@ -260,7 +260,7 @@ class EmbeddingApp final : public haylen::core::Application {
         }
 
         void renderUi(haylen::core::Engine& engine) override {
-            haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             const haylen::math::Rect safe = engine.getViewport().getSafeRect();
             const haylen::math::Vec2 center = safe.getCenter() + haylen::math::Vec2{std::cos(angle), std::sin(angle)} * 200.0F;
             renderer.beginScreen();
@@ -278,25 +278,27 @@ class EmbeddingApp final : public haylen::core::Application {
 std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
     return std::make_unique<embedding::EmbeddingApp>();
 }
+
+void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}
 ```
 
 The class `core::Application` has these hooks:
 
-- `getSections()` names the sections of `haylen.json` that the app reads itself, which `AppConfig::sections` keeps as `haylen.json` wrote them. The engine refuses every other key that it does not read, and a `lua::Application` names the `lua` section.
+- The static `configureProcess(PluginSet&)`, which the sources define next to `create`, adds the plugins of the process, which start once before the first engine and outlive every engine, and adds nothing in most apps.
+- `configurePlugins(PluginSet&)` changes the plugin set of each engine before any plugin starts: it adds the plugins of the app after the plugins of the engine, removes built-ins and chooses the provider of a service. The definitions of the plugins name the sections of `haylen.json` that they read, which `AppConfig::sections` keeps as `haylen.json` wrote them, and the engine refuses every other key that it does not read.
 - `configure(AppConfig&)` runs before the window exists, may change the configuration read from `haylen.json` and reads the sections of the app, whose errors fail the app with their reason.
-- `addPlugins(Engine&)` runs when the engine is made, and adds the plugins of the app after the plugins of the engine.
 - `start(Engine&)` runs once the engine is ready.
 - `stop(Engine&)` runs when the app ends.
 
-The class `core::Engine` gives access to every service, such as `getFrameComposer()`, `getScenes()`, `getAssets()`, `getAudio()`, `getInput()`, `getActions()`, `getTimers()`, `getTweens()`, `getJobs()` and `getPlatform()`, and to every plugin through `getPlugin`, such as the 2D renderer of `getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer()`. A `core::Scene` has the same callbacks as a Lua scene. A C++ app links nothing of Lua unless the key `lua` of its `cpp` section is `true`, which links the Lua layer, and then it runs Lua by delegating to a `lua::Application`, as the [Lua guide](../core/lua.md#extending-the-engine-from-c) shows. The [distribution guide](distribution.md#c-apps-and-lua) lists what a C++ app has without Lua and with it.
+The class `core::Engine` gives access to every service, such as `getFrameComposer()`, `getScenes()`, `getAssets()`, `getAudio()`, `getInput()`, `getActions()`, `getTimers()`, `getTweens()`, `getJobs()` and `getPlatform()`, and to every plugin through the service of its class with `getService`, such as the 2D renderer of `getService<haylen::plugins::Graphics2DPlugin>().getRenderer()`. A `core::Scene` has the same callbacks as a Lua scene. A C++ app links nothing of Lua unless the key `lua` of its `cpp` section is `true`, which links the Lua layer, and then it runs Lua by delegating to a `lua::Application`, as the [Lua guide](../core/lua.md#extending-the-engine-from-c) shows. The [distribution guide](distribution.md#c-apps-and-lua) lists what a C++ app has without Lua and with it.
 
 ## Plugins of an app
 
-A C++ app extends the engine with plugins of its own, through the `haylen::plugins::Plugin` interface of the built-in plugins. The [architecture guide](../core/architecture.md#plugins) lists every hook of a plugin, and [adding a plugin](../core/architecture.md#adding-a-plugin) shows how an application adds one and finds it again.
+A C++ app extends the engine with plugins of its own, through the plugin contract of the built-in plugins and its face of C++, `haylen::core::Plugin`. The [plugins guide](../core/plugins.md) describes the definition, the stages, the services and the scopes of a plugin, and [adding a plugin](../core/architecture.md#adding-a-plugin) shows how an application adds one and finds it again.
 
 A plugin is the place for native code that a C++ app compiles itself:
 
-- A C++ SDK, pumped from `update`.
+- A C++ SDK, started once in `startProcess` by a plugin of the process and pumped from a hook of `haylen.stage.update`.
 - Handlers of the platform bridge, registered in `start` with `engine.getPlatform().registerHandler`.
 - A Lua module, a `lua::Module` that installs it with the binding toolkit. Its `Binding::preload` adds the module to the Varn runtime of the engine, and refuses a name that a module of Varn or another module of the engine already has.
 

@@ -5,7 +5,8 @@
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
-#include "haylen/plugins/Plugin.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 
 namespace haylen::debug {
 class DebugDraw;
@@ -18,7 +19,7 @@ class World;
 namespace haylen::plugins {
 
 // Keeps the Box2D worlds of the app and draws the bodies, shapes, joints and contacts of every live world for the `physics` debug drawing.
-class Physics2DPlugin final : public Plugin {
+class Physics2DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kDrawing = "physics";
 
@@ -41,9 +42,9 @@ class Physics2DPlugin final : public Plugin {
         bool blocked = false;
     };
 
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "physics2d";
-    }
+    static constexpr std::string_view kService = "haylen.physics2d.Physics2DPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 

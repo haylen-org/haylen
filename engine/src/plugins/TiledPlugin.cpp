@@ -26,6 +26,12 @@
 
 namespace haylen::plugins {
 
+void TiledPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.tiled");
+    definition.setName("Tiled maps");
+    definition.provide(*this);
+}
+
 struct TiledPlugin::DecodedImage {
     graphics::TextureImage image;
     bool keyed = false;

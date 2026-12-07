@@ -279,7 +279,7 @@ int Nodes2DBinding::newTree(lua_State* L) {
         clearData(destroying != nullptr ? destroying : main, raw, node.getKey());
     });
     // clang-format on
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Nodes2DPlugin>().track(tree);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Nodes2DPlugin>().track(tree);
     lua::Userdata::emplace<haylen::nodes2d::NodeTree>(L, std::move(tree));
     lua_getfield(L, LUA_REGISTRYINDEX, kTrees);
     lua_pushvalue(L, -2);
@@ -351,7 +351,7 @@ int Nodes2DBinding::treeUpdate(lua_State* L) {
 // While a pick looks for its hit, the tree tells the inspector which Lua value its tags name.
 int Nodes2DBinding::treeDraw(lua_State* L) {
     haylen::nodes2d::NodeTree& tree = checkTree(L, 1);
-    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
     if (renderer.isPickSearching()) {
         lua::debug::PickRegistry::remember(L, 1, lua::debug::PickRegistry::ownerOf(&tree), &lua::Binding::native<&pickNode>);
     }

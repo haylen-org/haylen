@@ -26,7 +26,18 @@
 
 namespace haylen::lua {
 
-ScriptPlugin::ScriptPlugin(const Config& settings) : config(std::make_unique<const Config>(settings)), warnings(std::make_unique<Warnings>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
+void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
+    definition.setId("haylen.lua");
+    definition.setName("Lua");
+    definition.provide(*this);
+    definition.readSection(Config::kSection);
+    definition.hook<&ScriptPlugin::fixedUpdate>(haylen::core::PluginDefinition::kFixedUpdate);
+    definition.hook<&ScriptPlugin::update>(haylen::core::PluginDefinition::kUpdate);
+    definition.hook<&ScriptPlugin::render>(haylen::core::PluginDefinition::kRender);
+    definition.hook<&ScriptPlugin::renderUi>(haylen::core::PluginDefinition::kUi);
+}
+
+ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
     lua::modules::BuiltInModules::registerAll(modules);
 }
 
@@ -42,7 +53,9 @@ ScriptPlugin::~ScriptPlugin() {
     }
 }
 
+// The plugin reads the settings of the `lua` section of `haylen.json` as it starts, which the application validated before the engine started.
 void ScriptPlugin::start(haylen::core::Engine& engine) {
+    config = std::make_unique<const Config>(Config::fromConfig(engine.getConfig()));
     owner = &engine;
     session = engine.getDevelopmentSession();
     runtime = std::make_unique<varn::runtime::Runtime>(engine.getJobs().getScheduler(), std::vector<std::string>{"haylen", std::string(engine.getPackage().getName())}, 1);
@@ -118,20 +131,23 @@ void ScriptPlugin::event(haylen::core::Engine& engine, const haylen::platform::E
     }
 }
 
-void ScriptPlugin::fixedUpdate(haylen::core::Engine& engine, float stepSeconds) {
+void ScriptPlugin::fixedUpdate(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context) {
+    const float stepSeconds = context.step;
     autoloads->fixedUpdate(engine, stepSeconds);
 }
 
-void ScriptPlugin::update(haylen::core::Engine& engine, float deltaSeconds) {
+void ScriptPlugin::update(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context) {
+    const float deltaSeconds = context.delta;
     autoloads->update(engine, deltaSeconds);
     jobs->update();
 }
 
-void ScriptPlugin::render(haylen::core::Engine&) {
+void ScriptPlugin::render(haylen::core::Engine&, const haylen::core::Plugin::StageContext&) {
     autoloads->render();
 }
 
-void ScriptPlugin::renderUi(haylen::core::Engine&, const haylen::core::SceneView& view) {
+void ScriptPlugin::renderUi(haylen::core::Engine&, const haylen::core::Plugin::StageContext& context) {
+    const haylen::core::SceneView& view = *context.view;
     if (view.current) {
         autoloads->renderUi();
     }

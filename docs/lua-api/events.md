@@ -208,7 +208,7 @@ A scene that C++ code pushed arrives as `false` in the fields `scene`, `from` an
 | `appErrorRaised` | An error stopped the app and the error screen shows. Queued. | The report `{code, phase, message, file, line, traceback, frames}` of the error, with `callback` for an error of the execution budget, which the web page also receives in `onError`, as [errors and stack traces](../core/lua.md#errors-and-stack-traces) describes and the [error records](../tools/build.md#error-records) of the web explain field by field. |
 | `appRecovered` | The app leaves the error screen, through the `Back to the app` button of a [recoverable](haylen.md#haylensetrecoverablerecoverable) app or `haylen.recover()`. It arrives at the start of the next frame, before the app updates again. | The report of the error, like `appErrorRaised`. |
 | `paused`, `unpaused` | The function [`haylen.setPaused`](haylen.md#haylensetpausedpaused) changed the pause of the game. | None. |
-| `pluginStarted`, `pluginStopped` | A plugin started or stopped. The built-in plugins start before any script runs. | `{name}` |
+| `pluginStarted`, `pluginStopped` | A plugin of the engine started or stopped, with its id. The built-in plugins start before any script runs. | `{id}` |
 | `autoloadStarted`, `autoloadStopped` | An autoload started or stopped. | `{name}` |
 
 ```lua

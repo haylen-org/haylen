@@ -17,13 +17,13 @@ class NetPluginTest : public haylen::net::WebSocketFixture {};
 TEST_F(NetPluginTest, PumpsSocketsWithoutAllocating) {
     const EchoServer server;
     test::LuaFixture fixture;
-    haylen::plugins::NetPlugin& plugin = fixture.engine().getPlugin<haylen::plugins::NetPlugin>();
+    haylen::plugins::NetPlugin& plugin = fixture.engine().getService<haylen::plugins::NetPlugin>();
     const std::shared_ptr<haylen::net::WebSocket> socket = plugin.connectWebSocket(server.getUrl());
     ASSERT_TRUE(fixture.frameUntil([&] { return socket->getState() == haylen::net::WebSocket::State::Open; }));
-    plugin.beginFrame(fixture.engine(), 0.0F);
+    plugin.beginFrame(fixture.engine(), {});
 
     const test::AllocationTracker tracker;
-    plugin.beginFrame(fixture.engine(), 0.0F);
+    plugin.beginFrame(fixture.engine(), {});
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
@@ -32,8 +32,8 @@ TEST_F(NetPluginTest, ClosesOpenSocketsWhenTheAppStops) {
     std::shared_ptr<haylen::net::WebSocket> socket;
     {
         test::LuaFixture fixture;
-        socket = fixture.engine().getPlugin<haylen::plugins::NetPlugin>().connectWebSocket(server.getUrl());
-        EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::NetPlugin>().getOpenSocketCount(), 1U);
+        socket = fixture.engine().getService<haylen::plugins::NetPlugin>().connectWebSocket(server.getUrl());
+        EXPECT_EQ(fixture.engine().getService<haylen::plugins::NetPlugin>().getOpenSocketCount(), 1U);
         ASSERT_TRUE(pumpUntil(*socket, [&] { return socket->getState() == haylen::net::WebSocket::State::Open; }));
         socket->opened.connect([] {});
     }

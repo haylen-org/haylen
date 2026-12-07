@@ -63,7 +63,7 @@ int NetBinding::connectWebSocket(lua_State* L) {
         }
     }
 
-    const std::shared_ptr<haylen::net::WebSocket> socket = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::NetPlugin>().connectWebSocket(std::move(url), std::move(options));
+    const std::shared_ptr<haylen::net::WebSocket> socket = lua::Runtime::getEngine(L).getService<haylen::plugins::NetPlugin>().connectWebSocket(std::move(url), std::move(options));
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::net::SocketLink>(socket));
     }
@@ -231,7 +231,7 @@ int NetBinding::getBufferedAmount(lua_State* L) {
 }
 
 int NetBinding::openSocketCount(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::NetPlugin>().getOpenSocketCount());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::NetPlugin>().getOpenSocketCount());
     return 1;
 }
 

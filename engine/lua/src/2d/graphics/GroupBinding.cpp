@@ -23,12 +23,12 @@ int GroupBinding::beginGroup(lua_State* L) {
         lua::Table::readField(L, 1, "dither", options.dither);
     }
 
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginGroup(options);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginGroup(options);
     return 0;
 }
 
 int GroupBinding::endGroup(lua_State* L) {
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().endGroup();
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().endGroup();
     return 0;
 }
 
@@ -40,12 +40,12 @@ int GroupBinding::beginMask(lua_State* L) {
         lua::Table::readField(L, 1, "dither", options.dither);
     }
 
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().pushMask(options);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().pushMask(options);
     return 0;
 }
 
 int GroupBinding::endMaskShape(lua_State* L) {
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().endMaskShape();
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().endMaskShape();
     return 0;
 }
 
@@ -115,14 +115,14 @@ int GroupBinding::closeMask(lua_State* L) {
     }
 
     closer.shapeOpen = false;
-    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
     renderer.endMaskShape();
     renderer.popMask();
     return 0;
 }
 
 int GroupBinding::popMask(lua_State* L) {
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().popMask();
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().popMask();
     return 0;
 }
 

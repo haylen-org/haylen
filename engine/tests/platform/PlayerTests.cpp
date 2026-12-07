@@ -16,6 +16,11 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Application.hpp"
+#include "haylen/core/Kernel.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/port/Host.hpp"
@@ -23,18 +28,22 @@
 #include "platform/Player.hpp"
 #include "platform/Services.hpp"
 #include "port/PortHost.hpp"
+#include "support/LogListener.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestApplication.hpp"
-
-// The player of these tests makes the app of a test application, as an app makes its own.
-std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
-    return std::make_unique<haylen::test::TestApplication>(nullptr);
-}
 
 namespace haylen::platform {
 
 // The player starts in a process of its own for each test, since the services of the platform and the player belong to the process.
 class PlayerTest : public ::testing::Test {
+  public:
+    // Adds the plugins of the process that the test of the process asks for, as `core::Application::configureProcess` of an app does.
+    static void addProcessPlugins(core::PluginSet& set) {
+        if (endsEarly) {
+            set.add(std::make_unique<Restarter>());
+        }
+    }
+
   protected:
     // The ways a run of the player in its own process ends, which the process returns as its status.
     enum class Outcome : int {
@@ -44,6 +53,25 @@ class PlayerTest : public ::testing::Test {
         ServicesKept = 3,
         DisplayNotWaited = 4,
         TestFailed = 5,
+        Launched = 6,
+    };
+
+    // The status that the plugin of the process ends the process with.
+    static constexpr int kRestartStatus = 7;
+    static constexpr std::string_view kRestartReason = "The store of the test restarts the game through itself.";
+
+    // A plugin of the process that ends the process in its early phase, as a store client that restarts the game through itself does.
+    class Restarter final : public core::Plugin {
+      public:
+        void define(core::PluginDefinition& definition) override {
+            definition.setId("test.restarter");
+            definition.setScope(core::PluginDefinition::Scope::Process);
+            definition.hookLaunch<&Restarter::early>(core::PluginDefinition::kEarly);
+        }
+
+        void early(core::Kernel& kernel) {
+            kernel.exit(kRestartStatus, kRestartReason);
+        }
     };
 
     // The frames that the player plays in the test of its waits for the display.
@@ -294,6 +322,29 @@ class PlayerTest : public ::testing::Test {
         Player::cleanup();
         return waited ? Outcome::Clean : Outcome::DisplayNotWaited;
     }
+
+    // Runs the early phase of a process whose plugin ends it, as the entry point of the desktops does, and tells whether the process ends with the status of the plugin and its reason in the log.
+    [[nodiscard]] static Outcome endEarly(const std::filesystem::path&) {
+        endsEarly = true;
+        bool heard = false;
+        // clang-format off
+        test::LogListener listener([&heard](core::Log::Level, std::string_view line) {
+            if (line.find(kRestartReason) != std::string_view::npos) {
+                heard = true;
+            }
+        });
+        // clang-format on
+
+        const bool launched = Player::launchProcess(core::Kernel::Phase::Early);
+        listener.stop();
+        if (launched) {
+            return Outcome::Launched;
+        }
+
+        return Player::getExitStatus() == kRestartStatus && heard && Player::getKernel().isLaunched(core::Kernel::Phase::Early) && !Player::getKernel().isLaunched(core::Kernel::Phase::Platform) ? Outcome::Clean : Outcome::TestFailed;
+    }
+
+    inline static bool endsEarly = false;
 };
 
 // A player whose creation fails lets go of everything it made, its host with the window among them, and ends the services of the platform that it started, so the process ends without a player to clean up.
@@ -308,4 +359,19 @@ TEST_F(PlayerTest, WaitsForTheDisplayAfterEveryFrameThatPresented) {
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(playFrames))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
+// A plugin of the process that ends the process while it launches ends it before the first app with its status, and its reason reaches the log.
+TEST_F(PlayerTest, EndsTheProcessThatAPluginOfTheProcessEndsWhileItLaunches) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(endEarly))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
 } // namespace haylen::platform
+
+// The player of these tests makes the app of a test application, as an app makes its own.
+std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
+    return std::make_unique<haylen::test::TestApplication>(nullptr);
+}
+
+void haylen::core::Application::configureProcess(haylen::core::PluginSet& set) {
+    haylen::platform::PlayerTest::addProcessPlugins(set);
+}

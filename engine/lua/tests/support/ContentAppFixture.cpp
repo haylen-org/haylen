@@ -89,9 +89,10 @@ void ContentAppFixture::run(std::shared_ptr<const io::Package> files) {
     auto store = storeRefused ? nullptr : std::make_shared<content::LocalStore>(std::move(storeFiles), release.getCompatibility().application, ReleaseFixture::kAppBuild);
     package = content::ReleasePackage::open(std::move(files), release.getKeys(), std::span(&trusted, 1), release.getCompatibility(), std::move(store));
     auto application = std::make_unique<lua::Application>();
-    core::AppConfig config = core::AppConfig::fromPackage(*package, application->getSections());
+    core::PluginSet plugins = core::Engine::createPlugins(host, *application);
+    core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
     application->configure(config);
-    engine = std::make_unique<core::Engine>(host, package, std::move(config), std::move(application));
+    engine = std::make_unique<core::Engine>(host, package, std::move(config), std::move(application), std::move(plugins));
     engine->start();
 }
 
@@ -109,7 +110,7 @@ bool ContentAppFixture::frameUntil(const std::function<bool()>& condition, std::
 }
 
 bool ContentAppFixture::hasStarted() const {
-    lua_State* L = engine->getPlugin<lua::ScriptPlugin>().getState();
+    lua_State* L = engine->getService<lua::ScriptPlugin>().getState();
     lua_getglobal(L, "started");
     const bool started = lua_toboolean(L, -1) != 0;
     lua_pop(L, 1);
@@ -117,7 +118,7 @@ bool ContentAppFixture::hasStarted() const {
 }
 
 std::string ContentAppFixture::getGlobalText(const char* name) const {
-    lua_State* L = engine->getPlugin<lua::ScriptPlugin>().getState();
+    lua_State* L = engine->getService<lua::ScriptPlugin>().getState();
     lua_getglobal(L, name);
     std::string text = lua_isstring(L, -1) != 0 ? lua_tostring(L, -1) : "";
     lua_pop(L, 1);

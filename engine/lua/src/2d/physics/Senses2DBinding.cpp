@@ -351,7 +351,7 @@ int Senses2DBinding::getVisible(lua_State* L) {
 // Draws the cone and the lines to the bodies in view on the current canvas with `debugDraw([order])`.
 int Senses2DBinding::debugDraw(lua_State* L) {
     const Sight2D& sight = check<Sight>(L).sense;
-    sight.debugDraw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    sight.debugDraw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 

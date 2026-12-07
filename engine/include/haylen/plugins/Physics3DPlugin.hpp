@@ -12,13 +12,14 @@
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::plugins {
 
 // Holds the backends of 3D physics, with the built-in `jolt` registered as the selected one, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there.
-class Physics3DPlugin final : public Plugin {
+class Physics3DPlugin final : public core::Plugin {
   public:
     // The world of an owner, which ends with its owner, such as the scene that made it. Blocking it changes nothing, since the app decides when a world steps.
     class OwnedWorld final : public core::Connection::Link {
@@ -38,9 +39,9 @@ class Physics3DPlugin final : public Plugin {
     // Worlds step on at most this many threads unless their settings ask for more.
     static constexpr int kDefaultThreads = 4;
 
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "physics3d";
-    }
+    static constexpr std::string_view kService = "haylen.physics3d.Physics3DPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 

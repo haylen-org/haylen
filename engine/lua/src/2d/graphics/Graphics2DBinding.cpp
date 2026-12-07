@@ -54,7 +54,7 @@
 namespace haylen::lua::graphics2d {
 
 haylen::graphics2d::Renderer2D& Graphics2DBinding::getRenderer(lua_State* L) {
-    return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    return lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
 }
 
 haylen::text::Font& Graphics2DBinding::fontArgument(lua_State* L, int index) {

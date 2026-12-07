@@ -19,6 +19,9 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TimerScheduler.hpp"
@@ -33,8 +36,9 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/Plugin.hpp"
+#include "haylen/plugins/Physics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/LinkRelay.hpp"
@@ -54,7 +58,7 @@ namespace haylen::lua::core {
 class EngineTest : public ::testing::Test {
   protected:
     // Fails in one hook of every frame, like a plugin with a bug in its bookkeeping.
-    class FailingFramePlugin final : public haylen::plugins::Plugin {
+    class FailingFramePlugin final : public haylen::core::Plugin {
       public:
         enum class Hook {
             Event,
@@ -64,16 +68,19 @@ class EngineTest : public ::testing::Test {
 
         explicit FailingFramePlugin(Hook value) : failing(value) {}
 
-        [[nodiscard]] std::string_view getName() const noexcept override {
-            return "failing";
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("test.failing");
+            definition.setName("Failing");
+            definition.hook<&FailingFramePlugin::overlay>(haylen::core::PluginDefinition::kOverlay);
+            definition.hook<&FailingFramePlugin::endFrame>(haylen::core::PluginDefinition::kEndFrame);
         }
         void event(haylen::core::Engine&, const haylen::platform::Event&) override {
             fail(Hook::Event, "event failed");
         }
-        void renderOverlay(haylen::core::Engine&) override {
+        void overlay(haylen::core::Engine&, const StageContext&) {
             fail(Hook::Overlay, "overlay failed");
         }
-        void endFrame(haylen::core::Engine&) override {
+        void endFrame(haylen::core::Engine&, const StageContext&) {
             fail(Hook::EndFrame, "end of frame failed");
         }
 
@@ -88,12 +95,13 @@ class EngineTest : public ::testing::Test {
     };
 
     // Fails to start, and counts the stops it receives, which a plugin that never started must not get.
-    class FailingStartPlugin final : public haylen::plugins::Plugin {
+    class FailingStartPlugin final : public haylen::core::Plugin {
       public:
         explicit FailingStartPlugin(int& stopCount) : stops(stopCount) {}
 
-        [[nodiscard]] std::string_view getName() const noexcept override {
-            return "failingStart";
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("test.failingStart");
+            definition.setName("Failing start");
         }
         void start(haylen::core::Engine&) override {
             throw std::runtime_error("start failed");
@@ -106,10 +114,18 @@ class EngineTest : public ::testing::Test {
         int& stops;
     };
 
-    class CountingPlugin final : public haylen::plugins::Plugin {
+    class CountingPlugin final : public haylen::core::Plugin {
       public:
-        [[nodiscard]] std::string_view getName() const noexcept override {
-            return "counting";
+        void define(haylen::core::PluginDefinition& definition) override {
+            using Definition = haylen::core::PluginDefinition;
+            definition.setId("test.counting");
+            definition.setName("Counting");
+            definition.hook<&CountingPlugin::preUpdate>(Definition::kPreUpdate);
+            definition.hook<&CountingPlugin::fixedUpdate>(Definition::kFixedUpdate);
+            definition.hook<&CountingPlugin::update>(Definition::kUpdate);
+            definition.hook<&CountingPlugin::render>(Definition::kRender);
+            definition.hook<&CountingPlugin::ui>(Definition::kUi);
+            definition.hook<&CountingPlugin::endFrame>(Definition::kEndFrame);
         }
         void start(haylen::core::Engine&) override {
             ++started;
@@ -120,22 +136,22 @@ class EngineTest : public ::testing::Test {
         void event(haylen::core::Engine&, const haylen::platform::Event&) override {
             ++events;
         }
-        void beginFrame(haylen::core::Engine&, float) override {
+        void preUpdate(haylen::core::Engine&, const StageContext&) {
             ++frames;
         }
-        void fixedUpdate(haylen::core::Engine&, float) override {
+        void fixedUpdate(haylen::core::Engine&, const StageContext&) {
             ++fixedSteps;
         }
-        void update(haylen::core::Engine&, float) override {
+        void update(haylen::core::Engine&, const StageContext&) {
             ++updates;
         }
-        void render(haylen::core::Engine&) override {
+        void render(haylen::core::Engine&, const StageContext&) {
             ++renders;
         }
-        void renderUi(haylen::core::Engine&, const haylen::core::SceneView& view) override {
-            uiRenders += view.current ? 1 : 0;
+        void ui(haylen::core::Engine&, const StageContext& context) {
+            uiRenders += context.view->current ? 1 : 0;
         }
-        void endFrame(haylen::core::Engine&) override {
+        void endFrame(haylen::core::Engine&, const StageContext&) {
             ++endedFrames;
         }
 
@@ -151,35 +167,18 @@ class EngineTest : public ::testing::Test {
     };
 };
 
-TEST_F(EngineTest, FindsPluginsByTypeAndName) {
-    haylen::plugins::PluginRegistry registry;
-    CountingPlugin& plugin = registry.add(std::make_unique<CountingPlugin>());
-    EXPECT_EQ(&registry.get<CountingPlugin>(), &plugin);
-    EXPECT_EQ(registry.find("counting"), &plugin);
-    EXPECT_EQ(registry.find("missing"), nullptr);
-    EXPECT_EQ(registry.size(), 1U);
-    EXPECT_EQ(registry.getAll().size(), 1U);
-
-    registry.clear();
-    EXPECT_EQ(registry.find<CountingPlugin>(), nullptr);
-
-    try {
-        (void)registry.get<CountingPlugin>();
-        FAIL() << "The registry has no plugin left.";
-    } catch (const std::logic_error& error) {
-        EXPECT_STREQ(error.what(), "The engine has no plugin of the requested type. Add it with \"Engine::addPlugin\" before code asks for it.");
-    }
-}
-
 TEST_F(EngineTest, DrivesPluginsScenesAndTimers) {
     std::vector<std::string> log;
     auto scene = std::make_shared<test::RecordingScene>("main", log);
     CountingPlugin* plugin = nullptr;
 
     // clang-format off
-    test::LuaFixture fixture({}, std::make_unique<test::TestApplication>([&](haylen::core::Engine& engine) {
-        plugin = &engine.addPlugin(std::make_unique<CountingPlugin>());
+    test::LuaFixture fixture({}, std::make_unique<test::TestApplication>([&scene](haylen::core::Engine& engine) {
         engine.getScenes().push(scene);
+    }, [&plugin](haylen::core::PluginSet& set) {
+        auto made = std::make_unique<CountingPlugin>();
+        plugin = made.get();
+        set.add(std::move(made));
     }));
     // clang-format on
 
@@ -229,15 +228,6 @@ TEST_F(EngineTest, SteadyFramesAllocateNothing) {
     const test::AllocationTracker tracker;
     fixture.frames(30);
     EXPECT_EQ(tracker.getTotal(), 0U);
-}
-
-TEST_F(EngineTest, AnnouncesPluginsAddedWhileRunning) {
-    test::LuaFixture fixture;
-    std::vector<std::string> started;
-    fixture.engine().getEvents().on<haylen::core::Engine::PluginStarted>([&](const haylen::core::Engine::PluginStarted& plugin, haylen::core::EventBus::Event&) { started.emplace_back(plugin.name); });
-    const CountingPlugin& plugin = fixture.engine().addPlugin(std::make_unique<CountingPlugin>());
-    EXPECT_EQ(plugin.started, 1);
-    EXPECT_EQ(started, std::vector<std::string>{"counting"});
 }
 
 // A plugin that fails to start leaves the plugins after it unstarted, and the frames that show the error screen never reach them.
@@ -364,7 +354,7 @@ TEST_F(EngineTest, PublishesWindowAndGamepadChanges) {
 TEST_F(EngineTest, DrawsNothingWhileTheWindowHasNoArea) {
     test::LuaFixture fixture({{"source/main.lua", "count = 0 sizes = {} require('haylen.events').on('windowResized', function(event) sizes[#sizes + 1] = string.format('%dx%d', event.width, event.height) end) require('haylen.ui').mount(require('haylen.ui').column{require('haylen.ui').button{text = 'Play'}}) require('haylen.scene').push({update = function() count = count + 1 end})"}});
     haylen::core::Engine& engine = fixture.engine();
-    const ImGuiContext& imgui = *engine.getPlugin<haylen::plugins::UiPlugin>().getBackend().getImGuiContext();
+    const ImGuiContext& imgui = *engine.getService<haylen::plugins::UiPlugin>().getBackend().getImGuiContext();
     haylen::platform::Event resized;
     resized.type = haylen::platform::Event::Type::Resized;
     fixture.frames(2);
@@ -460,9 +450,9 @@ TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
 
     engine.handleEvent({.type = haylen::platform::Event::Type::Suspended});
     EXPECT_TRUE(engine.isHalted());
-    const std::uint64_t passes = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().passes;
+    const std::uint64_t passes = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().passes;
     fixture.frames(3);
-    EXPECT_EQ(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().passes, passes);
+    EXPECT_EQ(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().passes, passes);
     engine.setLifecycle({.pauseOnBackground = false});
     EXPECT_FALSE(engine.isHalted());
     fixture.frames(1, 0.06);
@@ -587,7 +577,7 @@ TEST_F(EngineTest, ReportsErrorsAndKeepsRendering) {
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "first failure");
     EXPECT_EQ(scene->updates, 1);
-    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
 }
 
 // A Lua file that does not compile stops the app with the code "syntax", whether the engine loads it, a "require" of the app does or the app raises the message of that failure again.
@@ -673,7 +663,7 @@ TEST_F(EngineTest, ReportsFailuresFromAsynchronousCallbacksAndRendering) {
 
 TEST_F(EngineTest, ReportsFailuresOfPluginsInEveryHookOfAFrame) {
     for (const auto& [hook, message] : std::vector<std::pair<FailingFramePlugin::Hook, std::string_view>>{{FailingFramePlugin::Hook::Event, "event failed"}, {FailingFramePlugin::Hook::Overlay, "overlay failed"}, {FailingFramePlugin::Hook::EndFrame, "end of frame failed"}}) {
-        test::LuaFixture fixture({}, std::make_unique<test::TestApplication>([failing = hook](haylen::core::Engine& engine) { engine.addPlugin(std::make_unique<FailingFramePlugin>(failing)); }));
+        test::LuaFixture fixture({}, std::make_unique<test::TestApplication>(nullptr, [failing = hook](haylen::core::PluginSet& set) { set.add(std::make_unique<FailingFramePlugin>(failing)); }));
         fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A});
         fixture.frames(1);
         ASSERT_NE(fixture.engine().getError(), nullptr) << message;
@@ -681,12 +671,16 @@ TEST_F(EngineTest, ReportsFailuresOfPluginsInEveryHookOfAFrame) {
     }
 }
 
-TEST_F(EngineTest, StartsPluginsAddedBeforeItStartsOnce) {
+TEST_F(EngineTest, StartsItsPluginsOnce) {
     test::TemporaryDirectory directory;
     haylen::platform::HeadlessHost host(directory.getPath());
     std::optional<haylen::core::Engine::Phase> startPhase;
-    haylen::core::Engine engine(host, std::make_shared<haylen::io::MemoryPackage>("app"), haylen::core::AppConfig{}, std::make_unique<test::TestApplication>([&startPhase](haylen::core::Engine& running) { startPhase = running.getPhase(); }));
-    const CountingPlugin& plugin = engine.addPlugin(std::make_unique<CountingPlugin>());
+    auto application = std::make_unique<test::TestApplication>([&startPhase](haylen::core::Engine& running) { startPhase = running.getPhase(); });
+    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
+    auto made = std::make_unique<CountingPlugin>();
+    const CountingPlugin& plugin = *made;
+    plugins.add(std::move(made));
+    haylen::core::Engine engine(host, std::make_shared<haylen::io::MemoryPackage>("app"), haylen::core::AppConfig{}, std::move(application), std::move(plugins));
     EXPECT_EQ(plugin.started, 0);
 
     // The start of the app runs as a lifecycle step, and a second start changes nothing.
@@ -711,7 +705,7 @@ TEST_F(EngineTest, ReportsFailuresOfListenersWhenNativeUiCoversTheApp) {
 
 TEST_F(EngineTest, StopsOnlyThePluginsThatStarted) {
     int stops = 0;
-    test::LuaFixture fixture({}, std::make_unique<test::TestApplication>([&stops](haylen::core::Engine& engine) { engine.addPlugin(std::make_unique<FailingStartPlugin>(stops)); }));
+    test::LuaFixture fixture({}, std::make_unique<test::TestApplication>(nullptr, [&stops](haylen::core::PluginSet& set) { set.add(std::make_unique<FailingStartPlugin>(stops)); }));
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "start failed");
     fixture.engine().stop();
@@ -818,14 +812,14 @@ TEST_F(EngineTest, StopsTheAppWhenARejectionOfNativeCodeIsNotObserved) {
 TEST_F(EngineTest, ReportsRenderSubmissionFailures) {
     test::LuaFixture fixture;
     fixture.host().resize({20000.0F, 20000.0F});
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) { engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::black()}); }));
+    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) { engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::black()}); }));
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("Texture dimensions exceed the device limit"), std::string::npos);
 
     fixture.host().resize({1024.0F, 768.0F});
     fixture.frames(1);
-    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
 }
 
 TEST_F(EngineTest, AllowsOnlyOneEngineAtATime) {
@@ -861,19 +855,18 @@ TEST_F(EngineTest, ExposesServicesAndPlatformName) {
     EXPECT_EQ(engine.getConfig().identifier, "com.haylen.tests");
     EXPECT_EQ(&engine.getWindow(), &fixture.host());
     EXPECT_EQ(engine.getPackage().getName(), "test");
-    EXPECT_NE(engine.getPlugin<lua::ScriptPlugin>().getState(), nullptr);
+    EXPECT_NE(engine.getService<lua::ScriptPlugin>().getState(), nullptr);
     EXPECT_NE(engine.getDefaultFont(), nullptr);
-    EXPECT_NE(engine.getPlugins().find("script"), nullptr);
-    EXPECT_NE(engine.getPlugins().find("ui"), nullptr);
-    EXPECT_NE(engine.getPlugins().find("physics2d"), nullptr);
-    EXPECT_NE(engine.getPlugins().find("animation2d"), nullptr);
+    EXPECT_NE(engine.findService<haylen::plugins::UiPlugin>(), nullptr);
+    EXPECT_NE(engine.findService<haylen::plugins::Physics2DPlugin>(), nullptr);
+    EXPECT_NE(engine.findService<haylen::plugins::Animation2DPlugin>(), nullptr);
 }
 
 TEST_F(EngineTest, ConstructorRejectsMissingParts) {
     test::TemporaryDirectory directory;
     haylen::platform::HeadlessHost host(directory.getPath());
-    EXPECT_THROW(haylen::core::Engine(host, nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>()), std::invalid_argument);
-    EXPECT_THROW(haylen::core::Engine(host, std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr), std::invalid_argument);
+    EXPECT_THROW(haylen::core::Engine(host, nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>(), haylen::core::PluginSet(host.getKernel())), std::invalid_argument);
+    EXPECT_THROW(haylen::core::Engine(host, std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr, haylen::core::PluginSet(host.getKernel())), std::invalid_argument);
 }
 
 } // namespace haylen::lua::core

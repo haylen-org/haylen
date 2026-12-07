@@ -2,11 +2,11 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 1 of the contract.
+The engine follows version 2 of the contract.
 
 ## The context core
 
-The services of the kernel, which every plugin reaches and none removes: the plugin set, the log and the accounting of memory.
+The services of the kernel, which every plugin reaches and none removes: the plugin set, the log, the accounting of memory and the process.
 
 ### `haylen.core.Plugins`
 
@@ -83,3 +83,11 @@ The memory of one category.
 | --- | --- | --- |
 | `bytes` | `i64` | The bytes that the category holds now. |
 | `peak` | `i64` | The most bytes that the category held at once. |
+
+### `haylen.core.Process`
+
+A singleton service. The process that plays the apps, which outlives every engine that it makes. The C++ layer calls it through `core::ProcessClient` and implements it through `core::ProcessProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `exit(status: i32, reason: string)` | Nothing | `any` | `invalid`, `unsupported` | Ends the process before its first engine starts, with the exit status and the reason that the log keeps, such as a store client that starts the app again through itself. Only the start of a plugin of the process and the hooks of the launch phases end the process, which ends once the hook that asked returns. |

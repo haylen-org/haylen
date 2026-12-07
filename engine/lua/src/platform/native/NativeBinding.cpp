@@ -93,7 +93,7 @@ int NativeBinding::callback(lua_State* L) {
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    lua::modules::NativeModule& plugin = engine.getPlugin<lua::ScriptPlugin>().getModule<lua::modules::NativeModule>();
+    lua::modules::NativeModule& plugin = engine.getService<lua::ScriptPlugin>().getModule<lua::modules::NativeModule>();
     const std::uint64_t id = plugin.getCallbacks()->add(lua::Reference(L, 2));
     haylen::platform::NativeCallback::Link link{.owner = plugin.getCallbacks(), .mailbox = engine.getPlatform().getMailbox(), .frameThread = std::this_thread::get_id(), .id = id};
     try {
@@ -127,7 +127,7 @@ int NativeBinding::freeCallback(lua_State* L) {
         return 0;
     }
 
-    lua::Runtime::getEngine(L).getPlugin<lua::ScriptPlugin>().getModule<lua::modules::NativeModule>().getCallbacks()->remove(storage->getId());
+    lua::Runtime::getEngine(L).getService<lua::ScriptPlugin>().getModule<lua::modules::NativeModule>().getCallbacks()->remove(storage->getId());
     haylen::platform::NativeCallback::release(storage);
     storage.reset();
     return 0;

@@ -53,10 +53,10 @@ class Animation3DRedrawTest : public ::testing::Test {
 };
 
 TEST_F(Animation3DRedrawTest, DrawsWhileAnAnimatorPlays) {
-    const std::shared_ptr<nodes3d::NodeTree3D> tree = app.engine().getPlugin<plugins::Nodes3DPlugin>().createTree();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = app.engine().getService<plugins::Nodes3DPlugin>().createTree();
     const nodes3d::Node3D arm = tree->add({.name = "Arm"});
     const nodes3d::Node3D hand = arm.add({.name = "Hand"});
-    Animator3D animator(arm.addComponent(app.engine().getPlugin<plugins::Animation3DPlugin>().getAnimatorType(), {{"clip", "raise"}}));
+    Animator3D animator(arm.addComponent(app.engine().getService<plugins::Animation3DPlugin>().getAnimatorType(), {{"clip", "raise"}}));
     animator.addClip(raise());
     EXPECT_EQ(drawn(30), 30U);
     EXPECT_NEAR(hand.getPosition().y, 0.5F, 1e-3F);
@@ -77,7 +77,7 @@ TEST_F(Animation3DRedrawTest, DrawsWhileAnAnimatorPlays) {
 }
 
 TEST_F(Animation3DRedrawTest, DrawsWhileAClipPlayerOrAPoseBatchMoves) {
-    plugins::Animation3DPlugin& plugin = app.engine().getPlugin<plugins::Animation3DPlugin>();
+    plugins::Animation3DPlugin& plugin = app.engine().getService<plugins::Animation3DPlugin>();
     auto player = std::make_shared<ClipPlayer3D>(raise(), ClipPlayer3D::Options{.loop = ClipPlayer3D::Loop::Once});
     plugin.track(player);
     EXPECT_EQ(drawn(10), 10U);

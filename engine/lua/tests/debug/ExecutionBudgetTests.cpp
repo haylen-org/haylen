@@ -271,7 +271,7 @@ end})
     // clang-format on
     fixture->host().setHaltable(false);
     test::DebugClient client{fixture->host()};
-    client.connect(fixture->engine().getPlugin<lua::ScriptPlugin>().getState());
+    client.connect(fixture->engine().getService<lua::ScriptPlugin>().getState());
     runUntilCancelled();
     EXPECT_EQ(error().getCode(), haylen::core::AppError::Code::ExecutionBudget);
 }
@@ -291,7 +291,7 @@ end})
 )");
     // clang-format on
     test::DebugClient client{fixture->host()};
-    client.connect(fixture->engine().getPlugin<lua::ScriptPlugin>().getState());
+    client.connect(fixture->engine().getService<lua::ScriptPlugin>().getState());
     const int resumes = lua::debug::ExecutionBudget::kCheckInstructions * 5;
     const std::string expression = "(function() local sum = 0 for _ = 1, " + std::to_string(resumes) + " do sum = sum + numbers() end return sum end)()";
     int evaluation = 0;

@@ -174,7 +174,10 @@ class ContractGeneratorTest:
         assert "    void fill(std::span<const uint32_t> indices) const noexcept {" in client
         assert "    [[nodiscard]] virtual ShapesClient::Point find(std::string_view label) = 0;" in provider
         assert "    [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;" in provider
-        assert "        return core::ContractGuard::run(error, [&] { *result = ShapesClient::Point::toC(static_cast<ShapesProvider*>(self)->find(core::ContractValues::fromC(label))); });" in provider
+        assert (
+            '        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ShapesClient::kName, "find", {}}, [&] { *result = ShapesClient::Point::toC(static_cast<ShapesProvider*>(self)->find(core::ContractValues::fromC(label))); });'
+            in provider
+        )
         assert "template <> struct EnumNames<haylen::test::ShapesClient::Mode> {" in client
         assert "enum class Side : std::uint32_t {" in files["haylen/test/Side.hpp"]
 

@@ -1,0 +1,191 @@
+#include "haylen/core/Kernel.hpp"
+
+#include <array>
+#include <format>
+#include <mutex>
+#include <utility>
+
+#include "core/kernel/LogService.hpp"
+#include "core/kernel/MemoryService.hpp"
+#include "core/kernel/PluginScope.hpp"
+#include "core/kernel/PluginsService.hpp"
+#include "core/kernel/ProcessService.hpp"
+#include "core/kernel/ServiceRegistry.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/core/LogClient.hpp"
+#include "haylen/core/MemoryClient.hpp"
+#include "haylen/core/PluginSet.hpp"
+#include "haylen/core/PluginsClient.hpp"
+#include "haylen/core/ProcessClient.hpp"
+
+namespace haylen::core {
+
+struct Kernel::State {
+    explicit State(Kernel& kernel) : process(kernel) {}
+
+    ServiceRegistry services;
+    LogService log;
+    MemoryService memory;
+    PluginsService plugins;
+    ProcessService process;
+    std::unique_ptr<PluginScope> scope;
+    std::array<bool, 3> launched{};
+    bool launching = false;
+    std::string refusal;
+    std::optional<Exit> exit;
+    std::mutex mutex;
+    std::vector<std::function<void(EventBus&)>> published;
+};
+
+// A debug build of the engine checks every call that crosses the contract into its providers, and a failed check of a function without errors reaches the log.
+Kernel::Kernel() : state(std::make_unique<State>(*this)) {
+#if !defined(NDEBUG)
+    ContractChecks::enable(&Kernel::reportCheck);
+#endif
+
+    ServiceRegistry& services = state->services;
+    services.set(kService, {nullptr, this});
+    services.set(LogClient::kName, state->log.getObject());
+    services.set(MemoryClient::kName, state->memory.getObject());
+    services.set(PluginsClient::kName, state->plugins.getObject());
+    services.set(ProcessClient::kName, state->process.getObject());
+}
+
+Kernel::~Kernel() {
+    shutdown();
+}
+
+void Kernel::refuseExit(std::string reason) {
+    state->refusal = std::move(reason);
+}
+
+void Kernel::configure(PluginSet set) {
+    if (state->scope != nullptr) {
+        throw std::logic_error("The plugins of the process are set once, before the process launches.");
+    }
+
+    set.check(PluginDefinition::Scope::Process);
+    state->scope = std::make_unique<PluginScope>(std::move(set), state->services, nullptr);
+    state->plugins.setScope(state->scope.get());
+}
+
+// The plugins of the process start with the first phase, and each phase runs once, after the phases before it.
+void Kernel::launch(Phase phase) {
+    if (state->scope == nullptr) {
+        configure(PluginSet(*this));
+    }
+
+    static constexpr std::array kPhases{PluginDefinition::kEarly, PluginDefinition::kPlatform, PluginDefinition::kReady};
+    state->launching = true;
+    try {
+        if (!state->launched[0]) {
+            for (PluginScope::Member& member : state->scope->getMembers()) {
+                if (!state->exit) {
+                    state->scope->startProcess(member);
+                }
+            }
+        }
+
+        for (std::size_t index = 0; index <= static_cast<std::size_t>(phase) && !state->exit; ++index) {
+            if (!std::exchange(state->launched[index], true)) {
+                state->scope->runLaunch(kPhases[index], state->exit);
+            }
+        }
+    } catch (...) {
+        state->launching = false;
+        throw;
+    }
+
+    state->launching = false;
+}
+
+bool Kernel::isLaunched(Phase phase) const noexcept {
+    return state->launched[static_cast<std::size_t>(phase)];
+}
+
+void Kernel::exit(int status, std::string_view reason) {
+    if (!state->refusal.empty()) {
+        throw ContractError(HAYLEN_RESULT_UNSUPPORTED, state->refusal);
+    }
+
+    if (!state->launching) {
+        throw ContractError(HAYLEN_RESULT_INVALID, "A plugin of the process ends the process only while the process launches, before its first engine.");
+    }
+
+    Log::info("A plugin of the process ends the process with the status {}. {}", status, reason);
+    state->exit = Exit{.status = status, .reason = std::string(reason)};
+}
+
+const std::optional<Kernel::Exit>& Kernel::getExit() const noexcept {
+    return state->exit;
+}
+
+// A plugin that fails to stop still lets the plugins before it stop, and its failure reaches the log, since the process ends.
+void Kernel::shutdown() noexcept {
+    if (state->scope == nullptr) {
+        return;
+    }
+
+    std::vector<PluginScope::Member>& members = state->scope->getMembers();
+    for (auto member = members.rbegin(); member != members.rend(); ++member) {
+        if (!member->isStarted()) {
+            continue;
+        }
+
+        try {
+            state->scope->stopProcess(*member);
+        } catch (const std::exception& exception) {
+            Log::error("The plugin \"{}\" of the process failed to stop. {}", member->getId(), exception.what());
+        } catch (...) {
+            Log::error("The plugin \"{}\" of the process failed to stop.", member->getId());
+        }
+    }
+}
+
+void Kernel::reportCheck(std::string_view message) {
+    Log::error("{}", message);
+}
+
+void Kernel::post(std::function<void(EventBus&)> delivery) {
+    const std::scoped_lock lock(state->mutex);
+    state->published.push_back(std::move(delivery));
+}
+
+// The events of one delivery move out under the lock and reach the bus outside of it, so a listener that publishes again queues for the next frame.
+bool Kernel::deliver(EventBus& events) {
+    std::vector<std::function<void(EventBus&)>> delivering;
+    {
+        const std::scoped_lock lock(state->mutex);
+        delivering.swap(state->published);
+    }
+
+    for (const std::function<void(EventBus&)>& delivery : delivering) {
+        delivery(events);
+    }
+
+    return !delivering.empty();
+}
+
+const HaylenKernel& Kernel::getInterface() const noexcept {
+    return state->services.getInterface();
+}
+
+bool Kernel::provides(std::string_view service) const {
+    return state->services.find(service).has_value();
+}
+
+std::vector<std::string_view> Kernel::getConfigSections() const {
+    return state->scope == nullptr ? std::vector<std::string_view>{} : state->scope->getConfigSections();
+}
+
+ServiceRegistry& Kernel::getServices() noexcept {
+    return state->services;
+}
+
+PluginScope* Kernel::getScope() noexcept {
+    return state->scope.get();
+}
+
+} // namespace haylen::core

@@ -4,9 +4,10 @@
 #include <string>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::assets {
 class Manager;
@@ -28,11 +29,11 @@ class Map;
 namespace haylen::plugins {
 
 // Registers the `tiled` asset type for `.tmj` maps, the `tiledWorld` type for `.world` files and the `tiledRules` type for automapping rules.
-class TiledPlugin final : public Plugin {
+class TiledPlugin final : public core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "tiled";
-    }
+    static constexpr std::string_view kService = "haylen.tiled.TiledPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
 
   private:

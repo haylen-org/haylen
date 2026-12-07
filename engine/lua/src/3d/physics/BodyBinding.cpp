@@ -124,7 +124,7 @@ Body::Options BodyBinding::readOptions(lua_State* L, int index) {
 
 std::uint32_t BodyBinding::readBits(lua_State* L, int index, std::string_view subject, std::string_view option) {
     if (lua_type(L, index) == LUA_TSTRING) {
-        return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics3DPlugin>().getCategories().getBit(lua_tostring(L, index));
+        return lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getCategories().getBit(lua_tostring(L, index));
     }
 
     int whole = 0;

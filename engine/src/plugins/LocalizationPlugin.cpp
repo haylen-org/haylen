@@ -23,6 +23,13 @@
 
 namespace haylen::plugins {
 
+void LocalizationPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.localization");
+    definition.setName("Localization");
+    definition.provide(*this);
+    definition.hook<&LocalizationPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+}
+
 // The languages of the configuration load before the scripts, once the content manager has their files on the device, which a release may download first, as a web page does. The system decides the language unless the app names one.
 void LocalizationPlugin::start(core::Engine& engine) {
     engine.getTypes().add<LanguageChanged>();
@@ -58,7 +65,7 @@ void LocalizationPlugin::loadConfiguredLanguages(core::Engine& engine) {
 }
 
 // The list of the system is compared, not copied, on frames where nothing changed.
-void LocalizationPlugin::beginFrame(core::Engine& engine, float) {
+void LocalizationPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     const std::vector<std::string>& reported = engine.getSystem().getLanguages();
     if (reported != catalog.getSystemLanguages()) {
         catalog.setSystemLanguages(reported);

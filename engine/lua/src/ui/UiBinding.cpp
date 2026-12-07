@@ -113,7 +113,7 @@ template <> struct EnumNames<haylen::ui::Placement> {
 namespace haylen::lua::ui {
 
 haylen::plugins::UiPlugin& UiBinding::getPlugin(lua_State* L) {
-    return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::UiPlugin>();
+    return lua::Runtime::getEngine(L).getService<haylen::plugins::UiPlugin>();
 }
 
 void UiBinding::pushRoot(lua_State* L) {

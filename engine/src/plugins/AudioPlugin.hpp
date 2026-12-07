@@ -2,20 +2,21 @@
 
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/ConnectionScope.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/ScopedConnection.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::plugins {
 
 // Registers the `sound` asset type, which decodes `.wav`, `.ogg`, `.mp3` and `.flac` files and streams them instead when the `stream` option is set. It applies the engine pause to the mixer and handles audio interruptions from the audio device and from the platform, whose events of the bus it hears before the app does: an interruption pauses the mixer and publishes `audioInterrupted`, its end resumes the mixer and publishes `audioResumed` once the app is active, a route change publishes `audioRouteChanged`, and an output that the platform unlocks publishes `audioUnlocked`. An output that the system refused tries to open again whenever the app becomes active.
-class AudioPlugin final : public Plugin {
+class AudioPlugin final : public core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "audio";
-    }
+    static constexpr std::string_view kService = "haylen.audio.AudioPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
-    void update(core::Engine& engine, float deltaSeconds) override;
+    void update(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Whether the state of the output changed since the last update, which the next update publishes.
     [[nodiscard]] bool isAnimating() const override;

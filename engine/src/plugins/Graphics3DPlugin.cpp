@@ -9,6 +9,14 @@
 
 namespace haylen::plugins {
 
+void Graphics3DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.graphics3d");
+    definition.setName("3D graphics");
+    definition.provide(*this);
+    definition.hook<&Graphics3DPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+    definition.hook<&Graphics3DPlugin::renderOverlay>(core::PluginDefinition::kOverlay);
+}
+
 // The shader packages of 3D that the features of the app need start reading on the I/O pool.
 void Graphics3DPlugin::start(core::Engine& engine) {
     shaders = std::make_unique<graphics3d::Shaders3D>(graphics3d::Features3D::readSection(engine.getConfig().graphics3d));
@@ -28,11 +36,11 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 }
 
 // The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt.
-void Graphics3DPlugin::beginFrame(core::Engine& engine, float) {
+void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer->setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
 }
 
-void Graphics3DPlugin::renderOverlay(core::Engine&) {
+void Graphics3DPlugin::renderOverlay(core::Engine&, const core::Plugin::StageContext&) {
     renderer->drawCaptures();
 }
 

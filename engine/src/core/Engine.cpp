@@ -5,20 +5,26 @@
 #include <cmath>
 #include <cstddef>
 #include <exception>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
 #include "core/EngineState.hpp"
+#include "core/kernel/PluginScope.hpp"
 #include "haylen/audio/Limiter.hpp"
+#include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/PluginsClient.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/platform/Event.hpp"
@@ -47,13 +53,22 @@ std::atomic<bool>& Engine::Claim::getClaimed() noexcept {
     return claimed;
 }
 
-Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application) {
+PluginSet Engine::createPlugins(platform::Host& host, Application& application) {
+    PluginSet set(host.getKernel());
+    plugins::BuiltInPlugins::addAll(set, host);
+    application.configurePlugins(set);
+    return set;
+}
+
+Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application, PluginSet plugins) {
     if (!package || !application) {
         throw std::invalid_argument("The engine needs a package and an application.");
     }
 
+    plugins.check(PluginDefinition::Scope::Engine);
     state = std::make_unique<EngineState>(host, std::move(package), std::move(config), std::move(application));
     EngineState& current = *state;
+    ContractChecks::setFrameThread(std::this_thread::get_id());
     registerEvents(current.types);
 
     // The job system comes first because asset loading, the services and the runtimes of scripts all run on its scheduler. A job runs once, so the app restarts after its failure instead of resuming without what the job would have done.
@@ -142,8 +157,11 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     current.safeRect = current.viewport.getSafeRect();
     current.fold = getFold();
 
-    plugins::BuiltInPlugins::registerAll(current.plugins, host);
-    current.application->addPlugins(*this);
+    // The engine and its plugin set are services of the engine, and the plugins of the process start their parts of the engine first.
+    current.services.set(kService, {nullptr, this});
+    current.services.set(PluginsClient::kName, current.pluginsService.getObject());
+    current.plugins = std::make_unique<PluginScope>(std::move(plugins), current.services, current.kernel.getScope());
+    current.pluginsService.setScope(current.plugins.get());
 }
 
 Engine::EntryScope::EntryScope(const Engine& owner, std::string_view stage) noexcept : observer(owner.state->entryObserver) {
@@ -187,7 +205,8 @@ Engine::~Engine() {
     current.jobs->stop();
 
     // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, audio and assets outlive it, since its owners still end their requests while it closes.
-    current.plugins.clear();
+    current.pluginsService.setScope(nullptr);
+    current.plugins.reset();
     current.gamepadMotion.reset();
     current.audio.reset();
     current.assets.reset();
@@ -197,18 +216,8 @@ Engine::~Engine() {
     current.graphics.reset();
 }
 
-void Engine::activatePlugin(plugins::Plugin& plugin) {
-    if (!state->started) {
-        return;
-    }
-
-    plugin.start(*this);
-    state->startedPlugins.push_back(&plugin);
-    state->events.emit(PluginStarted{.name = plugin.getName()});
-}
-
+// The plugins start before the call of the host is timed, so a plugin that observes the calls of the host, such as the execution budget of a Lua app in development, times the start of the app from its beginning.
 void Engine::start() {
-    const EntryScope entry(*this, "start");
     EngineState& current = *state;
     if (current.started) {
         return;
@@ -223,12 +232,12 @@ void Engine::start() {
     const PhaseScope scope(*this, Phase::Lifecycle);
 
     try {
-        for (plugins::Plugin* plugin : current.plugins.getAll()) {
-            plugin->start(*this);
-            current.startedPlugins.push_back(plugin);
-            current.events.emit(PluginStarted{.name = plugin->getName()});
+        for (PluginScope::Member& member : current.plugins->getMembers()) {
+            current.plugins->start(member);
+            current.events.emit(PluginStarted{.id = member.getId()});
         }
 
+        const EntryScope entry(*this, "start");
         if (isStartHeld()) {
             current.applicationPending = true;
             current.starting = false;
@@ -324,10 +333,14 @@ void Engine::stop() {
     current.graphics->cancelReads();
     current.graphics->cancelCapture();
 
-    const std::vector<plugins::Plugin*> started = std::exchange(current.startedPlugins, {});
-    for (auto plugin = started.rbegin(); plugin != started.rend(); ++plugin) {
-        attempt([this, plugin] { (*plugin)->stop(*this); });
-        attempt([&current, plugin] { current.events.emit(PluginStopped{.name = (*plugin)->getName()}); });
+    std::vector<PluginScope::Member>& members = current.plugins->getMembers();
+    for (auto member = members.rbegin(); member != members.rend(); ++member) {
+        if (!member->isStarted()) {
+            continue;
+        }
+
+        attempt([&current, member] { current.plugins->stop(*member); });
+        attempt([&current, member] { current.events.emit(PluginStopped{.id = member->getId()}); });
     }
 
     showTurnScreen(false);
@@ -371,8 +384,6 @@ void Engine::frame(double frameSeconds) {
     current.input.updateTouchDurations(static_cast<float>(current.clock.getUnscaledDelta()));
     current.gestures.update(current.input, static_cast<float>(current.clock.getUnscaledDelta()));
 
-    // Only the plugins that started take part in the frame. Plugins that start during the frame join the next one, and the loops reach them by index, since the list grows when one starts.
-    const std::size_t plugins = current.startedPlugins.size();
     debug::Profiler& profiler = current.profiler;
     profiler.beginFrame(frameSeconds);
     current.lifecycleFailed = false;
@@ -388,8 +399,11 @@ void Engine::frame(double frameSeconds) {
             startApplication();
         }
 
-        // Window and gamepad changes, asynchronous results and platform replies arrive before the app updates, and their callbacks may fail like any app code.
+        // Window and gamepad changes, asynchronous results, platform replies and the events of the plugins of the process arrive before the app updates, and their callbacks may fail like any app code.
         publishDeviceChanges();
+        if (current.kernel.deliver(current.events)) {
+            requestRedraw();
+        }
 
         if (current.errorScreen) {
             current.errorScreen->update();
@@ -412,13 +426,11 @@ void Engine::frame(double frameSeconds) {
         current.drawing = current.drawing && updating;
 
         if (!hidden) {
-            for (std::size_t index = 0; index < plugins; ++index) {
-                current.startedPlugins[index]->beginFrame(*this, delta);
-            }
+            current.plugins->runStage(PluginScope::Stage::PreUpdate, makeStageContext(delta, 0.0F, nullptr));
         }
 
         if (!current.errorScreen && !halted && updating) {
-            updateApp(plugins, delta);
+            updateApp(delta);
         } else if (!current.errorScreen && !halted) {
             current.clock.skipFixedSteps();
             current.timers.advance(current.clock);
@@ -431,7 +443,7 @@ void Engine::frame(double frameSeconds) {
     }
 
     if (current.drawing) {
-        render(plugins);
+        render();
         current.coveredFrameDrawn = current.covered;
         current.frameComplete = checkFrameComplete();
     }
@@ -517,8 +529,8 @@ bool Engine::isRedrawNeeded(bool halted) const {
         return true;
     }
 
-    for (std::size_t index = 0; index < current.startedPlugins.size(); ++index) {
-        if (current.startedPlugins[index]->isAnimating()) {
+    for (const PluginScope::Member& member : current.plugins->getMembers()) {
+        if (member.isStarted() && member.getFace() != nullptr && member.getFace()->isAnimating()) {
             return true;
         }
     }
@@ -527,7 +539,7 @@ bool Engine::isRedrawNeeded(bool halted) const {
 }
 
 // The fixed steps the clock owes run first, then the frame update of the timers, the tweens, the plugins and the scenes, and last the late update of the plugins.
-void Engine::updateApp(std::size_t plugins, float delta) {
+void Engine::updateApp(float delta) {
     EngineState& current = *state;
     debug::Profiler& profiler = current.profiler;
     const auto step = static_cast<float>(current.clock.getFixedStep());
@@ -537,24 +549,20 @@ void Engine::updateApp(std::size_t plugins, float delta) {
         current.scenes->fixedUpdate(current.clock);
         current.tweens.fixedUpdate(current.clock);
 
-        for (std::size_t index = 0; index < plugins; ++index) {
-            current.startedPlugins[index]->fixedUpdate(*this, step);
-        }
+        current.plugins->runStage(PluginScope::Stage::FixedUpdate, makeStageContext(delta, step, nullptr));
     }
 
     const debug::ProfileScope scope(profiler, "update");
     current.timers.update(current.clock);
     current.tweens.update(current.clock);
 
-    for (std::size_t index = 0; index < plugins; ++index) {
-        current.startedPlugins[index]->update(*this, delta);
-    }
-
+    current.plugins->runStage(PluginScope::Stage::Update, makeStageContext(delta, 0.0F, nullptr));
     current.scenes->update(current.clock);
+    current.plugins->runStage(PluginScope::Stage::LateUpdate, makeStageContext(delta, 0.0F, nullptr));
+}
 
-    for (std::size_t index = 0; index < plugins; ++index) {
-        current.startedPlugins[index]->lateUpdate(*this, delta);
-    }
+HaylenStageContext Engine::makeStageContext(float delta, float step, const SceneView* view) const noexcept {
+    return {.header = {}, .stage = 0, .frame = state->clock.getFrameIndex(), .delta = delta, .step = step, .view = view};
 }
 
 // Gamepads that are connected when the app starts are announced on its first frame.
@@ -615,7 +623,7 @@ void Engine::publishDeviceChanges() {
     }
 }
 
-void Engine::render(std::size_t plugins) {
+void Engine::render() {
     EngineState& current = *state;
     debug::Profiler& profiler = current.profiler;
     graphics::FrameComposer& composer = *current.composer;
@@ -627,7 +635,7 @@ void Engine::render(std::size_t plugins) {
         const debug::ProfileScope scope(profiler, "render");
 
         if (!current.errorScreen) {
-            renderScenes(plugins);
+            renderScenes();
         }
     } catch (const std::exception& exception) {
         reportError(exception);
@@ -642,9 +650,7 @@ void Engine::render(std::size_t plugins) {
     }
 
     try {
-        for (std::size_t index = 0; index < plugins; ++index) {
-            current.startedPlugins[index]->renderOverlay(*this);
-        }
+        current.plugins->runStage(PluginScope::Stage::Overlay, makeStageContext(0.0F, 0.0F, nullptr));
     } catch (const std::exception& exception) {
         reportError(exception);
     }
@@ -675,9 +681,7 @@ void Engine::render(std::size_t plugins) {
     }
 
     try {
-        for (std::size_t index = 0; index < plugins; ++index) {
-            current.startedPlugins[index]->endFrame(*this);
-        }
+        current.plugins->runStage(PluginScope::Stage::EndFrame, makeStageContext(0.0F, 0.0F, nullptr));
     } catch (const std::exception& exception) {
         reportError(exception);
     }
@@ -699,7 +703,7 @@ void Engine::paintStatusBar(math::Color color) {
 }
 
 // Each view renders its scenes, with the drawing of the plugins in the current view and the interface of the plugins in every view. During a transition the views before the last one go into their own images, and the last one draws the effect on the screen before its own scenes.
-void Engine::renderScenes(std::size_t plugins) {
+void Engine::renderScenes() {
     EngineState& current = *state;
     graphics::FrameComposer& composer = *current.composer;
     SceneManager& scenes = *current.scenes;
@@ -717,16 +721,11 @@ void Engine::renderScenes(std::size_t plugins) {
         scenes.render(view);
 
         if (view.current) {
-            for (std::size_t index = 0; index < plugins; ++index) {
-                current.startedPlugins[index]->render(*this);
-            }
+            current.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0F, 0.0F, &view));
         }
 
         scenes.renderUi(view);
-
-        for (std::size_t index = 0; index < plugins; ++index) {
-            current.startedPlugins[index]->renderUi(*this, view);
-        }
+        current.plugins->runStage(PluginScope::Stage::Ui, makeStageContext(0.0F, 0.0F, &view));
 
         if (view.target.isValid()) {
             composer.endCapture();
@@ -873,8 +872,11 @@ void Engine::dispatchEvent(const platform::Event& event) {
     }
 
     try {
-        for (std::size_t index = 0, plugins = current.startedPlugins.size(); index < plugins; ++index) {
-            current.startedPlugins[index]->event(*this, event);
+        std::vector<PluginScope::Member>& members = current.plugins->getMembers();
+        for (std::size_t index = 0, count = members.size(); index < count; ++index) {
+            if (members[index].isStarted() && members[index].getFace() != nullptr) {
+                members[index].getFace()->event(*this, event);
+            }
         }
 
         if (!current.errorScreen) {
@@ -1306,8 +1308,8 @@ bool Engine::isBackCaptured() const {
         return true;
     }
 
-    for (std::size_t index = 0; index < current.startedPlugins.size(); ++index) {
-        if (current.startedPlugins[index]->isCapturingBack()) {
+    for (const PluginScope::Member& member : current.plugins->getMembers()) {
+        if (member.isStarted() && member.getFace() != nullptr && member.getFace()->isCapturingBack()) {
             return true;
         }
     }
@@ -1348,8 +1350,8 @@ bool Engine::checkFrameComplete() const {
         return false;
     }
 
-    for (std::size_t index = 0; index < current.startedPlugins.size(); ++index) {
-        if (!current.startedPlugins[index]->isFrameComplete()) {
+    for (const PluginScope::Member& member : current.plugins->getMembers()) {
+        if (member.isStarted() && member.getFace() != nullptr && !member.getFace()->isFrameComplete()) {
             return false;
         }
     }
@@ -1471,6 +1473,15 @@ void Engine::leaveErrorScreen() {
 
 void Engine::requestRestart() noexcept {
     state->restartRequested = true;
+}
+
+void Engine::notifyPackageChanged(std::span<const std::string> paths) {
+    std::vector<PluginScope::Member>& members = state->plugins->getMembers();
+    for (std::size_t index = 0; index < members.size(); ++index) {
+        if (members[index].isStarted() && members[index].getFace() != nullptr) {
+            members[index].getFace()->packageChanged(*this, paths);
+        }
+    }
 }
 
 bool Engine::isRestartRequested() const noexcept {
@@ -1673,8 +1684,16 @@ platform::Screens& Engine::getScreens() noexcept {
     return *state->screens;
 }
 
-plugins::PluginRegistry& Engine::getPlugins() noexcept {
-    return state->plugins;
+Kernel& Engine::getKernel() noexcept {
+    return state->kernel;
+}
+
+HaylenObject Engine::findObject(HaylenName service) const noexcept {
+    return state->services.find(service).value_or(HaylenObject{});
+}
+
+void Engine::throwMissingService(std::string_view service) {
+    throw std::logic_error(std::format("No plugin of the engine provides the service \"{}\". Add the plugin that provides it to the plugin set of the app.", service));
 }
 
 const std::shared_ptr<text::Font>& Engine::getDefaultFont() noexcept {

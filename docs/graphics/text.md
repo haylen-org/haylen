@@ -820,18 +820,18 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/RichText.hpp"
 
-const std::shared_ptr<haylen::text::RichTextRegistry>& registry = engine.getPlugin<haylen::plugins::TextPlugin>().getRegistry();
+const std::shared_ptr<haylen::text::RichTextRegistry>& registry = engine.getService<haylen::plugins::TextPlugin>().getRegistry();
 registry->registerEffect("blink", [](haylen::text::Effect::Glyph& glyph, const haylen::text::Effect::Parameters& parameters) {
     glyph.visible = static_cast<int>(glyph.time * parameters.getNumber("rate", 2.0F)) % 2 == 0;
 });
 haylen::text::RichText banner("[b]Night 3[/b] [blink]begins[/blink]", {.family = registry->getDefaultFamily(), .size = 48.0F}, registry);
 banner.update(deltaSeconds);
-engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(banner, {48.0F, 48.0F});
+engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(banner, {48.0F, 48.0F});
 
 haylen::text::FontFamily world({.regular = engine.getDefaultFont(), .fallbacks = {arabicFont, devanagariFont}});
 const haylen::text::Style arabic{.size = 32.0F, .maxWidth = 600.0F, .direction = haylen::text::Direction::RightToLeft, .language = "ar"};
 const std::shared_ptr<const haylen::text::Layout> laid = world.layout("مرحبا 42 (Harbor)", arabic);
-engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(world, "مرحبا 42 (Harbor)", {48.0F, 160.0F}, arabic);
+engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(world, "مرحبا 42 (Harbor)", {48.0F, 160.0F}, arabic);
 ```
 
 ## Limits

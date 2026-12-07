@@ -1228,7 +1228,7 @@ The test `GUI-027` of the test project is such a GUI. It has buttons, a check bo
 
 ## From C++
 
-C++ code reaches the same system through `haylen::plugins::UiPlugin` (`haylen/plugins/UiPlugin.hpp`), which `engine.getPlugin<plugins::UiPlugin>()` returns. The [architecture guide](../core/architecture.md) explains plugins, and the [Lua guide](../core/lua.md) explains the scripting model.
+C++ code reaches the same system through `haylen::plugins::UiPlugin` (`haylen/plugins/UiPlugin.hpp`), which `engine.getService<plugins::UiPlugin>()` returns. The [architecture guide](../core/architecture.md) explains plugins, and the [Lua guide](../core/lua.md) explains the scripting model.
 
 - GUIs: `createGui` builds a `haylen::ui::Gui` from JSON, and `mount` shows it and publishes `guiMounted` on the event bus of the engine. The method `unmount` publishes `guiUnmounted`. The plugin publishes every `haylen::ui::Event` of a GUI through its `events` signal.
 - Themes: the plugin loads and switches themes, `haylen::ui::Theme` in `haylen/ui/Theme.hpp`. The method `UiPlugin::addFontFamily` registers a `haylen::text::FontFamily` under a font name, which reaches the backend as `Backend::FontFiles`, its TrueType faces and fallbacks.

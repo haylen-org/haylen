@@ -16,6 +16,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
@@ -52,9 +53,10 @@ class CoreBenchmark final {
 
         const auto package = std::make_shared<io::MemoryPackage>("core-benchmark", std::move(files));
         auto application = std::make_unique<lua::Application>();
-        core::AppConfig config = core::AppConfig::fromPackage(*package, application->getSections());
+        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
+        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
         application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application));
+        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
         engine.start();
 
         std::printf("%-58s %12s %8s\n", "Measurement", "Average ms", "Runs");
@@ -120,7 +122,7 @@ class CoreBenchmark final {
     }
 
     static void runLua(core::Engine& engine, const std::string& source) {
-        lua::Runtime::runChunk(engine.getPlugin<lua::ScriptPlugin>().getState(), source, "=benchmark");
+        lua::Runtime::runChunk(engine.getService<lua::ScriptPlugin>().getState(), source, "=benchmark");
     }
 
     static void measureFrames(core::Engine& engine) {

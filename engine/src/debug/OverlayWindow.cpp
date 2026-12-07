@@ -331,7 +331,7 @@ bool OverlayWindow::draw(core::Engine& engine, ui::Backend& backend, plugins::De
     const math::Rect safe = backend.getSafeRect();
     const math::Rect initial{safe.x + DebugWindow::kMargin, safe.y + DebugWindow::kMargin, std::min(kWidth, safe.width - DebugWindow::kMargin * 2.0F), std::min(kHeight, safe.height - DebugWindow::kMargin * 2.0F)};
     bool open = true;
-    if (!DebugWindow::begin("Statistics", &open, backend, engine.getPlugin<plugins::UiPlugin>().getContext(), initial)) {
+    if (!DebugWindow::begin("Statistics", &open, backend, engine.getService<plugins::UiPlugin>().getContext(), initial)) {
         DebugWindow::end();
         return open;
     }

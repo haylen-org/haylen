@@ -168,7 +168,7 @@ endfunction()
 
 # Builds the binary of an app:
 #   haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SOURCES <files>...] CONTENT <folder> [BOOTSTRAP <file>] [WEB_SHELL <file>])
-# - `LUA` links the Lua player of `haylen::player`, which defines the app, and `CPP` compiles the `SOURCES`, which define `haylen::core::Application::create`.
+# - `LUA` links the Lua player of `haylen::player`, which defines the app, and `CPP` compiles the `SOURCES`, which define `haylen::core::Application::create` and `configureProcess`.
 # - `WITH_LUA` links the Lua layer of `haylen::lua` into a C++ app whose application runs Lua, and a C++ app without it holds nothing of Lua.
 # - `CONSOLE` builds a Windows app in the console subsystem, which opens a console with the app, and the other systems ignore it.
 # - `CONTENT` is the folder that the app ships, the staged package of a Debug build or the protected release of a Release build.
@@ -181,7 +181,7 @@ function(haylen_add_app target)
     message(FATAL_ERROR "The app \"${target}\" passes \"${arg_UNPARSED_ARGUMENTS}\" to \"haylen_add_app\", which takes \"LUA\" or \"CPP\", \"WITH_LUA\", \"CONSOLE\", \"SOURCES\", \"CONTENT\", \"BOOTSTRAP\" and \"WEB_SHELL\".")
   endif()
   if(arg_LUA STREQUAL arg_CPP)
-    message(FATAL_ERROR "The app \"${target}\" names its kind with exactly one of \"LUA\", for the Lua player of the engine, and \"CPP\", for sources that define \"haylen::core::Application::create\".")
+    message(FATAL_ERROR "The app \"${target}\" names its kind with exactly one of \"LUA\", for the Lua player of the engine, and \"CPP\", for sources that define \"haylen::core::Application::create\" and \"configureProcess\".")
   endif()
   if(arg_LUA AND arg_SOURCES)
     message(FATAL_ERROR "The Lua app \"${target}\" runs the Lua player of the engine, which defines the app, so it takes no \"SOURCES\". Make it a \"CPP\" app to compile sources of its own.")
@@ -190,7 +190,7 @@ function(haylen_add_app target)
     message(FATAL_ERROR "The Lua app \"${target}\" links the Lua layer through the Lua player, so \"WITH_LUA\" belongs only to a \"CPP\" app.")
   endif()
   if(arg_CPP AND NOT arg_SOURCES)
-    message(FATAL_ERROR "The C++ app \"${target}\" needs \"SOURCES\" that define \"haylen::core::Application::create\".")
+    message(FATAL_ERROR "The C++ app \"${target}\" needs \"SOURCES\" that define \"haylen::core::Application::create\" and \"configureProcess\".")
   endif()
   if(NOT arg_CONTENT)
     message(FATAL_ERROR "The app \"${target}\" needs \"CONTENT\", the folder of the staged package or of the protected release that it ships.")

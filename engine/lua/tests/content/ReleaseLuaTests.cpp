@@ -13,6 +13,7 @@
 #include "haylen/content/Error.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -29,15 +30,16 @@ class ReleaseLuaTest : public ::testing::Test {
         release.build(files);
         package = release.open();
         auto application = std::make_unique<lua::Application>();
-        haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, application->getSections());
+        haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
+        haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());
         application->configure(config);
-        engine = std::make_unique<haylen::core::Engine>(host, package, std::move(config), std::move(application));
+        engine = std::make_unique<haylen::core::Engine>(host, package, std::move(config), std::move(application), std::move(plugins));
         engine->start();
         engine->frame(1.0 / 60.0);
     }
 
     [[nodiscard]] std::string readGlobal(const char* name) const {
-        lua_State* L = engine->getPlugin<lua::ScriptPlugin>().getState();
+        lua_State* L = engine->getService<lua::ScriptPlugin>().getState();
         lua_getglobal(L, name);
         std::string value = lua_isstring(L, -1) != 0 ? lua_tostring(L, -1) : "";
         lua_pop(L, 1);

@@ -7,6 +7,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -32,7 +33,7 @@ class ConsumerApp final : public haylen::core::Application {
         explicit GreetingScene(bool value) : quits(value) {}
 
         void renderUi(haylen::core::Engine& engine) override {
-            haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
             renderer.drawText(*engine.getDefaultFont(), "Haylen from another project", engine.getViewport().getSafeRect().getMin(), {.size = 48.0F});
             if (quits) {
@@ -50,3 +51,5 @@ class ConsumerApp final : public haylen::core::Application {
 std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
     return std::make_unique<consumer::ConsumerApp>();
 }
+
+void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}

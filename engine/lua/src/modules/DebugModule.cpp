@@ -24,7 +24,7 @@ DebugModule::~DebugModule() = default;
 void DebugModule::install(haylen::core::Engine& engine, lua_State* L) {
     lua::debug::DebugBinding::install(L);
 
-    haylen::plugins::DebugPlugin& plugin = engine.getPlugin<haylen::plugins::DebugPlugin>();
+    haylen::plugins::DebugPlugin& plugin = engine.getService<haylen::plugins::DebugPlugin>();
     inspector = std::make_unique<lua::debug::ScriptInspector>(L);
     plugin.setScriptValues(inspector.get());
     // clang-format off
@@ -49,7 +49,7 @@ void DebugModule::install(haylen::core::Engine& engine, lua_State* L) {
 
 void DebugModule::stop(haylen::core::Engine& engine) {
     command.disconnect();
-    haylen::plugins::DebugPlugin& plugin = engine.getPlugin<haylen::plugins::DebugPlugin>();
+    haylen::plugins::DebugPlugin& plugin = engine.getService<haylen::plugins::DebugPlugin>();
     plugin.setScriptValues(nullptr);
     plugin.setScriptMemory({});
     plugin.setScriptSignals({});

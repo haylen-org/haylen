@@ -57,7 +57,7 @@ template <> struct EnumNames<haylen::debug::StatsDisplay::Item> {
 namespace haylen::lua::debug {
 
 haylen::plugins::DebugPlugin& DebugBinding::getPlugin(lua_State* L) {
-    return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>();
+    return lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>();
 }
 
 // Picks what the statistics show with `setStatsMode('off')`, `'compact'` or `'full'`.

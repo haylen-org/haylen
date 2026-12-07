@@ -56,10 +56,20 @@ namespace haylen::platform::sdl {
 int Runtime::run(int argc, char* argv[], port::Services services) {
     CrashGuard::install();
     Services::install(std::move(services));
+#if defined(__APPLE__) && TARGET_OS_IPHONE && !TARGET_OS_MACCATALYST
+    Player::getKernel().refuseExit("An app of iOS, iPadOS, tvOS or visionOS ends only when the person or the system ends it.");
+#endif
+    if (!Player::launchProcess(core::Kernel::Phase::Early)) {
+        return Player::getExitStatus();
+    }
 #if defined(__APPLE__)
     AppleApplication::prepare();
 #endif
     const int status = SDL_RunApp(argc, argv, &Runtime::enter, nullptr);
+#if !defined(__EMSCRIPTEN__)
+    // The main callbacks of a web page return at once while the page plays on, so the plugins of the process live as long as the page.
+    Player::shutdownProcess();
+#endif
     return status != 0 ? status : Player::getExitStatus();
 }
 
@@ -225,6 +235,10 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
 
     if (!SDL_Init(kSubsystems)) {
         return failStart("The window system of this machine could not start, so the app cannot open its window.");
+    }
+
+    if (!Player::launchProcess(core::Kernel::Phase::Platform)) {
+        return SDL_APP_SUCCESS;
     }
 
     posted.start();

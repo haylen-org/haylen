@@ -142,8 +142,8 @@ TEST_F(AnimatedBatchTest, DrawsEverySpriteInOneCall) {
 
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&batch](haylen::core::Engine& engine) {
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
-        batch.draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        batch.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
     });
     // clang-format on
     EXPECT_EQ(stats.sprites, 500U);

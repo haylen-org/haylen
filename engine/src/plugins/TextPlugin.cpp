@@ -31,6 +31,14 @@
 
 namespace haylen::plugins {
 
+void TextPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.text");
+    definition.setName("Text");
+    definition.provide(*this);
+    definition.hook<&TextPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+    definition.hook<&TextPlugin::endFrame>(core::PluginDefinition::kEndFrame);
+}
+
 struct TextPlugin::DecodedFont {
     text::BitmapFont::Description description;
     std::vector<std::string> paths;
@@ -161,7 +169,7 @@ void TextPlugin::stop(core::Engine&) {
     lookingUp = false;
 }
 
-void TextPlugin::beginFrame(core::Engine& engine, float) {
+void TextPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     if (!lookingUp) {
         lookUpSystemFonts(engine);
     }
@@ -248,7 +256,7 @@ void TextPlugin::addSystemFonts(core::Engine& engine, core::JobSystem::Result<Sy
     systemFonts->finish(requested);
 }
 
-void TextPlugin::endFrame(core::Engine&) {
+void TextPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
     std::erase_if(images, [](const auto& entry) { return !entry.second.used; });
 
     for (auto& [path, image] : images) {

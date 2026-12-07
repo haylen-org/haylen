@@ -16,7 +16,7 @@ void TiledModule::install(haylen::core::Engine& engine, lua_State* L) {
     lua::tiled::TiledBinding::install(L);
 
     // clang-format off
-    AssetsModule& assets = engine.getPlugin<ScriptPlugin>().getModule<AssetsModule>();
+    AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
     assets.registerPusher("tiled", [](lua_State* state, const std::shared_ptr<void>& asset) {
         lua::tiled::TiledBinding::pushMap(state, std::static_pointer_cast<haylen::tiled::Map>(asset));
     });

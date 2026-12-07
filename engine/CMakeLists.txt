@@ -468,10 +468,21 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/JsonBytes.cpp
   src/core/JsonNumber.cpp
   src/core/JsonValidator.cpp
+  src/core/Kernel.cpp
+  src/core/kernel/LogService.cpp
+  src/core/kernel/MemoryService.cpp
+  src/core/kernel/PluginScope.cpp
+  src/core/kernel/PluginsService.cpp
+  src/core/kernel/ProcessService.cpp
+  src/core/kernel/ServiceRegistry.cpp
   src/core/LifetimeSource.cpp
   src/core/LoadingView.cpp
   src/core/Log.cpp
   src/core/MessagePack.cpp
+  src/core/Names.cpp
+  src/core/Plugin.cpp
+  src/core/PluginDefinition.cpp
+  src/core/PluginSet.cpp
   src/core/PropertyTrack.cpp
   src/core/PropertyTween.cpp
   src/core/ReadyQueue.cpp
@@ -689,8 +700,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Physics2DPlugin.cpp
   src/plugins/Physics3DPlugin.cpp
   src/plugins/PlatformPlugin.cpp
-  src/plugins/Plugin.cpp
-  src/plugins/PluginRegistry.cpp
   src/plugins/ReturnHoldPlugin.cpp
   src/plugins/StoragePlugin.cpp
   src/plugins/TextPlugin.cpp

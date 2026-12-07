@@ -10,9 +10,11 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
-#include "haylen/plugins/Plugin.hpp"
 #include "net/WebSocketFixture.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"
@@ -26,17 +28,19 @@ class NetRedrawTest : public WebSocketFixture {
     static constexpr int kChunks = 16;
 
     // Sends the chunks of an upload from the update of the app, the next one whenever fewer bytes than two chunks wait to be written.
-    class Upload final : public plugins::Plugin {
+    class Upload final : public core::Plugin {
       public:
         explicit Upload(std::string address) : url(std::move(address)) {}
 
-        [[nodiscard]] std::string_view getName() const noexcept override {
-            return "upload";
+        void define(core::PluginDefinition& definition) override {
+            definition.setId("test.upload");
+            definition.setName("Upload");
+            definition.hook<&Upload::update>(core::PluginDefinition::kUpdate);
         }
         void start(core::Engine& engine) override {
-            socket = engine.getPlugin<plugins::NetPlugin>().connectWebSocket(url);
+            socket = engine.getService<plugins::NetPlugin>().connectWebSocket(url);
         }
-        void update(core::Engine&, float) override {
+        void update(core::Engine&, const StageContext&) {
             if (socket->getState() != WebSocket::State::Open || sent == kChunks || socket->getBufferedAmount() >= 2 * kChunkSize) {
                 return;
             }
@@ -61,8 +65,8 @@ class NetRedrawTest : public WebSocketFixture {
 
     EchoServer server;
     // clang-format off
-    test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "window": {"redraw": "onChange"}})"}}, std::make_unique<test::TestApplication>([this](core::Engine& engine) {
-        engine.addPlugin(std::make_unique<Upload>(server.getUrl("/sink")));
+    test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "window": {"redraw": "onChange"}})"}}, std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) {
+        set.add(std::make_unique<Upload>(server.getUrl("/sink")));
     })};
     // clang-format on
 };

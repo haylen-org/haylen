@@ -106,7 +106,7 @@ TEST(Nodes3DLuaTest, TweensNodesNatively) {
 
 TEST(Nodes3DLuaTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     test::LuaFixture fixture;
-    fixture.engine().getPlugin<haylen::plugins::Nodes3DPlugin>().getComponentTypes().add(std::make_shared<test::SpinnerComponent3D>());
+    fixture.engine().getService<haylen::plugins::Nodes3DPlugin>().getComponentTypes().add(std::make_shared<test::SpinnerComponent3D>());
     // clang-format off
     fixture.runLua(R"(
         m = require('haylen.math')

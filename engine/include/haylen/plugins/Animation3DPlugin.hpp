@@ -6,8 +6,9 @@
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/PoseBatch3D.hpp"
 #include "haylen/3d/nodes/ComponentType3D.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::animation3d {
 class AnimatorComponent3D;
@@ -17,7 +18,7 @@ class BoneAttachmentComponent3D;
 namespace haylen::plugins {
 
 // Adds the component types of 3D animation to the registry of the 3D nodes plugin as it starts, after that plugin: the `animator`, which plays clips on a pose and on the nodes of its subtree, and the `boneAttachment`, which places its node at a bone of the pose of the nearest animator above it. Its update, which follows the update of the 3D nodes plugin, runs the listeners of the events that the animators passed in that phase. It follows the clip players and pose batches that the app creates and updates itself, so an app that redraws on change draws while one of them moves, as the 3D nodes plugin does for its animators.
-class Animation3DPlugin final : public Plugin {
+class Animation3DPlugin final : public core::Plugin {
   public:
     Animation3DPlugin();
     ~Animation3DPlugin() override;
@@ -25,12 +26,12 @@ class Animation3DPlugin final : public Plugin {
     Animation3DPlugin(const Animation3DPlugin&) = delete;
     Animation3DPlugin& operator=(const Animation3DPlugin&) = delete;
 
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "animation3d";
-    }
+    static constexpr std::string_view kService = "haylen.animation3d.Animation3DPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
-    void update(core::Engine& engine, float deltaSeconds) override;
+    void update(core::Engine& engine, const core::Plugin::StageContext& context);
     [[nodiscard]] bool isAnimating() const override;
 
     void track(const std::shared_ptr<animation3d::ClipPlayer3D>& player);

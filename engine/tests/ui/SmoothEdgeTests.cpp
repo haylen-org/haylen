@@ -167,7 +167,7 @@ TEST_F(SmoothEdgeTest, DrawsTheCurvesOfControlsAsShapes) {
     ]})");
     // clang-format on
     frames(2);
-    EXPECT_EQ(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
+    EXPECT_EQ(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
     EXPECT_GE(getUi().getBackend().getShapes().size(), 25U);
 }
 

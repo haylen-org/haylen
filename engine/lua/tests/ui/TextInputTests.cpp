@@ -48,7 +48,7 @@ class TextInputTest : public ::testing::Test {
         return fixture.engine();
     }
     haylen::plugins::UiPlugin& getUi() {
-        return getEngine().getPlugin<haylen::plugins::UiPlugin>();
+        return getEngine().getService<haylen::plugins::UiPlugin>();
     }
     haylen::platform::HeadlessTextInput& getInput() {
         return fixture.host().getPlatformTextInput();
@@ -434,7 +434,7 @@ TEST_F(TextInputTest, CopiesAndPastesThroughTheClipboardOfTheSystem) {
     getInput().setNative(false);
     auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Copy me"})");
     focus(*gui, "name");
-    fixture.engine().getPlugin<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
+    fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
     const haylen::input::KeyModifiers shortcut = ImGui::GetIO().ConfigMacOSXBehaviors ? haylen::input::KeyModifiers{.super = true} : haylen::input::KeyModifiers{.control = true};
 
     press(haylen::input::Key::A, 0, shortcut);
@@ -453,7 +453,7 @@ TEST_F(TextInputTest, CutsUndoesRedoesAndMovesByWordsThroughTheShortcuts) {
     getInput().setNative(false);
     auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Red fox"})");
     focus(*gui, "name");
-    fixture.engine().getPlugin<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
+    fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
     const bool mac = ImGui::GetIO().ConfigMacOSXBehaviors;
     const haylen::input::KeyModifiers shortcut = mac ? haylen::input::KeyModifiers{.super = true} : haylen::input::KeyModifiers{.control = true};
     const haylen::input::KeyModifiers word = mac ? haylen::input::KeyModifiers{.alt = true} : haylen::input::KeyModifiers{.control = true};

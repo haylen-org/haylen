@@ -68,7 +68,7 @@ TEST_F(TextLuaTest, BalancesWrappedLines) {
 
 // Rich text drawn twice in one frame with options that lay it out apart keeps a layout for each.
 TEST_F(TextLuaTest, KeepsADrawnLayoutForEachWayOfLayingItOut) {
-    haylen::plugins::TextPlugin& plugin = fixture.engine().getPlugin<haylen::plugins::TextPlugin>();
+    haylen::plugins::TextPlugin& plugin = fixture.engine().getService<haylen::plugins::TextPlugin>();
     const haylen::text::RichTextOptions prose{.family = plugin.getRegistry()->getDefaultFamily(), .maxWidth = 200.0F};
     haylen::text::RichTextOptions balanced = prose;
     balanced.balance = haylen::text::Balance::AllLines;

@@ -249,8 +249,8 @@ TEST_F(ShaderTest, MakesTheProgramsOfTheRendererWhenDrawsFirstNeedThem) {
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&texture](core::Engine& engine) {
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = texture});
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = texture});
     }));
     // clang-format on
     fixture.frames(1);

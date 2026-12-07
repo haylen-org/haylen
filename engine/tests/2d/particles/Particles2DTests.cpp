@@ -41,15 +41,15 @@ class ParticlesTest : public ::testing::Test {
     graphics2d::Renderer2D::Stats drawFrame(const std::vector<const Emitter*>& emitters, std::optional<math::Color> ambient = std::nullopt) {
         // clang-format off
         fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&emitters, ambient](core::Engine& engine) {
-            engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(graphics2d::Camera{}, {.ambientLight = ambient});
+            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(graphics2d::Camera{}, {.ambientLight = ambient});
 
             for (const Emitter* emitter : emitters) {
-                emitter->draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+                emitter->draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
             }
         }));
         // clang-format on
         fixture.frames(1);
-        const graphics2d::Renderer2D::Stats stats = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
+        const graphics2d::Renderer2D::Stats stats = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
         fixture.engine().getScenes().pop();
         fixture.frames(1);
         return stats;
@@ -853,11 +853,11 @@ TEST_F(ParticlesTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     // clang-format off
     const auto drawn = [this](const std::function<void(graphics2d::Renderer2D&)>& paint) {
         fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&paint](core::Engine& engine) {
-            engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(graphics2d::Camera{});
-            paint(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(graphics2d::Camera{});
+            paint(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
         }));
         fixture.frames(1);
-        const graphics2d::Renderer2D::Stats stats = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
+        const graphics2d::Renderer2D::Stats stats = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
         fixture.engine().getScenes().pop();
         fixture.frames(1);
         return stats.vertices;

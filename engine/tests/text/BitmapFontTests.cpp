@@ -210,14 +210,14 @@ TEST_F(BitmapFontTest, LoadsAsAssetsAndDrawsLikeAnyFont) {
     fixture.frames(1);
     // clang-format off
     engine.getScenes().push(std::make_shared<test::DrawingScene>([&](core::Engine& current) {
-        graphics2d::Renderer2D& renderer = current.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawText(*font, "AB", {10.0F, 10.0F}, {.size = 32.0F, .shadowOffset = {1.0F, 1.0F}, .shadowColor = math::Color::black()});
         renderer.drawText(*grid, "42", {10.0F, 40.0F});
     }));
     // clang-format on
     fixture.frames(1);
-    EXPECT_EQ(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 6U);
+    EXPECT_EQ(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 6U);
     EXPECT_THROW(BitmapFont(BitmapFont::parse(bytesOf(kTextFont)), {}), std::invalid_argument);
 }
 

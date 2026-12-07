@@ -3,6 +3,7 @@
 #include <memory>
 #include <vector>
 
+#include "haylen/core/Kernel.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/port/Host.hpp"
@@ -10,11 +11,17 @@
 
 namespace haylen::port {
 
-// Plays apps for the runtime of a port, the way the player plays them on every platform: it reads the command line, plays the package it names or the bundled one, replaces the running app whenever a package restarts it and hands the app the events of the platform. The runtime installs the services of its platform once, creates the player with its window, opens the window for the graphics APIs of `getGraphicsApis` until a device starts, calls `initialize`, then `frame` once a frame and `cleanup` when the window closes.
+// Plays apps for the runtime of a port, the way the player plays them on every platform: it reads the command line, plays the package it names or the bundled one, replaces the running app whenever a package restarts it and hands the app the events of the platform. The runtime installs the services of its platform once, runs the launch phases of the process, creates the player with its window, opens the window for the graphics APIs of `getGraphicsApis` until a device starts, calls `initialize`, then `frame` once a frame and `cleanup` when the window closes.
 class Player final {
   public:
     // Installs the services of the platform for the rest of the process, before the first player. Throws `std::invalid_argument` when the platform or the displays are missing or the services were installed already.
     static void installServices(Services services);
+
+    // Starts the plugins of the process and runs its launch phases up to this one, at the points of the platform that they name: `Early` before anything else and `Platform` once the application object of the platform exists, while the first app runs the phases that are left. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status of `getExitStatus`.
+    static bool launchProcess(core::Kernel::Phase phase);
+
+    // Stops the plugins of the process, where the platform reports the end of the process.
+    static void shutdownProcess() noexcept;
 
     // Creates the player of the process for the command line, with the window of the port.
     static void create(int argc, char* argv[], std::unique_ptr<Host> host);

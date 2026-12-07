@@ -58,7 +58,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     engine.getAudio().readBusStats(buses);
     ObjectCounter::readAll(objects);
 
-    memory.lua = engine.getPlugin<plugins::DebugPlugin>().getScriptMemory();
+    memory.lua = engine.getService<plugins::DebugPlugin>().getScriptMemory();
     // clang-format off
     const auto bytesOf = [this](std::string_view name) {
         const ObjectCounter::Snapshot* found = findObject(name);
@@ -83,7 +83,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     counts.voices = engine.getAudio().getVoiceCount();
     counts.assetsCached = engine.getAssets().getCachedCount();
     counts.assetsPending = engine.getAssets().getPendingCount();
-    counts.sockets = engine.getPlugin<plugins::NetPlugin>().getOpenSocketCount();
+    counts.sockets = engine.getService<plugins::NetPlugin>().getOpenSocketCount();
     counts.bodies = aliveOf("PhysicsBody2D") + aliveOf("PhysicsBody3D");
     counts.contacts = aliveOf("PhysicsContact2D");
     counts.particles = aliveOf("Particle");

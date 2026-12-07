@@ -58,7 +58,7 @@ TEST_F(UiLuaFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
     EXPECT_NE(fixture.lua("ui.addTheme({name = 'odd', fonts = {body = {bold = 'yes'}}})").find("The theme font \"body\" must set \"bold\" to \"true\" or \"false\"."), std::string::npos);
 
     // A font that is neither registered nor the default has no family.
-    haylen::plugins::UiPlugin& plugin = fixture.engine().getPlugin<haylen::plugins::UiPlugin>();
+    haylen::plugins::UiPlugin& plugin = fixture.engine().getService<haylen::plugins::UiPlugin>();
     EXPECT_NE(plugin.getFontFamily(fixture.engine(), "story"), nullptr);
     EXPECT_EQ(plugin.getFontFamily(fixture.engine(), "missing"), nullptr);
 }
@@ -135,7 +135,7 @@ TEST_F(UiLuaFontTest, SizesFontRolesByTheirEmSquare) {
     EXPECT_EQ(fixture.lua("return ui.themeFont('caption').size"), "24.0");
 
     // The windows of ImGui draw the body at its size too, which ImGui measures from ascent to descent.
-    haylen::ui::Backend& backend = fixture.engine().getPlugin<haylen::plugins::UiPlugin>().getBackend();
+    haylen::ui::Backend& backend = fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend();
     backend.makeCurrent();
     EXPECT_NEAR(ImGui::GetStyle().FontSizeBase, 24.0F * 2400.0F / 2048.0F, 0.01F);
 }

@@ -34,6 +34,16 @@
 
 namespace haylen::plugins {
 
+void DebugPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.debug");
+    definition.setName("Debug");
+    definition.provide(*this);
+    definition.hook<&DebugPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+    definition.hook<&DebugPlugin::renderUi>(core::PluginDefinition::kUi);
+    definition.hook<&DebugPlugin::renderOverlay>(core::PluginDefinition::kOverlay);
+    definition.hook<&DebugPlugin::endFrame>(core::PluginDefinition::kEndFrame);
+}
+
 DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession) : session(developmentSession), inspectorWindow(std::make_unique<debug::InspectorWindow>()), overlayWindow(std::make_unique<debug::OverlayWindow>()), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
 
 DebugPlugin::~DebugPlugin() = default;
@@ -62,11 +72,11 @@ void DebugPlugin::start(core::Engine& engine) {
     statsDisplay.setItems(engine.getConfig().debug.statsItems);
     setObjectEvents(engine.getConfig().debug.objectEvents);
     drawings.insert(engine.getConfig().debug.drawings.begin(), engine.getConfig().debug.drawings.end());
-    overlay = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
+    overlay = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
 
     // Only development gives the renderer something to offer its draws to, so outside it no draw ever offers itself.
     if (development) {
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().setPicking(&picker);
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().setPicking(&picker);
     }
 }
 
@@ -90,10 +100,10 @@ void DebugPlugin::stop(core::Engine& engine) {
     inspectorVisible = false;
     picking = false;
     picker.clear();
-    engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().setPicking(nullptr);
+    engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().setPicking(nullptr);
     detachTrace();
     trace.reset();
-    engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
+    engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
     setObjectEvents(false);
     core::Log::removeListener(listener);
     removeMonitors([](const MonitorEntry&) { return true; });
@@ -399,7 +409,8 @@ void DebugPlugin::cycleStatsMode() noexcept {
 }
 
 // The pick of the last frame found its hit among the draws of the scenes of this one, which come before the interface.
-void DebugPlugin::renderUi(core::Engine& engine, const core::SceneView& view) {
+void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& context) {
+    const core::SceneView& view = *context.view;
     if (!view.current) {
         return;
     }
@@ -414,7 +425,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::SceneView& view) {
         return;
     }
 
-    UiPlugin& uiPlugin = engine.getPlugin<UiPlugin>();
+    UiPlugin& uiPlugin = engine.getService<UiPlugin>();
     ui::Backend& backend = uiPlugin.getBackend();
     backend.makeCurrent();
 
@@ -468,7 +479,7 @@ void DebugPlugin::setInspectorVisible(bool value) {
 }
 
 // A trace of a number of frames stops at the start of the next frame, since the profiler records the end of the last one after the plugins end their frame.
-void DebugPlugin::beginFrame(core::Engine& engine, float) {
+void DebugPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     picker.beginFrame();
     if (tracing && traceFramesLeft && *traceFramesLeft <= 0) {
         detachTrace();
@@ -751,7 +762,7 @@ const core::TypeRegistry& DebugPlugin::getTypes() const {
     return owner->getTypes();
 }
 
-void DebugPlugin::renderOverlay(core::Engine& engine) {
+void DebugPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
     if (statsMode != debug::StatsDisplay::Mode::Compact) {
         return;
     }
@@ -760,7 +771,7 @@ void DebugPlugin::renderOverlay(core::Engine& engine) {
 }
 
 // The composer has just submitted the frame, so the counters of the composer and of every renderer are complete, and monitors sample what the frame left behind. A monitor may add or remove monitors while it samples, so the loop walks a copy, kept in a member like the copy of the drawers, and skips the ones removed meanwhile.
-void DebugPlugin::endFrame(core::Engine& engine) {
+void DebugPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     lastRendering.clear();
     engine.getFrameComposer().reportStats(lastRendering);
 

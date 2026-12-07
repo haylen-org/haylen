@@ -28,7 +28,7 @@ void StreamsBinding::pushVideoStream(lua_State* L, const std::string& plugin, co
         return;
     }
 
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::PlatformPlugin>().watch(stream);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::PlatformPlugin>().watch(stream);
     lua::Userdata::emplace<haylen::platform::VideoStream>(L, std::move(stream));
 }
 

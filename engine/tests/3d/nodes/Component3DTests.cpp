@@ -207,10 +207,10 @@ TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
 TEST_F(Component3DTest, RunsInThePhasesOfThePluginByTheProcessModeOfTheTree) {
     // clang-format off
     test::EngineFixture app{{}, std::make_unique<test::TestApplication>([this](core::Engine& engine) {
-        engine.getPlugin<plugins::Nodes3DPlugin>().getComponentTypes().add(spinner);
+        engine.getService<plugins::Nodes3DPlugin>().getComponentTypes().add(spinner);
     })};
     // clang-format on
-    plugins::Nodes3DPlugin& plugin = app.engine().getPlugin<plugins::Nodes3DPlugin>();
+    plugins::Nodes3DPlugin& plugin = app.engine().getService<plugins::Nodes3DPlugin>();
     const std::shared_ptr<NodeTree3D> tree = plugin.createTree();
     const Node3D node = tree->add({.name = "wheel"});
     const Node3D child = node.add({.position = {1.0F, 0.0F, 0.0F}});

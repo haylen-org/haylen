@@ -43,7 +43,7 @@ class StyleTest : public ::testing::Test, public test::LuaUiFixture {
     // Runs a frame and tells whether the renderer drew a quad of the texture.
     [[nodiscard]] bool drawsTexture(std::string_view path) {
         bool found = false;
-        haylen::graphics2d::Renderer2D& renderer = getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         // clang-format off
         const std::uint64_t overlay = renderer.addCanvasOverlay([&found, path](haylen::graphics2d::Renderer2D& drawing) {
             drawing.visitDrawn([&found, path](const haylen::graphics2d::Renderer2D::Drawn& drawn) {

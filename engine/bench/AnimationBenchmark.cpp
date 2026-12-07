@@ -16,6 +16,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -42,9 +43,10 @@ class AnimationBenchmark final {
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         const auto package = std::make_shared<io::MemoryPackage>("animation-benchmark", std::move(files));
         auto application = std::make_unique<lua::Application>();
-        core::AppConfig config = core::AppConfig::fromPackage(*package, application->getSections());
+        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
+        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
         application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application));
+        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
         engine.start();
         const graphics::Texture texture = engine.getGraphics().createTexture(graphics::Image(256, 32, math::Color::white()));
 
@@ -113,7 +115,7 @@ class AnimationBenchmark final {
     static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture) {
         animation2d::AnimatedBatch batch(texture);
         addWalkers(batch, texture);
-        graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         graphics2d::Camera camera;
         camera.anchor = graphics2d::Camera::Anchor::TopLeft;
         const math::Vec2 visible = engine.getViewport().getVisibleRect().getSize();
@@ -139,7 +141,7 @@ class AnimationBenchmark final {
 
     // Builds 2000 units both ways on a sheet of 8 frames and times the body of a frame.
     static void measureLua(core::Engine& engine, const std::string& name, const std::string& body) {
-        lua_State* L = engine.getPlugin<lua::ScriptPlugin>().getState();
+        lua_State* L = engine.getService<lua::ScriptPlugin>().getState();
         // clang-format off
         const std::string setup = R"(
             local animation2d = require('haylen.animation2d')

@@ -192,7 +192,7 @@ class Renderer3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] Renderer3D& getRenderer() {
-        return fixture.engine().getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+        return fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
     }
 
     [[nodiscard]] gpu::NullDevice& getGpu() {
@@ -215,7 +215,7 @@ class Renderer3DTest : public ::testing::Test {
     void renderWorldEachFrame() {
         // clang-format off
         drawEachFrame([this](core::Engine& engine) {
-            engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
     }
@@ -845,7 +845,7 @@ TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepth) {
     camera.position = {0.0F, 0.0F, 10.0F};
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
-        engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
     }));
     // clang-format on
     fixture.frames(3);
@@ -934,7 +934,7 @@ TEST_F(Renderer3DTest, DrawsAViewForEachEyeOfAStereoCamera) {
 TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
     {
         test::EngineFixture standard;
-        const Renderer3D& renderer = standard.engine().getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+        const Renderer3D& renderer = standard.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
         EXPECT_EQ(renderer.getDefaultSamples(), 4);
         EXPECT_TRUE(renderer.getDepthConvention().reversedDepth);
         EXPECT_EQ(renderer.getColorFormat(), gpu::Device::PixelFormat::Rgba16Float);
@@ -952,7 +952,7 @@ TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
     };
     // clang-format on
     test::EngineFixture limited({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
-    const Renderer3D& renderer = limited.engine().getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+    const Renderer3D& renderer = limited.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
     EXPECT_FALSE(renderer.getDepthConvention().reversedDepth);
     EXPECT_EQ(renderer.getDepthConvention().depthRange, math::Mat4::DepthRange::NegativeOneToOne);
     EXPECT_EQ(renderer.getColorFormat(), gpu::Device::PixelFormat::Rgba8Srgb);
@@ -1043,7 +1043,7 @@ TEST(Renderer3DDeviceTest, RunsTheEffectsOfThePortableTierWhereBuffersServeNoSto
         }
     });
     // clang-format on
-    Renderer3D& renderer = fixture.engine().getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+    Renderer3D& renderer = fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
     EXPECT_EQ(renderer.getTier(), Tier3D::Portable);
 
     MeshData3D data;
@@ -1057,7 +1057,7 @@ TEST(Renderer3DDeviceTest, RunsTheEffectsOfThePortableTierWhereBuffersServeNoSto
     camera.effects = {"ambientOcclusion"};
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
     }));
     // clang-format on
     fixture.frames(1);
@@ -1097,7 +1097,7 @@ TEST(Renderer3DDeviceTest, DrawsViewsIntoEightBitsWhereTheDeviceBlendsNoHalfFloa
     std::vector<std::string> errors;
     // clang-format off
     fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        Renderer3D& renderer = engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer();
+        Renderer3D& renderer = engine.getService<plugins::Graphics3DPlugin>().getRenderer();
         renderer.render(world, plain);
         try {
             renderer.render(world, floats);
@@ -1145,7 +1145,7 @@ TEST(Renderer3DDeviceTest, SkipsTheDepthPrepassOfLogarithmicDepthWhereTheDeviceL
         camera.samples = 1;
         // clang-format off
         fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
-            engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         }));
         // clang-format on
         fixture.frames(3);
@@ -1193,7 +1193,7 @@ TEST(Renderer3DDeviceTest, WeighsTheSamplesOfViewsWhereTheDeviceReadsThem) {
         camera.position = {0.0F, 0.0F, 10.0F};
         // clang-format off
         fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
-            engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         }));
         // clang-format on
         fixture.frames(3);

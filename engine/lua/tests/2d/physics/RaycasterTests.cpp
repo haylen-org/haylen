@@ -94,7 +94,7 @@ TEST(WorldRaycastLuaTest, CastsRaysAndShapesFromLua) {
     // clang-format on
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
+    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
     EXPECT_GT(stats.instances, stats.sprites);
 
     EXPECT_EQ(fixture.lua("camera.position = {200, 0} local picked = world:pick(camera, cx, cy) return #picked .. ' ' .. picked[1].body.data.name"), "1 post2");

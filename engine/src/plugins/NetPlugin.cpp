@@ -10,6 +10,13 @@
 
 namespace haylen::plugins {
 
+void NetPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.net");
+    definition.setName("Network");
+    definition.provide(*this);
+    definition.hook<&NetPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+}
+
 NetPlugin::NetPlugin(std::string networkRequirement, net::WebSocket::BlockedReason blockedReason) : requirement(std::move(networkRequirement)), explainBlocked(std::move(blockedReason)) {}
 
 void NetPlugin::start(core::Engine& engine) {
@@ -53,7 +60,7 @@ void NetPlugin::stop(core::Engine&) {
 
 // Listeners run during the pump, so the sockets are pumped from a copy, and sockets they open wait for the next frame. The copy keeps its memory from frame to frame.
 // What a socket delivered may change what the app shows, which an app that redraws on change draws in the next frame.
-void NetPlugin::beginFrame(core::Engine& engine, float) {
+void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     pumping.assign(sockets.begin(), sockets.end());
     bool delivered = false;
     for (const std::shared_ptr<net::WebSocket>& socket : pumping) {

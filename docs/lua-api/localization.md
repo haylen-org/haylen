@@ -470,7 +470,7 @@ end)
 
 ## C++
 
-The class `haylen::localization::Catalog` of `haylen/localization/Catalog.hpp` holds the catalog, and `engine.getPlugin<haylen::plugins::LocalizationPlugin>().getCatalog()` returns the one of the running app. Its methods carry the names of the Lua functions: `add`, `setLanguage`, `followSystem`, `isFollowingSystem`, `getLanguage`, `setFallback`, `getFallback`, `getLanguages`, `findBestMatch`, the static `normalizeTag`, `getDirection`, `has`, `getText`, the static `format` and `setPseudo`. The method `setSystemLanguages` hands it the languages of the system, which the plugin does at every change. The plugin `LocalizationPlugin` of `haylen/plugins/LocalizationPlugin.hpp` offers `loadFolder` and `getAssetPath`. They throw `std::invalid_argument` or `std::runtime_error` with the messages of Lua.
+The class `haylen::localization::Catalog` of `haylen/localization/Catalog.hpp` holds the catalog, and `engine.getService<haylen::plugins::LocalizationPlugin>().getCatalog()` returns the one of the running app. Its methods carry the names of the Lua functions: `add`, `setLanguage`, `followSystem`, `isFollowingSystem`, `getLanguage`, `setFallback`, `getFallback`, `getLanguages`, `findBestMatch`, the static `normalizeTag`, `getDirection`, `has`, `getText`, the static `format` and `setPseudo`. The method `setSystemLanguages` hands it the languages of the system, which the plugin does at every change. The plugin `LocalizationPlugin` of `haylen/plugins/LocalizationPlugin.hpp` offers `loadFolder` and `getAssetPath`. They throw `std::invalid_argument` or `std::runtime_error` with the messages of Lua.
 
 ## Errors
 

@@ -9,6 +9,13 @@
 
 namespace haylen::plugins {
 
+void PlatformPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.platform");
+    definition.setName("Platform");
+    definition.provide(*this);
+    definition.hook<&PlatformPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+}
+
 void PlatformPlugin::start(core::Engine& engine) {
     platform::BridgeRelay::attach(engine.getPlatform());
     platform::AccessibilityRelay::attach(engine.getAccessibility());
@@ -31,7 +38,7 @@ bool PlatformPlugin::isAnimating() const {
 }
 
 // The listeners of a frame may start watching more streams, which wait for the next frame.
-void PlatformPlugin::beginFrame(core::Engine& engine, float) {
+void PlatformPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     updating.assign(videoStreams.begin(), videoStreams.end());
     for (const std::shared_ptr<platform::VideoStream>& stream : updating) {
         stream->update(engine.getGraphics());

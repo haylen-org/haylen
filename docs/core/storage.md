@@ -226,7 +226,7 @@ namespace haylen::app {
 class Progress final {
   public:
     static void saveDay(core::Engine& engine, int day) {
-        storage::SaveSlots& slots = engine.getPlugin<plugins::StoragePlugin>().getSaveSlots();
+        storage::SaveSlots& slots = engine.getService<plugins::StoragePlugin>().getSaveSlots();
         core::Json data = {{"day", day}};
         core::Json summary = {{"day", day}};
         slots.write("autosave", data, summary);

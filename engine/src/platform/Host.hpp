@@ -33,6 +33,10 @@
 #include "haylen/port/TurnScreenService.hpp"
 #include "varn/dataview/DataView.h"
 
+namespace haylen::core {
+class Kernel;
+}
+
 namespace haylen::io {
 class PackageReader;
 }
@@ -181,6 +185,9 @@ class Host : public Window {
 
     // The development session of a process that plays an app while it is being made, or null for every app that ships. It outlives the apps that restart on the host.
     [[nodiscard]] virtual DevelopmentSession* getDevelopmentSession() const noexcept = 0;
+
+    // The kernel of the process, which outlives every engine that the host plays.
+    [[nodiscard]] virtual core::Kernel& getKernel() noexcept = 0;
 
     // Whether the Lua debugger may halt the frame thread while the platform keeps running, which a web page cannot, since it runs the app on the thread that delivers every message.
     [[nodiscard]] virtual bool canHaltFrames() const noexcept = 0;

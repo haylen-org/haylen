@@ -652,13 +652,13 @@ TEST_F(PhysicsWorld2DTest, DrawsDebugShapes) {
 
     // clang-format off
     fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&world](haylen::core::Engine& engine) {
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        graphics2d::DebugDraw2D drawing(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
+        graphics2d::DebugDraw2D drawing(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
         world.debugDraw(drawing);
     }));
     // clang-format on
     fixture.frames(1);
-    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
+    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
     EXPECT_GT(stats.instances, stats.sprites);
 }
 

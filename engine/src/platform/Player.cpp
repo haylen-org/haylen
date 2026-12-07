@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -165,7 +166,10 @@ io::OverlayPackage& Player::getOverlay() {
 }
 
 void Player::stop() {
-    getCurrent().replace({.package = std::make_shared<io::MemoryPackage>("stopped"), .config = {}, .application = std::make_unique<StoppedApplication>(), .playing = false});
+    Player& runtime = getCurrent();
+    App stopped{.package = std::make_shared<io::MemoryPackage>("stopped"), .config = {}, .application = std::make_unique<StoppedApplication>(), .plugins = std::nullopt, .playing = false};
+    stopped.plugins.emplace(core::Engine::createPlugins(*runtime.host, *stopped.application));
+    runtime.replace(std::move(stopped));
 }
 
 void Player::end() {
@@ -263,6 +267,49 @@ void Player::pressBack() {
     deliver({.type = Event::Type::KeyUp, .key = input::Key::Escape, .fromBackButton = true});
 }
 
+core::Kernel& Player::getKernel() noexcept {
+    return getProcess().kernel;
+}
+
+// The plugins of the process are those of the executable, which the first phase configures. A plugin that ends the process leaves its status for the exit of the process, and a plugin that cannot start ends it with the status 1, with its failure in the log and on the page, since no app runs without the plugins of its process.
+bool Player::launchProcess(core::Kernel::Phase phase) {
+    Process& process = getProcess();
+    if (process.processEnded) {
+        return false;
+    }
+
+    core::Kernel& kernel = process.kernel;
+    try {
+        if (kernel.getScope() == nullptr) {
+            core::PluginSet set(kernel);
+            core::Application::configureProcess(set);
+            kernel.configure(std::move(set));
+        }
+
+        kernel.launch(phase);
+    } catch (const std::exception& error) {
+        const std::string reason = std::format("The plugins of the process could not start. {}", error.what());
+        core::Log::error("{}", reason);
+        Services::reportError(core::AppError(reason).toJson());
+        process.exitStatus = 1;
+        process.processEnded = true;
+        return false;
+    }
+
+    const std::optional<core::Kernel::Exit>& exit = kernel.getExit();
+    if (!exit) {
+        return true;
+    }
+
+    process.exitStatus = exit->status;
+    process.processEnded = true;
+    return false;
+}
+
+void Player::shutdownProcess() noexcept {
+    getProcess().kernel.shutdown();
+}
+
 Player::Process& Player::getProcess() noexcept {
     static Process& process = *new Process();
     return process;
@@ -272,26 +319,33 @@ Player& Player::getCurrent() noexcept {
     return *getProcess().current;
 }
 
-// Creates the application and reads the package configuration with the sections the application reads, turning any failure into an app that shows the error. A package that opened stays with the failed app, so a restart tries it again, and an app in development restarts as soon as its files change.
+// Creates the application with the plugins of its engine and reads the package configuration with the sections that those plugins read, turning any failure into an app that shows the error. A package that opened stays with the failed app, so a restart tries it again, and an app in development restarts as soon as its files change.
 Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& open) {
     App app;
     try {
         app.package = withOverlay(open());
         app.application = core::Application::create();
-        app.config = core::AppConfig::fromPackage(*app.package, app.application->getSections());
+        app.plugins.emplace(core::Engine::createPlugins(*host, *app.application));
+        app.plugins->check(core::PluginDefinition::Scope::Engine);
+        app.config = core::AppConfig::fromPackage(*app.package, app.plugins->getConfigSections());
         app.application->configure(app.config);
     } catch (const std::exception& error) {
-        core::Log::error("The app could not be loaded: {}", error.what());
-
         if (app.package == nullptr) {
             app.package = withOverlay(std::make_shared<io::MemoryPackage>("missing"));
         }
 
         app.config = {};
-        app.application = std::make_unique<FailedApplication>(std::string("The app could not be loaded. ") + error.what());
+        failLoad(app, error);
     }
 
     return app;
+}
+
+// The app that shows a failure to load runs with the plugins of the engine alone.
+void Player::failLoad(App& app, const std::exception& error) {
+    core::Log::error("The app could not be loaded: {}", error.what());
+    app.application = std::make_unique<FailedApplication>(std::string("The app could not be loaded. ") + error.what());
+    app.plugins.emplace(core::Engine::createPlugins(*host, *app.application));
 }
 
 // A graphics API that the command line or the web page names wrongly fails the app with the reason on its error screen, which opens through the order of the app.
@@ -299,8 +353,7 @@ std::vector<gpu::Device::Api> Player::resolveGraphicsApis(std::string_view reque
     try {
         return GraphicsApiOrder::resolve(requested, configured);
     } catch (const std::invalid_argument& error) {
-        core::Log::error("The app could not be loaded: {}", error.what());
-        pending.application = std::make_unique<FailedApplication>(std::string("The app could not be loaded. ") + error.what());
+        failLoad(pending, error);
         return GraphicsApiOrder::resolve({}, configured);
     }
 }
@@ -514,7 +567,12 @@ void Player::launch() {
     }
 
     try {
-        engine = std::make_unique<core::Engine>(*host, std::move(app.package), std::move(app.config), std::move(app.application));
+        if (!launchProcess(core::Kernel::Phase::Ready)) {
+            host->closeWindow();
+            return;
+        }
+
+        engine = std::make_unique<core::Engine>(*host, std::move(app.package), std::move(app.config), std::move(app.application), std::move(*app.plugins));
     } catch (const std::exception& error) {
         // Without an engine there is no error screen, so the failure goes to the log and the page.
         core::Log::error("The engine could not start: {}", error.what());

@@ -162,7 +162,7 @@ int GraphicsBinding::readBufferAsync(lua_State* L) {
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     // clang-format off
     engine.getGraphics().readBuffer(buffer, static_cast<std::size_t>(offset), static_cast<std::size_t>(size), [promise](std::optional<std::vector<std::uint8_t>> bytes, const std::string& error) {
         if (!bytes) {
@@ -717,7 +717,7 @@ int GraphicsBinding::rasterizeVector(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     // A texture that finds no room on the device rejects the promise like a raster that failed.
     // clang-format off
     engine.getJobs().run([image, scale] { return image.rasterize(scale); }, [promise, device = &engine.getGraphics(), options](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {

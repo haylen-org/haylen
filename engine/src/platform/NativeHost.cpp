@@ -399,6 +399,10 @@ void NativeHost::cancelScreen(std::uint64_t id) {
     Services::cancelScreen(id);
 }
 
+core::Kernel& NativeHost::getKernel() noexcept {
+    return Player::getKernel();
+}
+
 NativeViews& NativeHost::getNativeViews() noexcept {
     static NativeViews& views = *new NativeViews();
     return views;

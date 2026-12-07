@@ -136,14 +136,14 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
 
     // clang-format off
     fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&sight](haylen::core::Engine& engine) {
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        sight.debugDraw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
+        sight.debugDraw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
     }));
     // clang-format on
     // The line to the thief adds to what the cone draws.
     // clang-format off
     const auto drawn = [&fixture] {
-        const graphics2d::Renderer2D::Stats stats = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
+        const graphics2d::Renderer2D::Stats stats = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats();
         return stats.vertices + stats.instances;
     };
     // clang-format on

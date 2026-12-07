@@ -81,7 +81,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
     // Runs a frame and returns the blocks of text the renderer drew, the texts of the messages in these tests, from the bottom up.
     [[nodiscard]] std::vector<haylen::math::Rect> drawTexts() {
         std::vector<haylen::math::Rect> blocks;
-        haylen::graphics2d::Renderer2D& renderer = getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         // clang-format off
         const std::uint64_t overlay = renderer.addCanvasOverlay([&blocks](haylen::graphics2d::Renderer2D& drawing) {
             drawing.visitDrawn([&blocks](const haylen::graphics2d::Renderer2D::Drawn& drawn) {

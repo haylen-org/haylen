@@ -2,6 +2,7 @@
 
 #include <charconv>
 #include <exception>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,7 +14,9 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "io/OverlayPackage.hpp"
@@ -66,12 +69,21 @@ int HeadlessPlayer::run(const Options& options) {
 
 int HeadlessPlayer::play(const Options& options) {
     const std::shared_ptr<io::Package> package = SdkShaders::mount(io::Package::open(options.package), SdkShaders::find());
-    // The apps keep their user data in the folder the run names, or in a folder of the app under the temporary directory of the system.
-    const std::filesystem::path dataDirectory = options.dataDirectory.value_or(std::filesystem::temp_directory_path() / "haylen-headless" / core::AppConfig::fromPackage(*package, core::Application::create()->getSections()).identifier);
-    HeadlessHost host(dataDirectory);
+    // The apps keep their user data in a folder of each app under the folder the run names, or under the temporary directory of the system.
+    HeadlessHost host(options.dataDirectory.value_or(std::filesystem::temp_directory_path() / "haylen-headless"));
     host.setLaunchArguments(options.arguments);
     if (options.development) {
         host.enableDevelopment(package->getDirectory());
+    }
+
+    // The plugins of the process start before the first engine, and one that ends the process ends the run with its status.
+    core::Kernel& kernel = host.getKernel();
+    core::PluginSet process(kernel);
+    core::Application::configureProcess(process);
+    kernel.configure(std::move(process));
+    kernel.launch(core::Kernel::Phase::Ready);
+    if (const std::optional<core::Kernel::Exit>& exit = kernel.getExit()) {
+        return exit->status;
     }
 
     std::shared_ptr<io::Package> playing = package;
@@ -156,7 +168,8 @@ std::unique_ptr<core::Engine> HeadlessPlayer::returnToLauncher(HeadlessHost& hos
 
 std::unique_ptr<core::Engine> HeadlessPlayer::launch(HeadlessHost& host, const std::shared_ptr<io::Package>& package) {
     std::unique_ptr<core::Application> application = core::Application::create();
-    core::AppConfig config = core::AppConfig::fromPackage(*package, application->getSections());
+    core::PluginSet plugins = core::Engine::createPlugins(host, *application);
+    core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
     application->configure(config);
     host.setTransparencySupported(config.window.transparent);
     host.setWindowSampleCount(config.window.sampleCount);
@@ -164,7 +177,7 @@ std::unique_ptr<core::Engine> HeadlessPlayer::launch(HeadlessHost& host, const s
         session->setOverlay(std::dynamic_pointer_cast<io::OverlayPackage>(package));
     }
 
-    auto engine = std::make_unique<core::Engine>(host, package, std::move(config), std::move(application));
+    auto engine = std::make_unique<core::Engine>(host, package, std::move(config), std::move(application), std::move(plugins));
     engine->start();
     return engine;
 }

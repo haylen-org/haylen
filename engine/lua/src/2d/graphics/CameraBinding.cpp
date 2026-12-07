@@ -120,7 +120,7 @@ int CameraBinding::screenToWorld(lua_State* L) {
 }
 
 int CameraBinding::drawDebug(lua_State* L) {
-    lua::Userdata::check<haylen::graphics2d::Camera>(L, 1).drawDebug(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), getScreen(L), lua::TypeConverter2D::readDrawOrder(L, 2));
+    lua::Userdata::check<haylen::graphics2d::Camera>(L, 1).drawDebug(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), getScreen(L), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 

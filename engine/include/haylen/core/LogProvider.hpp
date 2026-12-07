@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `353f61016c6596ec926a284a01c96370a736864e2029ed1906ce6295b8ef5c94`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `203266b8c2a2ac238af416fc9008cf9bbde8060163c0040c4568ab395a2088fe`.
 #pragma once
 
 #include <cstdint>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/LogClient.hpp"
 
@@ -28,7 +29,7 @@ class LogProvider {
 
   private:
     static void writeEntry(void* self, const HaylenCoreLogRecord* record) noexcept {
-        core::ContractGuard::call([&]() noexcept { static_cast<LogProvider*>(self)->write(LogClient::Record::fromC(*record)); });
+        core::ContractGuard::call({core::ContractChecks::Thread::Any, LogClient::kName, "write", {{record == nullptr ? nullptr : &record->header, HAYLEN_CORE_LOG_RECORD_TYPE, "haylen.core.Log.Record"}}}, [&]() noexcept { static_cast<LogProvider*>(self)->write(LogClient::Record::fromC(*record)); });
     }
 
     [[nodiscard]] static const HaylenCoreLogTable& getTable() noexcept {

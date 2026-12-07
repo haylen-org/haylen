@@ -238,7 +238,7 @@ end)
 The class `graphics::Video` plays a video into its texture, with the `platform::VideoDecoder` that the platform opens for its file. The `video` plugin creates the videos of the package with `VideoPlugin::create`, which opens the file through `Host::openVideo` on a worker of the I/O pool, keeps each video current at the start of every frame and stops it with `VideoPlugin::release`. The signals `ready`, `ended` and `failed` of a video run on the frame thread.
 
 ```cpp
-std::shared_ptr<haylen::graphics::Video> video = engine.getPlugin<haylen::plugins::VideoPlugin>().create(engine, "videos/intro.mp4", {.autoplay = true});
+std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::plugins::VideoPlugin>().create(engine, "videos/intro.mp4", {.autoplay = true});
 const haylen::core::Connection ended = video->ended.connect([] { haylen::core::Log::info("The intro video ended."); });
 ```
 

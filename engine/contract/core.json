@@ -1,6 +1,6 @@
 {
   "context": "core",
-  "documentation": "The services of the kernel, which every plugin reaches and none removes: the plugin set, the log and the accounting of memory.",
+  "documentation": "The services of the kernel, which every plugin reaches and none removes: the plugin set, the log, the accounting of memory and the process.",
   "services": [
     {
       "name": "Plugins",
@@ -116,6 +116,23 @@
           "errors": ["notFound"],
           "parameters": [{"name": "category", "type": "name", "documentation": "The category."}],
           "returns": {"type": "struct<Usage>", "documentation": "The memory of the category."}
+        }
+      ]
+    },
+    {
+      "name": "Process",
+      "kind": "singleton",
+      "documentation": "The process that plays the apps, which outlives every engine that it makes.",
+      "functions": [
+        {
+          "name": "exit",
+          "documentation": "Ends the process before its first engine starts, with the exit status and the reason that the log keeps, such as a store client that starts the app again through itself. Only the start of a plugin of the process and the hooks of the launch phases end the process, which ends once the hook that asked returns.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "status", "type": "i32", "documentation": "The exit status of the process, 0 for success."},
+            {"name": "reason", "type": "string", "documentation": "The sentence that tells why the process ends."}
+          ]
         }
       ]
     }

@@ -4,22 +4,23 @@
 
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
-#include "haylen/plugins/Plugin.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 
 namespace haylen::plugins {
 
 // Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of, and adds the renderer to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D. A plugin draws in 3D through `getRenderer`.
-class Graphics3DPlugin final : public Plugin {
+class Graphics3DPlugin final : public core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "graphics3d";
-    }
+    static constexpr std::string_view kService = "haylen.graphics3d.Graphics3DPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
-    void beginFrame(core::Engine& engine, float deltaSeconds) override;
+    void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // The captures of the renderer draw their next frame once the app drew, over everything else of the frame.
-    void renderOverlay(core::Engine& engine) override;
+    void renderOverlay(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // A view that adapts its exposure keeps moving it and a capture draws over several frames, so an app that redraws on change keeps drawing while one does.
     [[nodiscard]] bool isAnimating() const override;

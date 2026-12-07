@@ -13,7 +13,7 @@ namespace haylen::ui {
 
 TEST(MountLinkTest, UnmountsAndHidesItsGui) {
     test::EngineFixture fixture;
-    plugins::UiPlugin& plugin = fixture.engine().getPlugin<plugins::UiPlugin>();
+    plugins::UiPlugin& plugin = fixture.engine().getService<plugins::UiPlugin>();
     std::shared_ptr<Gui> gui = plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "hello"})"));
     plugin.mount(gui);
     auto link = std::make_shared<MountLink>(plugin, gui);

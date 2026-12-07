@@ -5,17 +5,18 @@
 #include "haylen/2d/animation/AnimatedBatch.hpp"
 #include "haylen/2d/animation/Animator.hpp"
 #include "haylen/2d/animation/Skeleton.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::plugins {
 
 // Registers the `atlas` asset type for sprite atlas JSON, whose image shares the texture cache, and the `skeleton` asset type for `.skeleton` files, whose atlas shares the atlas cache. It follows the animators, skeletons and animated batches that the app creates, so an app that redraws on change draws while one of them plays.
-class Animation2DPlugin final : public Plugin {
+class Animation2DPlugin final : public core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "animation2d";
-    }
+    static constexpr std::string_view kService = "haylen.animation2d.Animation2DPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 

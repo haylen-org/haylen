@@ -7,17 +7,18 @@
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/2d/particles/Trail.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::plugins {
 
 // Registers the particle effect asset type for `.particles` files, whose textures load as textures of the cache before the effect is finalized, and the `imageShape` asset type that image shapes of emitters load as. It follows the emitters, systems and trails that the app creates, so an app that redraws on change draws while one of them lives.
-class Particles2DPlugin final : public Plugin {
+class Particles2DPlugin final : public core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "particles2d";
-    }
+    static constexpr std::string_view kService = "haylen.particles2d.Particles2DPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 

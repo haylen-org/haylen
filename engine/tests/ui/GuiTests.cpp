@@ -266,7 +266,7 @@ TEST(UiPluginTest, RequiresAStartedEngine) {
 
 TEST(UiPluginTest, UnmountsAGuiWhoseOwnerEndedAtTheNextUpdate) {
     test::EngineFixture fixture;
-    plugins::UiPlugin& plugin = fixture.engine().getPlugin<plugins::UiPlugin>();
+    plugins::UiPlugin& plugin = fixture.engine().getService<plugins::UiPlugin>();
     core::LifetimeSource owner;
     const std::shared_ptr<Gui> owned = plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Owned"})"));
     const std::shared_ptr<Gui> kept = plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Kept"})"));

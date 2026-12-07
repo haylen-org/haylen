@@ -9,14 +9,17 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/plugins/Plugin.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/LuaApplication.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::core {
@@ -24,10 +27,11 @@ namespace haylen::lua::core {
 class RedrawTest : public ::testing::Test {
   protected:
     // Animates while the test says so, like a plugin whose picture moves by itself.
-    class AnimatingPlugin final : public haylen::plugins::Plugin {
+    class AnimatingPlugin final : public haylen::core::Plugin {
       public:
-        [[nodiscard]] std::string_view getName() const noexcept override {
-            return "animating";
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("test.animating");
+            definition.setName("Animating");
         }
         [[nodiscard]] bool isAnimating() const override {
             return animating;
@@ -51,10 +55,10 @@ class RedrawTest : public ::testing::Test {
     static constexpr std::uint64_t kSettle = haylen::core::Engine::kSettleFrames;
     static constexpr std::string_view kOnChange = R"({"name": "Test App", "identifier": "com.haylen.tests", "window": {"redraw": "onChange"}})";
 
-    // A fixture of an app that redraws on change, which drew its first complete frames and the settle after them.
-    [[nodiscard]] static std::unique_ptr<test::LuaFixture> makeIdle(std::map<std::string, std::string> files = {}) {
+    // A fixture of an app that redraws on change, which drew its first complete frames and the settle after them, with the application that the test gives.
+    [[nodiscard]] static std::unique_ptr<test::LuaFixture> makeIdle(std::map<std::string, std::string> files = {}, std::unique_ptr<haylen::core::Application> application = nullptr) {
         files.emplace("haylen.json", std::string(kOnChange));
-        auto fixture = std::make_unique<test::LuaFixture>(std::move(files));
+        auto fixture = std::make_unique<test::LuaFixture>(std::move(files), std::move(application));
         fixture->frames(10);
         return fixture;
     }
@@ -147,8 +151,9 @@ TEST_F(RedrawTest, WorkOfTheEventLoopDrawsItsFrames) {
 }
 
 TEST_F(RedrawTest, PluginThatAnimatesKeepsDrawing) {
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    AnimatingPlugin& plugin = fixture->engine().addPlugin(std::make_unique<AnimatingPlugin>());
+    auto made = std::make_unique<AnimatingPlugin>();
+    AnimatingPlugin& plugin = *made;
+    const std::unique_ptr<test::LuaFixture> fixture = makeIdle({}, std::make_unique<test::LuaApplication>([&made](haylen::core::PluginSet& set) { set.add(std::move(made)); }));
     plugin.animating = true;
     EXPECT_EQ(drawn(*fixture, 20), 20U);
 

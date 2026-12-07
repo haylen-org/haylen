@@ -30,12 +30,12 @@
 namespace haylen::lua::graphics2d {
 
 const std::shared_ptr<haylen::text::RichTextRegistry>& RichTextBinding::getRegistry(lua_State* L) {
-    return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::TextPlugin>().getRegistry();
+    return lua::Runtime::getEngine(L).getService<haylen::plugins::TextPlugin>().getRegistry();
 }
 
 haylen::text::RichTextOptions RichTextBinding::readOptions(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields, std::vector<haylen::plugins::TextPlugin::FontName>* fontNames) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    haylen::plugins::TextPlugin& plugin = engine.getPlugin<haylen::plugins::TextPlugin>();
+    haylen::plugins::TextPlugin& plugin = engine.getService<haylen::plugins::TextPlugin>();
     haylen::text::RichTextOptions options{.family = plugin.getRegistry()->getDefaultFamily(), .images = [&engine, &plugin](std::string_view path) { return plugin.getImage(engine, path); }};
     if (lua_isnoneornil(L, index)) {
         return options;
@@ -126,7 +126,7 @@ haylen::math::Color RichTextBinding::readTint(lua_State* L, int index) {
 // The fonts of the options go into storage every draw reuses, which lets go of their families once the draw found its text.
 haylen::text::RichText& RichTextBinding::getDrawnText(lua_State* L, int options) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    haylen::plugins::TextPlugin& plugin = engine.getPlugin<haylen::plugins::TextPlugin>();
+    haylen::plugins::TextPlugin& plugin = engine.getService<haylen::plugins::TextPlugin>();
     std::vector<haylen::plugins::TextPlugin::FontName>& fonts = plugin.getDrawnFonts();
     fonts.clear();
     const haylen::text::RichTextOptions read = readOptions(L, options, {lua::TypeConverter2D::kDrawOrderFields, kTintFields}, &fonts);
@@ -138,7 +138,7 @@ haylen::text::RichText& RichTextBinding::getDrawnText(lua_State* L, int options)
 // Draws markup with `drawRichText(markup, x, y, options)`, where the options also take the tint and the draw order, and effects follow the time the app has run.
 int RichTextBinding::drawRichText(lua_State* L) {
     haylen::text::RichText& richText = getDrawnText(L, 4);
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(richText, {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::TypeConverter2D::readDrawOrder(L, 4, {kOptionFields, kTintFields}), {1.0F, 1.0F}, readTint(L, 4));
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(richText, {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::TypeConverter2D::readDrawOrder(L, 4, {kOptionFields, kTintFields}), {1.0F, 1.0F}, readTint(L, 4));
     return 0;
 }
 
@@ -265,7 +265,7 @@ int RichTextBinding::draw(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(lua::Userdata::check<haylen::text::RichText>(L, 1), {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, order, scale, tint);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(lua::Userdata::check<haylen::text::RichText>(L, 1), {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, order, scale, tint);
     return 0;
 }
 

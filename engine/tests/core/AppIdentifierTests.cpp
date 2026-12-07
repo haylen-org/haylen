@@ -11,6 +11,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/storage/UserStorage.hpp"
@@ -130,7 +131,9 @@ TEST_F(AppIdentifierTest, AScreenThatBelongsToNoAppKeepsNoFiles) {
     // clang-format on
     {
         platform::HeadlessHost host(directory.getPath() / "data");
-        Engine engine(host, std::make_shared<io::MemoryPackage>("missing"), AppConfig{}, std::make_unique<test::TestApplication>(nullptr));
+        auto application = std::make_unique<test::TestApplication>(nullptr);
+        PluginSet plugins = Engine::createPlugins(host, *application);
+        Engine engine(host, std::make_shared<io::MemoryPackage>("missing"), AppConfig{}, std::move(application), std::move(plugins));
         engine.start();
         EXPECT_FALSE(engine.getStorage().isAvailable());
     }

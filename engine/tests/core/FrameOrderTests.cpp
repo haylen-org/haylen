@@ -6,8 +6,10 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/SceneManager.hpp"
-#include "haylen/plugins/Plugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordingScene.hpp"
 #include "support/TestApplication.hpp"
@@ -18,20 +20,24 @@ namespace haylen::core {
 class FrameOrderTest : public ::testing::Test {
   protected:
     // Writes the updates that the scene ran when each hook of the plugin runs.
-    class Watcher final : public plugins::Plugin {
+    class Watcher final : public Plugin {
       public:
         Watcher(const test::RecordingScene& watched, std::vector<std::string>& entries) : scene(watched), log(entries) {}
 
-        [[nodiscard]] std::string_view getName() const noexcept override {
-            return "watcher";
+        void define(PluginDefinition& definition) override {
+            definition.setId("test.watcher");
+            definition.setName("Watcher");
+            definition.hook<&Watcher::update>(PluginDefinition::kUpdate);
+            definition.hook<&Watcher::lateUpdate>(PluginDefinition::kLateUpdate);
+            definition.hook<&Watcher::render>(PluginDefinition::kRender);
         }
-        void update(Engine&, float) override {
+        void update(Engine&, const StageContext&) {
             log.push_back("update " + std::to_string(scene.updates));
         }
-        void lateUpdate(Engine&, float) override {
+        void lateUpdate(Engine&, const StageContext&) {
             log.push_back("lateUpdate " + std::to_string(scene.updates));
         }
-        void render(Engine&) override {
+        void render(Engine&, const StageContext&) {
             log.push_back("render");
         }
 
@@ -45,8 +51,9 @@ class FrameOrderTest : public ::testing::Test {
     std::shared_ptr<test::RecordingScene> scene = std::make_shared<test::RecordingScene>("main", sceneLog);
     // clang-format off
     test::EngineFixture app{{}, std::make_unique<test::TestApplication>([this](Engine& engine) {
-        engine.addPlugin(std::make_unique<Watcher>(*scene, log));
         engine.getScenes().push(scene);
+    }, [this](PluginSet& set) {
+        set.add(std::make_unique<Watcher>(*scene, log));
     })};
     // clang-format on
 };

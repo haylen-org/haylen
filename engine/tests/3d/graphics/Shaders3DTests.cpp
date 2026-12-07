@@ -46,7 +46,7 @@ class Shaders3DTest : public ::testing::Test {
         camera.position = {0.0F, 0.0F, 10.0F};
         // clang-format off
         fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([world, camera](core::Engine& engine) {
-            engine.getPlugin<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         }));
         // clang-format on
     }
@@ -65,7 +65,7 @@ TEST_F(Shaders3DTest, ReadsThePackagesOffTheFrameThreadAndDecodesOnlyWhatAViewDr
         return recording;
     }});
     // clang-format on
-    const Shaders3D& shaders = fixture.engine().getPlugin<plugins::Graphics3DPlugin>().getShaders();
+    const Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
     ASSERT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
 
     const std::thread::id frameThread = std::this_thread::get_id();
@@ -91,7 +91,7 @@ TEST_F(Shaders3DTest, ReadsThePackagesOffTheFrameThreadAndDecodesOnlyWhatAViewDr
 // A draw whose variant needs a feature of 3D that `graphics3d.features` leaves out fails at its first draw with the sentence that names the key, and never draws another variant.
 TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare) {
     test::EngineFixture fixture({{"haylen.json", features(R"(["shadows"])")}});
-    const Shaders3D& shaders = fixture.engine().getPlugin<plugins::Graphics3DPlugin>().getShaders();
+    const Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
     ASSERT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
     EXPECT_TRUE(shaders.getFeatures().has("shadows"));
     EXPECT_FALSE(shaders.getFeatures().has("vertexColors"));
@@ -106,7 +106,7 @@ TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare) {
 // An empty list leaves 3D out of the app: no package of 3D reads and a view of 3D fails with the sentence of the empty list.
 TEST_F(Shaders3DTest, LeavesThreeDOutOfAnAppWithAnEmptyList) {
     test::EngineFixture fixture({{"haylen.json", features("[]")}});
-    const Shaders3D& shaders = fixture.engine().getPlugin<plugins::Graphics3DPlugin>().getShaders();
+    const Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
     EXPECT_TRUE(shaders.isLoaded());
     EXPECT_FALSE(shaders.getFeatures().hasAny());
     EXPECT_THROW(static_cast<void>(shaders.get("mesh3d")), std::invalid_argument);

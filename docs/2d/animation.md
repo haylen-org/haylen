@@ -426,8 +426,8 @@ class Runner final : public haylen::core::Scene {
     }
 
     void render(haylen::core::Engine& engine) override {
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().draw(hero);
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw(hero);
     }
 
   private:

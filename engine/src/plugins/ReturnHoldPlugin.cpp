@@ -13,6 +13,14 @@
 
 namespace haylen::plugins {
 
+void ReturnHoldPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.returnHold");
+    definition.setName("Return hold");
+    definition.provide(*this);
+    definition.hook<&ReturnHoldPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+    definition.hook<&ReturnHoldPlugin::renderOverlay>(core::PluginDefinition::kOverlay);
+}
+
 void ReturnHoldPlugin::start(core::Engine& engine) {
     core::EventBus& events = engine.getEvents();
     listeners.add(events.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { hold.cancel(); }));
@@ -29,8 +37,8 @@ void ReturnHoldPlugin::event(core::Engine& engine, const platform::Event& event)
     }
 }
 
-void ReturnHoldPlugin::beginFrame(core::Engine& engine, float deltaSeconds) {
-    if (engine.isLaunched() && hold.update(deltaSeconds, engine.getInput())) {
+void ReturnHoldPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext& context) {
+    if (engine.isLaunched() && hold.update(context.delta, engine.getInput())) {
         engine.quit();
     }
 }
@@ -40,7 +48,7 @@ bool ReturnHoldPlugin::isAnimating() const {
 }
 
 // A panel at the top of the safe area fills its bar as the hold goes on, in the points of the screen at any design size.
-void ReturnHoldPlugin::renderOverlay(core::Engine& engine) {
+void ReturnHoldPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
     const float progress = hold.getProgress();
     if (progress <= 0.0F) {
         return;

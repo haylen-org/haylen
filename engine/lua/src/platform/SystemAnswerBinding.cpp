@@ -30,7 +30,7 @@ void SystemAnswerBinding::settle(haylen::core::Engine& engine, const lua::Promis
 }
 
 void SystemAnswerBinding::reject(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::platform::SystemAnswer& answer) {
-    lua_State* main = engine.getPlugin<lua::ScriptPlugin>().getState();
+    lua_State* main = engine.getService<lua::ScriptPlugin>().getState();
     lua_createtable(main, 0, 3);
     lua::Stack::push(main, answer.message);
     lua_setfield(main, -2, "error");

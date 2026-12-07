@@ -615,7 +615,7 @@ class Haze final : public haylen::graphics3d::ViewEffect3D {
 };
 
 void HazePlugin::start(haylen::core::Engine& engine) {
-    haylen::graphics3d::Renderer3D& renderer = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     connection = renderer.addEffect("haze", std::make_shared<Haze>(engine.getGraphics()));
 }
 ```
@@ -645,7 +645,7 @@ The views of a frame skip what their cameras cannot see, sort their draws and ch
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 
 void MyScene::render(haylen::core::Engine& engine) {
-    haylen::graphics3d::Renderer3D& renderer = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     renderer.render(world, camera, {.order = 0});
 }
 ```

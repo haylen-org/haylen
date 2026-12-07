@@ -8,6 +8,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -42,7 +43,7 @@ class EmbeddingApp final : public haylen::core::Application {
         void renderUi(haylen::core::Engine& engine) override {
             using haylen::math::Color;
             using haylen::math::Vec2;
-            haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             haylen::text::Font& font = *engine.getDefaultFont();
             const haylen::math::Rect safe = engine.getViewport().getSafeRect();
             const Vec2 center = safe.getCenter() + Vec2{0.0F, 40.0F};
@@ -85,3 +86,5 @@ class EmbeddingApp final : public haylen::core::Application {
 std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
     return std::make_unique<embedding::EmbeddingApp>();
 }
+
+void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}

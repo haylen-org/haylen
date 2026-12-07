@@ -19,7 +19,7 @@ namespace haylen::lua::debug {
 
 TEST(DebugPluginTest, CyclesTheStatisticsAndKeepsRecentLines) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getPlugin<haylen::plugins::DebugPlugin>();
+    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
     haylen::core::Log::warning("wolves nearby");
     std::vector<haylen::debug::LogLine> recent;
     plugin.readRecentLog(recent);
@@ -39,12 +39,12 @@ TEST(DebugPluginTest, CyclesTheStatisticsAndKeepsRecentLines) {
     press(haylen::input::Key::F3);
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Compact);
     fixture.frames(3);
-    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
     press(haylen::input::Key::F3);
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
 
     plugin.setToggleKey(haylen::input::Key::F4);
     press(haylen::input::Key::F3);

@@ -31,7 +31,7 @@ class LineHeightTest : public ::testing::Test {
 
     [[nodiscard]] RichText make(const std::string& markup, const std::shared_ptr<Font>& font, RichTextOptions options) {
         options.family = std::make_shared<FontFamily>(FontFamily::Faces{.regular = font});
-        return {markup, std::move(options), fixture.engine().getPlugin<plugins::TextPlugin>().getRegistry()};
+        return {markup, std::move(options), fixture.engine().getService<plugins::TextPlugin>().getRegistry()};
     }
 
     // The top and the bottom of the ink of a laid out glyph, which its font measures from the pen at its native size.

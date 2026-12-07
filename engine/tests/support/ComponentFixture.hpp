@@ -49,7 +49,7 @@ class ComponentFixture {
         return fixture->engine();
     }
     plugins::UiPlugin& getUi() {
-        return getEngine().getPlugin<plugins::UiPlugin>();
+        return getEngine().getService<plugins::UiPlugin>();
     }
 
     std::shared_ptr<ui::Gui> mount(const std::string& json) {
@@ -137,7 +137,7 @@ class ComponentFixture {
     // Counts what the GUIs draw: the ImGui vertices of their window and the glyphs their text draws through the renderer.
     [[nodiscard]] int countDrawn() {
         frames();
-        return UiFixture::getGuiDrawList(getUi()).VtxBuffer.Size + static_cast<int>(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances);
+        return UiFixture::getGuiDrawList(getUi()).VtxBuffer.Size + static_cast<int>(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances);
     }
 
     std::unique_ptr<test::EngineFixture> fixture;

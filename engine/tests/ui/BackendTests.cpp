@@ -47,7 +47,7 @@ class BackendTest : public ::testing::Test {
         getEngine().getFrameComposer().beginFrame(getEngine().getViewport(), math::Color::black());
         backend.beginFrame(1.0F / 60.0F, getEngine().getViewport(), getEngine().getInput(), navigation);
         build();
-        backend.render(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        backend.render(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
         getEngine().getFrameComposer().endFrame(fixture.host().isFrameTransparent());
     }
 
@@ -89,8 +89,8 @@ TEST_F(BackendTest, DrawsMeshesAndReportsClicks) {
     // clang-format on
 
     frame(build);
-    EXPECT_GT(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
-    EXPECT_GT(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().indices, 0U);
+    EXPECT_GT(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
+    EXPECT_GT(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().indices, 0U);
     EXPECT_EQ(backend.getDisplayRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
     EXPECT_EQ(backend.getSafeRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
 
@@ -246,7 +246,7 @@ TEST_F(BackendTest, ManagesFontsAndAppTextures) {
         ImGui::End();
     });
     // clang-format on
-    EXPECT_GE(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().drawCalls, 1U);
+    EXPECT_GE(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().drawCalls, 1U);
 }
 
 // The atlas of the UI sends the GPU the box of the glyphs that a frame added to it, never the whole atlas again.

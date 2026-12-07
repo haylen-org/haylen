@@ -3,6 +3,7 @@
 #include <format>
 #include <stdexcept>
 
+#include "haylen/core/Kernel.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
@@ -29,6 +30,14 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
     headlessHost.setAudioOutput(options.audioOutput);
     if (options.gpuDevice) {
         headlessHost.setGpuDeviceMaker(std::move(options.gpuDevice));
+    }
+
+    if (options.processPlugins) {
+        core::Kernel& kernel = headlessHost.getKernel();
+        core::PluginSet process(kernel);
+        options.processPlugins(process);
+        kernel.configure(std::move(process));
+        kernel.launch(core::Kernel::Phase::Ready);
     }
 
     files.try_emplace("haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests"})");
@@ -69,12 +78,13 @@ void EngineFixture::launch(std::unique_ptr<core::Application> application) {
         application = makeApplication();
     }
 
-    core::AppConfig config = core::AppConfig::fromPackage(*playedPackage, application->getSections());
+    core::PluginSet plugins = core::Engine::createPlugins(headlessHost, *application);
+    core::AppConfig config = core::AppConfig::fromPackage(*playedPackage, plugins.getConfigSections());
 
     application->configure(config);
     headlessHost.setTransparencySupported(config.window.transparent);
     headlessHost.setWindowSampleCount(config.window.sampleCount);
-    runningEngine = std::make_unique<core::Engine>(headlessHost, playedPackage, std::move(config), std::move(application));
+    runningEngine = std::make_unique<core::Engine>(headlessHost, playedPackage, std::move(config), std::move(application), std::move(plugins));
     runningEngine->start();
 }
 

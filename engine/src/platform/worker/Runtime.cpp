@@ -58,6 +58,11 @@ int Runtime::run(int argc, char* argv[], port::Services services) {
         return 1;
     }
 
+    // The module of the worker is the application of the platform, so the platform phase follows the early one at once.
+    if (!Player::launchProcess(core::Kernel::Phase::Early) || !Player::launchProcess(core::Kernel::Phase::Platform)) {
+        return Player::getExitStatus();
+    }
+
     auto* runtime = new Runtime();
     return runtime->initialize(argc, argv);
 }

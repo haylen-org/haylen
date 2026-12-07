@@ -187,7 +187,7 @@ TEST_F(VideoTest, PlaysItsSoundThroughABusOfTheMixer) {
     fixture.runLua("intro:release()");
     fixture.frames(1);
     EXPECT_EQ(mixer.getVoiceCount(), before);
-    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::VideoPlugin>().getVideoCount(), 0U);
+    EXPECT_EQ(fixture.engine().getService<haylen::plugins::VideoPlugin>().getVideoCount(), 0U);
 
     // A released video never plays again, and a bus that does not exist is refused when the video loads.
     EXPECT_NE(fixture.lua("intro:play()").find("The video was released, so it no longer plays."), std::string::npos);
@@ -259,7 +259,7 @@ TEST_F(VideoTest, SeeksWhileItLoadsAndStopsOnceClosed) {
     fixture.runLua("intro = video.load('videos/intro.mp4') intro.time = -1");
     EXPECT_EQ(fixture.lua("return intro.time"), "0.0");
 
-    haylen::plugins::VideoPlugin& plugin = fixture.engine().getPlugin<haylen::plugins::VideoPlugin>();
+    haylen::plugins::VideoPlugin& plugin = fixture.engine().getService<haylen::plugins::VideoPlugin>();
     const std::shared_ptr<haylen::graphics::Video> closed = plugin.create(fixture.engine(), "videos/intro.mp4", {});
     int readies = 0;
     const haylen::core::Connection connection = closed->ready.connect([&readies] { ++readies; });
@@ -288,7 +288,7 @@ TEST_F(VideoTest, ResolvesAnAsynchronousLoadOnceReadyAndEndsWithItsOwner) {
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return #events") == "2"; }));
     EXPECT_EQ(fixture.lua("table.sort(events) return table.concat(events, ', ')"), "nil The file is no video this platform decodes., ready 4");
-    haylen::plugins::VideoPlugin& plugin = fixture.engine().getPlugin<haylen::plugins::VideoPlugin>();
+    haylen::plugins::VideoPlugin& plugin = fixture.engine().getService<haylen::plugins::VideoPlugin>();
     EXPECT_EQ(plugin.getVideoCount(), 2U);
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     fixture.frames(2);

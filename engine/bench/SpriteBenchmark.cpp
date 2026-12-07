@@ -15,6 +15,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Application.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
@@ -110,7 +111,7 @@ class SpriteBenchmark final : public core::Application {
         }
 
         void render(core::Engine& engine) override {
-            graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginWorld(camera);
 
             if (kPhases[phaseIndex].baked) {
@@ -161,7 +162,7 @@ class SpriteBenchmark final : public core::Application {
                 sprites[index] = {.position = origins[index], .size = {3.0F, 3.0F}, .color = {0.4F + hue * 0.6F, 0.8F - hue * 0.5F, 1.0F - hue * 0.3F, 1.0F}};
             }
 
-            baked = current.baked ? engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().createStaticBatch(texture, sprites) : graphics2d::StaticSpriteBatch{};
+            baked = current.baked ? engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().createStaticBatch(texture, sprites) : graphics2d::StaticSpriteBatch{};
         }
 
         void loadTextures(core::Engine& engine, int count) {
@@ -237,3 +238,5 @@ class SpriteBenchmark final : public core::Application {
 std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
     return std::make_unique<haylen::bench::SpriteBenchmark>();
 }
+
+void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}

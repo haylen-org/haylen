@@ -11,6 +11,12 @@
 
 namespace haylen::plugins {
 
+void Graphics2DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.graphics2d");
+    definition.setName("2D graphics");
+    definition.provide(*this);
+}
+
 void Graphics2DPlugin::start(core::Engine& engine) {
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer = std::make_unique<graphics2d::Renderer2D>(engine.getGraphics(), engine.getJobs(), composer);

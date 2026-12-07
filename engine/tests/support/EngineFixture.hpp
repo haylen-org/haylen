@@ -13,6 +13,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -35,6 +36,9 @@ class EngineFixture {
 
         // Wraps the package that the engine plays, such as in a package that records where the engine reads its files.
         std::function<std::shared_ptr<io::Package>(std::shared_ptr<io::Package>)> wrapPackage{};
+
+        // Adds the plugins of the process of the host, which start with every launch phase before the first engine, as those of `core::Application::configureProcess` do.
+        std::function<void(core::PluginSet&)> processPlugins{};
     };
 
     explicit EngineFixture(std::map<std::string, std::string> files = {}, std::unique_ptr<core::Application> application = nullptr);

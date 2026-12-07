@@ -4,8 +4,9 @@
 #include <string>
 #include <vector>
 
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/Video.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::platform {
 class Host;
@@ -14,15 +15,15 @@ class Host;
 namespace haylen::plugins {
 
 // Plays the videos of the app with the decoder of the platform, keeping each one current at the start of every frame until it is released or the app stops.
-class VideoPlugin final : public Plugin {
+class VideoPlugin final : public core::Plugin {
   public:
     explicit VideoPlugin(platform::Host& platformHost) : host(platformHost) {}
 
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "video";
-    }
+    static constexpr std::string_view kService = "haylen.video.VideoPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void stop(core::Engine& engine) override;
-    void beginFrame(core::Engine& engine, float deltaSeconds) override;
+    void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Whether a video loads or plays in a frame that its process mode runs, so its picture changes.
     [[nodiscard]] bool isAnimating() const override;

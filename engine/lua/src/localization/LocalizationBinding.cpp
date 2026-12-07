@@ -30,7 +30,7 @@
 namespace haylen::lua::localization {
 
 haylen::localization::Catalog& LocalizationBinding::getCatalog(lua_State* L) {
-    return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::LocalizationPlugin>().getCatalog();
+    return lua::Runtime::getEngine(L).getService<haylen::plugins::LocalizationPlugin>().getCatalog();
 }
 
 int LocalizationBinding::add(lua_State* L) {
@@ -48,7 +48,7 @@ int LocalizationBinding::loadFolder(lua_State* L) {
         }
     }
 
-    lua::Stack::push(L, owner.getPlugin<haylen::plugins::LocalizationPlugin>().loadFolder(owner.getPackage(), folder));
+    lua::Stack::push(L, owner.getService<haylen::plugins::LocalizationPlugin>().loadFolder(owner.getPackage(), folder));
     return 1;
 }
 
@@ -65,7 +65,7 @@ int LocalizationBinding::loadFolderAsync(lua_State* L) {
         }
 
         try {
-            const std::vector<std::string> languages = owner.getPlugin<haylen::plugins::LocalizationPlugin>().loadFolder(owner.getPackage(), folder);
+            const std::vector<std::string> languages = owner.getService<haylen::plugins::LocalizationPlugin>().loadFolder(owner.getPackage(), folder);
             promise.resolve(haylen::core::Json(languages));
         } catch (const std::exception& error) {
             promise.reject(error.what());
@@ -269,7 +269,7 @@ int LocalizationBinding::pluralCategory(lua_State* L) {
 
 int LocalizationBinding::assetPath(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    lua::Stack::push(L, engine.getPlugin<haylen::plugins::LocalizationPlugin>().getAssetPath(engine.getAssets(), lua::Stack::read<std::string_view>(L, 1)));
+    lua::Stack::push(L, engine.getService<haylen::plugins::LocalizationPlugin>().getAssetPath(engine.getAssets(), lua::Stack::read<std::string_view>(L, 1)));
     return 1;
 }
 

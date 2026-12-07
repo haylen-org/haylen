@@ -69,7 +69,7 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
     // Draws a frame and returns where each texture drawn through the 2D renderer landed, since every draw of a texture starts with a quad named after it and the quads after it belong to the same draw until a text starts another one.
     std::map<std::string, math::Rect, std::less<>> drawFrame() {
         std::map<std::string, math::Rect, std::less<>> drawn;
-        graphics2d::Renderer2D& renderer = getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         // clang-format off
         const std::uint64_t overlay = renderer.addCanvasOverlay([&drawn](graphics2d::Renderer2D& drawing) {
             std::string current;
@@ -108,7 +108,7 @@ TEST_F(ComponentAssetTest, LoadsImagesThemesAndTranslations) {
     EXPECT_THROW(getUi().setTheme("marble"), std::invalid_argument);
     EXPECT_THROW((void)getUi().loadTheme(getEngine(), "themes/wood.json", "marble"), std::invalid_argument);
 
-    getEngine().getPlugin<plugins::LocalizationPlugin>().loadFolder(getEngine().getPackage(), "i18n");
+    getEngine().getService<plugins::LocalizationPlugin>().loadFolder(getEngine().getPackage(), "i18n");
     EXPECT_EQ(getUi().getContext().getText({.literal = {}, .key = "menu.play", .arguments = {{"n", 2}}}), "Play 2");
     EXPECT_EQ(getUi().getContext().getText({.literal = "plain"}), "plain");
 

@@ -802,7 +802,7 @@ TEST_F(Graphics2DLuaTest, DrawsEveryKindOfDrawWithoutAllocating) {
     const std::size_t empty = measure("");
     EXPECT_EQ(measure(frame), empty);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
 }
 
 } // namespace haylen::lua::graphics2d

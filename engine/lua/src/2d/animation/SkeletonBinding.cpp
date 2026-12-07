@@ -52,7 +52,7 @@ int SkeletonBinding::newSkeleton(lua_State* L) {
     }
 
     skeleton->pose();
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Animation2DPlugin>().track(skeleton);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Animation2DPlugin>().track(skeleton);
     lua::Userdata::emplace<haylen::animation2d::Skeleton>(L, std::move(skeleton));
     return 1;
 }
@@ -289,7 +289,7 @@ int SkeletonBinding::bounds(lua_State* L) {
 }
 
 int SkeletonBinding::draw(lua_State* L) {
-    check(L).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    check(L).draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 

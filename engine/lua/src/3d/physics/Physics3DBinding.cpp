@@ -35,7 +35,7 @@ namespace haylen::lua::physics3d {
 
 // Creates a world with `newWorld({gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, temporaryMemory, interpolate, enhancedInternalEdgeRemoval, owner})`, whose settings start from the `physics3d` section of `haylen.json`. The world ends with its owner.
 int Physics3DBinding::newWorld(lua_State* L) {
-    haylen::plugins::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics3DPlugin>();
+    haylen::plugins::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>();
     haylen::physics3d::WorldSettings settings = plugin.getDefaultSettings();
     int owner = 0;
     if (!lua_isnoneornil(L, 1)) {
@@ -91,20 +91,20 @@ void Physics3DBinding::pushBody(lua_State* L, int worldIndex, const haylen::phys
 
 // Returns the bit of a category of `physics3d.categories` in `haylen.json` with `category(name)`.
 int Physics3DBinding::getCategory(lua_State* L) {
-    const std::uint32_t bit = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics3DPlugin>().getCategories().getBit(luaL_checkstring(L, 1));
+    const std::uint32_t bit = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getCategories().getBit(luaL_checkstring(L, 1));
     lua_pushinteger(L, static_cast<lua_Integer>(bit));
     return 1;
 }
 
 // Returns the names of the categories with `categories()`, in the order of their bits.
 int Physics3DBinding::getCategories(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics3DPlugin>().getCategories().getNames());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getCategories().getNames());
     return 1;
 }
 
 // Returns the names of the registered backends with `backends()`, in the order of their names.
 int Physics3DBinding::getBackends(lua_State* L) {
-    const std::vector<std::string> names = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics3DPlugin>().getBackends().getNames();
+    const std::vector<std::string> names = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getBackends().getNames();
     lua::Stack::push(L, names);
     return 1;
 }

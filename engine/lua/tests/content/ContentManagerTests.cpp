@@ -18,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
@@ -266,7 +267,7 @@ TEST_F(ContentManagerTest, LogsAPrefetchThatFailsWhileNothingAwaitsItAndKeepsThe
         }
     });
     // clang-format on
-    lua_State* L = engine->getPlugin<lua::ScriptPlugin>().getState();
+    lua_State* L = engine->getService<lua::ScriptPlugin>().getState();
     ASSERT_EQ(luaL_dostring(L, "require('haylen.content').prefetch({'levels/forest.json'})"), LUA_OK) << lua_tostring(L, -1);
     const bool logged = frameUntil([&lines] { return !lines.empty(); });
 
@@ -287,7 +288,7 @@ TEST_F(ContentManagerTest, RejectsAPrefetchWithTheFailureThatDescribesIt) {
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
     setPacksStatus(503);
 
-    lua_State* L = engine->getPlugin<lua::ScriptPlugin>().getState();
+    lua_State* L = engine->getService<lua::ScriptPlugin>().getState();
     // clang-format off
     ASSERT_EQ(luaL_dostring(L, R"lua(
         require('async').spawn(function()
@@ -398,10 +399,11 @@ TEST(ContentDevelopmentTest, KeepsTheFilesThatDownloadOffTheDeviceUntilSomething
     files.emplace("content/levels/forest.json", test::TestFiles::bytes(R"({"trees": 12})"));
     files.emplace("content/data/config.json", test::TestFiles::bytes(R"({"level": 1})"));
     auto package = std::make_shared<haylen::io::MemoryPackage>("development", std::move(files), "https://example.com/apps/development");
-    haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package);
     auto application = std::make_unique<lua::Application>();
+    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
+    haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());
     application->configure(config);
-    haylen::core::Engine engine(host, package, std::move(config), std::move(application));
+    haylen::core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
     engine.start();
     engine.frame(1.0 / 60.0);
 
@@ -429,16 +431,17 @@ TEST(ContentDevelopmentTest, HoldsTheStartForTheLanguagesThatARuleDeliversLater)
     files.emplace("source/main.lua", test::TestFiles::bytes("greeting = require('haylen.localization').text('menu.play')"));
     files.emplace("content/locale/en.json", test::TestFiles::bytes(R"({"menu": {"play": "Play"}})"));
     auto package = std::make_shared<haylen::io::MemoryPackage>("development", std::move(files), "https://example.com/apps/development");
-    haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package);
     auto application = std::make_unique<lua::Application>();
+    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
+    haylen::core::AppConfig config = haylen::core::AppConfig::fromPackage(*package, plugins.getConfigSections());
     application->configure(config);
-    haylen::core::Engine engine(host, package, std::move(config), std::move(application));
+    haylen::core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
     engine.start();
 
     EXPECT_TRUE(engine.isStartHeld());
     engine.frame(1.0 / 60.0);
     engine.frame(1.0 / 60.0);
-    lua_State* L = engine.getPlugin<lua::ScriptPlugin>().getState();
+    lua_State* L = engine.getService<lua::ScriptPlugin>().getState();
     lua_getglobal(L, "greeting");
     EXPECT_STREQ(lua_tostring(L, -1), "Play");
     lua_pop(L, 1);

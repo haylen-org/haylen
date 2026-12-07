@@ -559,7 +559,7 @@ class RingScene final : public haylen::core::Scene {
     }
 
     void renderUi(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const haylen::math::Transform2D place = haylen::math::Transform2D::compose({400.0F, 300.0F}, 0.0F, {1.5F, 1.5F});
         renderer.beginScreen();
         renderer.fillPath(ring, {.color = haylen::math::Color::fromHex(0x3A7BD5FFU), .rule = haylen::graphics2d::Path::FillRule::EvenOdd}, {}, place);
@@ -854,7 +854,7 @@ class BandTransition final : public haylen::core::TransitionEffect {
         return 1.0F;
     }
     void render(haylen::core::Engine& engine, const Frames& frames, float progress) override {
-        haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         const haylen::math::Rect area = renderer.getCanvasBounds();
         renderer.draw({.texture = frames.outgoing.getTexture(), .position = area.getMin(), .size = area.getSize(), .pivot = {}});
@@ -1215,7 +1215,7 @@ Labels that stay find their layouts in the cache of their font, so they cost wha
 
 ## Using the renderer from C++
 
-C++ apps and plugins reach the same renderer through `engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer()`. This scene bakes a row of ground tiles once, draws it in a lit world canvas with a light, and draws a label in a screen canvas:
+C++ apps and plugins reach the same renderer through `engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer()`. This scene bakes a row of ground tiles once, draws it in a lit world canvas with a light, and draws a label in a screen canvas:
 
 ```cpp
 #include "haylen/2d/graphics/Camera.hpp"
@@ -1236,19 +1236,19 @@ class NightScene final : public haylen::core::Scene {
         for (int column = 0; column < 64; ++column) {
             row.add({.position = {static_cast<float>(column) * 32.0F, 0.0F}, .size = {30.0F, 30.0F}, .pivot = {0.0F, 0.0F}, .color = haylen::math::Color::fromHex(0x3A7D44FFU)});
         }
-        ground = row.bake(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        ground = row.bake(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
     }
 
     void render(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera, {.sort = haylen::graphics2d::Renderer2D::SortMode::Depth, .ambientLight = haylen::math::Color::fromHex(0x303050FFU)});
         renderer.drawStatic(ground);
         renderer.drawLight({.position = {400.0F, 16.0F}, .radius = 240.0F, .color = haylen::math::Color::fromHex(0xFFB060FFU)});
     }
 
     void renderUi(haylen::core::Engine& engine) override {
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(*engine.getDefaultFont(), "Night 3", {48.0F, 48.0F}, {.size = 48.0F});
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(*engine.getDefaultFont(), "Night 3", {48.0F, 48.0F}, {.size = 48.0F});
     }
 
   private:

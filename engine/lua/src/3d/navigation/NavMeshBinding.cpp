@@ -32,7 +32,7 @@ haylen::navigation3d::NavMesh& NavMeshBinding::check(lua_State* L) {
 }
 
 void NavMeshBinding::push(lua_State* L, std::shared_ptr<haylen::navigation3d::NavMesh> mesh) {
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Navigation3DPlugin>().track(mesh);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Navigation3DPlugin>().track(mesh);
     lua::Userdata::emplace<haylen::navigation3d::NavMesh>(L, std::move(mesh));
 }
 
@@ -67,7 +67,7 @@ void NavMeshBinding::settleBuild(haylen::core::Engine& engine, const lua::Promis
     }
 
     auto mesh = std::make_shared<haylen::navigation3d::NavMesh>(std::move(*result.value));
-    engine.getPlugin<haylen::plugins::Navigation3DPlugin>().track(mesh);
+    engine.getService<haylen::plugins::Navigation3DPlugin>().track(mesh);
     promise.resolveWith([mesh](lua_State* state) { lua::Userdata::emplace<haylen::navigation3d::NavMesh>(state, mesh); });
 }
 

@@ -12,6 +12,7 @@
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/io/MemoryPackage.hpp"
@@ -40,9 +41,10 @@ class UiBenchmark final {
 
         const auto package = std::make_shared<io::MemoryPackage>("ui-benchmark", std::move(files));
         auto application = std::make_unique<lua::Application>();
-        core::AppConfig config = core::AppConfig::fromPackage(*package, application->getSections());
+        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
+        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
         application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application));
+        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
         engine.start();
 
         gpu.printDevice(engine);
@@ -88,7 +90,7 @@ class UiBenchmark final {
     }})";
 
     template <typename TypeOf> static void measure(core::Engine& engine, BenchmarkGpu& gpu, const char* name, const char* definition, TypeOf typeOf, std::string_view boundType) {
-        auto& plugin = engine.getPlugin<plugins::UiPlugin>();
+        auto& plugin = engine.getService<plugins::UiPlugin>();
         const std::shared_ptr<ui::Gui> gui = plugin.createGui(core::Json::parse(std::string(R"({"kind": "column", "children": [)") + definition + "]}"), ui::Placement::Screen);
         plugin.mount(gui);
         ui::Collection& collection = gui->getCollection("items");

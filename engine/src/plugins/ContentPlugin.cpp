@@ -6,6 +6,14 @@
 
 namespace haylen::plugins {
 
+void ContentPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.content");
+    definition.setName("Content");
+    definition.provide(*this);
+    definition.hook<&ContentPlugin::update>(core::PluginDefinition::kUpdate);
+    definition.hook<&ContentPlugin::renderOverlay>(core::PluginDefinition::kOverlay);
+}
+
 ContentPlugin::ContentPlugin() = default;
 
 ContentPlugin::~ContentPlugin() = default;
@@ -25,7 +33,7 @@ void ContentPlugin::event(core::Engine&, const platform::Event& event) {
 }
 
 // The update screen shows while the app waits for required content that downloads, or after such a download failed, and never for the moment it takes to find the content on the device. The downloads advance every frame.
-void ContentPlugin::update(core::Engine& engine, float) {
+void ContentPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
     content::ContentManager& manager = engine.getContent();
     manager.update();
     const bool waiting = manager.getProgress().totalBytes > 0 || manager.getStatus() == content::ContentManager::Status::Failed;
@@ -45,7 +53,7 @@ bool ContentPlugin::isAnimating() const {
     return screen != nullptr;
 }
 
-void ContentPlugin::renderOverlay(core::Engine&) {
+void ContentPlugin::renderOverlay(core::Engine&, const core::Plugin::StageContext&) {
     if (screen) {
         screen->render();
     }

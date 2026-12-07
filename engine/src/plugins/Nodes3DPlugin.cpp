@@ -8,6 +8,15 @@
 
 namespace haylen::plugins {
 
+void Nodes3DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.nodes3d");
+    definition.setName("3D nodes");
+    definition.provide(*this);
+    definition.hook<&Nodes3DPlugin::fixedUpdate>(core::PluginDefinition::kFixedUpdate);
+    definition.hook<&Nodes3DPlugin::update>(core::PluginDefinition::kUpdate);
+    definition.hook<&Nodes3DPlugin::lateUpdate>(core::PluginDefinition::kLateUpdate);
+}
+
 void Nodes3DPlugin::start(core::Engine& engine) {
     clock = &engine.getClock();
 }
@@ -21,16 +30,19 @@ bool Nodes3DPlugin::isAnimating() const {
     return clock != nullptr && trees.any([this](const nodes3d::NodeTree3D& tree) { return clock->canProcess(tree.getProcessMode()) && tree.getComponents().isAnimating(); });
 }
 
-void Nodes3DPlugin::fixedUpdate(core::Engine&, float stepSeconds) {
+void Nodes3DPlugin::fixedUpdate(core::Engine&, const core::Plugin::StageContext& context) {
+    const float stepSeconds = context.step;
     run(nodes3d::ComponentType3D::Phase::FixedUpdate, stepSeconds);
 }
 
-void Nodes3DPlugin::update(core::Engine&, float deltaSeconds) {
+void Nodes3DPlugin::update(core::Engine&, const core::Plugin::StageContext& context) {
+    const float deltaSeconds = context.delta;
     run(nodes3d::ComponentType3D::Phase::Update, deltaSeconds);
 }
 
 // The trees update after their late components, which are the last to move nodes in the frame.
-void Nodes3DPlugin::lateUpdate(core::Engine& engine, float deltaSeconds) {
+void Nodes3DPlugin::lateUpdate(core::Engine& engine, const core::Plugin::StageContext& context) {
+    const float deltaSeconds = context.delta;
     run(nodes3d::ComponentType3D::Phase::LateUpdate, deltaSeconds);
     core::JobSystem& jobs = engine.getJobs();
     trees.forEach([&jobs](nodes3d::NodeTree3D& tree) { tree.update(&jobs); });

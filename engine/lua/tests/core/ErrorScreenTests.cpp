@@ -17,6 +17,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Version.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -142,7 +143,9 @@ TEST_F(ErrorScreenTest, ShowsNoExcerptOfAFileThatCannotBeRead) {
     test::TemporaryDirectory directory;
     haylen::platform::HeadlessHost host(directory.getPath());
     auto files = std::make_shared<haylen::io::MemoryPackage>("app", std::map<std::string, std::vector<std::uint8_t>>{{"source/broken.lua", test::TestFiles::bytes("error('boom')\n")}});
-    haylen::core::Engine engine(host, std::make_shared<UnreadablePackage>(files, "source/broken.lua"), haylen::core::AppConfig{}, std::make_unique<test::TestApplication>(nullptr));
+    auto application = std::make_unique<test::TestApplication>(nullptr);
+    haylen::core::PluginSet plugins = haylen::core::Engine::createPlugins(host, *application);
+    haylen::core::Engine engine(host, std::make_shared<UnreadablePackage>(files, "source/broken.lua"), haylen::core::AppConfig{}, std::move(application), std::move(plugins));
     std::vector<std::string> lines;
     test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
     const haylen::core::ErrorScreen screen(engine, raiseAt("source/broken.lua", 1, "boom"), true);
@@ -473,7 +476,7 @@ TEST_F(ErrorScreenTest, DrawsAndScrollsInTheHeadlessEngine) {
     test::LuaFixture fixture = startFailingApp();
     fixture.frames(2);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
 
     // A small window makes the content taller than the screen, and every way of scrolling it keeps drawing.
     fixture.host().resize({480.0F, 320.0F});
@@ -511,7 +514,7 @@ TEST_F(ErrorScreenTest, DrawsAndScrollsInTheHeadlessEngine) {
     fixture.engine().handleEvent(touch);
     fixture.frames(2);
 
-    EXPECT_GT(fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
     EXPECT_FALSE(fixture.engine().isRestartRequested());
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "source/scenes/battle.lua:2: attempt to index a nil value (local 'enemy')");

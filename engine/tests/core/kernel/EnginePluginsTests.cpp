@@ -1,0 +1,267 @@
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "CounterPlugin.h"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/core/MemoryClient.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
+#include "haylen/plugins/NetPlugin.hpp"
+#include "support/DefinedPlugin.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/LogListener.hpp"
+#include "support/TestApplication.hpp"
+
+namespace haylen::core {
+
+// The plugins of an engine: a plugin of C that reaches the engine through the contract alone, an app that replaces a built-in, wrappers that stack in front of a service, and the order in which plugins start.
+class EnginePluginsTest : public ::testing::Test {
+  protected:
+    // A fixture whose app adds its plugins at the start and at every restart.
+    class Fixture final : public test::EngineFixture {
+      public:
+        explicit Fixture(std::function<void(PluginSet&)> configure) : EngineFixture({}, nullptr, {}, [configure = std::move(configure)] { return std::make_unique<test::TestApplication>(nullptr, configure); }) {}
+    };
+
+    // The network of an app, which replaces the built-in one.
+    class Network final : public plugins::NetPlugin {
+      public:
+        Network() : NetPlugin({}, {}) {}
+
+        void define(PluginDefinition& definition) override {
+            NetPlugin::define(definition);
+            definition.setId("test.net");
+        }
+    };
+
+    // The table of the service `test.Adder`, which plugins provide and wrap through the layer of C.
+    struct AdderTable {
+        int (*add)(void* self, int value);
+    };
+
+    // A plugin that provides `test.Adder` and adds one, or wraps it and changes what the object it stands in front of answers.
+    class Adder final : public Plugin {
+      public:
+        Adder(std::string pluginId, std::function<int(int inner)> change, PluginDefinition::Order wrapOrder) : id(std::move(pluginId)), apply(std::move(change)), order(std::move(wrapOrder)) {}
+
+        void define(PluginDefinition& definition) override {
+            definition.setId(id);
+            if (apply) {
+                definition.wrap(kService, {&kTable, this}, wrapped, order);
+                return;
+            }
+
+            definition.provide(kService, {&kTable, this});
+        }
+
+        static constexpr std::string_view kService = "test.Adder";
+
+      private:
+        static int addEntry(void* self, int value) {
+            const auto& adder = *static_cast<const Adder*>(self);
+            if (!adder.apply) {
+                return value + 1;
+            }
+
+            const auto* inner = static_cast<const AdderTable*>(adder.wrapped.table);
+            return adder.apply(inner->add(adder.wrapped.self, value));
+        }
+
+        static constexpr AdderTable kTable{&Adder::addEntry};
+
+        std::string id;
+        std::function<int(int inner)> apply;
+        PluginDefinition::Order order;
+        HaylenObject wrapped{};
+    };
+
+    // A plugin of the engine that writes its start and the plugins that started after it into the record of the test, and provides and requires the services that the test names.
+    class Recorder final : public Plugin {
+      public:
+        Recorder(std::string pluginId, std::vector<std::string>& record, std::string provided, std::string requiredService) : id(std::move(pluginId)), steps(record), provides(std::move(provided)), required(std::move(requiredService)) {}
+
+        void define(PluginDefinition& definition) override {
+            definition.setId(id);
+            if (!provides.empty()) {
+                definition.provide(provides, {&kTable, this});
+            }
+            if (!required.empty()) {
+                definition.require(required, resolved);
+            }
+        }
+
+        [[nodiscard]] std::string_view getId() const noexcept {
+            return id;
+        }
+
+        void start(Engine& engine) override {
+            steps.push_back(id);
+            listener = engine.getEvents().on<Engine::PluginStarted>([this](const Engine::PluginStarted& started, EventBus::Event&) { steps.push_back(std::format("{} heard {}", id, started.id)); });
+        }
+
+      private:
+        static constexpr int kTable = 0;
+
+        std::string id;
+        std::vector<std::string>& steps;
+        std::string provides;
+        std::string required;
+        HaylenObject resolved{};
+        Connection listener;
+    };
+
+    [[nodiscard]] static int add(Engine& engine, int value) {
+        const HaylenObject adder = engine.findObject(Names::intern(Adder::kService));
+        return static_cast<const AdderTable*>(adder.table)->add(adder.self, value);
+    }
+
+    [[nodiscard]] static std::uint32_t getStarts(Engine& engine) {
+        const HaylenObject counter = engine.findObject(Names::intern(TEST_COUNTER_SERVICE));
+        return static_cast<const TestCounterTable*>(counter.table)->getStarts(counter.self);
+    }
+
+    [[nodiscard]] static std::uint32_t getUpdates(Engine& engine) {
+        const HaylenObject counter = engine.findObject(Names::intern(TEST_COUNTER_SERVICE));
+        return static_cast<const TestCounterTable*>(counter.table)->getUpdates(counter.self);
+    }
+
+    [[nodiscard]] static std::int64_t getCounterBytes(Engine& engine) {
+        const MemoryClient memory(engine.findObject(Names::intern(MemoryClient::kName)));
+        return memory.getUsage(Names::intern("test.counter")).bytes;
+    }
+
+    // Counts the printed lines that hold the text, since a printed line also carries its time and level.
+    [[nodiscard]] static std::size_t countLines(const std::vector<std::string>& lines, std::string_view text) {
+        std::size_t count = 0;
+        for (const std::string& line : lines) {
+            if (line.find(text) != std::string::npos) {
+                ++count;
+            }
+        }
+
+        return count;
+    }
+};
+
+TEST_F(EnginePluginsTest, RunsAPluginOfCThroughTheContract) {
+    std::mutex mutex;
+    std::vector<std::string> lines;
+    // clang-format off
+    test::LogListener listener([&mutex, &lines](Log::Level, std::string_view line) {
+        const std::scoped_lock lock(mutex);
+        lines.emplace_back(line);
+    });
+    // clang-format on
+    Fixture fixture([](PluginSet& set) { set.add("c-counter", &haylen_plugin_c_counter); });
+    const std::uint32_t starts = getStarts(fixture.engine());
+    const std::uint32_t updates = getUpdates(fixture.engine());
+
+    fixture.frames(3);
+
+    EXPECT_EQ(getUpdates(fixture.engine()), updates + 3);
+    EXPECT_EQ(getCounterBytes(fixture.engine()), 64);
+
+    fixture.restart();
+    listener.stop();
+
+    EXPECT_EQ(getStarts(fixture.engine()), starts + 1);
+    EXPECT_EQ(getCounterBytes(fixture.engine()), 64);
+    EXPECT_EQ(countLines(lines, "The counter of C started."), 2U);
+    EXPECT_EQ(countLines(lines, "The counter of C stopped."), 1U);
+}
+
+TEST_F(EnginePluginsTest, RefusesTwoProvidersOfAServiceWithoutAChoice) {
+    test::EngineFixture fixture;
+    test::TestApplication application(nullptr, [](PluginSet& set) { set.add(std::make_unique<Network>()); });
+    const PluginSet set = Engine::createPlugins(fixture.host(), application);
+
+    try {
+        set.check(PluginDefinition::Scope::Engine);
+        FAIL() << "The set passed its check.";
+    } catch (const PluginSet::Error& error) {
+        EXPECT_EQ(error.getProblem(), PluginSet::Error::Problem::TwoProviders);
+        EXPECT_NE(std::string_view(error.what()).find("\"haylen.net\""), std::string_view::npos) << error.what();
+        EXPECT_NE(std::string_view(error.what()).find("\"test.net\""), std::string_view::npos) << error.what();
+    }
+}
+
+TEST_F(EnginePluginsTest, ReplacesABuiltInWithAPluginOfTheApp) {
+    // clang-format off
+    Fixture fixture([](PluginSet& set) {
+        set.remove("haylen.net");
+        set.add(std::make_unique<Network>());
+    });
+    // clang-format on
+
+    EXPECT_NE(dynamic_cast<Network*>(fixture.engine().findService<plugins::NetPlugin>()), nullptr);
+}
+
+TEST_F(EnginePluginsTest, ChoosesTheProviderOfAServiceThatTwoPluginsProvide) {
+    std::vector<std::string> steps;
+    // clang-format off
+    Fixture fixture([&steps](PluginSet& set) {
+        set.add(std::make_unique<Recorder>("test.first", steps, "test.Tool", ""));
+        set.add(std::make_unique<Recorder>("test.second", steps, "test.Tool", ""));
+        set.choose("test.Tool", "test.second");
+    });
+    // clang-format on
+
+    const auto* chosen = static_cast<const Recorder*>(fixture.engine().findObject(Names::intern("test.Tool")).self);
+    ASSERT_NE(chosen, nullptr);
+    EXPECT_EQ(chosen->getId(), "test.second");
+}
+
+TEST_F(EnginePluginsTest, StacksWrappersInFrontOfAService) {
+    // clang-format off
+    Fixture latestOutermost([](PluginSet& set) {
+        set.add(std::make_unique<Adder>("test.adder", nullptr, PluginDefinition::Order{}));
+        set.add(std::make_unique<Adder>("test.scale", [](int inner) { return inner * 10; }, PluginDefinition::Order{}));
+        set.add(std::make_unique<Adder>("test.offset", [](int inner) { return inner + 5; }, PluginDefinition::Order{}));
+    });
+    // clang-format on
+
+    EXPECT_EQ(add(latestOutermost.engine(), 2), 35);
+}
+
+TEST_F(EnginePluginsTest, StacksAWrapperWhereItsOrderSays) {
+    // clang-format off
+    Fixture ordered([](PluginSet& set) {
+        set.add(std::make_unique<Adder>("test.adder", nullptr, PluginDefinition::Order{}));
+        set.add(std::make_unique<Adder>("test.scale", [](int inner) { return inner * 10; }, PluginDefinition::Order{}));
+        set.add(std::make_unique<Adder>("test.offset", [](int inner) { return inner + 5; }, PluginDefinition::Order{.before = {"test.scale"}, .after = {}}));
+    });
+    // clang-format on
+
+    EXPECT_EQ(add(ordered.engine(), 2), 80);
+}
+
+TEST_F(EnginePluginsTest, StartsAPluginAfterTheProvidersOfWhatItRequiresAndAnnouncesEachStart) {
+    std::vector<std::string> steps;
+    // clang-format off
+    Fixture fixture([&steps](PluginSet& set) {
+        set.add(std::make_unique<Recorder>("test.listener", steps, "", ""));
+        set.add(std::make_unique<Recorder>("test.user", steps, "", "test.Tool"));
+        set.add(std::make_unique<Recorder>("test.tool", steps, "test.Tool", ""));
+    });
+    // clang-format on
+
+    EXPECT_EQ(steps, (std::vector<std::string>{"test.listener", "test.listener heard test.listener", "test.tool", "test.listener heard test.tool", "test.tool heard test.tool", "test.user", "test.listener heard test.user", "test.tool heard test.user", "test.user heard test.user"}));
+}
+
+} // namespace haylen::core

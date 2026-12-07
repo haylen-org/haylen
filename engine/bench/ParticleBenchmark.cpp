@@ -14,6 +14,7 @@
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -40,9 +41,10 @@ class ParticleBenchmark final {
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         const auto package = std::make_shared<io::MemoryPackage>("particle-benchmark", std::move(files));
         auto application = std::make_unique<lua::Application>();
-        core::AppConfig config = core::AppConfig::fromPackage(*package, application->getSections());
+        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
+        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
         application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application));
+        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
         engine.start();
         const graphics::Texture texture = engine.getGraphics().createTexture(graphics::Image(16, 16, math::Color::white()));
 
@@ -182,7 +184,7 @@ class ParticleBenchmark final {
             }
         }
 
-        graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         double total = 0.0;
         gpu.resetFrames();
@@ -207,7 +209,7 @@ class ParticleBenchmark final {
 
     // Times the draw calls of the emitters alone, which build the instances of every particle, inside real frames.
     static void measureDraw(core::Engine& engine, platform::HeadlessHost& host, BenchmarkGpu& gpu, const graphics::Texture& texture) {
-        graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         for (const auto& [count, size] : {std::pair<std::size_t, std::size_t>{1, 100000}, std::pair<std::size_t, std::size_t>{1000, 100}}) {
             std::vector<particles2d::Emitter> emitters;
@@ -250,7 +252,7 @@ class ParticleBenchmark final {
 
     // Updates many emitters from Lua every frame, one call each, which is what scenes full of effects cost the frame thread.
     static void measureLua(core::Engine& engine) {
-        lua_State* L = engine.getPlugin<lua::ScriptPlugin>().getState();
+        lua_State* L = engine.getService<lua::ScriptPlugin>().getState();
         // clang-format off
         const char* setup = R"(
             local graphics = require('haylen.graphics')

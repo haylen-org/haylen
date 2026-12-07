@@ -3,20 +3,21 @@
 #include <memory>
 #include <vector>
 
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/platform/VideoStream.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::plugins {
 
 // Connects the replies and events of native code and the actions of screen readers to the app while it runs, keeps the textures of the video streams that the app draws current at the start of every frame.
-class PlatformPlugin final : public Plugin {
+class PlatformPlugin final : public core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "platform";
-    }
+    static constexpr std::string_view kService = "haylen.platform.PlatformPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
-    void beginFrame(core::Engine& engine, float deltaSeconds) override;
+    void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Whether a video stream received a frame that the next frame shows.
     [[nodiscard]] bool isAnimating() const override;

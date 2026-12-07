@@ -14,7 +14,7 @@ namespace haylen::lua::modules {
 
 // The symbols of the linked libraries reach `ffi.C` by name, so the app need not export them.
 void NativeModule::install(haylen::core::Engine& engine, lua_State* L) {
-    varn::runtime::Runtime& runtime = engine.getPlugin<ScriptPlugin>().getRuntime();
+    varn::runtime::Runtime& runtime = engine.getService<ScriptPlugin>().getRuntime();
     for (const haylen::platform::NativeLibraries::LinkedSymbol& symbol : haylen::platform::NativeLibraries::getLinkedSymbols()) {
         if (!runtime.addSymbol(symbol.name, symbol.address)) {
             throw std::runtime_error("The symbol \"" + symbol.name + "\" of the linked library \"" + symbol.library + "\" has another address in another linked library. Register each symbol with one address.");

@@ -52,6 +52,17 @@
 
 namespace haylen::plugins {
 
+void UiPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.ui");
+    definition.setName("UI");
+    definition.provide(*this);
+    definition.hook<&UiPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+    definition.hook<&UiPlugin::update>(core::PluginDefinition::kUpdate);
+    definition.hook<&UiPlugin::render>(core::PluginDefinition::kRender);
+    definition.hook<&UiPlugin::renderUi>(core::PluginDefinition::kUi);
+    definition.hook<&UiPlugin::endFrame>(core::PluginDefinition::kEndFrame);
+}
+
 UiPlugin::UiPlugin() {
     ui::BuiltInComponents::registerAll(components);
 
@@ -91,7 +102,7 @@ void UiPlugin::start(core::Engine& engine) {
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
     };
-    context = std::make_unique<ui::Context>(*backend, focus, engine.getPlugin<LocalizationPlugin>().getCatalog(), engine.getInput(), std::move(sources), engine.getPlugin<TextPlugin>().getRegistry());
+    context = std::make_unique<ui::Context>(*backend, focus, engine.getService<LocalizationPlugin>().getCatalog(), engine.getInput(), std::move(sources), engine.getService<TextPlugin>().getRegistry());
     // clang-format on
 
     for (const auto& [name, theme] : themes) {
@@ -187,7 +198,7 @@ void UiPlugin::event(core::Engine& engine, const platform::Event& event) {
     }
 }
 
-void UiPlugin::beginFrame(core::Engine& engine, float) {
+void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     // The UI runs a frame of ImGui only when the frame draws, since ImGui lets go of the windows that a frame leaves out, and with them the focus that the remote of a TV moves on from, such as while native UI covers the app.
     if (!engine.isDrawing()) {
         return;
@@ -224,7 +235,7 @@ void UiPlugin::beginFrame(core::Engine& engine, float) {
     images->beginFrame();
 
     // Text reads in the current language, and an automatic direction takes the one that language declares.
-    const localization::Catalog& catalog = engine.getPlugin<LocalizationPlugin>().getCatalog();
+    const localization::Catalog& catalog = engine.getService<LocalizationPlugin>().getCatalog();
     const bool known = !catalog.getLanguage().empty();
     const text::Direction resolved = direction == text::Direction::Auto ? (known ? catalog.getDirection(catalog.getLanguage()) : text::Direction::LeftToRight) : direction;
     context->setBaseWriting(resolved, catalog.getLanguage());
@@ -275,7 +286,7 @@ void UiPlugin::perform(const platform::Accessibility::Request& request) {
 }
 
 // The tree goes to the platform once every plugin drew its UI, so the windows of the debug tools join the GUIs of the app in it.
-void UiPlugin::endFrame(core::Engine& engine) {
+void UiPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     if (std::exchange(currentDrawn, false)) {
         publishAccessibility(engine);
     }
@@ -300,7 +311,7 @@ void UiPlugin::publishAccessibility(core::Engine& engine) {
 }
 
 // The navigation moves on with the real time of the UI, after the events of the GUIs, so a screen that a handler pushes starts its transition in this frame.
-void UiPlugin::update(core::Engine& engine, float) {
+void UiPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
     unmountEnded();
     deliverEvents();
     if (std::exchange(backRequested, false)) {
@@ -323,7 +334,7 @@ void UiPlugin::update(core::Engine& engine, float) {
     navigation->update(static_cast<float>(engine.getClock().getUnscaledDelta()));
 }
 
-void UiPlugin::render(core::Engine&) {
+void UiPlugin::render(core::Engine&, const core::Plugin::StageContext&) {
     navigation->render();
 }
 
@@ -354,10 +365,11 @@ void UiPlugin::deliverAtOnce(ui::Gui& gui, const ui::Event& event) {
 }
 
 // Every view draws the GUIs of its scenes, a view that leaves through a transition into its own image before the frame ends, and the current view also the GUIs that belong to no scene, which ends the frame. During an effect that shows both scenes, such as a slide, the GUIs of no scene wait for the view of the effect, which draws them on the screen above it, so the bars of an app stay in place while its pages change.
-void UiPlugin::renderUi(core::Engine& engine, const core::SceneView& view) {
+void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage) {
+    const core::SceneView& view = *stage.view;
     ui::Backend& drawing = getBackend();
     if (view.effect && !view.current) {
-        drawing.renderDeferred(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        drawing.renderDeferred(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
         return;
     }
     if (!drawing.isFrameActive()) {
@@ -606,7 +618,7 @@ void UiPlugin::drawLeaving(core::Engine& engine, const core::SceneView& view) {
     focus.suspendTargets(false);
     const ImGuiWindow& window = *ImGui::GetCurrentWindow();
     ImGui::End();
-    getBackend().renderWindow(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), window);
+    getBackend().renderWindow(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), window);
 }
 
 // The GUIs of no scene take no input and no focus during an effect that shows both scenes. They draw first, so the GUIs of their regions lay out in the areas of this frame, but they reach the screen only once the effect drew.
@@ -662,7 +674,7 @@ void UiPlugin::drawUnder(core::Engine& engine, std::size_t count) {
 
     const ImGuiWindow& window = *ImGui::GetCurrentWindow();
     ImGui::End();
-    getBackend().renderWindow(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), window);
+    getBackend().renderWindow(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), window);
 }
 
 void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
@@ -698,7 +710,7 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
         drawSafeArea();
     }
 
-    drawing.render(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+    drawing.render(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
     engine.getAppTextField().setTakenOver(drawing.getTextSession().isActive());
     context->applyControls(engine.getVirtualInput());
 
@@ -1179,11 +1191,11 @@ std::shared_ptr<text::FontFamily> UiPlugin::getFontFamily(core::Engine& engine, 
 
     std::shared_ptr<text::FontFamily> family;
     if (const auto path = fontPaths.find(name); path != fontPaths.end()) {
-        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getAssets().font(path->second), .systemFonts = engine.getPlugin<TextPlugin>().getSystemFonts()});
+        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getAssets().font(path->second), .systemFonts = engine.getService<TextPlugin>().getSystemFonts()});
     } else if (name == ui::Backend::kDefaultFontName) {
-        family = engine.getPlugin<TextPlugin>().getRegistry()->getDefaultFamily();
+        family = engine.getService<TextPlugin>().getRegistry()->getDefaultFamily();
     } else if (name == ui::Backend::kMonospaceFontName) {
-        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getPlugin<TextPlugin>().getRegistry()->getDefaultFamily()->getFaces().mono, .systemFonts = engine.getPlugin<TextPlugin>().getSystemFonts()});
+        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getService<TextPlugin>().getRegistry()->getDefaultFamily()->getFaces().mono, .systemFonts = engine.getService<TextPlugin>().getSystemFonts()});
     } else {
         return nullptr;
     }

@@ -359,7 +359,7 @@ int CoreBinding::rootSetLifecycle(lua_State* L) {
 int CoreBinding::rootAutoload(lua_State* L) {
     const std::string module = lua::Stack::read<std::string>(L, lua_isnoneornil(L, 2) ? 1 : 2);
     const std::string name = lua_isnoneornil(L, 2) ? lua::Autoloads::getName(module) : lua::Stack::read<std::string>(L, 1);
-    lua::Runtime::getEngine(L).getPlugin<lua::ScriptPlugin>().getAutoloads().add(L, name, module);
+    lua::Runtime::getEngine(L).getService<lua::ScriptPlugin>().getAutoloads().add(L, name, module);
     lua::Autoloads::pushTable(L);
     lua_getfield(L, -1, name.c_str());
     return 1;
@@ -382,7 +382,7 @@ int CoreBinding::openRoot(lua_State* L) {
     lua::Stack::push(L, owner.getGraphics().getApiName());
     lua_setfield(L, -2, "graphicsApi");
     haylen::core::Json config = owner.getConfig().toJson();
-    config[lua::Config::kSection] = owner.getPlugin<lua::ScriptPlugin>().getConfig().toJson();
+    config[lua::Config::kSection] = owner.getService<lua::ScriptPlugin>().getConfig().toJson();
     lua::JsonConverter::push(L, config);
     lua_setfield(L, -2, "config");
     return 1;

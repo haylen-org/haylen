@@ -10,7 +10,7 @@ The test project checks every part of this guide. Its Native libraries category,
 | --- | --- | --- |
 | The platform bridge, `haylen.platform` | JSON calls and events with byte buffers next to them. Java or Kotlin answers them on Android, Objective-C or Swift on Apple platforms, JavaScript on the web, C in native libraries, and C++ or Lua anywhere. Answers come later, errors carry a code and data, and calls time out and cancel. The native parts of plugins also feed video and audio streams through it. | Every platform. |
 | Native libraries through FFI, `haylen.native` and Varn's `ffi` | Lua declares the C functions and types of a library and calls them directly, with numbers, text, structs, pointers, buffers and callbacks. | macOS, Windows, Linux, iOS, Mac Catalyst, tvOS, visionOS and Android. Not the browser. |
-| C++ plugins | A `haylen::plugins::Plugin` of a C++ app, with the lifecycle of the engine and a Lua module of its own. | C++ apps, on every platform. |
+| C++ plugins | A `haylen::core::Plugin` of a C++ app, with the lifecycle of the engine or of the process and a Lua module of its own. | C++ apps, on every platform. |
 
 FFI means foreign function interface: Lua calls C functions without glue code that someone compiles.
 
@@ -254,16 +254,22 @@ haylen --dev ~/apps/my-game --native ~/sdk/lib --native ~/apps/my-game/build/nat
 
 ## C++ plugins
 
-A C++ app, whose `kind` in `haylen.json` is `cpp`, reaches native code through plugins of its own, such as a plugin that pumps the callbacks of an SDK in `update` with a Lua module that gives the SDK to scripts. The [architecture guide](../core/architecture.md#plugins) describes the hooks of a plugin and how an application adds one, and a plugin knows nothing of Lua, so its Lua module is a `lua::Module` that the application adds to the `lua::ScriptPlugin` with `ScriptPlugin::addModule`.
+A C++ app, whose `kind` in `haylen.json` is `cpp`, reaches native code through plugins of its own, such as a plugin of the process that starts an SDK once for the process and pumps its callbacks in the update stage of each engine, with a Lua module that gives the SDK to scripts. The [plugins guide](../core/plugins.md) describes the definition of a plugin, its scopes and how an application adds one, and a plugin knows nothing of Lua, so its Lua module is a `lua::Module` that the application adds to the `lua::ScriptPlugin` with `ScriptPlugin::addModule`.
 
 ```cpp
-class GamePlatformPlugin final : public haylen::plugins::Plugin {
+class GamePlatformPlugin final : public haylen::core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "gamePlatform";
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("game.platform");
+        definition.setScope(haylen::core::PluginDefinition::Scope::Process);
+        definition.hook<&GamePlatformPlugin::update>(haylen::core::PluginDefinition::kUpdate);
     }
 
-    void update(haylen::core::Engine&, float) override {
+    void startProcess(haylen::core::Kernel&) override {
+        gp_init();
+    }
+
+    void update(haylen::core::Engine&, const StageContext&) {
         gp_run_callbacks();
     }
 };

@@ -82,7 +82,7 @@ TEST_F(ComponentTest, DrawsEveryKind) {
     // clang-format on
     frames(3);
     EXPECT_EQ(getEngine().getError(), nullptr) << getEngine().getError()->what();
-    EXPECT_GT(getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
+    EXPECT_GT(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
 }
 
 TEST_F(ComponentTest, WrapsTextTheSameWayAtItsMeasuredWidth) {

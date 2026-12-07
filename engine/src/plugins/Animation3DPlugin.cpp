@@ -9,12 +9,19 @@
 
 namespace haylen::plugins {
 
+void Animation3DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.animation3d");
+    definition.setName("3D animation");
+    definition.provide(*this);
+    definition.hook<&Animation3DPlugin::update>(core::PluginDefinition::kUpdate);
+}
+
 Animation3DPlugin::Animation3DPlugin() : animator(std::make_shared<animation3d::AnimatorComponent3D>()), boneAttachment(std::make_shared<animation3d::BoneAttachmentComponent3D>(animator)) {}
 
 Animation3DPlugin::~Animation3DPlugin() = default;
 
 void Animation3DPlugin::start(core::Engine& engine) {
-    nodes3d::ComponentRegistry3D& types = engine.getPlugin<Nodes3DPlugin>().getComponentTypes();
+    nodes3d::ComponentRegistry3D& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
     types.add(animator);
     types.add(boneAttachment);
 }
@@ -24,7 +31,7 @@ void Animation3DPlugin::stop(core::Engine&) {
     batches.clear();
 }
 
-void Animation3DPlugin::update(core::Engine&, float) {
+void Animation3DPlugin::update(core::Engine&, const core::Plugin::StageContext&) {
     animator->deliverEvents();
 }
 

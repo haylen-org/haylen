@@ -48,7 +48,7 @@ int GltfPhysics3DBinding::addGltf(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     const haylen::gltf::Document& document = *lua::Userdata::checkShared<haylen::gltf::Document>(L, 2);
     Physics::Options options;
-    options.categories = &lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics3DPlugin>().getCategories();
+    options.categories = &lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().getCategories();
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         lua::Table::checkFields(L, 3, {kOptionFields});

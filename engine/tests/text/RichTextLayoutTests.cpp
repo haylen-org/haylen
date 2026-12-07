@@ -38,7 +38,7 @@ class RichTextLayoutTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::shared_ptr<RichTextRegistry> registry() {
-        return fixture.engine().getPlugin<plugins::TextPlugin>().getRegistry();
+        return fixture.engine().getService<plugins::TextPlugin>().getRegistry();
     }
 
     [[nodiscard]] RichText make(const std::string& markup, RichTextOptions options = {}) {

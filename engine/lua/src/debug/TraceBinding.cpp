@@ -41,12 +41,12 @@ int TraceBinding::startTrace(lua_State* L) {
         }
     }
 
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().startTrace(frames, static_cast<std::size_t>(capacity));
+    lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().startTrace(frames, static_cast<std::size_t>(capacity));
     return 0;
 }
 
 int TraceBinding::tracing(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().isTracing());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().isTracing());
     return 1;
 }
 
@@ -54,7 +54,7 @@ int TraceBinding::tracing(lua_State* L) {
 int TraceBinding::stopTraceAsync(lua_State* L) {
     std::string path = lua::Stack::read<std::string>(L, 1);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    std::shared_ptr<haylen::debug::TraceRecorder> trace = engine.getPlugin<haylen::plugins::DebugPlugin>().stopTrace();
+    std::shared_ptr<haylen::debug::TraceRecorder> trace = engine.getService<haylen::plugins::DebugPlugin>().stopTrace();
     if (!trace) {
         throw std::logic_error("No trace is recording. Start one with \"debug.startTrace\".");
     }

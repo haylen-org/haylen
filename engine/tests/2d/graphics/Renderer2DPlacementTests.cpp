@@ -59,14 +59,14 @@ class Renderer2DPlacementTest : public ::testing::Test {
     Renderer2DPlacementTest& operator=(const Renderer2DPlacementTest&) = delete;
 
     [[nodiscard]] Renderer2D& renderer() {
-        return fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        return fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
     }
 
     // Draws one frame with the function and returns the draws the device recorded that read the draw block of the 2D programs.
     [[nodiscard]] std::vector<gpu::NullDevice::DrawRecord> drawFrame(std::function<void(Renderer2D&)> draw) {
         // clang-format off
         fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([draw = std::move(draw)](core::Engine& engine) {
-            draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+            draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
         }));
         // clang-format on
         fixture.frames(1);
@@ -306,10 +306,10 @@ TEST_F(Renderer2DPlacementTest, DrawsALaidOutTextWithoutAllocating) {
         return tracker.getTotal();
     };
     const std::size_t empty = measure([](core::Engine& engine) {
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
     });
     const std::size_t drawn = measure([&layout, &style](core::Engine& engine) {
-        Renderer2D& drawing = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        Renderer2D& drawing = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         drawing.beginScreen();
         drawing.pushTransform(math::Transform2D::compose({40.0F, 40.0F}, 0.2F, {1.5F, 1.5F}));
         drawing.pushTint(math::Color{1.0F, 1.0F, 1.0F, 0.5F});

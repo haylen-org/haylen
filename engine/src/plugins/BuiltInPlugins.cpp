@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
@@ -17,7 +18,6 @@
 #include "haylen/plugins/Physics2DPlugin.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
 #include "haylen/plugins/PlatformPlugin.hpp"
-#include "haylen/plugins/PluginRegistry.hpp"
 #include "haylen/plugins/StoragePlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
@@ -31,31 +31,31 @@
 
 namespace haylen::plugins {
 
-void BuiltInPlugins::registerAll(PluginRegistry& registry, platform::Host& host) {
-    registry.add(std::make_unique<Graphics2DPlugin>());
-    registry.add(std::make_unique<Graphics3DPlugin>());
-    registry.add(std::make_unique<ContentPlugin>());
-    registry.add(std::make_unique<TextPlugin>(host));
-    registry.add(std::make_unique<Animation2DPlugin>());
-    registry.add(std::make_unique<Particles2DPlugin>());
-    registry.add(std::make_unique<AudioPlugin>());
-    registry.add(std::make_unique<VideoPlugin>(host));
-    registry.add(std::make_unique<TiledPlugin>());
-    registry.add(std::make_unique<Nodes2DPlugin>());
-    registry.add(std::make_unique<Nodes3DPlugin>());
-    registry.add(std::make_unique<Animation3DPlugin>());
-    registry.add(std::make_unique<Navigation3DPlugin>());
-    registry.add(std::make_unique<LocalizationPlugin>());
-    registry.add(std::make_unique<ConversationPlugin>());
-    registry.add(std::make_unique<StoragePlugin>());
-    registry.add(std::make_unique<DebugPlugin>(host.getDevelopmentSession()));
-    registry.add(std::make_unique<HotReloadPlugin>(host.getDevelopmentSession()));
-    registry.add(std::make_unique<Physics2DPlugin>());
-    registry.add(std::make_unique<Physics3DPlugin>());
-    registry.add(std::make_unique<UiPlugin>());
-    registry.add(std::make_unique<ReturnHoldPlugin>(host));
-    registry.add(std::make_unique<NetPlugin>(host.getNetworkRequirement(), host.getBlockedReason()));
-    registry.add(std::make_unique<PlatformPlugin>());
+void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
+    set.add(std::make_unique<Graphics2DPlugin>());
+    set.add(std::make_unique<Graphics3DPlugin>());
+    set.add(std::make_unique<ContentPlugin>());
+    set.add(std::make_unique<TextPlugin>(host));
+    set.add(std::make_unique<Animation2DPlugin>());
+    set.add(std::make_unique<Particles2DPlugin>());
+    set.add(std::make_unique<AudioPlugin>());
+    set.add(std::make_unique<VideoPlugin>(host));
+    set.add(std::make_unique<TiledPlugin>());
+    set.add(std::make_unique<Nodes2DPlugin>());
+    set.add(std::make_unique<Nodes3DPlugin>());
+    set.add(std::make_unique<Animation3DPlugin>());
+    set.add(std::make_unique<Navigation3DPlugin>());
+    set.add(std::make_unique<LocalizationPlugin>());
+    set.add(std::make_unique<ConversationPlugin>());
+    set.add(std::make_unique<StoragePlugin>());
+    set.add(std::make_unique<DebugPlugin>(host.getDevelopmentSession()));
+    set.add(std::make_unique<HotReloadPlugin>(host.getDevelopmentSession()));
+    set.add(std::make_unique<Physics2DPlugin>());
+    set.add(std::make_unique<Physics3DPlugin>());
+    set.add(std::make_unique<UiPlugin>());
+    set.add(std::make_unique<ReturnHoldPlugin>(host));
+    set.add(std::make_unique<NetPlugin>(host.getNetworkRequirement(), host.getBlockedReason()));
+    set.add(std::make_unique<PlatformPlugin>());
 }
 
 } // namespace haylen::plugins

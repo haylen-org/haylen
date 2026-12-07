@@ -19,7 +19,7 @@ namespace haylen::lua::debug {
 int CrashBinding::addBreadcrumb(lua_State* L) {
     std::string message = lua::Stack::read<std::string>(L, 1);
     haylen::core::Json data = lua_isnoneornil(L, 2) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 2);
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().addBreadcrumb(std::move(message), std::move(data));
+    lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().addBreadcrumb(std::move(message), std::move(data));
     return 0;
 }
 
@@ -39,7 +39,7 @@ void CrashBinding::pushBreadcrumbAdded(lua_State* L, const haylen::plugins::Debu
 
 // Returns the kept breadcrumbs, oldest first, as `{time, message, data}`.
 int CrashBinding::breadcrumbs(lua_State* L) {
-    const haylen::core::RingBuffer<haylen::debug::Breadcrumb>& kept = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().getBreadcrumbs();
+    const haylen::core::RingBuffer<haylen::debug::Breadcrumb>& kept = lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().getBreadcrumbs();
     lua_createtable(L, static_cast<int>(kept.size()), 0);
     for (std::size_t index = 0; index < kept.size(); ++index) {
         pushBreadcrumb(L, kept[index]);
@@ -50,7 +50,7 @@ int CrashBinding::breadcrumbs(lua_State* L) {
 }
 
 int CrashBinding::lastCrash(lua_State* L) {
-    const haylen::core::Json& report = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().getLastCrash();
+    const haylen::core::Json& report = lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().getLastCrash();
     if (report.is_null()) {
         lua_pushnil(L);
         return 1;

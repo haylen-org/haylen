@@ -28,7 +28,7 @@ int GlassBinding::drawGlass(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().drawGlass(shape, glass, lua::TypeConverter2D::readDrawOrder(L, 2, {kGlassFields}));
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawGlass(shape, glass, lua::TypeConverter2D::readDrawOrder(L, 2, {kGlassFields}));
     return 0;
 }
 

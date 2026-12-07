@@ -64,7 +64,7 @@ int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
     std::optional<std::string> refusal;
     try {
         // clang-format off
-        engine.getPlugin<haylen::plugins::DebugPlugin>().captureGpu(count, [promise, main, tool, count](std::optional<std::filesystem::path> path, const std::string& error) {
+        engine.getService<haylen::plugins::DebugPlugin>().captureGpu(count, [promise, main, tool, count](std::optional<std::filesystem::path> path, const std::string& error) {
             if (!path) {
                 reject(main, promise, "failed", error, true);
                 return;

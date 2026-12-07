@@ -125,7 +125,7 @@ core::SceneManager::Transition SceneTransition::fade(float seconds, math::Color 
 }
 
 void SceneTransition::render(core::Engine& engine, const Frames& frames, float progress) {
-    Renderer2D& renderer = engine.getPlugin<plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = engine.getService<plugins::Graphics2DPlugin>().getRenderer();
     renderer.beginScreen();
     const math::Rect area = renderer.getCanvasBounds();
     const float first = std::clamp(progress * 2.0F, 0.0F, 1.0F);

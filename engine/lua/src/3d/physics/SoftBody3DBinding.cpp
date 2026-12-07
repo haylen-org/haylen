@@ -213,7 +213,7 @@ SoftBodyShape3D::Settings SoftBody3DBinding::readMesh(lua_State* L) {
 }
 
 int SoftBody3DBinding::make(lua_State* L, const SoftBodyShape3D::Settings& settings) {
-    pushShape(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics3DPlugin>().createSoftBodyShape(settings));
+    pushShape(L, lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().createSoftBodyShape(settings));
     return 1;
 }
 
@@ -299,7 +299,7 @@ int SoftBody3DBinding::newSoftBodyShapeAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getPlugin<haylen::plugins::Physics3DPlugin>().createSoftBodyShapeAsync(std::move(settings), [promise](haylen::core::JobSystem::Result<std::shared_ptr<const SoftBodyShape3D>> result) {
+    engine.getService<haylen::plugins::Physics3DPlugin>().createSoftBodyShapeAsync(std::move(settings), [promise](haylen::core::JobSystem::Result<std::shared_ptr<const SoftBodyShape3D>> result) {
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<const SoftBodyShape3D>& shape) { pushShape(state, shape); });
     });
     // clang-format on

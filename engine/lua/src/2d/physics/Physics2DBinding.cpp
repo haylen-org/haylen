@@ -94,7 +94,7 @@ int Physics2DBinding::newWorld(lua_State* L) {
     }
 
     const std::shared_ptr<haylen::physics2d::World> world = std::make_shared<haylen::physics2d::World>(settings, &jobs);
-    const std::shared_ptr<haylen::plugins::Physics2DPlugin::TrackedWorld> tracked = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics2DPlugin>().track(world);
+    const std::shared_ptr<haylen::plugins::Physics2DPlugin::TrackedWorld> tracked = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics2DPlugin>().track(world);
     if (owner != 0) {
         lua::Owners::add(L, owner, tracked);
         lua_remove(L, owner);

@@ -275,7 +275,7 @@ The C++ types are `haylen::lighting2d::Light`, `Occluder` and `LightFlicker` in 
 class Cellar final : public haylen::core::Scene {
   public:
     void render(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(camera, {.ambientLight = haylen::math::Color::fromHex(0x141824FF)});
         renderer.drawLight(lamp);
     }

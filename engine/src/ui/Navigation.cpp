@@ -117,7 +117,7 @@ std::shared_ptr<Router> Navigation::createRouter(Router::Options options) {
 }
 
 void Navigation::restoreState(Router& router) {
-    const std::optional<storage::ResumeState::Restored>& restored = engine.getPlugin<plugins::StoragePlugin>().getNavigationState().getRestored();
+    const std::optional<storage::ResumeState::Restored>& restored = engine.getService<plugins::StoragePlugin>().getNavigationState().getRestored();
     if (restored) {
         router.restore(restored->value);
     }

@@ -106,7 +106,7 @@ int FontBinding::systemFonts(lua_State* L) {
 }
 
 const std::shared_ptr<haylen::text::SystemFonts>& FontBinding::getSystemFonts(lua_State* L) {
-    return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::TextPlugin>().getSystemFonts();
+    return lua::Runtime::getEngine(L).getService<haylen::plugins::TextPlugin>().getSystemFonts();
 }
 
 // Creates a BMFont from the text or binary contents of a `.fnt` file and one texture per page with `newBitmapFont(data, {page, ...})`.

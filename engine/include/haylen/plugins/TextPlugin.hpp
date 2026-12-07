@@ -15,8 +15,9 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/plugins/Plugin.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextOptions.hpp"
@@ -30,17 +31,17 @@ class Host;
 namespace haylen::plugins {
 
 // Owns the text services the engine shares: the registry of the effects and icons rich text markup names, the fonts of the system that families draw what none of their fonts holds with, and the `bitmapFont` asset type for BMFont files and the `gridFont` type for images of equal cells.
-class TextPlugin final : public Plugin {
+class TextPlugin final : public core::Plugin {
   public:
     explicit TextPlugin(platform::Host& platformHost) : host(platformHost) {}
 
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "text";
-    }
+    static constexpr std::string_view kService = "haylen.text.TextPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
-    void beginFrame(core::Engine& engine, float deltaSeconds) override;
-    void endFrame(core::Engine& engine) override;
+    void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
+    void endFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Whether rich text that the last frame drew moves by itself, through an effect or a reveal that runs.
     [[nodiscard]] bool isAnimating() const override;

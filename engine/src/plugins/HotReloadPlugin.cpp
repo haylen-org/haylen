@@ -18,6 +18,13 @@
 
 namespace haylen::plugins {
 
+void HotReloadPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.hotReload");
+    definition.setName("Hot reload");
+    definition.provide(*this);
+    definition.hook<&HotReloadPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+}
+
 core::Json HotReloadPlugin::Report::toJson() const {
     core::Json changes = core::Json::array();
     for (const File& file : files) {
@@ -42,7 +49,7 @@ void HotReloadPlugin::setScripts(Scripts* value) noexcept {
 }
 
 // Frames never wait for a scan, and the next scan starts once the interval passed and the last one finished. The interval counts real time, because no time passes for a halted app, such as one that pauses while the editor has the focus.
-void HotReloadPlugin::beginFrame(core::Engine& engine, float) {
+void HotReloadPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     if (session == nullptr) {
         return;
     }
@@ -180,9 +187,7 @@ void HotReloadPlugin::apply(core::Engine& engine, const std::vector<std::string>
 
     reloadAssets(engine, batch, report);
 
-    for (Plugin* plugin : engine.getPlugins().getAll()) {
-        plugin->packageChanged(engine, batch.files);
-    }
+    engine.notifyPackageChanged(batch.files);
 
     removeModules(engine, batch, report);
     std::string restartFile;

@@ -10,8 +10,14 @@
 
 namespace haylen::plugins {
 
+void Physics2DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.physics2d");
+    definition.setName("2D physics");
+    definition.provide(*this);
+}
+
 void Physics2DPlugin::start(core::Engine& engine) {
-    drawer = engine.getPlugin<DebugPlugin>().addDrawer(std::string(kDrawing), [this](debug::DebugDraw& target) { draw(target); });
+    drawer = engine.getService<DebugPlugin>().addDrawer(std::string(kDrawing), [this](debug::DebugDraw& target) { draw(target); });
 }
 
 void Physics2DPlugin::stop(core::Engine&) {

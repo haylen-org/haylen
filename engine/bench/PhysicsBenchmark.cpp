@@ -29,6 +29,7 @@
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
@@ -56,9 +57,10 @@ class PhysicsBenchmark final {
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         const auto package = std::make_shared<io::MemoryPackage>("physics-benchmark", std::move(files));
         auto application = std::make_unique<lua::Application>();
-        core::AppConfig config = core::AppConfig::fromPackage(*package, application->getSections());
+        core::PluginSet plugins = core::Engine::createPlugins(host, *application);
+        core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
         application->configure(config);
-        core::Engine engine(host, package, std::move(config), std::move(application));
+        core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
         engine.start();
         core::JobSystem& jobs = engine.getJobs();
 
@@ -84,7 +86,7 @@ class PhysicsBenchmark final {
             measureFluid(jobs, particles);
         }
 
-        plugins::Physics3DPlugin& physics3d = engine.getPlugin<plugins::Physics3DPlugin>();
+        plugins::Physics3DPlugin& physics3d = engine.getService<plugins::Physics3DPlugin>();
         for (const int threads : {1, 4}) {
             measurePile3D(physics3d, threads);
         }
@@ -492,7 +494,7 @@ class PhysicsBenchmark final {
         physics2d::World world;
         addPit(world, 2400.0F, 3000.0F);
         (void)addBoxes(world, 2000, 2300.0F, 24.0F);
-        graphics2d::Renderer2D& renderer = engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         constexpr int kRuns = 60;
         double total = 0.0;
@@ -525,7 +527,7 @@ class PhysicsBenchmark final {
 
     // Steps a pile from Lua with and without the hit and contact callbacks set, which is what reaches scripts.
     static void measureLuaEvents(core::Engine& engine) {
-        lua_State* L = engine.getPlugin<lua::ScriptPlugin>().getState();
+        lua_State* L = engine.getService<lua::ScriptPlugin>().getState();
         // clang-format off
         const char* setup = R"(
             local physics2d = require('haylen.physics2d')

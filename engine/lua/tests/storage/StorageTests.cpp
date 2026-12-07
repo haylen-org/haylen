@@ -342,7 +342,7 @@ TEST(StorageLuaTest, ReportsTheRevisionThatAnAsynchronousWriteStored) {
 TEST(StorageLuaTest, FinishesQueuedOperationsWhenTheAppStops) {
     test::LuaFixture fixture;
     fixture.runLua("local storage = require('haylen.storage') for index = 1, 50 do storage.writeSlotAsync('slot-' .. index, {index = index}) end");
-    haylen::plugins::StoragePlugin& plugin = fixture.engine().getPlugin<haylen::plugins::StoragePlugin>();
+    haylen::plugins::StoragePlugin& plugin = fixture.engine().getService<haylen::plugins::StoragePlugin>();
     plugin.stop(fixture.engine());
     EXPECT_EQ(plugin.getSaveSlots().list().size(), 50U);
     EXPECT_EQ(plugin.getSaveSlots().read("slot-50"), (haylen::core::Json{{"index", 50}}));
@@ -350,7 +350,7 @@ TEST(StorageLuaTest, FinishesQueuedOperationsWhenTheAppStops) {
 
 TEST(StoragePluginTest, KeepsRunningOperationsAfterOneFails) {
     test::LuaFixture fixture;
-    haylen::plugins::StoragePlugin& plugin = fixture.engine().getPlugin<haylen::plugins::StoragePlugin>();
+    haylen::plugins::StoragePlugin& plugin = fixture.engine().getService<haylen::plugins::StoragePlugin>();
     std::atomic<bool> ran = false;
     plugin.queueOperation([] { throw std::runtime_error("The operation failed on purpose."); });
     plugin.queueOperation([&ran] { ran = true; });
@@ -379,7 +379,7 @@ TEST(StoragePluginTest, StartsWithDefaultPreferencesWhenTheFileIsDamaged) {
     listener.stop();
 
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.engine().getPlugin<haylen::plugins::StoragePlugin>().getPreferences().getValues(), haylen::core::Json::object());
+    EXPECT_EQ(fixture.engine().getService<haylen::plugins::StoragePlugin>().getPreferences().getValues(), haylen::core::Json::object());
     EXPECT_TRUE(std::ranges::any_of(warnings, [](const std::string& line) { return line.find("The preferences file \"preferences.json\" is damaged. The app starts with default preferences, and the next save replaces the file.") != std::string::npos; }));
     fixture.runLua("local preferences = require('haylen.preferences') preferences.set('volume', 0.5) preferences.save()");
     EXPECT_EQ(fixture.engine().getStorage().readText("preferences.json"), "{\n  \"volume\": 0.5\n}");
@@ -404,7 +404,7 @@ TEST(StoragePluginTest, LogsPreferencesThatCannotBeSaved) {
     listener.stop();
 
     EXPECT_TRUE(std::ranges::any_of(errors, [](const std::string& line) { return line.find("The preferences could not be saved: The storage file \"preferences.json\" could not be written.") != std::string::npos; }));
-    EXPECT_TRUE(fixture.engine().getPlugin<haylen::plugins::StoragePlugin>().getPreferences().isDirty());
+    EXPECT_TRUE(fixture.engine().getService<haylen::plugins::StoragePlugin>().getPreferences().isDirty());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

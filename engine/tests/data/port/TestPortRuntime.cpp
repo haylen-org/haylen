@@ -14,9 +14,15 @@ namespace haylen::platform {
 int TestPortRuntime::run(int argc, char* argv[]) {
     const auto audio = std::make_shared<TestPortAudioOutput>();
     port::Player::installServices(TestPortServices::create(std::filesystem::absolute(argv[0]).parent_path(), audio));
+    if (!port::Player::launchProcess(core::Kernel::Phase::Platform)) {
+        return port::Player::getExitStatus();
+    }
+
     TestPortRuntime runtime(audio);
     port::Player::create(argc, argv, std::make_unique<TestPortHost>(runtime));
-    return runtime.play();
+    const int status = runtime.play();
+    port::Player::shutdownProcess();
+    return status;
 }
 
 std::unique_ptr<gpu::Device> TestPortRuntime::createDevice() {

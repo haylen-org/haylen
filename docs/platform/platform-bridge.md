@@ -506,10 +506,10 @@ The engine gives C++ code two more services next to the bridge. The function `en
 A plugin is the usual home for C++ handlers, because its `start` runs with every new engine:
 
 ```cpp
-class CloudSavePlugin final : public haylen::plugins::Plugin {
+class CloudSavePlugin final : public haylen::core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "cloudSave";
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("app.cloudSave");
     }
 
     void start(haylen::core::Engine& engine) override {
@@ -524,7 +524,7 @@ class CloudSavePlugin final : public haylen::plugins::Plugin {
 };
 ```
 
-A C++ application adds it with `engine.addPlugin(std::make_unique<CloudSavePlugin>())`, and Lua then calls `platform.call('save.cloudSync', {slot = 2})`. A handler may keep the reply and answer later from another thread. It must answer before the engine stops, because the reply belongs to the bridge of that engine. C++ code sends events and calls methods the same way Lua does:
+A C++ application adds it to its plugin set with `set.add(std::make_unique<CloudSavePlugin>())` in `Application::configurePlugins`, as the [plugins guide](../core/plugins.md#the-plugin-set) describes, and Lua then calls `platform.call('save.cloudSync', {slot = 2})`. A handler may keep the reply and answer later from another thread. It must answer before the engine stops, because the reply belongs to the bridge of that engine. C++ code sends events and calls methods the same way Lua does:
 
 ```cpp
 engine.getPlatform().emit("app.link", R"({"url": "island://beach"})");

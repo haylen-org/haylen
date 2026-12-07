@@ -12,6 +12,14 @@ void Player::installServices(Services services) {
     platform::Services::install(std::move(services));
 }
 
+bool Player::launchProcess(core::Kernel::Phase phase) {
+    return platform::Player::launchProcess(phase);
+}
+
+void Player::shutdownProcess() noexcept {
+    platform::Player::shutdownProcess();
+}
+
 void Player::create(int argc, char* argv[], std::unique_ptr<Host> host) {
     platform::Player::create(argc, argv, std::make_unique<PortHost>(std::move(host)));
 }

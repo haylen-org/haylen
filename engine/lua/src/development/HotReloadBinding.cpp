@@ -13,12 +13,12 @@
 namespace haylen::lua {
 
 int HotReloadBinding::active(lua_State* L) {
-    Stack::push(L, Runtime::getEngine(L).getPlugin<haylen::plugins::HotReloadPlugin>().isActive());
+    Stack::push(L, Runtime::getEngine(L).getService<haylen::plugins::HotReloadPlugin>().isActive());
     return 1;
 }
 
 int HotReloadBinding::mode(lua_State* L) {
-    Stack::push(L, Config::reloadName(Runtime::getEngine(L).getPlugin<ScriptPlugin>().getConfig().reload));
+    Stack::push(L, Config::reloadName(Runtime::getEngine(L).getService<ScriptPlugin>().getConfig().reload));
     return 1;
 }
 
@@ -27,7 +27,7 @@ int HotReloadBinding::keep(lua_State* L) {
     luaL_checktype(L, 1, LUA_TSTRING);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     lua_settop(L, 2);
-    ModuleGraph* graph = Runtime::getEngine(L).getPlugin<ScriptPlugin>().getModule<modules::HotReloadModule>().getGraph();
+    ModuleGraph* graph = Runtime::getEngine(L).getService<ScriptPlugin>().getModule<modules::HotReloadModule>().getGraph();
     if (graph == nullptr) {
         lua_call(L, 0, 1);
         return 1;
@@ -43,7 +43,7 @@ int HotReloadBinding::keep(lua_State* L) {
 
 // Marks the module that loads, so that a change to its file restarts the app instead of reloading the module.
 int HotReloadBinding::restartOnChange(lua_State* L) {
-    ModuleGraph* graph = Runtime::getEngine(L).getPlugin<ScriptPlugin>().getModule<modules::HotReloadModule>().getGraph();
+    ModuleGraph* graph = Runtime::getEngine(L).getService<ScriptPlugin>().getModule<modules::HotReloadModule>().getGraph();
     if (graph == nullptr) {
         return 0;
     }

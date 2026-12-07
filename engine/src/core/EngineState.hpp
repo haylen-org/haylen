@@ -11,6 +11,9 @@
 #include <vector>
 
 #include "core/ErrorScreen.hpp"
+#include "core/kernel/PluginScope.hpp"
+#include "core/kernel/PluginsService.hpp"
+#include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/content/ContentManager.hpp"
@@ -21,6 +24,7 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/FrameQueue.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TimerScheduler.hpp"
@@ -48,7 +52,6 @@
 #include "haylen/platform/Outputs.hpp"
 #include "haylen/platform/Screens.hpp"
 #include "haylen/platform/System.hpp"
-#include "haylen/plugins/PluginRegistry.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/Host.hpp"
 
@@ -56,9 +59,14 @@ namespace haylen::core {
 
 // Everything one engine owns, kept out of the public header so apps do not compile every subsystem.
 struct EngineState {
-    EngineState(platform::Host& owner, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : host(owner), package(std::move(source)), config(std::move(settings)), application(std::move(app)), lifecycle(config.lifecycle), appTextField(owner.getTextInput()), clock(1.0 / config.fixedRate, config.maxFrameTime), events(types, frameQueue) {}
+    EngineState(platform::Host& owner, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : host(owner), kernel(owner.getKernel()), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), lifecycle(config.lifecycle), appTextField(owner.getTextInput()), clock(1.0 / config.fixedRate, config.maxFrameTime), events(types, frameQueue) {}
 
     platform::Host& host;
+    Kernel& kernel;
+
+    // The services of the engine, which find the services of the process when the engine has no provider of its own.
+    ServiceRegistry services;
+    PluginsService pluginsService;
     std::shared_ptr<io::Package> package;
     AppConfig config;
     std::unique_ptr<Application> application;
@@ -92,10 +100,7 @@ struct EngineState {
 
     std::unique_ptr<assets::Manager> assets;
     std::unique_ptr<SceneManager> scenes;
-    plugins::PluginRegistry plugins;
-
-    // The plugins whose start completed, in start order, which are the ones stop reaches.
-    std::vector<plugins::Plugin*> startedPlugins;
+    std::unique_ptr<PluginScope> plugins;
 
     std::shared_ptr<text::Font> defaultFont;
     std::unique_ptr<JobSystem> jobs;

@@ -12,6 +12,13 @@
 
 namespace haylen::plugins {
 
+void AudioPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.audio");
+    definition.setName("Audio");
+    definition.provide(*this);
+    definition.hook<&AudioPlugin::update>(core::PluginDefinition::kUpdate);
+}
+
 void AudioPlugin::start(core::Engine& engine) {
     core::TypeRegistry& types = engine.getTypes();
     types.add<audio::Mixer::AudioInterrupted>();
@@ -57,7 +64,7 @@ void AudioPlugin::start(core::Engine& engine) {
 }
 
 // Browsers keep the output locked until the user interacts with the page, so an app can show a sound hint until it plays.
-void AudioPlugin::update(core::Engine& engine, float) {
+void AudioPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
     const audio::Mixer::OutputState current = engine.getAudio().getOutputState();
     if (std::exchange(outputState, current) == audio::Mixer::OutputState::Locked && current == audio::Mixer::OutputState::Running) {
         engine.getEvents().emit(audio::Mixer::AudioUnlocked{});

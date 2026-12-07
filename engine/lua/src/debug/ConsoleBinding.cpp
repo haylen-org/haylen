@@ -23,7 +23,7 @@
 namespace haylen::lua::debug {
 
 haylen::debug::Console& ConsoleBinding::getConsole(lua_State* L) {
-    return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().getConsole();
+    return lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().getConsole();
 }
 
 // Reads a kind such as `'integer'`, or `'integer?'` for an optional argument.
@@ -141,7 +141,7 @@ int ConsoleBinding::commands(lua_State* L) {
 }
 
 int ConsoleBinding::consoleEnabled(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::DebugPlugin>().isConsoleEnabled());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().isConsoleEnabled());
     return 1;
 }
 

@@ -51,7 +51,7 @@ int ClipPlayer3DBinding::create(lua_State* L) {
     }
 
     auto player = std::make_shared<ClipPlayer3D>(std::move(clip), options);
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Animation3DPlugin>().track(player);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Animation3DPlugin>().track(player);
     lua::Userdata::emplace<ClipPlayer3D>(L, std::move(player));
     return 1;
 }

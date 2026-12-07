@@ -22,6 +22,8 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/RingBuffer.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
@@ -40,7 +42,6 @@
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/input/Key.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::debug {
 class InspectorWindow;
@@ -55,7 +56,7 @@ class DevelopmentSession;
 namespace haylen::plugins {
 
 // Shows the debug statistics and the debug drawings. Compact mode draws the main numbers in a corner with the renderer, and full mode shows the statistics window with frame times, profiler scopes, the scenes, the drawings, rendering, memory, GPU pools, counters, object counts, signals and event listeners, monitors and recent log lines. A key cycles through `off`, `compact` and `full`, F3 unless the app picks another, and `haylen.json` picks the mode the app starts with. Drawings draw over every canvas the app draws, by name: `physics` shows the bodies, shapes, joints and contacts of every physics world, `bounds` outlines the sprites and text blocks and names each sprite after its texture, and drawers that apps and plugins add show anything else. Another key, F4 unless the app picks another, turns every drawing on or off, and `haylen.json` names the drawings the app starts with. The developer console runs the commands of the engine and the app, from the lines that the terminal of the development server and the web page send, in development runs and wherever `haylen.json` turns it on. The inspector window lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects that `watch` names, opened by F2 unless the app picks another key, by the terminal or by the console. In development it picks what the app draws under a press and shows gizmos that move, turn and scale the selection.
-class DebugPlugin final : public Plugin {
+class DebugPlugin final : public core::Plugin {
   public:
     // A breadcrumb that the app added, valid while the event is delivered, which the plugin registers when it starts with the counts of objects.
     struct BreadcrumbAdded {
@@ -110,16 +111,16 @@ class DebugPlugin final : public Plugin {
     DebugPlugin(const DebugPlugin&) = delete;
     DebugPlugin& operator=(const DebugPlugin&) = delete;
 
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "debug";
-    }
+    static constexpr std::string_view kService = "haylen.debug.DebugPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
     void event(core::Engine& engine, const platform::Event& event) override;
-    void beginFrame(core::Engine& engine, float deltaSeconds) override;
-    void renderUi(core::Engine& engine, const core::SceneView& view) override;
-    void renderOverlay(core::Engine& engine) override;
-    void endFrame(core::Engine& engine) override;
+    void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
+    void renderUi(core::Engine& engine, const core::Plugin::StageContext& context);
+    void renderOverlay(core::Engine& engine, const core::Plugin::StageContext& context);
+    void endFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Whether the statistics, the inspector or a trace show what changes from frame to frame.
     [[nodiscard]] bool isAnimating() const override;

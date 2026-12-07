@@ -62,7 +62,7 @@ class TypeInspectorTest : public ::testing::Test {
     }
 
     [[nodiscard]] plugins::DebugPlugin& plugin() {
-        return fixture.engine().getPlugin<plugins::DebugPlugin>();
+        return fixture.engine().getService<plugins::DebugPlugin>();
     }
 
     [[nodiscard]] TypeInspector& inspector() {

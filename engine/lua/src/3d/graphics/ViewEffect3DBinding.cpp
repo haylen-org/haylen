@@ -75,7 +75,7 @@ std::shared_ptr<haylen::graphics3d::PostEffect3D> ViewEffect3DBinding::checkPost
 }
 
 haylen::graphics3d::Tier3D ViewEffect3DBinding::getTier(lua_State* L) {
-    return lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getTier();
+    return lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getTier();
 }
 
 const haylen::gpu::Device::Capabilities& ViewEffect3DBinding::getCapabilities(lua_State* L) {

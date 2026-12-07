@@ -18,6 +18,12 @@
 
 namespace haylen::plugins {
 
+void Animation2DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.animation2d");
+    definition.setName("2D animation");
+    definition.provide(*this);
+}
+
 struct Animation2DPlugin::DecodedAtlas {
     nlohmann::ordered_json document;
     std::string imagePath;

@@ -24,12 +24,18 @@ using haylen::platform::sdl::Runtime;
 
 @implementation HaylenAppDelegate
 
-// The main menu comes first, as an app that loads it from a nib has it. Plugins load before launching ends, so their SDKs set up in time. The appearance of the app follows the one of the system, whose every change the delegate observes, and so does the state of VoiceOver, which no notification announces.
+// The main menu comes first, as an app that loads it from a nib has it. The plugins of the process run their platform phase and the native plugins load before launching ends, so their SDKs set up in time. The appearance of the app follows the one of the system, whose every change the delegate observes, and so does the state of VoiceOver, which no notification announces.
 - (void)applicationWillFinishLaunching:(NSNotification*)notification {
     [self installMainMenu];
     [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:NSKeyValueObservingOptionInitial context:nil];
     [NSWorkspace.sharedWorkspace addObserver:self forKeyPath:@"voiceOverEnabled" options:NSKeyValueObservingOptionNew context:nil];
-    BoundaryGuard::run(__func__, [] { ApplePlugins::load(); });
+    // clang-format off
+    BoundaryGuard::run(__func__, [] {
+        if (Player::launchProcess(haylen::core::Kernel::Phase::Platform)) {
+            ApplePlugins::load();
+        }
+    });
+    // clang-format on
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
         [plugin applicationWillFinishLaunching:notification];

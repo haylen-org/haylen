@@ -35,7 +35,7 @@ std::size_t PoseBatch3DBinding::readCharacter(lua_State* L, int index) {
 
 int PoseBatch3DBinding::create(lua_State* L) {
     auto batch = std::make_shared<PoseBatch3D>(Skin3DBinding::checkSkin(L, 1));
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Animation3DPlugin>().track(batch);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Animation3DPlugin>().track(batch);
     lua::Userdata::emplace<PoseBatch3D>(L, std::move(batch));
     return 1;
 }

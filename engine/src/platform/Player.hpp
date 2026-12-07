@@ -18,6 +18,8 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Kernel.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -53,6 +55,15 @@ class Player final {
     // Creates the player of the process for the command line with the host of the platform layer. A process that a link launched, with `--link`, hands the link to the instance of the app that runs already where the platform starts a process for every link, and then plays nothing, as `isLaunchForwarded` tells.
     static void create(int argc, char* argv[], std::unique_ptr<NativeHost> nativeHost);
     [[nodiscard]] static bool isLaunchForwarded() noexcept;
+
+    // The kernel of the process, which every app of the process stands on.
+    [[nodiscard]] static core::Kernel& getKernel() noexcept;
+
+    // Starts the plugins of the process that `core::Application::configureProcess` adds and runs the launch phases up to this one, which each platform runtime calls at the point of the platform that the phase names, while the first app runs the phases that are left. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status that `getExitStatus` then answers.
+    static bool launchProcess(core::Kernel::Phase phase);
+
+    // Stops the plugins of the process, where the platform runtime reports the end of the process.
+    static void shutdownProcess() noexcept;
 
     // The configuration of the app that the window opens for.
     [[nodiscard]] static const core::AppConfig& getOpeningConfig() noexcept;
@@ -167,6 +178,7 @@ class Player final {
         std::shared_ptr<io::Package> package;
         core::AppConfig config;
         std::unique_ptr<core::Application> application;
+        std::optional<core::PluginSet> plugins;
         bool playing = true;
     };
 
@@ -181,11 +193,13 @@ class Player final {
 
     // What outlives every player of the process: the player that plays, which the frame thread creates when the platform layer asks for the app and destroys when its window closes, the events other threads queue for it and the status the process exits with. It is never destroyed, because an exit() on another thread, such as the one the iOS simulator calls on a background queue when its render server dies, runs the destructors of static objects while the frame thread still plays the app.
     struct Process {
+        core::Kernel kernel;
         std::unique_ptr<Player> current;
         std::mutex postedMutex;
         std::vector<Event> posted;
         int backPresses = 0;
         int exitStatus = 0;
+        bool processEnded = false;
         bool launchForwarded = false;
     };
 
@@ -194,6 +208,7 @@ class Player final {
 
     // The execution budget of the development session, which times every call of the player into the engine, or null for an app that plays as it ships.
     [[nodiscard]] App load(const std::function<std::shared_ptr<io::Package>()>& open);
+    void failLoad(App& app, const std::exception& error);
     [[nodiscard]] std::vector<gpu::Device::Api> resolveGraphicsApis(std::string_view requested, std::span<const gpu::Device::Api> configured);
     [[nodiscard]] static std::vector<Event> takePostedEvents();
     [[nodiscard]] static int takeBackPresses();

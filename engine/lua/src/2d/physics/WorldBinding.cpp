@@ -415,7 +415,7 @@ int WorldBinding::queryPoint(lua_State* L) {
 }
 
 int WorldBinding::debugDraw(lua_State* L) {
-    haylen::graphics2d::DebugDraw2D drawing(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    haylen::graphics2d::DebugDraw2D drawing(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     check(L).debugDraw(drawing);
     return 0;
 }

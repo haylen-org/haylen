@@ -55,7 +55,7 @@ template <typename Geometry> CollisionShape3D::Settings CollisionShape3DBinding:
 }
 
 int CollisionShape3DBinding::make(lua_State* L, const CollisionShape3D::Settings& settings) {
-    push(L, lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Physics3DPlugin>().createShape(settings));
+    push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().createShape(settings));
     return 1;
 }
 
@@ -64,7 +64,7 @@ int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getPlugin<haylen::plugins::Physics3DPlugin>().createShapeAsync(std::move(settings), [promise](haylen::core::JobSystem::Result<std::shared_ptr<const CollisionShape3D>> result) {
+    engine.getService<haylen::plugins::Physics3DPlugin>().createShapeAsync(std::move(settings), [promise](haylen::core::JobSystem::Result<std::shared_ptr<const CollisionShape3D>> result) {
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<const CollisionShape3D>& shape) { push(state, shape); });
     });
     // clang-format on

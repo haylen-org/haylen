@@ -11,6 +11,12 @@
 
 namespace haylen::plugins {
 
+void Physics3DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.physics3d");
+    definition.setName("3D physics");
+    definition.provide(*this);
+}
+
 void Physics3DPlugin::start(core::Engine& engine) {
     running = &engine;
     const int workers = static_cast<int>(engine.getJobs().getWorkerCount());

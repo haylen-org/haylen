@@ -141,7 +141,7 @@ int AssetsBinding::load(lua_State* L) {
     const std::string path = lua::Stack::read<std::string>(L, 1);
     const std::string type = readType(L, 2, path);
     const std::shared_ptr<void> asset = getAssets(L).load(type, path, readOptions(L, 3));
-    lua::Runtime::getEngine(L).getPlugin<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>().pushAsset(L, type, asset);
+    lua::Runtime::getEngine(L).getService<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>().pushAsset(L, type, asset);
     return 1;
 }
 
@@ -150,10 +150,10 @@ int AssetsBinding::loadAsync(lua_State* L) {
     haylen::core::Engine& owner = lua::Runtime::getEngine(L);
     const std::string path = lua::Stack::read<std::string>(L, 1);
     const std::string type = readType(L, 2, path);
-    auto promise = std::make_shared<varn::async::Promise>(owner.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(owner.getService<lua::ScriptPlugin>().getRuntime());
 
     // clang-format off
-    owner.getAssets().loadAsync(type, path, [promise, type, plugin = &owner.getPlugin<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>()](std::shared_ptr<void> asset, std::string error) {
+    owner.getAssets().loadAsync(type, path, [promise, type, plugin = &owner.getService<lua::ScriptPlugin>().getModule<lua::modules::AssetsModule>()](std::shared_ptr<void> asset, std::string error) {
         if (!asset) {
             promise->reject(error);
             return;
@@ -219,7 +219,7 @@ int AssetsBinding::preload(lua_State* L) {
         // clang-format on
     }
 
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     // clang-format off
     engine.getAssets().preload(name, std::move(onProgress), [promise](std::vector<std::string> errors) {
         promise->resolveCustom([errors = std::move(errors)](lua_State* state) { lua::Stack::push(state, errors); });

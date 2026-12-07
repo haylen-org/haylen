@@ -12,11 +12,12 @@
 
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/platform/Accessibility.hpp"
-#include "haylen/plugins/Plugin.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -47,7 +48,7 @@ class SoundLibrary;
 namespace haylen::plugins {
 
 // Runs the app UI: Dear ImGui over the app, the themes, the component kinds and the GUIs the app mounts.
-class UiPlugin final : public Plugin {
+class UiPlugin final : public core::Plugin {
   public:
     // A GUI that mounted or unmounted, which the plugin registers when it starts.
     struct GuiMounted {
@@ -68,17 +69,17 @@ class UiPlugin final : public Plugin {
     UiPlugin();
     ~UiPlugin() override;
 
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "ui";
-    }
+    static constexpr std::string_view kService = "haylen.ui.UiPlugin";
+
+    void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
     void event(core::Engine& engine, const platform::Event& event) override;
-    void beginFrame(core::Engine& engine, float deltaSeconds) override;
-    void update(core::Engine& engine, float deltaSeconds) override;
-    void render(core::Engine& engine) override;
-    void renderUi(core::Engine& engine, const core::SceneView& view) override;
-    void endFrame(core::Engine& engine) override;
+    void beginFrame(core::Engine& engine, const core::Plugin::StageContext& stage);
+    void update(core::Engine& engine, const core::Plugin::StageContext& stage);
+    void render(core::Engine& engine, const core::Plugin::StageContext& stage);
+    void renderUi(core::Engine& engine, const core::Plugin::StageContext& stage);
+    void endFrame(core::Engine& engine, const core::Plugin::StageContext& stage);
     [[nodiscard]] bool isCapturingBack() const override;
     [[nodiscard]] bool isFrameComplete() const override;
 

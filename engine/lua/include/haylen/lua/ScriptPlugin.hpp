@@ -3,8 +3,9 @@
 #include <memory>
 #include <string_view>
 
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/lua/Modules.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 struct lua_State;
 
@@ -23,25 +24,25 @@ class Jobs;
 class Warnings;
 struct Config;
 
-// The engine plugin of the Lua layer, which an app that runs Lua adds after the plugins of the engine. Its start creates the Lua runtime of Varn on the scheduler of the engine, prepares the Lua state for the app, installs every Lua module in order and takes the modules that reach native code out of the state of an app without native access. It keeps the settings of the `lua` section of `haylen.json`, runs the jobs of `haylen.jobs` and the autoloads of the app, writes the warnings of Lua to the log, and closes the Lua state when the engine lets go of it, after every service of the engine released the Lua values it held.
-class ScriptPlugin final : public haylen::plugins::Plugin {
+// The engine plugin of the Lua layer, which an app that runs Lua adds after the plugins of the engine and which reads the `lua` section of `haylen.json`. Its start creates the Lua runtime of Varn on the scheduler of the engine, prepares the Lua state for the app, installs every Lua module in order and takes the modules that reach native code out of the state of an app without native access. It keeps the settings of the `lua` section of `haylen.json`, runs the jobs of `haylen.jobs` and the autoloads of the app, writes the warnings of Lua to the log, and closes the Lua state when the engine lets go of it, after every service of the engine released the Lua values it held.
+class ScriptPlugin final : public haylen::core::Plugin {
   public:
-    explicit ScriptPlugin(const Config& settings);
+    ScriptPlugin();
     ~ScriptPlugin() override;
 
     ScriptPlugin(const ScriptPlugin&) = delete;
     ScriptPlugin& operator=(const ScriptPlugin&) = delete;
 
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "script";
-    }
+    static constexpr std::string_view kService = "haylen.lua.ScriptPlugin";
+
+    void define(haylen::core::PluginDefinition& definition) override;
     void start(haylen::core::Engine& engine) override;
     void stop(haylen::core::Engine& engine) override;
     void event(haylen::core::Engine& engine, const haylen::platform::Event& event) override;
-    void fixedUpdate(haylen::core::Engine& engine, float stepSeconds) override;
-    void update(haylen::core::Engine& engine, float deltaSeconds) override;
-    void render(haylen::core::Engine& engine) override;
-    void renderUi(haylen::core::Engine& engine, const haylen::core::SceneView& view) override;
+    void fixedUpdate(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
+    void update(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
+    void render(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
+    void renderUi(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
 
     // Whether jobs wait for the next frame to go on.
     [[nodiscard]] bool isAnimating() const override;

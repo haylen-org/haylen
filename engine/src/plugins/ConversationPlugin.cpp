@@ -9,6 +9,12 @@
 
 namespace haylen::plugins {
 
+void ConversationPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.conversation");
+    definition.setName("Conversation");
+    definition.provide(*this);
+}
+
 void ConversationPlugin::start(core::Engine& engine) {
     // clang-format off
     engine.getAssets().registerType({

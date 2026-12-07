@@ -159,8 +159,8 @@ typedef struct HaylenSink {
 // The scope of a plugin: one that starts and stops with each engine, or one that starts once per process and outlives every engine.
 enum HaylenPluginScope { HAYLEN_PLUGIN_SCOPE_ENGINE = 0, HAYLEN_PLUGIN_SCOPE_PROCESS = 1 };
 
-// A provision that wraps the provider it replaces, which the host hands it before it starts, so it changes a detail and forwards the rest.
-enum HaylenProvisionFlags { HAYLEN_PROVISION_WRAPS = 1 };
+// The flags of a provision. A provision that wraps the provider it stands in front of receives that provider before it starts, so it changes a detail and forwards the rest. A provision of a source-only service hands a C++ object of the build of the engine without a table, which only plugins that the engine builds from source reach, such as the Lua layer.
+enum HaylenProvisionFlags { HAYLEN_PROVISION_WRAPS = 1, HAYLEN_PROVISION_SOURCE_ONLY = 2 };
 
 // A requirement that the plugin set may leave without a provider, which leaves its object empty.
 enum HaylenRequirementFlags { HAYLEN_REQUIREMENT_OPTIONAL = 1 };
@@ -171,12 +171,14 @@ typedef struct HaylenNames {
     size_t count;
 } HaylenNames;
 
-// A service that a plugin provides: its qualified name, its object, whether it wraps, and where the host writes the provider it wraps before the plugin starts.
+// A service that a plugin provides: its qualified name, its object, its flags and, for a wrapper, where the host writes the provider it wraps before the plugin starts. Wrappers of one service stack in the order of the plugin set, the latest outermost, except that a wrapper stands outside the wrappers of the plugins that `after` names and inside those of the plugins that `before` names.
 typedef struct HaylenServiceProvision {
     HaylenString service;
     HaylenObject object;
     uint32_t flags;
     HaylenObject* wrapped;
+    HaylenNames before;
+    HaylenNames after;
 } HaylenServiceProvision;
 
 // A service that a plugin uses: its qualified name, whether it may stay without a provider, and where the host writes the provider before the plugin starts.
@@ -195,6 +197,9 @@ typedef struct HaylenStageContext {
     double step;
     const void* view;
 } HaylenStageContext;
+
+// The id of the type of `HaylenStageContext`, the hash of `haylen.StageContext`.
+static const uint64_t HAYLEN_STAGE_CONTEXT_TYPE = 0x7CC8D2702660457FULL;
 
 // A hook of a stage of the frame, which runs after the hooks of the plugins that `after` names and before those that `before` names, and otherwise in the order of the plugin set.
 typedef struct HaylenStageHook {

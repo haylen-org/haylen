@@ -16,6 +16,12 @@
 
 namespace haylen::plugins {
 
+void Particles2DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.particles2d");
+    definition.setName("2D particles");
+    definition.provide(*this);
+}
+
 // The texture options a caller passes stay as given, so they win over the options of the effect file only where they name a key.
 core::Json Particles2DPlugin::normalizeEffectOptions(const core::Json& options) {
     if (options.is_null()) {

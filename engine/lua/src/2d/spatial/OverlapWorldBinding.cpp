@@ -214,7 +214,7 @@ int OverlapWorldBinding::clear(lua_State* L) {
 }
 
 int OverlapWorldBinding::debugDraw(lua_State* L) {
-    check(L).world.debugDraw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    check(L).world.debugDraw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 

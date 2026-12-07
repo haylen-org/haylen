@@ -252,12 +252,12 @@ int SpriteBatchBinding::size(lua_State* L) {
 }
 
 int SpriteBatchBinding::draw(lua_State* L) {
-    lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1).draw(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1).draw(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     return 0;
 }
 
 int SpriteBatchBinding::bake(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1).bake(lua::Runtime::getEngine(L).getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer()));
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics2d::SpriteBatch>(L, 1).bake(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer()));
     return 1;
 }
 

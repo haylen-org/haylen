@@ -307,8 +307,8 @@ TEST_F(CameraTest, DrawsItsDebugShapes) {
     // clang-format off
     const auto vertices = [&] {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-            camera.drawDebug(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), screen);
+            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+            camera.drawDebug(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), screen);
         }).vertices;
     };
     // clang-format on
@@ -338,8 +338,8 @@ TEST(ParallaxTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
     // clang-format off
     const auto sprites = [&] {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-            layer.draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer(), camera, {.layer = -1});
+            engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
+            layer.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), camera, {.layer = -1});
         }).sprites;
     };
     // clang-format on
@@ -355,7 +355,7 @@ TEST(ParallaxTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
     layer.source = math::Rect{0.0F, 0.0F, 50.0F, 50.0F};
     EXPECT_EQ(sprites(), 132U);
 
-    Renderer2D& renderer = fixture.engine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
     layer.repeatSize = {};
     layer.size = {0.0F, 10.0F};
     fixture.engine().getScenes().clear();

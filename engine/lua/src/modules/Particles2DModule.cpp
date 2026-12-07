@@ -13,7 +13,7 @@ void Particles2DModule::install(haylen::core::Engine& engine, lua_State* L) {
     lua::particles2d::Particles2DBinding::install(L);
 
     // clang-format off
-    AssetsModule& assets = engine.getPlugin<ScriptPlugin>().getModule<AssetsModule>();
+    AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
     assets.registerPusher("particles", [](lua_State* state, const std::shared_ptr<void>& asset) {
         lua::particles2d::Particles2DBinding::pushEffect(state, std::static_pointer_cast<haylen::particles2d::Effect>(asset));
     });

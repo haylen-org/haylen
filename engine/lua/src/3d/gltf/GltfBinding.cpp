@@ -59,7 +59,7 @@ int GltfBinding::read(lua_State* L) {
 int GltfBinding::readAsync(lua_State* L) {
     const std::string path = io::Path::normalize(lua::Stack::read<std::string_view>(L, 1));
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     // clang-format off
     engine.getAssets().acquireAsync({path}, [&engine, promise, path](const std::string& error) {
         if (!error.empty()) {
@@ -207,7 +207,7 @@ int GltfBinding::decodeImageAsync(lua_State* L) {
     const std::size_t image = checkObject(L, 2, "images", document->images.size());
     const int maxSide = lua::graphics::ImageBinding::readMaxSide(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     // clang-format off
     engine.getJobs().run([document, image, maxSide] {
         return document->decodeImage(image, maxSide);

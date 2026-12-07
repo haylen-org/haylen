@@ -55,7 +55,7 @@ TEST_F(FocusRingTest, FramesTheFocusWithTheImageOfTheTheme) {
     key(input::Key::Right);
     std::vector<math::Rect> frame;
     bool framing = false;
-    graphics2d::Renderer2D& renderer = getEngine().getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer();
+    graphics2d::Renderer2D& renderer = getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
     // clang-format off
     const std::uint64_t overlay = renderer.addCanvasOverlay([&](graphics2d::Renderer2D& drawing) {
         frame.clear();

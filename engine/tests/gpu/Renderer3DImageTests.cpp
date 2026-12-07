@@ -224,9 +224,9 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         // clang-format off
         fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, overlay](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(target);
-            engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
             if (overlay) {
-                overlay(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+                overlay(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
             }
 
             engine.getFrameComposer().endCapture();
@@ -283,7 +283,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
 
     // Offers the ambient occlusion by each of its methods under the names `hemisphere` and `horizons`.
     void addMethods() {
-        graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
         graphics::Device& graphics = fixture->engine().getGraphics();
         methods.push_back(renderer.addEffect("hemisphere", std::make_shared<graphics3d::AmbientOcclusion3D>(graphics, graphics3d::AmbientOcclusion3D::Options{.method = graphics3d::AmbientOcclusion3D::Method::Hemisphere})));
         methods.push_back(renderer.addEffect("horizons", std::make_shared<graphics3d::AmbientOcclusion3D>(graphics, graphics3d::AmbientOcclusion3D::Options{.method = graphics3d::AmbientOcclusion3D::Method::Horizons})));
@@ -569,7 +569,7 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
 
 // A white triangle on black with a sloped edge: one sample leaves every pixel white or black, and the samples of the view cover the pixels along the edge in steps of linear light, each a whole count of samples, so the edge resolves in linear light before the output turns it into sRGB. Where the device reads the samples one by one, each white sample weighs 1 / (1 + 1) against 1 for black, so k white samples of n give k / (2n - k), and elsewhere the plain average gives k / n.
 TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheSamplesOfTheView) {
-    const graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     const int samples = renderer.getDefaultSamples();
     if (samples == 1) {
         GTEST_SKIP() << "The device draws no several samples in the formats of the 3D views.";
@@ -615,7 +615,7 @@ TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheSamplesOfTheView) {
 
 // A surface far brighter than white on black keeps a smooth edge where the device weighs the samples of the view, since a bright sample weighs little against the dark ones of its pixel, while their plain average would turn every pixel it touches white.
 TEST_P(GpuRenderer3DTest, KeepsTheEdgesOfVeryBrightSurfacesSmooth) {
-    const graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     const int samples = renderer.getDefaultSamples();
     const Device::Capabilities& capabilities = fixture->engine().getGraphics().getGpu().getCapabilities();
     if (samples == 1 || !capabilities.multisampledTextures || (capabilities.getFormat(renderer.getColorFormat()).sampledCounts & static_cast<unsigned>(samples)) == 0) {
@@ -805,7 +805,7 @@ TEST_P(GpuRenderer3DTest, LightsEveryPixelWithEveryLampOfItsCluster) {
     }
 
     const graphics::Image image = readScene();
-    EXPECT_EQ(fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().lightsCut, 0U);
+    EXPECT_EQ(fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().lightsCut, 0U);
     for (int row = 0; row < 8; ++row) {
         for (int column = 0; column < 16; ++column) {
             EXPECT_NEAR(readLight(image, 8 + 16 * column, 16 + 32 * row), 0.216F, kLightTolerance) << "under the lamp of column " << column << " and row " << row;
@@ -831,7 +831,7 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     // clang-format off
     fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &held](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
-        graphics3d::Renderer3D& renderer = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
         renderer.render(world, camera);
         renderer.render(world, held, {.order = 1});
         engine.getFrameComposer().endCapture();
@@ -865,7 +865,7 @@ TEST_P(GpuRenderer3DTest, DrawsThePartOfAViewportInsideTheImage) {
     // clang-format off
     fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &backdrop](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
-        graphics3d::Renderer3D& renderer = engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
         renderer.render(world, backdrop);
         renderer.render(world, camera, {.order = 1});
         engine.getFrameComposer().endCapture();
@@ -891,7 +891,7 @@ TEST_P(GpuRenderer3DTest, CapturesTheSameImageInTilesAsInOneTile) {
     constexpr int kWidth = 896;
     constexpr int kHeight = 512;
     addMethods();
-    graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     addLit(makeWall(true), math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, -math::Math::kPi * 0.5F), {1.0F, 1.0F, 1.0F}));
     for (int index = 0; index < 5; ++index) {
         const float x = -3.0F + 1.5F * static_cast<float>(index);
@@ -1096,7 +1096,7 @@ TEST_P(GpuRenderer3DTest, RebuildsTheSlantedSidesAndTheCornersOfASquareToTheShar
     // clang-format on
 
     const auto [aliased, aliasedCorners] = measure(readScene());
-    graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     methods.push_back(renderer.addAntialiasing("orthogonal", std::make_shared<graphics3d::Smaa3D>(fixture->engine().getGraphics(), graphics3d::Smaa3D::Options{.diagonalSteps = 0})));
     camera.antialiasing = "orthogonal";
     const auto [orthogonal, orthogonalCorners] = measure(readScene());
@@ -1165,7 +1165,7 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindASurfaceThatMovesUnderTemporalAntia
         place += 0.1F;
         world->setTransform(box, math::Mat4::compose({place, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
         engine.getFrameComposer().beginCapture(target);
-        engine.getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         engine.getFrameComposer().endCapture();
     }));
     // clang-format on
@@ -1207,7 +1207,7 @@ TEST_P(GpuRenderer3DTest, SpreadsTheGlowOfBrightLightWithTheBloomOfTheCamera) {
     expectColor(glowing, kSize / 2, kSize / 2, math::Color::white());
 
     graphics::Device& graphics = fixture->engine().getGraphics();
-    const core::Connection high = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().addPostEffect("high", std::make_shared<graphics3d::Bloom3D>(graphics, graphics3d::Bloom3D::Options{.intensity = 0.2F, .threshold = 100.0F, .knee = 0.0F}));
+    const core::Connection high = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().addPostEffect("high", std::make_shared<graphics3d::Bloom3D>(graphics, graphics3d::Bloom3D::Options{.intensity = 0.2F, .threshold = 100.0F, .knee = 0.0F}));
     camera.postEffects = {"high"};
     EXPECT_LT(readLight(readScene(), near, kSize / 2), 0.002F);
 }
@@ -1436,7 +1436,7 @@ TEST_P(GpuRenderer3DTest, MixesTranslucentSurfacesInTheCompressedLightOfAViewOfE
     const graphics3d::Material3D shade = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 0.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend});
     static_cast<void>(world->add({.mesh = makeWall(false), .materials = {shade}, .transform = math::Mat4::compose({0.0F, 0.0F, 0.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
     camera.toneMapping = "none";
-    if (fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat() != Device::PixelFormat::Rgba8Srgb) {
+    if (fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat() != Device::PixelFormat::Rgba8Srgb) {
         expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({0.5F, 0.5F, 0.5F, 1.0F}));
     }
 
@@ -1480,7 +1480,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheColorsOfTexturesOfDisplayP3WithTheirHueKept) {
 
 // A tone mapping of an app takes the light of a glow of white through its own curve with the settings of the camera, 1 - exp(-x times the first setting), and the output writes the colors of sRGB, the primaries of Display P3 with the curve of sRGB, or linear colors without the curve. The pure red of a texture of Display P3 comes out of a view of half floats as the pure red of an output of Display P3.
 TEST_P(GpuRenderer3DTest, WritesTheColorsOfEveryOutputColorSpaceThroughAToneMappingOfTheApp) {
-    graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     static_cast<void>(renderer.addToneMapping("soft", graphics::Shader::parse(core::EmbeddedFiles::getSoftToneShader())));
     const graphics3d::Material3D white = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::white(), .emissiveStrength = 1.0F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {white}}));
@@ -1558,7 +1558,7 @@ TEST_P(GpuRenderer3DTest, TakesTheLightOfAViewThroughEveryCurveLookAndGrading) {
 // A camera that adapts its exposure takes a dim gray wall to middle gray at once in the first frame of its view, then follows a wall twice as bright only by the speed of its adaptation, and stops at the most stops of its range for a wall too dark to reach middle gray.
 TEST_P(GpuRenderer3DTest, AdaptsTheExposureOfAViewTowardMiddleGray) {
     const Device::Capabilities& able = fixture->engine().getGraphics().getGpu().getCapabilities();
-    if (fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat() != Device::PixelFormat::Rgba16Float || !able.getFormat(Device::PixelFormat::R16Float).render) {
+    if (fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat() != Device::PixelFormat::Rgba16Float || !able.getFormat(Device::PixelFormat::R16Float).render) {
         GTEST_SKIP() << "This device draws 3D views without images of half floats, which an automatic exposure measures.";
     }
 
@@ -2083,7 +2083,7 @@ TEST_P(GpuRenderer3DTest, MirrorsAGlowingBoxInAPolishedFloorWithTheReflectionsOf
 
     // A device that draws into or filters no half floats keeps no light of the frame before, so the floor reflects the sky alone, as without the effect.
     graphics::Device& graphics = fixture->engine().getGraphics();
-    const graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     if (graphics3d::ScreenReflections3D(graphics).getSupport(renderer.getTier(), graphics.getGpu().getCapabilities()).state != graphics3d::ViewEffect3D::Support::State::Supported) {
         EXPECT_NEAR(seen.r, plainColor.r, kLightTolerance);
         return;
@@ -2117,7 +2117,7 @@ TEST_P(GpuRenderer3DTest, BouncesTheLightOfAGlowingWallOntoTheFloorWithTheGlobal
 
     // The portable tier and a device without half floats trace no global illumination, so the floor keeps the light of the sky alone, as without the effect.
     graphics::Device& graphics = fixture->engine().getGraphics();
-    const graphics3d::Renderer3D& renderer = fixture->engine().getPlugin<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     if (graphics3d::ScreenGlobalIllumination3D(graphics).getSupport(renderer.getTier(), graphics.getGpu().getCapabilities()).state != graphics3d::ViewEffect3D::Support::State::Supported) {
         EXPECT_NEAR(after.r, before.r, kLightTolerance);
         return;

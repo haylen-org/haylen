@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
@@ -445,6 +446,10 @@ class HeadlessHost final : public Host {
         crashContext = json;
     }
 
+    // The kernel of the process of the host, which every engine of the host shares, as the engines of a process share its kernel.
+    [[nodiscard]] core::Kernel& getKernel() noexcept override {
+        return kernel;
+    }
     [[nodiscard]] DevelopmentSession* getDevelopmentSession() const noexcept override {
         return developmentSession.get();
     }
@@ -795,6 +800,7 @@ class HeadlessHost final : public Host {
   private:
     void followDrawable();
 
+    core::Kernel kernel;
     gpu::NullDevice* gpu = nullptr;
     std::function<std::unique_ptr<gpu::Device>()> gpuDeviceMaker;
     std::filesystem::path dataDirectory;

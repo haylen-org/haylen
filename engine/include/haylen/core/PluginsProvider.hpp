@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a686dbf17456887a8a95f3fcdc7c0afe96f7cc05fa5d15bd4dcaaeed63dc5bcb`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `df9405f9ac1e0c87291b7392b8b5ac068c02cd919e790dee1a7915d3bef7b9cc`.
 #pragma once
 
 #include <cstdint>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/PluginsClient.hpp"
 
@@ -29,11 +30,11 @@ class PluginsProvider {
 
   private:
     static uint32_t getCountEntry(void* self) noexcept {
-        return core::ContractGuard::call([&]() noexcept { return static_cast<PluginsProvider*>(self)->getCount(); });
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, PluginsClient::kName, "getCount", {}}, [&]() noexcept { return static_cast<PluginsProvider*>(self)->getCount(); });
     }
 
     static HaylenResult describeEntry(void* self, uint32_t index, HaylenCorePluginsInfo* result, HaylenError* error) noexcept {
-        return core::ContractGuard::run(error, [&] { *result = PluginsClient::Info::toC(static_cast<PluginsProvider*>(self)->describe(index)); });
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PluginsClient::kName, "describe", {}}, [&] { *result = PluginsClient::Info::toC(static_cast<PluginsProvider*>(self)->describe(index)); });
     }
 
     [[nodiscard]] static const HaylenCorePluginsTable& getTable() noexcept {

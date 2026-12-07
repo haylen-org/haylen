@@ -12,8 +12,9 @@
 
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/Signal.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 namespace haylen::platform {
 class DevelopmentSession;
@@ -22,7 +23,7 @@ class DevelopmentSession;
 namespace haylen::plugins {
 
 // Applies the changes of an app in development, even while the error screen shows. Changed assets reload in place, a changed Lua module reloads in place with the state of the app, a removed module that no code of the app requires leaves the app in place, and a change that cannot apply in place restarts the app: `haylen.json`, `source/main.lua`, a plugin manifest, a removed module that code of the app still requires, a module that cannot merge and any module while `lua.reload` is `restart`. The report of every batch tells for each changed file whether it applied in place, waits for the next load, never counts, was rejected or restarts the app, and why. A batch that fixed an error of frame code or of a reload resumes the app from the error screen. The changes come from the development session of the host, from its scans of the package folder, the page or the development server. The runtime of the scripts reloads their code through `Scripts`, which the Lua module of hot reload gives the plugin only in development, so apps that ship load their modules exactly as before.
-class HotReloadPlugin final : public Plugin {
+class HotReloadPlugin final : public core::Plugin {
   public:
     static constexpr std::chrono::milliseconds kScanInterval{500};
 
@@ -88,10 +89,10 @@ class HotReloadPlugin final : public Plugin {
 
     explicit HotReloadPlugin(platform::DevelopmentSession* developmentSession) noexcept : session(developmentSession) {}
 
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "hotReload";
-    }
-    void beginFrame(core::Engine& engine, float deltaSeconds) override;
+    static constexpr std::string_view kService = "haylen.development.HotReloadPlugin";
+
+    void define(core::PluginDefinition& definition) override;
+    void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Whether the app runs in development, where changes to its files reach it.
     [[nodiscard]] bool isActive() const noexcept {

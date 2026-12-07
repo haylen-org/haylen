@@ -19,7 +19,7 @@ void Animation2DModule::install(haylen::core::Engine& engine, lua_State* L) {
     lua::animation2d::Animation2DBinding::install(L);
 
     // clang-format off
-    AssetsModule& assets = engine.getPlugin<ScriptPlugin>().getModule<AssetsModule>();
+    AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
     assets.registerPusher("atlas", [](lua_State* state, const std::shared_ptr<void>& asset) {
         lua::Stack::push(state, std::static_pointer_cast<haylen::animation2d::SpriteAtlas>(asset));
     });

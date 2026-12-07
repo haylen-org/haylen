@@ -21,7 +21,7 @@ namespace haylen::lua::graphics {
 
 void VideoBinding::Release::disconnect() {
     if (const std::shared_ptr<haylen::graphics::Video> alive = video.lock()) {
-        lua::Runtime::getEngine(main).getPlugin<haylen::plugins::VideoPlugin>().release(*alive);
+        lua::Runtime::getEngine(main).getService<haylen::plugins::VideoPlugin>().release(*alive);
     }
 
     video.reset();
@@ -52,7 +52,7 @@ std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L) {
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    std::shared_ptr<haylen::graphics::Video> video = engine.getPlugin<haylen::plugins::VideoPlugin>().create(engine, path, options);
+    std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::plugins::VideoPlugin>().create(engine, path, options);
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<Release>(lua::Runtime::getMainThread(L), video));
     }
@@ -109,7 +109,7 @@ int VideoBinding::seek(lua_State* L) {
 }
 
 int VideoBinding::release(lua_State* L) {
-    lua::Runtime::getEngine(L).getPlugin<haylen::plugins::VideoPlugin>().release(lua::Userdata::check<haylen::graphics::Video>(L, 1));
+    lua::Runtime::getEngine(L).getService<haylen::plugins::VideoPlugin>().release(lua::Userdata::check<haylen::graphics::Video>(L, 1));
     return 0;
 }
 

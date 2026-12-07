@@ -28,11 +28,11 @@ class SystemFontTest : public ::testing::Test {
     }
 
     [[nodiscard]] haylen::text::SystemFonts& systemFonts() {
-        return *fixture.engine().getPlugin<haylen::plugins::TextPlugin>().getSystemFonts();
+        return *fixture.engine().getService<haylen::plugins::TextPlugin>().getSystemFonts();
     }
 
     [[nodiscard]] std::shared_ptr<haylen::text::FontFamily> defaultFamily() {
-        return fixture.engine().getPlugin<haylen::plugins::TextPlugin>().getRegistry()->getDefaultFamily();
+        return fixture.engine().getService<haylen::plugins::TextPlugin>().getRegistry()->getDefaultFamily();
     }
 
     // Runs frames until every lookup of the fonts of the system answered.
@@ -85,7 +85,7 @@ TEST_F(SystemFontTest, LaysRichTextOutAgainAndLeavesFamiliesWithoutSystemFonts) 
     fixture.frames(3);
     EXPECT_EQ(fixture.host().getSystemFontLookups(), 0);
 
-    haylen::text::RichText rich("[b]日本[/b]", {.family = defaultFamily(), .size = 32.0F}, fixture.engine().getPlugin<haylen::plugins::TextPlugin>().getRegistry());
+    haylen::text::RichText rich("[b]日本[/b]", {.family = defaultFamily(), .size = 32.0F}, fixture.engine().getService<haylen::plugins::TextPlugin>().getRegistry());
     EXPECT_TRUE(rich.getLayout().waitingForFonts);
     settle();
     rich.update(0.0F);

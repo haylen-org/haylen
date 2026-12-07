@@ -35,7 +35,7 @@ void ConversationBinding::pushState(lua_State* L, std::shared_ptr<haylen::conver
 
 // A key of the catalog becomes its text, and anything else is the text itself, both with the variables in their placeholders.
 void ConversationBinding::pushText(lua_State* L, const std::string& key, const haylen::core::Json& variables) {
-    const haylen::localization::Catalog& catalog = lua::Runtime::getEngine(L).getPlugin<haylen::plugins::LocalizationPlugin>().getCatalog();
+    const haylen::localization::Catalog& catalog = lua::Runtime::getEngine(L).getService<haylen::plugins::LocalizationPlugin>().getCatalog();
     lua::Stack::push(L, catalog.has(key) ? catalog.getText(key, variables) : haylen::localization::Catalog::format(key, variables));
 }
 

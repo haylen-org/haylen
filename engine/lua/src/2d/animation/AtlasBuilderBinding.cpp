@@ -78,7 +78,7 @@ int AtlasBuilderBinding::buildAsync(lua_State* L) {
     const haylen::animation2d::AtlasBuilder::Options options = readOptions(L, 2);
     auto builder = std::make_shared<const haylen::animation2d::AtlasBuilder>(lua::Userdata::check<haylen::animation2d::AtlasBuilder>(L, 1));
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    auto promise = std::make_shared<varn::async::Promise>(engine.getPlugin<lua::ScriptPlugin>().getRuntime());
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
     // clang-format off
     engine.getJobs().run([builder, options] { return builder->pack(options); }, [promise, device = &engine.getGraphics(), options](haylen::core::JobSystem::Result<haylen::animation2d::AtlasBuilder::Packed> result) {
         if (!result.isOk()) {

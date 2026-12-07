@@ -1,0 +1,336 @@
+#include "haylen/core/PluginSet.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <span>
+#include <string>
+
+#include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Kernel.hpp"
+
+namespace haylen::core {
+
+PluginSet::PluginSet(Kernel& owner) : kernel(&owner) {}
+
+// The plugins go in the reverse order of the set, so a plugin goes before the plugins it builds on.
+PluginSet::~PluginSet() {
+    while (!entries.empty()) {
+        entries.pop_back();
+    }
+}
+
+PluginSet::PluginSet(PluginSet&& other) noexcept = default;
+
+PluginSet& PluginSet::operator=(PluginSet&& other) noexcept = default;
+
+void PluginSet::add(std::unique_ptr<Plugin> plugin) {
+    auto entry = std::make_unique<Entry>();
+    entry->built = std::make_unique<PluginDefinition>();
+    plugin->describe(*entry->built);
+    entry->definition = entry->built->build();
+    entry->id = entry->built->getId();
+    entry->face = std::move(plugin);
+    if (entry->id.empty()) {
+        throw Error(Error::Problem::Entry, "A plugin of C++ defines no id, so the plugin set cannot hold it.");
+    }
+
+    adopt(std::move(entry));
+}
+
+// The version comes first in the definition, so a plugin of another version is refused before anything else of its definition is read.
+void PluginSet::add(std::string_view id, HaylenPluginEntry function) {
+    auto entry = std::make_unique<Entry>();
+    entry->id = id;
+    const HaylenResult result = function(&kernel->getInterface(), &entry->definition);
+    if (result != HAYLEN_RESULT_OK) {
+        throw Error(Error::Problem::Entry, std::format("The plugin \"{}\" could not fill its definition and answered \"{}\".", id, ContractError::getResultName(result)));
+    }
+
+    if (entry->definition.contractVersion != HAYLEN_CONTRACT_VERSION) {
+        throw Error(Error::Problem::Version, std::format("The plugin \"{}\" was built for version {} of the plugin contract, while this engine runs version {}. Build the plugin again with this version of Haylen.", id, entry->definition.contractVersion, static_cast<std::uint32_t>(HAYLEN_CONTRACT_VERSION)));
+    }
+
+    if (getText(entry->definition.id) != id) {
+        throw Error(Error::Problem::Entry, std::format("The entry of the plugin \"{}\" defines the plugin \"{}\" instead.", id, getText(entry->definition.id)));
+    }
+
+    adopt(std::move(entry));
+}
+
+void PluginSet::adopt(std::unique_ptr<Entry> entry) {
+    if (find(entry->id) != nullptr) {
+        throw Error(Error::Problem::Duplicate, std::format("The plugin set holds the plugin \"{}\" already, so a second plugin with that id cannot join it.", entry->id));
+    }
+
+    entries.push_back(std::move(entry));
+}
+
+void PluginSet::remove(std::string_view id) {
+    const auto found = std::ranges::find(entries, id, &Entry::id);
+    if (found == entries.end()) {
+        throw Error(Error::Problem::Unknown, std::format("The plugin set holds no plugin \"{}\" to remove.", id));
+    }
+
+    entries.erase(found);
+}
+
+void PluginSet::choose(std::string_view service, std::string_view id) {
+    std::erase_if(choices, [service](const auto& choice) { return choice.first == service; });
+    choices.emplace_back(service, id);
+}
+
+bool PluginSet::contains(std::string_view id) const noexcept {
+    return find(id) != nullptr;
+}
+
+std::vector<std::string_view> PluginSet::getConfigSections() const {
+    std::vector<std::string_view> sections = kernel->getConfigSections();
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        const HaylenNames read = entry->definition.configSections;
+        for (std::size_t index = 0; index < read.count; ++index) {
+            sections.push_back(getText(read.items[index]));
+        }
+    }
+
+    return sections;
+}
+
+void PluginSet::check(PluginDefinition::Scope scope) const {
+    checkChoices();
+    checkProviders();
+    checkRequirements();
+    checkScope(scope);
+    checkHooks();
+    checkWrappers();
+    (void)sortByRequirements();
+}
+
+PluginSet::Entry* PluginSet::find(std::string_view id) const noexcept {
+    const auto found = std::ranges::find(entries, id, &Entry::id);
+    return found == entries.end() ? nullptr : found->get();
+}
+
+std::vector<PluginSet::Entry*> PluginSet::findProviders(std::string_view service) const {
+    std::vector<Entry*> providers;
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        const std::span provisions(entry->definition.provisions, entry->definition.provisionCount);
+        const bool provides = std::ranges::any_of(provisions, [service](const HaylenServiceProvision& provision) { return (provision.flags & HAYLEN_PROVISION_WRAPS) == 0 && getText(provision.service) == service; });
+        if (provides) {
+            providers.push_back(entry.get());
+        }
+    }
+
+    return providers;
+}
+
+PluginSet::Entry* PluginSet::resolve(std::string_view service) const {
+    const std::vector<Entry*> providers = findProviders(service);
+    if (providers.size() == 1) {
+        return providers.front();
+    }
+
+    const auto chosen = std::ranges::find(choices, service, &std::pair<std::string, std::string>::first);
+    if (chosen == choices.end()) {
+        return nullptr;
+    }
+
+    return find(chosen->second);
+}
+
+std::vector<PluginSet::Entry*> PluginSet::sortByRequirements() const {
+    std::vector<Entry*> pending;
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        pending.push_back(entry.get());
+    }
+
+    // A plugin is ready once no plugin that is still pending provides a service it requires, and the first ready plugin of the set starts next.
+    // clang-format off
+    const auto isReady = [this, &pending](const Entry* entry) {
+        const std::span requirements(entry->definition.requirements, entry->definition.requirementCount);
+        return std::ranges::none_of(requirements, [this, &pending, entry](const HaylenServiceRequirement& requirement) {
+            const Entry* provider = resolve(getText(requirement.service));
+            return provider != nullptr && provider != entry && std::ranges::find(pending, provider) != pending.end();
+        });
+    };
+    // clang-format on
+
+    std::vector<Entry*> sorted;
+    while (!pending.empty()) {
+        const auto ready = std::ranges::find_if(pending, isReady);
+        if (ready == pending.end()) {
+            throw Error(Error::Problem::Cycle, std::format("The plugins {} require services of one another, so none of them can start first.", quote(pending)));
+        }
+
+        sorted.push_back(*ready);
+        pending.erase(ready);
+    }
+
+    return sorted;
+}
+
+std::vector<PluginSet::Entry*> PluginSet::sortWrappers(std::string_view service) const {
+    std::vector<Wrapper> pending;
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        for (const HaylenServiceProvision& provision : std::span(entry->definition.provisions, entry->definition.provisionCount)) {
+            if ((provision.flags & HAYLEN_PROVISION_WRAPS) != 0 && getText(provision.service) == service) {
+                pending.push_back({entry.get(), provision.before, provision.after});
+            }
+        }
+    }
+
+    // A wrapper is ready to stack next once every pending wrapper it stands outside of stacked, which those it names in `after` and those that name it in `before` are.
+    // clang-format off
+    const auto isReady = [&pending](const Wrapper& wrapper) {
+        return std::ranges::none_of(pending, [&wrapper](const Wrapper& other) {
+            return other.entry != wrapper.entry && (names(wrapper.after, other.entry->id) || names(other.before, wrapper.entry->id));
+        });
+    };
+    // clang-format on
+
+    std::vector<Entry*> sorted;
+    while (!pending.empty()) {
+        const auto ready = std::ranges::find_if(pending, isReady);
+        if (ready == pending.end()) {
+            std::vector<Entry*> left;
+            for (const Wrapper& wrapper : pending) {
+                left.push_back(wrapper.entry);
+            }
+
+            throw Error(Error::Problem::Cycle, std::format("The plugins {} wrap the service \"{}\" each before and after the other, so their wrappers cannot stack.", quote(left), service));
+        }
+
+        sorted.push_back(ready->entry);
+        pending.erase(ready);
+    }
+
+    return sorted;
+}
+
+void PluginSet::checkChoices() const {
+    for (const auto& [service, id] : choices) {
+        const Entry* chosen = find(id);
+        if (chosen == nullptr) {
+            throw Error(Error::Problem::Choice, std::format("The app chooses the plugin \"{}\" for the service \"{}\", and the plugin set holds no plugin \"{}\".", id, service, id));
+        }
+
+        const std::vector<Entry*> providers = findProviders(service);
+        if (std::ranges::find(providers, chosen) == providers.end()) {
+            throw Error(Error::Problem::Choice, std::format("The app chooses the plugin \"{}\" for the service \"{}\", which the plugin does not provide.", id, service));
+        }
+    }
+}
+
+void PluginSet::checkProviders() const {
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        for (const HaylenServiceProvision& provision : std::span(entry->definition.provisions, entry->definition.provisionCount)) {
+            const std::string_view service = getText(provision.service);
+            const std::vector<Entry*> providers = findProviders(service);
+            if (providers.size() < 2 || resolve(service) != nullptr) {
+                continue;
+            }
+
+            throw Error(Error::Problem::TwoProviders, std::format("The plugins \"{}\" and \"{}\" both provide the service \"{}\". Remove one of them or choose the provider of the service.", providers[0]->id, providers[1]->id, service));
+        }
+    }
+}
+
+// A plugin of the process starts before any engine exists, so it never requires a service that only a plugin of an engine provides.
+void PluginSet::checkRequirements() const {
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        for (const HaylenServiceRequirement& requirement : std::span(entry->definition.requirements, entry->definition.requirementCount)) {
+            const std::string_view service = getText(requirement.service);
+            const Entry* provider = resolve(service);
+            if (provider != nullptr && isProcess(*entry) && !isProcess(*provider)) {
+                throw Error(Error::Problem::EngineService, std::format("The plugin \"{}\" of the process requires the service \"{}\", which only the plugin \"{}\" of the engine provides. A plugin of the process requires only services of the process, since it starts before any engine.", entry->id, service, provider->id));
+            }
+
+            const bool optional = (requirement.flags & HAYLEN_REQUIREMENT_OPTIONAL) != 0;
+            if (provider == nullptr && !optional && !kernel->provides(service)) {
+                throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" requires the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry->id, service));
+            }
+        }
+    }
+}
+
+void PluginSet::checkScope(PluginDefinition::Scope scope) const {
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        if (isProcess(*entry) == (scope == PluginDefinition::Scope::Process)) {
+            continue;
+        }
+
+        if (scope == PluginDefinition::Scope::Process) {
+            throw Error(Error::Problem::Scope, std::format("The plugin \"{}\" starts with each engine, so it joins the plugins of the engine instead of those of the process.", entry->id));
+        }
+
+        throw Error(Error::Problem::Scope, std::format("The plugin \"{}\" belongs to the process, so it joins the plugins of the process, which start before the first engine.", entry->id));
+    }
+}
+
+void PluginSet::checkHooks() const {
+    static constexpr std::array kStages{PluginDefinition::kPreUpdate, PluginDefinition::kFixedUpdate, PluginDefinition::kUpdate, PluginDefinition::kLateUpdate, PluginDefinition::kRender, PluginDefinition::kUi, PluginDefinition::kOverlay, PluginDefinition::kEndFrame};
+    static constexpr std::array kPhases{PluginDefinition::kEarly, PluginDefinition::kPlatform, PluginDefinition::kReady};
+
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        for (const HaylenStageHook& hook : std::span(entry->definition.stages, entry->definition.stageCount)) {
+            if (std::ranges::find(kStages, getText(hook.stage)) == kStages.end()) {
+                throw Error(Error::Problem::Stage, std::format("The plugin \"{}\" hooks the stage \"{}\", which the frame does not have.", entry->id, getText(hook.stage)));
+            }
+        }
+
+        for (const HaylenLaunchHook& hook : std::span(entry->definition.launchHooks, entry->definition.launchHookCount)) {
+            if (std::ranges::find(kPhases, getText(hook.phase)) == kPhases.end()) {
+                throw Error(Error::Problem::Stage, std::format("The plugin \"{}\" hooks the launch phase \"{}\", which the process does not have.", entry->id, getText(hook.phase)));
+            }
+
+            if (!isProcess(*entry)) {
+                throw Error(Error::Problem::Stage, std::format("The plugin \"{}\" hooks the launch phase \"{}\", which only plugins of the process hook.", entry->id, getText(hook.phase)));
+            }
+        }
+    }
+}
+
+void PluginSet::checkWrappers() const {
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        for (const HaylenServiceProvision& provision : std::span(entry->definition.provisions, entry->definition.provisionCount)) {
+            if ((provision.flags & HAYLEN_PROVISION_WRAPS) == 0) {
+                continue;
+            }
+
+            const std::string_view service = getText(provision.service);
+            if (resolve(service) == nullptr && !kernel->provides(service)) {
+                throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" wraps the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry->id, service));
+            }
+
+            (void)sortWrappers(service);
+        }
+    }
+}
+
+std::string_view PluginSet::getText(HaylenString text) noexcept {
+    return text.size == 0 ? std::string_view() : std::string_view(text.data, text.size);
+}
+
+bool PluginSet::isProcess(const Entry& entry) noexcept {
+    return entry.definition.scope == HAYLEN_PLUGIN_SCOPE_PROCESS;
+}
+
+bool PluginSet::names(HaylenNames list, std::string_view id) noexcept {
+    return std::ranges::any_of(std::span(list.items, list.count), [id](HaylenString name) { return getText(name) == id; });
+}
+
+std::string PluginSet::quote(const std::vector<Entry*>& plugins) {
+    std::string text;
+    for (std::size_t index = 0; index < plugins.size(); ++index) {
+        if (index > 0) {
+            text += index + 1 == plugins.size() ? " and " : ", ";
+        }
+
+        text += std::format("\"{}\"", plugins[index]->id);
+    }
+
+    return text;
+}
+
+} // namespace haylen::core

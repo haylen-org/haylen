@@ -160,7 +160,7 @@ TEST_F(UiLuaTest, PublishesMountsAndEndsWhatGuisOwn) {
     EXPECT_NE(ticks, "0");
 
     // GUIs mounted from C++ reach C++ listeners with their pointer and Lua listeners with a table without a GUI.
-    haylen::plugins::UiPlugin& plugin = getEngine().getPlugin<haylen::plugins::UiPlugin>();
+    haylen::plugins::UiPlugin& plugin = getEngine().getService<haylen::plugins::UiPlugin>();
     std::shared_ptr<haylen::ui::Gui> received;
     // clang-format off
     const haylen::core::ScopedConnection listener(getEngine().getEvents().on<haylen::plugins::UiPlugin::GuiMounted>([&](const haylen::plugins::UiPlugin::GuiMounted& mounted, haylen::core::EventBus::Event&) {
@@ -719,7 +719,7 @@ TEST_F(UiLuaTest, ShowsTheToolWindowsOfDearImGui) {
     fixture.runLua("imgui = require('haylen.imgui') require('haylen.scene').push({renderUi = function() imgui.showDemoWindow() imgui.showMetricsWindow() end})");
     fixture.frames(2);
     ASSERT_EQ(getEngine().getError(), nullptr) << getEngine().getError()->what();
-    getEngine().getPlugin<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
+    getEngine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
     EXPECT_NE(ImGui::FindWindowByName("Dear ImGui Demo"), nullptr);
     EXPECT_NE(ImGui::FindWindowByName("Dear ImGui Metrics/Debugger"), nullptr);
 }

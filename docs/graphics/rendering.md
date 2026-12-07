@@ -25,16 +25,18 @@ The parts of the engine that know no dimension, such as the error screen, the up
 
 ```cpp
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
-class Banner final : public haylen::plugins::Plugin {
+class Banner final : public haylen::core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "banner";
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("app.banner");
+        definition.hook<&Banner::drawOverlay>(haylen::core::PluginDefinition::kOverlay);
     }
 
-    void renderOverlay(haylen::core::Engine& engine) override {
+    void drawOverlay(haylen::core::Engine& engine, const StageContext&) {
         haylen::graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
         canvas.begin({.order = 100});
         const haylen::math::Rect bounds = canvas.getBounds();
@@ -84,17 +86,18 @@ A renderer of a plugin joins the frame as the built-in renderers do. It implemen
 
 ```cpp
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/FrameSource.hpp"
-#include "haylen/plugins/Plugin.hpp"
 
 // Records one entry each frame, which draws over the canvases of order 0 and below.
-class Overlay final : public haylen::graphics::FrameSource, public haylen::plugins::Plugin {
+class Overlay final : public haylen::graphics::FrameSource, public haylen::core::Plugin {
   public:
-    [[nodiscard]] std::string_view getName() const noexcept override {
-        return "overlay";
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("app.overlay");
     }
     void start(haylen::core::Engine& engine) override {
         engine.getFrameComposer().addSource(*this);

@@ -177,9 +177,9 @@ TEST_F(SkeletonTest, SwapsSkinsAttachmentsAndDeformsMeshes) {
     // The body, the cape and the fist draw as one mesh of 4, 4 and 4 vertices.
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&skeleton](haylen::core::Engine& engine) {
-        engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
         skeleton.pose();
-        skeleton.draw(engine.getPlugin<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        skeleton.draw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
     });
     // clang-format on
     EXPECT_EQ(stats.drawCalls, 1U);

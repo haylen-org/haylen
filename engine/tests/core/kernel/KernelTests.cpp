@@ -1,0 +1,166 @@
+#include <gtest/gtest.h>
+
+#include <format>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Kernel.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
+#include "haylen/core/ProcessClient.hpp"
+
+namespace haylen::core {
+
+// The kernel starts the plugins of the process once, runs each launch phase once and in order, lets a plugin end the process only while it launches, and stops the plugins in reverse order.
+class KernelTest : public ::testing::Test {
+  protected:
+    // A plugin of the process that writes each of its steps into the record of the test, and asks to end the process in the step that the test names.
+    class Recorder final : public Plugin {
+      public:
+        Recorder(std::string pluginId, std::vector<std::string>& record) : id(std::move(pluginId)), steps(record) {}
+
+        void define(PluginDefinition& definition) override {
+            definition.setId(id);
+            definition.setScope(PluginDefinition::Scope::Process);
+            definition.require(ProcessClient::kName, process);
+            definition.hookLaunch<&Recorder::early>(PluginDefinition::kEarly);
+            definition.hookLaunch<&Recorder::platform>(PluginDefinition::kPlatform);
+            definition.hookLaunch<&Recorder::ready>(PluginDefinition::kReady);
+        }
+
+        void startProcess(Kernel&) override {
+            record("startProcess");
+        }
+        void stopProcess(Kernel&) override {
+            record("stopProcess");
+        }
+        void early(Kernel&) {
+            record("early");
+        }
+        void platform(Kernel&) {
+            record("platform");
+        }
+        void ready(Kernel&) {
+            record("ready");
+        }
+
+        // The step that asks to end the process through the service `haylen.core.Process`, as a plugin of any language does.
+        std::string exitIn;
+
+      private:
+        void record(std::string_view step) {
+            steps.push_back(std::format("{} {}", id, step));
+            if (step == exitIn) {
+                ProcessClient(process).exit(3, "The test ends the process.");
+            }
+        }
+
+        std::string id;
+        std::vector<std::string>& steps;
+        HaylenObject process{};
+    };
+
+    Recorder& add(std::string id) {
+        auto plugin = std::make_unique<Recorder>(std::move(id), steps);
+        Recorder& added = *plugin;
+        set.add(std::move(plugin));
+        return added;
+    }
+
+    std::vector<std::string> steps;
+    Kernel kernel;
+    PluginSet set{kernel};
+};
+
+TEST_F(KernelTest, RunsEachLaunchPhaseOnceAndInOrder) {
+    add("test.first");
+    add("test.second");
+    kernel.configure(std::move(set));
+
+    kernel.launch(Kernel::Phase::Platform);
+    kernel.launch(Kernel::Phase::Early);
+
+    EXPECT_EQ(steps, (std::vector<std::string>{"test.first startProcess", "test.second startProcess", "test.first early", "test.second early", "test.first platform", "test.second platform"}));
+    EXPECT_TRUE(kernel.isLaunched(Kernel::Phase::Platform));
+    EXPECT_FALSE(kernel.isLaunched(Kernel::Phase::Ready));
+
+    steps.clear();
+    kernel.launch(Kernel::Phase::Ready);
+    kernel.launch(Kernel::Phase::Ready);
+
+    EXPECT_EQ(steps, (std::vector<std::string>{"test.first ready", "test.second ready"}));
+}
+
+TEST_F(KernelTest, EndsTheProcessThatAPluginEndsWhileItLaunches) {
+    add("test.first").exitIn = "early";
+    add("test.second");
+    kernel.configure(std::move(set));
+
+    kernel.launch(Kernel::Phase::Ready);
+
+    ASSERT_TRUE(kernel.getExit().has_value());
+    EXPECT_EQ(kernel.getExit()->status, 3);
+    EXPECT_EQ(kernel.getExit()->reason, "The test ends the process.");
+    EXPECT_EQ(steps, (std::vector<std::string>{"test.first startProcess", "test.second startProcess", "test.first early"}));
+    EXPECT_FALSE(kernel.isLaunched(Kernel::Phase::Platform));
+}
+
+TEST_F(KernelTest, RefusesAnEndOfTheProcessOnceItLaunched) {
+    add("test.first");
+    kernel.configure(std::move(set));
+    kernel.launch(Kernel::Phase::Ready);
+
+    try {
+        kernel.exit(1, "Too late.");
+        FAIL() << "The kernel ended a process that launched.";
+    } catch (const ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(error.what(), "A plugin of the process ends the process only while the process launches, before its first engine.");
+    }
+
+    EXPECT_FALSE(kernel.getExit().has_value());
+}
+
+TEST_F(KernelTest, AnswersUnsupportedWhereTheSystemForbidsAnAppToEndItself) {
+    add("test.first").exitIn = "platform";
+    kernel.configure(std::move(set));
+    kernel.refuseExit("The system of the test ends apps itself.");
+
+    try {
+        kernel.launch(Kernel::Phase::Ready);
+        FAIL() << "The plugin ended the process.";
+    } catch (const ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
+        EXPECT_STREQ(error.what(), "The system of the test ends apps itself.");
+    }
+
+    EXPECT_FALSE(kernel.getExit().has_value());
+}
+
+TEST_F(KernelTest, StopsThePluginsOfTheProcessInReverseOrderOnce) {
+    add("test.first");
+    add("test.second");
+    kernel.configure(std::move(set));
+    kernel.launch(Kernel::Phase::Ready);
+    steps.clear();
+
+    kernel.shutdown();
+    kernel.shutdown();
+
+    EXPECT_EQ(steps, (std::vector<std::string>{"test.second stopProcess", "test.first stopProcess"}));
+}
+
+TEST_F(KernelTest, ConfiguresThePluginsOfTheProcessOnce) {
+    kernel.configure(std::move(set));
+
+    EXPECT_THROW(kernel.configure(PluginSet(kernel)), std::logic_error);
+}
+
+} // namespace haylen::core

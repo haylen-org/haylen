@@ -113,7 +113,7 @@ TEST_F(ContentPackTest, FailsALoadWhoseSourceFailsOrGoesAway) {
 TEST_F(ContentPackTest, TakesPacksFromTheSourcesThatLuaGives) {
     run(shipped.getPath() / "app");
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
-    lua_State* L = engine->getPlugin<lua::ScriptPlugin>().getState();
+    lua_State* L = engine->getService<lua::ScriptPlugin>().getState();
     lua::Stack::push(L, (shipped.getPath() / "packs" / "expansion").string());
     lua_setglobal(L, "packFolder");
 

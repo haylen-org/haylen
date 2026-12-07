@@ -62,7 +62,7 @@ void PlatformBinding::pushCall(lua_State* L, const std::string& method, int para
     }
 
     auto pending = std::make_shared<Call>();
-    pending->promise = std::make_shared<varn::async::Promise>(owner.getPlugin<lua::ScriptPlugin>().getRuntime());
+    pending->promise = std::make_shared<varn::async::Promise>(owner.getService<lua::ScriptPlugin>().getRuntime());
     pending->cancel = &cancelBridgeCall;
     pending->id = owner.getPlatform().call(method, params, settle(pending), timeout);
     lua::Userdata::emplace<Call>(L, std::move(pending));
@@ -427,7 +427,7 @@ int PlatformBinding::openScreenOfPlugin(lua_State* L) {
     haylen::platform::Screens::Options options = readScreenOptions(L, 4);
 
     auto pending = std::make_shared<Call>();
-    pending->promise = std::make_shared<varn::async::Promise>(owner.getPlugin<lua::ScriptPlugin>().getRuntime());
+    pending->promise = std::make_shared<varn::async::Promise>(owner.getService<lua::ScriptPlugin>().getRuntime());
     pending->cancel = &cancelScreen;
     pending->id = owner.getScreens().open(id, std::move(screen), std::move(params), std::move(options), settle(pending));
     lua::Userdata::emplace<Call>(L, std::move(pending));

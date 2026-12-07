@@ -97,7 +97,7 @@ void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
             break;
         case Item::Memory: {
             const std::optional<ObjectCounter::Snapshot> textures = ObjectCounter::find("Texture");
-            const double lua = static_cast<double>(engine.getPlugin<plugins::DebugPlugin>().getScriptMemory()) / (1024.0 * 1024.0);
+            const double lua = static_cast<double>(engine.getService<plugins::DebugPlugin>().getScriptMemory()) / (1024.0 * 1024.0);
             std::format_to(out, "Lua {:.1f} MB, textures {:.1f} MB", lua, textures ? static_cast<double>(textures->bytes) / (1024.0 * 1024.0) : 0.0);
             break;
         }

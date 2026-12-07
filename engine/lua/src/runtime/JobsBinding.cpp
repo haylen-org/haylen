@@ -20,7 +20,7 @@
 namespace haylen::lua {
 
 Jobs& JobsBinding::getJobs(lua_State* L) {
-    return Runtime::getEngine(L).getPlugin<ScriptPlugin>().getJobs();
+    return Runtime::getEngine(L).getService<ScriptPlugin>().getJobs();
 }
 
 bool JobsBinding::isCheckpoint(lua_State* job, int results) {
