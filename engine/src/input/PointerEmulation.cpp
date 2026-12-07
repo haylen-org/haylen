@@ -2,6 +2,9 @@
 
 #include <algorithm>
 
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Input.hpp"
+
 namespace haylen::input {
 
 void PointerEmulation::setMouseAsTouch(bool value) noexcept {
@@ -18,7 +21,7 @@ void PointerEmulation::releaseAll() noexcept {
 }
 
 // A press keeps the device it started as until it ends, also when the app changes the emulation meanwhile, so nothing stays held.
-std::span<const platform::Event> PointerEmulation::convert(const platform::Event& event) {
+std::span<const platform::Event> PointerEmulation::convert(const platform::Event& event, const Input& input, const graphics::Viewport& viewport) {
     count = 0;
 
     switch (event.type) {
@@ -35,7 +38,7 @@ std::span<const platform::Event> PointerEmulation::convert(const platform::Event
     case platform::Event::Type::TouchEnded:
     case platform::Event::Type::TouchCancelled:
         if (touchAsMouse || mouseFinger) {
-            return convertTouch(event);
+            return convertTouch(event, input, viewport);
         }
 
         break;
@@ -72,12 +75,12 @@ std::span<const platform::Event> PointerEmulation::convertMouse(const platform::
     return {converted.data(), count};
 }
 
-// The first finger down drives the mouse until it lifts, and its mouse events come before the touch event, so the touch screen stays the last device the app used. The mouse leaves when the finger lifts, as a touch screen has no hover, so the next finger to land moves the mouse there without a jump.
-std::span<const platform::Event> PointerEmulation::convertTouch(const platform::Event& event) {
+// The first finger of the app down drives the mouse until it lifts, and its mouse events come before the touch event, so the touch screen stays the last device the app used. The mouse leaves when the finger lifts, as a touch screen has no hover, so the next finger to land moves the mouse there without a jump. A finger that lands on a touch control belongs to the touch controls and drives no mouse.
+std::span<const platform::Event> PointerEmulation::convertTouch(const platform::Event& event, const Input& input, const graphics::Viewport& viewport) {
     const std::span<const platform::TouchPoint> points(event.touches.data(), event.touchCount);
-    const auto changed = [](const platform::TouchPoint& point) { return point.changed; };
+    const auto landsForApp = [&input, &viewport](const platform::TouchPoint& point) { return point.changed && !input.isOnControl(viewport.toDesign(point.position)); };
     if (!mouseFinger && touchAsMouse && event.type == platform::Event::Type::TouchBegan) {
-        if (const auto first = std::ranges::find_if(points, changed); first != points.end()) {
+        if (const auto first = std::ranges::find_if(points, landsForApp); first != points.end()) {
             mouseFinger = first->id;
             addMouse(platform::Event::Type::MouseMove, first->position);
             addMouse(platform::Event::Type::MouseDown, first->position);

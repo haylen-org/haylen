@@ -645,6 +645,27 @@ TEST_F(ComponentTest, SlideInButtonsTakeAFingerThatMovesOntoThem) {
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"jump:press", "jump:release", "attack:press", "attack:release"}));
 }
 
+// Scripts never see a finger that landed on a touch stick, wherever it slides, so a camera that follows the fingers of the app turns only with a second finger while the first one moves the stick.
+TEST_F(ComponentTest, ScriptsNeverSeeTheFingerOfATouchControl) {
+    getLuaFixture().runLua("input = require('haylen.input') input.setTouchAsMouse(true)");
+    auto gui = mount(R"({"kind": "row", "padding": 40, "children": [{"kind": "touchStick", "id": "stick", "action": "move", "radius": 100, "deadZone": 0}]})");
+    const haylen::math::Vec2 center = getBounds(*gui, "stick").getCenter();
+    touch(haylen::platform::Event::Type::TouchBegan, 1, center);
+    frames();
+    touch(haylen::platform::Event::Type::TouchMoved, 1, center + haylen::math::Vec2{600.0F, 0.0F});
+    frames();
+    EXPECT_EQ(getLuaFixture().lua("return #input.touches() .. ' ' .. #input.controlTouches() .. ' ' .. #input.gestures() .. ' ' .. tostring(input.mouseDown('left'))"), "0 1 0 false");
+    EXPECT_EQ(getLuaFixture().lua("local finger = input.controlTouches()[1] return finger.id .. ' ' .. tostring(finger.x > finger.startX)"), "1 true");
+
+    touch(haylen::platform::Event::Type::TouchBegan, 2, center + haylen::math::Vec2{900.0F, 200.0F});
+    frames();
+    EXPECT_EQ(getLuaFixture().lua("return #input.touches() .. ' ' .. input.touches()[1].id .. ' ' .. tostring(input.mouseDown('left'))"), "1 2 true");
+    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+    touch(haylen::platform::Event::Type::TouchEnded, 1, center + haylen::math::Vec2{600.0F, 0.0F});
+    touch(haylen::platform::Event::Type::TouchEnded, 2, center + haylen::math::Vec2{900.0F, 200.0F});
+    frames();
+}
+
 TEST_F(ComponentTest, DrivesVirtualControlsWithSeveralFingers) {
     // clang-format off
     auto gui = mount(R"({"kind": "row", "padding": 40, "gap": 400, "children": [

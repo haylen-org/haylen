@@ -284,6 +284,12 @@ class Context final {
     void blockPointer(const math::Rect& area);
     void takePointer(const math::Rect& area);
 
+    // A touch control marks its area every frame it draws, so a finger that lands on it belongs to the touch controls until it lifts, and holds the finger or the mouse that it follows, as `Backend` describes.
+    void addTouchControl(const math::Rect& area);
+    void holdFinger(std::uint64_t id);
+    [[nodiscard]] bool isFingerHeld(std::uint64_t id) const noexcept;
+    void holdMouse() noexcept;
+
     // A rounded surface pushes its area and corner radius around the drawing of the nodes inside it, so their highlights round concentric with its corners. Popups, dialogs and the other windows of their own never take the corners of a surface around them.
     void pushEnclosure(const math::Rect& bounds, float radius);
     void popEnclosure();

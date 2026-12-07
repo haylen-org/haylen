@@ -9,7 +9,13 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 
+namespace haylen::graphics {
+class Viewport;
+}
+
 namespace haylen::input {
+
+class Input;
 
 // Makes the mouse act as a finger and a finger act as the mouse when the app asks for it, so an app made for touch screens runs with a mouse and one that reads the mouse runs on a touch screen.
 class PointerEmulation final {
@@ -29,12 +35,12 @@ class PointerEmulation final {
     // Forgets the press of the mouse or the finger that the emulation follows, for when the engine releases everything held, such as when the window loses the focus.
     void releaseAll() noexcept;
 
-    // Returns the events that take the place of a platform event, in order: the event itself when nothing changes it, the finger the left mouse button becomes, or the mouse events a finger drives followed by the touch event. A press keeps the device it started as until it ends.
-    [[nodiscard]] std::span<const platform::Event> convert(const platform::Event& event);
+    // Returns the events that take the place of a platform event, in order: the event itself when nothing changes it, the finger the left mouse button becomes, or the mouse events a finger drives followed by the touch event. A press keeps the device it started as until it ends, and a finger that lands on a touch control of the input never drives the mouse.
+    [[nodiscard]] std::span<const platform::Event> convert(const platform::Event& event, const Input& input, const graphics::Viewport& viewport);
 
   private:
     [[nodiscard]] std::span<const platform::Event> convertMouse(const platform::Event& event);
-    [[nodiscard]] std::span<const platform::Event> convertTouch(const platform::Event& event);
+    [[nodiscard]] std::span<const platform::Event> convertTouch(const platform::Event& event, const Input& input, const graphics::Viewport& viewport);
     void addMouse(platform::Event::Type type, math::Vec2 position);
 
     std::array<platform::Event, 4> converted{};
@@ -43,7 +49,7 @@ class PointerEmulation final {
     bool touchAsMouse = false;
     bool mouseFingerDown = false;
 
-    // The finger that drives the mouse, which is the first finger down while no other drives it.
+    // The finger that drives the mouse, which is the first finger of the app down while no other drives it.
     std::optional<std::uint64_t> mouseFinger;
 };
 

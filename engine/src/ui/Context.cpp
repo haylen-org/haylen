@@ -405,6 +405,22 @@ void Context::takePointer(const math::Rect& area) {
     backend.takePointer(area);
 }
 
+void Context::addTouchControl(const math::Rect& area) {
+    backend.addTouchControl(area);
+}
+
+void Context::holdFinger(std::uint64_t id) {
+    backend.holdFinger(id);
+}
+
+bool Context::isFingerHeld(std::uint64_t id) const noexcept {
+    return backend.isFingerHeld(id);
+}
+
+void Context::holdMouse() noexcept {
+    backend.holdMouse();
+}
+
 void Context::pushEnclosure(const math::Rect& bounds, float radius) {
     enclosures.push_back({.bounds = bounds, .radius = radius, .window = ImGui::GetCurrentWindow()->RootWindow});
 }

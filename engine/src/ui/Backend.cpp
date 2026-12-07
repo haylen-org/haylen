@@ -898,6 +898,10 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     // The two lists trade places, so the areas of every frame reuse the storage of the frame before the last one.
     std::swap(blockedPrevious, blocked);
     blocked.clear();
+    touchControls.clear();
+    std::swap(heldFingersPrevious, heldFingers);
+    heldFingers.clear();
+    mouseHeldPrevious = std::exchange(mouseHeld, false);
     requestedCursor.reset();
     frameTextures.clear();
     renderCalls.clear();
@@ -1082,6 +1086,19 @@ void Backend::blockPointer(const math::Rect& area) {
     takePointer(area);
 }
 
+void Backend::addTouchControl(const math::Rect& area) {
+    touchControls.push_back(math::Rect::fromMinMax(toDesign(area.getMin()), toDesign(area.getMax())));
+}
+
+void Backend::holdFinger(std::uint64_t id) {
+    heldFingers.push_back(id);
+}
+
+// A finger held in the last frame counts too, since the control that holds it may draw after the one that asks in this frame.
+bool Backend::isFingerHeld(std::uint64_t id) const noexcept {
+    return std::ranges::find(heldFingers, id) != heldFingers.end() || std::ranges::find(heldFingersPrevious, id) != heldFingersPrevious.end();
+}
+
 bool Backend::isSettling() const {
     const ImGuiContext& state = *imguiContext;
     if (!state.InputEventsQueue.empty() || !heldMouse.empty() || state.NavMoveSubmitted || state.NavMoveScoringItems || state.NavInitRequest) {
@@ -1097,6 +1114,10 @@ bool Backend::isSettling() const {
 }
 
 bool Backend::isUsingPointer() const {
+    if (mouseHeld || mouseHeldPrevious) {
+        return true;
+    }
+
     const ImGuiContext& state = *imguiContext;
     if (!state.IO.WantCaptureMouse) {
         return false;

@@ -10,6 +10,7 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/platform/Event.hpp"
 #include "input/InputFixture.hpp"
 #include "support/AllocationTracker.hpp"
@@ -178,6 +179,31 @@ TEST_F(InputTest, TouchesMoveThroughPhases) {
     input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchBegan, 2, haylen::math::Vec2{}), viewport);
     input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchCancelled, 2, haylen::math::Vec2{}), viewport);
     EXPECT_EQ(touchOf(input, 2).phase, TouchPhase::Cancelled);
+}
+
+// A finger that lands on a touch control belongs to the controls wherever it moves until it lifts, and a finger that lands elsewhere stays the app's.
+TEST_F(InputTest, AFingerThatLandsOnATouchControlStaysWithTheControls) {
+    Input input;
+    const haylen::graphics::Viewport viewport = makeIdentityViewport();
+    const std::array<haylen::math::Rect, 1> controls{haylen::math::Rect{0.0F, 0.0F, 100.0F, 100.0F}};
+    input.setControlAreas(controls);
+
+    input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchBegan, 1, haylen::math::Vec2(50.0F, 50.0F)), viewport);
+    input.endFrame();
+    input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchMoved, 1, haylen::math::Vec2(600.0F, 50.0F)), viewport);
+    input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchBegan, 2, haylen::math::Vec2(800.0F, 400.0F)), viewport);
+    EXPECT_EQ(input.findTouch(1), nullptr);
+    ASSERT_NE(input.findControlTouch(1), nullptr);
+    EXPECT_EQ(input.findControlTouch(1)->phase, TouchPhase::Moved);
+    EXPECT_EQ(input.findControlTouch(1)->position, haylen::math::Vec2(600.0F, 50.0F));
+    ASSERT_EQ(input.getTouches().size(), 1U);
+    EXPECT_EQ(input.getTouches()[0].id, 2U);
+    EXPECT_TRUE(input.isActive());
+
+    input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchEnded, 1, haylen::math::Vec2(600.0F, 50.0F)), viewport);
+    input.endFrame();
+    EXPECT_TRUE(input.getControlTouches().empty());
+    EXPECT_EQ(input.getTouches().size(), 1U);
 }
 
 TEST_F(InputTest, AReusedTouchIdStartsANewTouch) {

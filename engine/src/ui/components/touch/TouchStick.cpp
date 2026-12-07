@@ -25,6 +25,11 @@ math::Vec2 TouchStick::measureContent(Context&, float) {
 }
 
 void TouchStick::render(Context& context, const math::Rect& bounds) {
+    // A finger that lands on an enabled stick belongs to the touch controls, also while the stick hides for a mouse, since the finger shows it.
+    if (getCommon().enabled) {
+        context.addTouchControl(bounds);
+    }
+
     if (touchOnly && context.getInput().getLastDevice() != input::InputDevice::Touch) {
         drawingStopped(context);
         return;

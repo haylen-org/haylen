@@ -111,17 +111,18 @@ void Input::handleTouches(const platform::Event& event, const graphics::Viewport
 
         // A platform may give a new finger the id of a touch that ended this frame, so only a touch that is still down answers to an id.
         const math::Vec2 position = viewport.toDesign(point.position);
-        const auto found = std::find_if(touches.begin(), touches.end(), [&point](const Touch& touch) { return touch.id == point.id && touch.isActive(); });
+        Touch* found = findActiveTouch(point.id);
 
         if (event.type == platform::Event::Type::TouchBegan) {
-            if (found == touches.end()) {
-                touches.push_back({.id = point.id, .position = position, .startPosition = position, .previousPosition = position});
+            if (found == nullptr) {
+                std::vector<Touch>& owner = isOnControl(position) ? controlTouches : touches;
+                owner.push_back({.id = point.id, .position = position, .startPosition = position, .previousPosition = position});
             }
 
             continue;
         }
 
-        if (found == touches.end()) {
+        if (found == nullptr) {
             continue;
         }
 
@@ -133,6 +134,25 @@ void Input::handleTouches(const platform::Event& event, const graphics::Viewport
             found->phase = event.type == platform::Event::Type::TouchEnded ? TouchPhase::Ended : TouchPhase::Cancelled;
         }
     }
+}
+
+Touch* Input::findActiveTouch(std::uint64_t id) noexcept {
+    for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
+        const auto found = std::ranges::find_if(*owner, [id](const Touch& touch) { return touch.id == id && touch.isActive(); });
+        if (found != owner->end()) {
+            return &*found;
+        }
+    }
+
+    return nullptr;
+}
+
+void Input::setControlAreas(std::span<const math::Rect> areas) {
+    controlAreas.assign(areas.begin(), areas.end());
+}
+
+bool Input::isOnControl(math::Vec2 position) const noexcept {
+    return std::ranges::any_of(controlAreas, [position](const math::Rect& area) { return area.contains(position); });
 }
 
 void Input::updateGamepads(std::span<const GamepadState> states) {
@@ -181,8 +201,10 @@ bool Input::hasGamepadPress(std::size_t index) const noexcept {
 }
 
 void Input::updateTouchDurations(float deltaSeconds) noexcept {
-    for (Touch& touch : touches) {
-        touch.duration += deltaSeconds;
+    for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
+        for (Touch& touch : *owner) {
+            touch.duration += deltaSeconds;
+        }
     }
 }
 
@@ -193,17 +215,21 @@ void Input::releaseAll() noexcept {
     mouseDown.reset();
     modifiers = {};
 
-    for (Touch& touch : touches) {
-        touch.phase = TouchPhase::Cancelled;
+    for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
+        for (Touch& touch : *owner) {
+            touch.phase = TouchPhase::Cancelled;
+        }
     }
 }
 
 void Input::followViewport(const graphics::Viewport& previous, const graphics::Viewport& viewport) noexcept {
     mousePosition = viewport.toDesign(mouseFramebufferPosition);
 
-    for (Touch& touch : touches) {
-        for (math::Vec2* point : {&touch.position, &touch.startPosition, &touch.previousPosition}) {
-            *point = viewport.toDesign(previous.toFramebuffer(*point));
+    for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
+        for (Touch& touch : *owner) {
+            for (math::Vec2* point : {&touch.position, &touch.startPosition, &touch.previousPosition}) {
+                *point = viewport.toDesign(previous.toFramebuffer(*point));
+            }
         }
     }
 }
@@ -217,11 +243,13 @@ void Input::endFrame() {
     mouseDelta = {};
     mouseScroll = {};
 
-    std::erase_if(touches, [](const Touch& touch) { return !touch.isActive(); });
+    for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
+        std::erase_if(*owner, [](const Touch& touch) { return !touch.isActive(); });
 
-    for (Touch& touch : touches) {
-        touch.phase = TouchPhase::Stationary;
-        touch.previousPosition = touch.position;
+        for (Touch& touch : *owner) {
+            touch.phase = TouchPhase::Stationary;
+            touch.previousPosition = touch.position;
+        }
     }
 }
 
@@ -254,6 +282,11 @@ const Touch* Input::findTouch(std::uint64_t id) const noexcept {
     return found == touches.end() ? nullptr : &*found;
 }
 
+const Touch* Input::findControlTouch(std::uint64_t id) const noexcept {
+    const auto found = std::ranges::find_if(controlTouches, [id](const Touch& candidate) { return candidate.id == id; });
+    return found == controlTouches.end() ? nullptr : &*found;
+}
+
 const GamepadState& Input::getGamepad(std::size_t index) const noexcept {
     return index < kMaxGamepads ? gamepads[index] : kDisconnectedGamepad;
 }
@@ -273,7 +306,7 @@ bool Input::isGamepadReleased(std::size_t index, GamepadButton button) const noe
 }
 
 bool Input::isActive() const noexcept {
-    if (keysDown.any() || keysReleased.any() || mouseDown.any() || mouseReleased.any() || !touches.empty()) {
+    if (keysDown.any() || keysReleased.any() || mouseDown.any() || mouseReleased.any() || !touches.empty() || !controlTouches.empty()) {
         return true;
     }
 

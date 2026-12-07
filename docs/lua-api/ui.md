@@ -1613,6 +1613,7 @@ slots:command('slotMenu', 'open')
 Touch controls are on-screen controls that drive the virtual buttons and sticks of the action map. Actions of [`haylen.input`](input.md) read them through the bindings `virtual:<name>` and `virtualStick:<name>`. The [UI guide](../ui/ui.md#touch-controls) shows how to place them.
 
 - Every control follows its own finger, so a stick and several buttons work at the same time. The mouse drives them when no finger is down.
+- A finger that lands on a control belongs to it until it lifts, wherever it slides, and nothing else receives it: not the app, whose `input.touches`, gestures and mouse of `input.setTouchAsMouse` never show it, and not another control, not even a `touchButton` with `slideIn`. The fingers list in [`input.controlTouches`](input.md#inputcontroltouches) instead. The mouse that presses a control stays with it the same way, and `ui.usingPointer` is `true` until it is released.
 - They keep the pointer from reaching the app behind them.
 - A control that stops drawing lets go of the virtual button or stick it held, in that same frame. That happens when it, a container around it or its GUI is hidden or removed. A touch button that was pressed then reports `release`, unless its GUI was unmounted.
 - A control that shows again under a finger that is still down waits for a new press.
@@ -1663,7 +1664,7 @@ A touch button holds the virtual button `action` down while a finger or the mous
 | `image` | image | none | A picture in the middle of the button. |
 | `size` | number from 8 to 2048 | `120` | The width and height. |
 | `touchOnly` | boolean | `false` | Shows the button only while the last input came from a touch screen. |
-| `slideIn` | boolean | `false` | Takes a finger, or the held left mouse button, that moves onto the button after it went down elsewhere. It lets go when the finger moves off. So a thumb that slides along a row of buttons presses each one in turn. Without it, the button takes only a finger that lands on it. |
+| `slideIn` | boolean | `false` | Takes a finger, or the held left mouse button, that moves onto the button after it went down elsewhere, unless another control holds it, such as the finger of a stick. It lets go when the finger moves off. So a thumb that slides along a row of buttons presses each one in turn. Without it, the button takes only a finger that lands on it. |
 
 A missing or empty action raises `The property "action" of a "touchButton" names the virtual button to drive and cannot be empty.`.
 

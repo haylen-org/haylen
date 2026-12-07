@@ -323,7 +323,7 @@ print(input.scrollSpeed()) -- 1
 
 ### input.touches()
 
-Returns a list of the fingers on the screen, with the fingers that lifted in this frame. Each finger is a table with these fields.
+Returns a list of the fingers of the app on the screen, with the fingers that lifted in this frame. A finger that lands on a [touch control](ui.md#touch-controls) belongs to the touch controls until it lifts, wherever it slides, so this list, the gestures and the mouse of `input.setTouchAsMouse` never show it, and [`input.controlTouches`](#inputcontroltouches) lists it instead. Each finger is a table with these fields.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -355,9 +355,25 @@ scene.push({
 })
 ```
 
+### input.controlTouches()
+
+Returns a list of the fingers that landed on a [touch control](ui.md#touch-controls), such as a `touchStick`, with the fields of `input.touches`. They belong to the touch controls until they lift, so a camera that the fingers of the app turn never moves with the thumb on a virtual stick, while a second finger elsewhere still turns it.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    update = function(self, dt)
+        self.thumbsOnControls = #input.controlTouches()
+        self.fingersOnWorld = #input.touches()
+    end,
+})
+```
+
 ### input.findTouch(id)
 
-Returns the finger with the number `id`, as a table with the fields of `input.touches`, or `nil` when no such finger is on the screen. It suits code that follows one finger from the frame it landed. When a new finger takes the number of a finger that lifted in the same frame, it returns the lifted finger for that frame.
+Returns the finger of the app with the number `id`, as a table with the fields of `input.touches`, or `nil` when no such finger is on the screen. It suits code that follows one finger from the frame it landed. When a new finger takes the number of a finger that lifted in the same frame, it returns the lifted finger for that frame.
 
 ```lua
 local input = require('haylen.input')
@@ -907,7 +923,7 @@ end
 
 Makes a finger act as the mouse too, so an app that reads the mouse runs on a touch screen. The key `input.touchAsMouse` of `haylen.json` sets it at start. The UI keeps following the finger itself, so a drag of the finger still scrolls the area under it.
 
-- The first finger down drives the left button and the mouse position until it lifts. The mouse leaves the window with it, and the next finger down takes over.
+- The first finger of the app down drives the left button and the mouse position until it lifts. The mouse leaves the window with it, and the next finger down takes over. A finger that lands on a touch control never drives the mouse.
 - A finger that drives the mouse keeps driving it until it lifts, even when this turns off meanwhile.
 - The touches still arrive as touches, so touch controls and gestures keep working, and `input.lastDevice` stays `'touch'`.
 

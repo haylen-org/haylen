@@ -144,7 +144,7 @@ class Backend final {
         return safeRect;
     }
 
-    // True while the pointer is over an ImGui window, an interactive element or a region a component blocked, so the app can ignore that input.
+    // True while the pointer is over an ImGui window, an interactive element or a region a component blocked, or a touch control holds the mouse, so the app can ignore that input.
     [[nodiscard]] bool isUsingPointer() const;
     [[nodiscard]] bool isUsingKeyboard() const;
 
@@ -158,6 +158,19 @@ class Backend final {
 
     // Keeps the pointer from the app over an area of a surface, which also takes the pointer from the GUIs drawn under it.
     void blockPointer(const math::Rect& area);
+
+    // A touch control marks its area in UI coordinates every frame it draws, and the UI plugin hands the areas of the frame to the input, so a finger that lands on one belongs to the touch controls until it lifts and the app never sees it.
+    void addTouchControl(const math::Rect& area);
+    [[nodiscard]] std::span<const math::Rect> getTouchControls() const noexcept {
+        return touchControls;
+    }
+
+    // A touch control that follows a finger or the mouse holds it every frame, so a control that takes sliding fingers never takes a finger that another control follows, and the app never takes the mouse from the control, even once it leaves the control.
+    void holdFinger(std::uint64_t id);
+    [[nodiscard]] bool isFingerHeld(std::uint64_t id) const noexcept;
+    void holdMouse() noexcept {
+        mouseHeld = true;
+    }
 
     // Takes the pointer over an area in UI coordinates of the GUI being drawn, such as an item, from the GUIs drawn under it.
     void takePointer(const math::Rect& area);
@@ -453,6 +466,11 @@ class Backend final {
     math::Rect safeRect;
     std::vector<math::Rect> blocked;
     std::vector<math::Rect> blockedPrevious;
+    std::vector<math::Rect> touchControls;
+    std::vector<std::uint64_t> heldFingers;
+    std::vector<std::uint64_t> heldFingersPrevious;
+    bool mouseHeld = false;
+    bool mouseHeldPrevious = false;
 
     // An area of a GUI that takes the pointer, in the window that its items hover in.
     struct PointerArea {

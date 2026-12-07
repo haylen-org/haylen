@@ -14,7 +14,9 @@
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/PointerEmulation.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -576,6 +578,50 @@ TEST_F(GameComponentTest, FocusesARadioOptionThatCanBePicked) {
     key(input::Key::Enter);
     frames();
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "fast"}}));
+}
+
+// A finger that lands on a touch stick stays with it wherever it slides until it lifts, so neither a button that takes sliding fingers nor the app sees it, as a touch, a gesture or the mouse that fingers drive, while a second finger that lands beside the stick stays the app's.
+TEST_F(GameComponentTest, ATouchControlKeepsItsFingerWhereverItSlides) {
+    getEngine().getPointerEmulation().setTouchAsMouse(true);
+    // clang-format off
+    auto gui = mount(R"({"kind": "row", "padding": 40, "gap": 100, "children": [
+        {"kind": "touchStick", "id": "stick", "action": "move", "radius": 100, "deadZone": 0},
+        {"kind": "touchButton", "id": "jump", "action": "jump", "size": 120, "slideIn": true}
+    ]})");
+    // clang-format on
+    frames(2);
+    const math::Vec2 center = getBounds(*gui, "stick").getCenter();
+    const math::Vec2 jump = getBounds(*gui, "jump").getCenter();
+    const input::Input& devices = getEngine().getInput();
+
+    touch(platform::Event::Type::TouchBegan, 1, center);
+    frames();
+    for (const math::Vec2 point : {jump, jump + math::Vec2{200.0F, 30.0F}, jump + math::Vec2{400.0F, 30.0F}, center + math::Vec2{720.0F, 30.0F}}) {
+        touch(platform::Event::Type::TouchMoved, 1, point);
+        frames();
+        EXPECT_TRUE(devices.getTouches().empty());
+        EXPECT_TRUE(getEngine().getGestures().getGestures().empty());
+        EXPECT_FALSE(devices.isMouseDown(input::MouseButton::Left));
+        EXPECT_FALSE(getEngine().getVirtualInput().isButtonDown("jump"));
+    }
+
+    ASSERT_EQ(devices.getControlTouches().size(), 1U);
+    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+
+    touch(platform::Event::Type::TouchBegan, 2, center + math::Vec2{900.0F, 300.0F});
+    frames();
+    ASSERT_EQ(devices.getTouches().size(), 1U);
+    EXPECT_EQ(devices.getTouches()[0].id, 2U);
+    EXPECT_TRUE(devices.isMouseDown(input::MouseButton::Left));
+    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+
+    touch(platform::Event::Type::TouchEnded, 1, center + math::Vec2{720.0F, 30.0F});
+    frames();
+    EXPECT_TRUE(getEngine().getGestures().getGestures().empty());
+    EXPECT_TRUE(devices.getControlTouches().empty());
+    EXPECT_EQ(getEngine().getVirtualInput().getStick("move"), math::Vec2());
+    touch(platform::Event::Type::TouchEnded, 2, center + math::Vec2{900.0F, 300.0F});
+    frames();
 }
 
 // A touch button draws its label inside its ring with a margin, smaller than its font when the label is wider than the room, and a short label at its full size.

@@ -12,6 +12,7 @@
 #include "haylen/input/InputDevice.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/Touch.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::platform {
@@ -83,10 +84,21 @@ class Input final {
         return pointerCaptured;
     }
 
+    // The fingers of the app, which the touches, the gestures and the mouse that a finger drives follow. A finger that lands on a touch control of the UI belongs to the touch controls until it lifts, wherever it moves, so none of them ever shows it.
     [[nodiscard]] std::span<const Touch> getTouches() const noexcept {
         return touches;
     }
     [[nodiscard]] const Touch* findTouch(std::uint64_t id) const noexcept;
+
+    // The fingers that landed on a touch control and belong to the touch controls until they lift.
+    [[nodiscard]] std::span<const Touch> getControlTouches() const noexcept {
+        return controlTouches;
+    }
+    [[nodiscard]] const Touch* findControlTouch(std::uint64_t id) const noexcept;
+
+    // The areas of the touch controls, in design coordinates, which the UI sets after every frame it draws, so a finger that lands on one from then on belongs to the touch controls.
+    void setControlAreas(std::span<const math::Rect> areas);
+    [[nodiscard]] bool isOnControl(math::Vec2 position) const noexcept;
 
     [[nodiscard]] const GamepadState& getGamepad(std::size_t index) const noexcept;
     [[nodiscard]] bool isGamepadDown(std::size_t index, GamepadButton button) const noexcept;
@@ -124,6 +136,7 @@ class Input final {
     [[nodiscard]] static float applyDeadzone(float value, float threshold) noexcept;
 
     void handleTouches(const platform::Event& event, const graphics::Viewport& viewport);
+    [[nodiscard]] Touch* findActiveTouch(std::uint64_t id) noexcept;
     [[nodiscard]] bool hasGamepadPress(std::size_t index) const noexcept;
     [[nodiscard]] bool isGamepadActive(std::size_t index) const noexcept;
 
@@ -135,6 +148,8 @@ class Input final {
     std::bitset<Controls::kMouseButtonCount> mouseReleased;
     std::vector<char32_t> text;
     std::vector<Touch> touches;
+    std::vector<Touch> controlTouches;
+    std::vector<math::Rect> controlAreas;
     std::array<GamepadState, kMaxGamepads> gamepads{};
     std::array<GamepadState, kMaxGamepads> previousGamepads{};
     KeyModifiers modifiers{};

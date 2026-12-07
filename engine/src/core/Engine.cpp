@@ -735,7 +735,7 @@ void Engine::handleEvent(const platform::Event& event) {
     const EntryScope entry(*this, "event");
     platform::Event scaled = event;
     scaled.scroll *= state->input.getScrollSpeed();
-    for (const platform::Event& converted : state->pointerEmulation.convert(scaled)) {
+    for (const platform::Event& converted : state->pointerEmulation.convert(scaled, state->input, state->viewport)) {
         dispatchEvent(converted);
     }
 }

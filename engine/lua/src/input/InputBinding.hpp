@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <span>
 #include <string_view>
 
 #include "haylen/input/KeyModifiers.hpp"
@@ -40,6 +41,7 @@ class InputBinding final {
     static void pushModifiers(lua_State* L, haylen::input::KeyModifiers held);
     static int pushPair(lua_State* L, haylen::math::Vec2 value);
     static void pushTouch(lua_State* L, const haylen::input::Touch& finger);
+    static void pushTouches(lua_State* L, std::span<const haylen::input::Touch> fingers);
 
     static int keyDown(lua_State* L);
     static int keyPressed(lua_State* L);
@@ -60,6 +62,7 @@ class InputBinding final {
     static int gamepadButtonCaptured(lua_State* L);
     static int gamepadAxisCaptured(lua_State* L);
     static int touches(lua_State* L);
+    static int controlTouches(lua_State* L);
     static int findTouch(lua_State* L);
     static int gestures(lua_State* L);
     static int setGestureSettings(lua_State* L);

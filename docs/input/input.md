@@ -256,7 +256,7 @@ scene.push({
 
 ### Touch
 
-The function `input.touches()` returns the fingers on the screen, with the fingers that lifted in this frame. Each finger has an `id` that stays the same while it is down. It also has its position `x` and `y`, and where it landed in `startX` and `startY`. The fields `dx` and `dy` hold its movement since the last frame, and `duration` how long it has been down. Its `phase` is `'began'`, `'moved'`, `'stationary'`, `'ended'` or `'cancelled'`. Fingers in the phase `'ended'` or `'cancelled'` leave the list on the next frame. The function `input.findTouch(id)` follows one finger.
+The function `input.touches()` returns the fingers on the screen, with the fingers that lifted in this frame. Each finger has an `id` that stays the same while it is down. It also has its position `x` and `y`, and where it landed in `startX` and `startY`. The fields `dx` and `dy` hold its movement since the last frame, and `duration` how long it has been down. Its `phase` is `'began'`, `'moved'`, `'stationary'`, `'ended'` or `'cancelled'`. Fingers in the phase `'ended'` or `'cancelled'` leave the list on the next frame. The function `input.findTouch(id)` follows one finger. A finger that lands on a touch control of the UI, such as a virtual stick, belongs to that control until it lifts, so `input.touches()`, the gestures and the mouse that fingers drive never show it, and `input.controlTouches()` lists it instead.
 
 ```lua
 local input = require('haylen.input')
@@ -865,7 +865,7 @@ return player
 
 C++ code reaches the same input through these classes:
 
-- The class `haylen::input::Input` of `haylen/input/Input.hpp`, which `engine.getInput()` returns, holds the state of the devices.
+- The class `haylen::input::Input` of `haylen/input/Input.hpp`, which `engine.getInput()` returns, holds the state of the devices. Its `getTouches()` holds the fingers of the app and `getControlTouches()` the fingers that landed on a touch control. The UI plugin hands it the areas of the touch controls of every frame it draws with `setControlAreas`, and a component of a plugin that draws a touch control of its own marks its area with `Context::addTouchControl`, as the built-in ones do.
 - The class `haylen::input::ActionMap` of `haylen/input/ActionMap.hpp`, which `engine.getActions()` returns, loads the same JSON documents. It also defines and removes actions one by one in code, with `ActionMap::Action` and `ActionMap::Binding`.
 - The class `haylen::input::ActionMaps` of `haylen/input/ActionMaps.hpp`, which `engine.getActionMaps()` returns, holds every map. The UI plugin hands the keys and buttons it captures to every map through it. Its method `create(devices)` makes the map of a player with its `ActionMap::Devices`.
 - The class `haylen::input::CommandBuffer` of `haylen/input/CommandBuffer.hpp` types commands from the masks of each step.

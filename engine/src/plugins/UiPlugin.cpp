@@ -121,6 +121,7 @@ void UiPlugin::stop(core::Engine& engine) {
     }
 
     engine.getInput().setPointerCaptured(false);
+    engine.getInput().setControlAreas({});
     engine.getActionMaps().setCapture({});
 
     // Pending image and sound loads finish into libraries that no longer exist, so they drop their result.
@@ -701,8 +702,9 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     engine.getAppTextField().setTakenOver(drawing.getTextSession().isActive());
     context->applyControls(engine.getVirtualInput());
 
-    // The action map of the next frame ignores mouse buttons while the interface owns the pointer, so a click on a button never reaches gameplay, and it leaves the presses the interface answers itself to the interface, such as the cancel that closes a popup.
+    // The action map of the next frame ignores mouse buttons while the interface owns the pointer, so a click on a button never reaches gameplay, and it leaves the presses the interface answers itself to the interface, such as the cancel that closes a popup. A finger that lands on a touch control from now on belongs to the touch controls.
     engine.getInput().setPointerCaptured(isUsingPointer());
+    engine.getInput().setControlAreas(drawing.getTouchControls());
     engine.getActionMaps().setCapture(getCapture());
 }
 

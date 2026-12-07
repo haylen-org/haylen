@@ -30,6 +30,11 @@ math::Vec2 TouchButton::measureContent(Context&, float) {
 }
 
 void TouchButton::render(Context& context, const math::Rect& bounds) {
+    // A finger that lands on an enabled button belongs to the touch controls, also while the button hides for a mouse, since the finger shows it.
+    if (getCommon().enabled) {
+        context.addTouchControl(bounds);
+    }
+
     if (touchOnly && context.getInput().getLastDevice() != input::InputDevice::Touch) {
         drawingStopped(context);
         return;
