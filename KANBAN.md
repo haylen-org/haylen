@@ -9710,6 +9710,8 @@ Desenho:
 
 Achados cobertos: S-001, S-036 (a lista de ganchos vira a lista de estágios), L-008 (camadas), F-003, D-017 e a linha 74 das regras.
 
+Em 2026-12-07 o dono subiu a meta deste cartão: toda parte da engine, inclusive o núcleo, é um plugin, e o contrato de plugins é desenhado para não mudar mais e ainda assim aceitar qualquer necessidade futura, porque cada mudança obrigaria todo mundo a refazer os seus plugins de C++, de Lua e de outras linguagens, inclusive os binários fechados. Por isso o contrato fica mínimo e cresce só por acréscimo: serviços achados por nome e versão, estágios e eventos com nome, propriedades pelo registro de tipos e opções extensíveis, sem layout de classe C++ na fronteira dos binários, e a regra do `AGENTS.md` que manda os plugins seguirem cada mudança de API é trocada pela regra do contrato estável quando o desenho entrar. O desenho parte de um estudo de como os motores e as plataformas de referência mantêm contratos estáveis de extensão por anos.
+
 #### Acceptance criteria
 
 - [ ] Um app troca, tira e acrescenta plugins pelo `configurePlugins`, com um teste que troca um embutido por outro que dá o mesmo serviço.
