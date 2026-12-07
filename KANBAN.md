@@ -31,7 +31,7 @@
 | **[KB-388 · O headless é um port de verdade, com serviços de teste, e o lançamento de apps tem uma pilha só](#kb-388)**<br>🟠 high · `refactor` · 6/10 | **[KB-174 · Veículos](#kb-174)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-188 · Sentidos da IA](#kb-188)**<br>🟡 medium · `feature` · 7/10 | **[KB-354 · O pacote pronto do OpenSSL que o Varn importa é achado pelo `find_package` no Windows](#kb-354)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-389 · Uma só linguagem de animação: esqueleto e pose, clipe, animador, e a máquina de estados sem dimensão](#kb-389)**<br>🟠 high · `refactor` · 8/10 | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-345 · Os builds de Linux linkam com o lld, que usa muito menos memória que o ld do GNU](#kb-345)**<br>🟡 medium · `improvement` · 4/10 | **[KB-352 · A navegação 3D tem uma corrida entre threads ao assar a navmesh em segundo plano](#kb-352)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-391 · Uma cena é dona de um `nodes::World`, com as árvores e os subsistemas do seu mundo](#kb-391)**<br>🟠 high · `refactor` · 7/10 | **[KB-452 · Desenhar de novo o ícone de girar a tela com um SVG bem feito](#kb-452)**<br>🟡 medium · `improvement` · 3/10 | — | — | **[KB-347 · As informações de debug guardam caminhos relativos, como os nomes de arquivo das macros](#kb-347)**<br>🟡 medium · `improvement` · 5/10 | **[KB-143 · Árvore de nós 3D em haylen::nodes3d (engine/src/3d/nodes/, Lua haylen.nodes3d)](#kb-143)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-393 · O vocabulário da API Lua: handles, um verbo para criar e um para acabar, um jeito de ouvir, `save` e `restore`](#kb-393)**<br>🟠 high · `refactor` · 9/10 | **[KB-455 · Abrir projetos no Runner por links haylen-runner://open/url, folder e file](#kb-455)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-055 · Render targets completos em graphics::RenderTarget (hoje só cor)](#kb-055)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-393 · O vocabulário da API Lua: handles, um verbo para criar e um para acabar, um jeito de ouvir, `save` e `restore`](#kb-393)**<br>🟠 high · `refactor` · 9/10 | **[KB-455 · Abrir projetos no Runner por links haylen-runner://open/url e open/path](#kb-455)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-055 · Render targets completos em graphics::RenderTarget (hoje só cor)](#kb-055)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-394 · Cada capacidade de cada plataforma é uma instância com o seu estado, com as mesmas palavras em toda plataforma](#kb-394)**<br>🟠 high · `refactor` · 9/10 | **[KB-456 · Botão para copiar a URL do zip de cada exemplo do playground do site](#kb-456)**<br>🟡 medium · `feature` · 2/10 | — | — | — | **[KB-344 · Os testes não deixam pastas temporárias para trás e não engolem o erro de apagá-las](#kb-344)**<br>🟡 medium · `bug` · 3/10 |
 | **[KB-395 · A UI com um runtime próprio da engine, com superfícies, propriedades tipadas e acessibilidade por provedores, e o ImGui só como camada de ferramentas](#kb-395)**<br>🟠 high · `refactor` · 10/10 | **[KB-454 · O comando haylen serve toma a pasta atual quando não recebe pasta](#kb-454)**<br>🟢 low · `improvement` · 2/10 | — | — | — | **[KB-343 · Os testes parametrizados têm nomes estáveis no CTest](#kb-343)**<br>🟡 medium · `bug` · 2/10 |
 | **[KB-397 · Tudo numa classe e num namespace em toda linguagem, com a regra de cada linguagem e o seu teste](#kb-397)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-342 · Dois testes do Lua falham quando a máquina está carregada](#kb-342)**<br>🟠 high · `bug` · 4/10 |
@@ -12268,7 +12268,7 @@ Em 2026-12-07 o dono pediu que `haylen app run` não precise do ponto final, com
 
 ### KB-455
 
-- **Title:** Abrir projetos no Runner por links haylen-runner://open/url, folder e file
+- **Title:** Abrir projetos no Runner por links haylen-runner://open/url e open/path
 - **Status:** doing
 - **Type:** feature
 - **Priority:** medium
@@ -12276,12 +12276,12 @@ Em 2026-12-07 o dono pediu que `haylen app run` não precise do ponto final, com
 
 #### Description
 
-Em 2026-12-07 o dono pediu links do Runner que abrem um projeto: `haylen-runner://open/url/<url>` para um pacote num endereço, `haylen-runner://open/folder/<url>` para uma pasta servida e `haylen-runner://open/file/<url>` para um arquivo `.zip`, com a URL codificada no caminho, e as variantes que fizerem sentido. O Runner já recebe links por `linkOpened` e registra o esquema em todas as plataformas. O trabalho é do repositório do Runner: rotas dos links, mensagens de erro claras para link inválido, testes e o README com cada forma do link e exemplos.
+Em 2026-12-07 o dono pediu links do Runner que abrem um projeto: `haylen-runner://open/url/<url>` para um pacote num endereço, e `haylen-runner://open/path/<caminho>` para um caminho local, com o endereço ou o caminho codificado no link. O código do Runner confere se o caminho é uma pasta de app (com `haylen.json`) ou um arquivo de pacote `.zip` e abre do jeito certo, como o dono pediu em 2026-12-07 no lugar das formas `folder` e `file`. O Runner já recebe links por `linkOpened` e registra o esquema em todas as plataformas. O trabalho é do repositório do Runner: rotas dos links, mensagens de erro claras para link inválido, testes e o README com cada forma do link e exemplos.
 
 #### Acceptance criteria
 
 - [ ] Cada forma de link abre o projeto certo no iOS, no Android, no macOS, no Windows, no Linux e na web onde a plataforma permite, com testes do Runner.
-- [ ] Link malformado mostra uma mensagem clara e não abre nada.
+- [ ] Link malformado, caminho que não existe ou que não é pasta de app nem pacote mostra uma mensagem clara e não abre nada.
 - [ ] O README do Runner documenta cada forma com exemplos.
 
 #### Attachments
