@@ -12372,6 +12372,8 @@ Em 2026-12-07 o dono disse que os testes de 3D (`graphics-3d` e `physics-3d` do 
 
 Em 2026-12-07 o dono pediu que a GUI nova controle também controles nativos de cada plataforma, como o Flutter faz com as suas vistas de plataforma, para que um plugin mostre uma vista nativa dentro da GUI do app: o anúncio nativo e o banner de um plugin de anúncios, um mapa, uma página web, a câmera ou um player do sistema. A vista nativa ocupa o retângulo de um nó da GUI, segue o layout, a rolagem, o recorte, a transparência e a ordem das camadas (a GUI desenha por cima e por baixo dela), recebe o toque, o foco e a acessibilidade pelo caminho certo, e funciona no iOS, iPadOS, tvOS, visionOS, Mac Catalyst, macOS, Android (com a composição que cada versão permite), web (elemento do DOM acima do canvas), Windows e Linux, ou a documentação diz exatamente onde não dá e por quê. A interface é pública, em C++ e em Lua, para plugins, e o plugin de demonstração do projeto de testes mostra uma vista nativa de cada plataforma dentro de uma lista que rola.
 
+Decisão do dono em 2026-12-07: os limites de cada plataforma ficam como lacunas documentadas, com a API respondendo `unsupported` e o motivo onde um modo não funciona (Android 8.1 a 13 com um quadro de atraso ou sem GUI por cima, Windows com Vulkan e OpenGL sem GUI por cima, Linux só com vídeo e câmera em textura, web com WebGL2 sem GUI entre camadas), e o Android 14 e posteriores apresentam por `SurfaceControl` enquanto há vistas nativas na tela, para ficarem no mesmo quadro da GUI.
+
 #### Acceptance criteria
 
 - [ ] Uma vista nativa de um plugin segue o nó da GUI no layout, na rolagem, no recorte e nas camadas em todas as plataformas que permitem, com testes de UI em cada uma.
