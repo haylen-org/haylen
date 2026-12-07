@@ -2,110 +2,149 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (310 tasks) | DOING (32 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (102 tasks, 30 days) |
+| TODO (350 tasks) | DOING (32 tasks) | BLOCKED (2 tasks) | REVIEW (0 tasks) | TESTING (27 tasks) | DONE (102 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-022 · Concluir os itens abertos do grupo BA e conferir contra o código a engine sem APIs de sistema, o ciclo de…](#kb-022)**<br>🟠 high · `feature` · 3/10 | **[KB-448 · O aviso de saída usa o tema do app que abriu o projeto](#kb-448)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · O `core::Engine` vira um núcleo, e cada subsistema vira um plugin que dá o seu serviço](#kb-378)**<br>🔴 critical · `refactor` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-029 · Gravar o áudio do app](#kb-029)**<br>🟠 high · `feature` · 3/10 | **[KB-447 · Carregar módulos WebAssembly compactados em hospedagem estática](#kb-447)**<br>🟠 high · `fix` · 5/10 |
-| **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-431 · A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui](#kb-431)**<br>🔴 critical · `improvement` · 10/10 | — | — | **[KB-030 · Seleção de objetos na tela e gizmos no inspetor de desenvolvimento](#kb-030)**<br>🟠 high · `feature` · 3/10 | **[KB-445 · Reconstruir o Smart Home com a composição do painel de referência](#kb-445)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | — | **[KB-311 · Os relatórios de crash mostram a função, o arquivo e a linha dentro da engine em toda plataforma](#kb-311)**<br>🟠 high · `fix` · 6/10 | **[KB-443 · Refinar o Smart Home como painel de parede](#kb-443)**<br>🟠 high · `fix` · 7/10 |
-| **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-360 · O repositório diz só o que existe, sem sobras, e as regras que já valem ganham guarda](#kb-360)**<br>🟠 high · `task` · 4/10 | — | — | **[KB-328 · Ritmo de quadros de baixa latência em todo dispositivo de GPU](#kb-328)**<br>🟠 high · `feature` · 7/10 | **[KB-441 · Refinar a leitura e integrar as telas ao painel de carro](#kb-441)**<br>🟠 high · `fix` · 6/10 |
-| **[KB-012 · O AGENTS.md com tudo o que for relevante do que este grupo muda no projeto](#kb-012)**<br>🟠 high · `feature` · 3/10 | **[KB-363 · Um registro de tipos em C++ e eventos tipados num barramento só](#kb-363)**<br>🟠 high · `refactor` · 8/10 | — | — | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-440 · Refazer o painel de carro interativo conforme a referência](#kb-440)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-395 · A UI com um runtime próprio da engine, com superfícies, propriedades tipadas e acessibilidade por provedores, e o ImGui só como camada de ferramentas](#kb-395)**<br>🟠 high · `refactor` · 10/10 | — | — | **[KB-349 · Os testes de UI do iOS na CI dizem por que o simulador parou, em vez de falhar ao desligá-lo](#kb-349)**<br>🟠 high · `bug` · 3/10 | **[KB-420 · O teclado do Android começa uma vez só em cada campo que recebe o foco](#kb-420)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-449 · O dedo que sai do círculo do joystick virtual passa a mover a câmera junto](#kb-449)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-355 · Nenhum objeto compilado guarda um caminho absoluto da árvore, para o cache do compilador valer entre pastas](#kb-355)**<br>🟠 high · `bug` · 4/10 | **[KB-413 · Uma árvore de build guarda o toolchain que a configurou e configura de novo quando ele muda, como já faz com o compilador](#kb-413)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-069 · Variantes de shader sem explosão](#kb-069)**<br>🟠 high · `feature` · 5/10 | **[KB-450 · Voltar a um app de paisagem em retrato derruba o app com o erro do viewport da câmera](#kb-450)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-410 · O CI guarda as fontes de cada dependência pelo seu próprio pin, e uma falha de download do GitHub não derruba um job](#kb-410)**<br>🟠 high · `improvement` · 4/10 | **[KB-411 · O template de app C++ compila no conjunto pequeno do CI, que roda em todo push](#kb-411)**<br>🟠 high · `test` · 3/10 |
-| **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 | **[KB-451 · Copiar o relatório da tela de erro na web responde "Copy refused"](#kb-451)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-412 · O teste do trace grava o span do job sem depender do tempo dos workers](#kb-412)**<br>🟠 high · `bug` · 2/10 | **[KB-409 · O `JobSystem` não aloca nada depois de aquecido, mesmo numa máquina carregada](#kb-409)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-366 · A camada Lua organizada em `toolkit/`, `runtime/`, `development/` e `debug/`, com um `lua::Module` por módulo e o `haylen.bridge`](#kb-366)**<br>🟠 high · `refactor` · 7/10 | **[KB-453 · A página web não deixa o navegador dar zoom, selecionar texto nem roubar gestos do app](#kb-453)**<br>🟠 high · `bug` · 4/10 | — | — | **[KB-414 · O app do iPad abre só nas orientações do `haylen.json`](#kb-414)**<br>🟠 high · `bug` · 3/10 | **[KB-407 · A verificação de Release da Apple, do Android e da web confere que o app entregue não nomeia pasta da máquina](#kb-407)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | — | — | **[KB-415 · As bibliotecas nativas compilam para o visionOS e o Mac Catalyst, e os testes NAT passam no Apple Vision Pro](#kb-415)**<br>🟠 high · `bug` · 4/10 | **[KB-405 · O dispositivo WebGPU não se perde no Chrome do Linux com o SwiftShader](#kb-405)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-372 · Os dispositivos de GPU dividem as regras do contrato e as peças que não dependem da API](#kb-372)**<br>🟠 high · `refactor` · 8/10 | **[KB-076 · Núcleo do graphics3d::Renderer em engine/src/3d/graphics/](#kb-076)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-419 · Os ajudantes da física 3D vivem até o `destroy` ou o fim do mundo, mesmo sem a referência do Lua](#kb-419)**<br>🟠 high · `bug` · 5/10 | **[KB-369 · Toda entrada vinda de outra linguagem passa por um só guarda de erros](#kb-369)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-373 · Uma tabela de nomes por enum, `core::EnumTable`, com o `EnumNames` ao lado de cada enum no núcleo](#kb-373)**<br>🟠 high · `refactor` · 6/10 | **[KB-078 · Câmeras graphics3d::Camera](#kb-078)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-422 · Todo teste de 3D mostra a cena em 3D pelo renderizador 3D](#kb-422)**<br>🟠 high · `improvement` · 7/10 | **[KB-364 · Um `core::Lifetime` para tudo que registra, e tarefas com dependências no job system](#kb-364)**<br>🟠 high · `refactor` · 7/10 |
-| **[KB-374 · A física 2D com o vocabulário, o modelo de formas e os pontos de extensão da física 3D, e o `Character2D`](#kb-374)**<br>🟠 high · `refactor` · 9/10 | **[KB-080 · Malhas](#kb-080)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-423 · A leitura do cache do bucket R2 no CI não estoura o tempo](#kb-423)**<br>🟠 high · `bug` · 4/10 | **[KB-362 · O JavaScript da web em classes, sem nome escrito pelos dois lados, e um splash só](#kb-362)**<br>🟠 high · `refactor` · 7/10 |
-| **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | **[KB-091 · Antisserrilhado](#kb-091)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-424 · Um quadro que repete o anterior não inicia uma thread do pool de tarefas](#kb-424)**<br>🟠 high · `bug` · 4/10 | **[KB-361 · A árvore de docs tem um bloco de referência dos manifestos e da linha de comando, e cada assunto numa página só](#kb-361)**<br>🟠 high · `task` · 5/10 |
-| **[KB-379 · Uma pilha de rede só, no laço do Varn, com uma API pública em C++, e o Poco sai](#kb-379)**<br>🟠 high · `refactor` · 7/10 | **[KB-107 · O núcleo do glTF 2.0 inteiro, sem nada para depois](#kb-107)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-425 · O teclado do Android volta depois que o aparelho gira com um campo editando](#kb-425)**<br>🟠 high · `bug` · 4/10 | **[KB-359 · Todo Python do repositório segue as regras do código, com o Ruff e o `ArchitectureTest`](#kb-359)**<br>🟡 medium · `refactor` · 5/10 |
-| **[KB-380 · A engine recebe a janela e os serviços da plataforma separados, por capacidade, e toda plataforma relata pela API de port](#kb-380)**<br>🟠 high · `refactor` · 9/10 | **[KB-123 · Modelo de material graphics3d::Material](#kb-123)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-051 · Tipos de textura até graphics](#kb-051)**<br>🟡 medium · `feature` · 5/10 | **[KB-356 · A leitura de um render target que o contexto do OpenGL não entrega falha com a frase certa também no primeiro uso da GPU](#kb-356)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-383 · Um `input::InputSystem` com dispositivos registrados por caminho de controle, uma ordem de entrada e ações completas](#kb-383)**<br>🟠 high · `refactor` · 9/10 | **[KB-124 · Material PBR padrão completo](#kb-124)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-093 · Pipeline HDR e cor](#kb-093)**<br>🟡 medium · `feature` · 7/10 | **[KB-350 · A leitura de um render target de volume segue o mesmo contrato em todo dispositivo de GPU](#kb-350)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-384 · O áudio com um dono só, decodificadores registrados e um `audio::Spatializer` com o ouvinte 3D](#kb-384)**<br>🟠 high · `refactor` · 7/10 | **[KB-134 · Luzes em haylen::lighting3d (engine/src/3d/lighting/, Lua haylen.lighting3d, componente de nó)](#kb-134)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-095 · Bloom, brilho e luz](#kb-095)**<br>🟡 medium · `feature` · 5/10 | **[KB-178 · Ganchos de passo e ajudantes em C++](#kb-178)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-385 · Assets tipados, registrados pelo plugin dono do tipo, e todo arquivo do pacote como um asset](#kb-385)**<br>🟠 high · `refactor` · 8/10 | **[KB-135 · Culling de luzes](#kb-135)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-096 · Efeitos de espaço de tela](#kb-096)**<br>🟡 medium · `feature` · 5/10 | **[KB-177 · Eventos de contato](#kb-177)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-386 · Toda chamada que devolve uma promise termina em `Async`, com o cancelamento nas opções, uma forma de erro e um tempo só para as esperas](#kb-386)**<br>🟠 high · `refactor` · 6/10 | **[KB-136 · Sombras](#kb-136)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-163 · Ragdoll e animação física](#kb-163)**<br>🟡 medium · `feature` · 3/10 | **[KB-176 · Consultas](#kb-176)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-387 · A camada SDL só com o SDL, a janela da página web numa classe e um desktop Wayland nativo no Linux](#kb-387)**<br>🟠 high · `refactor` · 8/10 | **[KB-156 · Clipes e trilhas em haylen::animation3d (engine/src/3d/animation/, Lua haylen.animation3d)](#kb-156)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-175 · Corpos moles](#kb-175)**<br>🟡 medium · `feature` · 3/10 | **[KB-173 · Personagem](#kb-173)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-388 · O headless é um port de verdade, com serviços de teste, e o lançamento de apps tem uma pilha só](#kb-388)**<br>🟠 high · `refactor` · 6/10 | **[KB-157 · Esqueletos e skin](#kb-157)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-186 · Navegação no espaço para agentes que voam e nadam](#kb-186)**<br>🟡 medium · `feature` · 3/10 | **[KB-404 · Parar as máquinas de nuvem em execução](#kb-404)**<br>🟡 medium · `task` · 2/10 |
-| **[KB-389 · Uma só linguagem de animação: esqueleto e pose, clipe, animador, e a máquina de estados sem dimensão](#kb-389)**<br>🟠 high · `refactor` · 8/10 | **[KB-158 · Alvos de morph](#kb-158)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-188 · Sentidos da IA](#kb-188)**<br>🟡 medium · `feature` · 7/10 | **[KB-354 · O pacote pronto do OpenSSL que o Varn importa é achado pelo `find_package` no Windows](#kb-354)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-391 · Uma cena é dona de um `nodes::World`, com as árvores e os subsistemas do seu mundo](#kb-391)**<br>🟠 high · `refactor` · 7/10 | **[KB-170 · Formas](#kb-170)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-345 · Os builds de Linux linkam com o lld, que usa muito menos memória que o ld do GNU](#kb-345)**<br>🟡 medium · `improvement` · 4/10 | **[KB-352 · A navegação 3D tem uma corrida entre threads ao assar a navmesh em segundo plano](#kb-352)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-393 · O vocabulário da API Lua: handles, um verbo para criar e um para acabar, um jeito de ouvir, `save` e `restore`](#kb-393)**<br>🟠 high · `refactor` · 9/10 | **[KB-174 · Veículos](#kb-174)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-347 · As informações de debug guardam caminhos relativos, como os nomes de arquivo das macros](#kb-347)**<br>🟡 medium · `improvement` · 5/10 | **[KB-143 · Árvore de nós 3D em haylen::nodes3d (engine/src/3d/nodes/, Lua haylen.nodes3d)](#kb-143)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-394 · Cada capacidade de cada plataforma é uma instância com o seu estado, com as mesmas palavras em toda plataforma](#kb-394)**<br>🟠 high · `refactor` · 9/10 | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-055 · Render targets completos em graphics::RenderTarget (hoje só cor)](#kb-055)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-397 · Tudo numa classe e num namespace em toda linguagem, com a regra de cada linguagem e o seu teste](#kb-397)**<br>🟠 high · `refactor` · 7/10 | **[KB-452 · Desenhar de novo o ícone de girar a tela com um SVG bem feito](#kb-452)**<br>🟡 medium · `improvement` · 3/10 | — | — | — | **[KB-344 · Os testes não deixam pastas temporárias para trás e não engolem o erro de apagá-las](#kb-344)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-399 · As pastas, os alvos e os namespaces da plataforma: um namespace por pasta, o runtime numa pasta própria e cada variante ao lado do seu cabeçalho](#kb-399)**<br>🟠 high · `refactor` · 8/10 | **[KB-455 · Abrir projetos no Runner por links haylen-runner://open/url e open/path](#kb-455)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-343 · Os testes parametrizados têm nomes estáveis no CTest](#kb-343)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 | **[KB-456 · Botão para copiar a URL do zip de cada exemplo do playground do site](#kb-456)**<br>🟡 medium · `feature` · 2/10 | — | — | — | **[KB-342 · Dois testes do Lua falham quando a máquina está carregada](#kb-342)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-401 · O projeto de testes com as categorias por dimensão, uma categoria para cada módulo 3D e as regras das amostras guardadas](#kb-401)**<br>🟠 high · `test` · 7/10 | **[KB-454 · O comando haylen serve toma a pasta atual quando não recebe pasta](#kb-454)**<br>🟢 low · `improvement` · 2/10 | — | — | — | **[KB-335 · O teste do corpo grande pelo TLS do Varn falha às vezes no Windows arm64](#kb-335)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-402 · A API Lua completa: os pontos de extensão do C++ em Lua, a prova da exportação e a referência conferida na hora de rodar](#kb-402)**<br>🟠 high · `test` · 7/10 | — | — | — | — | **[KB-334 · O `haylen app verify` de um produto da Apple acha o projeto do último build](#kb-334)**<br>🟠 high · `bug` · 2/10 |
-| **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 | — | — | — | — | **[KB-333 · No Android, o campo levantado não cai e sobe de novo quando o aparelho gira com o teclado aberto](#kb-333)**<br>🟡 medium · `bug` · 4/10 |
-| **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 | — | — | — | — | **[KB-332 · O teste de UI do tvOS espera o teclado do sistema aceitar teclas antes de digitar](#kb-332)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 | — | — | — | — | **[KB-331 · A verificação de cada commit pega os avisos que só o GCC e o MSVC dão](#kb-331)**<br>🟡 medium · `improvement` · 5/10 |
-| **[KB-430 · O OpenGL ES do SwiftShader antigo não registra nenhum erro nos quadros do renderizador 3D](#kb-430)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-330 · No Android, o teclado fecha às vezes quando o aparelho gira com um campo editando](#kb-330)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-432 · Componentes de edição de texto e de código na GUI do motor](#kb-432)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-329 · No Mac Catalyst e no iPad, cliques e teclas vêm do UIKit, de qualquer origem](#kb-329)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-435 · A GUI aguenta o uso de um editor no celular e no desktop](#kb-435)**<br>🟠 high · `bug` · 5/10 | — | — | — | — | **[KB-327 · As mensagens da camada SDL não repetem o texto de erro do SDL](#kb-327)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-437 · Componentes de ferramentas e vistas de mídia na GUI](#kb-437)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-326 · Um app que redesenha só quando algo muda continua enviando pelo WebSocket enquanto há bytes à espera](#kb-326)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-324 · Corrigir os defeitos confirmados da revisão da RHI no Vulkan](#kb-324)**<br>🟠 high · `fix` · 6/10 |
-| **[KB-444 · A luz da iluminação global de tela do G3D-013 fica parada numa cena parada](#kb-444)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-323 · Corrigir os defeitos confirmados da revisão da RHI no OpenGL e WebGPU](#kb-323)**<br>🟠 high · `fix` · 6/10 |
-| **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 | — | — | — | — | **[KB-322 · Corrigir os defeitos confirmados da revisão da RHI no Direct3D](#kb-322)**<br>🟠 high · `fix` · 6/10 |
-| **[KB-459 · Controles nativos dentro da GUI do motor, com layout, recorte, ordem e input](#kb-459)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-321 · Corrigir os defeitos confirmados da revisão da RHI no SDL](#kb-321)**<br>🟠 high · `fix` · 6/10 |
-| **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | — | — | — | — | **[KB-320 · Conferir no Wayland duas telas iguais pelo nome da saída](#kb-320)**<br>🟡 medium · `test` · 2/10 |
-| **[KB-462 · Efeitos 3D de tela e de lente escritos num shader, a partir do Lua](#kb-462)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-318 · A mensagem de aviso do áudio não repete o texto de erro da biblioteca de áudio](#kb-318)**<br>🟡 medium · `fix` · 2/10 |
-| **[KB-463 · Áudio procedural a partir do Lua](#kb-463)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-317 · O Vulkan devolve a memória de GPU que sobra depois de uma rajada de cargas](#kb-317)**<br>🟡 medium · `performance` · 4/10 |
-| **[KB-465 · Desenho próprio e acessibilidade do que o app desenha, numa GUI, a partir do Lua](#kb-465)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-316 · No Wayland, a linha de quadros não trava quando a tela apaga ou a janela some](#kb-316)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-315 · O player gera o mesmo identificador quando roda direto uma pasta sem identificador](#kb-315)**<br>🟡 medium · `fix` · 2/10 |
-| **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-314 · O projeto do app tem controle total sobre o projeto nativo de cada plataforma](#kb-314)**<br>🟠 high · `task` · 6/10 |
-| **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-313 · O app escolhe os aparelhos do iOS em que roda: iPhone, iPad ou os dois](#kb-313)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-312 · O haylen test compila o runtime da plataforma desta máquina](#kb-312)**<br>🟠 high · `fix` · 3/10 |
-| **[KB-037 · Handles e threads de todo objeto 3D](#kb-037)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-230 · Jolt Physics como dependência em engine/cmake/haylen-dependencies.cmake](#kb-230)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-038 · Dados em lote entre Lua e C++ sem chamada por objeto](#kb-038)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-190 · Estruturas espaciais em haylen::spatial3d (engine/src/3d/spatial/, Lua haylen.spatial3d)](#kb-190)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-039 · A API Lua do 3D como uma API só, com as palavras do 2D e de docs/tools/api-policy.md](#kb-039)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-185 · Consultas e agentes](#kb-185)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-184 · Obstáculos e ligações](#kb-184)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-041 · Seções novas do haylen.json, validadas pelo esquema com erros claros e lidas antes de qualquer Lua](#kb-041)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-183 · Malha de navegação 3D em haylen::navigation3d pela Recast e Detour](#kb-183)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-042 · Mouse relativo para câmeras em primeira pessoa e de voo, sobre o window.setMouseMode('locked') e o input.mouseDelta()…](#kb-042)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-172 · Restrições](#kb-172)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-043 · Acessibilidade no 3D](#kb-043)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-171 · Camadas de colisão](#kb-171)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-046 · Compute no gpu::Device](#kb-046)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-169 · Corpos physics3d::Body](#kb-169)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-047 · Simulação por texturas no nível portátil](#kb-047)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-168 · Mundo physics3d::World (engine/src/3d/physics/)](#kb-168)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-048 · Algoritmos de GPU prontos em graphics::GpuAlgorithms, por compute no nível moderno](#kb-048)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-114 · Imagens WebP](#kb-114)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-049 · Barreiras e hazards](#kb-049)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-106 · Leitor de glTF 2.0 em haylen::gltf (engine/src/3d/gltf/)](#kb-106)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-050 · Draws indiretos](#kb-050)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-053 · Samplers completos](#kb-053)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-054 · Renderização em várias camadas num pass (multiview)](#kb-054)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-052 · Formatos de pixel novos com tabelas de capacidade por API (filtrável, renderizável, mesclável e de storage)](#kb-052)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-056 · Consultas de GPU](#kb-056)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-045 · Usos de buffer separados do modo de atualização em gpu::Device (engine/include/haylen/gpu/Device.hpp)](#kb-045)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-057 · Formatos de vértice e topologias para 3D](#kb-057)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-032 · Convenções 3D fixas em toda a engine](#kb-032)**<br>🟡 medium · `feature` · 8/10 |
-| **[KB-058 · Texturas externas para XR](#kb-058)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-013 · Conferir a entrada de texto no Windows (numa VM da Azure) e no Mac Catalyst por testes automáticos](#kb-013)**<br>🟠 high · `task` · 3/10 |
-| **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-003 · Conferir o Tiny Island no macOS, no Mac Catalyst e no player de desktop](#kb-003)**<br>🟢 low · `test` · 5/10 |
-| **[KB-060 · Envio e memória de GPU para 3D](#kb-060)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-325 · O teste dos bytes que esperam para sair do WebSocket falha às vezes no macOS](#kb-325)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-061 · Grafo de render em graphics::RenderGraph (engine/include/haylen/graphics/RenderGraph.hpp, comum a 2D, 3D e XR)](#kb-061)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-310 · O haylen.json só exige o que a engine e a plataforma realmente precisam](#kb-310)**<br>🟠 high · `fix` · 3/10 |
-| **[KB-062 · O renderizador 2D monta seus passes no grafo de render](#kb-062)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-309 · Os shards do sanitizer de endereços perdem a máquina da CI](#kb-309)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-308 · Conferir na web um app com window.resizable falso](#kb-308)**<br>🟡 medium · `task` · 2/10 |
-| **[KB-064 · Marcadores de depuração de GPU por pass e grupo em todas as APIs, com os nomes dos passes do grafo, para que…](#kb-064)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-307 · Na web, o canvas do modo de página não acompanha a mudança de densidade da tela](#kb-307)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-065 · A tabela de capacidades por API e plataforma em docs/graphics/rhi.md cobre cada recurso novo e o estado de…](#kb-065)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-306 · Um toque ou clique instantâneo num campo às vezes não começa a edição na web](#kb-306)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-066 · Estágio de compute no haylen-shaderc](#kb-066)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-305 · No navegador de desktop com tela de alta densidade, o canvas fica preso no tamanho da janela do haylen.json](#kb-305)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-067 · Buffers e imagens de storage no compilador](#kb-067)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-302 · A descoberta dos testes do Linux deixa um arquivo na pasta `engine/tests`](#kb-302)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-068 · Reflexão 3D no compilador](#kb-068)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-301 · A tela de erro expõe os seus elementos aos leitores de tela no Windows](#kb-301)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-070 · Formato do pacote .shader com programas de compute, recursos de storage, variantes, recursos exigidos e…](#kb-070)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-300 · A tecla segurada no Windows repete no ritmo do sistema](#kb-300)**<br>🟡 medium · `bug` · 4/10 |
-| **[KB-071 · Bibliotecas Metal pré-compiladas também para os programas do renderizador 3D, para que o dispositivo Metal…](#kb-071)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-299 · O foco pedido por uma GUI não tira o foco que a pessoa já deu](#kb-299)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-072 · Biblioteca de shaders 3D em engine/shaders/include/haylen/3d/](#kb-072)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-298 · A página web aborta depois que o runtime termina, e o executor dos testes de GPU esconde](#kb-298)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-073 · Contrato de superfície para shaders 3D de apps e plugins](#kb-073)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-294 · O teclado do Android não mostra sugestões num campo de texto do app](#kb-294)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-074 · Grafos de material no compilador](#kb-074)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-293 · Modo do mouse da janela: normal, oculto, travado, preso e preso oculto](#kb-293)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-075 · Recarga de shaders e materiais 3D no desenvolvimento](#kb-075)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-027 · Vários gamepads ao mesmo tempo sem perder nada em toda plataforma](#kb-027)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-077 · Planos de recorte e cortes de seção](#kb-077)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-018 · Medir as texturas de hoje nos aparelhos modestos, como a base de comparação do item de KTX2 e Basis Universal…](#kb-018)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-079 · Controles de câmera prontos em graphics3d, com mouse, toque, teclado, gamepad e controle remoto de TV](#kb-079)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-009 · Revisar de novo, item por item, a camada de plataforma em SDL3, a RHI, os dispositivos de GPU e os testes em…](#kb-009)**<br>🟠 high · `task` · 3/10 |
-| **[KB-081 · Primitivas e geradores de geometria](#kb-081)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-008 · Enviar só a região alterada de uma textura dinâmica](#kb-008)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-082 · Utilitários de malha em graphics3d::MeshTools, que trabalham sobre MeshData em jobs sem Lua, com versão…](#kb-082)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-007 · Rodar os recursos de janela, texto e plataforma do Windows e do Linux numa máquina real, alugada na AWS ou na…](#kb-007)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-083 · Linhas e pontos 3D](#kb-083)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-303 · Login simulado pelo httpbin no app de fotos, no lugar do plugin sign-in do Tiny Island](#kb-303)**<br>🟠 high · `refactor` · 3/10 |
-| **[KB-084 · Instanciação e lotes](#kb-084)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-272 · Os builds da CI falham com qualquer aviso nos alvos da engine, para que as correções de avisos tenham um…](#kb-272)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-085 · Caminhos de render avançados, medidos antes de entrar](#kb-085)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-044 · Estado térmico e de desempenho do sistema em platform::System e haylen.system…](#kb-044)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-086 · Traçado de caminhos progressivo no nível moderno](#kb-086)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-034 · Matemática em lote e SIMD](#kb-034)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-087 · Culling](#kb-087)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-028 · Nada silenciado](#kb-028)**<br>🟠 high · `refactor` · 5/10 |
-| **[KB-088 · Níveis de detalhe](#kb-088)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-026 · No Apple TV, o analógico de um gamepad não sobe nos menus (só o direcional sobe)](#kb-026)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-089 · Transparência](#kb-089)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-025 · O mouse às vezes para por alguns segundos e a janela deixa de receber eventos enquanto um jogo roda: achar a…](#kb-025)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-090 · Várias visões e alvos](#kb-090)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-024 · Tirar os ganchos de teste da API pública do DebugPlugin](#kb-024)**<br>🟠 high · `refactor` · 5/10 |
-| **[KB-092 · Escala de resolução](#kb-092)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-023 · Os testes instrumentados das bibliotecas Android rodam pelo haylen test --target android no emulador e num…](#kb-023)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-094 · Saída HDR em telas HDR onde a plataforma oferece, com o pico de brilho da tela lido pela API do sistema, o…](#kb-094)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-019 · Teste de regressão do cartão de destaque do music-streaming numa janela de iPad mini em retrato, conferindo…](#kb-019)**<br>🟠 high · `test` · 3/10 |
-| **[KB-097 · Efeitos de câmera](#kb-097)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-017 · Testes pytest das referências de plugins por repositório git (git, ref e path) e do haylen.lock](#kb-017)**<br>🟠 high · `test` · 5/10 |
-| **[KB-098 · Efeitos estilizados de pós](#kb-098)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-016 · O check da web confere o carregamento](#kb-016)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-099 · Pós por visão em Lua e C++](#kb-099)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-015 · Testes de UI de PLG-023 em samples/tests/ui-tests/apple e samples/tests/ui-tests/android, que conferem que os…](#kb-015)**<br>🟠 high · `test` · 3/10 |
-| **[KB-100 · Visões de depuração e estatísticas do 3D](#kb-100)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-431 · A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui](#kb-431)**<br>🔴 critical · `improvement` · 10/10 | — | — | **[KB-030 · Seleção de objetos na tela e gizmos no inspetor de desenvolvimento](#kb-030)**<br>🟠 high · `feature` · 3/10 | **[KB-445 · Reconstruir o Smart Home com a composição do painel de referência](#kb-445)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-478 · Bloco 2 da GUI: identidade dos nós com estado guardado e invalidação](#kb-478)**<br>🔴 critical · `refactor` · 7/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | — | **[KB-311 · Os relatórios de crash mostram a função, o arquivo e a linha dentro da engine em toda plataforma](#kb-311)**<br>🟠 high · `fix` · 6/10 | **[KB-443 · Refinar o Smart Home como painel de parede](#kb-443)**<br>🟠 high · `fix` · 7/10 |
+| **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-360 · O repositório diz só o que existe, sem sobras, e as regras que já valem ganham guarda](#kb-360)**<br>🟠 high · `task` · 4/10 | — | — | **[KB-328 · Ritmo de quadros de baixa latência em todo dispositivo de GPU](#kb-328)**<br>🟠 high · `feature` · 7/10 | **[KB-441 · Refinar a leitura e integrar as telas ao painel de carro](#kb-441)**<br>🟠 high · `fix` · 6/10 |
+| **[KB-480 · Bloco 4 da GUI: o motor de layout por restrições](#kb-480)**<br>🔴 critical · `refactor` · 9/10 | **[KB-363 · Um registro de tipos em C++ e eventos tipados num barramento só](#kb-363)**<br>🟠 high · `refactor` · 8/10 | — | — | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-440 · Refazer o painel de carro interativo conforme a referência](#kb-440)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 | **[KB-395 · A UI com um runtime próprio da engine, com superfícies, propriedades tipadas e acessibilidade por provedores, e o ImGui só como camada de ferramentas](#kb-395)**<br>🟠 high · `refactor` · 10/10 | — | — | **[KB-349 · Os testes de UI do iOS na CI dizem por que o simulador parou, em vez de falhar ao desligá-lo](#kb-349)**<br>🟠 high · `bug` · 3/10 | **[KB-420 · O teclado do Android começa uma vez só em cada campo que recebe o foco](#kb-420)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 | **[KB-449 · O dedo que sai do círculo do joystick virtual passa a mover a câmera junto](#kb-449)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-355 · Nenhum objeto compilado guarda um caminho absoluto da árvore, para o cache do compilador valer entre pastas](#kb-355)**<br>🟠 high · `bug` · 4/10 | **[KB-413 · Uma árvore de build guarda o toolchain que a configurou e configura de novo quando ele muda, como já faz com o compilador](#kb-413)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-450 · Voltar a um app de paisagem em retrato derruba o app com o erro do viewport da câmera](#kb-450)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-410 · O CI guarda as fontes de cada dependência pelo seu próprio pin, e uma falha de download do GitHub não derruba um job](#kb-410)**<br>🟠 high · `improvement` · 4/10 | **[KB-411 · O template de app C++ compila no conjunto pequeno do CI, que roda em todo push](#kb-411)**<br>🟠 high · `test` · 3/10 |
+| **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 | **[KB-451 · Copiar o relatório da tela de erro na web responde "Copy refused"](#kb-451)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-412 · O teste do trace grava o span do job sem depender do tempo dos workers](#kb-412)**<br>🟠 high · `bug` · 2/10 | **[KB-409 · O `JobSystem` não aloca nada depois de aquecido, mesmo numa máquina carregada](#kb-409)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-485 · Bloco 9 da GUI: transições com molas e a animação do layout](#kb-485)**<br>🔴 critical · `feature` · 8/10 | **[KB-453 · A página web não deixa o navegador dar zoom, selecionar texto nem roubar gestos do app](#kb-453)**<br>🟠 high · `bug` · 4/10 | — | — | **[KB-414 · O app do iPad abre só nas orientações do `haylen.json`](#kb-414)**<br>🟠 high · `bug` · 3/10 | **[KB-407 · A verificação de Release da Apple, do Android e da web confere que o app entregue não nomeia pasta da máquina](#kb-407)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-486 · Bloco 10 da GUI: efeitos de grupo com filtros e máscaras](#kb-486)**<br>🔴 critical · `feature` · 8/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | — | — | **[KB-415 · As bibliotecas nativas compilam para o visionOS e o Mac Catalyst, e os testes NAT passam no Apple Vision Pro](#kb-415)**<br>🟠 high · `bug` · 4/10 | **[KB-405 · O dispositivo WebGPU não se perde no Chrome do Linux com o SwiftShader](#kb-405)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-487 · Bloco 11 da GUI: camadas e o roteador de input](#kb-487)**<br>🔴 critical · `refactor` · 7/10 | **[KB-076 · Núcleo do graphics3d::Renderer em engine/src/3d/graphics/](#kb-076)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-419 · Os ajudantes da física 3D vivem até o `destroy` ou o fim do mundo, mesmo sem a referência do Lua](#kb-419)**<br>🟠 high · `bug` · 5/10 | **[KB-369 · Toda entrada vinda de outra linguagem passa por um só guarda de erros](#kb-369)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-489 · Bloco 13 da GUI: lista de exibição com hit test e a arena de gestos](#kb-489)**<br>🔴 critical · `refactor` · 9/10 | **[KB-078 · Câmeras graphics3d::Camera](#kb-078)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-422 · Todo teste de 3D mostra a cena em 3D pelo renderizador 3D](#kb-422)**<br>🟠 high · `improvement` · 7/10 | **[KB-364 · Um `core::Lifetime` para tudo que registra, e tarefas com dependências no job system](#kb-364)**<br>🟠 high · `refactor` · 7/10 |
+| **[KB-490 · Bloco 14 da GUI: a rolagem com a sensação de cada plataforma e as canetas](#kb-490)**<br>🔴 critical · `improvement` · 7/10 | **[KB-080 · Malhas](#kb-080)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-423 · A leitura do cache do bucket R2 no CI não estoura o tempo](#kb-423)**<br>🟠 high · `bug` · 4/10 | **[KB-362 · O JavaScript da web em classes, sem nome escrito pelos dois lados, e um splash só](#kb-362)**<br>🟠 high · `refactor` · 7/10 |
+| **[KB-491 · Bloco 15 da GUI: o foco sobre alvos retidos](#kb-491)**<br>🔴 critical · `refactor` · 7/10 | **[KB-091 · Antisserrilhado](#kb-091)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-424 · Um quadro que repete o anterior não inicia uma thread do pool de tarefas](#kb-424)**<br>🟠 high · `bug` · 4/10 | **[KB-361 · A árvore de docs tem um bloco de referência dos manifestos e da linha de comando, e cada assunto numa página só](#kb-361)**<br>🟠 high · `task` · 5/10 |
+| **[KB-492 · Bloco 16 da GUI: overlays e o posicionamento dos popups](#kb-492)**<br>🔴 critical · `refactor` · 6/10 | **[KB-107 · O núcleo do glTF 2.0 inteiro, sem nada para depois](#kb-107)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-425 · O teclado do Android volta depois que o aparelho gira com um campo editando](#kb-425)**<br>🟠 high · `bug` · 4/10 | **[KB-359 · Todo Python do repositório segue as regras do código, com o Ruff e o `ArchitectureTest`](#kb-359)**<br>🟡 medium · `refactor` · 5/10 |
+| **[KB-493 · Bloco 17 da GUI: apresentações e mensagens nas camadas da GUI própria](#kb-493)**<br>🔴 critical · `refactor` · 7/10 | **[KB-123 · Modelo de material graphics3d::Material](#kb-123)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-051 · Tipos de textura até graphics](#kb-051)**<br>🟡 medium · `feature` · 5/10 | **[KB-356 · A leitura de um render target que o contexto do OpenGL não entrega falha com a frase certa também no primeiro uso da GPU](#kb-356)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-494 · Bloco 18 da GUI: campos de texto sobre o documento com preenchimento automático e edição por toque](#kb-494)**<br>🔴 critical · `improvement` · 9/10 | **[KB-124 · Material PBR padrão completo](#kb-124)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-093 · Pipeline HDR e cor](#kb-093)**<br>🟡 medium · `feature` · 7/10 | **[KB-350 · A leitura de um render target de volume segue o mesmo contrato em todo dispositivo de GPU](#kb-350)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-495 · Bloco 19 da GUI: acessibilidade a partir da lista de exibição](#kb-495)**<br>🔴 critical · `refactor` · 7/10 | **[KB-134 · Luzes em haylen::lighting3d (engine/src/3d/lighting/, Lua haylen.lighting3d, componente de nó)](#kb-134)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-095 · Bloom, brilho e luz](#kb-095)**<br>🟡 medium · `feature` · 5/10 | **[KB-178 · Ganchos de passo e ajudantes em C++](#kb-178)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-498 · Bloco 22 da GUI: as janelas de depuração na GUI própria](#kb-498)**<br>🔴 critical · `refactor` · 6/10 | **[KB-135 · Culling de luzes](#kb-135)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-096 · Efeitos de espaço de tela](#kb-096)**<br>🟡 medium · `feature` · 5/10 | **[KB-177 · Eventos de contato](#kb-177)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-499 · Bloco 23 da GUI: a remoção do Dear ImGui](#kb-499)**<br>🔴 critical · `refactor` · 6/10 | **[KB-136 · Sombras](#kb-136)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-163 · Ragdoll e animação física](#kb-163)**<br>🟡 medium · `feature` · 3/10 | **[KB-176 · Consultas](#kb-176)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-156 · Clipes e trilhas em haylen::animation3d (engine/src/3d/animation/, Lua haylen.animation3d)](#kb-156)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-175 · Corpos moles](#kb-175)**<br>🟡 medium · `feature` · 3/10 | **[KB-173 · Personagem](#kb-173)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-157 · Esqueletos e skin](#kb-157)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-186 · Navegação no espaço para agentes que voam e nadam](#kb-186)**<br>🟡 medium · `feature` · 3/10 | **[KB-404 · Parar as máquinas de nuvem em execução](#kb-404)**<br>🟡 medium · `task` · 2/10 |
+| **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-158 · Alvos de morph](#kb-158)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-188 · Sentidos da IA](#kb-188)**<br>🟡 medium · `feature` · 7/10 | **[KB-354 · O pacote pronto do OpenSSL que o Varn importa é achado pelo `find_package` no Windows](#kb-354)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-012 · O AGENTS.md com tudo o que for relevante do que este grupo muda no projeto](#kb-012)**<br>🟠 high · `feature` · 3/10 | **[KB-170 · Formas](#kb-170)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-345 · Os builds de Linux linkam com o lld, que usa muito menos memória que o ld do GNU](#kb-345)**<br>🟡 medium · `improvement` · 4/10 | **[KB-352 · A navegação 3D tem uma corrida entre threads ao assar a navmesh em segundo plano](#kb-352)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-174 · Veículos](#kb-174)**<br>🟡 medium · `feature` · 3/10 | — | — | **[KB-347 · As informações de debug guardam caminhos relativos, como os nomes de arquivo das macros](#kb-347)**<br>🟡 medium · `improvement` · 5/10 | **[KB-143 · Árvore de nós 3D em haylen::nodes3d (engine/src/3d/nodes/, Lua haylen.nodes3d)](#kb-143)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-055 · Render targets completos em graphics::RenderTarget (hoje só cor)](#kb-055)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-069 · Variantes de shader sem explosão](#kb-069)**<br>🟠 high · `feature` · 5/10 | **[KB-452 · Desenhar de novo o ícone de girar a tela com um SVG bem feito](#kb-452)**<br>🟡 medium · `improvement` · 3/10 | — | — | — | **[KB-344 · Os testes não deixam pastas temporárias para trás e não engolem o erro de apagá-las](#kb-344)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 | **[KB-455 · Abrir projetos no Runner por links haylen-runner://open/url e open/path](#kb-455)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-343 · Os testes parametrizados têm nomes estáveis no CTest](#kb-343)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-366 · A camada Lua organizada em `toolkit/`, `runtime/`, `development/` e `debug/`, com um `lua::Module` por módulo e o `haylen.bridge`](#kb-366)**<br>🟠 high · `refactor` · 7/10 | **[KB-456 · Botão para copiar a URL do zip de cada exemplo do playground do site](#kb-456)**<br>🟡 medium · `feature` · 2/10 | — | — | — | **[KB-342 · Dois testes do Lua falham quando a máquina está carregada](#kb-342)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-454 · O comando haylen serve toma a pasta atual quando não recebe pasta](#kb-454)**<br>🟢 low · `improvement` · 2/10 | — | — | — | **[KB-335 · O teste do corpo grande pelo TLS do Varn falha às vezes no Windows arm64](#kb-335)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-372 · Os dispositivos de GPU dividem as regras do contrato e as peças que não dependem da API](#kb-372)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-334 · O `haylen app verify` de um produto da Apple acha o projeto do último build](#kb-334)**<br>🟠 high · `bug` · 2/10 |
+| **[KB-373 · Uma tabela de nomes por enum, `core::EnumTable`, com o `EnumNames` ao lado de cada enum no núcleo](#kb-373)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | **[KB-333 · No Android, o campo levantado não cai e sobe de novo quando o aparelho gira com o teclado aberto](#kb-333)**<br>🟡 medium · `bug` · 4/10 |
+| **[KB-374 · A física 2D com o vocabulário, o modelo de formas e os pontos de extensão da física 3D, e o `Character2D`](#kb-374)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-332 · O teste de UI do tvOS espera o teclado do sistema aceitar teclas antes de digitar](#kb-332)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-331 · A verificação de cada commit pega os avisos que só o GCC e o MSVC dão](#kb-331)**<br>🟡 medium · `improvement` · 5/10 |
+| **[KB-379 · Uma pilha de rede só, no laço do Varn, com uma API pública em C++, e o Poco sai](#kb-379)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-330 · No Android, o teclado fecha às vezes quando o aparelho gira com um campo editando](#kb-330)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-380 · A engine recebe a janela e os serviços da plataforma separados, por capacidade, e toda plataforma relata pela API de port](#kb-380)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-329 · No Mac Catalyst e no iPad, cliques e teclas vêm do UIKit, de qualquer origem](#kb-329)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-383 · Um `input::InputSystem` com dispositivos registrados por caminho de controle, uma ordem de entrada e ações completas](#kb-383)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-327 · As mensagens da camada SDL não repetem o texto de erro do SDL](#kb-327)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-384 · O áudio com um dono só, decodificadores registrados e um `audio::Spatializer` com o ouvinte 3D](#kb-384)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-326 · Um app que redesenha só quando algo muda continua enviando pelo WebSocket enquanto há bytes à espera](#kb-326)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-385 · Assets tipados, registrados pelo plugin dono do tipo, e todo arquivo do pacote como um asset](#kb-385)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-324 · Corrigir os defeitos confirmados da revisão da RHI no Vulkan](#kb-324)**<br>🟠 high · `fix` · 6/10 |
+| **[KB-386 · Toda chamada que devolve uma promise termina em `Async`, com o cancelamento nas opções, uma forma de erro e um tempo só para as esperas](#kb-386)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | **[KB-323 · Corrigir os defeitos confirmados da revisão da RHI no OpenGL e WebGPU](#kb-323)**<br>🟠 high · `fix` · 6/10 |
+| **[KB-387 · A camada SDL só com o SDL, a janela da página web numa classe e um desktop Wayland nativo no Linux](#kb-387)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-322 · Corrigir os defeitos confirmados da revisão da RHI no Direct3D](#kb-322)**<br>🟠 high · `fix` · 6/10 |
+| **[KB-388 · O headless é um port de verdade, com serviços de teste, e o lançamento de apps tem uma pilha só](#kb-388)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | **[KB-321 · Corrigir os defeitos confirmados da revisão da RHI no SDL](#kb-321)**<br>🟠 high · `fix` · 6/10 |
+| **[KB-389 · Uma só linguagem de animação: esqueleto e pose, clipe, animador, e a máquina de estados sem dimensão](#kb-389)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-320 · Conferir no Wayland duas telas iguais pelo nome da saída](#kb-320)**<br>🟡 medium · `test` · 2/10 |
+| **[KB-391 · Uma cena é dona de um `nodes::World`, com as árvores e os subsistemas do seu mundo](#kb-391)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-318 · A mensagem de aviso do áudio não repete o texto de erro da biblioteca de áudio](#kb-318)**<br>🟡 medium · `fix` · 2/10 |
+| **[KB-393 · O vocabulário da API Lua: handles, um verbo para criar e um para acabar, um jeito de ouvir, `save` e `restore`](#kb-393)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-317 · O Vulkan devolve a memória de GPU que sobra depois de uma rajada de cargas](#kb-317)**<br>🟡 medium · `performance` · 4/10 |
+| **[KB-394 · Cada capacidade de cada plataforma é uma instância com o seu estado, com as mesmas palavras em toda plataforma](#kb-394)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-316 · No Wayland, a linha de quadros não trava quando a tela apaga ou a janela some](#kb-316)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-397 · Tudo numa classe e num namespace em toda linguagem, com a regra de cada linguagem e o seu teste](#kb-397)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-315 · O player gera o mesmo identificador quando roda direto uma pasta sem identificador](#kb-315)**<br>🟡 medium · `fix` · 2/10 |
+| **[KB-399 · As pastas, os alvos e os namespaces da plataforma: um namespace por pasta, o runtime numa pasta própria e cada variante ao lado do seu cabeçalho](#kb-399)**<br>🟠 high · `refactor` · 8/10 | — | — | — | — | **[KB-314 · O projeto do app tem controle total sobre o projeto nativo de cada plataforma](#kb-314)**<br>🟠 high · `task` · 6/10 |
+| **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 | — | — | — | — | **[KB-313 · O app escolhe os aparelhos do iOS em que roda: iPhone, iPad ou os dois](#kb-313)**<br>🟠 high · `feature` · 4/10 |
+| **[KB-401 · O projeto de testes com as categorias por dimensão, uma categoria para cada módulo 3D e as regras das amostras guardadas](#kb-401)**<br>🟠 high · `test` · 7/10 | — | — | — | — | **[KB-312 · O haylen test compila o runtime da plataforma desta máquina](#kb-312)**<br>🟠 high · `fix` · 3/10 |
+| **[KB-402 · A API Lua completa: os pontos de extensão do C++ em Lua, a prova da exportação e a referência conferida na hora de rodar](#kb-402)**<br>🟠 high · `test` · 7/10 | — | — | — | — | **[KB-230 · Jolt Physics como dependência em engine/cmake/haylen-dependencies.cmake](#kb-230)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 | — | — | — | — | **[KB-190 · Estruturas espaciais em haylen::spatial3d (engine/src/3d/spatial/, Lua haylen.spatial3d)](#kb-190)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 | — | — | — | — | **[KB-185 · Consultas e agentes](#kb-185)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 | — | — | — | — | **[KB-184 · Obstáculos e ligações](#kb-184)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-430 · O OpenGL ES do SwiftShader antigo não registra nenhum erro nos quadros do renderizador 3D](#kb-430)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-183 · Malha de navegação 3D em haylen::navigation3d pela Recast e Detour](#kb-183)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-432 · Componentes de edição de texto e de código na GUI do motor](#kb-432)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-172 · Restrições](#kb-172)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-435 · A GUI aguenta o uso de um editor no celular e no desktop](#kb-435)**<br>🟠 high · `bug` · 5/10 | — | — | — | — | **[KB-171 · Camadas de colisão](#kb-171)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-437 · Componentes de ferramentas e vistas de mídia na GUI](#kb-437)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-169 · Corpos physics3d::Body](#kb-169)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-168 · Mundo physics3d::World (engine/src/3d/physics/)](#kb-168)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-444 · A luz da iluminação global de tela do G3D-013 fica parada numa cena parada](#kb-444)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-114 · Imagens WebP](#kb-114)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 | — | — | — | — | **[KB-106 · Leitor de glTF 2.0 em haylen::gltf (engine/src/3d/gltf/)](#kb-106)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-459 · Controles nativos dentro da GUI do motor, com layout, recorte, ordem e input](#kb-459)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-053 · Samplers completos](#kb-053)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | — | — | — | — | **[KB-052 · Formatos de pixel novos com tabelas de capacidade por API (filtrável, renderizável, mesclável e de storage)](#kb-052)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-462 · Efeitos 3D de tela e de lente escritos num shader, a partir do Lua](#kb-462)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-045 · Usos de buffer separados do modo de atualização em gpu::Device (engine/include/haylen/gpu/Device.hpp)](#kb-045)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-463 · Áudio procedural a partir do Lua](#kb-463)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-032 · Convenções 3D fixas em toda a engine](#kb-032)**<br>🟡 medium · `feature` · 8/10 |
+| **[KB-465 · Desenho próprio e acessibilidade do que o app desenha, numa GUI, a partir do Lua](#kb-465)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-013 · Conferir a entrada de texto no Windows (numa VM da Azure) e no Mac Catalyst por testes automáticos](#kb-013)**<br>🟠 high · `task` · 3/10 |
+| **[KB-488 · Bloco 12 da GUI: o modelo de documento de texto e o `haylen.text`](#kb-488)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-003 · Conferir o Tiny Island no macOS, no Mac Catalyst e no player de desktop](#kb-003)**<br>🟢 low · `test` · 5/10 |
+| **[KB-496 · Bloco 20 da GUI: painéis divididos e o contrato de layout](#kb-496)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-325 · O teste dos bytes que esperam para sair do WebSocket falha às vezes no macOS](#kb-325)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-497 · Bloco 21 da GUI: arrastar e soltar](#kb-497)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-310 · O haylen.json só exige o que a engine e a plataforma realmente precisam](#kb-310)**<br>🟠 high · `fix` · 3/10 |
+| **[KB-500 · Bloco 24 da GUI: quadros de plugins na GPU sem cópia](#kb-500)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-309 · Os shards do sanitizer de endereços perdem a máquina da CI](#kb-309)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-501 · Bloco 25 da GUI: o nó das vistas nativas com o serviço da plataforma e o compositor](#kb-501)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-308 · Conferir na web um app com window.resizable falso](#kb-308)**<br>🟡 medium · `task` · 2/10 |
+| **[KB-502 · Bloco 26 da GUI: vistas nativas nas plataformas da Apple](#kb-502)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-307 · Na web, o canvas do modo de página não acompanha a mudança de densidade da tela](#kb-307)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-503 · Bloco 27 da GUI: vistas nativas no Android](#kb-503)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-306 · Um toque ou clique instantâneo num campo às vezes não começa a edição na web](#kb-306)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-504 · Bloco 28 da GUI: vistas nativas na web](#kb-504)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-305 · No navegador de desktop com tela de alta densidade, o canvas fica preso no tamanho da janela do haylen.json](#kb-305)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-505 · Bloco 29 da GUI: vistas nativas no Windows e no Linux e todas as plataformas juntas](#kb-505)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-302 · A descoberta dos testes do Linux deixa um arquivo na pasta `engine/tests`](#kb-302)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-506 · Bloco 30 da GUI: GUIs em superfícies de saídas e de render targets](#kb-506)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-301 · A tela de erro expõe os seus elementos aos leitores de tela no Windows](#kb-301)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-507 · Bloco 31 da GUI: o editor de texto](#kb-507)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-300 · A tecla segurada no Windows repete no ritmo do sistema](#kb-300)**<br>🟡 medium · `bug` · 4/10 |
+| **[KB-508 · Bloco 32 da GUI: a vista do editor de código](#kb-508)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-299 · O foco pedido por uma GUI não tira o foco que a pessoa já deu](#kb-299)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-509 · Bloco 33 da GUI: os serviços de linguagem do editor de código](#kb-509)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-298 · A página web aborta depois que o runtime termina, e o executor dos testes de GPU esconde](#kb-298)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-510 · Bloco 34 da GUI: o editor de texto rico](#kb-510)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-294 · O teclado do Android não mostra sugestões num campo de texto do app](#kb-294)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-511 · Bloco 35 da GUI: o inspetor e a paleta de comandos](#kb-511)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-293 · Modo do mouse da janela: normal, oculto, travado, preso e preso oculto](#kb-293)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-027 · Vários gamepads ao mesmo tempo sem perder nada em toda plataforma](#kb-027)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-513 · Bloco 37 da GUI: gráficos e seletores de data e hora](#kb-513)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-018 · Medir as texturas de hoje nos aparelhos modestos, como a base de comparação do item de KTX2 e Basis Universal…](#kb-018)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-514 · Bloco 38 da GUI: vistas de mídia](#kb-514)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-009 · Revisar de novo, item por item, a camada de plataforma em SDL3, a RHI, os dispositivos de GPU e os testes em…](#kb-009)**<br>🟠 high · `task` · 3/10 |
+| **[KB-516 · Bloco 40 da GUI: componentes em Lua e as medidas finais](#kb-516)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-008 · Enviar só a região alterada de uma textura dinâmica](#kb-008)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-007 · Rodar os recursos de janela, texto e plataforma do Windows e do Linux numa máquina real, alugada na AWS ou na…](#kb-007)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-303 · Login simulado pelo httpbin no app de fotos, no lugar do plugin sign-in do Tiny Island](#kb-303)**<br>🟠 high · `refactor` · 3/10 |
+| **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-272 · Os builds da CI falham com qualquer aviso nos alvos da engine, para que as correções de avisos tenham um…](#kb-272)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-044 · Estado térmico e de desempenho do sistema em platform::System e haylen.system…](#kb-044)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-037 · Handles e threads de todo objeto 3D](#kb-037)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-034 · Matemática em lote e SIMD](#kb-034)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-038 · Dados em lote entre Lua e C++ sem chamada por objeto](#kb-038)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-028 · Nada silenciado](#kb-028)**<br>🟠 high · `refactor` · 5/10 |
+| **[KB-039 · A API Lua do 3D como uma API só, com as palavras do 2D e de docs/tools/api-policy.md](#kb-039)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-026 · No Apple TV, o analógico de um gamepad não sobe nos menus (só o direcional sobe)](#kb-026)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-025 · O mouse às vezes para por alguns segundos e a janela deixa de receber eventos enquanto um jogo roda: achar a…](#kb-025)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-041 · Seções novas do haylen.json, validadas pelo esquema com erros claros e lidas antes de qualquer Lua](#kb-041)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-024 · Tirar os ganchos de teste da API pública do DebugPlugin](#kb-024)**<br>🟠 high · `refactor` · 5/10 |
+| **[KB-042 · Mouse relativo para câmeras em primeira pessoa e de voo, sobre o window.setMouseMode('locked') e o input.mouseDelta()…](#kb-042)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-023 · Os testes instrumentados das bibliotecas Android rodam pelo haylen test --target android no emulador e num…](#kb-023)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-043 · Acessibilidade no 3D](#kb-043)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-019 · Teste de regressão do cartão de destaque do music-streaming numa janela de iPad mini em retrato, conferindo…](#kb-019)**<br>🟠 high · `test` · 3/10 |
+| **[KB-046 · Compute no gpu::Device](#kb-046)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-017 · Testes pytest das referências de plugins por repositório git (git, ref e path) e do haylen.lock](#kb-017)**<br>🟠 high · `test` · 5/10 |
+| **[KB-047 · Simulação por texturas no nível portátil](#kb-047)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-016 · O check da web confere o carregamento](#kb-016)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-048 · Algoritmos de GPU prontos em graphics::GpuAlgorithms, por compute no nível moderno](#kb-048)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-015 · Testes de UI de PLG-023 em samples/tests/ui-tests/apple e samples/tests/ui-tests/android, que conferem que os…](#kb-015)**<br>🟠 high · `test` · 3/10 |
+| **[KB-049 · Barreiras e hazards](#kb-049)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-050 · Draws indiretos](#kb-050)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-054 · Renderização em várias camadas num pass (multiview)](#kb-054)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-056 · Consultas de GPU](#kb-056)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
+| **[KB-057 · Formatos de vértice e topologias para 3D](#kb-057)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-058 · Texturas externas para XR](#kb-058)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-060 · Envio e memória de GPU para 3D](#kb-060)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-061 · Grafo de render em graphics::RenderGraph (engine/include/haylen/graphics/RenderGraph.hpp, comum a 2D, 3D e XR)](#kb-061)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-062 · O renderizador 2D monta seus passes no grafo de render](#kb-062)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-064 · Marcadores de depuração de GPU por pass e grupo em todas as APIs, com os nomes dos passes do grafo, para que…](#kb-064)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-065 · A tabela de capacidades por API e plataforma em docs/graphics/rhi.md cobre cada recurso novo e o estado de…](#kb-065)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
+| **[KB-066 · Estágio de compute no haylen-shaderc](#kb-066)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-067 · Buffers e imagens de storage no compilador](#kb-067)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-068 · Reflexão 3D no compilador](#kb-068)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-070 · Formato do pacote .shader com programas de compute, recursos de storage, variantes, recursos exigidos e…](#kb-070)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-071 · Bibliotecas Metal pré-compiladas também para os programas do renderizador 3D, para que o dispositivo Metal…](#kb-071)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-072 · Biblioteca de shaders 3D em engine/shaders/include/haylen/3d/](#kb-072)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-073 · Contrato de superfície para shaders 3D de apps e plugins](#kb-073)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-074 · Grafos de material no compilador](#kb-074)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-075 · Recarga de shaders e materiais 3D no desenvolvimento](#kb-075)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-077 · Planos de recorte e cortes de seção](#kb-077)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-079 · Controles de câmera prontos em graphics3d, com mouse, toque, teclado, gamepad e controle remoto de TV](#kb-079)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-081 · Primitivas e geradores de geometria](#kb-081)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-082 · Utilitários de malha em graphics3d::MeshTools, que trabalham sobre MeshData em jobs sem Lua, com versão…](#kb-082)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-083 · Linhas e pontos 3D](#kb-083)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-084 · Instanciação e lotes](#kb-084)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-085 · Caminhos de render avançados, medidos antes de entrar](#kb-085)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-086 · Traçado de caminhos progressivo no nível moderno](#kb-086)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-087 · Culling](#kb-087)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-088 · Níveis de detalhe](#kb-088)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-089 · Transparência](#kb-089)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-090 · Várias visões e alvos](#kb-090)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-092 · Escala de resolução](#kb-092)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-094 · Saída HDR em telas HDR onde a plataforma oferece, com o pico de brilho da tela lido pela API do sistema, o…](#kb-094)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-097 · Efeitos de câmera](#kb-097)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-098 · Efeitos estilizados de pós](#kb-098)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-099 · Pós por visão em Lua e C++](#kb-099)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-100 · Visões de depuração e estatísticas do 3D](#kb-100)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-101 · Desenho de depuração 3D](#kb-101)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-102 · Billboards, sprites e texto no mundo](#kb-102)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-103 · GUIs no mundo](#kb-103)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
@@ -304,6 +343,7 @@
 | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 | — | — | — | — | — |
 | **[KB-475 · Plugin da Steam no repositório de plugins](#kb-475)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-476 · Plugin dos serviços online da Epic no repositório de plugins](#kb-476)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-515 · Bloco 39 da GUI: as ferramentas de inspeção da GUI](#kb-515)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -12834,6 +12874,1654 @@ Em 2026-12-07 o dono pediu tarefas para tudo o que a conversa sobre plugins leva
 
 - None
 
+### KB-477
+
+- **Title:** Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+
+#### Description
+
+Primeiro bloco do plano da GUI própria, que pertence ao [KB-431](#kb-431) e começa a implementação dele. O bloco já está em andamento e mantém o número e o conteúdo que tem no quadro. Ele dá ao renderizador 2D o que a GUI nova precisa para desenhar sem o Dear ImGui e tira a fonte padrão do pacote do Dear ImGui. Não espera nenhum bloco do contrato de plugins, porque não muda nada que um plugin alcança.
+
+Itens:
+
+1. Uma pilha de transformações em `graphics2d::Renderer2D`, com `pushTransform(const math::Transform2D&)` e `popTransform`, aplicada a todo desenho do canvas atual (sprites, formas, texto, malhas, traços, nine-slices e vidro) em `engine/src/2d/graphics/Renderer2D.cpp` e nos batchers, sem alocar depois de aquecida.
+2. Uma pilha de tintas, `pushTint(math::Color)` e `popTint`, que multiplica a cor de todo desenho.
+3. O desenho público de um texto já diagramado, `Renderer2D::drawText(const text::Layout&, math::Vec2, const text::Style&, const DrawOrder&)`, a partir do `drawTextLayout` privado, ou o glyph run do [KB-381](#kb-381) se aquele cartão entrar antes.
+4. Recortes arredondados por uma máscara com a forma de um retângulo arredondado, `pushClip(const math::Rect&, float radius)`, desenhada com o programa de formas.
+5. O Lua ganha nos canvases de `haylen.graphics2d` o `canvas:pushTransform`, o `pushTint`, o `drawText` com um layout de `haylen.text` e o `pushClip` arredondado.
+6. O mesmo arquivo Roboto Medium, com a sua licença, vai para `engine/fonts/`, e o `engine/CMakeLists.txt` passa a embuti-lo de lá em vez de `${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf`, com os mesmos bytes, para nenhum texto mudar.
+
+Testes: em `engine/tests/2d/graphics/`, sobre os quadros que o `gpu::NullDevice` grava, uma forma girada e escalada cai onde a transformação manda, pushes aninhados se compõem e a tinta multiplica a cor de cada tipo de desenho. Um layout desenhado duas vezes não aloca. Um teste de imagem confere o recorte arredondado contra uma referência. Os testes de Lua ficam em `engine/lua/tests/2d/graphics/`. Uma verificação confere que os bytes da fonte são os mesmos de antes.
+
+Docs: `docs/2d/graphics.md` e `docs/lua-api/graphics2d.md` descrevem as pilhas, o desenho de texto e os recortes arredondados.
+
+Portões: os de todo bloco do plano, que são `haylen engine format --check`, `uv run pytest`, `haylen test` com `HAYLEN_WARNINGS_AS_ERRORS` e, na máquina Linux do lote, `haylen test --compiler gcc`, o projeto de testes inteiro em `haylen-headless samples/tests`, capturas antes e depois das categorias `interface`, `text` e `accessibility` no player de desktop com Metal e no navegador com WebGPU e WebGL2, os testes de UI de `samples/tests/ui-tests` no simulador do iOS e no emulador do Android e os testes de alocação do quadro repetido da UI. Como o bloco muda shaders, o tempo de GPU dos programas alterados é medido numa camada que cobre a tela no Adreno 610 dos celulares do lote e no iPhone do dono, contra os números de antes.
+
+#### Acceptance criteria
+
+- [ ] O `pushTransform`, o `pushTint`, o `drawText` e o `pushClip` arredondado existem em C++ e em Lua, com testes sobre os quadros gravados e um teste de imagem do recorte.
+- [ ] Desenhar o mesmo layout duas vezes e repetir um quadro com transformações não alocam, conferido pelo `test::AllocationTracker`.
+- [ ] A fonte padrão vem de `engine/fonts/` com a sua licença e os mesmos bytes, e as capturas de `interface` e `text` ficam iguais.
+- [ ] O tempo de GPU dos programas alterados no Adreno 610 e no iPhone do dono não piorou.
+- [ ] Os portões de todo bloco passaram, e os docs descrevem as capacidades novas.
+
+#### Attachments
+
+- None
+
+### KB-478
+
+- **Title:** Bloco 2 da GUI: identidade dos nós com estado guardado e invalidação
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431). O bloco dá a cada nó da GUI uma identidade própria da engine, guarda o estado transitório pela chave do nó em vez do armazenamento do Dear ImGui e marca só o que cada mudança de propriedade invalida. Não espera nenhum bloco do contrato de plugins.
+
+Itens:
+
+1. O `ui::NodeHandle` (índice e geração) e uma tabela de nós em cada GUI que entrega handles e detecta handles velhos, em `engine/include/haylen/ui/NodeHandle.hpp` e `engine/src/ui/NodeTable.cpp`.
+2. A `ui::NodeKey`, feita do id ou do tipo e da posição entre os irmãos sob a chave do pai, que substitui o `Component::key` e o `ImGuiID` que ele guarda, e o `ui::TargetId` (handle e parte).
+3. O `ui::NodeStateStore` de cada GUI, que guarda o estado transitório pela chave através de `replaceChildren` e do hot reload: foco, toque pressionado, posição da rolagem, estado aberto e, nos blocos seguintes, a sessão de edição, os estilos resolvidos e a vista nativa do nó. O estado que o armazenamento do Dear ImGui guardava por id, a rolagem das janelas filhas e o estado aberto das árvores e dos acordeões, passa para ele.
+4. O `ui::InteractionState` com todos os estados da seção 6.5 do desenho (hovered, pressed, focused, focus visible, focus within, selected, checked, indeterminate, expanded, disabled, read only, invalid, editing, empty, dragging, drop target e loading) em cada componente, preenchido por enquanto a partir do estado do item do Dear ImGui e lido pelo `Widgets` em vez de consultas ao Dear ImGui.
+5. A `ui::Invalidation` (pintura, estilo, layout, estrutura e acessibilidade) com bits sujos em cada componente, e cada leitura de propriedade do `PropertyReader` declara o que invalida, tipo por tipo em `engine/src/ui/components/`.
+6. O `Gui::set` marca só o que cada propriedade alterada invalida, e cada GUI mantém a lista dos nós sujos num armazenamento que guarda a sua capacidade.
+
+Testes em `engine/tests/ui/`: slots reaproveitados e handles velhos, uma subárvore reconstruída que mantém o foco, a rolagem e o estado aberto, uma mudança de texto que marca pintura e layout e uma mudança de cor que marca só pintura.
+
+Docs: a seção do modelo de nós em `docs/ui/ui.md`.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`, porque o bloco mexe em tempos de vida e memória.
+
+#### Acceptance criteria
+
+- [ ] Os nós têm handle, chave e alvo próprios, e nenhum componente guarda um `ImGuiID` como chave.
+- [ ] Uma subárvore reconstruída por `replaceChildren` ou pelo hot reload mantém o foco, a rolagem e o estado aberto, com testes.
+- [ ] Cada propriedade declara o que invalida, e os testes provam que uma cor marca só pintura e um texto marca pintura e layout.
+- [ ] Os portões de todo bloco e os sanitizers de memória e de threads passaram, e o `docs/ui/ui.md` descreve o modelo de nós.
+
+#### Attachments
+
+- None
+
+### KB-479
+
+- **Title:** Bloco 3 da GUI: propriedades e eventos tipados dos componentes
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 8
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-478](#kb-478), Bloco 4 do contrato de plugins, [KB-363](#kb-363)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431) e leva para ele o [KB-395](#kb-395), que entrou no [KB-431](#kb-431) e cuja parte de superfícies vem no bloco 30. O bloco tira o JSON de dentro do C++ da UI: as propriedades de cada tipo de componente ficam no registro de tipos da engine e os eventos passam a ser tipos do C++. Espera o bloco 4 do contrato de plugins, porque as propriedades e os eventos dos tipos atravessam o contrato pelo registro de tipos.
+
+Itens:
+
+1. Cada tipo de componente ganha um `describe(core::TypeBuilder<Kind>&)` estático com as suas propriedades, as marcas `inspect` e `animate`, as faixas e as unidades, as suas partes e os seus estados próprios, e o plugin de UI registra os tipos no registro de tipos da engine quando inicia.
+2. O `PropertyReader` lê JSON e tabelas de Lua pelas descrições, com as mesmas mensagens, então cada nome de propriedade é escrito uma vez só.
+3. O `Gui::getProperties` e o `gui:get` leem os valores atuais pelo registro, e a segunda cópia das propriedades em JSON dentro de `ui::Gui` sai.
+4. O `ui::Event` (nome e JSON) dá lugar a eventos tipados aninhados em cada tipo, como `Button::Clicked`, `Slider::Changed` e `TextField::Submitted`, registrados como eventos e enfileirados por GUI num armazenamento que guarda a sua capacidade. O C++ escuta pelo tipo.
+5. Cada evento tipado chega ao Lua como uma tabela dos seus campos registrados, então cada handler e cada listener de Lua recebe o mesmo que recebe hoje. Os testes de Lua de `engine/lua/tests/ui/` continuam verdes sem mudança, o que prova isso.
+6. Os tweens animam pelo nome as propriedades marcadas com `animate`, através do `core::PropertyTrack`.
+
+Testes: um clique entregue ao C++ e ao Lua depois de aquecido não aloca, o registro lista todo tipo com as suas partes, e as mensagens de valores errados de propriedades continuam as mesmas.
+
+Docs: `docs/ui/ui.md` para propriedades e eventos, e `docs/core/types.md` para os tipos da UI no registro.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] Todo tipo de componente está no `core::TypeRegistry` com as suas propriedades, partes e estados, e o `PropertyReader` lê por essas descrições.
+- [ ] O `ui::Event` com JSON e a segunda cópia das propriedades saíram, e os eventos são tipados no C++ e chegam ao Lua como antes, com os testes de Lua inalterados e verdes.
+- [ ] Um tween anima uma propriedade de um componente pelo nome, com teste.
+- [ ] Um clique entregue ao C++ e ao Lua não aloca depois de aquecido, conferido pelo `test::AllocationTracker`.
+- [ ] Os portões de todo bloco passaram, e os docs descrevem o estado novo.
+
+#### Attachments
+
+- None
+
+### KB-480
+
+- **Title:** Bloco 4 da GUI: o motor de layout por restrições
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 9
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-479](#kb-479), Bloco 4 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-431](#kb-431) e cobre a parte de layout do [KB-275](#kb-275), que fecha com o bloco 13. O bloco separa a medida e o arranjo do desenho: o layout passa a ser um motor próprio por restrições, com cache e fronteiras de relayout, e o desenho só usa o retângulo arranjado. Espera o bloco 4 do contrato de plugins, porque a interface de um tipo de componente é escrita uma vez como registro do contrato.
+
+Itens:
+
+1. `ui::Constraints` (mínimo e máximo por eixo com os modos exato, no máximo e sem limite), `ui::LayoutContext` e `ui::LayoutStats`, em `engine/src/ui/layout/`.
+2. `Component::measure` e `Component::arrange` em volta de `measureContent(LayoutContext&, const Constraints&)` e `arrangeContent`, com margens, preenchimentos, tamanhos fixos, mínimos e máximos, porcentagens do pai e proporção como `clampWidth`, `boundWidth` e `fitAspect` fazem hoje, e os lados lógicos (`start`, `end`, `horizontal` e `vertical`) ao lado dos físicos.
+3. O cache de layout dentro do nó (o último arranjo e um anel de quatro medidas) com as regras de compatibilidade do desenho, o arredondamento das bordas em pixels, a propagação do sujo até as fronteiras de relayout e a lista de raízes de relayout por GUI, diagramadas a cada quadro antes do desenho.
+4. Os contêineres portados: `column`, `row` com quebra e `alignItems = 'baseline'`, `grid`, `stack`, `scroll`, `safeArea`, âncoras, `tabs`, `accordion`, `carousel`, `card`, `panel`, `formField`, `settingsForm` e `collection` pelo `SizeCache`, e `position = 'absolute'` com `inset`, `zIndex` e `overflow` em todo nó.
+5. A medida de todo tipo folha portada, com os layouts de texto guardados no nó e a primeira linha de base de um texto informada.
+6. O `Component::render` desenha no retângulo arranjado e para de medir, então o desenho não decide mais tamanhos. Os caches de medida do `Context` que o layout substitui saem.
+7. Os contadores de layout aparecem na janela de estatísticas e em `debug.stats()`.
+
+Testes: os `LayoutTests`, os `AnchorTests` e os testes de layout de cada tipo continuam verdes. Entram testes de acerto do cache, de fronteiras (uma mudança num item de lista diagrama só a sua linha), de lados lógicos da direita para a esquerda, de linhas de base de um rótulo e de um campo numa linha, de filhos absolutos com `zIndex` na ordem de pintura e de toque, de arredondamento sem frestas em escalas fracionárias e um teste de alocação do relayout de uma folha numa lista longa.
+
+Demonstração: o teste `GUI-038` (Layout), ou o próximo código livre da categoria, em `samples/tests/source/categories/interface/`, listado em `samples/tests/README.md`, mostra uma linha alinhada pela linha de base, um selo posto em posição absoluta num cartão, irmãos reordenados por `zIndex`, um contêiner que um slider estreita até os filhos quebrarem de linha e os contadores de layout ao vivo, com o cartão do código da árvore.
+
+Docs: a seção de layout de `docs/ui/ui.md`, `docs/lua-api/ui.md` para as propriedades novas e `docs/lua-api/debug.md` para os contadores.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] Todo tipo de componente mede e arranja pelo protocolo de restrições, e o desenho não mede mais nada.
+- [ ] O cache, as fronteiras de relayout, os lados lógicos, as linhas de base, os filhos absolutos e o arredondamento têm testes, e os testes de layout de antes continuam verdes.
+- [ ] O relayout de uma folha numa lista longa não aloca, conferido pelo `test::AllocationTracker`.
+- [ ] O teste `GUI-038` do projeto de testes mostra cada capacidade de forma interativa, com o cartão de código.
+- [ ] Os portões de todo bloco passaram, e os docs e a referência descrevem as propriedades e os contadores novos.
+
+#### Attachments
+
+- None
+
+### KB-481
+
+- **Title:** Bloco 5 da GUI: o programa de caixas do renderizador 2D
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 8
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-477](#kb-477), Bloco 4 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-431](#kb-431). O bloco dá ao renderizador 2D a caixa da seção 7 do desenho, que a GUI usa para pintar todo nó e toda parte: cantos de dois raios, bordas por lado, formas de canto, gradientes e sombras analíticas, cada recurso numa variante que só os seus desenhos pagam. Espera o bloco 4 do contrato de plugins, porque os pintores são escritos uma vez como registros do contrato.
+
+Itens:
+
+1. O programa de formas de `engine/shaders/` e o seu batcher em `engine/src/2d/graphics/` desenham a caixa: quatro cantos com dois raios cada, cobertura da função implícita sobre o comprimento do seu gradiente para cantos elípticos, larguras de borda por lado com o traço por dentro, centrado ou por fora, e o contorno pelos mesmos cantos.
+2. As formas de canto `cut` e `superellipse` com o seu expoente, e o canto `continuous` com o expoente e a extensão medidos contra capturas dos controles do sistema do iOS no simulador, na variante `box_shape`.
+3. Cores de borda por lado com as junções pela diagonal de cada canto (`box_sides`), e bordas tracejadas e pontilhadas pelo comprimento ao longo da borda, ajustadas a um número inteiro de traços por lado (`box_dashed`).
+4. Gradientes lineares, radiais e cônicos lidos de uma textura de rampas que o renderizador empacota e guarda, uma linha por gradiente, reaproveitada entre quadros (`box_gradient`), para o fundo e para a borda.
+5. Sombras analíticas como um quad por sombra (`shadow`), externas e internas, com espalhamento e os cantos da caixa, sem passe fora da tela.
+6. O Lua ganha `canvas:drawBox(rect, box)` em `haylen.graphics2d`, com uma tabela de caixa de nomes iguais aos do modelo de estilo (`background`, `border`, `radius`, `cornerShape`, `shadows` e `outline`), e o C++ ganha `Renderer2D::drawBox(const math::Rect&, const graphics2d::Box&)`.
+
+Testes em `engine/tests/2d/graphics/`: a variante que cada recurso escolhe nos quadros gravados, com uma caixa simples mantendo o programa de hoje, testes de imagem contra referências para cantos elípticos, cores por lado, tracejados, cada forma de canto, cada gradiente e as sombras internas e externas, rodados nos testes de GPU de cada dispositivo, e um teste de alocação de um quadro de cem caixas desenhado duas vezes.
+
+Medida: o tempo de GPU de cada variante numa camada que cobre a tela, no Adreno 610 e no iPhone do dono, contra o retângulo arredondado simples, com os números escritos em `docs/2d/graphics.md`.
+
+Demonstração: o teste `SPR-023` (Boxes), ou o próximo código livre da categoria de sprites, mostra uma caixa em que um painel de sliders e escolhas muda cada propriedade, ao lado de uma grade de caixas com cada recurso, com o cartão da chamada de `canvas:drawBox`.
+
+Docs: `docs/2d/graphics.md` (caixas) e `docs/lua-api/graphics2d.md`.
+
+Portões: os de todo bloco do plano, mais as capturas da categoria de sprites e o tempo de GPU dos programas alterados no Adreno 610 e no iPhone do dono.
+
+#### Acceptance criteria
+
+- [ ] O `drawBox` existe em C++ e em Lua com cantos elípticos, formas de canto, bordas por lado, tracejados, gradientes e sombras, cada recurso na sua variante.
+- [ ] Os testes de imagem passam nos testes de GPU de cada dispositivo, e uma caixa simples mantém o programa de hoje.
+- [ ] O quadro de cem caixas desenhado duas vezes não aloca, conferido pelo `test::AllocationTracker`.
+- [ ] Os tempos de GPU de cada variante no Adreno 610 e no iPhone do dono estão medidos e escritos em `docs/2d/graphics.md`.
+- [ ] O teste `SPR-023` mostra cada recurso de forma interativa, com o cartão de código, e os portões de todo bloco passaram.
+
+#### Attachments
+
+- None
+
+### KB-482
+
+- **Title:** Bloco 6 da GUI: listas de desenho com o pintor e o replay
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 8
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-477](#kb-477), [KB-480](#kb-480), Bloco 4 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-431](#kb-431). O bloco faz cada nó gravar o que pinta numa lista de desenho própria, só quando a pintura está suja, e reproduz as listas pelo renderizador 2D com a transformação e a tinta de cada nó. Assim um quadro que repete o anterior não grava nada de novo, e a GUI deixa de remodelar os vértices do Dear ImGui. As capturas ficam iguais.
+
+Itens:
+
+1. A `ui::DrawList`, uma arena plana de comandos que guarda a sua capacidade, e o `ui::Painter` com `drawBox`, `drawShadows`, `drawShape`, `drawText`, `drawImage`, `drawNineSlice`, `drawOutline`, `pushClip`, `pushFade` e `drawChildren`, em `engine/src/ui/paint/`.
+2. O `ui::Widgets` e o desenho de cada tipo passam para `paint(PaintContext&, Painter&)` com os valores de tema de hoje, gravando só quando a pintura está suja.
+3. O `ui::DrawListPlayer`, que reproduz uma GUI com a transformação e a tinta de cada nó pelas pilhas do renderizador do bloco 1. O `Component::reshape` e o `reshapeSince` saem.
+4. O cursor de texto, a seleção, o anel de foco e o destaque de hover ganham listas pequenas próprias, para piscar ou mudar sem regravar o nó.
+5. O replay passa por callbacks de desenho da janela do Dear ImGui de cada GUI por enquanto, para a ordem com o que o Dear ImGui ainda desenha ficar certa.
+
+Testes: os `SmoothEdgeTests`, `TransformTests`, `StyleTests` e `ThemeTests` continuam verdes. Entram testes de que o piscar do cursor e uma mudança de hover não gravam texto, e testes de alocação de um quadro repetido, de uma mudança de hover e de um tween de escala.
+
+Capturas: todo teste da categoria `interface` em três escalas, nos temas claro, escuro e de alto contraste e com transparência reduzida, iguais antes e depois.
+
+Docs: a seção de desenho de `docs/ui/ui.md`.
+
+Portões: os de todo bloco do plano, e a matriz completa do CI no fim deste bloco, que fecha o primeiro grupo.
+
+#### Acceptance criteria
+
+- [ ] Todo tipo de componente pinta pelo `ui::Painter` numa `ui::DrawList`, e o `Component::reshape` e o `reshapeSince` saíram.
+- [ ] O cursor, a seleção, o foco e o hover mudam sem regravar o texto do nó, com testes.
+- [ ] O quadro repetido, uma mudança de hover e um tween de escala não alocam, conferido pelo `test::AllocationTracker`.
+- [ ] As capturas de `interface` em três escalas e em cada tema ficam iguais antes e depois.
+- [ ] Os portões de todo bloco e a matriz completa do CI passaram, e o `docs/ui/ui.md` descreve o desenho.
+
+#### Attachments
+
+- None
+
+### KB-483
+
+- **Title:** Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 9
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-479](#kb-479), [KB-481](#kb-481), [KB-482](#kb-482)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431) e entrega a meta que o dono subiu em 2026-12-07: a GUI controla e estiliza cada detalhe de cada componente, cada borda, cor, raio, tamanho, margem, preenchimento, sombra e elevação. O estilo vem do tipo, da sua variante, de classes, do próprio nó e dos seus estados e condições, sem seletores sobre a árvore, como o dono confirmou. Os temas que já existem ganham estilos de componente que reproduzem o visual de hoje, então as capturas ficam iguais.
+
+Itens:
+
+1. `ui::BoxStyle`, `ui::TextStyle`, `ui::Effects`, `ui::Paint`, `ui::Edges`, `ui::Corners`, `ui::BorderSide` e `ui::Shadow` em `engine/include/haylen/ui/style/`, cada um descrito pelo `core::TypeBuilder` com as marcas `inspect` e `animate`, e o leitor de valores de estilo (comprimentos, porcentagens, cores em toda forma da seção 6.3 do desenho, papéis do tema e pinturas) com as mensagens do `PropertyReader`.
+2. Partes: cada tipo lista as suas partes na sua descrição, pela tabela da seção 6.4 do desenho, e um estilo guarda um bloco por parte.
+3. Blocos de estado e de condição com chaves unidas por ponto, na ordem fixa do desenho, e as condições da GUI e do sistema (`compact`, `regular`, `portrait`, `landscape`, `dark`, `light`, `highContrast`, `forcedColors`, `reducedMotion`, `reducedTransparency`, `rtl`, `coarsePointer`, `finePointer`, `hoverCapable`, `screenReader` e os nomes das plataformas).
+4. O `ui::ResolvedStyle` e a resolução pelas camadas da seção 6.6 do desenho (os padrões do tipo, o estilo e a variante do componente, as classes e o `style` do nó), com as propriedades de texto herdadas, um cache por conjunto de estados num armazenamento da GUI que guarda a sua capacidade e a invalidação de cada propriedade resolvida.
+5. Os estilos de componente de cada tipo nos temas embutidos, lidos das métricas e superfícies de hoje para as capturas de `interface` ficarem iguais, e cada tipo pinta o nó e as partes com `drawBox` a partir do estilo resolvido.
+6. O `style`, o `class` e o `variant` em todo nó no Lua, `gui:setStyle(id, style)` e `Gui::setStyle` no C++. O `Style` de hoje fica como o leitor dos papéis do tema que um estilo nomeia.
+
+Testes em `engine/tests/ui/style/` e `engine/lua/tests/ui/`: a precedência das camadas com um nó em hover cujo fundo próprio vence a cor de hover do tema, chaves com ponto que pedem os dois estados, condições que trocam com a classe de largura da GUI e com o modo escuro do sistema, a herança das propriedades de texto, um hover que troca para um estilo resolvido em cache sem alocar, uma mudança de cor que marca só pintura, uma largura de borda que marca layout, e cada mensagem de erro de um valor errado.
+
+Demonstração: o teste `GUI-039` (Style playground), ou o próximo código livre da categoria, mostra um botão, um cartão, um toggle e um slider cujas propriedades e partes um painel muda ao vivo (cada lado, cada canto, a forma dos cantos, bordas com estilos, sombras, contorno e gradientes), com chaves que forçam hover, pressed, focus visible, selected e disabled, e um cartão que imprime a tabela de estilo que o painel monta.
+
+Docs: um guia novo, `docs/ui/styles.md`, com cada propriedade, valor, parte, estado, condição e a precedência, listado em `docs/ui/README.md`, e a referência de estilo em `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano, com as capturas de `interface` iguais antes e depois.
+
+#### Acceptance criteria
+
+- [ ] Cada propriedade de estilo de cada parte de cada tipo se define pelo tema, pela variante, por classes e pelo nó, com estados e condições, em C++ e em Lua.
+- [ ] A precedência, as chaves com ponto, as condições, a herança e as mensagens de erro têm testes.
+- [ ] Um hover que troca de estilo resolvido não aloca, e as invalidações de pintura e de layout de cada propriedade têm testes.
+- [ ] Os temas embutidos reproduzem o visual de hoje, com as capturas de `interface` iguais antes e depois.
+- [ ] O teste `GUI-039` mostra cada propriedade de forma interativa com o cartão de código, o guia `docs/ui/styles.md` existe e os portões de todo bloco passaram.
+
+#### Attachments
+
+- None
+
+### KB-484
+
+- **Title:** Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-483](#kb-483)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431). O bloco amplia o arquivo de tema com paleta, tokens, estilos de componente e classes, troca de tema animada e recarregada sem perder o estado, cores forçadas do sistema e a escala de texto de cada plataforma pela curva dela. Os temas que já existem mantêm as seções de hoje (`colors`, `metrics`, `fonts`, `surfaces` e `sounds`) como tokens do sistema e continuam iguais.
+
+Itens:
+
+1. O arquivo de tema ganha `palette`, `tokens` (as escalas de espaço, raio, elevação com pares de sombra e tinta, durações de movimento, curvas, molas, a escala tipográfica e a densidade), `components` (tipo, variante, partes e estados) e `classes`, e todo valor de estilo lê referências a tokens, em `engine/src/ui/Theme.cpp` e no `ThemeLibrary`.
+2. Uma troca de tema marca só os nós cujo tipo lê um token que mudou, pelos tokens que cada tipo lista na sua descrição.
+3. O `ui.setTheme(theme, {transition = ...})` interpola cada valor resolvido de cada GUI até o tema novo, e o hot reload de um tema ou de uma classe mantém o foco, a rolagem e a seleção.
+4. A variante `forcedColors`, lida dos temas de contraste do Windows e do `forced-colors` dos navegadores pelo `platform::Theme`, mapeia os papéis de cor para as cores do sistema.
+5. A escala tipográfica segue a curva de cada plataforma: `UIFontMetrics` nas plataformas da Apple, `TypedValue.applyDimension` com `COMPLEX_UNIT_SP` no Android (não linear a partir do Android 14), o zoom e o tamanho de fonte do navegador na web e o fator de escala de texto do Windows e do Linux, com `maxTextScale` nos nós.
+6. O JSON Schema do arquivo de tema em `tools/haylen/schemas/theme.schema.json`, com um teste de pytest que confere todo tema do repositório contra ele.
+
+Testes: referências a tokens resolvidas e seguidas numa troca de tema, uma troca que repinta só os tipos que leem um token alterado, uma troca animada que termina nos valores exatos do tema novo, um reload que mantém o foco e a rolagem, e a escala tipográfica nos maiores tamanhos de texto do iOS e do Android 14, no simulador e no emulador, comparada com os tamanhos do próprio sistema.
+
+Demonstração: o teste `GUI-040` (Tokens and themes), ou o próximo código livre da categoria, mostra uma tela de formulários, listas e cartões sob paletas, densidades e escalas de elevação que um painel troca, com escuro, alto contraste e cores forçadas, a troca de tema animada e um cartão com a parte do arquivo de tema que o painel mudou.
+
+Docs: `docs/ui/styles.md` (tokens e temas), a seção de temas de `docs/ui/ui.md` e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] O arquivo de tema tem paleta, tokens, componentes e classes com o seu JSON Schema, e todo tema do repositório passa pelo schema.
+- [ ] Uma troca de tema repinta só o que lê um token alterado, anima até os valores exatos do tema novo e, no hot reload, mantém o foco, a rolagem e a seleção, com testes.
+- [ ] As cores forçadas do Windows e dos navegadores e a escala de texto de cada plataforma chegam ao estilo, com os tamanhos conferidos contra o sistema no simulador do iOS e no emulador do Android.
+- [ ] O teste `GUI-040` mostra cada capacidade de forma interativa com o cartão de código, e os temas que já existiam continuam iguais nas capturas.
+- [ ] Os portões de todo bloco passaram, e os docs descrevem tokens e temas.
+
+#### Attachments
+
+- None
+
+### KB-485
+
+- **Title:** Bloco 9 da GUI: transições com molas e a animação do layout
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 8
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-482](#kb-482), [KB-483](#kb-483)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431). O bloco faz todo valor de estilo mudar com transição, por curva ou por mola que guarda a velocidade, faz nós entrarem e saírem com movimento, anima o layout sem diagramar de novo e leva um elemento compartilhado de uma tela para a outra na navegação. O movimento reduzido do sistema vale para tudo.
+
+Itens:
+
+1. O `ui::MotionSet`, um pool por GUI que guarda a sua capacidade, com a interpolação de cada valor tipado de estilo pelas regras da seção 8 do desenho (cores em Oklab com alfa pré-multiplicado, gradientes parada por parada, listas de sombras e de filtros completadas, comprimentos por lado e por canto, expoentes de canto, transformações decompostas e valores discretos na metade), em `engine/src/ui/motion/`.
+2. O `transition` e o `transitions` nos estilos, com durações, atrasos, curvas (tokens e Béziers cúbicas) e molas que guardam a velocidade quando o alvo muda, sempre partindo do valor que está na tela.
+3. O `appear` e o `disappear`, com um nó que sai ficando inerte e sem foco até o seu movimento terminar.
+4. O `animateLayout` nos contêineres, que desenha os filhos nos lugares antigos e anima a diferença pelas transformações do replay, então o layout roda uma vez só.
+5. O `transitionId`, que o `ui::NavigationStack` usa para levar um nó da tela que sai até o nó da tela que chega.
+6. O movimento reduzido termina de uma vez as transições `decorative` e encurta as `essential` para um cross-fade, e um movimento em andamento pede quadros até assentar quando o `window.redraw` é `onChange`.
+
+Testes: cada regra de interpolação com valores conhecidos, um toque solto na metade que volta do valor que está na tela, uma mola com o alvo trocado duas vezes que mantém a velocidade, um nó que some e sai da GUI só quando o movimento termina, um item removido com `animateLayout` cujos irmãos deslizam sem um segundo layout, o movimento reduzido, e testes de alocação de um hover com transição e de uma mola com o alvo trocado.
+
+Demonstração: o teste `GUI-041` (Transitions and springs) mostra botões, toggles e cartões com cada curva e cada mola lado a lado, com sliders de rigidez e amortecimento, e o teste `GUI-042` (Layout motion) mostra uma lista cujos itens entram, saem e trocam de ordem com `animateLayout` e uma grade de fotos que abre uma tela de detalhe por um elemento compartilhado, cada um com o seu cartão de código e com os próximos códigos livres da categoria.
+
+Docs: uma seção de movimento em `docs/ui/styles.md`, `docs/ui/navigation.md` para os elementos compartilhados e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`.
+
+#### Acceptance criteria
+
+- [ ] Todo valor de estilo anima com curva ou mola a partir do valor na tela, e cada regra de interpolação tem teste.
+- [ ] O `appear`, o `disappear`, o `animateLayout` e o `transitionId` funcionam em C++ e em Lua, com testes, e o layout não roda duas vezes numa animação de layout.
+- [ ] O movimento reduzido encurta ou termina cada transição pela sua categoria, e um app em `onChange` recebe quadros até o movimento assentar, com testes.
+- [ ] Um hover com transição e uma mola com o alvo trocado não alocam, conferido pelo `test::AllocationTracker`.
+- [ ] Os testes `GUI-041` e `GUI-042` mostram cada capacidade de forma interativa com os cartões de código, e os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-486
+
+- **Title:** Bloco 10 da GUI: efeitos de grupo com filtros e máscaras
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 8
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-481](#kb-481), [KB-483](#kb-483)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431). O bloco dá aos nós opacidade de grupo, filtros, backdrops, máscaras, modos de mistura e recortes por forma, e leva os mesmos efeitos aos grupos de `haylen.graphics2d`, com o custo de cada efeito limitado pela área e medido numa GPU modesta.
+
+Itens:
+
+1. O `opacity` de um nó com filhos que se sobrepõem, o `filter` e o `mask` desenham a subárvore como um grupo do renderizador, e uma opacidade ou tinta simples multiplica as cores sem grupo, decidido por nó pelos limites dos filhos.
+2. Filtros no fim de um grupo em `Renderer2D`: as funções de cor juntadas numa matriz de cor só enquanto o grupo compõe, e o `blur` e o `dropShadow` pelas imagens de meio tamanho que o vidro usa, com o custo limitado pela área.
+3. O `backdrop` como vidro (o de hoje) ou como uma lista de funções de filtro aplicadas ao que fica atrás da forma, pelo caminho de backdrop dos desenhos de vidro.
+4. Máscaras de gradientes e de imagens nos grupos, e o `blendMode` e o `clip` (`bounds`, `shape` ou um caminho) nos nós.
+5. Filtros e máscaras nos grupos de `haylen.graphics2d`, `canvas:beginGroup{filter = ..., mask = ...}`, como toda capacidade 2D.
+
+Testes: testes de imagem de cada função de filtro, do desfoque e da sombra projetada, de máscaras e de recortes com formas arredondadas nos testes de GPU de cada dispositivo, a escolha entre um grupo e uma tinta simples, e testes de alocação de um quadro repetido com um grupo desfocado.
+
+Medida: o tempo de GPU de cada filtro e de um grupo desfocado no Adreno 610, escrito em `docs/2d/graphics.md`.
+
+Demonstração: o teste `GUI-043` (Effects), ou o próximo código livre da categoria, mostra um cartão de foto com cada função de filtro em sliders, um backdrop desfocado e um fosco sobre um fundo que se move, uma máscara de gradiente que esmaece uma lista e os modos de mistura, com o cartão de código.
+
+Docs: a seção de efeitos de `docs/ui/styles.md`, `docs/2d/graphics.md` e `docs/lua-api/graphics2d.md`.
+
+Portões: os de todo bloco do plano, mais as capturas das categorias de sprites e de gráficos 2D e o tempo de GPU dos programas alterados no Adreno 610 e no iPhone do dono.
+
+#### Acceptance criteria
+
+- [ ] Opacidade de grupo, filtros, backdrops, máscaras, modos de mistura e recortes funcionam nos nós da GUI e nos grupos de `haylen.graphics2d`, com testes de imagem em cada dispositivo de GPU.
+- [ ] Uma opacidade simples não abre grupo, com teste da escolha.
+- [ ] Um quadro repetido com um grupo desfocado não aloca, conferido pelo `test::AllocationTracker`.
+- [ ] Os tempos de GPU de cada filtro estão medidos no Adreno 610 e escritos nos docs.
+- [ ] O teste `GUI-043` mostra cada efeito de forma interativa com o cartão de código, e os portões de todo bloco passaram.
+
+#### Attachments
+
+- None
+
+### KB-487
+
+- **Title:** Bloco 11 da GUI: camadas e o roteador de input
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-478](#kb-478), [KB-482](#kb-482), Bloco 3 do contrato de plugins, Bloco 4 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-431](#kb-431) e é o estágio de UI que o [KB-383](#kb-383) espera. O bloco cria a pilha de camadas da UI, o ponto de extensão que plugins usam para pôr camadas próprias acima ou abaixo das GUIs, e o roteador de input que entrega os eventos da plataforma camada por camada. Tudo o que ainda roda no Dear ImGui passa a morar numa camada interna, a `ui::ImGuiLayer`, atrás da mesma interface que os plugins usam, e cada bloco seguinte tira algo dela. Espera os blocos 3 e 4 do contrato de plugins, porque camadas e filtros de input são registros do contrato e o input roda no estágio `input`.
+
+Itens:
+
+1. A `ui::Layer` (ordem, teste de toque, ponteiro, teclas, texto, desenho, `isAnimating` e provedor de acessibilidade) e a `ui::LayerStack`, com `UiPlugin::addLayer(layer, lifetime)`, em cabeçalhos públicos.
+2. O `ui::InputRouter` com `PointerEvent` (com a pressão, a inclinação, a rotação e o hover da caneta), `KeyEvent`, `TextEvent` e `ActionEvent`, que recebe os eventos da plataforma em `UiPlugin::event`, enfileira e trata no começo do quadro, camada por camada a partir do topo.
+3. O `ui::Backend` e tudo o que o Dear ImGui ainda desenha e alimenta entram na `ui::ImGuiLayer` interna, então o roteador alimenta o Dear ImGui só por essa camada.
+4. O `ui.usingPointer()`, o `ui.usingKeyboard()`, o `UiPlugin::isUsingPointer` e o `isUsingKeyboard` respondem pelo roteador.
+5. O roteador é o estágio de UI do [KB-383](#kb-383): `handle(const platform::Event&)` responde se a UI tomou o evento.
+6. A camada de depuração fica no topo, e as janelas de depuração vão para ela, ainda desenhadas pelo Dear ImGui dentro dela.
+
+Testes em `engine/tests/ui/`: a ordem das camadas, uma camada de teste que toma o ponteiro sobre uma GUI, uma camada de teste abaixo das GUIs do app, e as respostas de `usingPointer` e `usingKeyboard`.
+
+Docs: a seção de input de `docs/ui/ui.md` e a seção de extensão de `docs/core/architecture.md`.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`, e a matriz completa do CI no fim deste bloco, que fecha o segundo grupo.
+
+#### Acceptance criteria
+
+- [ ] Um plugin acrescenta uma camada acima ou abaixo das GUIs pela interface pública e recebe ponteiro, teclas e desenho, com testes.
+- [ ] Todo evento da plataforma passa pelo `ui::InputRouter`, e o Dear ImGui só recebe input pela `ui::ImGuiLayer`.
+- [ ] O `ui.usingPointer()` e o `ui.usingKeyboard()` respondem pelo roteador, com testes.
+- [ ] Os portões de todo bloco, os sanitizers e a matriz completa do CI passaram, e os docs descrevem as camadas e o roteador.
+
+#### Attachments
+
+- None
+
+### KB-488
+
+- **Title:** Bloco 12 da GUI: o modelo de documento de texto e o `haylen.text`
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-431](#kb-431)
+
+#### Description
+
+Pertence ao [KB-432](#kb-432), cujo editor de texto e editor de código nos blocos 31 a 34 ficam sobre este modelo, e os campos de texto do bloco 18 também. O bloco não depende de nada da GUI e corre em paralelo com os blocos 1 a 11. Ele já está em andamento e mantém o número e o conteúdo que tem no quadro. Não espera nenhum bloco do contrato de plugins.
+
+Itens:
+
+1. O `text::Document`, uma rope em árvore B com somas de bytes, pontos de código, unidades UTF-16 e linhas, instantâneos imutáveis e conversões entre unidades, em `engine/include/haylen/text/Document.hpp` e `engine/src/text/`.
+2. O `text::ChangeSet` com `map`, `compose` e `invert`, e a `text::Transaction`.
+3. A `text::Selection` com vários intervalos, um intervalo principal, colunas de destino, junção de intervalos e o modo retangular.
+4. A `text::History` com agrupamento por tipo de edição e por pausa, grupos, um limite por grupos e a revisão salva.
+5. O `text::RangeSet`, mapeado pelos change sets.
+6. As `text::LineHeights`, uma árvore de somas com estimativas.
+7. O `text::RuleHighlighter` com arquivos de regras (JSON, só dados), o estado do fim de cada linha e o orçamento de tempo, com regras para Lua, JSON e a linguagem de shader da Haylen em `engine/data/` ou no conteúdo do projeto de testes.
+8. O `haylen.text` no Lua (`text.Document`, transações, eventos de mudança com owners, `text.Highlighter` e busca), em `engine/lua/src/text/`, com testes em `engine/lua/tests/text/`.
+
+Testes: testes de unidade de cada classe, sequências aleatórias de edições conferidas contra uma string simples, uma entrada de fuzzer para os arquivos de regras e benchmarks em `engine/bench` de inserções, buscas de linha e realce de um arquivo grande.
+
+Docs: `docs/graphics/text.md` (documentos) e `docs/lua-api/text.md`, listado nos dois índices.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`.
+
+#### Acceptance criteria
+
+- [ ] O documento, os change sets, a seleção, o histórico, os conjuntos de intervalos, as alturas de linha e o destacador existem em C++ e em Lua, com testes de unidade e de edições aleatórias contra uma string.
+- [ ] O fuzzer lê arquivos de regras hostis sem falhar, e os benchmarks de inserção, busca de linha e realce estão em `engine/bench` com os números registrados.
+- [ ] A página `docs/lua-api/text.md` existe e está nos dois índices, e o `docs/graphics/text.md` descreve os documentos.
+- [ ] Os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-489
+
+- **Title:** Bloco 13 da GUI: lista de exibição com hit test e a arena de gestos
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 9
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-480](#kb-480), [KB-487](#kb-487), Bloco 3 do contrato de plugins, Bloco 4 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-431](#kb-431), fecha o [KB-449](#kb-449) e fecha as partes de layout e de rolagem aninhada do [KB-275](#kb-275). O bloco tira do Dear ImGui o teste de toque, os itens, o scroll e as janelas filhas: cada GUI ganha uma lista de exibição, o toque é decidido nela em ordem de pintura e uma arena de gestos junta as regras de hoje de rolagem, arraste e toque longo. As GUIs do app saem da `ui::ImGuiLayer` e passam a reproduzir direto nos canvases da tela.
+
+Itens:
+
+1. A `ui::DisplayList` por GUI, feita depois do layout e da pintura, com retângulos relativos às suas áreas de rolagem, refeita só quando o layout, a estrutura, a transformação ou a visibilidade mudam, e com as entradas das vistas nativas do bloco 25.
+2. O teste de toque em ordem de pintura com a `ui::PointerCoverage`, com as regras de hoje (controles tomam, superfícies bloqueiam e o espaço vazio de um contêiner deixa passar), e a propriedade `pointer` do nó.
+3. A captura de ponteiro implícita e explícita, o cancelamento ao sair e ao esconder, e a entrada e saída de hover pelo ancestral comum, só para mouse e caneta, com o cursor do caminho em hover e o estado `hovered` do estilo.
+4. A `ui::GestureArena` com o `Component::getGestureInterest`, que recebe as regras do `ScrollArbiter`, do `ScrollFinger`, do `Context::keepDrag`, do `takeDrag`, do `takeEdgeScroll` e do toque longo, com a tolerância em pontos.
+5. O tratamento de ponteiro de cada tipo passa para `handlePointer`, e saem o `Widgets::addItem`, o `ItemAdd`, o `ItemHoverable`, o `ButtonBehavior` e o `InvisibleButton`, com o estado `pressed` vindo da arena.
+6. O `scroll`, as coleções e as áreas de texto viram áreas de rolagem simples da lista de exibição (recorte, deslocamento, fades e a faixa da barra), sem janelas filhas do Dear ImGui, com a roda e o trackpad por `takeWheel` como hoje, e as GUIs do app saem da `ui::ImGuiLayer` para camadas de GUI do runtime que reproduzem direto nos canvases da tela.
+7. O `touchStick` e o `touchButton` viram membros da arena que reivindicam o dedo na hora, com vários dedos ao mesmo tempo, e o defeito do [KB-449](#kb-449) fica corrigido com um teste de regressão: um dedo que sai do círculo do stick continua sendo do stick até soltar, e nada mais o recebe.
+
+Testes: os `ScrollArbiterTests`, `ScrollerTests`, `WheelTests` e `NodeEventTests` continuam verdes. Entram testes da arena para cada regra do desenho, um segundo dedo, um arraste que começa num botão e rola, um fling parado por um dedo, o dedo do stick que sai do círculo em C++ e em Lua enquanto um segundo dedo gira a câmera, e testes de alocação de uma rolagem e de um fling. Testes de UI de rolagem e de toques no simulador do iOS e no emulador do Android, e as execuções no navegador da categoria `interface` com emulação de toque. Os testes de toque das categorias `interface`, `graphics-3d` e `physics-3d` são conferidos no simulador do iOS, no emulador do Android e no navegador.
+
+Demonstração: o teste `GUI-044` (Gestures), ou o próximo código livre da categoria, mostra uma lista vertical de carrosséis horizontais de botões, um toque longo que abre um menu, um slider e um stick dentro de uma área de rolagem, com as decisões da arena ao vivo (que membro ganhou e por quê), e o cartão de código.
+
+Docs: a seção de input de `docs/ui/ui.md` com a arena, e o guia de `docs/ui/` e a referência de `haylen.ui` dizendo que o dedo pertence ao controle de toque até soltar.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`.
+
+#### Acceptance criteria
+
+- [ ] O teste de toque, a captura, o hover e os gestos passam pela lista de exibição e pela arena, e nenhum código da UI chama `ItemAdd`, `ItemHoverable`, `ButtonBehavior` ou `InvisibleButton`.
+- [ ] As áreas de rolagem não usam janelas filhas do Dear ImGui, e as GUIs do app reproduzem direto nos canvases da tela.
+- [ ] Um dedo que pressiona um controle de toque fica com ele até soltar em qualquer ponto da tela, e um segundo dedo fora do controle continua girando a câmera, com um teste de C++ e um de Lua que falham sem a correção.
+- [ ] Uma rolagem e um fling não alocam, conferido pelo `test::AllocationTracker`, e os testes de UI de rolagem e de toque passam no simulador do iOS, no emulador do Android e no navegador.
+- [ ] O teste `GUI-044` mostra a arena de forma interativa com o cartão de código, e os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-490
+
+- **Title:** Bloco 14 da GUI: a rolagem com a sensação de cada plataforma e as canetas
+- **Status:** todo
+- **Type:** improvement
+- **Priority:** critical
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-489](#kb-489)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431). O visual é da Haylen e o comportamento é o de cada plataforma, como o dono confirmou: a rolagem ganha os perfis de física do iOS, do Android e do desktop, medidos contra as listas do próprio sistema, e a caneta chega à GUI com pressão, inclinação, rotação e hover em toda plataforma.
+
+Itens:
+
+1. Os perfis de física da seção 10 do desenho no `ui::Scroller` (`bounce`, `stretch`, `clamp` e `platform`, que escolhe um pela plataforma e pelo aparelho), em `engine/src/ui/Scroller.cpp`, com `scrollPhysics` no `scroll`, na `collection`, no `textArea` e nos temas.
+2. O perfil `bounce` com as taxas de desaceleração do `UIScrollView` para a desaceleração normal e a rápida e o seu elástico, usado também na rolagem por trackpad do macOS.
+3. O perfil `stretch` com a curva de fling do `OverScroller` do Android e o esticamento nas bordas do Android 12 e posteriores, desenhado como uma escala do conteúdo ao longo do eixo no replay.
+4. O `clamp` mantém o decaimento de hoje com os passos suaves da roda para o Windows, o Linux e a web, e uma tela de toque nesses sistemas quica.
+5. A medida de cada perfil contra o sistema: um teste de UI faz um fling num `UIScrollView` nativo e numa lista da GUI com a mesma velocidade no simulador do iOS, e num `RecyclerView` e numa lista da GUI no emulador do Android, compara a distância e a duração dentro de uma tolerância escrita no teste e falha quando elas se afastam.
+6. A pressão, a inclinação, a rotação e o hover da caneta vêm de cada camada de plataforma (o `UITouch` com o hover do Apple Pencil pelo `UIHoverGestureRecognizer`, os tipos de ferramenta e os eixos do `MotionEvent` no Android, os eventos de caneta do SDL no Windows e no Linux e o `PointerEvent` na web) para o `ui::PointerEvent` e para os eventos de nó no Lua.
+
+Testes em `engine/tests/ui/`: a curva de cada perfil com velocidades conhecidas, a transformação de esticamento nas bordas e os campos da caneta chegando a um nó pelo host headless.
+
+Demonstração: o teste `GUI-045` (Scroll feel) mostra três listas lado a lado com `bounce`, `stretch` e `clamp` e uma quarta com `platform`, e o teste `INP-016` (Pens and hover) mostra um canvas que desenha com a pressão e a inclinação e mostra o ponto de hover de uma caneta acima da tela, cada um com o seu cartão de código e com os próximos códigos livres das suas categorias.
+
+Docs: a seção de rolagem de `docs/ui/ui.md`, as canetas em `docs/input/` e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano, com as capturas da categoria de input.
+
+#### Acceptance criteria
+
+- [ ] Os perfis `bounce`, `stretch`, `clamp` e `platform` existem com `scrollPhysics`, e a curva de cada um tem testes.
+- [ ] Os testes de UI comparam o fling da GUI com o `UIScrollView` no simulador do iOS e com o `RecyclerView` no emulador do Android dentro da tolerância escrita.
+- [ ] A pressão, a inclinação, a rotação e o hover da caneta chegam aos nós em C++ e em Lua em toda plataforma que os informa, com testes.
+- [ ] Os testes `GUI-045` e `INP-016` mostram cada capacidade de forma interativa com os cartões de código, e os portões de todo bloco passaram.
+
+#### Attachments
+
+- None
+
+### KB-491
+
+- **Title:** Bloco 15 da GUI: o foco sobre alvos retidos
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-489](#kb-489), Bloco 3 do contrato de plugins, Bloco 4 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-431](#kb-431). O bloco tira o foco do Dear ImGui: o navegador de foco lê os alvos das listas de exibição, teclas e ações seguem uma ordem escrita até o mapa de ações, e o anel de foco passa a ser o contorno estilizado do estado `focusVisible`.
+
+Itens:
+
+1. O `ui::FocusNavigator` lê os seus alvos das listas de exibição, com o `ui::TargetId` em vez do `ImGuiID`, e saem o `SetFocusID`, o `SetActiveID`, o `ClearActiveID`, o `SetKeyOwner` e o `SetKeyboardFocusHere`, com os estados `focused`, `focusVisible` e `focusWithin` para o estilo.
+2. Teclas e ações vão para o nó com foco, os seus ancestrais e escopos, depois para o gerenciador de foco e depois para o mapa de ações, com as regras do `UiPlugin::getCapture`.
+3. As partes dos tipos com vários alvos (segmentos, itens de rádio, abas, pontos do carrossel e partes de itens de coleção) viram partes de alvo.
+4. O `focusMode` com `accessibility`, mantendo o `focusable`, o `autofocus`, o `focusScope`, o `focusWrap`, o `focusRing` e os vizinhos, e o anel de foco desenhado como o `outline` estilizado do estado `focusVisible`.
+5. A rolagem até o alvo pela lista de exibição, através de áreas de rolagem e de coleções.
+6. A pontuação por raios é avaliada contra o `FocusSearch` em fixtures de grade, diagonais e irregulares, e só entra onde ganha em toda fixture.
+
+Testes: os `FocusTests` e os testes de foco compartilhados continuam verdes, e entram testes da ordem de roteamento, da área de jogo e dos itens carregados. Testes de UI com o teclado no player de desktop, com o gamepad no emulador do Android e com o controle remoto no simulador do tvOS.
+
+Docs: a seção de foco de `docs/ui/ui.md` e `docs/lua-api/ui.md` para o `focusMode`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] O foco usa só alvos da lista de exibição, e nenhum código da UI chama `SetFocusID`, `SetActiveID`, `ClearActiveID`, `SetKeyOwner` ou `SetKeyboardFocusHere`.
+- [ ] A ordem de roteamento de teclas e ações, a área de jogo e os itens carregados têm testes, e os testes de foco de antes continuam verdes.
+- [ ] O foco funciona pelo teclado no desktop, pelo gamepad no emulador do Android e pelo controle remoto no simulador do tvOS, com testes de UI.
+- [ ] Os portões de todo bloco passaram, e os docs descrevem o `focusMode` e o anel de foco estilizado.
+
+#### Attachments
+
+- None
+
+### KB-492
+
+- **Title:** Bloco 16 da GUI: overlays e o posicionamento dos popups
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-485](#kb-485), [KB-491](#kb-491)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431) e fecha as partes de popups do [KB-435](#kb-435). O bloco tira os popups do Dear ImGui e os põe na camada de overlays, com um posicionamento que respeita a área útil (a área segura menos o teclado menos uma margem), regras claras para fechar e linhas com a altura de um alvo de toque.
+
+Itens:
+
+1. O `ui::OverlayCollector`, o `Component::collectOverlays` e a camada de overlays da pilha.
+2. O `ui::PopupPlacement` com a área útil, inversões de lado, deslocamentos e limites.
+3. As listas do `combo`, os menus do `menuButton`, o `contextMenu`, as dicas, o seletor de cor do `colorField` e o `PopupList` portados, sem `OpenPopup` e `BeginPopup`, cada um com as suas partes e com `appear` e `disappear` nos temas embutidos.
+4. As regras de fechar: um toque fora fecha e é consumido, o cancelar fecha o overlay do topo e o foco volta para onde estava.
+5. As linhas dos popups têm pelo menos o `controlHeight`, como o [KB-435](#kb-435) pede.
+
+Testes em `engine/tests/ui/` e `engine/lua/tests/ui/`: cada lado, inversão, deslocamento e limite do posicionamento, inclusive com o teclado aberto num celular, cada tipo de overlay, e testes de alocação de uma dica e de um menu que abrem pela segunda vez. Os defeitos de popups do [KB-435](#kb-435) são reproduzidos por testes que falham antes da correção.
+
+Demonstração: o teste `GUI-046` (Popups at the edges), ou o próximo código livre da categoria, mostra combos, menus e dicas perto de cada borda e de cada canto, com o teclado aberto, e o cartão de código.
+
+Docs: a seção de overlays de `docs/ui/ui.md` e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] Combos, menus, menus de contexto, dicas, o seletor de cor e o `PopupList` abrem na camada de overlays, e nenhum código da UI chama `OpenPopup` ou `BeginPopup`.
+- [ ] Os popups ficam dentro da área útil em toda borda e com o teclado aberto, e as suas linhas têm pelo menos o `controlHeight`, com testes que falham antes da correção.
+- [ ] Uma dica e um menu que abrem pela segunda vez não alocam, conferido pelo `test::AllocationTracker`.
+- [ ] O teste `GUI-046` mostra os popups nas bordas de forma interativa com o cartão de código, e os portões de todo bloco passaram.
+
+#### Attachments
+
+- None
+
+### KB-493
+
+- **Title:** Bloco 17 da GUI: apresentações e mensagens nas camadas da GUI própria
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-492](#kb-492), Bloco 3 do contrato de plugins, Bloco 4 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-431](#kb-431). O bloco tira do Dear ImGui as apresentações, as mensagens, os diálogos, as janelas e as transições da navegação, e reparte o desenho das GUIs que hoje fica no `UiPlugin` num `ui::GuiHost`. Depois deste bloco só os campos de texto e as janelas de depuração moram na `ui::ImGuiLayer`.
+
+Itens:
+
+1. A `ui::PresentationView` desenha sheets, covers, diálogos, drawers e popovers na camada de apresentações, com o fundo, a superfície, a seta e o grabber como partes estilizadas e os arrastes como membros da arena.
+2. Uma apresentação modal deixa as camadas abaixo inertes e estaciona o foco delas, como hoje, sem uma janela do Dear ImGui própria.
+3. A `ui::MessageView` desenha cada pilha de mensagens na camada de mensagens, mantendo as prioridades, as pausas e os anúncios.
+4. O `dialog` e o `window` viram overlays e painéis flutuantes, e saem o `Begin` e as janelas do Dear ImGui das GUIs.
+5. As transições do `NavigationStack` e o desenho das telas que entram e saem (`drawLeaving`, `drawAbove`, `drawUnder` e `drawCurrent`) viram replays das GUIs das telas, com os elementos compartilhados do bloco 9.
+6. O `UiPlugin::drawGuis`, o `drawPresented`, o `drawScreenGui`, o `beginWindow` e o `drawSafeArea` vão para o `ui::GuiHost`, e o `beginWindow` sai do cabeçalho público.
+
+Testes: os testes de navegação, de apresentação e de mensagens continuam verdes, e entram o voltar do sistema por todas as camadas e testes de alocação de um sheet que vai para um detent. Testes de UI de apresentações e mensagens no simulador do iOS e no emulador do Android.
+
+Docs: `docs/ui/navigation.md`.
+
+Portões: os de todo bloco do plano, e a matriz completa do CI no fim deste bloco, que fecha o terceiro grupo.
+
+#### Acceptance criteria
+
+- [ ] Apresentações, mensagens, diálogos, janelas e transições da navegação desenham nas camadas da GUI própria, sem janelas do Dear ImGui, e só os campos de texto e as janelas de depuração ficam na `ui::ImGuiLayer`.
+- [ ] O voltar do sistema passa por todas as camadas na ordem certa, com testes, e os testes de navegação, apresentação e mensagens continuam verdes.
+- [ ] Um sheet que vai para um detent não aloca, conferido pelo `test::AllocationTracker`, e os testes de UI de apresentações e mensagens passam no simulador do iOS e no emulador do Android.
+- [ ] O `beginWindow` saiu do cabeçalho público, o desenho das GUIs mora no `ui::GuiHost`, e os portões de todo bloco e a matriz completa do CI passaram.
+
+#### Attachments
+
+- None
+
+### KB-494
+
+- **Title:** Bloco 18 da GUI: campos de texto sobre o documento com preenchimento automático e edição por toque
+- **Status:** todo
+- **Type:** improvement
+- **Priority:** critical
+- **Complexity:** 9
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-488](#kb-488), [KB-493](#kb-493)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431) e fecha os defeitos de campos de texto do [KB-435](#kb-435), cujas partes de popups vêm no bloco 16 e de painéis e layout no bloco 20. O bloco tira os campos de texto do Dear ImGui e os põe sobre o `text::Document` do bloco 12, com a vista, a edição, a sessão com o texto nativo de cada plataforma, os tipos de conteúdo com o preenchimento automático e os formulários, as alças de seleção, a lupa, o menu de edição do sistema e o desvio do teclado que acompanha a animação dele.
+
+Itens:
+
+1. A `ui::TextView`, que amplia o `TextFieldLayout` com cursores divididos, layouts por linha, segredos desenhados como pontos e as partes `text`, `placeholder`, `caret`, `selection` e `composition`.
+2. A `ui::TextEditing` com digitar, apagar, mover, selecionar pelo teclado, pelo mouse e pelo toque, a área de transferência, e desfazer e refazer pela `text::History`.
+3. A `ui::TextSession` aplica as edições nativas como transações com a regra de revisão, e entrega documentos longos à plataforma como uma janela de parágrafos com deslocamentos mapeados.
+4. O `textField`, o `secretField`, o `textArea`, o `filterField` e o `numberField` portados, e saem o `ui::TextEditor`, o `InputText` e o `GetInputTextState`.
+5. O `contentType` e o tipo `form`: a sessão de texto entrega o tipo de conteúdo ao `textContentType` nas plataformas da Apple, aos `autofillHints` no Android e ao `autocomplete` na web, e um formulário agrupa os seus campos para os gerenciadores de senhas e os confirma no envio (`AutofillManager.commit` no Android, o envio do formulário dos inputs escondidos na web e o pedido de salvar das plataformas da Apple).
+6. Alças de seleção por toque e a lupa desenhadas pela engine, e o menu de edição do sistema pelo `UIEditMenuInteraction` no iOS e no iPadOS e pelo `ActionMode` flutuante no Android, através do `platform::TextInput`, com as ações do menu voltando como comandos.
+7. O desvio do teclado acompanha o teclado enquanto ele anima, com a curva e a duração do sistema: as notificações do teclado e o `keyboardLayoutGuide` nas plataformas da Apple, o `WindowInsetsAnimationCompat` no Android, e o `visualViewport` e o `navigator.virtualKeyboard` com `overlaysContent` nos navegadores que o têm.
+8. Os defeitos do [KB-435](#kb-435) com o `textArea` (o toque não começa a editar e o foco se perde ao rolar) são reproduzidos em testes de UI no simulador do iOS, no emulador do Android e no navegador, e corrigidos no roteador e na sessão.
+
+Testes: os `TextInputTests` dos dois programas e os `SharedTextInputTests` continuam verdes, e entram a composição (com japonês, chinês e coreano no simulador, no emulador e no navegador), a regra de revisão, a janela de texto, uma senha salva preenchida num formulário pelo preenchimento automático do simulador e do emulador, e testes de alocação da digitação e do piscar do cursor.
+
+Demonstração: o teste `TXT-019` (Forms and autofill) mostra um formulário de login, um de cadastro com senha nova, um código vindo de mensagem e um formulário de endereço, e o teste `TXT-020` (Touch editing) mostra campos cujo texto se seleciona com as alças, a lupa e o menu de edição do sistema enquanto o teclado move o formulário, cada um com o seu cartão de código e com os próximos códigos livres da categoria.
+
+Docs: `docs/ui/text-input.md`.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`.
+
+#### Acceptance criteria
+
+- [ ] Todo campo de texto edita sobre o `text::Document`, e o `ui::TextEditor`, o `InputText` e o `GetInputTextState` saíram.
+- [ ] Os defeitos do `textArea` do KB-435 têm testes de UI que falham antes da correção e passam depois, no simulador do iOS, no emulador do Android e no navegador.
+- [ ] O preenchimento automático preenche uma senha salva num formulário no simulador e no emulador, e as alças, a lupa e o menu de edição do sistema funcionam no iOS e no Android, com testes.
+- [ ] O desvio do teclado acompanha a animação do sistema em cada plataforma, e a digitação e o piscar do cursor não alocam, conferido pelo `test::AllocationTracker`.
+- [ ] Os testes `TXT-019` e `TXT-020` mostram cada capacidade de forma interativa com os cartões de código, e os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-495
+
+- **Title:** Bloco 19 da GUI: acessibilidade a partir da lista de exibição
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-489](#kb-489), [KB-494](#kb-494), Bloco 3 do contrato de plugins, Bloco 4 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-431](#kb-431) e entrega a parte de acessibilidade por provedores que veio do [KB-395](#kb-395). O bloco monta a árvore acessível da lista de exibição com ids de handles e partes, atualiza só o que mudou, entrega ao Android e à web registros binários em vez da árvore inteira em JSON e abre provedores de acessibilidade para camadas e, no bloco 25, para vistas nativas.
+
+Itens:
+
+1. Os elementos da `ui::AccessibilityTree` vêm da lista de exibição, com ids de handles e de partes.
+2. A atualização é incremental, pelos elementos marcados como sujos, e o Android e a web recebem registros binários dos elementos que mudaram.
+3. O deslocamento das áreas de rolagem vai como uma transformação da sua subárvore.
+4. A propriedade `live`, mapeada para os anúncios de cada plataforma, e usada pelas mensagens.
+5. Os campos expõem os trechos de texto com comprimentos de grafemas e começos de palavras, a seleção e as ações de definir a seleção e substituir o texto.
+6. O `ui::AccessibilityProvider` para camadas, cujos elementos se enxertam sob a sua camada, e os pontos de enxerto que as vistas nativas usam no bloco 25.
+
+Testes em `engine/tests/ui/`: ids, atualizações incrementais, trechos de texto, e testes de alocação de uma rolagem com a árvore ligada. Testes de UI com os elementos do VoiceOver no simulador do iOS e os nós do TalkBack no emulador do Android, e a categoria `accessibility` do projeto de testes.
+
+Demonstração: o teste `ACC-004` (Live regions and text), ou o próximo código livre da categoria, mostra um campo cujo texto um leitor de tela lê por caractere, palavra e linha, e um status que anuncia de forma educada ou assertiva, com o cartão de código.
+
+Docs: a seção de acessibilidade de `docs/ui/ui.md`.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`.
+
+#### Acceptance criteria
+
+- [ ] A árvore acessível vem da lista de exibição, atualiza só o que mudou, e o Android e a web recebem registros binários em vez de JSON.
+- [ ] Um plugin enxerta elementos acessíveis pela sua camada com o `ui::AccessibilityProvider`, com testes.
+- [ ] O `live`, os trechos de texto e as ações de seleção e de troca de texto funcionam no VoiceOver do simulador do iOS e no TalkBack do emulador do Android, com testes de UI.
+- [ ] Uma rolagem com a árvore ligada não aloca, conferido pelo `test::AllocationTracker`.
+- [ ] O teste `ACC-004` mostra as regiões vivas e a leitura de texto com o cartão de código, e os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-496
+
+- **Title:** Bloco 20 da GUI: painéis divididos e o contrato de layout
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-489](#kb-489), [KB-491](#kb-491)
+
+#### Description
+
+Pertence ao [KB-435](#kb-435) e fecha o [KB-435](#kb-435), cujas partes de popups vieram no bloco 16 e cujos defeitos de campos de texto vieram no bloco 18. O bloco dá ao `splitter` vários painéis redimensionáveis por arraste e por toque, com tamanhos mínimos e o modo de painel único em telas compactas, e escreve o contrato de layout com testes.
+
+Itens:
+
+1. O `splitter` com N painéis, `sizes`, `minSizes`, `axis`, `collapse` e `handle`, em `engine/src/ui/components/containers/Splitter.cpp`. A propriedade `sizes` substitui o `ratio`, para uma propriedade só dimensionar todos os painéis, e quem usa o `ratio` passa para ela no mesmo bloco: `samples/tests/source/categories/interface/containers.lua`, `engine/lua/tests/ui/ComponentTests.cpp` e `samples/tests/README.md`.
+2. As alças com uma área de toque de pelo menos um alvo de toque, como membros da arena, uma pega visível para o toque estilizada como a parte `handle`, o foco e as setas como hoje, e o evento `resize` com os tamanhos.
+3. Abaixo da largura compacta o `splitter` fica com um painel só, e a troca de painel passa pela pilha de navegação da área ou por abas.
+4. O contrato de layout em `docs/ui/ui.md`: recortes aninhados, área segura, áreas de rolagem aninhadas, o espaço do teclado e as apresentações modais como sheets em telas compactas.
+
+Testes em `engine/tests/ui/` e `engine/lua/tests/ui/`: cada regra do contrato de layout e o `splitter` em áreas estreitas e largas.
+
+Demonstração: o teste `GUI-047` (Split panes), ou o próximo código livre da categoria, mostra três painéis, o recolhimento e as alças de toque, com o cartão de código.
+
+Docs: `docs/lua-api/ui.md` para o `ui.splitter`, e o contrato de layout em `docs/ui/ui.md`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] O `splitter` tem N painéis redimensionáveis por mouse, toque, foco e setas, com tamanhos mínimos e o modo de painel único em telas compactas, em C++ e em Lua, com testes.
+- [ ] O `ratio` saiu, e todo uso no repositório passou para `sizes`.
+- [ ] Cada regra do contrato de layout está escrita em `docs/ui/ui.md` e tem um teste.
+- [ ] O teste `GUI-047` mostra os painéis divididos de forma interativa com o cartão de código, os portões de todo bloco passaram e o KB-435 tem todos os critérios conferidos.
+
+#### Attachments
+
+- None
+
+### KB-497
+
+- **Title:** Bloco 21 da GUI: arrastar e soltar
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-489](#kb-489), [KB-492](#kb-492)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431) e entrega os contêineres com arrastar e soltar que o [KB-437](#kb-437) pede. O bloco tira o arrastar e soltar do Dear ImGui e o faz com uma sessão própria, com cargas tipadas e prévias na camada de arraste, iniciada por mouse, dedo, gamepad, controle remoto e leitor de tela.
+
+Itens:
+
+1. A `ui::DragSession` com cargas tipadas, prévias na camada de arraste, a origem e o alvo, e os estados `dragging` e `dropTarget` para o estilo.
+2. As propriedades de nó `draggable` e `accepts` e os eventos `dragEnter`, `dragOver`, `dragLeave` e `drop`.
+3. O arraste começa com o mouse depois do limite, com um dedo depois de um toque longo na arena, com um gamepad ou um controle remoto carregando o item com foco, e pelas ações dos leitores de tela.
+4. As áreas de rolagem sob um arraste rolam perto das pontas.
+5. O `slotGrid`, as linhas arrastáveis da `list` e o levantar da `collection` portados, e saem o `BeginDragDropSource`, o `SetDragDropPayload` e o `AcceptDragDropPayload`.
+
+Testes nos dois programas: um arraste por cada dispositivo e um soltar que o alvo recusa.
+
+Demonstração: o teste `GUI-048` (Drag and drop), ou o próximo código livre da categoria, mostra listas, uma grade e uma lixeira como alvo, com o cartão de código.
+
+Docs: a seção de arrastar e soltar de `docs/ui/ui.md` e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] Arrastar e soltar funciona com mouse, toque, gamepad, controle remoto e leitor de tela, em C++ e em Lua, com testes de cada dispositivo e de um soltar recusado.
+- [ ] Nenhum código da UI chama `BeginDragDropSource`, `SetDragDropPayload` ou `AcceptDragDropPayload`.
+- [ ] O teste `GUI-048` mostra o arrastar e soltar de forma interativa com o cartão de código, e os portões de todo bloco passaram.
+
+#### Attachments
+
+- None
+
+### KB-498
+
+- **Title:** Bloco 22 da GUI: as janelas de depuração na GUI própria
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-494](#kb-494), [KB-495](#kb-495), Bloco 6 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-437](#kb-437), cujas versões básicas da grade de dados, da tabela em árvore e do gráfico nascem aqui, e ao [KB-431](#kb-431), que pede as janelas de depuração na GUI própria. O bloco refaz as janelas de depuração da engine com a GUI própria, então a `ui::ImGuiLayer` fica vazia. Espera o bloco 6 do contrato de plugins, porque as janelas e os desenhos de depuração são serviços de `haylen.debug`.
+
+Itens:
+
+1. Os tipos básicos `dataGrid` (colunas, ordenação e linhas virtualizadas) e `treeTable` (expandir e recolher) sobre o núcleo das coleções, suficientes para as janelas de depuração.
+2. O tipo básico `chart`, com linhas e barras de dados ao vivo.
+3. O tema de depuração, e o `debug::DebugWindow` vira uma GUI da camada de depuração, com a barra de título, o arraste, a área segura e a rolagem por dedo.
+4. A janela de estatísticas (`OverlayWindow`) refeita com `dataGrid` e `chart`.
+5. O inspetor (`InspectorWindow`) refeito com `treeTable` e as propriedades do registro de tipos.
+6. O `SelectionOverlay` refeito como um tipo do plugin de depuração que pinta com o pintor e toma o ponteiro pela arena.
+
+Testes: os `InspectorWindowTests`, os `StatsTests` e os `HotReloadTests` continuam verdes, ajustados para as janelas novas, e os tipos `dataGrid`, `treeTable` e `chart` ganham testes próprios.
+
+Docs: `docs/tools/developer-tools.md` e `docs/lua-api/debug.md`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] A janela de estatísticas, o inspetor e a seleção de depuração rodam na GUI própria em toda plataforma, com o visual escuro e translúcido de hoje.
+- [ ] Os tipos `dataGrid`, `treeTable` e `chart` básicos existem em C++ e em Lua, com testes.
+- [ ] A `ui::ImGuiLayer` não guarda mais nada.
+- [ ] Os portões de todo bloco passaram, e os docs das ferramentas de desenvolvimento descrevem as janelas novas.
+
+#### Attachments
+
+- None
+
+### KB-499
+
+- **Title:** Bloco 23 da GUI: a remoção do Dear ImGui
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-496](#kb-496), [KB-497](#kb-497), [KB-498](#kb-498), Bloco 6 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-431](#kb-431) e fecha o [KB-431](#kb-431) na parte que os critérios de aceite dele pedem: o Dear ImGui fora do núcleo, do SDK e dos binários, todos os componentes e janelas de depuração no backend próprio e um plugin que traz uma GUI imediata pela interface pública. As capacidades gerais da descrição do [KB-431](#kb-431) que vêm depois, as superfícies, as ferramentas da GUI e os componentes em Lua, seguem nos blocos 30, 39 e 40. O `haylen.imgui` sai sem substituto no repositório, e um plugin pode trazer um, como o dono decidiu.
+
+Itens:
+
+1. Saem a `ui::ImGuiLayer`, o `ui::Backend`, o `ImGuiConfig.hpp`, o `ImGuiAssert.hpp`, o `ImGuiConverter.hpp`, o `ImGuiFontLoader` e todo include de `imgui.h` (os arquivos da seção 18 do estudo), inclusive em `TrueTypeFont.hpp`, `EmbeddedFiles.hpp`, `SharedTextInput.hpp`, `FontFuzzer.cpp`, `ComponentFixture.hpp` e `UiFixture`.
+2. Sai o `haylen.imgui`: `engine/lua/src/ui/ImGuiBinding.*`, o seu registro no `UiModule`, `docs/lua-api/imgui.md` e as suas linhas nos índices, e a seção da janela imediata de `samples/tests/source/categories/interface/scroll-bars.lua`. O `GUI-028` mantém os seus outros componentes, e o `GUI-027` (`custom-gui.lua` com `immediate.lua`) fica e continua provando que uma GUI imediata não precisa de nada da GUI da engine.
+3. Saem o pacote, o alvo `haylen-imgui`, as definições `IMGUI_*`, o patch `imgui-key-repeats.patch` e a sua documentação de `engine/cmake/haylen-dependencies.cmake`, `engine/CMakeLists.txt`, `haylen-install.cmake`, `haylen-config.cmake.in` e `haylen-framework.cmake`, então nenhum SDK instala um cabeçalho do Dear ImGui.
+4. Um plugin de teste em `engine/tests/` com uma GUI imediata pequena que entra só por `ui::Layer`, `ui::TextInputSession`, `ui::AccessibilityProvider` e `Renderer2D` e prova, só com cabeçalhos públicos, captura de ponteiro, teclas, texto nativo, desenho, `isAnimating` e acessibilidade.
+5. Os testes da ferramenta que citam o Dear ImGui: `tools/tests/repository/test_boundary_entries.py`, `test_engine_messages.py`, `test_source_layout.py` e `tools/tests/platforms/apple/apple_fixture.py`, e uma verificação em `tools/tests/repository/test_dependencies.py` ou em `test_layer_isolation.py` que falha em qualquer arquivo da engine que cite o Dear ImGui, e o teste do repositório que o [KB-395](#kb-395) pede, que falha num cabeçalho público que inclui um cabeçalho de terceiros fora da lista permitida.
+6. O `AGENTS.md` descreve o runtime como ele é, reescrevendo as linhas sobre curvas desenhadas por callbacks da lista de desenho do Dear ImGui, o dedo segurado longe do Dear ImGui, as GUIs que dividem uma janela do Dear ImGui, apresentações e mensagens em janelas do Dear ImGui, nós da UI que nomeiam itens do Dear ImGui, as barras do `haylen.imgui`, os passos de rolagem do Dear ImGui, os apps que nunca incluem o backend do Dear ImGui e as fontes lidas pelo `ui::ImGuiFontLoader`, e acrescentando o modelo de estilo, o ponto de extensão das camadas e as pastas novas de `haylen::ui`.
+7. Os docs que citam o Dear ImGui: `docs/2d/graphics.md`, `docs/core/architecture.md`, `docs/graphics/text.md`, `docs/lua-api/README.md`, `docs/lua-api/ui.md`, `docs/tools/api-policy.md`, `docs/tools/build.md`, `docs/tools/embedding.md`, `docs/tools/testing.md`, `docs/ui/README.md`, `docs/ui/navigation.md`, `docs/ui/text-input.md`, `docs/ui/ui.md` e o `README.md` principal se ele o citar.
+8. Todo SDK é construído (`haylen sdk build` para Apple, Android, web e desktop) junto com `haylen engine consumers`, e os manifestos dos SDKs, as árvores instaladas e os binários são conferidos sem cabeçalho nem símbolo do Dear ImGui.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`, a matriz completa do CI e capturas de todas as categorias do projeto de testes antes e depois da linha inteira, que fecha o quarto grupo.
+
+#### Acceptance criteria
+
+- [ ] Nenhum cabeçalho, símbolo, alvo do CMake ou patch do Dear ImGui fica no núcleo, no SDK ou nos binários, conferido em todo SDK e em `haylen engine consumers`, e uma verificação do repositório falha num arquivo da engine que o cite.
+- [ ] O plugin de teste traz uma GUI imediata só pelos cabeçalhos públicos e prova ponteiro, teclas, texto nativo, desenho, `isAnimating` e acessibilidade.
+- [ ] O `haylen.imgui` saiu com a sua referência e as suas linhas nos índices, e o `GUI-027` continua passando.
+- [ ] O `AGENTS.md` e os docs descrevem a GUI própria no presente, sem citar o Dear ImGui.
+- [ ] Os portões de todo bloco, os sanitizers e a matriz completa do CI passaram, e as capturas de todas as categorias ficaram iguais antes e depois da linha, fora as mudanças pedidas.
+
+#### Attachments
+
+- None
+
+### KB-500
+
+- **Title:** Bloco 24 da GUI: quadros de plugins na GPU sem cópia
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** Bloco 10 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-459](#kb-459) e é a base das vistas nativas em modo `stream` e `texture` e das vistas de vídeo do bloco 38. O bloco faz os streams de vídeo dos plugins aceitarem os buffers de GPU da própria plataforma, importados como texturas sem cópia em cada dispositivo de GPU. Espera o bloco 10 do contrato de plugins, porque os pushes e o registro de vistas de cada linguagem são entradas do contrato.
+
+Itens:
+
+1. O `platform::VideoStream` aceita quadros dos buffers de GPU da plataforma ao lado dos quadros de CPU de hoje, guardando o quadro mais novo e a sua fence, em `engine/include/haylen/platform/VideoStream.hpp`.
+2. Cada dispositivo de GPU importa esses quadros como texturas sem cópia, em `engine/src/gpu/<api>/`: `CVPixelBuffer`s com IOSurface pelo `CVMetalTextureCache` no Metal, `AHardwareBuffer`s pelo `VK_ANDROID_external_memory_android_hardware_buffer` no Vulkan e pelo `EGLImage` no OpenGL ES, `VideoFrame`s pelo `importExternalTexture` no WebGPU e pelo `texImage2D` no WebGL2, handles compartilhados do Direct3D 11 no Direct3D 12 e 11 e pelo `VK_KHR_external_memory_win32` no Vulkan, e DMA-BUFs pelo `VK_EXT_external_memory_dma_buf` e pelo `EGL_EXT_image_dma_buf_import` no Linux.
+3. Os pushes nas APIs de plugin: `push(pixelBuffer:)` de buffers com IOSurface no `HaylenVideoStream`, `push(hardwareBuffer, fence)` no stream do Android, `push(videoFrame)` sem a cópia pelo canvas na web, e `pushGpuFrame` do `HaylenNativeApi` com um handle compartilhado ou um DMA-BUF.
+4. As capacidades do `gpu::Device` dizem que tipos de buffer cada dispositivo importa, e um push de um tipo que o dispositivo não importa responde com um erro claro que nomeia o tipo e a API gráfica.
+5. O plugin de demonstração `samples/tests/plugins/native-demo` transmite a câmera ou uma animação gerada como quadros de GPU em toda plataforma.
+
+Testes: a importação nos testes de GPU de cada dispositivo com um buffer feito pelo teste, um quadro enviado de outra thread que o quadro seguinte da engine mostra, e um teste de alocação de um quadro de stream depois de aquecido.
+
+Demonstração: o teste `VID-002` (Frames without a copy), ou o próximo código livre da categoria de vídeo, mostra o stream do plugin de demonstração em resolução cheia com o tempo do quadro e a contagem de cópias, com o cartão de código.
+
+Docs: a seção de streams de `docs/platform/plugins.md` e `docs/lua-api/platform.md`.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`, e as capturas da categoria de vídeo.
+
+#### Acceptance criteria
+
+- [ ] Cada dispositivo de GPU importa sem cópia os buffers da sua plataforma, com testes nos testes de GPU de cada dispositivo, e responde com erro claro a um tipo que não importa.
+- [ ] O plugin de demonstração envia quadros de GPU pelo push de cada linguagem em toda plataforma.
+- [ ] Um quadro de stream não aloca depois de aquecido, conferido pelo `test::AllocationTracker`.
+- [ ] O teste `VID-002` mostra o stream sem cópia com a contagem de cópias e o cartão de código, e os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-501
+
+- **Title:** Bloco 25 da GUI: o nó das vistas nativas com o serviço da plataforma e o compositor
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-495](#kb-495), [KB-499](#kb-499), [KB-500](#kb-500), Bloco 10 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-459](#kb-459). O bloco cria a parte da engine que todas as plataformas usam para mostrar uma vista nativa de um plugin dentro da GUI: o tipo `nativeView`, o serviço `platform::NativeViews` de cada plataforma e o compositor que separa o conteúdo da GUI que fica por cima de cada vista. A vista nativa segue o nó no layout, na rolagem, no recorte, na transparência e nas camadas, nos modos `layered`, `texture` e `stream` da seção 17 do desenho, e onde uma plataforma não permite um modo a API responde `unsupported` com o motivo, como o dono decidiu.
+
+Itens:
+
+1. O `platform::NativeViews`, instalado por capacidade pelo `port::Services` e respondido pelo `platform::Services` onde a plataforma não o tem, com `create`, `update(id, Frame)`, `setParams`, `focus`, `remove` e os eventos de pronto, de falha, de tamanho preferido, de foco e os do próprio plugin, em `engine/include/haylen/platform/NativeViews.hpp`, e o seu contrato de ports em `engine/include/haylen/port/`, subindo o `port::Contract::kVersion`.
+2. O tipo `nativeView` (`ui::NativeView`) com `plugin`, `view`, `params`, `mode`, `interaction`, `exclusive`, `fit`, `focusable`, um filho de placeholder, o `node:call(method, params)` pela ponte com o id da vista e o evento `nativeEvent`, em `engine/src/ui/native/`.
+3. O `ui::NativeViewCompositor`: as faixas de conteúdo da GUI sobre cada vista nativa, tiradas da lista de exibição e limitadas pelo número de vistas, o quadro de cada vista (retângulo, recorte, opacidade, transformação e visibilidade), as regiões de toque do conteúdo por cima dela, e a regra das vistas `exclusive`, que nada cobre, com um log de desenvolvimento do nó que cobriria uma.
+4. As faixas são reproduzidas em canvases de overlay que o serviço da plataforma oferece, pelas várias superfícies em que todo dispositivo de GPU desenha, e o canvas base fica com todo o resto.
+5. A vista nativa de um nó sobrevive às reconstruções pela chave, uma célula reciclada entrega à sua vista o `onUpdate`, vistas cujos nós saem da área visível recebem `onVisibility(false)`, e as vistas saem quando o nó desmonta ou o owner acaba.
+6. As vistas `stream` funcionam em toda plataforma: o nó desenha o quadro mais novo do seu stream com todo estilo e efeito, e os eventos de ponteiro, de tecla e de texto chegam ao plugin nas coordenadas da vista.
+7. Um `platform::NativeViews` falso do host headless em `engine/tests/support/`, que grava os quadros.
+
+Testes: faixas calculadas para vistas sobrepostas e separadas, regiões de toque acima de uma vista, vistas `exclusive` mantidas livres, o tempo de vida através da reconstrução, da reciclagem, do esconder e do desmontar, o `fit = 'content'` com um tamanho que chega depois, e testes de alocação de uma lista com vistas nativas que rola.
+
+Demonstração: o teste `PLG-026` (Native view placeholder and streams), ou o próximo código livre da categoria de plugins, mostra uma vista `stream` do plugin de demonstração com cantos arredondados, uma sombra e um filtro dentro de uma lista que rola em toda plataforma, e o placeholder onde um tipo de vista falta, com o cartão de código.
+
+Docs: um guia novo, `docs/ui/native-views.md` (os modos, o nó, a interface de plugins e a tabela de limites), listado em `docs/ui/README.md`, `docs/platform/plugins.md` (o registro em cada linguagem), `docs/platform/ports.md` (o serviço dos ports) e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`, e as capturas da categoria de plugins.
+
+#### Acceptance criteria
+
+- [ ] O tipo `nativeView`, o serviço `platform::NativeViews` com o seu contrato de ports e o `ui::NativeViewCompositor` existem em C++ e em Lua, e uma plataforma sem o serviço mostra o placeholder e responde `unsupported` com o motivo.
+- [ ] O compositor, as regiões de toque, as vistas `exclusive` e o tempo de vida das vistas têm testes sobre o serviço falso do host headless.
+- [ ] Uma lista com vistas nativas que rola não aloca, conferido pelo `test::AllocationTracker`.
+- [ ] O teste `PLG-026` mostra uma vista `stream` com estilos e efeitos em toda plataforma, com o cartão de código.
+- [ ] O guia `docs/ui/native-views.md` existe com um exemplo completo, e os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-502
+
+- **Title:** Bloco 26 da GUI: vistas nativas nas plataformas da Apple
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-501](#kb-501)
+
+#### Description
+
+Pertence ao [KB-459](#kb-459). O bloco implementa as vistas nativas no iOS, iPadOS, tvOS, visionOS, Mac Catalyst e macOS no modo `layered`, com a GUI por cima e por baixo de cada vista em qualquer ordem, o recorte de qualquer forma, a opacidade, a transformação e a sincronia exata com o quadro da GUI pela transação do Core Animation.
+
+Itens:
+
+1. O `platform::NativeViews` para UIKit e AppKit em `engine/src/platform/apple/`: um contêiner por vista acima da vista da engine, e o `HaylenViews` com `register` e o `HaylenViewRequest` em `engine/include/haylen/platform/apple/HaylenPlugin.h`, em Swift 6 com o main actor.
+2. Cada contêiner é recortado, esmaecido e transformado por uma máscara `CAShapeLayer` com o caminho do recorte, pelo `alpha` e pela transformação da camada, e posto em pixels inteiros.
+3. Camadas `CAMetalLayer` de overlay vindas de um pool para as faixas, no tamanho de cada faixa, e tudo apresentado numa só `CATransaction` com `presentsWithTransaction` e uma espera até o agendamento enquanto há vistas nativas na tela, voltando ao present simples quando não há nenhuma.
+4. O `hitTest:withEvent:` do contêiner recusa as regiões de toque publicadas, um reconhecedor de gestos com `cancelsTouchesInView` faz o modo `cooperative` com as áreas de rolagem da GUI, e existem os modos `nativeFirst` e `none`.
+5. Os contêineres se enxertam nos elementos acessíveis da vista da engine nos seus nós, e o foco entra e sai deles: first responder, `UIFocusGuide` e `shouldUpdateFocusInContext` no iPadOS, no Mac Catalyst e no tvOS, o key view loop no macOS, e o fim do campo de texto nativo da GUI quando uma vista toma o teclado.
+6. Uma vista de mapa (`MKMapView`) e uma vista web (`WKWebView`) no plugin de demonstração, cada uma um tipo de vista com chamadas e eventos.
+
+Testes de UI no simulador do iOS, no simulador do tvOS, no Mac Catalyst e no macOS: um mapa numa lista que rola cujo quadro bate com o nó em cada quadro de um fling (lido dos quadros de acessibilidade e de uma captura da janela), um menu da GUI sobre o mapa que toma os seus toques, um arraste a partir do mapa que rola a lista em `cooperative` e move o mapa em `nativeFirst`, a ordem do VoiceOver entre a GUI e a vista web, e o controle remoto levando o foco para dentro e para fora de uma vista no tvOS.
+
+Medida: o tempo de quadro com e sem vistas nativas no iPhone e na Apple TV do dono, pela espera até o agendamento na main thread.
+
+Demonstração: o teste `PLG-027` (Native views in a list) mostra uma lista com um mapa, uma página web e o stream da câmera com cartões da GUI, um toast e um menu por cima deles, recortes arredondados e sombras, e uma troca de `interaction`, e o teste `PLG-028` (Focus and keys in native views) mostra campos da página web e da GUI entre os quais o Tab, as setas e o controle remoto movem o foco, cada um com o seu cartão de código, com os próximos códigos livres da categoria e rodando primeiro nas plataformas da Apple.
+
+Docs: as seções da Apple em `docs/ui/native-views.md` e em `docs/platform/plugins.md`.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`.
+
+#### Acceptance criteria
+
+- [ ] Uma vista nativa de um plugin segue o seu nó no mesmo quadro da GUI no layout, na rolagem, no recorte, na opacidade, na transformação e nas camadas, em cada plataforma da Apple, com testes de UI.
+- [ ] Toque, foco, teclado, controle remoto e VoiceOver chegam à vista nativa e voltam para a GUI do jeito certo, com testes de UI.
+- [ ] O tempo de quadro com e sem vistas nativas está medido no iPhone e na Apple TV do dono.
+- [ ] Os testes `PLG-027` e `PLG-028` rodam nas plataformas da Apple com os cartões de código, e os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-503
+
+- **Title:** Bloco 27 da GUI: vistas nativas no Android
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 9
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-501](#kb-501)
+
+#### Description
+
+Pertence ao [KB-459](#kb-459). O bloco implementa as vistas nativas no Android com o modo `texture`, em que a vista desenha num buffer que a engine mostra como textura com qualquer efeito, e o modo `layered`, que no Android 14 e posteriores apresenta pelas transações de `SurfaceControl` enquanto há vistas nativas na tela, para ficar no mesmo quadro da GUI, como o dono decidiu. No Android 8.1 a 13 uma vista `layered` segue a GUI um quadro depois e nada da GUI desenha por cima dela, o que fica documentado.
+
+Itens:
+
+1. O `platform::NativeViews` do Android em `engine/src/platform/android/` e em `engine/platform/android/haylen/src/main/java/dev/haylen/`: um `HaylenNativeViewHost` por vista no layout da activity, o `HaylenViews` com `register` e o `HaylenViewRequest` no contexto do plugin, com as funções JNI em `AndroidJniExports.cpp` e as regras de keep em `consumer-rules.pro`.
+2. O modo `texture`: o host redireciona o seu desenho para a superfície de um `AImageReader` feito com `AImageReader_newWithUsage` e uso de amostragem na GPU, e a thread do quadro importa o `AHardwareBuffer` mais novo pelo caminho do bloco 24, com a transformação do próprio host para toques e acessibilidade baterem.
+3. Descendentes `SurfaceView` e `TextureView` são detectados na criação e quando a hierarquia muda, e a vista passa para `layered` sem ser criada de novo.
+4. O modo `layered`: o host recorta com `setClipToOutline` e um `ViewOutlineProvider`, e com `Outline.setPath` a partir do Android 13, esmaece com `setAlpha` e transforma com a sua própria escala, rotação e translação.
+5. No Android 14 e posteriores, enquanto há vistas `layered` na tela, a engine apresenta os seus quadros como buffers de transações de `SurfaceControl` juntadas pelo `ASurfaceTransaction_fromJava` com o `applyTransactionOnDraw`, com um `SurfaceControl` de overlay acima das vistas para as faixas. Abaixo do Android 14 a swap chain continua, os hosts se movem depois do quadro e nenhuma faixa desenha sobre vistas `layered`.
+6. O `dispatchTouchEvent` recusa as regiões de toque publicadas, o `onInterceptTouchEvent` intercepta arrastes além da tolerância no modo `cooperative`, o `requestDisallowInterceptTouchEvent` é respeitado, o host se enxerta pelo `AccessibilityNodeInfo.addChild(View)` e o foco volta pelo `focusSearch(View, int)`.
+7. Uma vista de mapa desenhada pelo plugin de demonstração só com APIs da plataforma e uma `WebView` do Android no plugin de demonstração, para o `PLG-027` e o `PLG-028` rodarem no Android.
+
+Testes de UI no emulador do Android nas APIs 27, 30 e na imagem mais nova: o quadro de uma vista contra o seu nó durante um fling nos dois modos, a troca para `layered` quando um `SurfaceView` aparece, o menu sobre a vista, os arrastes `cooperative` e `nativeFirst`, a ordem do TalkBack, o D-pad no Android TV entrando e saindo de uma vista, e o teclado de um campo da página web.
+
+Docs: as seções do Android em `docs/ui/native-views.md` e em `docs/platform/plugins.md`, com os limites por versão do Android.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`.
+
+#### Acceptance criteria
+
+- [ ] Uma vista nativa segue o seu nó no Android nos modos `texture` e `layered`, no mesmo quadro da GUI no modo `texture` e no Android 14 e posteriores, com testes de UI nas APIs 27, 30 e na mais nova.
+- [ ] Uma vista com `SurfaceView` passa para `layered` sozinha, e o modo `layered` abaixo do Android 14 responde e documenta os seus limites.
+- [ ] Toque, foco, teclado, D-pad e TalkBack chegam à vista nativa e voltam para a GUI do jeito certo, com testes de UI.
+- [ ] O `PLG-027` e o `PLG-028` rodam no Android, as regras de keep cobrem as classes novas, e os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-504
+
+- **Title:** Bloco 28 da GUI: vistas nativas na web
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-501](#kb-501)
+
+#### Description
+
+Pertence ao [KB-459](#kb-459). O bloco implementa as vistas nativas na web como elementos do DOM no lugar do seu nó, com a GUI por cima e por baixo pelo WebGPU em vários canvases ou pelo canvas recortado do WebGL2, nos dois modos de hospedagem da página. O bloco começa provando cada caminho de apresentação no Chromium, no Firefox e no WebKit antes de construir sobre ele. Um frame de outra origem fica com os próprios arrastes, e o WebGL2 perde o conteúdo da GUI sob os pixels transparentes de uma vista, o que fica documentado.
+
+Itens:
+
+1. O `platform::NativeViews` no lado da página do runtime web (`engine/platform/web/haylen-page.js` e as suas classes): o invólucro do elemento dentro do DOM de acessibilidade no lugar do seu nó, o `context.views.register` para os módulos web dos plugins, e `clip-path`, `opacity` e `transform` a partir do quadro.
+2. Com WebGPU, cada faixa desenha num `<canvas>` configurado com o mesmo `GPUDevice`, empilhado por `z-index` no contexto de empilhamento dos canvases.
+3. Com WebGL2, um canvas acima dos elementos recorta a forma de cada vista nativa do conteúdo abaixo dela.
+4. Elementos interceptadores com a forma das regiões de toque publicadas pelo `clip-path`, acima de cada elemento, a captura do modo `cooperative` com `setPointerCapture` para elementos da página, e sentinelas de foco antes e depois de cada elemento.
+5. No modo Worker, as faixas desenham em objetos `OffscreenCanvas` e os seus `ImageBitmap`s vão com os quadros das vistas, que a página mostra por contextos `bitmaprenderer` e aplica na mesma tarefa.
+6. Um `<iframe>` de uma página do projeto de testes e um mapa desenhado num canvas da página no módulo web do plugin de demonstração, para o `PLG-027` e o `PLG-028` rodarem no navegador.
+
+Testes: verificações no Chromium, no Firefox e no WebKit pelos testes de navegador da ferramenta, nos dois modos de hospedagem e com WebGPU e WebGL2, do retângulo do elemento contra o seu nó durante uma rolagem, do menu sobre o elemento tomando os seus cliques, do Tab passando pelas sentinelas e da ordem de leitura do DOM de acessibilidade com o elemento no seu lugar.
+
+Docs: as seções da web em `docs/ui/native-views.md` e em `docs/platform/plugins.md`, com os limites dos frames de outra origem e do WebGL2.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`.
+
+#### Acceptance criteria
+
+- [ ] Uma vista nativa segue o seu nó no navegador com WebGPU e WebGL2, nos modos de página e Worker, com verificações no Chromium, no Firefox e no WebKit.
+- [ ] O conteúdo da GUI desenha por cima e por baixo dos elementos, e os menus sobre um elemento tomam os seus cliques, com testes.
+- [ ] O Tab e o leitor de tela passam pelos elementos na ordem da GUI, com testes.
+- [ ] O `PLG-027` e o `PLG-028` rodam no navegador, os limites estão documentados, e os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-505
+
+- **Title:** Bloco 29 da GUI: vistas nativas no Windows e no Linux e todas as plataformas juntas
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-502](#kb-502), [KB-503](#kb-503), [KB-504](#kb-504)
+
+#### Description
+
+Pertence ao [KB-459](#kb-459) e fecha o [KB-459](#kb-459). O bloco implementa as vistas nativas no Windows por janelas filhas, com a GUI por cima pelo DirectComposition no Direct3D, dá ao Linux as vistas `stream` e roda as vistas nativas em todas as plataformas juntas. No Windows com Vulkan ou OpenGL nada da GUI desenha sobre uma vista nativa, o recorte não tem antialiasing e não há transformação, e no Linux uma vista `layered` responde `unsupported` com o motivo, o que fica documentado.
+
+Itens:
+
+1. O `platform::NativeViews` do Windows em `engine/src/platform/windows/`: o `registerView` do `HaylenNativeApi` devolve uma janela filha, recortada com `SetWindowRgn`, esmaecida com `WS_EX_LAYERED` e posta em pixels inteiros.
+2. Com Direct3D 12 e 11, as faixas desenham num visual do DirectComposition com uma swap chain de composição no alvo mais alto da janela, e com Vulkan e OpenGL nenhuma faixa desenha sobre vistas nativas.
+3. A janela filha fica no UI Automation pelo `UiaHostProviderFromHwnd` no elemento do nó, as regiões de toque publicadas são recusadas pela região da janela, e o foco volta quando a vista pede.
+4. A biblioteca nativa do plugin de demonstração ganha uma janela filha própria no Windows e uma vista `stream` no Linux, para o `PLG-027` rodar lá, e o Linux responde `unsupported` com o motivo para vistas `layered`.
+5. O manifesto do `PLG-027` e do `PLG-028` lista todas as plataformas, e os testes de UI de `samples/tests/ui-tests` os rodam no simulador do iOS, no emulador do Android, no navegador e no Windows.
+
+Testes: o runner do Windows em `engine/tests/ui/windows` confere o retângulo da janela filha contra o seu nó durante uma rolagem e a faixa sobre ela com Direct3D, e o falso do host headless confere que o Vulkan e o OpenGL não desenham faixa.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`, a matriz completa do CI, que fecha o quinto grupo, e todos os testes de UI das vistas nativas nas máquinas do lote e nos aparelhos do AWS Device Farm.
+
+Docs: as seções do Windows e do Linux em `docs/ui/native-views.md` e em `docs/platform/plugins.md`, a tabela final de limites, e o `AGENTS.md` com as vistas nativas da GUI, o serviço dos ports e o plugin de demonstração.
+
+#### Acceptance criteria
+
+- [ ] Uma vista nativa de um plugin segue o seu nó no Windows com a GUI por cima no Direct3D, e o Linux mostra vistas `stream` e responde `unsupported` com o motivo para vistas `layered`, com testes.
+- [ ] O `PLG-027` e o `PLG-028` rodam em toda plataforma do manifesto, com os testes de UI no simulador do iOS, no emulador do Android, no navegador, no Windows e no AWS Device Farm.
+- [ ] A tabela de limites de `docs/ui/native-views.md` diz exatamente onde cada modo não funciona e por quê, e o `AGENTS.md` descreve as vistas nativas.
+- [ ] Os portões de todo bloco, os sanitizers e a matriz completa do CI passaram, e o KB-459 tem todos os critérios conferidos.
+
+#### Attachments
+
+- None
+
+### KB-506
+
+- **Title:** Bloco 30 da GUI: GUIs em superfícies de saídas e de render targets
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-501](#kb-501), Bloco 7 do contrato de plugins
+
+#### Description
+
+Pertence ao [KB-431](#kb-431), em que o [KB-395](#kb-395) entrou, e fecha o [KB-395](#kb-395) com a parte de superfícies. O [KB-103](#kb-103), das GUIs no mundo, se apoia neste bloco. O bloco faz uma GUI montar numa superfície com o seu tamanho, escala, área segura e input: a tela, uma saída de outra tela, um render target que um quad no mundo mostra, ou outra janela do sistema nos desktops. Espera o bloco 7 do contrato de plugins, porque as superfícies são fontes de quadro do compositor.
+
+Itens:
+
+1. A `ui::Surface` com o seu tamanho, escala, área segura e input, e as GUIs montadas numa superfície.
+2. As saídas de `platform::Outputs` viram superfícies, com o input das suas janelas nos desktops.
+3. Superfícies de render target com injeção de ponteiro, e o `ui.surface(options)` no Lua com `surface:pointer(...)`, que mostram vistas `texture` e `stream` e os placeholders das vistas `layered`.
+4. Nos desktops, uma GUI monta em outra janela do sistema operacional por uma saída.
+
+Testes nos dois programas: o layout por superfície, o input injetado e o foco por superfície.
+
+Demonstração: o teste `GUI-049` (GUI in a texture), ou o próximo código livre da categoria, mostra uma GUI desenhada num painel 3D e clicada por um raio, com o cartão de código.
+
+Docs: `docs/ui/ui.md`, `docs/platform/displays.md` e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano, mais as capturas das categorias de gráficos 3D e de telas.
+
+#### Acceptance criteria
+
+- [ ] As GUIs desenham na tela, numa saída, num render target e num quad no mundo, com input, em C++ e em Lua, com testes de layout, input injetado e foco por superfície.
+- [ ] Nos desktops uma GUI monta em outra janela do sistema por uma saída, com teste.
+- [ ] O teste `GUI-049` mostra uma GUI num painel 3D clicada por um raio, com o cartão de código.
+- [ ] Os portões de todo bloco passaram, os docs descrevem as superfícies, e o KB-395 tem todos os critérios conferidos.
+
+#### Attachments
+
+- None
+
+### KB-507
+
+- **Title:** Bloco 31 da GUI: o editor de texto
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-488](#kb-488), [KB-494](#kb-494), [KB-499](#kb-499)
+
+#### Description
+
+Pertence ao [KB-432](#kb-432). O bloco cria o componente `textEditor`, um editor de texto para documentos grandes sobre o `text::Document`, com linhas virtualizadas, vários cursores, seleção retangular, busca e substituição, quebra suave e números de linha, e o estado guardado por documento. No tvOS a edição de textos longos não é um uso suportado, o que fica documentado.
+
+Itens:
+
+1. O tipo `textEditor` sobre a `ui::TextView`, com a janela de linhas sobre as `text::LineHeights`, só as linhas visíveis diagramadas, e a rolagem ancorada na primeira linha visível.
+2. Vários cursores e seleções, com as teclas e o mouse de cada desktop e os comandos do menu no toque.
+3. A seleção retangular.
+4. Busca e substituição com maiúsculas, palavras inteiras e expressões regulares sobre o documento, na task pool para documentos grandes.
+5. A quebra suave e a calha opcional de números de linha, as duas estilizadas como partes.
+6. O estado do editor por documento, então um documento mostrado de novo volta como estava.
+
+Testes: edição em escala, edições com vários cursores e desfazer, edições retangulares, IME, emoji e texto bidirecional, e um teste de alocação da rolagem de um documento grande. Benchmarks em `engine/bench` de abrir, rolar e digitar num arquivo de 100 000 linhas nos aparelhos do dono.
+
+Demonstração: o teste `TXT-021` (Text editor), ou o próximo código livre da categoria, mostra um documento grande com vários cursores, seleção retangular, busca e substituição e a calha de linhas, com o cartão de código.
+
+Docs: `docs/ui/text-editor.md`, listado em `docs/ui/README.md`, e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`.
+
+#### Acceptance criteria
+
+- [ ] O `textEditor` existe em C++ e em Lua com vários cursores, seleção retangular, busca e substituição, quebra suave e números de linha, com testes de núcleo, de Lua e de UI, incluindo IME, emoji e texto bidirecional.
+- [ ] Rolar um documento grande não aloca, conferido pelo `test::AllocationTracker`, e os benchmarks de 100 000 linhas estão medidos nos aparelhos do dono.
+- [ ] O teste `TXT-021` mostra o editor de forma interativa com o cartão de código.
+- [ ] Os portões de todo bloco e os sanitizers passaram, e o guia `docs/ui/text-editor.md` existe.
+
+#### Attachments
+
+- None
+
+### KB-508
+
+- **Title:** Bloco 32 da GUI: a vista do editor de código
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-507](#kb-507)
+
+#### Description
+
+Pertence ao [KB-432](#kb-432). O bloco cria o componente `codeEditor` sobre o `textEditor`, com a calha de números e marcadores, o realce pelo destacador genérico de regras, a dobra de regiões, o casamento de parênteses, o minimapa, as decorações e a comparação de dois documentos.
+
+Itens:
+
+1. O tipo `codeEditor` sobre o `textEditor`, com a calha de números e de marcadores.
+2. O realce pelo `text::RuleHighlighter`, com regras que os apps nomeiam por arquivo e as cores dos tokens vindas dos tokens do tema.
+3. A dobra por indentação e pelas regiões das regras.
+4. O casamento de parênteses, a indentação automática e os pares que fecham sozinhos e são digitados por cima.
+5. O minimapa.
+6. As decorações para dicas embutidas e diagnósticos.
+7. A comparação de dois documentos lado a lado e em linha.
+
+Testes: cada recurso, e testes de alocação de uma edição que realça uma linha.
+
+Demonstração: o teste `TXT-022` (Code editor), ou o próximo código livre da categoria, monta um editor de Lua com o destacador genérico, a dobra, o minimapa e a comparação, com o cartão de código, e recebe as sugestões do bloco 33.
+
+Docs: `docs/ui/text-editor.md` e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] O `codeEditor` existe em C++ e em Lua com realce, dobra, parênteses, minimapa, decorações e comparação, com testes de cada recurso.
+- [ ] Uma edição que realça uma linha não aloca, conferido pelo `test::AllocationTracker`.
+- [ ] O teste `TXT-022` monta um editor de Lua com o destacador genérico e a dobra, com o cartão de código.
+- [ ] Os portões de todo bloco passaram, e os docs descrevem o editor de código.
+
+#### Attachments
+
+- None
+
+### KB-509
+
+- **Title:** Bloco 33 da GUI: os serviços de linguagem do editor de código
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-492](#kb-492), [KB-508](#kb-508)
+
+#### Description
+
+Pertence ao [KB-432](#kb-432). O bloco dá ao editor de código provedores assíncronos de linguagem, de que o núcleo não depende de nenhum: sugestões, dicas, ajuda de assinatura, ações de código, formatação e diagnósticos. Um provedor pode vir de um plugin, como um cliente de Language Server Protocol ou um parser. O Language Server Protocol precisa de um servidor, que nos desktops pode ser um processo e no iOS, no tvOS e na web, que não abrem processos, só um servidor remoto, o que fica documentado.
+
+Itens:
+
+1. O `ui::LanguageProvider` em C++ e em Lua, com ids de pedido, revisões e cancelamento.
+2. As sugestões com a ordenação aproximada do desenho e as letras casadas, num overlay posto pelo `PopupPlacement`.
+3. Dicas, ajuda de assinatura, ações de código e formatação.
+4. Diagnósticos com marcadores, sublinhados e a lista.
+5. Um provedor em Lua no projeto de testes que completa a API da Haylen a partir da referência, como exemplo da interface, mostrado no `TXT-022`.
+
+Testes: respostas velhas descartadas, cancelamento e a ordenação.
+
+Docs: a seção de provedores de `docs/ui/text-editor.md` e como um plugin traz um cliente de Language Server Protocol em cada plataforma.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`.
+
+#### Acceptance criteria
+
+- [ ] O `ui::LanguageProvider` existe em C++ e em Lua com sugestões, dicas, assinaturas, ações, formatação e diagnósticos, com testes de respostas velhas, cancelamento e ordenação.
+- [ ] O `TXT-022` mostra as sugestões do provedor em Lua que completa a API da Haylen.
+- [ ] Os docs explicam como um plugin traz um provedor e os limites do Language Server Protocol em cada plataforma.
+- [ ] Os portões de todo bloco e os sanitizers passaram.
+
+#### Attachments
+
+- None
+
+### KB-510
+
+- **Title:** Bloco 34 da GUI: o editor de texto rico
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-507](#kb-507)
+
+#### Description
+
+Pertence ao [KB-432](#kb-432) e fecha o [KB-432](#kb-432). O bloco cria o componente `richTextEditor`, com estilos por trecho no mesmo modelo de documento, comandos para uma barra de ferramentas e a ida e volta da marcação do `text::RichTextDocument`.
+
+Itens:
+
+1. O tipo `richTextEditor` com os estilos dos trechos num `text::RangeSet`.
+2. Comandos para uma barra de ferramentas: negrito, itálico, sublinhado, cor, fonte, tamanho, links e listas.
+3. Importação e exportação da marcação do `text::RichTextDocument`.
+4. As regras do texto nativo de todo campo, com o preenchimento automático desligado e o menu de edição do sistema.
+
+Testes: estilos através de edições, desfazer e a ida e volta da marcação.
+
+Demonstração: o teste `TXT-023` (Rich text editor), ou o próximo código livre da categoria, mostra um editor de texto rico com a barra de ferramentas, com o cartão de código.
+
+Docs: `docs/ui/text-editor.md` e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano, e a matriz completa do CI no fim deste bloco, que fecha o sexto grupo.
+
+#### Acceptance criteria
+
+- [ ] O `richTextEditor` existe em C++ e em Lua com estilos por trecho, comandos da barra e a marcação, com testes de estilos, desfazer e ida e volta.
+- [ ] O teste `TXT-023` mostra o editor de texto rico de forma interativa com o cartão de código.
+- [ ] Os portões de todo bloco e a matriz completa do CI passaram, e o KB-432 tem todos os critérios conferidos.
+
+#### Attachments
+
+- None
+
+### KB-511
+
+- **Title:** Bloco 35 da GUI: o inspetor e a paleta de comandos
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-483](#kb-483), [KB-498](#kb-498)
+
+#### Description
+
+Pertence ao [KB-437](#kb-437). O bloco cria o inspetor de propriedades ligado ao `core::TypeRegistry`, com editores por tipo que plugins ampliam e edições que se desfazem, e a paleta de comandos.
+
+Itens:
+
+1. Os `ui::PropertyEditors`, editores por tipo e por nome de propriedade que plugins ampliam, com editores para todo valor de estilo (pinturas, lados, cantos e sombras).
+2. O tipo `inspector` sobre objetos do registro de tipos e tabelas de Lua com um schema, agrupado, com somente leitura e faixas.
+3. Comandos que se desfazem, com junção, para as edições do inspetor.
+4. O tipo `commandPalette` com ordenação aproximada, atalhos e comandos recentes.
+5. O inspetor de depuração passa a usar o tipo `inspector`.
+
+Testes nos dois programas: os editores por tipo, um editor de plugin, o desfazer com junção e a ordenação da paleta.
+
+Demonstração: o teste `GUI-050` (Inspector and commands), ou o próximo código livre da categoria, mostra um inspetor que edita o estilo de um nó ao vivo e a paleta de comandos, com o cartão de código.
+
+Docs: `docs/ui/tools.md`, listado em `docs/ui/README.md`, e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] O `inspector` e a `commandPalette` existem em C++ e em Lua com testes de núcleo, Lua e UI, e um plugin acrescenta um editor de propriedade.
+- [ ] As edições do inspetor se desfazem com junção, e o inspetor de depuração usa o tipo `inspector`.
+- [ ] O teste `GUI-050` edita o estilo de um nó ao vivo, com o cartão de código.
+- [ ] Os portões de todo bloco passaram, e o guia `docs/ui/tools.md` existe.
+
+#### Attachments
+
+- None
+
+### KB-512
+
+- **Title:** Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-498](#kb-498)
+
+#### Description
+
+Pertence ao [KB-437](#kb-437). O bloco completa a grade de dados e a tabela em árvore que nasceram básicas no bloco 22 e cria a linha do tempo.
+
+Itens:
+
+1. O `dataGrid` completo: filtrar, redimensionar, reordenar e fixar colunas, células de vários tipos com edição no lugar, seleção de linhas e de células e navegação pelo teclado.
+2. O `treeTable` completo, com filhos carregados sob demanda por uma fonte.
+3. O tipo `timeline` com trilhas, clipes, chaves, zoom, deslocamento, cabeça de reprodução, encaixe e arrastes.
+
+Testes: cada recurso, e testes de alocação da rolagem de uma grade de 100 000 linhas.
+
+Demonstração: o teste `GUI-051` (Data grid and timeline), ou o próximo código livre da categoria, mostra uma grade grande com filtros e edição e uma linha do tempo com clipes e chaves, com o cartão de código.
+
+Docs: `docs/ui/tools.md` e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] O `dataGrid`, o `treeTable` e o `timeline` existem completos em C++ e em Lua, com testes de núcleo, Lua e UI.
+- [ ] Rolar uma grade de 100 000 linhas não aloca, conferido pelo `test::AllocationTracker`.
+- [ ] O teste `GUI-051` mostra a grade e a linha do tempo de forma interativa com o cartão de código.
+- [ ] Os portões de todo bloco passaram, e os docs descrevem os componentes.
+
+#### Attachments
+
+- None
+
+### KB-513
+
+- **Title:** Bloco 37 da GUI: gráficos e seletores de data e hora
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-492](#kb-492), [KB-498](#kb-498)
+
+#### Description
+
+Pertence ao [KB-437](#kb-437). O bloco completa o gráfico interativo que nasceu básico no bloco 22 e cria os seletores de data e de hora, que seguem o locale do catálogo de localização.
+
+Itens:
+
+1. O `chart` completo, com áreas, dispersão e histogramas, eixos, legenda, valores no hover, zoom e deslocamento.
+2. O `datePicker` e o `timePicker`, que seguem o locale do `localization::Catalog`, como campos com popovers.
+
+Testes: cada tipo, e locales com outros primeiros dias da semana e outros calendários que o catálogo suporta.
+
+Demonstração: o teste `GUI-052` (Charts and pickers), ou o próximo código livre da categoria, mostra gráficos com zoom e valores no hover e os seletores em vários locales, com o cartão de código.
+
+Docs: `docs/ui/tools.md` e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] O `chart` completo, o `datePicker` e o `timePicker` existem em C++ e em Lua, com testes de núcleo, Lua e UI.
+- [ ] Os seletores seguem o primeiro dia da semana e o calendário do locale, com testes de vários locales.
+- [ ] O teste `GUI-052` mostra os gráficos e os seletores de forma interativa com o cartão de código.
+- [ ] Os portões de todo bloco passaram, e os docs descrevem os componentes.
+
+#### Attachments
+
+- None
+
+### KB-514
+
+- **Title:** Bloco 38 da GUI: vistas de mídia
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-500](#kb-500), [KB-506](#kb-506), [KB-511](#kb-511)
+
+#### Description
+
+Pertence ao [KB-437](#kb-437) e fecha o [KB-437](#kb-437). O bloco cria as vistas de mídia, que mostram com o próprio motor uma imagem, uma textura ou um render target, um som com a sua forma de onda, um vídeo e um modelo glTF com câmera orbital, e uma pré-visualização que escolhe a vista pelo tipo do asset, para pré-visualizar um arquivo ao tocar nele.
+
+Itens:
+
+1. O `imageView` com zoom, deslocamento, encaixe, o pixel sob o ponteiro e os canais.
+2. O `soundView` com uma forma de onda feita na task pool, a cabeça de reprodução e tocar e pausar.
+3. O `videoView` sobre o `Host::openVideo`, pelos quadros de GPU do bloco 24 onde o decodificador os entrega.
+4. O `modelView`, um modelo glTF desenhado pelo renderizador 3D num render target com câmera orbital, luzes e animações.
+5. O `filePreview`, que escolhe a vista pelo tipo do asset.
+
+Testes nos dois programas: cada vista, e a escolha do `filePreview` por tipo de asset.
+
+Demonstração: o teste `GUI-053` (Media previews), ou o próximo código livre da categoria, mostra uma lista de arquivos cujo toque abre a pré-visualização de uma imagem, um som, um vídeo e um modelo glTF, com o cartão de código.
+
+Docs: `docs/ui/tools.md` e `docs/lua-api/ui.md`.
+
+Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`, e as capturas das categorias de vídeo e de gráficos 3D.
+
+#### Acceptance criteria
+
+- [ ] O `imageView`, o `soundView`, o `videoView`, o `modelView` e o `filePreview` existem em C++ e em Lua, com testes de núcleo, Lua e UI.
+- [ ] As vistas de mídia mostram imagem, som, vídeo e glTF em todas as plataformas.
+- [ ] O teste `GUI-053` mostra a pré-visualização de cada tipo de arquivo de forma interativa com o cartão de código.
+- [ ] Os portões de todo bloco e os sanitizers passaram, e o KB-437 tem todos os critérios conferidos, inclusive os controles de toque na GUI própria desde o bloco 13.
+
+#### Attachments
+
+- None
+
+### KB-515
+
+- **Title:** Bloco 39 da GUI: as ferramentas de inspeção da GUI
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-501](#kb-501), [KB-511](#kb-511)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431), cuja descrição pede as ferramentas de inspeção e depuração visual da árvore, do layout, do recorte, do foco e dos eventos, e fecha a parte de GUI do [KB-438](#kb-438), que fica aberto pela parte dos runtimes incorporados. O bloco dá ao desenvolvimento a árvore das GUIs montadas, as bordas de layout, o estilo resolvido com a origem de cada valor, o caminho do foco, o log de eventos e os contadores, em toda plataforma.
+
+Itens:
+
+1. A árvore das GUIs montadas com tipo, id, retângulo, recorte, restrições, foco e estado.
+2. O overlay de limites de layout, margens, preenchimentos e recortes.
+3. O inspetor de estilo: o estilo resolvido de um nó e de cada parte com a camada que deu cada valor (tipo, estilo do componente, variante, classe, estilo do nó, bloco de estado e transição em andamento), e as vistas nativas com o seu modo, quadro, recorte e faixas.
+4. O caminho do foco e os alvos que a busca de foco vê, o log de eventos dos últimos quadros e os contadores de layout, de estilo e de pintura.
+5. As ferramentas se abrem pelo terminal de `haylen app run` e pela sessão de desenvolvimento, em toda plataforma.
+6. Um hot reload mantém o foco, a rolagem, a seleção e as vistas nativas, com testes.
+
+Testes: a árvore e o inspetor de estilo com as origens de cada valor, o log de eventos, e o hot reload que mantém o foco, a rolagem, a seleção e as vistas nativas.
+
+Docs: `docs/tools/developer-tools.md` e `docs/reference/commands.md`.
+
+Portões: os de todo bloco do plano.
+
+#### Acceptance criteria
+
+- [ ] A árvore das GUIs, as bordas de layout, o inspetor de estilo com a origem de cada valor, o caminho do foco, o log de eventos e os contadores abrem pelo terminal de `haylen app run` em toda plataforma, com testes.
+- [ ] Um hot reload mantém o foco, a rolagem, a seleção e as vistas nativas, com testes.
+- [ ] Os portões de todo bloco passaram, os docs e a referência de comandos descrevem as ferramentas, e o KB-438 registra que a sua parte de GUI terminou.
+
+#### Attachments
+
+- None
+
+### KB-516
+
+- **Title:** Bloco 40 da GUI: componentes em Lua e as medidas finais
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-431](#kb-431)
+- **Dependencies:** [KB-505](#kb-505), [KB-510](#kb-510), [KB-514](#kb-514), [KB-515](#kb-515)
+
+#### Description
+
+Pertence ao [KB-431](#kb-431), cuja descrição pede componentes reutilizáveis, data binding opcional e componentes com desenho próprio em Lua, e fecha o plano da GUI com as medidas de desempenho contra os números de antes do bloco 1.
+
+Itens:
+
+1. O `ui.define(kind, build)` para componentes reutilizáveis em Lua, cujo tipo recebe propriedades de estilo, partes e variantes como um tipo embutido.
+2. O `ui.model(table)` e o `bind` para data binding opcional.
+3. Callbacks `paint` dos nós em Lua, que rodam só quando a pintura está suja.
+4. As medidas dos benchmarks de UI de `engine/bench` (uma tela de configurações, uma lista longa, o editor de código e uma lista de vistas nativas), dos bytes de um nó simples e de um estilo resolvido, e do tempo até o primeiro quadro completo de uma tela de configurações, no iPhone, na Apple TV e no notebook Windows do dono e num celular Android modesto, contra os números de antes do bloco 1, com o que ficou mais lento corrigido e os números escritos em `docs/ui/ui.md`.
+5. Uma passada final em `docs/ui/` e em `docs/lua-api/ui.md`, para todo tipo, propriedade, parte, estado e opção ter o seu exemplo.
+
+Testes em `engine/lua/tests/ui/`: um componente definido em Lua com estilo, partes e variantes, o data binding nos dois sentidos e um `paint` que só roda com a pintura suja.
+
+Demonstração: o teste `GUI-054` (Components in Lua), ou o próximo código livre da categoria, mostra componentes definidos em Lua com variantes, um formulário ligado a um modelo e um nó com desenho próprio, com o cartão de código.
+
+Portões: os de todo bloco do plano, e a matriz completa do CI no fim deste bloco, que fecha o sétimo grupo e a linha.
+
+#### Acceptance criteria
+
+- [ ] O `ui.define`, o `ui.model` com `bind` e os callbacks `paint` existem em Lua, com testes.
+- [ ] Os benchmarks de UI, os bytes de um nó e de um estilo resolvido e o tempo até o primeiro quadro completo estão medidos nos aparelhos do dono contra os números de antes do bloco 1, nada ficou mais lento e os números estão em `docs/ui/ui.md`.
+- [ ] Todo tipo, propriedade, parte, estado e opção da GUI tem exemplo em `docs/ui/` e em `docs/lua-api/ui.md`.
+- [ ] O teste `GUI-054` mostra componentes em Lua de forma interativa com o cartão de código, e os portões de todo bloco e a matriz completa do CI passaram.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -12858,7 +14546,7 @@ Em 2026-12-07 o dono pediu tarefas para tudo o que a conversa sobre plugins leva
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-477. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-517. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
