@@ -16,7 +16,7 @@ class ServeCommand(Command):
     HELP = "Serve a folder with the headers that WebAssembly pages need, until Ctrl+C stops the server."
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("folder", help="The folder of the web page.")
+        parser.add_argument("folder", nargs="?", default=".", help="The folder of the web page, the current folder by default.")
         ServerOptions.add_address(
             parser,
             'Address that the web server listens on. The address of this machine on the local network lets phones and other computers open the page, which then runs without sound, because browsers offer "AudioWorklet" only to pages served over https or from "localhost".',

@@ -13,7 +13,7 @@ haylen project inspect
 haylen sdk build|join|list
 haylen app prepare|build|verify|run|package|sign|zip|shaders|serve|capture
 haylen app bake collision
-haylen serve <folder>
+haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
 haylen test
 haylen engine configure|build|bench|fuzz|coverage|format|contract|clean|tools|consumers
@@ -196,10 +196,10 @@ Result: `results`, what each app answered.
 ### serve
 
 ```sh
-haylen serve <folder> [--host <address>] [--port <port>] [--coep <policy>] [--coop <policy>] [--open]
+haylen serve [folder] [--host <address>] [--port <port>] [--coep <policy>] [--coop <policy>] [--open]
 ```
 
-Serves a folder, such as a site that `app build --target web` made, with the types, ranges and headers that WebAssembly pages need, until Ctrl+C. The options mean what they mean for `app run`.
+Serves a folder, the current folder unless the command names one, such as a site that `app build --target web` made, with the types, ranges and headers that WebAssembly pages need, until Ctrl+C. The options mean what they mean for `app run`.
 
 Result: `folder` and `url`.
 

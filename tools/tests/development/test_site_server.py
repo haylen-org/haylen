@@ -6,8 +6,10 @@ import threading
 import pytest
 
 from haylen.cli.application import Application
+from haylen.cli.command_session import CommandSession
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.development.site_server import SiteServer
+from tests.support.tooling_fixture import ToolingFixture
 
 
 class SiteServerTest:
@@ -89,6 +91,26 @@ class SiteServerTest:
 
         parser, _ = Application.parser()
         assert parser.parse_args(["serve", "site"]).coep == "off"
+
+    @staticmethod
+    def serve_once(server: SiteServer) -> None:
+        """Answers one request of the page in place of serving until Ctrl+C."""
+        request = threading.Thread(target=SiteServerTest.get, args=(server, {}))
+        request.start()
+        server.server.handle_request()
+        request.join(timeout=5)
+
+    def test_the_command_serves_the_current_folder_when_it_names_no_folder(self, tmp_path, monkeypatch):
+        site = tmp_path / "site"
+        site.mkdir()
+        (site / "index.html").write_text("<!doctype html>", encoding="utf-8")
+        monkeypatch.chdir(site)
+        monkeypatch.setattr(SiteServer, "serve", SiteServerTest.serve_once)
+
+        parser, commands = Application.parser()
+        arguments = parser.parse_args(["serve", "--port", "0"])
+        result = commands[arguments.command_path].run(arguments, CommandSession(ToolingFixture(tmp_path).context, False))
+        assert result["folder"] == str(site.resolve())
 
     def test_a_port_that_something_else_uses_fails_with_what_to_do(self, site, tmp_path):
         with pytest.raises(DevelopmentError, match='pick another one with "--port"'):
