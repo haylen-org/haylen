@@ -12414,7 +12414,7 @@ Em 2026-12-07 o dono pediu que os testes fiquem só com o que faz sentido: sair 
 
 #### Description
 
-Em 2026-12-07 o dono perguntou por que os samples de stress (`samples/stress/many-sprites`, `many-bodies`, `streamed-map` e `busy-interface`) ficam separados do projeto de testes, que deve testar e demonstrar todos os recursos do motor. Eles viram uma categoria do projeto de testes, com código de teste, cartão de código, o mesmo harness, as leituras de tempo de quadro e contagens e o tour do player headless que o CI roda, e as medidas de `docs/2d/physics.md` e dos outros guias apontam para os testes novos. A revisão olha também a organização geral de `samples/` (jogos, apps, C++) e do projeto de testes, e o `AGENTS.md` descreve a organização nova.
+Em 2026-12-07 o dono perguntou por que os samples de stress (`samples/stress/many-sprites`, `many-bodies`, `streamed-map` e `busy-interface`) ficam separados do projeto de testes, que deve testar e demonstrar todos os recursos do motor. Eles viram uma categoria do projeto de testes, com código de teste, cartão de código, o mesmo harness, as leituras de tempo de quadro e contagens e o tour do player headless que o CI roda, e as medidas de `docs/2d/physics.md` e dos outros guias apontam para os testes novos. O dono confirmou em 2026-12-07 que eles vão para junto dos outros testes, e que o `busy-interface` é útil para ver a velocidade de troca de dados e de desenho de muitos componentes diferentes, então ele continua medindo isso no teste novo, com a leitura de quantos componentes mudam e quanto tempo a UI leva em cada quadro. A revisão olha também a organização geral de `samples/` (jogos, apps, C++) e do projeto de testes, e o `AGENTS.md` descreve a organização nova.
 
 #### Acceptance criteria
 
