@@ -2605,8 +2605,13 @@ class HaylenClipboard {
         }
     }
 
+    // A page that is no secure context has no clipboard in any browser, so the answer names where the page comes from and how to open it with one.
     static unavailable(action) {
-        return { state: "unsupported", message: "The page cannot " + action + " the clipboard, because browsers give the clipboard only to pages served over https or from localhost." };
+        if (!window.isSecureContext) {
+            return { state: "unsupported", message: "The page cannot " + action + " the clipboard, because browsers give the clipboard only to pages served over https or from localhost, and this page comes from \"" + location.origin + "\". Open the page over https, or from localhost on the machine that serves it." };
+        }
+
+        return { state: "unsupported", message: "The page cannot " + action + " the clipboard, because this browser offers pages no clipboard." };
     }
 
     write(id, text) {

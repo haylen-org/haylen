@@ -204,6 +204,14 @@ TEST_F(ErrorScreenTest, TellsWhetherTheClipboardTookTheReportOnceItAnswers) {
     screen->copyReport();
     fixture.frames(1);
     EXPECT_EQ(screen->getCopyState(), haylen::core::ErrorScreen::CopyState::Refused);
+    EXPECT_EQ(screen->getCopyReason(), "The browser refused the copy.");
+
+    // The screen shows why the copy was refused until a later copy reaches the clipboard.
+    fixture.host().setClipboardAnswer({.state = haylen::platform::SystemAnswer::State::Granted});
+    screen->copyReport();
+    fixture.frames(1);
+    EXPECT_EQ(screen->getCopyState(), haylen::core::ErrorScreen::CopyState::Copied);
+    EXPECT_TRUE(screen->getCopyReason().empty());
 
     // An answer that comes after the screen is gone, as after going back to the app, touches nothing.
     screen->copyReport();
@@ -256,16 +264,24 @@ TEST_F(ErrorScreenTest, CopiesAndRestartsWithAClickOrATap) {
     fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&screen](haylen::core::Engine&) { screen.render(); }));
     fixture.frames(2);
 
-    // Only the left button clicks, and the action runs as the button goes down.
+    // Only the left button clicks, and a press that lifts away from its button runs nothing.
     point(fixture, screen, haylen::platform::Event::Type::MouseDown, screen.getCopyButton().getCenter(), haylen::input::MouseButton::Right);
+    point(fixture, screen, haylen::platform::Event::Type::MouseUp, screen.getCopyButton().getCenter(), haylen::input::MouseButton::Right);
     EXPECT_TRUE(fixture.host().getClipboard().empty());
     point(fixture, screen, haylen::platform::Event::Type::MouseDown, screen.getCopyButton().getCenter());
-    point(fixture, screen, haylen::platform::Event::Type::MouseUp, screen.getCopyButton().getCenter());
-    EXPECT_EQ(fixture.host().getClipboard(), screen.getReport());
+    point(fixture, screen, haylen::platform::Event::Type::MouseUp, screen.getRestartButton().getCenter());
+    EXPECT_TRUE(fixture.host().getClipboard().empty());
     EXPECT_FALSE(fixture.engine().isRestartRequested());
 
-    point(fixture, screen, haylen::platform::Event::Type::TouchBegan, screen.getRestartButton().getCenter());
-    point(fixture, screen, haylen::platform::Event::Type::TouchEnded, screen.getRestartButton().getCenter());
+    // The action runs as the press lifts over its button, since a browser lets a page write the clipboard only after the lift of a finger.
+    point(fixture, screen, haylen::platform::Event::Type::TouchBegan, screen.getCopyButton().getCenter());
+    EXPECT_TRUE(fixture.host().getClipboard().empty());
+    point(fixture, screen, haylen::platform::Event::Type::TouchEnded, screen.getCopyButton().getCenter());
+    EXPECT_EQ(fixture.host().getClipboard(), screen.getReport());
+
+    point(fixture, screen, haylen::platform::Event::Type::MouseDown, screen.getRestartButton().getCenter());
+    EXPECT_FALSE(fixture.engine().isRestartRequested());
+    point(fixture, screen, haylen::platform::Event::Type::MouseUp, screen.getRestartButton().getCenter());
     EXPECT_TRUE(fixture.engine().isRestartRequested());
 }
 
@@ -321,6 +337,7 @@ TEST_F(ErrorScreenTest, OffersToGoBackOnlyInARecoverableApp) {
 
     // Recovery waits for an error that stops the app, and a press that goes back to an app without one changes nothing.
     point(fixture, recoverable, haylen::platform::Event::Type::MouseDown, recoverable.getBackButton().getCenter());
+    point(fixture, recoverable, haylen::platform::Event::Type::MouseUp, recoverable.getBackButton().getCenter());
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     fixture.engine().setRecoverable(false);
@@ -351,6 +368,7 @@ TEST_F(ErrorScreenTest, ClosesAnAppThatAnotherAppLaunched) {
     fixture.host().setLaunched(true);
     fixture.frames(1);
     point(fixture, launched, haylen::platform::Event::Type::MouseDown, launched.getCloseButton().getCenter());
+    point(fixture, launched, haylen::platform::Event::Type::MouseUp, launched.getCloseButton().getCenter());
     EXPECT_FALSE(fixture.engine().isRunning());
 }
 

@@ -37,13 +37,23 @@ class WebChecks:
     DATA = Repository.ENGINE / "tests" / "data"
     DRIVERS = Repository.ENGINE / "tests" / "web"
     GRAPHICS_APIS = ("webGpu", "webGl2")
-    # The error screen check: an app that stops with an error at a key, whose page opens in a browser that lets the page write the clipboard, one that refuses it and one without its API, on each graphics API, since a restart makes a new GPU device.
+    # The error screen check: an app that stops with an error at a key, whose page opens in a browser that lets the page write the clipboard, one that refuses it, one without its API, one that treats the page as no secure context and one that wants a fresh input of the person, on each graphics API, since a restart makes a new GPU device.
     ERROR_SCREEN_STEPS: ClassVar[dict[str, list[str]]] = {
         "granted": ["ready", "drew on after a canvas of the page", "stopped", "copied", "restarted by the key", "stopped again", "restarted by a click"],
         "refused": ["ready", "stopped", "refused", "restarted by the key"],
         "missing": ["ready", "stopped", "refused", "restarted by the key"],
+        "insecure": ["ready", "stopped", "refused", "restarted by the key"],
+        "tapped": ["ready", "stopped", "found the copy button", "kept off until the finger lifts", "copied by a tap"],
     }
-    ERROR_SCREEN_BROWSERS: ClassVar[dict[str, str]] = {"granted": "lets the page write the clipboard", "refused": "refuses the clipboard", "missing": "has no clipboard API"}
+    ERROR_SCREEN_BROWSERS: ClassVar[dict[str, str]] = {
+        "granted": "lets the page write the clipboard",
+        "refused": "refuses the clipboard",
+        "missing": "has no clipboard API",
+        "insecure": "treats the page as no secure context",
+        "tapped": "lets the page write the clipboard only after an input of the person",
+    }
+    # The pages of each mode: the module on the page, and for the tap also in the dedicated worker of the Worker mode, whose page writes the clipboard once the worker asks.
+    ERROR_SCREEN_HOSTINGS: ClassVar[dict[str, tuple[str, ...]]] = {"granted": ("page",), "refused": ("page",), "missing": ("page",), "insecure": ("page",), "tapped": ("page", "worker")}
     # A page that names a graphics API that the engine does not know shows the reason instead of waiting for an app that never starts.
     UNKNOWN_API_STEPS: ClassVar[list[str]] = ["reported", "shown"]
     # The wake lock check: an app that keeps the screen on from its start and lets it sleep at a key, in a browser that grants the wake lock, one that refuses it and one without its API, which only warns while the app runs on.
@@ -246,9 +256,12 @@ class WebChecks:
             for each in [api] if api else WebChecks.GRAPHICS_APIS:
                 for mode, steps in WebChecks.ERROR_SCREEN_STEPS.items():
                     browser = WebChecks.ERROR_SCREEN_BROWSERS[mode]
-                    self.context.terminal.step(f'Running the error screen check of the web on "{each}" in a headless browser that {browser}')
-                    report = self.drive("error-screen-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query(each)), mode)
-                    WebChecks.check_steps(report, steps, f'The page of the error screen check on "{each}" in a browser that {browser}')
+                    for hosting in WebChecks.ERROR_SCREEN_HOSTINGS[mode]:
+                        place = " in the Worker mode" if hosting == "worker" else ""
+                        query = WebChecks.query(each, "hosting=worker") if hosting == "worker" else WebChecks.query(each)
+                        self.context.terminal.step(f'Running the error screen check of the web on "{each}"{place} in a headless browser that {browser}')
+                        report = self.drive("error-screen-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(query), mode)
+                        WebChecks.check_steps(report, steps, f'The page of the error screen check on "{each}"{place} in a browser that {browser}')
             # A page that names an unknown graphics API draws its error screen through the first API that starts, so it opens with the checks of that API.
             if api in (None, WebChecks.GRAPHICS_APIS[0]):
                 self.context.terminal.step('Running the error screen check of the web with the unknown graphics API "bogus" in a headless browser')
@@ -256,7 +269,7 @@ class WebChecks:
                 WebChecks.check_steps(report, WebChecks.UNKNOWN_API_STEPS, 'The page of the error screen check with the unknown graphics API "bogus"')
         unknown = "" if api == WebChecks.GRAPHICS_APIS[1] else " A page that named an unknown graphics API showed the reason."
         self.context.terminal.success(
-            f"The error screen put its report on the clipboard where the browser allowed it, warned where the browser refused it or lacked it, and restarted the app from the key R and from its button, which drew again.{unknown}"
+            f"The error screen put its report on the clipboard where the browser allowed it and once a finger lifted from its button, warned where the browser refused it or lacked it, and restarted the app from the key R and from its button, which drew again.{unknown}"
         )
 
     def wake_lock(self, api: str | None) -> None:

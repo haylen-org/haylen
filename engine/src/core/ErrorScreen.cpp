@@ -173,21 +173,22 @@ math::Vec2 ErrorScreen::toCanvas(math::Vec2 framebufferPoint) const {
 
 void ErrorScreen::copyReport() {
     // clang-format off
-    engine.getSystem().setClipboard(report, [state = std::weak_ptr<CopyState>(copyState)](const platform::SystemAnswer& answer) {
+    engine.getSystem().setClipboard(report, [last = std::weak_ptr<Copy>(copy)](const platform::SystemAnswer& answer) {
         const bool copied = answer.state == platform::SystemAnswer::State::Granted;
         if (!copied) {
             Log::warning("The report of the error stays off the clipboard. {}", answer.message);
         }
 
-        if (const std::shared_ptr<CopyState> alive = state.lock()) {
-            *alive = copied ? CopyState::Copied : CopyState::Refused;
+        if (const std::shared_ptr<Copy> alive = last.lock()) {
+            alive->state = copied ? CopyState::Copied : CopyState::Refused;
+            alive->reason = copied ? std::string() : answer.message;
         }
     });
     // clang-format on
 }
 
 std::string_view ErrorScreen::getCopyLabel() const noexcept {
-    switch (*copyState) {
+    switch (copy->state) {
     case CopyState::Copied:
         return "Report copied";
     case CopyState::Refused:
@@ -325,34 +326,38 @@ void ErrorScreen::pressFocus(const platform::Event& event) {
     }
 }
 
-// A press on a button runs its action, and a press anywhere else starts a drag that scrolls the content.
+std::optional<ErrorScreen::Action> ErrorScreen::findButton(math::Vec2 point) const {
+    const std::array<std::pair<Action, const math::Rect*>, kActionCount> buttons{{{Action::Copy, &copyButton}, {Action::Restart, &restartButton}, {Action::Back, &backButton}, {Action::Close, &closeButton}}};
+    for (const auto& [action, bounds] : buttons) {
+        if (bounds->contains(point)) {
+            return action;
+        }
+    }
+
+    return std::nullopt;
+}
+
+// A press on a button holds it, and a press anywhere else starts a drag that scrolls the content.
 void ErrorScreen::press(math::Vec2 point) {
-    if (copyButton.contains(point)) {
-        copyReport();
-        return;
+    pressed = findButton(point);
+    if (!pressed) {
+        dragging = Drag{.pointer = point.y, .scroll = scroll};
     }
-
-    if (restartButton.contains(point)) {
-        restartApp();
-        return;
-    }
-
-    if (backButton.contains(point)) {
-        goBack();
-        return;
-    }
-
-    if (closeButton.contains(point)) {
-        closeApp();
-        return;
-    }
-
-    dragging = Drag{.pointer = point.y, .scroll = scroll};
 }
 
 void ErrorScreen::drag(math::Vec2 point) {
     if (dragging) {
         scroll = std::clamp(dragging->scroll + dragging->pointer - point.y, 0.0F, maxScroll);
+    }
+}
+
+// A button runs its action once the press that held it lifts over it, as buttons do, so a browser counts the lift of a finger as the input of the person that the clipboard waits for.
+void ErrorScreen::release(math::Vec2 point) {
+    const std::optional<Action> held = pressed;
+    pressed.reset();
+    dragging.reset();
+    if (held && findButton(point) == held) {
+        run(*held);
     }
 }
 
@@ -375,8 +380,12 @@ void ErrorScreen::handleTouch(const platform::Event& event) {
 
         if (event.type == platform::Event::Type::TouchMoved) {
             drag(toCanvas(touch.position));
+        } else if (event.type == platform::Event::Type::TouchEnded && touch.changed) {
+            finger.reset();
+            release(toCanvas(touch.position));
         } else if (touch.changed) {
             finger.reset();
+            pressed.reset();
             dragging.reset();
         }
     }
@@ -454,7 +463,10 @@ void ErrorScreen::handleEvent(const platform::Event& event) {
         drag(toCanvas(event.position));
         break;
     case platform::Event::Type::MouseUp:
-        dragging.reset();
+        if (event.mouseButton == input::MouseButton::Left) {
+            release(toCanvas(event.position));
+        }
+
         break;
     case platform::Event::Type::TouchBegan:
     case platform::Event::Type::TouchMoved:
@@ -601,6 +613,10 @@ void ErrorScreen::publishAccessibility(const math::Rect& content) {
 
         const std::uint64_t id = kFirstActionElement + index;
         describe(count, id, toFramebuffer(*buttons[index].second), Role::Button, labels[index], {});
+        if (buttons[index].first == Action::Copy) {
+            elements[count].hint = copy->reason;
+        }
+
         if (id == focusedElement) {
             elements[count].states = platform::AccessibilityElement::Focused;
         }
@@ -703,6 +719,13 @@ float ErrorScreen::drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, 
     closeButton = engine.isLaunched() ? drawAction(canvas, font, {closeLeft, buttonsTop}, Action::Close, "Q", "Close app", unit) : math::Rect{};
 
     float top = buttonsTop - gap;
+    if (!copy->reason.empty()) {
+        const text::Style reason{.size = kSmallSize * unit, .color = kMutedColor, .maxWidth = area.width};
+        top -= font.measure(copy->reason, reason).y;
+        canvas.drawText(font, copy->reason, {area.x, top}, reason);
+        top -= gap * 0.6F;
+    }
+
     if (isInDevelopment()) {
         const text::Style hint{.size = kSmallSize * unit, .color = kMutedColor};
         const std::string_view text = canResume ? "Save a fix to resume the app." : "Saving a file of the app restarts it.";

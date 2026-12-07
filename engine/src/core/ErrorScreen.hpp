@@ -41,6 +41,12 @@ class ErrorScreen final {
     // Whether the last copy of the report reached the clipboard, which a browser may refuse.
     enum class CopyState { Idle, Copied, Refused };
 
+    // The last copy of the report, with the sentence of the system that says why it refused one.
+    struct Copy {
+        CopyState state = CopyState::Idle;
+        std::string reason;
+    };
+
     struct SourceLine {
         int number = 0;
         std::string text;
@@ -96,7 +102,10 @@ class ErrorScreen final {
         return focused;
     }
     [[nodiscard]] CopyState getCopyState() const noexcept {
-        return *copyState;
+        return copy->state;
+    }
+    [[nodiscard]] std::string_view getCopyReason() const noexcept {
+        return copy->reason;
     }
 
     void handleEvent(const platform::Event& event);
@@ -172,8 +181,10 @@ class ErrorScreen final {
     void moveFocus(int step);
     void run(Action action);
     void handleTouch(const platform::Event& event);
+    [[nodiscard]] std::optional<Action> findButton(math::Vec2 point) const;
     void press(math::Vec2 point);
     void drag(math::Vec2 point);
+    void release(math::Vec2 point);
     void scrollBy(float amount);
     void performAccessibility();
     void publishAccessibility(const math::Rect& content);
@@ -195,6 +206,7 @@ class ErrorScreen final {
     float maxScroll = 0.0F;
     float page = 0.0F;
     std::optional<Drag> dragging;
+    std::optional<Action> pressed;
     std::optional<std::uint64_t> finger;
     math::Rect copyButton{};
     math::Rect restartButton{};
@@ -209,7 +221,7 @@ class ErrorScreen final {
     std::vector<platform::Accessibility::Request> requests;
 
     // The answer of the clipboard comes at a later frame, which may come after the screen is gone.
-    std::shared_ptr<CopyState> copyState = std::make_shared<CopyState>(CopyState::Idle);
+    std::shared_ptr<Copy> copy = std::make_shared<Copy>();
 };
 
 } // namespace haylen::core
