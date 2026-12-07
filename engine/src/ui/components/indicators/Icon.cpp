@@ -8,9 +8,9 @@
 namespace haylen::ui {
 
 void Icon::readProperties(PropertyReader& reader) {
-    reader.read("image", image);
-    reader.read("size", size, 0.0F, 1024.0F);
-    reader.read("color", color);
+    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
+    reader.read("size", Invalidation::kLayout, size, 0.0F, 1024.0F);
+    reader.read("color", Invalidation::kPaint, color);
 }
 
 math::Vec2 Icon::measureContent(Context& context, float) {

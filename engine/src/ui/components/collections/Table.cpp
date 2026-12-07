@@ -22,8 +22,8 @@ namespace haylen::ui {
 
 // A row holds at most one cell per column, and a row with fewer cells leaves the last columns empty.
 void Table::readProperties(PropertyReader& reader) {
-    const core::Json* parsedColumns = reader.take("columns");
-    const core::Json* parsedRows = reader.take("rows");
+    const core::Json* parsedColumns = reader.take("columns", Invalidation::kLayout | Invalidation::kAccessibility);
+    const core::Json* parsedRows = reader.take("rows", Invalidation::kLayout | Invalidation::kAccessibility);
     std::vector<Column> nextColumns = parsedColumns != nullptr ? readColumns(reader, *parsedColumns) : columns;
     std::vector<Row> nextRows = parsedRows != nullptr ? readRows(reader, *parsedRows) : rows;
     for (const Row& row : nextRows) {
@@ -34,7 +34,7 @@ void Table::readProperties(PropertyReader& reader) {
 
     columns = std::move(nextColumns);
     rows = std::move(nextRows);
-    reader.read("selected", selected);
+    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
 }
 
 // A table fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gives every shared column the width of the widest of them.

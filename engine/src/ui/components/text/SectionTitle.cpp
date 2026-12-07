@@ -6,7 +6,7 @@
 namespace haylen::ui {
 
 void SectionTitle::readProperties(PropertyReader& reader) {
-    reader.read("text", text);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
 }
 
 math::Vec2 SectionTitle::measureContent(Context& context, float availableWidth) {

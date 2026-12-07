@@ -55,12 +55,54 @@ class Gui::PreparingScope final {
 
 Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Placement where) : registry(componentRegistry), placement(where) {
     std::size_t count = 0;
-    Built built = build(tree, 0, count, 0);
+    Built built = build(tree, 0, count, NodeKey(), 0);
     root = std::move(built.component);
     ids = std::move(built.ids);
     properties = std::move(built.properties);
     nodeCount = count;
     collectPreparations(*root, preparations);
+    adopt(*root);
+}
+
+// A node joins the table of the GUI and takes over the state that a node of its key left.
+void Gui::adopt(Component& component) {
+    component.handle = nodes.add(component);
+    component.changedNodes = &changedNodes;
+    if (states.size() > 0) {
+        if (const std::optional<NodeStateStore::State> state = states.take(component.key)) {
+            component.restoreKeptState(*state);
+        }
+    }
+
+    for (const auto& child : component.getChildren()) {
+        adopt(*child);
+    }
+}
+
+// A node that leaves keeps what the person did to it for a node of the same key and stops being found by its handle.
+void Gui::release(Component& component) {
+    NodeStateStore::State state;
+    component.saveKeptState(state);
+    if (!state.isEmpty()) {
+        states.save(component.key, std::move(state));
+    }
+
+    nodes.remove(component.handle);
+    component.handle = {};
+    component.changedNodes = nullptr;
+    for (const auto& child : component.getChildren()) {
+        release(*child);
+    }
+}
+
+void Gui::clearChanges() noexcept {
+    for (const NodeHandle handle : changedNodes) {
+        if (Component* component = nodes.find(handle)) {
+            component->invalidation = {};
+        }
+    }
+
+    changedNodes.clear();
 }
 
 void Gui::collectPreparations(Component& component, std::vector<Component*>& found) {
@@ -115,7 +157,7 @@ math::Rect Gui::place(const Context& context, const Component& component, math::
 }
 
 // A node of the same kind that the GUI builds again in the same place among its siblings names its ImGui items as before and keeps their state, such as the focus and the editing of a field, and a node with an id of the app names them by that id wherever it moves. The ids that start with "#" are those the engine gives nodes with handlers, which change whenever a tree is built again.
-Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& count, int siblingIndex) const {
+Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& count, NodeKey parentKey, std::size_t siblingIndex) const {
     if (!node.is_object()) {
         throw std::invalid_argument("A UI node must be an object with a kind.");
     }
@@ -132,7 +174,7 @@ Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& co
     Built built{.component = registry.create(kind->get<std::string>()), .ids = {}, .properties = {}};
     Component& component = *built.component;
     const std::string& kindName = kind->get_ref<const std::string&>();
-    component.key = ImHashStr(kindName.data(), kindName.size(), static_cast<ImGuiID>(siblingIndex));
+    component.key = NodeKey::forPlace(parentKey, kindName, siblingIndex);
 
     if (const auto id = node.find("id"); id != node.end()) {
         if (!id->is_string() || id->get<std::string>().empty()) {
@@ -141,7 +183,7 @@ Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& co
 
         component.id = id->get<std::string>();
         if (!component.id.starts_with('#')) {
-            component.key = ImHashStr(component.id.data(), component.id.size());
+            component.key = NodeKey::forId(component.id);
         }
 
         built.ids.emplace(component.id, &component);
@@ -170,7 +212,7 @@ Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& co
     }
 
     for (const core::Json& child : *children) {
-        Built nested = build(child, depth + 1, count, static_cast<int>(component.children.size()));
+        Built nested = build(child, depth + 1, count, component.key, component.children.size());
         for (auto& [nestedId, target] : nested.ids) {
             if (!built.ids.emplace(nestedId, target).second) {
                 throw std::invalid_argument("The UI id \"" + nestedId + "\" is used more than once.");
@@ -244,8 +286,9 @@ void Gui::set(std::string_view id, const core::Json& changes) {
     checked->compile(registry);
     component.checkReplacement(*checked);
 
-    component.apply(changes);
+    const Invalidation changed = component.apply(changes);
     component.compile(registry);
+    component.invalidate(changed);
     properties.insert_or_assign(std::string(id), std::move(merged));
 }
 
@@ -279,7 +322,7 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
     std::vector<std::unique_ptr<Component>> built;
     const std::size_t depth = *findDepth(*root, component, 0) + 1;
     for (const core::Json& child : trees) {
-        Built nested = build(child, depth, count, static_cast<int>(built.size()));
+        Built nested = build(child, depth, count, component.key, built.size());
         for (auto& [childId, target] : nested.ids) {
             if (!remainingIds.emplace(childId, target).second) {
                 throw std::invalid_argument("The UI id \"" + childId + "\" is used more than once.");
@@ -292,6 +335,16 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
 
     // The nodes that leave live until their unmount is reported, which runs handlers that may change the GUI, so it comes once the GUI is whole again.
     const std::vector<std::unique_ptr<Component>> leaving = std::exchange(component.children, std::move(built));
+    for (const auto& child : leaving) {
+        release(*child);
+    }
+
+    for (const auto& child : component.children) {
+        adopt(*child);
+    }
+
+    states.clear();
+    component.invalidate(Invalidation::kStructure | Invalidation::kAccessibility);
     ids = std::move(remainingIds);
     properties = std::move(remainingProperties);
     nodeCount = count;
@@ -373,6 +426,7 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
         reportMounts(*root);
     }
 
+    clearChanges();
     const EventScope scope(context, events);
     context.getFocus().beginGui(*this);
     const bool writing = root->pushWriting(context);

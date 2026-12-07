@@ -33,6 +33,12 @@ class Scroll final : public Component {
     void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void saveKeptState(NodeStateStore::State& state) const override {
+        state.scrollOffset = scroller.getOffset();
+    }
+    void restoreKeptState(const NodeStateStore::State& state) override {
+        restoredOffset = state.scrollOffset;
+    }
 
   private:
     enum class Align : std::uint8_t {
@@ -80,6 +86,9 @@ class Scroll final : public Component {
     float idle = 0.0F;
     std::optional<float> written;
     Scroller scroller;
+
+    // The place of the scroll of the node that this one replaced, which it scrolls to once it knows how far it scrolls.
+    std::optional<double> restoredOffset;
     ScrollFinger finger;
     std::vector<float> points;
     std::optional<Request> request;

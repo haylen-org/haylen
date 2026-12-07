@@ -37,11 +37,11 @@ Widgets::SurfaceSet Widgets::getSurfaces(ButtonVariant variant) noexcept {
 }
 
 const Theme::Image* Widgets::getStateImage(Context& context, const SurfaceSet& set, const Interaction& state) {
-    if (state.held && context.getSurface(set.pressed) != nullptr) {
+    if (state.isPressed() && context.getSurface(set.pressed) != nullptr) {
         return context.getSurface(set.pressed);
     }
 
-    if (state.hovered && context.getSurface(set.hover) != nullptr) {
+    if (state.isHovered() && context.getSurface(set.hover) != nullptr) {
         return context.getSurface(set.hover);
     }
 
@@ -89,10 +89,24 @@ Widgets::Interaction Widgets::interact(Context& context, const math::Rect& bound
         behavior |= ImGuiButtonFlags_NoNavFocus;
     }
 
-    Interaction state;
-    state.clicked = ImGui::ButtonBehavior(box, id, &state.hovered, &state.held, behavior);
+    bool hovered = false;
+    bool held = false;
+    Interaction interaction;
+    interaction.clicked = ImGui::ButtonBehavior(box, id, &hovered, &held, behavior);
+    interaction.state.set(InteractionState::State::Hovered, hovered);
+    interaction.state.set(InteractionState::State::Pressed, held);
+    if (Component* node = context.getDrawingNode()) {
+        if (hovered) {
+            node->addInteraction(InteractionState::State::Hovered);
+        }
+
+        if (held) {
+            node->addInteraction(InteractionState::State::Pressed);
+        }
+    }
+
     drawFocusRing(context, bounds, id, radius);
-    return state;
+    return interaction;
 }
 
 bool Widgets::isVisible(const Context& context, const math::Rect& bounds) {
@@ -185,10 +199,10 @@ bool Widgets::button(Context& context, const math::Rect& bounds, std::string_vie
     const Interaction state = interact(context, bounds, context.getMetric(Theme::Metric::ControlRadius));
 
     if (variant == ButtonVariant::Link) {
-        const math::Color color = context.getColor(state.hovered ? Theme::Color::AccentHover : Theme::Color::AccentText);
+        const math::Color color = context.getColor(state.isHovered() ? Theme::Color::AccentHover : Theme::Color::AccentText);
         Typography::drawAligned(context, Theme::Font::Button, bounds, color, label, Alignment::Start);
 
-        if (state.hovered) {
+        if (state.isHovered()) {
             const float y = std::floor(bounds.y + (bounds.height + Typography::getLineHeight(context, Theme::Font::Button)) * 0.5F);
             const float lineWidth = std::min(Typography::measure(context, Theme::Font::Button, label).x, bounds.width);
             const math::Rect underline = context.mirror({bounds.x, y, lineWidth, 0.0F}, bounds);
@@ -208,8 +222,8 @@ bool Widgets::button(Context& context, const math::Rect& bounds, std::string_vie
         const Theme::Color heldFill = primary ? Theme::Color::AccentStrong : Theme::Color::DangerStrong;
         const Theme::Color hoverFill = primary ? Theme::Color::AccentHover : Theme::Color::DangerHover;
         const Theme::Color restFill = primary ? Theme::Color::Accent : Theme::Color::Danger;
-        const Theme::Color hovered = state.hovered ? hoverFill : restFill;
-        fill = context.getColor(state.held ? heldFill : hovered);
+        const Theme::Color hovered = state.isHovered() ? hoverFill : restFill;
+        fill = context.getColor(state.isPressed() ? heldFill : hovered);
         textColor = context.getColor(primary ? Theme::Color::OnAccent : Theme::Color::OnDanger);
         border.reset();
     } else if (variant == ButtonVariant::Toolbar || variant == ButtonVariant::Icon) {
@@ -218,9 +232,9 @@ bool Widgets::button(Context& context, const math::Rect& bounds, std::string_vie
     }
 
     if (variant != ButtonVariant::Primary && variant != ButtonVariant::Destructive) {
-        if (state.held) {
+        if (state.isPressed()) {
             fill = mix(fill, context.getColor(Theme::Color::Pressed));
-        } else if (state.hovered) {
+        } else if (state.isHovered()) {
             fill = mix(fill, context.getColor(Theme::Color::Hover));
         }
     }
@@ -327,7 +341,7 @@ bool Widgets::checkbox(Context& context, const math::Rect& bounds, bool& value, 
     const math::Rect box = context.mirror({bounds.x, std::floor(bounds.getCenter().y - size * 0.5F), size, size}, bounds);
     const Theme::Surface role = value ? Theme::Surface::CheckChecked : Theme::Surface::Check;
     math::Color fill = context.getColor(value ? Theme::Color::Accent : Theme::Color::Raised);
-    if (state.hovered) {
+    if (state.isHovered()) {
         fill = mix(fill, context.getColor(Theme::Color::Hover));
     }
 
@@ -348,7 +362,7 @@ bool Widgets::radio(Context& context, const math::Rect& bounds, bool selected, s
     const float size = context.getMetric(Theme::Metric::ChoiceSize);
     const math::Rect circle = context.mirror({bounds.x, bounds.getCenter().y - size * 0.5F, size, size}, bounds);
     math::Color fill = context.getColor(Theme::Color::Raised);
-    if (state.hovered) {
+    if (state.isHovered()) {
         fill = mix(fill, context.getColor(Theme::Color::Hover));
     }
 
@@ -397,9 +411,9 @@ bool Widgets::toggle(Context& context, const math::Rect& bounds, bool& value, st
     const float height = context.getMetric(Theme::Metric::ToggleHeight);
     const math::Rect track = context.mirror({bounds.x, std::floor(bounds.getCenter().y - height * 0.5F), width, height}, bounds);
     std::optional<math::Color> layer;
-    if (state.held) {
+    if (state.isPressed()) {
         layer = context.getColor(Theme::Color::Pressed);
-    } else if (state.hovered) {
+    } else if (state.isHovered()) {
         layer = context.getColor(Theme::Color::Hover);
     }
 
@@ -423,7 +437,7 @@ bool Widgets::toggle(Context& context, const math::Rect& bounds, bool& value, st
     const float knob = height - inset * 2.0F;
     const math::Rect knobRect = context.mirror({track.x + inset + (width - knob - inset * 2.0F) * eased, track.y + inset, knob, knob}, track);
     const math::Color knobColor = context.getColor(Theme::Color::Knob);
-    const math::Color knobFill = state.held ? mix(knobColor, context.getColor(Theme::Color::Pressed)) : knobColor;
+    const math::Color knobFill = state.isPressed() ? mix(knobColor, context.getColor(Theme::Color::Pressed)) : knobColor;
     Surfaces::draw(context, Theme::Surface::Knob, knobRect, knobFill, std::nullopt, knob * 0.5F);
     drawChoiceLabel(context, bounds, width, label);
     return state.clicked;

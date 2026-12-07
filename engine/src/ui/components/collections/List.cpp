@@ -20,9 +20,9 @@
 namespace haylen::ui {
 
 void List::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", items);
-    reader.read("selected", selected);
-    reader.read("draggable", draggable);
+    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
+    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
+    reader.read("draggable", Invalidation::kNone, draggable);
 }
 
 // A list fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest row.

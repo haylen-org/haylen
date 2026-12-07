@@ -10,8 +10,8 @@
 namespace haylen::ui {
 
 void SettingsRow::readProperties(PropertyReader& reader) {
-    reader.read("label", label);
-    reader.read("caption", caption);
+    reader.read("label", Invalidation::kLayout | Invalidation::kAccessibility, label);
+    reader.read("caption", Invalidation::kLayout | Invalidation::kAccessibility, caption);
 }
 
 // The label column takes at most half the row, so a row as wide as it measures is at least twice its label column and keeps the label as it measured it, with the control after the gap.

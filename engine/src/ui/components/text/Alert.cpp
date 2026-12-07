@@ -12,9 +12,9 @@
 namespace haylen::ui {
 
 void Alert::readProperties(PropertyReader& reader) {
-    reader.readChoice<Widgets::Tone>("tone", tone, Widgets::kTones);
-    reader.read("title", title);
-    reader.read("message", message);
+    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
+    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
+    reader.read("message", Invalidation::kLayout | Invalidation::kAccessibility, message);
 }
 
 math::Vec2 Alert::measureContent(Context& context, float availableWidth) {

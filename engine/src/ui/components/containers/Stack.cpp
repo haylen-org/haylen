@@ -8,10 +8,10 @@
 namespace haylen::ui {
 
 void Stack::readProperties(PropertyReader& reader) {
-    reader.read("padding", padding);
+    reader.read("padding", Invalidation::kLayout, padding);
     if (reader.has("alignItems")) {
         Alignment value = Alignment::Start;
-        reader.readChoice<Alignment>("alignItems", value, Component::kAlignments);
+        reader.readChoice<Alignment>("alignItems", Invalidation::kLayout, value, Component::kAlignments);
         alignItems = value;
     }
 }

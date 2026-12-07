@@ -16,9 +16,9 @@
 namespace haylen::ui {
 
 void Combo::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", items);
-    reader.read("selected", selected);
-    reader.read("placeholder", placeholder);
+    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
+    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
+    reader.read("placeholder", Invalidation::kLayout | Invalidation::kAccessibility, placeholder);
 }
 
 math::Vec2 Combo::measureContent(Context& context, float) {
@@ -39,7 +39,7 @@ void Combo::render(Context& context, const math::Rect& bounds) {
     }
 
     const bool open = ImGui::IsPopupOpen("##list");
-    Surfaces::draw(context, open ? Theme::Surface::FieldFocused : Theme::Surface::Field, bounds, context.getColor(state.hovered ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(open ? Theme::Color::Focus : Theme::Color::Border));
+    Surfaces::draw(context, open ? Theme::Surface::FieldFocused : Theme::Surface::Field, bounds, context.getColor(state.isHovered() ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(open ? Theme::Color::Focus : Theme::Color::Border));
 
     const int index = ChoiceItem::indexOf(items, selected);
     const bool empty = index < 0;

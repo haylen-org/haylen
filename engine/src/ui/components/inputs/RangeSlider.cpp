@@ -23,13 +23,13 @@ void RangeSlider::readProperties(PropertyReader& reader) {
     double highest = maximum;
     double from = low;
     double to = high;
-    reader.read("low", from);
-    reader.read("high", to);
-    reader.read("min", lowest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
-    reader.read("max", highest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
-    reader.read("step", step, 0.0);
-    reader.read("showValue", showValue);
-    reader.read("decimals", decimals, 0, Typography::kMaxDecimals);
+    reader.read("low", Invalidation::kPaint, from);
+    reader.read("high", Invalidation::kPaint, to);
+    reader.read("min", Invalidation::kLayout | Invalidation::kAccessibility, lowest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
+    reader.read("max", Invalidation::kLayout | Invalidation::kAccessibility, highest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
+    reader.read("step", Invalidation::kLayout | Invalidation::kAccessibility, step, 0.0);
+    reader.read("showValue", Invalidation::kLayout, showValue);
+    reader.read("decimals", Invalidation::kLayout | Invalidation::kAccessibility, decimals, 0, Typography::kMaxDecimals);
     if (lowest >= highest) {
         reader.fail("min", "must be smaller than \"max\"");
     }

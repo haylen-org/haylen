@@ -6,8 +6,8 @@
 namespace haylen::ui {
 
 void Divider::readProperties(PropertyReader& reader) {
-    reader.read("vertical", vertical);
-    reader.read("color", color);
+    reader.read("vertical", Invalidation::kLayout, vertical);
+    reader.read("color", Invalidation::kPaint, color);
 }
 
 math::Vec2 Divider::measureContent(Context& context, float) {

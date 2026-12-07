@@ -13,10 +13,10 @@
 namespace haylen::ui {
 
 void PlayArea::readProperties(PropertyReader& reader) {
-    reader.read("radius", radius, 0.0F, 10000.0F);
+    reader.read("radius", Invalidation::kPaint, radius, 0.0F, 10000.0F);
     if (reader.has("cornerColor")) {
         math::Color color;
-        reader.read("cornerColor", color);
+        reader.read("cornerColor", Invalidation::kPaint, color);
         cornerColor = color;
     }
 }

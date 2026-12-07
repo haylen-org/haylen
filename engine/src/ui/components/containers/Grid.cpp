@@ -9,27 +9,27 @@ namespace haylen::ui {
 
 void Grid::readProperties(PropertyReader& reader) {
     if (reader.has("columns")) {
-        reader.read("columns", columns, 1, kMaxColumns);
+        reader.read("columns", Invalidation::kLayout | Invalidation::kAccessibility, columns, 1, kMaxColumns);
         columnsSet = true;
     }
 
-    reader.read("minColumnWidth", minColumnWidth, 0.0F, 10000.0F);
+    reader.read("minColumnWidth", Invalidation::kLayout, minColumnWidth, 0.0F, 10000.0F);
     if (reader.has("gap")) {
         float value = 0.0F;
-        reader.read("gap", value, 0.0F, 10000.0F);
+        reader.read("gap", Invalidation::kLayout, value, 0.0F, 10000.0F);
         gap = value;
     }
 
     if (reader.has("rowGap")) {
         float value = 0.0F;
-        reader.read("rowGap", value, 0.0F, 10000.0F);
+        reader.read("rowGap", Invalidation::kLayout, value, 0.0F, 10000.0F);
         rowGap = value;
     }
 
-    reader.read("padding", padding);
+    reader.read("padding", Invalidation::kLayout, padding);
     if (reader.has("alignItems")) {
         Alignment value = Alignment::Start;
-        reader.readChoice<Alignment>("alignItems", value, Component::kAlignments);
+        reader.readChoice<Alignment>("alignItems", Invalidation::kLayout, value, Component::kAlignments);
         alignItems = value;
     }
 }

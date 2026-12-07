@@ -301,6 +301,8 @@ set(HAYLEN_TEST_SOURCES
   ui/GameComponentTests.cpp
   ui/GridLayoutTests.cpp
   ui/MountLinkTests.cpp
+  ui/NodeStateTests.cpp
+  ui/NodeTableTests.cpp
   ui/OverlayTests.cpp
   ui/RichTextComponentTests.cpp
   ui/RightToLeftTests.cpp

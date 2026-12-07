@@ -5,7 +5,7 @@
 namespace haylen::ui {
 
 void TextField::readMore(PropertyReader& reader) {
-    reader.readChoice<platform::TextInput::Keyboard>("keyboard", keyboard, kKeyboards);
+    reader.readChoice<platform::TextInput::Keyboard>("keyboard", Invalidation::kLayout, keyboard, kKeyboards);
 }
 
 void TextField::render(Context& context, const math::Rect& bounds) {

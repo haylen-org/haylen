@@ -11,9 +11,9 @@
 namespace haylen::ui {
 
 void Badge::readProperties(PropertyReader& reader) {
-    reader.read("text", text);
-    reader.readChoice<Widgets::Tone>("tone", tone, Widgets::kTones);
-    reader.read("solid", solid);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
+    reader.read("solid", Invalidation::kPaint, solid);
 }
 
 // A badge is never narrower than it is tall, so a short count sits in a circle.

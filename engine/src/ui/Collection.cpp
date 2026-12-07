@@ -59,31 +59,31 @@ void Collection::readProperties(PropertyReader& reader) {
     }
 
     typesChanged = typesChanged || reader.has("types") || reader.has("placeholder") || reader.has("layout");
-    reader.readChoice<Axis>("axis", axis, kAxes);
-    reader.readChoice<Arrangement>("layout", arrangement, kArrangements);
-    reader.read("lanes", lanes, 1, kMaxLanes);
-    reader.read("minCellSize", minCellSize, 0.0F, 10000.0F);
-    reader.read("cellAspect", cellAspect, 0.0F, 100.0F);
+    reader.readChoice<Axis>("axis", Invalidation::kLayout, axis, kAxes);
+    reader.readChoice<Arrangement>("layout", Invalidation::kLayout, arrangement, kArrangements);
+    reader.read("lanes", Invalidation::kLayout, lanes, 1, kMaxLanes);
+    reader.read("minCellSize", Invalidation::kLayout, minCellSize, 0.0F, 10000.0F);
+    reader.read("cellAspect", Invalidation::kLayout, cellAspect, 0.0F, 100.0F);
     if (reader.has("gap")) {
         float value = 0.0F;
-        reader.read("gap", value, 0.0F, 10000.0F);
+        reader.read("gap", Invalidation::kLayout, value, 0.0F, 10000.0F);
         gap = value;
     }
 
-    reader.read("padding", padding);
-    if (const core::Json* definitions = reader.take("types")) {
+    reader.read("padding", Invalidation::kLayout, padding);
+    if (const core::Json* definitions = reader.take("types", Invalidation::kStructure)) {
         typeDefinitions = *definitions;
     }
 
-    reader.read("placeholder", placeholder);
-    reader.read("stickToEnd", stickToEnd);
-    reader.readChoice<Snap>("snap", snap, kSnaps);
-    reader.read("scrollbar", scrollbarShown);
-    reader.read("prefetch", prefetch, 0.0F, kMaxPrefetch);
-    reader.read("poolSize", poolSize, 0, kMaxPool);
-    reader.readChoice<Selection>("selection", selection, kSelections);
+    reader.read("placeholder", Invalidation::kLayout | Invalidation::kAccessibility, placeholder);
+    reader.read("stickToEnd", Invalidation::kNone, stickToEnd);
+    reader.readChoice<Snap>("snap", Invalidation::kNone, snap, kSnaps);
+    reader.read("scrollbar", Invalidation::kLayout, scrollbarShown);
+    reader.read("prefetch", Invalidation::kNone, prefetch, 0.0F, kMaxPrefetch);
+    reader.read("poolSize", Invalidation::kNone, poolSize, 0, kMaxPool);
+    reader.readChoice<Selection>("selection", Invalidation::kPaint, selection, kSelections);
 
-    if (const core::Json* chosen = reader.take("selected")) {
+    if (const core::Json* chosen = reader.take("selected", Invalidation::kPaint | Invalidation::kAccessibility)) {
         if (!PropertyReader::isList(*chosen) || !std::ranges::all_of(*chosen, &core::Json::is_string)) {
             reader.fail("selected", "must be a list of item ids");
         }
@@ -94,14 +94,14 @@ void Collection::readProperties(PropertyReader& reader) {
         }
     }
 
-    reader.read("selectionFollowsFocus", selectionFollowsFocus);
-    reader.readChoice<ScrollAlign>("focusAlign", focusAlign, kScrollAligns);
-    reader.read("rememberFocus", rememberFocus);
-    reader.read("refreshable", refreshable);
-    reader.read("refreshing", refreshing);
-    reader.read("endThreshold", endThreshold, 0, 10000);
-    reader.read("animateChanges", animateChanges);
-    reader.read("reorderable", reorderable);
+    reader.read("selectionFollowsFocus", Invalidation::kNone, selectionFollowsFocus);
+    reader.readChoice<ScrollAlign>("focusAlign", Invalidation::kNone, focusAlign, kScrollAligns);
+    reader.read("rememberFocus", Invalidation::kNone, rememberFocus);
+    reader.read("refreshable", Invalidation::kNone, refreshable);
+    reader.read("refreshing", Invalidation::kLayout, refreshing);
+    reader.read("endThreshold", Invalidation::kNone, endThreshold, 0, 10000);
+    reader.read("animateChanges", Invalidation::kNone, animateChanges);
+    reader.read("reorderable", Invalidation::kNone, reorderable);
 }
 
 void Collection::compile(const ComponentRegistry& components) {

@@ -17,12 +17,12 @@ namespace haylen::ui {
 void NumberField::readProperties(PropertyReader& reader) {
     double lowest = minimum;
     double highest = maximum;
-    reader.read("value", value);
-    reader.read("min", lowest);
-    reader.read("max", highest);
-    reader.read("step", step, 0.0);
-    reader.read("decimals", decimals, 0, Typography::kMaxDecimals);
-    reader.readChoice<platform::TextInput::ReturnKey>("returnKey", returnKey, platform::TextInput::kReturnKeys);
+    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
+    reader.read("min", Invalidation::kLayout | Invalidation::kAccessibility, lowest);
+    reader.read("max", Invalidation::kLayout | Invalidation::kAccessibility, highest);
+    reader.read("step", Invalidation::kLayout | Invalidation::kAccessibility, step, 0.0);
+    reader.read("decimals", Invalidation::kLayout | Invalidation::kAccessibility, decimals, 0, Typography::kMaxDecimals);
+    reader.readChoice<platform::TextInput::ReturnKey>("returnKey", Invalidation::kNone, returnKey, platform::TextInput::kReturnKeys);
 
     if (lowest > highest) {
         reader.fail("min", "must not be greater than \"max\"");

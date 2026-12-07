@@ -14,9 +14,9 @@
 namespace haylen::ui {
 
 void Avatar::readProperties(PropertyReader& reader) {
-    reader.read("image", image);
-    reader.read("name", name);
-    reader.read("size", size, 8.0F, 1024.0F);
+    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
+    reader.read("name", Invalidation::kLayout | Invalidation::kAccessibility, name);
+    reader.read("size", Invalidation::kLayout, size, 8.0F, 1024.0F);
 }
 
 math::Vec2 Avatar::measureContent(Context&, float) {

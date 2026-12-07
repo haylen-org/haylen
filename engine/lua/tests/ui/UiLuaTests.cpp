@@ -95,6 +95,22 @@ TEST_F(UiLuaTest, MountsTreesAndCallsHandlers) {
     EXPECT_EQ(fixture.lua("return clicks[#clicks] .. ' ' .. hud:get('day').text .. ' ' .. hud:get('play').text"), "changed Day 2 Go");
 }
 
+TEST_F(UiLuaTest, TellsTheStatesOfANode) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        form = ui.mount(ui.column{
+            ui.checkbox{id = 'remember', text = 'Remember', checked = true},
+            ui.button{id = 'off', text = 'Off', enabled = false},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("local states = form:states('remember') return tostring(states.checked) .. ' ' .. tostring(states.disabled)"), "true nil");
+    EXPECT_EQ(fixture.lua("return tostring(form:states('off').disabled)"), "true");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(form.states, form, 'nothing'))"), "The GUI has no node with the id \"nothing\".");
+}
+
 TEST_F(UiLuaTest, GivesThePointerToTheGuiOfTheHigherLayer) {
     // clang-format off
     fixture.runLua(R"(

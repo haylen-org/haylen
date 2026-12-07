@@ -13,7 +13,7 @@
 namespace haylen::ui {
 
 void ContextMenu::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", items);
+    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
 }
 
 math::Vec2 ContextMenu::measureContent(Context& context, float availableWidth) {

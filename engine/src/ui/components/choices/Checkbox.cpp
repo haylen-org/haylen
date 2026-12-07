@@ -6,8 +6,8 @@
 namespace haylen::ui {
 
 void Checkbox::readProperties(PropertyReader& reader) {
-    reader.read("text", text);
-    reader.read("checked", checked);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+    reader.read("checked", Invalidation::kPaint | Invalidation::kAccessibility, checked);
 }
 
 math::Vec2 Checkbox::measureContent(Context& context, float availableWidth) {
@@ -15,6 +15,10 @@ math::Vec2 Checkbox::measureContent(Context& context, float availableWidth) {
 }
 
 void Checkbox::render(Context& context, const math::Rect& bounds) {
+    if (checked) {
+        addInteraction(InteractionState::State::Checked);
+    }
+
     if (Widgets::checkbox(context, bounds, checked, context.getText(text))) {
         context.playSound(Theme::Sound::Toggle);
         context.emit(*this, "change", {{"checked", checked}});

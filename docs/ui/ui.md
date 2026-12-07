@@ -340,6 +340,7 @@ You change a mounted GUI by node id instead of building it again:
 - [`gui:replaceChildren(id, children)`](../lua-api/ui.md#guireplacechildrenid-children) replaces every child of a node, such as the rows of a shop.
 - [`gui:get(id)`](../lua-api/ui.md#guigetid) and [`gui:has(id)`](../lua-api/ui.md#guihasid) read the properties of a node and tell whether it exists.
 - [`gui:bounds(id)`](../lua-api/ui.md#guiboundsid) returns where a node last drew, which suits a tutorial that points at a button.
+- [`gui:states(id)`](../lua-api/ui.md#guistatesid) tells the states of a node as it last drew, such as `hovered`, `focused` or `checked`.
 - [`gui:command(id, 'focus')`](../lua-api/ui.md#guicommandid-name-arguments) moves the focus to a node.
 
 Values that the player changed, such as typed text or a moved slider, stay in the component. A `set` changes them only when it names that same property.
@@ -373,6 +374,34 @@ end
 
 hud:update({health = 0.25, day = 3})
 ```
+
+### The node model
+
+Every node of a GUI has three names. Its id is the one the app gives it, for `gui:set` and the handlers. Its key names it by that id, or by its kind and its place among its siblings under the key of its parent, so a node that the GUI builds again in the same place has the key of the node it replaces. Its handle names the object that draws it now, and a handle of a node that left the GUI finds nothing.
+
+When `gui:replaceChildren` builds nodes again, each new node takes over what the person did to the node of its key: the focus, the place of its scroll and the sections of an `accordion` or the items of a `tree` that the person opened. Values that the app names in the new tree win, so a new `accordion` with `expanded = {}` starts closed.
+
+```lua
+local ui = require('haylen.ui')
+
+local shop = ui.mount(ui.column{id = 'shop'})
+
+-- Rebuilding the rows keeps the scroll of the list and the focus of the row the person was on.
+local function showRows(items)
+    local rows = {}
+    for index, item in ipairs(items) do
+        rows[index] = ui.button{id = 'item-' .. item.id, text = item.name}
+    end
+
+    shop:replaceChildren('shop', {ui.scroll{height = 300, ui.column(rows)}})
+end
+
+showRows({{id = 1, name = 'Sword'}, {id = 2, name = 'Shield'}})
+```
+
+A node also has states, the facts its look depends on: `hovered`, `pressed`, `focused`, `focusVisible`, `focusWithin`, `selected`, `checked`, `indeterminate`, `expanded`, `disabled`, `readOnly`, `invalid`, `editing`, `empty`, `dragging`, `dropTarget` and `loading`. The pointer, the focus and the kind of the node set them while it draws, and [`gui:states(id)`](../lua-api/ui.md#guistatesid) reads them.
+
+Each property names what a change of it invalidates: the paint of the node, its style, its layout, its children or what screen readers hear of it. A `set` marks only that, so a new color repaints the node and lays nothing out, while a new text lays it out again. In C++, `ui::Component::getInvalidation` tells what changed in a node, `ui::Gui::getChangedNodes` lists the nodes that changed since the GUI last drew, and `ui::Gui::findNode` finds a node by its `ui::NodeHandle`.
 
 ### Screens that change
 

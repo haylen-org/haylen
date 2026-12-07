@@ -14,9 +14,9 @@
 namespace haylen::ui {
 
 void Progress::readProperties(PropertyReader& reader) {
-    reader.read("value", value, 0.0F, 1.0F);
-    reader.readChoice<Widgets::Tone>("tone", tone, Widgets::kTones);
-    reader.read("text", text);
+    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value, 0.0F, 1.0F);
+    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
 }
 
 math::Vec2 Progress::measureContent(Context& context, float availableWidth) {

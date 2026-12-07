@@ -13,9 +13,9 @@
 namespace haylen::ui {
 
 void RadioGroup::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", items);
-    reader.read("selected", selected);
-    reader.read("horizontal", horizontal);
+    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
+    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
+    reader.read("horizontal", Invalidation::kLayout, horizontal);
 }
 
 // The options of a vertical group wrap their labels at the width of the group, and the options of a horizontal group keep their labels on one line side by side.

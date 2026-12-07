@@ -4648,6 +4648,21 @@ scene.push({
 })
 ```
 
+### gui:states(id)
+
+Returns the states of the node as it last drew, as a table whose keys are the names of the states that hold, each `true`. The states are `hovered`, `pressed`, `focused`, `focusVisible`, `focusWithin`, `selected`, `checked`, `indeterminate`, `expanded`, `disabled`, `readOnly`, `invalid`, `editing`, `empty`, `dragging`, `dropTarget` and `loading`. The pointer, the focus and the kind of the node set them while the node draws, so a node that has not drawn yet has none. An unknown id raises `The GUI has no node with the id "<id>".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local form = ui.mount(ui.column{ui.checkbox{id = 'remember', text = 'Remember me', checked = true}})
+
+local states = form:states('remember')
+if states.checked and states.focused then
+    print('The person is on the checked box.')
+end
+```
+
 ### gui:command(id, name, arguments)
 
 Sends the command `name` to the node `id`. The table `arguments` is optional, and only `scrollTo` takes one.

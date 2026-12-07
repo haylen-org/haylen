@@ -11,18 +11,18 @@
 namespace haylen::ui {
 
 void Message::Content::read(PropertyReader& reader) {
-    reader.read("title", title);
-    reader.read("text", text);
-    reader.read("action", action);
-    reader.read("icon", icon);
-    reader.readChoice<Widgets::Tone>("tone", tone, Widgets::kTones);
-    reader.readChoice<Variant>("variant", variant, kVariantNames);
-    reader.readChoice<Indicator>("indicator", indicator, kIndicatorNames);
-    reader.read("progress", progress, 0.0F, 1.0F);
-    reader.read("closable", closable);
+    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+    reader.read("action", Invalidation::kNone, action);
+    reader.read("icon", Invalidation::kLayout | Invalidation::kAccessibility, icon);
+    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
+    reader.readChoice<Variant>("variant", Invalidation::kLayout, variant, kVariantNames);
+    reader.readChoice<Indicator>("indicator", Invalidation::kPaint, indicator, kIndicatorNames);
+    reader.read("progress", Invalidation::kPaint, progress, 0.0F, 1.0F);
+    reader.read("closable", Invalidation::kLayout, closable);
     if (reader.has("duration")) {
         float seconds = 0.0F;
-        reader.read("duration", seconds, 0.0F, 3600.0F);
+        reader.read("duration", Invalidation::kNone, seconds, 0.0F, 3600.0F);
         duration = seconds;
     }
 }
@@ -31,12 +31,12 @@ void Message::Content::read(PropertyReader& reader) {
 Message::Message(const core::Json& properties) : content(std::make_unique<Content>()) {
     checkKeys(properties, true);
     PropertyReader reader(properties, "message");
-    reader.readChoice<Style>("style", style, kStyleNames);
-    reader.readChoice<Priority>("priority", priority, kPriorityNames);
+    reader.readChoice<Style>("style", Invalidation::kStyle, style, kStyleNames);
+    reader.readChoice<Priority>("priority", Invalidation::kLayout, priority, kPriorityNames);
     content->position = style == Style::Banner ? MessageStack::Position::Top : MessageStack::Position::Bottom;
-    reader.readChoice<MessageStack::Position>("position", content->position, MessageStack::kPositions);
-    reader.readChoice<MessageStack::Arrangement>("arrangement", content->arrangement, MessageStack::kArrangements);
-    reader.read("expandable", content->expandable);
+    reader.readChoice<MessageStack::Position>("position", Invalidation::kLayout, content->position, MessageStack::kPositions);
+    reader.readChoice<MessageStack::Arrangement>("arrangement", Invalidation::kLayout, content->arrangement, MessageStack::kArrangements);
+    reader.read("expandable", Invalidation::kLayout, content->expandable);
     content->read(reader);
     reader.finish();
     checkText(*content);

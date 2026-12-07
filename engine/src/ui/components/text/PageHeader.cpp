@@ -12,10 +12,10 @@
 namespace haylen::ui {
 
 void PageHeader::readProperties(PropertyReader& reader) {
-    reader.read("title", title);
-    reader.read("caption", caption);
-    reader.read("banner", banner);
-    reader.readChoice<Alignment>("textAlign", textAlign, Typography::kAlignments);
+    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
+    reader.read("caption", Invalidation::kLayout | Invalidation::kAccessibility, caption);
+    reader.read("banner", Invalidation::kLayout | Invalidation::kAccessibility, banner);
+    reader.readChoice<Alignment>("textAlign", Invalidation::kPaint, textAlign, Typography::kAlignments);
 }
 
 math::Vec2 PageHeader::measureContent(Context& context, float availableWidth) {

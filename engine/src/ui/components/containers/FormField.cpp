@@ -8,10 +8,10 @@
 namespace haylen::ui {
 
 void FormField::readProperties(PropertyReader& reader) {
-    reader.read("label", label);
-    reader.read("help", help);
-    reader.read("error", error);
-    reader.read("required", required);
+    reader.read("label", Invalidation::kLayout | Invalidation::kAccessibility, label);
+    reader.read("help", Invalidation::kLayout | Invalidation::kAccessibility, help);
+    reader.read("error", Invalidation::kLayout | Invalidation::kAccessibility, error);
+    reader.read("required", Invalidation::kLayout | Invalidation::kAccessibility, required);
 }
 
 math::Vec2 FormField::measureContent(Context& context, float availableWidth) {

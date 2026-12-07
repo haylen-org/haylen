@@ -4,6 +4,7 @@
 #include <cctype>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -631,6 +632,26 @@ int UiBinding::guiBounds(lua_State* L) {
     return 1;
 }
 
+// The states of a node as it last drew, as a set of their names, such as `{hovered = true, focused = true}`.
+int UiBinding::guiStates(lua_State* L) {
+    const std::string_view id = lua::Stack::read<std::string_view>(L, 2);
+    const haylen::ui::Component* component = checkGui(L).find(id);
+    if (component == nullptr) {
+        throw std::invalid_argument("The GUI has no node with the id \"" + std::string(id) + "\".");
+    }
+
+    const haylen::ui::InteractionState& interaction = component->getInteraction();
+    lua_createtable(L, 0, 2);
+    for (const auto& [name, state] : haylen::core::EnumNames<haylen::ui::InteractionState::State>::kNames) {
+        if (interaction.has(state)) {
+            lua::Stack::push(L, true);
+            lua_setfield(L, -2, std::string(name).c_str());
+        }
+    }
+
+    return 1;
+}
+
 int UiBinding::guiHas(lua_State* L) {
     lua::Stack::push(L, checkGui(L).find(lua::Stack::read<std::string_view>(L, 2)) != nullptr);
     return 1;
@@ -1205,6 +1226,7 @@ void UiBinding::install(lua_State* L) {
         .function("get", &lua::Binding::native<&guiGet>)
         .function("has", &lua::Binding::native<&guiHas>)
         .function("bounds", &lua::Binding::native<&guiBounds>)
+        .function("states", &lua::Binding::native<&guiStates>)
         .function("command", &lua::Binding::native<&guiCommand>)
         .function("removeHandler", &lua::Binding::native<&guiRemoveHandler>)
         .function("unmount", &lua::Binding::native<&guiUnmount>)

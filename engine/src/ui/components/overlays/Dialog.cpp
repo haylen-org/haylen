@@ -25,10 +25,10 @@
 namespace haylen::ui {
 
 void Dialog::readProperties(PropertyReader& reader) {
-    reader.read("title", title);
-    reader.read("message", message);
-    reader.read("glass", glass);
-    if (const core::Json* parsed = reader.take("buttons")) {
+    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
+    reader.read("message", Invalidation::kLayout | Invalidation::kAccessibility, message);
+    reader.read("glass", Invalidation::kPaint, glass);
+    if (const core::Json* parsed = reader.take("buttons", Invalidation::kLayout | Invalidation::kAccessibility)) {
         buttons = readButtons(reader, *parsed);
     }
 }

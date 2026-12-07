@@ -8,11 +8,11 @@
 namespace haylen::ui {
 
 void Image::readProperties(PropertyReader& reader) {
-    reader.read("image", image);
-    reader.readChoice<Fit>("fit", fit, kFits);
-    reader.read("scale", scale, 0.0F, 64.0F);
-    reader.read("tint", tint);
-    reader.read("radius", radius, 0.0F, 4096.0F);
+    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
+    reader.readChoice<Fit>("fit", Invalidation::kLayout, fit, kFits);
+    reader.read("scale", Invalidation::kLayout, scale, 0.0F, 64.0F);
+    reader.read("tint", Invalidation::kPaint, tint);
+    reader.read("radius", Invalidation::kPaint, radius, 0.0F, 4096.0F);
 }
 
 math::Vec2 Image::measureContent(Context& context, float) {

@@ -8,8 +8,8 @@
 namespace haylen::ui {
 
 void BusyIndicator::readProperties(PropertyReader& reader) {
-    reader.read("size", size, 4.0F, 1024.0F);
-    reader.read("color", color);
+    reader.read("size", Invalidation::kLayout, size, 4.0F, 1024.0F);
+    reader.read("color", Invalidation::kPaint, color);
 }
 
 math::Vec2 BusyIndicator::measureContent(Context&, float) {
@@ -17,6 +17,7 @@ math::Vec2 BusyIndicator::measureContent(Context&, float) {
 }
 
 void BusyIndicator::render(Context& context, const math::Rect& bounds) {
+    addInteraction(InteractionState::State::Loading);
     Widgets::spinner(context, bounds.getCenter(), std::min(bounds.width, bounds.height) * 0.45F, context.getColor(color.value_or(Theme::Color::Accent)));
 }
 

@@ -12,7 +12,7 @@
 namespace haylen::ui {
 
 void MenuButton::readMore(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", items);
+    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
 }
 
 void MenuButton::render(Context& context, const math::Rect& bounds) {

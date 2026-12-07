@@ -369,8 +369,8 @@ void MessageView::drawParts(Message& message, const Layout& layout, math::Vec2 o
         const Widgets::Interaction pressed = Widgets::interact(context, area, radius, "##action", ImGuiButtonFlags_NoNavFocus);
         const ImGuiID item = ImGui::GetItemID();
         tree.addButton(context, item, area, action);
-        if (pressed.hovered) {
-            Surfaces::fill(context, area, colors.ink.withAlpha(colors.ink.a * (pressed.held ? 0.24F : 0.14F)), radius);
+        if (pressed.isHovered()) {
+            Surfaces::fill(context, area, colors.ink.withAlpha(colors.ink.a * (pressed.isPressed() ? 0.24F : 0.14F)), radius);
         }
 
         Typography::drawAligned(context, Theme::Font::Button, area, colors.ink, action, Alignment::Center);
@@ -396,7 +396,7 @@ void MessageView::drawParts(Message& message, const Layout& layout, math::Vec2 o
     const ImGuiID item = ImGui::GetItemID();
     tree.addButton(context, item, area, "Close");
     if (!Widgets::closeImage(context, area, pressed)) {
-        Widgets::cross(context, area.getCenter(), area.height * 0.28F, context.getMetric(Theme::Metric::StrokeWidth), colors.ink.withAlpha(colors.ink.a * (pressed.hovered ? 1.0F : 0.75F)));
+        Widgets::cross(context, area.getCenter(), area.height * 0.28F, context.getMetric(Theme::Metric::StrokeWidth), colors.ink.withAlpha(colors.ink.a * (pressed.isHovered() ? 1.0F : 0.75F)));
     }
 
     if ((pressed.clicked || tree.takePress(item)) && pressable) {

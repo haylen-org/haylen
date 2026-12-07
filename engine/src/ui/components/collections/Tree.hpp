@@ -37,6 +37,10 @@ class Tree final : public Component {
         values["selected"] = selected;
         values["expanded"] = expanded;
     }
+    void saveKeptState(NodeStateStore::State& state) const override {
+        state.expanded = expanded;
+    }
+    void restoreKeptState(const NodeStateStore::State& state) override;
 
   private:
     [[nodiscard]] float measureWidth(Context& context, const std::vector<ChoiceItem>& branch, int depth) const;
@@ -51,6 +55,9 @@ class Tree final : public Component {
     std::vector<ChoiceItem> items;
     std::string selected;
     std::set<std::string, std::less<>> expanded;
+
+    // Whether the app named the open items, which then win over those of the node that this one replaced.
+    bool expandedGiven = false;
     std::optional<FocusDirection> pressedDirection;
     std::string focused;
 };

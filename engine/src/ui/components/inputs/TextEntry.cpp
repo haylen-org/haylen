@@ -10,14 +10,14 @@
 namespace haylen::ui {
 
 void TextEntry::readProperties(PropertyReader& reader) {
-    reader.read("value", value);
-    reader.read("placeholder", placeholder);
-    reader.read("maxLength", maxLength, 0, 1 << 20);
-    reader.readChoice<platform::TextInput::ReturnKey>("returnKey", returnKey, platform::TextInput::kReturnKeys);
-    reader.read("autocorrect", autocorrect);
+    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
+    reader.read("placeholder", Invalidation::kLayout | Invalidation::kAccessibility, placeholder);
+    reader.read("maxLength", Invalidation::kLayout, maxLength, 0, 1 << 20);
+    reader.readChoice<platform::TextInput::ReturnKey>("returnKey", Invalidation::kNone, returnKey, platform::TextInput::kReturnKeys);
+    reader.read("autocorrect", Invalidation::kNone, autocorrect);
     if (reader.has("autocapitalize")) {
         platform::TextInput::Capitalization mode = platform::TextInput::Capitalization::None;
-        reader.readChoice<platform::TextInput::Capitalization>("autocapitalize", mode, platform::TextInput::kCapitalizations);
+        reader.readChoice<platform::TextInput::Capitalization>("autocapitalize", Invalidation::kNone, mode, platform::TextInput::kCapitalizations);
         capitalization = mode;
     }
 

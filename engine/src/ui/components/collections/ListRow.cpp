@@ -20,12 +20,12 @@ Widgets::Interaction ListRow::draw(Context& context, const math::Rect& bounds, b
 }
 
 void ListRow::drawHighlight(Context& context, const math::Rect& bounds, const Widgets::Interaction& state, bool selected, const std::array<float, 4>& radii) {
-    if (!selected && !state.held && !state.hovered) {
+    if (!selected && !state.isPressed() && !state.isHovered()) {
         return;
     }
 
-    Theme::Surface surface = state.held ? Theme::Surface::CellPressed : Theme::Surface::CellHover;
-    Theme::Color color = state.held ? Theme::Color::Pressed : Theme::Color::Hover;
+    Theme::Surface surface = state.isPressed() ? Theme::Surface::CellPressed : Theme::Surface::CellHover;
+    Theme::Color color = state.isPressed() ? Theme::Color::Pressed : Theme::Color::Hover;
     if (selected) {
         surface = Theme::Surface::CellSelected;
         color = Theme::Color::Selection;

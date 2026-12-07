@@ -13,12 +13,12 @@ namespace haylen::ui {
 void Slider::readProperties(PropertyReader& reader) {
     double lowest = minimum;
     double highest = maximum;
-    reader.read("value", value);
-    reader.read("min", lowest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
-    reader.read("max", highest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
-    reader.read("step", step, 0.0);
-    reader.read("showValue", showValue);
-    reader.read("decimals", decimals, 0, Typography::kMaxDecimals);
+    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
+    reader.read("min", Invalidation::kLayout | Invalidation::kAccessibility, lowest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
+    reader.read("max", Invalidation::kLayout | Invalidation::kAccessibility, highest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
+    reader.read("step", Invalidation::kLayout | Invalidation::kAccessibility, step, 0.0);
+    reader.read("showValue", Invalidation::kLayout, showValue);
+    reader.read("decimals", Invalidation::kLayout | Invalidation::kAccessibility, decimals, 0, Typography::kMaxDecimals);
     if (lowest >= highest) {
         reader.fail("min", "must be smaller than \"max\"");
     }

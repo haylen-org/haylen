@@ -12,10 +12,10 @@
 namespace haylen::ui {
 
 void EmptyState::readProperties(PropertyReader& reader) {
-    reader.read("image", image);
-    reader.read("title", title);
-    reader.read("message", message);
-    reader.read("imageSize", imageSize, 0.0F, 4096.0F);
+    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
+    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
+    reader.read("message", Invalidation::kLayout | Invalidation::kAccessibility, message);
+    reader.read("imageSize", Invalidation::kLayout, imageSize, 0.0F, 4096.0F);
 }
 
 // The picture, the title and the message stack in that order, and a part that is empty takes no room and no gap. The lines of text wrap at the reading width of the theme, so a long message never runs across a whole screen.

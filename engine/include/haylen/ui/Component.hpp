@@ -24,6 +24,11 @@
 #include "haylen/ui/Anchor.hpp"
 #include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/FocusWrap.hpp"
+#include "haylen/ui/InteractionState.hpp"
+#include "haylen/ui/Invalidation.hpp"
+#include "haylen/ui/NodeHandle.hpp"
+#include "haylen/ui/NodeKey.hpp"
+#include "haylen/ui/NodeStateStore.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Style.hpp"
 #include "haylen/ui/TextValue.hpp"
@@ -129,6 +134,31 @@ class Component {
         return common;
     }
 
+    // The handle of the node in the table of its GUI, null while the node belongs to no GUI, such as a node of a collection cell.
+    [[nodiscard]] NodeHandle getHandle() const noexcept {
+        return handle;
+    }
+
+    // The key that names the node and its ImGui items, which a node that its GUI builds again in the same place takes too.
+    [[nodiscard]] NodeKey getKey() const noexcept {
+        return key;
+    }
+
+    // The states of the node as it last drew, which its kind and the parts it draws set.
+    [[nodiscard]] const InteractionState& getInteraction() const noexcept {
+        return interaction;
+    }
+
+    // Sets a state of the node for the frame it draws, such as a part that the pointer is over, which marks its paint once the state differs from the last frame.
+    void addInteraction(InteractionState::State state) noexcept {
+        pendingInteraction.set(state, true);
+    }
+
+    // What changed in the node since its GUI last drew it.
+    [[nodiscard]] Invalidation getInvalidation() const noexcept {
+        return invalidation;
+    }
+
     // The number of children a kind accepts, where zero marks a leaf.
     [[nodiscard]] virtual std::size_t getChildLimit() const noexcept {
         return 0;
@@ -140,8 +170,8 @@ class Component {
         return children;
     }
 
-    // Applies the given properties and leaves the others as they are.
-    void apply(const core::Json& properties);
+    // Applies the given properties, leaves the others as they are and returns what the properties that it found invalidate.
+    Invalidation apply(const core::Json& properties);
 
     // Measures the node with its margin, which a parent places around it, so the size includes the margin.
     [[nodiscard]] math::Vec2 measure(Context& context, float availableWidth);
@@ -251,6 +281,10 @@ class Component {
     // Adds the values the player changed, such as the `checked` of a toggle, under the names of their properties.
     virtual void collectPlayerValues(core::Json&) const {}
 
+    // Keeps what the person did to the node that its properties do not say, such as the place of its scroll, for the node that takes its place when its GUI builds it again, and takes such a state over from the node it replaces.
+    virtual void saveKeptState(NodeStateStore::State&) const {}
+    virtual void restoreKeptState(const NodeStateStore::State&) {}
+
     // A floating component places itself while it renders and reports that place as the rectangle it was drawn in.
     void setBounds(const math::Rect& value) noexcept {
         drawnBounds = value;
@@ -317,6 +351,10 @@ class Component {
     void drawDetachedChildren(Context& context, const math::Rect& bounds);
     void noticeStoppedDrawing(Context& context);
     void requestFocus(Context& context);
+    void commitInteraction(Context& context, std::size_t firstTarget);
+
+    // Marks what changed, where a change of layout repaints and a change of style or of the children lays out again, and lists the node as changed in its GUI the first time.
+    void invalidate(Invalidation what);
 
     std::string id;
     CommonProperties common;
@@ -326,7 +364,14 @@ class Component {
     ImGuiID drawId = 0;
 
     // Names the ImGui items of the node, so a node that its GUI builds again keeps the state of its items: its id, or its kind and its place among its siblings, and in the template of a collection cell its place in the template, so the items follow the item the cell shows.
-    ImGuiID key = 0;
+    NodeKey key;
+    NodeHandle handle;
+
+    // The changed nodes of the GUI that holds the node, which a node joins once while it is marked.
+    std::vector<NodeHandle>* changedNodes = nullptr;
+    Invalidation invalidation;
+    InteractionState interaction;
+    InteractionState pendingInteraction;
 
     // The place of the node in the template of a collection cell.
     int identity = -1;

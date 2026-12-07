@@ -15,8 +15,8 @@
 namespace haylen::ui {
 
 void Splitter::readProperties(PropertyReader& reader) {
-    reader.read("ratio", ratio, 0.05F, 0.95F);
-    reader.read("vertical", vertical);
+    reader.read("ratio", Invalidation::kLayout, ratio, 0.05F, 0.95F);
+    reader.read("vertical", Invalidation::kLayout, vertical);
 }
 
 // Side by side, the children measure at the shares of the width they draw at, which the splitter takes whole, or at their natural widths in an unbounded width such as the one of a horizontal scroll. Stacked, both take the whole width and their heights add up.
@@ -41,14 +41,14 @@ void Splitter::render(Context& context, const math::Rect& bounds) {
     const float span = vertical ? bounds.height : bounds.width;
     const float gutter = context.getMetric(Theme::Metric::SplitterSize);
     const float first = std::floor((span - gutter) * ratio);
-    const math::Rect handle = vertical ? math::Rect{bounds.x, bounds.y + first, bounds.width, gutter} : context.mirror({bounds.x + first, bounds.y, gutter, bounds.height}, bounds);
+    const math::Rect divider = vertical ? math::Rect{bounds.x, bounds.y + first, bounds.width, gutter} : context.mirror({bounds.x + first, bounds.y, gutter, bounds.height}, bounds);
 
-    const Widgets::Interaction state = Widgets::interact(context, handle, 0.0F, "##handle");
-    if (state.hovered || state.held) {
+    const Widgets::Interaction state = Widgets::interact(context, divider, 0.0F, "##handle");
+    if (state.isHovered() || state.isPressed()) {
         ImGui::SetMouseCursor(vertical ? ImGuiMouseCursor_ResizeNS : ImGuiMouseCursor_ResizeEW);
     }
 
-    if (state.held) {
+    if (state.isPressed()) {
         context.keepDrag(ImGui::GetItemID());
         const ImVec2 mouse = ImGui::GetIO().MousePos;
         const float offset = vertical ? mouse.y - bounds.y : (context.isRightToLeft() ? bounds.getRight() - mouse.x : mouse.x - bounds.x);
@@ -65,14 +65,14 @@ void Splitter::render(Context& context, const math::Rect& bounds) {
     }
 
     const float thickness = context.getMetric(Theme::Metric::BorderWidth);
-    const math::Vec2 start = handle.getCenter() - math::Vec2{thickness * 0.5F, thickness * 0.5F};
-    const math::Color color = context.getColor(state.held ? Theme::Color::Accent : Theme::Color::BorderStrong);
-    Widgets::line(context, vertical ? math::Vec2{handle.x, start.y} : math::Vec2{start.x, handle.y}, vertical ? math::Vec2{handle.getRight(), start.y} : math::Vec2{start.x, handle.getBottom()}, thickness, color);
+    const math::Vec2 start = divider.getCenter() - math::Vec2{thickness * 0.5F, thickness * 0.5F};
+    const math::Color color = context.getColor(state.isPressed() ? Theme::Color::Accent : Theme::Color::BorderStrong);
+    Widgets::line(context, vertical ? math::Vec2{divider.x, start.y} : math::Vec2{start.x, divider.y}, vertical ? math::Vec2{divider.getRight(), start.y} : math::Vec2{start.x, divider.getBottom()}, thickness, color);
 
     auto visible = getLayoutChildren();
     const auto second = std::ranges::next(visible.begin(), 1, visible.end());
     const math::Rect before = vertical ? math::Rect{bounds.x, bounds.y, bounds.width, first} : context.mirror({bounds.x, bounds.y, first, bounds.height}, bounds);
-    const math::Rect after = vertical ? math::Rect::fromMinMax({bounds.x, handle.getBottom()}, bounds.getMax()) : context.mirror(math::Rect::fromMinMax({bounds.x + first + gutter, bounds.y}, bounds.getMax()), bounds);
+    const math::Rect after = vertical ? math::Rect::fromMinMax({bounds.x, divider.getBottom()}, bounds.getMax()) : context.mirror(math::Rect::fromMinMax({bounds.x + first + gutter, bounds.y}, bounds.getMax()), bounds);
 
     if (!visible.empty()) {
         visible.front()->draw(context, before);

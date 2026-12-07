@@ -9,7 +9,7 @@
 namespace haylen::ui {
 
 void Surfaced::readMore(PropertyReader& reader) {
-    reader.read("glass", glass);
+    reader.read("glass", Invalidation::kPaint, glass);
 }
 
 math::Insets Surfaced::getPadding(Context& context) const {

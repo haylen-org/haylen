@@ -26,13 +26,14 @@ bool PropertyReader::has(std::string_view key) const {
     return properties.contains(key);
 }
 
-const core::Json* PropertyReader::take(std::string_view key) {
+const core::Json* PropertyReader::take(std::string_view key, Invalidation what) {
     const auto found = properties.find(key);
     if (found == properties.end()) {
         return nullptr;
     }
 
     used.emplace(key);
+    invalidation |= what;
     return &*found;
 }
 
@@ -63,8 +64,8 @@ template <typename Number> std::string PropertyReader::describeRange(Number mini
     return std::format("must be from {} to {}", minimum, maximum);
 }
 
-void PropertyReader::read(std::string_view key, bool& out) {
-    if (const core::Json* value = take(key)) {
+void PropertyReader::read(std::string_view key, Invalidation what, bool& out) {
+    if (const core::Json* value = take(key, what)) {
         if (!value->is_boolean()) {
             fail(key, "must be \"true\" or \"false\"");
         }
@@ -73,8 +74,8 @@ void PropertyReader::read(std::string_view key, bool& out) {
     }
 }
 
-void PropertyReader::read(std::string_view key, std::string& out) {
-    if (const core::Json* value = take(key)) {
+void PropertyReader::read(std::string_view key, Invalidation what, std::string& out) {
+    if (const core::Json* value = take(key, what)) {
         if (!value->is_string()) {
             fail(key, "must be a string");
         }
@@ -83,8 +84,8 @@ void PropertyReader::read(std::string_view key, std::string& out) {
     }
 }
 
-void PropertyReader::read(std::string_view key, float& out, float minimum, float maximum) {
-    if (const core::Json* value = take(key)) {
+void PropertyReader::read(std::string_view key, Invalidation what, float& out, float minimum, float maximum) {
+    if (const core::Json* value = take(key, what)) {
         if (!value->is_number() || !std::isfinite(value->get<double>())) {
             fail(key, "must be a number");
         }
@@ -98,8 +99,8 @@ void PropertyReader::read(std::string_view key, float& out, float minimum, float
     }
 }
 
-void PropertyReader::read(std::string_view key, double& out, double minimum, double maximum) {
-    if (const core::Json* value = take(key)) {
+void PropertyReader::read(std::string_view key, Invalidation what, double& out, double minimum, double maximum) {
+    if (const core::Json* value = take(key, what)) {
         if (!value->is_number() || !std::isfinite(value->get<double>())) {
             fail(key, "must be a number");
         }
@@ -113,8 +114,8 @@ void PropertyReader::read(std::string_view key, double& out, double minimum, dou
     }
 }
 
-void PropertyReader::read(std::string_view key, int& out, int minimum, int maximum) {
-    if (const core::Json* value = take(key)) {
+void PropertyReader::read(std::string_view key, Invalidation what, int& out, int minimum, int maximum) {
+    if (const core::Json* value = take(key, what)) {
         if (!value->is_number() || std::trunc(value->get<double>()) != value->get<double>()) {
             fail(key, "must be a whole number");
         }
@@ -128,8 +129,8 @@ void PropertyReader::read(std::string_view key, int& out, int minimum, int maxim
     }
 }
 
-void PropertyReader::read(std::string_view key, math::Color& out) {
-    if (const core::Json* value = take(key)) {
+void PropertyReader::read(std::string_view key, Invalidation what, math::Color& out) {
+    if (const core::Json* value = take(key, what)) {
         const std::optional<math::Color> color = value->is_string() ? math::Color::parse(value->get<std::string>()) : std::nullopt;
         if (!color) {
             fail(key, "must be a color such as \"#FF2E7D32\"");
@@ -139,14 +140,14 @@ void PropertyReader::read(std::string_view key, math::Color& out) {
     }
 }
 
-void PropertyReader::read(std::string_view key, TextValue& out) {
-    if (const core::Json* value = take(key)) {
+void PropertyReader::read(std::string_view key, Invalidation what, TextValue& out) {
+    if (const core::Json* value = take(key, what)) {
         out = TextValue::fromJson(*value, getQualifiedName(key));
     }
 }
 
-void PropertyReader::read(std::string_view key, math::Insets& out) {
-    const core::Json* value = take(key);
+void PropertyReader::read(std::string_view key, Invalidation what, math::Insets& out) {
+    const core::Json* value = take(key, what);
     if (value == nullptr) {
         return;
     }
@@ -167,8 +168,8 @@ void PropertyReader::read(std::string_view key, math::Insets& out) {
     out = sides.size() == 2 ? math::Insets{.left = sides[1], .top = sides[0], .right = sides[1], .bottom = sides[0]} : math::Insets{.left = sides[3], .top = sides[0], .right = sides[1], .bottom = sides[2]};
 }
 
-void PropertyReader::read(std::string_view key, std::optional<text::Gradient>& out) {
-    const core::Json* value = take(key);
+void PropertyReader::read(std::string_view key, Invalidation what, std::optional<text::Gradient>& out) {
+    const core::Json* value = take(key, what);
     if (value == nullptr) {
         return;
     }
@@ -215,8 +216,8 @@ void PropertyReader::read(std::string_view key, std::optional<text::Gradient>& o
     out = text::Gradient(stops, angle != nullptr ? angle->get<float>() : text::Gradient::kDown);
 }
 
-void PropertyReader::read(std::string_view key, std::optional<Theme::Color>& out) {
-    if (const core::Json* value = take(key)) {
+void PropertyReader::read(std::string_view key, Invalidation what, std::optional<Theme::Color>& out) {
+    if (const core::Json* value = take(key, what)) {
         const std::optional<Theme::Color> role = value->is_string() ? Theme::colorFromName(value->get<std::string>()) : std::nullopt;
         if (!role) {
             fail(key, "must name a theme color such as \"accent\" or \"textMuted\"");
@@ -226,8 +227,8 @@ void PropertyReader::read(std::string_view key, std::optional<Theme::Color>& out
     }
 }
 
-void PropertyReader::readLength(std::string_view key, std::optional<float>& out) {
-    const core::Json* value = take(key);
+void PropertyReader::readLength(std::string_view key, Invalidation what, std::optional<float>& out) {
+    const core::Json* value = take(key, what);
     if (value == nullptr) {
         return;
     }

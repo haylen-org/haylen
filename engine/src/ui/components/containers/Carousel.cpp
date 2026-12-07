@@ -16,11 +16,11 @@
 namespace haylen::ui {
 
 void Carousel::readProperties(PropertyReader& reader) {
-    reader.read("page", page, 1, 1 << 20);
-    reader.read("loop", loop);
-    reader.read("indicators", indicators);
-    reader.read("arrows", arrows);
-    reader.read("interval", interval, 0.0F, 3600.0F);
+    reader.read("page", Invalidation::kLayout | Invalidation::kAccessibility, page, 1, 1 << 20);
+    reader.read("loop", Invalidation::kNone, loop);
+    reader.read("indicators", Invalidation::kLayout, indicators);
+    reader.read("arrows", Invalidation::kLayout, arrows);
+    reader.read("interval", Invalidation::kNone, interval, 0.0F, 3600.0F);
 }
 
 float Carousel::getIndicatorHeight(Context& context) const {
@@ -83,7 +83,7 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
         Widgets::focusItem(context);
     }
 
-    if (swipe.held) {
+    if (swipe.isPressed()) {
         context.keepDrag(ImGui::GetItemID());
         dragged += ImGui::GetIO().MouseDelta.x;
         waited = 0.0F;
@@ -107,7 +107,7 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
     }
 
     // A carousel that turns by itself counts the time of the frames, which keep coming while it waits.
-    if (interval > 0.0F && !swipe.held && target == page) {
+    if (interval > 0.0F && !swipe.isPressed() && target == page) {
         context.requestFrame();
         waited += context.getDeltaSeconds();
         if (waited >= interval) {
@@ -165,9 +165,9 @@ int Carousel::drawArrows(Context& context, const math::Rect& area, std::size_t c
         ImGui::PopID();
         const math::Color raised = context.getColor(Theme::Color::Raised);
         math::Color fill = raised;
-        if (state.held) {
+        if (state.isPressed()) {
             fill = Widgets::mix(raised, context.getColor(Theme::Color::Pressed));
-        } else if (state.hovered) {
+        } else if (state.isHovered()) {
             fill = Widgets::mix(raised, context.getColor(Theme::Color::Hover));
         }
 
@@ -193,7 +193,7 @@ int Carousel::drawIndicators(Context& context, const math::Rect& row, std::size_
         const Widgets::Interaction state = Widgets::interact(context, dot.expanded(size * 0.5F), size, "##dot", ImGuiButtonFlags_NoNavFocus);
         ImGui::PopID();
         const bool current = static_cast<int>(index) + 1 == page;
-        const Theme::Color otherPage = state.hovered ? Theme::Color::TextMuted : Theme::Color::BorderStrong;
+        const Theme::Color otherPage = state.isHovered() ? Theme::Color::TextMuted : Theme::Color::BorderStrong;
         Surfaces::fill(context, dot, context.getColor(current ? Theme::Color::Accent : otherPage), size * 0.5F);
 
         if (state.clicked) {

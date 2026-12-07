@@ -23,7 +23,7 @@ struct ChoiceItem {
     std::vector<ChoiceItem> children{};
 
     // Reads a list of items with unique ids. Nested items are only allowed where a tree reads them.
-    static void readList(PropertyReader& reader, std::string_view key, std::vector<ChoiceItem>& out, bool nested = false);
+    static void readList(PropertyReader& reader, std::string_view key, Invalidation what, std::vector<ChoiceItem>& out, bool nested = false);
     [[nodiscard]] static int indexOf(const std::vector<ChoiceItem>& items, std::string_view itemId);
 
   private:

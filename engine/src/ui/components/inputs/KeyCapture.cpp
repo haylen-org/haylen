@@ -123,14 +123,14 @@ std::vector<std::string> KeyCapture::readBindings(PropertyReader& reader, std::s
 }
 
 void KeyCapture::readProperties(PropertyReader& reader) {
-    reader.read("value", value);
+    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
     if (!value.empty() && !input::ActionMap::Binding::parse(value)) {
         reader.fail("value", "must be a binding such as \"key:space\"");
     }
 
-    reader.read("placeholder", placeholder);
-    reader.read("prompt", prompt);
-    if (const core::Json* listed = reader.take("sources")) {
+    reader.read("placeholder", Invalidation::kLayout | Invalidation::kAccessibility, placeholder);
+    reader.read("prompt", Invalidation::kLayout | Invalidation::kAccessibility, prompt);
+    if (const core::Json* listed = reader.take("sources", Invalidation::kLayout | Invalidation::kAccessibility)) {
         if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string() && std::ranges::find(kSourceNames, entry.get<std::string>()) != kSourceNames.end(); })) {
             reader.fail("sources", "must list \"key\", \"mouse\", \"button\" or \"axis\"");
         }
@@ -141,7 +141,7 @@ void KeyCapture::readProperties(PropertyReader& reader) {
         }
     }
 
-    if (const core::Json* listed = reader.take("cancelWith")) {
+    if (const core::Json* listed = reader.take("cancelWith", Invalidation::kNone)) {
         cancelWith = readBindings(reader, "cancelWith", *listed);
     }
 }
@@ -179,7 +179,7 @@ void KeyCapture::render(Context& context, const math::Rect& bounds) {
         }
     }
 
-    Surfaces::draw(context, capturing ? Theme::Surface::FieldFocused : Theme::Surface::Field, bounds, context.getColor(state.hovered && !capturing ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(capturing ? Theme::Color::Focus : Theme::Color::Border));
+    Surfaces::draw(context, capturing ? Theme::Surface::FieldFocused : Theme::Surface::Field, bounds, context.getColor(state.isHovered() && !capturing ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(capturing ? Theme::Color::Focus : Theme::Color::Border));
     const math::Rect inner = bounds.inset(Surfaces::getPadding(context, Theme::Surface::Field));
     std::string_view shown = value.empty() ? context.getText(placeholder) : getBindingText(context.getInput());
     if (capturing) {

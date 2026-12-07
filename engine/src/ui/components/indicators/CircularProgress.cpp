@@ -13,13 +13,13 @@
 namespace haylen::ui {
 
 void CircularProgress::readProperties(PropertyReader& reader) {
-    reader.read("value", value, 0.0F, 1.0F);
-    reader.read("size", size, 0.0F, 2048.0F);
-    reader.read("thickness", thickness, 0.0F, 512.0F);
-    reader.readChoice<Variant>("variant", variant, kVariants);
-    reader.readChoice<Widgets::Tone>("tone", tone, Widgets::kTones);
-    reader.read("text", text);
-    reader.read("image", image);
+    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value, 0.0F, 1.0F);
+    reader.read("size", Invalidation::kLayout, size, 0.0F, 2048.0F);
+    reader.read("thickness", Invalidation::kLayout, thickness, 0.0F, 512.0F);
+    reader.readChoice<Variant>("variant", Invalidation::kLayout, variant, kVariants);
+    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
 }
 
 math::Vec2 CircularProgress::measureContent(Context& context, float) {

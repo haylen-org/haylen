@@ -34,6 +34,10 @@ class Accordion final : public Component {
     void collectPlayerValues(core::Json& values) const override {
         values["expanded"] = expanded;
     }
+    void saveKeptState(NodeStateStore::State& state) const override {
+        state.expanded = expanded;
+    }
+    void restoreKeptState(const NodeStateStore::State& state) override;
 
   private:
     [[nodiscard]] Component* getSection(std::size_t index) const;
@@ -41,6 +45,9 @@ class Accordion final : public Component {
 
     std::vector<ChoiceItem> items;
     std::set<std::string, std::less<>> expanded;
+
+    // Whether the app named the open items, which then win over those of the node that this one replaced.
+    bool expandedGiven = false;
     bool multiple = false;
 };
 

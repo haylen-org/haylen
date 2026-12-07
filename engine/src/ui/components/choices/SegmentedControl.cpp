@@ -16,8 +16,8 @@
 namespace haylen::ui {
 
 void SegmentedControl::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", items);
-    reader.read("selected", selected);
+    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
+    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
 }
 
 // The control is as wide as its segments with every label at full size, and grows taller when its labels wrap in less room.
@@ -154,8 +154,8 @@ void SegmentedControl::render(Context& context, const math::Rect& bounds) {
         const Widgets::Interaction state = Widgets::interact(context, segment, radius, "##segment", ImGuiButtonFlags_NoNavFocus);
         if (chosen) {
             Surfaces::draw(context, Theme::Surface::SegmentSelected, segment, context.getColor(Theme::Color::Accent), std::nullopt, radius);
-        } else if (state.hovered) {
-            Surfaces::fill(context, segment, context.getColor(state.held ? Theme::Color::Pressed : Theme::Color::Hover), radius);
+        } else if (state.isHovered()) {
+            Surfaces::fill(context, segment, context.getColor(state.isPressed() ? Theme::Color::Pressed : Theme::Color::Hover), radius);
         }
 
         if (index > 0 && !chosen && static_cast<int>(index) != current + 1) {

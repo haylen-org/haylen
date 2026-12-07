@@ -45,31 +45,31 @@ void Component::setListening(Notice notice, bool value) noexcept {
 }
 
 void Component::readCommon(PropertyReader& reader) {
-    reader.read("visible", common.visible);
-    reader.read("enabled", common.enabled);
-    reader.read("tooltip", common.tooltip);
-    reader.read("grow", common.grow, 0.0F, 1000.0F);
-    reader.readLength("width", common.width);
-    reader.readLength("height", common.height);
+    reader.read("visible", Invalidation::kLayout | Invalidation::kAccessibility, common.visible);
+    reader.read("enabled", Invalidation::kStyle | Invalidation::kAccessibility, common.enabled);
+    reader.read("tooltip", Invalidation::kPaint, common.tooltip);
+    reader.read("grow", Invalidation::kLayout, common.grow, 0.0F, 1000.0F);
+    reader.readLength("width", Invalidation::kLayout, common.width);
+    reader.readLength("height", Invalidation::kLayout, common.height);
     if (reader.has("aspectRatio")) {
         float ratio = 1.0F;
-        reader.read("aspectRatio", ratio, kMinAspectRatio, kMaxAspectRatio);
+        reader.read("aspectRatio", Invalidation::kLayout, ratio, kMinAspectRatio, kMaxAspectRatio);
         common.aspectRatio = ratio;
     }
 
-    reader.read("minWidth", common.minWidth, 0.0F);
-    reader.read("maxWidth", common.maxWidth, 0.0F);
-    reader.read("minHeight", common.minHeight, 0.0F);
-    reader.read("maxHeight", common.maxHeight, 0.0F);
+    reader.read("minWidth", Invalidation::kLayout, common.minWidth, 0.0F);
+    reader.read("maxWidth", Invalidation::kLayout, common.maxWidth, 0.0F);
+    reader.read("minHeight", Invalidation::kLayout, common.minHeight, 0.0F);
+    reader.read("maxHeight", Invalidation::kLayout, common.maxHeight, 0.0F);
 
     Alignment alignment = getAlignment();
     if (reader.has("align")) {
-        reader.readChoice<Alignment>("align", alignment, kAlignments);
+        reader.readChoice<Alignment>("align", Invalidation::kLayout, alignment, kAlignments);
         common.align = alignment;
     }
 
     std::string anchor;
-    reader.read("anchor", anchor);
+    reader.read("anchor", Invalidation::kLayout, anchor);
     if (anchor == "none") {
         common.anchor.reset();
     } else if (!anchor.empty()) {
@@ -79,28 +79,28 @@ void Component::readCommon(PropertyReader& reader) {
         }
     }
 
-    reader.readChoice<Anchor::Area>("anchorTo", common.anchorArea, kAnchorAreas);
-    reader.read("margin", common.margin);
-    reader.readChoice<std::optional<text::Direction>>("direction", common.direction, kDirections);
-    reader.read("language", common.language);
-    reader.read("theme", common.theme);
-    if (const core::Json* style = reader.take("style")) {
+    reader.readChoice<Anchor::Area>("anchorTo", Invalidation::kLayout, common.anchorArea, kAnchorAreas);
+    reader.read("margin", Invalidation::kLayout, common.margin);
+    reader.readChoice<std::optional<text::Direction>>("direction", Invalidation::kLayout, common.direction, kDirections);
+    reader.read("language", Invalidation::kLayout, common.language);
+    reader.read("theme", Invalidation::kStyle, common.theme);
+    if (const core::Json* style = reader.take("style", Invalidation::kStyle)) {
         common.style = style->is_null() ? nullptr : std::make_shared<const Style>(Style::fromJson(*style, reader.getQualifiedName("style")));
     }
 
     if (reader.has("cursor")) {
         platform::Window::Cursor cursor = platform::Window::Cursor::Default;
-        reader.readChoice<platform::Window::Cursor>("cursor", cursor, platform::Window::kCursorNames);
+        reader.readChoice<platform::Window::Cursor>("cursor", Invalidation::kNone, cursor, platform::Window::kCursorNames);
         common.cursor = cursor;
     }
 
     readFocus(reader);
-    reader.read("accessibilityLabel", common.accessibilityLabel);
-    reader.read("accessibilityHint", common.accessibilityHint);
-    reader.read("accessibilityHidden", common.accessibilityHidden);
+    reader.read("accessibilityLabel", Invalidation::kAccessibility, common.accessibilityLabel);
+    reader.read("accessibilityHint", Invalidation::kAccessibility, common.accessibilityHint);
+    reader.read("accessibilityHidden", Invalidation::kAccessibility, common.accessibilityHidden);
     if (reader.has("accessibilityRole")) {
         platform::AccessibilityElement::Role role = platform::AccessibilityElement::Role::Group;
-        reader.readChoice<platform::AccessibilityElement::Role>("accessibilityRole", role, platform::AccessibilityElement::kRoleNames);
+        reader.readChoice<platform::AccessibilityElement::Role>("accessibilityRole", Invalidation::kAccessibility, role, platform::AccessibilityElement::kRoleNames);
         common.accessibilityRole = role;
     }
 }
@@ -126,23 +126,63 @@ bool Component::pushWriting(Context& context) const {
 }
 
 void Component::readFocus(PropertyReader& reader) {
-    reader.read("focusable", common.focusable);
-    reader.read("autofocus", common.autofocus);
-    reader.read("focusScope", common.focusScope);
-    reader.read("focusRing", common.focusRing);
-    reader.readChoice<FocusWrap>("focusWrap", common.focusWrap, kFocusWraps);
+    reader.read("focusable", Invalidation::kAccessibility, common.focusable);
+    reader.read("autofocus", Invalidation::kNone, common.autofocus);
+    reader.read("focusScope", Invalidation::kNone, common.focusScope);
+    reader.read("focusRing", Invalidation::kNone, common.focusRing);
+    reader.readChoice<FocusWrap>("focusWrap", Invalidation::kNone, common.focusWrap, kFocusWraps);
 
     for (std::size_t index = 0; index < kNeighborKeys.size(); ++index) {
-        reader.read(kNeighborKeys[index], common.focusNeighbors[index]);
+        reader.read(kNeighborKeys[index], Invalidation::kNone, common.focusNeighbors[index]);
     }
 }
 
-void Component::apply(const core::Json& properties) {
+Invalidation Component::apply(const core::Json& properties) {
     PropertyReader reader(properties, getKind());
     readCommon(reader);
     readProperties(reader);
     reader.finish();
     measuredFrame = 0;
+    return reader.getInvalidation();
+}
+
+void Component::invalidate(Invalidation what) {
+    if (what.has(Invalidation::kStyle | Invalidation::kStructure)) {
+        what |= Invalidation::kLayout;
+    }
+
+    if (what.has(Invalidation::kLayout)) {
+        what |= Invalidation::kPaint;
+    }
+
+    if (what.isEmpty()) {
+        return;
+    }
+
+    if (invalidation.isEmpty() && changedNodes != nullptr) {
+        changedNodes->push_back(handle);
+    }
+
+    invalidation |= what;
+}
+
+// The states that the node and its parts gathered while it drew replace those of the last frame, and a difference marks the paint, and the style too, since a style may look different in each state.
+void Component::commitInteraction(Context& context, std::size_t firstTarget) {
+    using State = InteractionState::State;
+    FocusNavigator& focus = context.getFocus();
+    const bool focusWithin = focus.findFocusedSince(firstTarget).has_value();
+    const bool focused = focusWithin && isFocusable() && children.empty();
+    pendingInteraction.set(State::Disabled, !common.enabled);
+    pendingInteraction.set(State::FocusWithin, focusWithin);
+    pendingInteraction.set(State::Focused, focused);
+    pendingInteraction.set(State::FocusVisible, focused && focus.isRingVisible());
+
+    if (pendingInteraction != interaction) {
+        interaction = pendingInteraction;
+        invalidate(Invalidation::kPaint | Invalidation::kStyle);
+    }
+
+    pendingInteraction.clear();
 }
 
 float Component::getBoundedWidth(float width) const noexcept {
@@ -231,7 +271,7 @@ void Component::draw(Context& context, const math::Rect& layout) {
     drawnBounds = bounds;
     drawnFrame = context.getFrame();
 
-    ImGui::PushID(static_cast<int>(key));
+    ImGui::PushID(static_cast<int>(key.getValue()));
     drawId = ImGui::GetID("##node");
     FocusNavigator& focus = context.getFocus();
     focus.enter(*this, drawId, bounds);
@@ -273,8 +313,13 @@ void Component::draw(Context& context, const math::Rect& layout) {
         context.getBackend().setCursor(*common.cursor);
     }
 
+    Component* outer = context.getDrawingNode();
+    const std::size_t firstTarget = focus.getTargetCount();
+    context.setDrawingNode(this);
     renderReshaped(context, bounds);
     drawDetachedChildren(context, bounds);
+    context.setDrawingNode(outer);
+    commitInteraction(context, firstTarget);
 
     // A node that is disabled, itself or through a node around it, reports nothing of the pointer.
     if (isListeningToPointer() && (ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0) {
@@ -530,6 +575,12 @@ void Component::requestFocus(Context& context) {
 void Component::noticeStoppedDrawing(Context& context) {
     if (drawnFrame != 0 && drawnFrame + 1 == context.getFrame()) {
         drawingStopped(context);
+
+        // A node that no longer draws is neither under the pointer, pressed nor focused.
+        if (!interaction.isEmpty()) {
+            interaction.clear();
+            invalidate(Invalidation::kPaint | Invalidation::kStyle);
+        }
 
         if (std::exchange(hovered, false) && isListening(Notice::Hover)) {
             context.emit(*this, "hover", {{"hovered", false}});

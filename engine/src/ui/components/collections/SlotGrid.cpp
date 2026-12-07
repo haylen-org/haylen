@@ -18,20 +18,20 @@
 namespace haylen::ui {
 
 void SlotGrid::readProperties(PropertyReader& reader) {
-    reader.read("columns", columns, 1, 64);
-    reader.read("slotSize", slotSize, 0.0F, 1024.0F);
+    reader.read("columns", Invalidation::kLayout | Invalidation::kAccessibility, columns, 1, 64);
+    reader.read("slotSize", Invalidation::kLayout, slotSize, 0.0F, 1024.0F);
     if (reader.has("gap")) {
         float value = 0.0F;
-        reader.read("gap", value, 0.0F, 1024.0F);
+        reader.read("gap", Invalidation::kLayout, value, 0.0F, 1024.0F);
         gap = value;
     }
 
-    if (const core::Json* parsed = reader.take("slots")) {
+    if (const core::Json* parsed = reader.take("slots", Invalidation::kLayout | Invalidation::kAccessibility)) {
         slots = readSlots(reader, *parsed);
     }
 
-    reader.read("selected", selected);
-    reader.read("draggable", draggable);
+    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
+    reader.read("draggable", Invalidation::kNone, draggable);
 }
 
 std::vector<SlotGrid::Slot> SlotGrid::readSlots(PropertyReader& reader, const core::Json& value) {
@@ -129,7 +129,7 @@ void SlotGrid::drawSlot(Context& context, const Slot& slot, const math::Rect& ar
     }
 
     if (Widgets::isVisible(context, area)) {
-        drawContent(context, slot, area, state.hovered);
+        drawContent(context, slot, area, state.isHovered());
     }
 
     const DragAndDrop::Result moved = draggable ? DragAndDrop::handle(context, *this, slot.id, slot.image, area) : DragAndDrop::Result{};

@@ -14,6 +14,7 @@
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/FocusDirection.hpp"
+#include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "ui/IconColor.hpp"
 
@@ -47,10 +48,17 @@ class Widgets final {
         Information,
     };
 
+    // What the person does to a part of a node this frame: the pointer over it and a press that holds it, and whether the press clicked it.
     struct Interaction {
-        bool hovered = false;
-        bool held = false;
+        InteractionState state;
         bool clicked = false;
+
+        [[nodiscard]] bool isHovered() const noexcept {
+            return state.has(InteractionState::State::Hovered);
+        }
+        [[nodiscard]] bool isPressed() const noexcept {
+            return state.has(InteractionState::State::Pressed);
+        }
     };
 
     // How a button arranges its icon and label: the icon before the label or above it, and the content together at the start, the middle or the end of the button.

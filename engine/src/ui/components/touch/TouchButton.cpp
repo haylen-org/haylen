@@ -14,12 +14,12 @@
 namespace haylen::ui {
 
 void TouchButton::readProperties(PropertyReader& reader) {
-    reader.read("action", action);
-    reader.read("text", text);
-    reader.read("image", image);
-    reader.read("size", size, 8.0F, 2048.0F);
-    reader.read("touchOnly", touchOnly);
-    reader.read("slideIn", slideIn);
+    reader.read("action", Invalidation::kNone, action);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
+    reader.read("size", Invalidation::kLayout, size, 8.0F, 2048.0F);
+    reader.read("touchOnly", Invalidation::kNone, touchOnly);
+    reader.read("slideIn", Invalidation::kNone, slideIn);
     if (action.empty()) {
         reader.fail("action", "names the virtual button to drive and cannot be empty");
     }

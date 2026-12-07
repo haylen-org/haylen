@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -16,6 +17,9 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Event.hpp"
+#include "haylen/ui/NodeHandle.hpp"
+#include "haylen/ui/NodeStateStore.hpp"
+#include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/Placement.hpp"
 
 namespace haylen::ui {
@@ -43,6 +47,16 @@ class Gui final {
     }
     [[nodiscard]] Component* find(std::string_view id) const;
 
+    // The node of a handle, or nothing once the node left the GUI.
+    [[nodiscard]] Component* findNode(NodeHandle handle) const noexcept {
+        return nodes.find(handle);
+    }
+
+    // The nodes that changed since the GUI last began to draw, each once, with what changed in their `Component::getInvalidation`.
+    [[nodiscard]] std::span<const NodeHandle> getChangedNodes() const noexcept {
+        return changedNodes;
+    }
+
     // Returns the collection with the id, and throws for an unknown id or a node of another kind.
     [[nodiscard]] Collection& getCollection(std::string_view id) const;
 
@@ -52,10 +66,10 @@ class Gui final {
         return placement;
     }
 
-    // Changes the given properties of a node and leaves the others as they are.
+    // Changes the given properties of a node, leaves the others as they are and marks only what the changed properties invalidate.
     void set(std::string_view id, const core::Json& changes);
 
-    // Replaces the children of a node with new trees, checking every id before anything changes.
+    // Replaces the children of a node with new trees, checking every id before anything changes. A new node that takes the key of a node that leaves takes over what the person did to it, such as the place of its scroll.
     void replaceChildren(std::string_view id, const core::Json& trees);
 
     void command(Context& context, std::string_view id, std::string_view name, const core::Json& arguments);
@@ -124,8 +138,11 @@ class Gui final {
     static void collectUnmounts(Component& component, std::vector<Event>& found);
     void reportMounts(Component& component);
     void deliver(const std::vector<Event>& found);
+    void adopt(Component& component);
+    void release(Component& component);
+    void clearChanges() noexcept;
 
-    [[nodiscard]] Built build(const core::Json& node, std::size_t depth, std::size_t& count, int siblingIndex) const;
+    [[nodiscard]] Built build(const core::Json& node, std::size_t depth, std::size_t& count, NodeKey parentKey, std::size_t siblingIndex) const;
     [[nodiscard]] Component& require(std::string_view id) const;
 
     const ComponentRegistry& registry;
@@ -133,6 +150,9 @@ class Gui final {
     std::map<std::string, Component*, std::less<>> ids;
     std::map<std::string, core::Json, std::less<>> properties;
     std::size_t nodeCount = 0;
+    NodeTable nodes;
+    NodeStateStore states;
+    std::vector<NodeHandle> changedNodes;
     std::vector<Component*> preparations;
     bool preparing = false;
     std::vector<Event> events;

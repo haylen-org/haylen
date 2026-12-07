@@ -5,6 +5,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -20,10 +21,10 @@ namespace haylen::ui {
 
 void Scroll::readProperties(PropertyReader& reader) {
     std::string axis = horizontal ? "horizontal" : "vertical";
-    reader.read("scrollbar", scrollbarShown);
-    reader.read("axis", axis);
-    reader.read("snap", snap);
-    reader.read("fill", fill);
+    reader.read("scrollbar", Invalidation::kLayout, scrollbarShown);
+    reader.read("axis", Invalidation::kLayout, axis);
+    reader.read("snap", Invalidation::kNone, snap);
+    reader.read("fill", Invalidation::kLayout, fill);
     if (axis != "vertical" && axis != "horizontal") {
         reader.fail("axis", "must be \"vertical\" or \"horizontal\"");
     }
@@ -60,10 +61,10 @@ Scroll::Request Scroll::readRequest(const core::Json& arguments) const {
     PropertyReader reader(arguments, getKind());
     Request next;
     float offset = 0.0F;
-    reader.read("node", next.node);
-    reader.read("offset", offset, 0.0F, 1e9F);
-    reader.readChoice<Align>("align", next.align, kAligns);
-    reader.read("animated", next.animated);
+    reader.read("node", Invalidation::kNone, next.node);
+    reader.read("offset", Invalidation::kLayout, offset, 0.0F, 1e9F);
+    reader.readChoice<Align>("align", Invalidation::kLayout, next.align, kAligns);
+    reader.read("animated", Invalidation::kNone, next.animated);
     reader.finish();
 
     if (arguments.contains("offset")) {
@@ -145,7 +146,12 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
         // The part of the area that the on-screen keyboard covers joins the end of the content, so what lies under the keyboard scrolls above it.
         const float cover = horizontal ? 0.0F : context.getBackend().getKeyboardCover(box);
         scroller.setRange(std::max(0.0F, (horizontal ? size.x : size.y + cover) - view), view);
-        followWindow();
+        if (restoredOffset) {
+            scroller.jumpTo(*std::exchange(restoredOffset, std::nullopt));
+        } else {
+            followWindow();
+        }
+
         followReveal(context);
 
         // The wheel, the finger and an item dragged near an end move the content along the axis, and the bar takes the pointer in its lane before the content does.

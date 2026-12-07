@@ -13,9 +13,10 @@
 namespace haylen::ui {
 
 void Accordion::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", items);
-    reader.read("multiple", multiple);
-    if (const core::Json* listed = reader.take("expanded")) {
+    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
+    reader.read("multiple", Invalidation::kAccessibility, multiple);
+    if (const core::Json* listed = reader.take("expanded", Invalidation::kLayout | Invalidation::kAccessibility)) {
+        expandedGiven = true;
         if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string(); })) {
             reader.fail("expanded", "must be a list of item ids");
         }
@@ -115,6 +116,13 @@ void Accordion::toggle(Context& context, const ChoiceItem& item) {
     }
 
     context.emit(*this, "toggle", {{"item", item.id}, {"expanded", open}});
+}
+
+// The open items of the node that this one replaced stay open unless the app named the open items of this one.
+void Accordion::restoreKeptState(const NodeStateStore::State& state) {
+    if (state.expanded && !expandedGiven) {
+        expanded = *state.expanded;
+    }
 }
 
 } // namespace haylen::ui

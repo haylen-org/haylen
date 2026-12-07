@@ -67,8 +67,8 @@ ChoiceItem ChoiceItem::read(const core::Json& value, const std::string& context,
     return item;
 }
 
-void ChoiceItem::readList(PropertyReader& reader, std::string_view key, std::vector<ChoiceItem>& out, bool nested) {
-    const core::Json* value = reader.take(key);
+void ChoiceItem::readList(PropertyReader& reader, std::string_view key, Invalidation what, std::vector<ChoiceItem>& out, bool nested) {
+    const core::Json* value = reader.take(key, what);
     if (value == nullptr) {
         return;
     }

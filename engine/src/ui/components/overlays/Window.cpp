@@ -19,10 +19,10 @@
 namespace haylen::ui {
 
 void Window::readMore(PropertyReader& reader) {
-    reader.read("title", title);
-    reader.read("open", open);
-    reader.read("closable", closable);
-    reader.read("movable", movable);
+    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
+    reader.read("open", Invalidation::kLayout | Invalidation::kAccessibility, open);
+    reader.read("closable", Invalidation::kLayout, closable);
+    reader.read("movable", Invalidation::kNone, movable);
     if (!reader.has("x") && !reader.has("y")) {
         return;
     }
@@ -35,13 +35,13 @@ void Window::readMore(PropertyReader& reader) {
 
     if (reader.has("x")) {
         float x = 0.0F;
-        reader.read("x", x);
+        reader.read("x", Invalidation::kLayout, x);
         requestedX = x;
     }
 
     if (reader.has("y")) {
         float y = 0.0F;
-        reader.read("y", y);
+        reader.read("y", Invalidation::kLayout, y);
         requestedY = y;
     }
 
@@ -144,11 +144,11 @@ void Window::drawTitle(Context& context, const math::Rect& bar) {
         const math::Rect cross = context.mirror({inside.getRight() - side, inside.y, side, side}, bar).expanded(-side * 0.15F);
         const Widgets::Interaction state = Widgets::interact(context, cross, radius, "##close");
         if (!Widgets::closeImage(context, cross, state)) {
-            if (state.hovered) {
+            if (state.isHovered()) {
                 Surfaces::fill(context, cross, context.getColor(Theme::Color::Hover), radius);
             }
 
-            Widgets::cross(context, cross.getCenter(), cross.width * 0.2F, context.getMetric(Theme::Metric::StrokeWidth), context.getColor(state.hovered ? Theme::Color::DangerText : Theme::Color::TextMuted));
+            Widgets::cross(context, cross.getCenter(), cross.width * 0.2F, context.getMetric(Theme::Metric::StrokeWidth), context.getColor(state.isHovered() ? Theme::Color::DangerText : Theme::Color::TextMuted));
         }
 
         if (state.clicked) {
@@ -162,7 +162,7 @@ void Window::drawTitle(Context& context, const math::Rect& bar) {
 
     // The title bar moves the window while the pointer holds it, and the new place is reported once it lets go.
     const Widgets::Interaction drag = Widgets::interact(context, grip, 0.0F, "##title", ImGuiButtonFlags_NoNavFocus);
-    if (drag.held) {
+    if (drag.isPressed()) {
         context.keepDrag(ImGui::GetItemID());
         const ImVec2 delta = ImGui::GetIO().MouseDelta;
         position = *position + math::Vec2{delta.x, delta.y};

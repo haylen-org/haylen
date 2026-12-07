@@ -10,11 +10,11 @@
 namespace haylen::ui {
 
 void TouchStick::readProperties(PropertyReader& reader) {
-    reader.read("action", action);
-    reader.read("radius", radius, 8.0F, 2048.0F);
-    reader.read("deadZone", deadZone, 0.0F, 0.95F);
-    reader.readChoice<Mode>("mode", mode, kModes);
-    reader.read("touchOnly", touchOnly);
+    reader.read("action", Invalidation::kNone, action);
+    reader.read("radius", Invalidation::kPaint, radius, 8.0F, 2048.0F);
+    reader.read("deadZone", Invalidation::kNone, deadZone, 0.0F, 0.95F);
+    reader.readChoice<Mode>("mode", Invalidation::kLayout, mode, kModes);
+    reader.read("touchOnly", Invalidation::kNone, touchOnly);
     if (action.empty()) {
         reader.fail("action", "names the virtual stick to drive and cannot be empty");
     }

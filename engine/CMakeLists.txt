@@ -836,6 +836,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/NavigationStack.cpp
   src/ui/NavigationTabs.cpp
   src/ui/NavigationTransition.cpp
+  src/ui/NodeKey.cpp
+  src/ui/NodeStateStore.cpp
+  src/ui/NodeTable.cpp
   src/ui/Popup.cpp
   src/ui/Presentation.cpp
   src/ui/PresentationView.cpp

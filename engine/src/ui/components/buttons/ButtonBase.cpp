@@ -7,15 +7,15 @@
 namespace haylen::ui {
 
 void ButtonBase::readProperties(PropertyReader& reader) {
-    reader.read("text", text);
-    reader.read("icon", icon);
-    if (const core::Json* value = reader.take("iconColor")) {
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+    reader.read("icon", Invalidation::kLayout | Invalidation::kAccessibility, icon);
+    if (const core::Json* value = reader.take("iconColor", Invalidation::kPaint)) {
         iconColor = IconColor::fromJson(*value, reader.getQualifiedName("iconColor"));
     }
 
-    reader.readChoice<Widgets::ButtonVariant>("variant", variant, Widgets::kButtonVariants);
-    reader.readChoice<Widgets::IconPlacement>("iconPlacement", content.iconPlacement, Widgets::kIconPlacements);
-    reader.readChoice<Alignment>("justify", content.justify, Typography::kAlignments);
+    reader.readChoice<Widgets::ButtonVariant>("variant", Invalidation::kLayout, variant, Widgets::kButtonVariants);
+    reader.readChoice<Widgets::IconPlacement>("iconPlacement", Invalidation::kLayout, content.iconPlacement, Widgets::kIconPlacements);
+    reader.readChoice<Alignment>("justify", Invalidation::kLayout, content.justify, Typography::kAlignments);
     readMore(reader);
 }
 

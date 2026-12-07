@@ -18,9 +18,10 @@
 namespace haylen::ui {
 
 void Tree::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", items, true);
-    reader.read("selected", selected);
-    if (const core::Json* listed = reader.take("expanded")) {
+    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items, true);
+    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
+    if (const core::Json* listed = reader.take("expanded", Invalidation::kLayout | Invalidation::kAccessibility)) {
+        expandedGiven = true;
         if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string(); })) {
             reader.fail("expanded", "must be a list of item ids");
         }
@@ -170,6 +171,13 @@ void Tree::addPart(Context& context, const ChoiceItem& item, const math::Rect& a
 bool Tree::describe(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::List;
     return true;
+}
+
+// The open items of the node that this one replaced stay open unless the app named the open items of this one.
+void Tree::restoreKeptState(const NodeStateStore::State& state) {
+    if (state.expanded && !expandedGiven) {
+        expanded = *state.expanded;
+    }
 }
 
 } // namespace haylen::ui

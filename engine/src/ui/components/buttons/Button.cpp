@@ -5,7 +5,7 @@
 namespace haylen::ui {
 
 void Button::readMore(PropertyReader& reader) {
-    reader.read("checked", checked);
+    reader.read("checked", Invalidation::kPaint | Invalidation::kAccessibility, checked);
 }
 
 void Button::render(Context& context, const math::Rect& bounds) {

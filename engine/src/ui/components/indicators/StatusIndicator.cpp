@@ -10,8 +10,8 @@
 namespace haylen::ui {
 
 void StatusIndicator::readProperties(PropertyReader& reader) {
-    reader.read("text", text);
-    reader.readChoice<Widgets::Tone>("tone", tone, Widgets::kTones);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
 }
 
 math::Vec2 StatusIndicator::measureContent(Context& context, float) {

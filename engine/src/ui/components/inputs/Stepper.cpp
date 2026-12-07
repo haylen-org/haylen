@@ -18,14 +18,14 @@ namespace haylen::ui {
 void Stepper::readProperties(PropertyReader& reader) {
     double lowest = minimum;
     double highest = maximum;
-    reader.read("value", value);
-    reader.read("min", lowest);
-    reader.read("max", highest);
-    reader.read("step", increment);
-    reader.read("decimals", decimals, 0, Typography::kMaxDecimals);
-    reader.read("wrap", wrap);
-    ChoiceItem::readList(reader, "items", items);
-    reader.read("selected", selected);
+    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
+    reader.read("min", Invalidation::kLayout | Invalidation::kAccessibility, lowest);
+    reader.read("max", Invalidation::kLayout | Invalidation::kAccessibility, highest);
+    reader.read("step", Invalidation::kLayout | Invalidation::kAccessibility, increment);
+    reader.read("decimals", Invalidation::kLayout | Invalidation::kAccessibility, decimals, 0, Typography::kMaxDecimals);
+    reader.read("wrap", Invalidation::kLayout, wrap);
+    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
+    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
     if (lowest > highest) {
         reader.fail("min", "must not be greater than \"max\"");
     }
@@ -76,8 +76,8 @@ void Stepper::render(Context& context, const math::Rect& bounds) {
         ImGui::PushID(direction);
         const bool possible = canStep(direction);
         const Widgets::Interaction arrow = Widgets::interact(context, area, radius, "##arrow", ImGuiButtonFlags_NoNavFocus);
-        if (arrow.hovered && possible) {
-            Surfaces::fill(context, area, context.getColor(arrow.held ? Theme::Color::Pressed : Theme::Color::Hover), radius);
+        if (arrow.isHovered() && possible) {
+            Surfaces::fill(context, area, context.getColor(arrow.isPressed() ? Theme::Color::Pressed : Theme::Color::Hover), radius);
         }
 
         Widgets::arrow(context, area.getCenter(), side * 0.28F, Widgets::mirror(context, direction < 0 ? ImGuiDir_Left : ImGuiDir_Right), context.getColor(possible ? Theme::Color::TextMuted : Theme::Color::TextDisabled));

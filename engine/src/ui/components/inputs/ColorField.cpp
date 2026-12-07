@@ -17,8 +17,8 @@
 namespace haylen::ui {
 
 void ColorField::readProperties(PropertyReader& reader) {
-    reader.read("value", value);
-    reader.read("alpha", alpha);
+    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
+    reader.read("alpha", Invalidation::kPaint, alpha);
 }
 
 math::Vec2 ColorField::measureContent(Context& context, float availableWidth) {
@@ -32,7 +32,7 @@ void ColorField::render(Context& context, const math::Rect& bounds) {
         Widgets::focusItem(context);
     }
 
-    Surfaces::draw(context, Theme::Surface::Field, bounds, context.getColor(state.hovered ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(Theme::Color::Border));
+    Surfaces::draw(context, Theme::Surface::Field, bounds, context.getColor(state.isHovered() ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(Theme::Color::Border));
 
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
     const math::Rect swatch = context.mirror({bounds.x + padding, bounds.y + padding, bounds.height - padding * 2.0F, bounds.height - padding * 2.0F}, bounds);

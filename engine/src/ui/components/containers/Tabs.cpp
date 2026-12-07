@@ -14,8 +14,8 @@
 namespace haylen::ui {
 
 void Tabs::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", items);
-    reader.read("selected", selected);
+    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
+    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
 }
 
 math::Vec2 Tabs::measureContent(Context& context, float availableWidth) {
@@ -53,7 +53,7 @@ void Tabs::render(Context& context, const math::Rect& bounds) {
         const Theme::Surface surface = current ? Theme::Surface::TabSelected : Theme::Surface::Tab;
         if (context.getSurface(surface) != nullptr) {
             Surfaces::draw(context, surface, tab, math::Color::transparent());
-        } else if (state.hovered) {
+        } else if (state.isHovered()) {
             Surfaces::fill(context, tab, context.getColor(Theme::Color::Hover), context.getMetric(Theme::Metric::ControlRadius) * 0.5F);
         }
 

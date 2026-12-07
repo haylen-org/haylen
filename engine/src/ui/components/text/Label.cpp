@@ -11,20 +11,20 @@
 namespace haylen::ui {
 
 void Label::readProperties(PropertyReader& reader) {
-    reader.read("text", text);
-    reader.readChoice<Theme::Font>("font", font, Theme::kFontNames);
-    reader.read("color", color);
-    reader.readChoice<Alignment>("textAlign", textAlign, Typography::kAlignments);
-    reader.read("wrap", wrap);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+    reader.readChoice<Theme::Font>("font", Invalidation::kLayout, font, Theme::kFontNames);
+    reader.read("color", Invalidation::kPaint, color);
+    reader.readChoice<Alignment>("textAlign", Invalidation::kPaint, textAlign, Typography::kAlignments);
+    reader.read("wrap", Invalidation::kLayout, wrap);
     if (reader.has("outline")) {
         math::Color outlineColor;
-        reader.read("outline", outlineColor);
+        reader.read("outline", Invalidation::kPaint, outlineColor);
         outline = outlineColor;
     }
 
-    reader.read("outlineWidth", outlineWidth, 0.0F, 16.0F);
-    reader.read("gradient", gradient);
-    reader.read("minScale", minScale, 0.25F, 1.0F);
+    reader.read("outlineWidth", Invalidation::kPaint, outlineWidth, 0.0F, 16.0F);
+    reader.read("gradient", Invalidation::kPaint, gradient);
+    reader.read("minScale", Invalidation::kLayout, minScale, 0.25F, 1.0F);
 }
 
 math::Vec2 Label::measureContent(Context& context, float availableWidth) {

@@ -280,6 +280,14 @@ class Context final {
     void setEventQueue(std::vector<Event>* value) noexcept {
         events = value;
     }
+
+    // The node being drawn, which the parts that it draws tell what the person does to them.
+    [[nodiscard]] Component* getDrawingNode() const noexcept {
+        return drawingNode;
+    }
+    void setDrawingNode(Component* value) noexcept {
+        drawingNode = value;
+    }
     void emit(const Component& component, std::string name, core::Json value = core::Json::object());
     void blockPointer(const math::Rect& area);
     void takePointer(const math::Rect& area);
@@ -378,6 +386,7 @@ class Context final {
     // The active theme at the bottom and the themes and styles the nodes being drawn push above it.
     std::vector<Layer> layers{Layer{}};
     std::vector<Event>* events = nullptr;
+    Component* drawingNode = nullptr;
     Collection* redirectCollection = nullptr;
     CollectionCell* redirectCell = nullptr;
     // The virtual buttons and sticks of on-screen controls, with whether the frame held each button and the value it gave each stick.

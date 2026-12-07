@@ -10,9 +10,9 @@
 namespace haylen::ui {
 
 void Chip::readProperties(PropertyReader& reader) {
-    reader.read("text", text);
-    reader.read("selected", selected);
-    reader.read("removable", removable);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
+    reader.read("removable", Invalidation::kLayout, removable);
 }
 
 math::Vec2 Chip::measureContent(Context& context, float) {
@@ -34,7 +34,7 @@ void Chip::render(Context& context, const math::Rect& bounds) {
 
     const Theme::Surface surface = selected ? Theme::Surface::ChipSelected : Theme::Surface::Chip;
     math::Color fill = context.getColor(selected ? Theme::Color::AccentBackground : Theme::Color::Raised);
-    if (state.hovered) {
+    if (state.isHovered()) {
         fill = Widgets::mix(fill, context.getColor(Theme::Color::Hover));
     }
 
@@ -46,7 +46,7 @@ void Chip::render(Context& context, const math::Rect& bounds) {
         const math::Rect cross = context.mirror({bounds.getRight() - remove, bounds.y, remove, bounds.height}, bounds);
         const Widgets::Interaction removal = Widgets::interact(context, cross, radius, "##remove");
         const math::Vec2 center = cross.getCenter() - math::Vec2{context.isRightToLeft() ? -remove * 0.25F : remove * 0.25F, 0.0F};
-        Widgets::cross(context, center, remove * 0.18F, context.getMetric(Theme::Metric::StrokeWidth), context.getColor(removal.hovered ? Theme::Color::DangerText : Theme::Color::TextMuted));
+        Widgets::cross(context, center, remove * 0.18F, context.getMetric(Theme::Metric::StrokeWidth), context.getColor(removal.isHovered() ? Theme::Color::DangerText : Theme::Color::TextMuted));
 
         if (removal.clicked) {
             context.emit(*this, "remove");

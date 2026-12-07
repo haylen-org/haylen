@@ -10,12 +10,12 @@
 namespace haylen::ui {
 
 void ImageButton::readProperties(PropertyReader& reader) {
-    reader.read("image", image);
-    reader.read("hoverImage", hoverImage);
-    reader.read("pressedImage", pressedImage);
-    reader.read("text", text);
-    reader.read("scale", scale, 0.0F, 64.0F);
-    reader.read("tint", tint);
+    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
+    reader.read("hoverImage", Invalidation::kPaint, hoverImage);
+    reader.read("pressedImage", Invalidation::kPaint, pressedImage);
+    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+    reader.read("scale", Invalidation::kLayout, scale, 0.0F, 64.0F);
+    reader.read("tint", Invalidation::kPaint, tint);
 }
 
 math::Vec2 ImageButton::measureContent(Context& context, float) {
@@ -30,11 +30,11 @@ void ImageButton::render(Context& context, const math::Rect& bounds) {
         Widgets::focusItem(context);
     }
 
-    const std::string& releasedImage = state.hovered && !hoverImage.empty() ? hoverImage : image;
-    const std::string& path = state.held && !pressedImage.empty() ? pressedImage : releasedImage;
-    const bool dimmed = state.hovered && hoverImage.empty() && !(state.held && !pressedImage.empty());
+    const std::string& releasedImage = state.isHovered() && !hoverImage.empty() ? hoverImage : image;
+    const std::string& path = state.isPressed() && !pressedImage.empty() ? pressedImage : releasedImage;
+    const bool dimmed = state.isHovered() && hoverImage.empty() && !(state.isPressed() && !pressedImage.empty());
     const math::Color shade = dimmed ? math::Color{tint.r * 0.9F, tint.g * 0.9F, tint.b * 0.9F, tint.a} : tint;
-    const float pressed = state.held && pressedImage.empty() ? 2.0F : 0.0F;
+    const float pressed = state.isPressed() && pressedImage.empty() ? 2.0F : 0.0F;
     const math::Rect area = bounds.translated({0.0F, pressed});
     Surfaces::drawImage(context, context.getImage(path, area.getSize()), area, shade);
 

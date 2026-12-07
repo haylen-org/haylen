@@ -14,12 +14,13 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/text/Gradient.hpp"
+#include "haylen/ui/Invalidation.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/Theme.hpp"
 
 namespace haylen::ui {
 
-// Reads the properties of one component and remembers the keys it used, so an unknown key or a value of the wrong type is reported with the component kind and the key.
+// Reads the properties of one component and remembers the keys it used, so an unknown key or a value of the wrong type is reported with the component kind and the key. Every read names what a change of its property invalidates, and the reader gathers it for the properties it found, so a change marks only what it affects.
 class PropertyReader final {
   public:
     PropertyReader(const core::Json& values, std::string_view componentKind);
@@ -28,24 +29,29 @@ class PropertyReader final {
     [[nodiscard]] static bool isList(const core::Json& value) noexcept;
 
     [[nodiscard]] bool has(std::string_view key) const;
-    [[nodiscard]] const core::Json* take(std::string_view key);
+    [[nodiscard]] const core::Json* take(std::string_view key, Invalidation what);
 
-    void read(std::string_view key, bool& out);
-    void read(std::string_view key, std::string& out);
-    void read(std::string_view key, float& out, float minimum = std::numeric_limits<float>::lowest(), float maximum = std::numeric_limits<float>::max());
-    void read(std::string_view key, double& out, double minimum = std::numeric_limits<double>::lowest(), double maximum = std::numeric_limits<double>::max());
-    void read(std::string_view key, int& out, int minimum = std::numeric_limits<int>::min(), int maximum = std::numeric_limits<int>::max());
-    void read(std::string_view key, math::Color& out);
-    void read(std::string_view key, TextValue& out);
-    void read(std::string_view key, math::Insets& out);
-    void read(std::string_view key, std::optional<Theme::Color>& out);
+    // What the properties that the reads found invalidate together.
+    [[nodiscard]] Invalidation getInvalidation() const noexcept {
+        return invalidation;
+    }
+
+    void read(std::string_view key, Invalidation what, bool& out);
+    void read(std::string_view key, Invalidation what, std::string& out);
+    void read(std::string_view key, Invalidation what, float& out, float minimum = std::numeric_limits<float>::lowest(), float maximum = std::numeric_limits<float>::max());
+    void read(std::string_view key, Invalidation what, double& out, double minimum = std::numeric_limits<double>::lowest(), double maximum = std::numeric_limits<double>::max());
+    void read(std::string_view key, Invalidation what, int& out, int minimum = std::numeric_limits<int>::min(), int maximum = std::numeric_limits<int>::max());
+    void read(std::string_view key, Invalidation what, math::Color& out);
+    void read(std::string_view key, Invalidation what, TextValue& out);
+    void read(std::string_view key, Invalidation what, math::Insets& out);
+    void read(std::string_view key, Invalidation what, std::optional<Theme::Color>& out);
 
     // Reads a text gradient as `{colors = {...}}` or `{stops = {{offset, color}, ...}}` with an optional `angle`.
-    void read(std::string_view key, std::optional<text::Gradient>& out);
+    void read(std::string_view key, Invalidation what, std::optional<text::Gradient>& out);
 
     // Reads a string that must be one of the names, storing the matching value.
-    template <typename T> void readChoice(std::string_view key, T& out, std::span<const std::pair<std::string_view, T>> choices) {
-        const core::Json* value = take(key);
+    template <typename T> void readChoice(std::string_view key, Invalidation what, T& out, std::span<const std::pair<std::string_view, T>> choices) {
+        const core::Json* value = take(key, what);
         if (value == nullptr) {
             return;
         }
@@ -69,7 +75,7 @@ class PropertyReader final {
     }
 
     // A length is a non-negative number or `auto`, which lets the content decide.
-    void readLength(std::string_view key, std::optional<float>& out);
+    void readLength(std::string_view key, Invalidation what, std::optional<float>& out);
 
     // Throws for the first property no read asked for.
     void finish() const;
@@ -94,6 +100,7 @@ class PropertyReader final {
     const core::Json& properties;
     std::string kind;
     std::set<std::string, std::less<>> used;
+    Invalidation invalidation;
 };
 
 } // namespace haylen::ui

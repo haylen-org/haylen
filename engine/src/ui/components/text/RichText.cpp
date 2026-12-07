@@ -18,16 +18,16 @@ namespace haylen::ui {
 // Literal markup is read at once, so malformed markup fails the change that brings it.
 void RichText::readProperties(PropertyReader& reader) {
     if (reader.has("text")) {
-        reader.read("text", text);
+        reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
         linked = text.key.empty() && !text::RichText::parse(text.literal).links.empty();
     }
 
-    reader.readChoice<Theme::Font>("font", font, Theme::kFontNames);
-    reader.read("color", color);
-    reader.readChoice<text::Alignment>("textAlign", textAlign, text::Style::kAlignmentNames);
-    reader.read("wrap", wrap);
-    reader.read("revealSpeed", revealSpeed, 0.0F);
-    reader.read("visibleCharacters", visibleCharacters, -1);
+    reader.readChoice<Theme::Font>("font", Invalidation::kLayout, font, Theme::kFontNames);
+    reader.read("color", Invalidation::kPaint, color);
+    reader.readChoice<text::Alignment>("textAlign", Invalidation::kPaint, textAlign, text::Style::kAlignmentNames);
+    reader.read("wrap", Invalidation::kLayout, wrap);
+    reader.read("revealSpeed", Invalidation::kNone, revealSpeed, 0.0F);
+    reader.read("visibleCharacters", Invalidation::kPaint, visibleCharacters, -1);
     changed = true;
 }
 
@@ -146,7 +146,7 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
             Widgets::focusItem(context);
         }
 
-        if (state.hovered) {
+        if (state.isHovered()) {
             pointed = area.index;
             ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
         }
