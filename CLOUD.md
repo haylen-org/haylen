@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | contract3 and demos3d, two spot Linux machines | US$47.60 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | The machines of the 3D lines | US$47.60 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08, at the relaunch of contract3
+Last updated: 2026-12-08, at the deletion of contract3
 
 ## 🏃 Running Now
 
@@ -19,7 +19,6 @@ Last updated: 2026-12-08, at the relaunch of contract3
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | contract3 | 🐧 Linux | c8i.8xlarge | On-demand, since the spot quota was exceeded | us-east-1 | 2026-12-08 | A terminating timer 2 hours after the start | The GCC check of blocks 3 and 4 of the plugin contract after the fix of a shadowed member | About US$1.50 | Running |
 | 🟢 | demos3d | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | Spot | us-east-1c | 2026-12-08 | A terminating timer 4 hours after the start, and the batch script deletes it when its jobs end | The 3D demos, the stress category and the fixes of their line, each of the 5 commits alone with clang, and the tip with the test project, Vulkan, OpenGL, WebGPU, WebGL2, the web checks, GCC, AddressSanitizer, ThreadSanitizer and the Linux SDK | About US$0.60 | Running |
 
 ### 🟣 Scaleway
@@ -103,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-08 | contract3 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand, since the spot quota was exceeded | 29 min | US$0.75 (estimate) | ✅ blocks 3 and 4 of the plugin contract after the rename of the shadowed member, each commit alone with clang (3988 and 4000 tests) and GCC without a warning | Not reported | ✅ terminated, no volume, group, key or spot request left |
 | 🔴 | 2026-12-08 | contract3 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge spot | 49 min | US$0.50 (estimate) | ✅ blocks 3 and 4 of the plugin contract with clang, AddressSanitizer, ThreadSanitizer, the test project, the web checks and the Android libraries, ❌ GCC on both commits, since a new member of the plugin class shadowed parameters of two plugins, fixed in the line, which runs GCC again on a new machine | Not reported | ✅ terminated, no volume, group, key or spot request left |
 | 🟢 | 2026-12-07 20:21 | gui1 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 175 min | US$1.75 (estimate) | ✅ GUI blocks 1, 2 and 12 with the fixes of the masks of world canvases and the Metal libraries of the simulators, each commit alone, GCC, AddressSanitizer, ThreadSanitizer, Vulkan, OpenGL, WebGPU, WebGL2, the web checks, the test project, the Android GPU tests and the text benchmark | Not reported | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-07 20:45 | contract2 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge on-demand, since the spot quota was held by the machines of the batch and gui1 | 97 min | US$2.45 (estimate) | ✅ block 2 of the plugin contract with clang (3922 tests), GCC, AddressSanitizer and ThreadSanitizer, the test project on the headless player, the web checks and the Android libraries with their GPU tests on the emulator, after fixes for a warning of the Clang of Linux, a shadowed member under GCC and a test that compared printed lines | 56.4 % | ✅ terminated, no volume, group, key or spot request left |
