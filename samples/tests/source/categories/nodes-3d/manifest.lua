@@ -1,0 +1,13 @@
+-- The tests of the category in menu order.
+return {
+    prefix = 'N3D',
+    title = '3D nodes',
+    description = 'Trees of 3D nodes with parents, world transforms, components, tags, finding, picking, clones as prefabs and saved components.',
+    tests = {
+        {code = 'N3D-001', title = 'Parents and transforms', description = 'A tower crane of 3D nodes whose turret, trolley and hook move by their local transforms while their children follow, a hook that keeps its own turn and size, a crate that goes under the hook keeping its place in the world or its local transform, a lamp that looks at it and a tween that drops it.', module = 'parents'},
+        {code = 'N3D-002', title = 'Tags, finding and picking', description = 'A garden of beds and plants as 3D nodes with tags and data, whose plants the person finds by a tag, picks with a tap through a ray cast against their boxes, waters with a tag, pulls out until their key finds nothing, turns off with their bed and plants again.', module = 'finding'},
+        {code = 'N3D-003', title = 'Components and saving', description = 'A windmill of 3D nodes whose sails an animator component turns, with the registered component types and their properties, the component added, removed and set by property names, the game paused under each process mode of the tree, and a second windmill built from the saved components.', module = 'components'},
+        {code = 'N3D-004', title = 'Clones as prefabs', description = 'A lantern post made once as a subtree with tags, data and an animator, kept off as a prefab and cloned wherever the person taps, from the prefab or from the last copy whose animator goes on from its time, under a street node that moves its copies or at the root, with the events that count what joins and what goes.', module = 'clones'},
+        {code = 'N3D-005', title = 'Many nodes', description = 'A flock of up to 6000 birds, each a 3D node under one flock node, moved by one write of their local transforms from a float buffer and placed by one read of their world transforms, with an update that runs on the worker threads past 4096 birds and a flock node that the person drags and turns.', module = 'many-nodes'},
+    },
+}
