@@ -1,4 +1,4 @@
--- Two figures of the same skeleton held at the hips, as a stand holds a puppet, and pushed by the same ball: in the first pane a limp ragdoll, which folds over the stand, in the second a ragdoll whose motors follow a standing pose by the strength of the slider, so it bends with the hit and finds its pose again. A figure of one leg free on the floor would topple whatever its motors hold, since motors turn its parts against each other and keep no balance.
+-- Two figures of the same skeleton held at the hips, as a stand holds a puppet, and pushed by the same ball at the start: in the first pane a limp ragdoll, which folds over the stand, in the second a ragdoll whose motors follow a pose by the strength of the slider, so it bends with a hit and finds its pose again. The person picks the pose, sets the strength, takes the stands away so both figures fall, hits both again, grabs a limb and pulls it, and throws balls. A figure of one leg free on the floor topples whatever its motors hold, since motors turn its parts against each other and keep no balance.
 local animation3d = require('haylen.animation3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -11,28 +11,20 @@ local Ragdolls = haylen.class('Ragdolls3D', PhysicsView3D)
 
 Ragdolls.panes = 2
 
-Ragdolls.code = [[
-local ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts, position = {0, 0, 0}})
-ragdoll:driveToPose(pose)  -- The motors follow the pose of an animation.
-ragdoll.motorStrength = 0.8  -- The strength goes from 0, limp, to 1.
-world:addJoint('fixed', ragdoll:body(1), nil)  -- A stand holds the hips.
-local position, rotation = ragdoll:readPose(fallen)  -- Where an animation gets up from.]]
-
-Ragdolls.interval = 4
-
--- The time after a start at which every run checks that the driven figure stands and the limp one folded.
+-- The time after a start at which a run that the person left alone checks that the driven figure stands and the limp one folded.
 Ragdolls.checkTime = 1.5
 
+Ragdolls.poses = {{id = 'stand', text = 'Stand'}, {id = 'wave', text = 'Wave'}, {id = 'bow', text = 'Bow'}, {id = 'kick', text = 'Kick'}}
+
+-- The bones that each pose turns, with the angle in degrees around the axis that faces the camera that each one takes in place of its rest rotation.
+Ragdolls.turns = {
+    stand = {},
+    wave = {arm = 60},
+    bow = {spine = 28, head = 28},
+    kick = {thigh = 120},
+}
+
 function Ragdolls:enter()
-    self:frame{
-        code = Ragdolls.code,
-        hint = 'Every four seconds a ball hits both figures at the chest and they start over. Lower the strength of the motors to see the driven figure go limp.',
-        controls = {
-            ui.label{text = 'Strength of the motors', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'strength', value = 1, min = 0, max = 1, step = 0.1, showValue = true, decimals = 1, onChange = function(event) self:setStrength(event.value) end},
-        },
-        focus = 'strength',
-    }
     self.skeleton = animation3d.newSkeleton({
         {name = 'pelvis', position = {0, 0.95, 0}},
         {name = 'spine', parent = 1, position = {0, 0.2, 0}},
@@ -53,50 +45,132 @@ function Ragdolls:enter()
         {bone = 'arm', shape = limb, position = {0, 0.22, 0}, swingLimit = 1.4},
     }
     self.strength = 1
+    self.posed = 'stand'
+    self.standing = true
     self.ballShape = physics3d.newSphere(0.15)
     self:build()
     self:look({yaw = math.rad(-30)})
+    self:frame{
+        code = self:source(),
+        hint = 'A ball hits both figures at the chest at the start. Pick a pose for the figure on the right, lower the strength of its motors to see it go limp, and take the stands away to see both fall. Press and drag a limb, or hold the action button over it, to grab and pull it.',
+        controls = {
+            ui.formField{label = 'Pose', ui.stepper{id = 'pose', items = Ragdolls.poses, selected = self.posed, wrap = true, onChange = function(event) self:setPose(event.value) end}},
+            ui.formField{label = 'Strength of the motors', ui.slider{id = 'strength', min = 0, max = 1, step = 0.1, value = self.strength, showValue = true, decimals = 1, onChange = function(event) self:setStrength(event.value) end}},
+            ui.toggle{id = 'stands', text = 'Stands hold the hips', checked = self.standing, onChange = function(event) self:setStanding(event.checked) end},
+            ui.button{id = 'hit', text = 'Hit both', onClick = function() self:hit() end},
+            ui.button{id = 'build', text = 'Start over', onClick = function() self:build() end},
+        },
+    }
 end
 
+-- Builds both figures again on their stands and hits them with a ball.
 function Ragdolls:build()
-    if self.halves then
-        for _, half in ipairs(self.halves) do
-            half.world:destroy()
-        end
+    for _, half in ipairs(self.halves or {}) do
+        half.world:destroy()
     end
     self:clear()
     self.halves = {}
+    self:writePose()
     for index = 1, 2 do
         local world = physics3d.newWorld({owner = self})
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({6, 0.2, 4}), position = {0, -0.1, 0}})
         local ragdoll = world:addRagdoll({skeleton = self.skeleton, parts = self.parts})
-        world:addJoint('fixed', ragdoll:body(1), nil)
+        local stand = world:addJoint('fixed', ragdoll:body(1), nil)
+        stand.enabled = self.standing
         if index == 2 then
             ragdoll:driveToPose(self.pose)
             ragdoll.motorStrength = self.strength
         end
-        local ball = world:addBody({shape = self.ballShape, position = {-2.5, 1.5, 0}, linearVelocity = {8, 0, 0}, gravityScale = 0, mass = 6})
         self:show(floor, {pane = index})
-        self:show(ball, {shape = self.ballShape, pane = index, color = 'hot'})
         for part = 1, ragdoll.partCount do
             self:show(ragdoll:body(part), {pane = index})
         end
-        self.halves[index] = {world = world, ragdoll = ragdoll, ball = ball}
+        self:reach(world, {pane = index})
+        self.halves[index] = {world = world, ragdoll = ragdoll, stand = stand, pane = index}
     end
+    self:hit()
     self.clock = 0
     self.checked = false
+end
+
+-- Throws a heavy ball without gravity at the chest of each figure from the left, in place of the ball of the last hit.
+function Ragdolls:hit()
+    for _, half in ipairs(self.halves) do
+        if half.ball then
+            self:forget(half.ball)
+            half.ball:destroy()
+        end
+        half.ball = half.world:addBody({shape = self.ballShape, position = {-2.5, 1.5, 0}, linearVelocity = {8, 0, 0}, gravityScale = 0, mass = 6})
+        self:show(half.ball, {shape = self.ballShape, pane = half.pane, color = 'hot'})
+    end
+end
+
+-- Writes the pose of the control into the pose that the motors follow: the rest pose with the turns of the pose.
+function Ragdolls:writePose()
+    self.pose:setRest()
+    for bone, degrees in pairs(Ragdolls.turns[self.posed]) do
+        local rest = self.pose:transform(bone)
+        self.pose:setTransform(bone, m.transform3d(rest.position, m.fromAxisAngle({0, 0, 1}, math.rad(degrees))))
+    end
+end
+
+function Ragdolls:setPose(id)
+    self.posed = id
+    self:writePose()
+    local ragdoll = self.halves[2].ragdoll
+    ragdoll:driveToPose(self.pose)
+    ragdoll:body(1).awake = true
+    self:changed()
 end
 
 function Ragdolls:setStrength(value)
     self.strength = value
     self.halves[2].ragdoll.motorStrength = value
+    self.halves[2].ragdoll:body(1).awake = true
+    self:changed()
+end
+
+-- Without the stands, both figures fall to the floor.
+function Ragdolls:setStanding(value)
+    self.standing = value
+    for _, half in ipairs(self.halves) do
+        half.stand.enabled = value
+        half.ragdoll:body(1).awake = true
+    end
+    self:changed()
+end
+
+function Ragdolls:changed()
+    self.tuned = true
+    self:setCode(self:source())
+end
+
+-- The calls of the figure on the right with the values of the controls.
+function Ragdolls:source()
+    local lines = {
+        'local ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts})',
+        "local stand = world:addJoint('fixed', ragdoll:body(1), nil)",
+        string.format('stand.enabled = %s', tostring(self.standing)),
+    }
+    if self.posed == 'stand' then
+        lines[#lines + 1] = 'pose:setRest()'
+    end
+    local bones = {}
+    for bone in pairs(Ragdolls.turns[self.posed]) do
+        bones[#bones + 1] = bone
+    end
+    table.sort(bones)
+    for _, bone in ipairs(bones) do
+        local position = self.pose:transform(bone).position
+        lines[#lines + 1] = string.format("pose:setTransform('%s', m.transform3d({%g, %g, %g}, m.fromAxisAngle({0, 0, 1}, math.rad(%d))))", bone, position.x, position.y, position.z, Ragdolls.turns[self.posed][bone])
+    end
+    lines[#lines + 1] = 'ragdoll:driveToPose(pose)'
+    lines[#lines + 1] = string.format('ragdoll.motorStrength = %.1f', self.strength)
+    return table.concat(lines, '\n')
 end
 
 function Ragdolls:fixedUpdate(step)
     self.clock = self.clock + step
-    if self.clock >= Ragdolls.interval then
-        self:build()
-    end
     for _, half in ipairs(self.halves) do
         half.world:step(step)
     end
@@ -108,7 +182,7 @@ function Ragdolls:update(dt)
     local left, right = self.halves[1].ragdoll, self.halves[2].ragdoll
     local position = right:readPose(self.fallen)
     self:status(string.format('The head of the limp figure is %.2f m over the floor, the head of the driven one %.2f m. The driven figure stands %.2f m from where it started.', left:body(3).y, right:body(3).y, math.abs(position.x)))
-    if self.clock >= Ragdolls.checkTime and not self.checked and self.strength == 1 then
+    if self.clock >= Ragdolls.checkTime and not self.checked and not self.tuned and not self.touched then
         self.checked = true
         local limp, driven = left:body(3).y, right:body(3).y
         self:check('stands', driven > 1.5 and limp < driven - 0.1, 'The driven figure stands after the hit', string.format('Its head is %.2f m over the floor, and the head of the limp one %.2f m.', driven, limp))

@@ -1,6 +1,5 @@
--- Tall stacks of crates with a heavy crate on top: in the first pane the solver runs two velocity passes in each step and the stack sways and drifts apart, in the second the default ten passes, sleep and crates of close masses keep it still until it falls asleep.
+-- Tall stacks of crates with a crate on top: the first pane solves its stack with the passes and the mass of the top crate that the person picks, two passes and a top crate fifty times heavier at the start, which sway and drift apart, and the second with ten passes and crates of the same mass, which stand still until they fall asleep. The person knocks either stack with balls, grabs its crates, turns sleep on and off and builds both stacks again.
 local haylen = require('haylen')
-local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
@@ -10,46 +9,88 @@ local Stacks = haylen.class('Stacks3D', PhysicsView3D)
 
 Stacks.panes = 2
 
-Stacks.code = [[
--- More passes push the crates of a tall stack apart, and a stack at rest sleeps.
-local world = physics3d.newWorld({velocitySteps = 10, sleepEnabled = true})
-for level = 0, 9 do
-    world:addBody({shape = crate, position = {0, 0.25 + level * 0.5, 0}})
-end]]
-
 Stacks.levels = 10
 
+-- The passes and the mass of the top crate, in crates, of the stack on the right, which the stack on the left starts far from.
+Stacks.solution = {passes = 10, ratio = 1}
+
 function Stacks:enter()
-    self:frame{
-        code = Stacks.code,
-        hint = 'Both stacks hold ten crates and a crate on top. One world solves with two passes and a top crate fifty times heavier, the other with ten passes and a top crate of the same mass. The status shows how far each stack drifted.',
-        controls = {ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end}},
-    }
+    self.passes = 2
+    self.ratio = 50
+    self.sleep = true
+    self.crate = physics3d.newBox({0.5, 0.5, 0.5})
     self:build()
+    self:frame{
+        code = self:source(),
+        hint = 'Both stacks hold ten crates and a crate on top. Set the passes and the top crate of the stack on the left, and see it sway with few passes and a heavy top and stand still with more passes and close masses. Press and drag a crate, or hold the action button over it, to grab and throw it.',
+        controls = {
+            ui.formField{label = 'Passes on the left', ui.slider{id = 'passes', min = 2, max = 20, step = 1, value = self.passes, showValue = true, decimals = 0, onChange = function(event) self:setPasses(event.value) end}},
+            ui.formField{label = 'Top crate on the left, in crates', ui.slider{id = 'ratio', min = 1, max = 100, step = 1, value = self.ratio, showValue = true, decimals = 0, onChange = function(event) self:setRatio(event.value) end}},
+            ui.toggle{id = 'sleep', text = 'Crates fall asleep', checked = self.sleep, onChange = function(event) self:setSleep(event.checked) end},
+            ui.button{id = 'build', text = 'Build again', onClick = function() self:build() end},
+        },
+    }
 end
 
+-- Builds both stacks again, the left one with the values of the controls.
 function Stacks:build()
-    if self.halves then
-        for _, half in ipairs(self.halves) do
-            half.world:destroy()
-        end
+    for _, half in ipairs(self.halves or {}) do
+        half.world:destroy()
     end
     self:clear()
     self.halves = {}
-    local crate = physics3d.newBox({0.5, 0.5, 0.5})
-    for index, settings in ipairs({{velocitySteps = 2, top = 50}, {velocitySteps = 10, top = 1}}) do
-        local world = physics3d.newWorld({owner = self, velocitySteps = settings.velocitySteps})
+    for index, settings in ipairs({{passes = self.passes, ratio = self.ratio}, Stacks.solution}) do
+        local world = physics3d.newWorld({owner = self, velocitySteps = settings.passes, sleepEnabled = self.sleep})
         self:show(world:addBody({type = 'static', shape = physics3d.newBox({6, 0.2, 4}), position = {0, -0.1, 0}}), {pane = index})
         local crates = {}
-        for level = 0, Stacks.levels - 1 do
-            crates[#crates + 1] = world:addBody({shape = crate, position = {0, 0.25 + level * 0.5, 0}})
+        for level = 0, Stacks.levels do
+            crates[#crates + 1] = world:addBody({shape = self.crate, position = {0, 0.25 + level * 0.5, 0}})
         end
-        local top = world:addBody({shape = crate, position = {0, 0.25 + Stacks.levels * 0.5, 0}})
-        top.mass = crates[1].mass * settings.top
-        crates[#crates + 1] = top
-        self:showAll(crates, {pane = index, shape = crate, color = Stacks.paint})
-        self.halves[index] = {world = world, crates = crates}
+        local top = crates[#crates]
+        top.mass = crates[1].mass * settings.ratio
+        self:showAll(crates, {pane = index, shape = self.crate, color = Stacks.paint})
+        self:reach(world, {pane = index})
+        self.halves[index] = {world = world, crates = crates, top = top}
     end
+end
+
+function Stacks:setPasses(value)
+    self.passes = value
+    self.halves[1].world.velocitySteps = value
+    self:showCode()
+end
+
+-- A new mass wakes the top crate, so the stack feels it at once.
+function Stacks:setRatio(value)
+    self.ratio = value
+    local half = self.halves[1]
+    half.top.mass = half.crates[1].mass * value
+    half.top.awake = true
+    self:showCode()
+end
+
+function Stacks:setSleep(value)
+    self.sleep = value
+    for _, half in ipairs(self.halves) do
+        half.world.sleepEnabled = value
+    end
+    self:showCode()
+end
+
+-- The calls that build the stack on the left with the values of the controls.
+function Stacks:source()
+    local lines = {
+        string.format('local world = physics3d.newWorld({velocitySteps = %d, sleepEnabled = %s})', self.passes, tostring(self.sleep)),
+        'for level = 0, 10 do',
+        '    local body = world:addBody({shape = crate, position = {0, 0.25 + level * 0.5, 0}})',
+        string.format('    if level == 10 then body.mass = body.mass * %d end', self.ratio),
+        'end',
+    }
+    return table.concat(lines, '\n')
+end
+
+function Stacks:showCode()
+    self:setCode(self:source())
 end
 
 function Stacks:fixedUpdate(step)
@@ -62,7 +103,9 @@ end
 function Stacks:drift(half)
     local farthest = 0
     for _, crate in ipairs(half.crates) do
-        farthest = math.max(farthest, math.abs(crate.x), math.abs(crate.z))
+        if crate.valid then
+            farthest = math.max(farthest, math.abs(crate.x), math.abs(crate.z))
+        end
     end
     return farthest
 end
@@ -70,7 +113,7 @@ end
 function Stacks:update(dt)
     Stacks.super.update(self, dt)
     local left, right = self.halves[1], self.halves[2]
-    self:status(string.format('Drift with two passes: %.1f cm, awake crates %d. With ten passes: %.1f cm, awake crates %d.', self:drift(left) * 100, left.world.activeBodyCount, self:drift(right) * 100, right.world.activeBodyCount))
+    self:status(string.format('Drift on the left %.1f cm, awake crates %d. Drift on the right %.1f cm, awake crates %d.', self:drift(left) * 100, left.world.activeBodyCount, self:drift(right) * 100, right.world.activeBodyCount))
 end
 
 -- A crate that sleeps draws darker than one that moves.
@@ -79,7 +122,7 @@ function Stacks.paint(body)
 end
 
 function Stacks:draw()
-    self:compare('Two passes and a heavy top', 'Ten passes and close masses')
+    self:compare(string.format('Passes %d, top crate %d to 1', self.passes, self.ratio), string.format('Passes %d, top crate %d to 1', Stacks.solution.passes, Stacks.solution.ratio))
 end
 
 return Stacks

@@ -1,7 +1,8 @@
--- The same sea of Gerstner waves on both sides, where a light crate bobs, a heavy one sinks and a boat with a light crate in its hold rides the waves with the floor of its hold under the water line: in the first pane the water fills the hold, so it floats the cargo off the floor of the hold, in the second an exclusion that moves with the boat keeps the water out of the hold, so the cargo rests on its floor.
+-- The same sea of Gerstner waves on both sides, where a light crate bobs, a heavy one sinks and a boat with a light crate in its hold rides the waves with the floor of its hold under the water line: in the first pane the water fills the hold, so it floats the cargo off the floor of the hold, in the second an exclusion that moves with the boat keeps the water out of the hold, so the cargo rests on its floor. The person sets the height of the waves and the density of the water, drops more cargo into the holds, grabs the boats and the crates, throws balls and builds both seas again.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
+local ui = require('haylen.ui')
 
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
@@ -9,13 +10,7 @@ local Water = haylen.class('Water3D', PhysicsView3D)
 
 Water.panes = 2
 
-Water.code = [[
-local sea = world:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {12, 4, 6},
-    waves = {{direction = {1, 0}, wavelength = 6, amplitude = 0.3, steepness = 0.6}},
-    exclusions = {{body = boat, position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}}})
-local surface, normal = sea:surface(camera.position)]]
-
--- The time after which the cargo has settled in its hold, from which the test keeps the lowest and highest each cargo floats over its floor in every update, and the time from which every run checks, until the test ends, that both boats ride upright, the open hold floats its cargo off its floor and the dry hold keeps its cargo on it. A check reads extremes of at least `leastSamples` updates, so a range never stands for one moment.
+-- The time after which the cargo has settled in its hold, from which the test keeps the lowest and highest each cargo floats over its floor in every update, and the time from which a run that the person leaves alone checks, until the person changes the scene, that both boats ride upright, the open hold floats its cargo off its floor and the dry hold keeps its cargo on it. A check reads extremes of at least `leastSamples` updates, so a range never stands for one moment.
 Water.settleTime = 1
 Water.checkTime = 1.5
 Water.leastSamples = 20
@@ -25,8 +20,9 @@ Water.maxTilt = 20
 Water.leastFloat = 0.03
 Water.slack = 0.03
 
--- Half the side of the cube of cargo.
+-- Half the side of the cube of cargo, and the most crates of cargo that the person drops into each hold.
 Water.cargoHalf = 0.15
+Water.maxCargo = 4
 
 -- The boat: a floor of ballast between two tanks of air at its ends and two thin side walls, so it floats with its floor under the water line and its tanks high above it. The parts list the size, the position and the density of each box.
 Water.parts = {
@@ -41,39 +37,107 @@ Water.parts = {
 Water.hold = {position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}
 
 function Water:enter()
-    self:frame{
-        code = Water.code,
-        hint = 'The water fills the open hold of one boat and stays out of the dry hold of the other. The status shows the lowest and highest each cargo floated over the floor of its hold and the most that the boats tilted, the values that the checks read. Drag to look into the holds from above, and use the wheel or a pinch to move closer.',
-    }
-    self.halves = {}
-    local waves = {{direction = {1, 0}, wavelength = 8, amplitude = 0.15, steepness = 0.3}, {direction = {-1, 0.3}, wavelength = 2.5, amplitude = 0.04}}
+    self.waveHeight = 0.15
+    self.density = 1000
     local children = {}
     for index, part in ipairs(Water.parts) do
         children[index] = {shape = physics3d.newBox(part.size, {density = part.density}), position = part.position}
     end
-    local hull = physics3d.newCompound(children)
+    self.hull = physics3d.newCompound(children)
+    self.cargoShape = physics3d.newBox({Water.cargoHalf * 2, Water.cargoHalf * 2, Water.cargoHalf * 2}, {density = 200})
+    self:build()
+    self:frame{
+        code = self:source(),
+        hint = 'The water fills the open hold of one boat and stays out of the dry hold of the other. Raise the waves, make the water lighter to sink the boats or heavier to lift them, and drop more cargo into the holds. Drag to look into the holds from above. Press and drag a body, or hold the action button over it, to grab and throw it.',
+        controls = {
+            ui.formField{label = 'Height of the waves in meters', ui.slider{id = 'waves', min = 0, max = 0.4, step = 0.05, value = self.waveHeight, showValue = true, decimals = 2, onChange = function(event) self:setWaveHeight(event.value) end}},
+            ui.formField{label = 'Density of the water in kilograms a cubic meter', ui.slider{id = 'density', min = 300, max = 1500, step = 50, value = self.density, showValue = true, decimals = 0, onChange = function(event) self:setDensity(event.value) end}},
+            ui.button{id = 'cargo', text = 'Drop cargo into the holds', onClick = function() self:dropCargo() end},
+            ui.button{id = 'build', text = 'Build again', onClick = function() self:build() end},
+        },
+    }
+end
+
+-- Builds both seas again with the values of the controls.
+function Water:build()
+    for _, half in ipairs(self.halves or {}) do
+        half.world:destroy()
+    end
+    self:clear()
+    self.halves = {}
     for index = 1, 2 do
         local world = physics3d.newWorld({owner = self})
-        local boat = world:addBody({shape = hull, position = {1.5, 0, 0}, sleepEnabled = false})
-        local side = Water.cargoHalf * 2
-        local cargo = world:addBody({shape = physics3d.newBox({side, side, side}, {density = 200}), position = {1.5, 0, 0}, sleepEnabled = false})
+        local boat = world:addBody({shape = self.hull, position = {1.5, 0, 0}, sleepEnabled = false})
+        local cargo = world:addBody({shape = self.cargoShape, position = {1.5, 0, 0}, sleepEnabled = false})
         local light = world:addBody({shape = physics3d.newBox({0.5, 0.5, 0.5}, {density = 400}), position = {-3, 0.5, 0}, sleepEnabled = false})
         local heavy = world:addBody({shape = physics3d.newBox({0.4, 0.4, 0.4}, {density = 2500}), position = {-1.5, 0.5, 0}})
-        local options = {kind = 'buoyancy', position = {0, -2, 0}, size = {9, 4, 6}, linearDrag = 0.5, angularDrag = 0.05, waves = waves}
+        local options = {kind = 'buoyancy', position = {0, -2, 0}, size = {9, 4, 6}, linearDrag = 0.5, angularDrag = 0.05, density = self.density, waves = self:waves()}
         if index == 2 then
             options.exclusions = {{body = boat, position = Water.hold.position, size = Water.hold.size}}
         end
         local sea = world:addForceField(options)
         local bed = world:addBody({type = 'static', shape = physics3d.newBox({9, 0.2, 6}), position = {0, -4.1, 0}})
-        local half = {world = world, sea = sea, boat = boat, cargo = cargo, pane = index, lowestFloat = math.huge, highestFloat = -math.huge, farthest = 0, samples = 0}
+        local half = {world = world, sea = sea, boat = boat, cargo = cargo, extra = {}, pane = index, lowestFloat = math.huge, highestFloat = -math.huge, farthest = 0, samples = 0}
         self:showAll({bed, light, heavy}, {pane = half.pane})
-        self:show(boat, {shape = hull, pane = half.pane})
+        self:show(boat, {shape = self.hull, pane = half.pane})
         self:show(cargo, {pane = half.pane, color = 'hot'})
         self:showWater(sea, {pane = half.pane, x = -4.5, z = -3, width = 9, depth = 6, columns = 64, rows = 33, carve = index == 2 and function(positions) self:dryHold(half, positions) end or nil})
+        self:reach(world, {pane = index})
         self.halves[index] = half
     end
     self.time = 0
     self.worstTilt = 0
+end
+
+-- The waves of the sea, a long swell of the height of the control and a short ripple a quarter as high.
+function Water:waves()
+    return {{direction = {1, 0}, wavelength = 8, amplitude = self.waveHeight, steepness = 0.3}, {direction = {-1, 0.3}, wavelength = 2.5, amplitude = self.waveHeight * 0.27}}
+end
+
+function Water:setWaveHeight(value)
+    self.waveHeight = value
+    for _, half in ipairs(self.halves) do
+        half.sea.waves = self:waves()
+    end
+    self:changed()
+end
+
+function Water:setDensity(value)
+    self.density = value
+    for _, half in ipairs(self.halves) do
+        half.sea.density = value
+    end
+    self:changed()
+end
+
+-- Drops a crate of cargo over the hold of each boat, up to the most that a hold takes.
+function Water:dropCargo()
+    for _, half in ipairs(self.halves) do
+        if #half.extra < Water.maxCargo then
+            local above = half.boat.position + half.boat.rotation:rotate(m.vec3((math.random() - 0.5) * 0.6, 1, 0))
+            local crate = half.world:addBody({shape = self.cargoShape, position = above, sleepEnabled = false})
+            half.extra[#half.extra + 1] = crate
+            self:show(crate, {shape = self.cargoShape, pane = half.pane, color = 'hot'})
+        end
+    end
+    self:changed()
+end
+
+function Water:changed()
+    self.tuned = true
+    self:setCode(self:source())
+end
+
+-- The calls of the sea on the right with the values of the controls.
+function Water:source()
+    local lines = {
+        "local sea = world:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {9, 4, 6},",
+        '    exclusions = {{body = boat, position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}}})',
+        string.format('sea.density = %d', self.density),
+        string.format('sea.waves = {{direction = {1, 0}, wavelength = 8, amplitude = %.2f, steepness = 0.3}}', self.waveHeight),
+        '-- On the left the sea has no exclusion, so the water fills the open hold.',
+    }
+    return table.concat(lines, '\n')
 end
 
 -- The exclusion keeps the water out of the dry hold, so the surface over the hold sinks to the floor of the hold, where the water would stand if the hold had no walls.
@@ -119,7 +183,7 @@ function Water:update(dt)
         moved = movedLeft or movedRight
     end
     self:status(self:describeRun())
-    if self.time < Water.checkTime then
+    if self.time < Water.checkTime or self.tuned or self.touched then
         return
     end
 

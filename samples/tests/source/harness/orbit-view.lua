@@ -48,7 +48,7 @@ function OrbitView.actions(options)
     return actions
 end
 
--- The table `options` takes the number of `panes`, one by default, the `target` the cameras circle and their `distance` from it, or the `bounds`, a box that each camera frames around its middle, the `yaw` around the vertical and the `pitch` above the ground in radians, the direction of the `sun`, how far its `shadowDistance` reaches and the height of the `caption` that each pane keeps over its view in the units of the screen, none by default. Each pane of `panes` holds its `world`, its `sun`, its camera `eye`, the `rect` of the screen it covers and the `view` under its caption that the camera draws into.
+-- The table `options` takes the number of `panes`, one by default, the `target` the cameras circle and their `distance` from it, or the `bounds`, a box that each camera frames around its middle, the `yaw` around the vertical and the `pitch` above the ground in radians, the direction of the `sun`, how far its `shadowDistance` reaches and the height of the `caption` that each pane keeps over its view in the units of the screen, none by default. Each pane of `panes` holds its `world`, its `sky` light, its `sun`, its camera `eye`, the `rect` of the screen it covers and the `view` under its caption that the camera draws into.
 function OrbitView:init(options)
     options = options or {}
     self.target = options.target or m.vec3(0, 1, 0)
@@ -61,9 +61,9 @@ function OrbitView:init(options)
     self.panes = {}
     for index = 1, options.panes or 1 do
         local world = graphics3d.newRenderWorld()
-        world:addLight({type = 'hemisphere', color = {r = 0.62, g = 0.74, b = 1, a = 1}, groundColor = {r = 0.32, g = 0.27, b = 0.22, a = 1}, intensity = 0.9})
+        local sky = world:addLight({type = 'hemisphere', color = {r = 0.62, g = 0.74, b = 1, a = 1}, groundColor = {r = 0.32, g = 0.27, b = 0.22, a = 1}, intensity = 0.9})
         local sun = world:addLight({type = 'directional', color = {r = 1, g = 0.95, b = 0.86, a = 1}, intensity = 3, direction = options.sun or m.vec3(-0.6, -2, -0.9), castsShadows = true, shadowCascades = 3, shadowDistance = options.shadowDistance or 60})
-        self.panes[index] = {world = world, sun = sun, eye = graphics3d.newCamera({clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView})}
+        self.panes[index] = {world = world, sky = sky, sun = sun, eye = graphics3d.newCamera({clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView})}
     end
     self.press = nil
     self.pinch = nil
@@ -176,9 +176,10 @@ function OrbitView:scale(rect)
     return view.height / (2 * OrbitView.tangent(aspect) * reach)
 end
 
--- Splits the play area among the panes when its size or the framed box changes: several panes take the layout that shows the box larger at the turn of the camera, so worlds that are wide stack in a wide play area and worlds that are tall stand side by side in a tall one.
+-- Splits the play area among the panes when its size, the visible area or the framed box changes: several panes take the layout that shows the box larger at the turn of the camera, so worlds that are wide stack in a wide play area and worlds that are tall stand side by side in a tall one. Each camera takes the viewport of its pane at once, so the rays of the first frame already go through the pane.
 function OrbitView:arrange(stage)
-    local key = string.format('%.1f %.1f %.1f %.1f', stage.x, stage.y, stage.width, stage.height)
+    local visible = viewport.visibleRect()
+    local key = string.format('%.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f', stage.x, stage.y, stage.width, stage.height, visible.x, visible.y, visible.width, visible.height)
     if key == self.arranged then
         return
     end
@@ -192,6 +193,8 @@ function OrbitView:arrange(stage)
         pane.rect = rect
         pane.view = self:viewOf(rect)
         pane.eye.fovAxis = pane.view.width > pane.view.height and 'horizontal' or 'vertical'
+        local view = pane.view
+        pane.eye.viewport = {x = (view.x - visible.x) / visible.width, y = (view.y - visible.y) / visible.height, width = view.width / visible.width, height = view.height / visible.height}
     end
 end
 
@@ -220,7 +223,7 @@ function OrbitView:update(dt, stage)
     self:place()
 end
 
--- A press that starts over the play area turns the camera as it travels, one finger or the left button of the mouse, and two fingers pinch it closer or farther, each frame by the change since the last one.
+-- A press that starts over the play area turns the camera as it travels, one finger or the left button of the mouse, and two fingers pinch it closer or farther, each frame by the change since the last one. The function `claim` of the view, when a test gives one, takes a press where it starts by returning `true`, and then `drag` follows it and `drop` ends it instead of the turn of the camera.
 function OrbitView:follow(stage)
     local touches = input.touches()
     local pinched = false
@@ -247,19 +250,24 @@ function OrbitView:follow(stage)
         down = input.mouseDown('left')
     end
     if down and not self.press and stage:contains({x, y}) and not ui.usingPointer() then
-        self.press = {x = x, y = y, lastX = x, lastY = y, turning = false}
+        self.press = {x = x, y = y, lastX = x, lastY = y, turning = false, claimed = self.claim ~= nil and self.claim(x, y)}
     elseif down and self.press then
         local press = self.press
         if not press.turning and math.abs(x - press.x) + math.abs(y - press.y) > OrbitView.tapSlop then
             press.turning = true
         end
-        if press.turning then
+        if press.claimed then
+            self.drag(x, y)
+        elseif press.turning then
             self.yaw = self.yaw - (x - press.lastX) * OrbitView.pointerTurn
             self.pitch = self.pitch + (y - press.lastY) * OrbitView.pointerTurn
         end
         press.lastX, press.lastY = x, y
     elseif not down and self.press then
-        self.tapped = not self.press.turning
+        if self.press.claimed then
+            self.drop(self.press.lastX, self.press.lastY)
+        end
+        self.tapped = not self.press.turning and not self.press.claimed
         self.tapX, self.tapY = self.press.x, self.press.y
         self.press = nil
     end
@@ -274,9 +282,7 @@ function OrbitView:render(stage)
         return
     end
     for _, pane in ipairs(self.panes) do
-        local rect, view = pane.rect or stage, pane.view or stage
-        graphics2d.drawRect(rect, Test.stageColor)
-        pane.eye.viewport = {x = (view.x - visible.x) / visible.width, y = (view.y - visible.y) / visible.height, width = view.width / visible.width, height = view.height / visible.height}
+        graphics2d.drawRect(pane.rect or stage, Test.stageColor)
         graphics3d.render(pane.world, pane.eye)
     end
 end

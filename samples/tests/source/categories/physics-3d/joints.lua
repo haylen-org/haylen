@@ -1,4 +1,4 @@
--- The joints of 3D physics side by side: a windmill that a hinge motor spins, a piston that a slider motor drives to its targets, a chain of point joints, a weight on a soft distance spring, and a shelf on a fixed joint that breaks under a heavy ball.
+-- The joints of 3D physics side by side: a windmill that a hinge motor spins, a piston that a slider motor drives to its target, a chain of point joints, a weight on a soft distance spring, and a shelf on a fixed joint that breaks under a load. The person grabs any part and pulls it against its joint, throws balls at them, sets the speed of the windmill, the target of the piston, the stiffness of the spring and the strength of the shelf, drops a heavy ball on the shelf and builds it again. The code card shows the calls with the values on screen.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
@@ -8,35 +8,26 @@ local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local Joints = haylen.class('Joints3D', PhysicsView3D)
 
-Joints.code = [[
-local hinge = world:addJoint('hinge', mill, nil, {point = {-7, 4, 0}, axis = {0, 0, 1}})
-hinge.motor = {state = 'velocity', targetVelocity = 2, maxTorque = 5000}
-world:addJoint('fixed', shelf, nil, {breakForce = 4000})
-world:on('jointBreak', function(joint, info) print(info.force) end)]]
-
-Joints.pistonTargets = {-1, 1}
-Joints.pistonPeriod = 2
+-- The most heavy balls the world keeps before the oldest goes.
+Joints.maxHeavyBalls = 6
 
 function Joints:enter()
-    self:frame{
-        code = Joints.code,
-        hint = 'The motor of the windmill follows the slider and the piston swaps its target every two seconds. Drop a ball on the shelf to break its joint, then build it again.',
-        controls = {
-            ui.label{text = 'Speed of the windmill in radians per second', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'speed', value = 2, min = -6, max = 6, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:setSpeed(event.value) end},
-            ui.button{id = 'drop', text = 'Drop a heavy ball', onClick = function() self:dropBall() end},
-            ui.button{id = 'shelf', text = 'Build the shelf again', onClick = function() self:buildShelf() end},
-        },
-        focus = 'speed',
-    }
-    self.world = physics3d.newWorld({owner = self})
-    local world = self.world
-    self.statics = {world:addBody({type = 'static', shape = physics3d.newBox({30, 0.2, 4}), position = {0, -0.1, 0}})}
-    self.moving = {}
+    self.speed = 2
+    self.target = 1
+    self.frequency = 1.5
+    self.breakForce = 4000
+    self.broken = 0
+    self.lastForce = nil
+
+    local world = physics3d.newWorld({owner = self})
+    self.world = world
+    self.statics = {world:addBody({type = 'static', shape = physics3d.newBox({30, 0.2, 10}), position = {0, -0.1, 0}})}
+    self.links = {}
 
     self.mill = world:addBody({shape = physics3d.newBox({3.2, 0.3, 0.3}), position = {-9, 4, 0}})
     self.hinge = world:addJoint('hinge', self.mill, nil, {point = {-9, 4, 0}, axis = {0, 0, 1}})
-    self:setSpeed(2)
+    self.millPost = world:addBody({type = 'static', shape = physics3d.newBox({0.3, 4, 0.3}), position = {-9, 2, -0.4}})
+    self.statics[#self.statics + 1] = self.millPost
 
     self.pistonBase = world:addBody({type = 'static', shape = physics3d.newBox({0.4, 3, 1}), position = {-4.5, 1.5, 0}})
     self.statics[#self.statics + 1] = self.pistonBase
@@ -49,34 +40,70 @@ function Joints:enter()
     for link = 1, 6 do
         local body = world:addBody({shape = physics3d.newBox({0.5, 0.12, 0.12}), position = {-0.5 + link * 0.5 - 0.25, 6, 0}})
         world:addJoint('point', previous, body, {point = {-0.5 + (link - 1) * 0.5, 6, 0}})
-        self.moving[#self.moving + 1] = body
+        self.links[#self.links + 1] = body
         previous = body
     end
 
     local hook = world:addBody({type = 'static', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = {4.5, 6, 0}})
     self.statics[#self.statics + 1] = hook
     self.weight = world:addBody({shape = physics3d.newSphere(0.4), position = {4.5, 2.5, 0}})
-    self.spring = world:addJoint('distance', hook, self.weight, {point = {4.5, 6, 0}, secondPoint = {4.5, 2.5, 0}, lower = 2.5, upper = 3.5, limitSpring = {frequency = 1.5, damping = 0.1}})
-    self.moving[#self.moving + 1] = self.weight
+    self.spring = world:addJoint('distance', hook, self.weight, {point = {4.5, 6, 0}, secondPoint = {4.5, 2.5, 0}, lower = 2.5, upper = 3.5, limitSpring = {frequency = self.frequency, damping = 0.1}})
+    self.links[#self.links + 1] = self.weight
+    self.springLine = self:showLine(m.vec3(4.5, 6, 0), self.weight.position, 'soft')
 
     self.shelfPost = world:addBody({type = 'static', shape = physics3d.newBox({0.3, 3, 1}), position = {8, 1.5, 0}})
     self.statics[#self.statics + 1] = self.shelfPost
-    self.balls = {}
-    self.broken = 0
-    world:on('jointBreak', function()
+    self.heavyBall = physics3d.newSphere(0.35, {density = 8000})
+    self.heavyBalls = {}
+    world:on('jointBreak', function(_, info)
         self.broken = self.broken + 1
+        self.lastForce = info.force
     end, {owner = self})
+
     self:showAll(self.statics)
     self:show(self.mill, {color = 'hot'})
     self:show(self.piston, {color = 'good'})
-    self:showAll(self.moving)
+    self:showAll(self.links)
     self:buildShelf()
-    self.clock = 0
-    self:look({yaw = math.rad(-30)})
+    self:setSpeed(self.speed)
+    self:setTarget(self.target)
+    self:reach(world)
+    self:look({yaw = math.rad(-30), bounds = m.box({-11, 0, -1.5}, {11, 6.5, 1.5})})
+
+    self:frame({
+        code = self:codeText(),
+        hint = 'Press a part and drag it, or hold the action button with the cross on it, to grab it. Hold the windmill against its motor, pull the chain and the weight, or throw balls at the shelf until its joint breaks.',
+        controls = {
+            ui.formField{label = 'Speed of the windmill', ui.slider{id = 'speed', value = self.speed, min = -6, max = 6, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:setSpeed(event.value) end}},
+            ui.formField{label = 'Target of the piston', ui.slider{id = 'target', value = self.target, min = -1.5, max = 1.5, step = 0.1, showValue = true, decimals = 1, onChange = function(event) self:setTarget(event.value) end}},
+            ui.formField{label = 'Stiffness of the spring', ui.slider{id = 'frequency', value = self.frequency, min = 0.5, max = 6, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:setFrequency(event.value) end}},
+            ui.formField{label = 'Strength of the shelf', ui.slider{id = 'breakForce', value = self.breakForce, min = 1000, max = 20000, step = 500, showValue = true, decimals = 0, onChange = function(event) self:setBreakForce(event.value) end}},
+            ui.button{id = 'heavy', text = 'Drop a heavy ball', onClick = function() self:dropHeavyBall() end},
+            ui.button{id = 'shelf', text = 'Build the shelf again', onClick = function() self:buildShelf() end},
+        },
+    })
 end
 
 function Joints:setSpeed(value)
+    self.speed = value
     self.hinge.motor = {state = 'velocity', targetVelocity = value, maxTorque = 5000}
+end
+
+function Joints:setTarget(value)
+    self.target = value
+    self.slider.motor = {state = 'position', targetPosition = value, maxForce = 20000}
+end
+
+function Joints:setFrequency(value)
+    self.frequency = value
+    self.spring.limitSpring = {frequency = value, damping = 0.1}
+end
+
+function Joints:setBreakForce(value)
+    self.breakForce = value
+    if self.glue.valid then
+        self.glue.breakForce = value
+    end
 end
 
 -- Makes the shelf again on the side of its post, glued by a fixed joint that a heavy enough load breaks.
@@ -87,35 +114,46 @@ function Joints:buildShelf()
     end
     self.shelf = self.world:addBody({shape = physics3d.newBox({2.4, 0.2, 1}), position = {9.35, 2.6, 0}})
     self:show(self.shelf, {color = 'soft'})
-    self.world:addJoint('fixed', self.shelfPost, self.shelf, {breakForce = 4000})
+    self.glue = self.world:addJoint('fixed', self.shelfPost, self.shelf, {breakForce = self.breakForce})
 end
 
-function Joints:dropBall()
-    if #self.balls >= 6 then
-        local oldest = table.remove(self.balls, 1)
+function Joints:dropHeavyBall()
+    if #self.heavyBalls >= Joints.maxHeavyBalls then
+        local oldest = table.remove(self.heavyBalls, 1)
         self:forget(oldest)
         oldest:destroy()
     end
-    self.ball = self.ball or physics3d.newSphere(0.35, {density = 8000})
-    local ball = self.world:addBody({shape = self.ball, position = {9.8, 7, 0}})
-    self.balls[#self.balls + 1] = ball
-    self:show(ball, {shape = self.ball, color = 'bad'})
+    local ball = self.world:addBody({shape = self.heavyBall, position = {9.8, 7, 0}})
+    self.heavyBalls[#self.heavyBalls + 1] = ball
+    self:show(ball, {shape = self.heavyBall, color = 'bad'})
 end
 
 function Joints:fixedUpdate(step)
-    self.clock = self.clock + step
-    local target = Joints.pistonTargets[math.floor(self.clock / Joints.pistonPeriod) % 2 + 1]
-    if target ~= self.target then
-        self.target = target
-        self.slider.motor = {state = 'position', targetPosition = target, maxForce = 20000}
-    end
     self.world:step(step)
+end
+
+-- The card shows the motor of each joint, the spring and the strength of the shelf as they stand, and the force that broke the shelf last.
+function Joints:codeText()
+    local lines = {
+        string.format("hinge.motor = {state = 'velocity', targetVelocity = %.1f, maxTorque = 5000}", self.speed),
+        string.format("slider.motor = {state = 'position', targetPosition = %.1f, maxForce = 20000}", self.target),
+        string.format('spring.limitSpring = {frequency = %.1f, damping = 0.1}', self.frequency),
+        string.format("local glue = world:addJoint('fixed', post, shelf, {breakForce = %d})", self.breakForce),
+    }
+    if self.lastForce then
+        lines[5] = string.format("world:on('jointBreak', function(joint, info) print(info.force) end)  -- Broke at %.0f N.", self.lastForce)
+    else
+        lines[5] = "world:on('jointBreak', function(joint, info) print(info.force) end)"
+    end
+    return table.concat(lines, '\n')
 end
 
 function Joints:update(dt)
     Joints.super.update(self, dt)
-    self:status(string.format('The windmill stands at %.0f degrees, the piston at %.2f m, the spring is %.2f m long, and %d shelves broke.', math.deg(self.hinge.angle), self.slider.position, self.spring.length, self.broken))
+    self:placeRod(self.springLine, m.vec3(4.5, 6, 0), self.weight.position, PhysicsView3D.lineRadius)
+    self:setCode(self:codeText())
+    local shelf = self.glue.valid and 'holds' or 'broke'
+    self:status(string.format('Windmill %.0f degrees, piston %.2f m, spring %.2f m, shelf %s, breaks %d.', math.deg(self.hinge.angle), self.slider.position, self.spring.length, shelf, self.broken))
 end
-
 
 return Joints

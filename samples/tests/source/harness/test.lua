@@ -39,7 +39,7 @@ Test.green = '#FF6FDCA0'
 Test.red = '#FFFF8A84'
 Test.violet = '#FFC9A0FF'
 
--- The stage camera shows stage-local coordinates, where 0, 0 is the top-left corner of the play area wherever the layout puts it, unless the frame names a `view` to fit. A test keeps `entry`, `camera`, `view`, `gui`, `stage`, `area`, `statusTime`, `statusText`, `pendingStatus`, `codeSource`, `codeTheme` and `regionGuis` on itself for the harness, so its own fields and methods take other names, and `log`, `status`, `set`, `cancel`, `spawn` and `listen` stay the methods of the harness and of scenes, as do the scene hooks such as `load`, `pause`, `resume` and `event`, which the scene system calls.
+-- The stage camera shows stage-local coordinates, where 0, 0 is the top-left corner of the play area wherever the layout puts it, unless the frame names a `view` to fit. A test keeps `entry`, `camera`, `view`, `gui`, `stage`, `area`, `statusTime`, `statusText`, `pendingStatus`, `codeSource`, `codeTheme` and `regionGuis` on itself for the harness, so its own fields and methods take other names, and `log`, `status`, `set`, `setCode`, `cancel`, `spawn` and `listen` stay the methods of the harness and of scenes, as do the scene hooks such as `load`, `pause`, `resume` and `event`, which the scene system calls.
 function Test:init(entry)
     self.entry = entry
     self.statusTime = Test.statusInterval
@@ -125,6 +125,15 @@ function Test:codeCard(source)
     local padding = Test.codePadding
     local height = math.ceil(ui.themeFont('monospace').lineHeight * Test.codeLineSpacing * Test.codeLines) + padding[1] * 2
     return ui.card{id = 'code-card', height = height, padding = padding, direction = 'leftToRight', ui.scroll{grow = 1, height = 0, ui.richText{id = 'code', text = code.markup(source), font = 'monospace'}}}
+end
+
+-- Shows other code in the card, such as the calls with the values that the controls of the test picked, so the card always matches what the test shows.
+function Test:setCode(source)
+    if source == self.codeSource or not self.gui then
+        return
+    end
+    self.codeSource = source
+    self.gui:set('code', {text = code.markup(source)})
 end
 
 -- The hint of the test, and the keys that move around the frame, shown the same way in every test.

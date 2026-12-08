@@ -1,88 +1,147 @@
--- Rectangle lights: a glowing panel that swings above a floor of three strips, rough, polished in the middle and in between, and a sphere, whose highlights stretch with the shape of the panel on the polished strip and soften into a broad glow on the rough one, with the panel wide, square or a narrow tube.
+-- Rectangle lights: a glowing panel over a floor of three strips, rough, polished in the middle and in between, and a copper sphere. The person drags the panel over the floor and up and down, sets its width, its height, its turn, its tilt and its brightness, turns it off, and a tap moves it over the point it lands on, so the highlights keep the shape of the panel on the polished strip and soften into a broad glow on the rough one. The code card shows the call with the values on screen.
 local debugging = require('haylen.debug')
-local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
-local viewport = require('haylen.viewport')
 
+local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
 local shapes = require('categories.graphics-3d.shapes')
 
-local RectangleLights = haylen.class('RectangleLights', Test)
+local RectangleLights = haylen.class('RectangleLights', Stage3D)
 
-local kShapes = {{id = 'wide', text = 'Wide panel'}, {id = 'square', text = 'Square panel'}, {id = 'tube', text = 'Narrow tube'}}
-local kSizes = {wide = m.vec2(2.4, 0.8), square = m.vec2(1.2, 1.2), tube = m.vec2(2.4, 0.12)}
+RectangleLights.yaw = math.rad(-20)
+RectangleLights.pitch = math.rad(30)
 
-local kCode = [[
-local panel = world:addLight({type = 'rectangle', intensity = 30,
-    position = m.vec3(0, 2.2, 0), direction = m.vec3(0, -1, 0),
-    size = m.vec2(2.4, 0.8), widthAxis = m.vec3(1, 0, 0), range = 12})]]
+-- The box the panel moves in and the height it starts at.
+RectangleLights.reach = m.box({-3, 0.6, -2.6}, {3, 3.5, 2.6})
+RectangleLights.height = 2.2
+
+RectangleLights.code = [[
+local panel = world:addLight({type = 'rectangle', intensity = 30, range = 12,
+    size = m.vec2(2.4, 0.8), position = m.vec3(0, 2.2, 0)})
+panel.direction = m.vec3(0, -0.97, -0.25)
+panel.widthAxis = m.vec3(1, 0, 0)]]
 
 function RectangleLights:enter()
-    self.time = 0
-    self.world = graphics3d.newRenderWorld()
+    local world = self:renderWorld()
+    local pane = self.orbit.panes[1]
     local strip = shapes.floor(2)
     for index, roughness in ipairs({0.9, 0.12, 0.45}) do
         local material = graphics3d.newMaterial({baseColor = {r = 0.42, g = 0.44, b = 0.48, a = 1}, roughness = roughness})
-        self.world:add({mesh = strip, materials = {material}, transform = m.compose({(index - 2) * 2, 0, 0}, nil, {1, 1, 3})})
+        world:add({mesh = strip, materials = {material}, transform = m.compose({(index - 2) * 2, 0, 0}, nil, {1, 1, 2.6})})
     end
     local copper = graphics3d.newMaterial({baseColor = {r = 0.95, g = 0.64, b = 0.54, a = 1}, metallic = 1, roughness = 0.3})
-    self.world:add({mesh = shapes.sphere(0.5), materials = {copper}, transform = m.compose({0, 0.5, -1.2})})
-    -- The panel shows as a glowing quad on the side that the light leaves.
+    world:add({mesh = shapes.sphere(0.5), materials = {copper}, transform = m.compose({0, 0.5, -1.4})})
+
+    -- The panel shows as a glowing quad on the side that the light leaves, which dims with the light.
     self.glow = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 1, g = 0.95, b = 0.85, a = 1}, doubleSided = true})
-    self.quad = self.world:add({mesh = shapes.floor(1), materials = {self.glow}})
-    self.world:addLight({type = 'ambient', intensity = 0.15})
-    self.panel = self.world:addLight({type = 'rectangle', color = {r = 1, g = 0.95, b = 0.85, a = 1}, intensity = 30, position = m.vec3(0, 2.2, 0), direction = m.vec3(0, -1, 0), size = kSizes.wide, widthAxis = m.vec3(1, 0, 0), range = 12})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 3.2, 6.2), clearColor = Test.stageColor})
-    self.eye:lookAt(m.vec3(0, 0.3, 0))
-    self:place()
+    self.quad = world:add({mesh = shapes.floor(1), materials = {self.glow}, castsShadows = false})
+    -- The panel lights the scene almost alone, with a faint sky and no sun.
+    pane.sun.visible = false
+    pane.sky.intensity = 0.12
+    self.panel = world:addLight({type = 'rectangle', color = {r = 1, g = 0.95, b = 0.85, a = 1}, intensity = 30, range = 12, size = m.vec2(2.4, 0.8), position = m.vec3(0, RectangleLights.height, 0)})
+    self.turn = 0
+    self.tilt = math.rad(15)
+    self:aim()
+    self.orbit:frame(m.box({-3, 0, -2.6}, {3, 2.4, 2.6}))
+
+    self:addHandle({id = 'panel', text = 'Panel', color = Test.warm, box = RectangleLights.reach, get = function() return self.panel.position end, set = function(point) self:movePanel(point) end})
     self:frame({
-        hint = 'The polished middle strip mirrors the panel as a soft rectangle that turns with it, the strip on the right blurs it and the rough strip on the left takes a broad glow, while the copper sphere mirrors the panel as a soft bar.',
-        code = kCode,
+        hint = 'The polished middle strip mirrors the panel as a soft rectangle that keeps its shape, the strip on the right blurs it and the rough strip on the left takes a broad glow. A narrow panel draws a bar like a tube lamp, and a panel close to the floor lights a small bright patch.',
+        act = 'Move the panel over the floor',
         controls = {
-            ui.formField{label = 'Shape', ui.stepper{id = 'shape', items = kShapes, selected = 'wide', onChange = function(event) self.panel.size = kSizes[event.value] self:place() end}},
+            ui.toggle{id = 'on', text = 'Panel on', checked = true, onChange = function(event) self:switch(event.checked) end},
+            ui.formField{label = 'Panel width in meters', ui.slider{id = 'width', min = 0.1, max = 3, step = 0.05, value = 2.4, showValue = true, onChange = function(event) self:reshape(event.value, self.panel.size.y) end}},
+            ui.formField{label = 'Panel height in meters', ui.slider{id = 'depth', min = 0.05, max = 2, step = 0.05, value = 0.8, showValue = true, onChange = function(event) self:reshape(self.panel.size.x, event.value) end}},
+            ui.formField{label = 'Height above the floor in meters', ui.slider{id = 'height', min = RectangleLights.reach.min.y, max = RectangleLights.reach.max.y, step = 0.05, value = RectangleLights.height, showValue = true, onChange = function(event) self:hang(event.value) end}},
+            ui.formField{label = 'Turn in degrees', ui.slider{id = 'turn', min = -90, max = 90, step = 5, value = 0, showValue = true, decimals = 0, onChange = function(event) self:orient(math.rad(event.value), self.tilt) end}},
+            ui.formField{label = 'Tilt in degrees', ui.slider{id = 'tilt', min = -60, max = 60, step = 5, value = math.deg(self.tilt), showValue = true, decimals = 0, onChange = function(event) self:orient(self.turn, math.rad(event.value)) end}},
+            ui.formField{label = 'Brightness in nits', ui.slider{id = 'intensity', min = 0, max = 100, step = 1, value = 30, showValue = true, decimals = 0, onChange = function(event) self:brighten(event.value) end}},
         },
-        focus = 'shape',
     })
 end
 
--- The panel swings slowly around the vertical axis, tilted a little toward the camera, and its glowing quad follows it.
-function RectangleLights:place()
-    local turn = math.sin(self.time * 0.4) * 0.6
-    local tilt = m.fromAxisAngle(m.right(), 0.25)
-    local spin = m.fromAxisAngle(m.up(), turn)
+function RectangleLights:switch(on)
+    self.panel.visible = on
+    self.quad.visible = on
+end
+
+function RectangleLights:reshape(width, height)
+    self.panel.size = m.vec2(width, height)
+    self:aim()
+end
+
+function RectangleLights:movePanel(point)
+    self.panel.position = point
+    self:aim()
+end
+
+function RectangleLights:hang(height)
+    local at = self.panel.position
+    self:movePanel(m.vec3(at.x, height, at.z))
+end
+
+function RectangleLights:orient(turn, tilt)
+    self.turn, self.tilt = turn, tilt
+    self:aim()
+end
+
+function RectangleLights:brighten(intensity)
+    self.panel.intensity = intensity
+    self:aim()
+end
+
+-- The panel faces down, turned around the vertical and tilted toward the camera, and its glowing quad follows it.
+function RectangleLights:aim()
+    local tilt = m.fromAxisAngle(m.right(), self.tilt)
+    local spin = m.fromAxisAngle(m.up(), self.turn)
     local rotation = spin * tilt
     local direction = rotation:rotate(m.vec3(0, -1, 0))
-    local widthAxis = rotation:rotate(m.vec3(1, 0, 0))
     self.panel.direction = direction
-    self.panel.widthAxis = widthAxis
-    local size = self.panel.size
+    self.panel.widthAxis = rotation:rotate(m.vec3(1, 0, 0))
     -- The quad faces up as a floor does, so it turns over to face along the light.
+    local size = self.panel.size
     local flip = m.fromAxisAngle(m.right(), math.pi)
     self.quad.transform = m.compose(self.panel.position + direction * 0.01, rotation * flip, {size.x, 1, size.y})
+    local glow = math.min(self.panel.intensity / 30, 1)
+    self.glow.baseColor = {r = glow, g = glow * 0.95, b = glow * 0.85, a = 1}
+end
+
+-- A tap or the action button moves the panel over the point of the floor that it meets, at the height it hangs at.
+function RectangleLights:act(ray)
+    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
+    if hit then
+        local reach = RectangleLights.reach
+        self:movePanel(m.vec3(m.clamp(hit.point.x, reach.min.x, reach.max.x), self.panel.position.y, m.clamp(hit.point.z, reach.min.z, reach.max.z)))
+    end
+end
+
+-- The card follows the panel on screen, written again only when a value it shows changes.
+function RectangleLights:showCode()
+    local panel = self.panel
+    local size, at, direction, axis = panel.size, panel.position, panel.direction, panel.widthAxis
+    local lines = {
+        string.format("local panel = world:addLight({type = 'rectangle', intensity = %d, range = 12,", math.floor(panel.intensity + 0.5)),
+        string.format('    size = m.vec2(%.2f, %.2f), position = m.vec3(%.2f, %.2f, %.2f)})', size.x, size.y, at.x, at.y, at.z),
+        string.format('panel.direction = m.vec3(%.2f, %.2f, %.2f)', direction.x, direction.y, direction.z),
+        string.format('panel.widthAxis = m.vec3(%.2f, %.2f, %.2f)', axis.x, axis.y, axis.z),
+        string.format('panel.visible = %s', tostring(panel.visible)),
+    }
+    local source = table.concat(lines, '\n')
+    if source ~= self.shownCode then
+        self.shownCode = source
+        self:setCode(source)
+    end
 end
 
 function RectangleLights:update(dt)
     RectangleLights.super.update(self, dt)
-    self.time = self.time + dt
-    self:place()
+    self:showCode()
+    local size = self.panel.size
     local rendering = debugging.stats().rendering
-    self:status(string.format('Lights %d, draw calls %d', rendering.lights3D or 0, rendering.drawCalls or 0))
-end
-
--- The view covers the play area, whose place on the screen the camera takes as a share of the visible area.
-function RectangleLights:render()
-    graphics2d.beginScreen({order = -1})
-    local visible = viewport.visibleRect()
-    graphics2d.drawRect(visible, ui.themeColor('background'))
-    local stage = self.stage
-    if not stage then
-        return
-    end
-    self.eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
-    graphics3d.render(self.world, self.eye)
+    self:status(string.format('Panel %.2f by %.2f m at %.2f m, %d nits, lights %d, draw calls %d', size.x, size.y, self.panel.position.y, math.floor(self.panel.intensity + 0.5), rendering.lights3D or 0, rendering.drawCalls or 0))
 end
 
 return RectangleLights

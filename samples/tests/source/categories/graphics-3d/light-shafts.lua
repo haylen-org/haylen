@@ -1,78 +1,100 @@
--- Light shafts: a low sun behind a colonnade and a canopy of beams, whose light casts rays through the gaps between the pillars and the beams as it sweeps across a hazy sky, with the default shafts, long golden shafts of the test or none.
+-- Light shafts: a low sun behind a colonnade under a pergola of beams in a hazy sky, whose light casts rays through the gaps between the pillars and the beams. The person drags the sun across the sky, or taps the sky to put it there, turns the shafts on and off and sets their intensity, the radius of the glow of the open sky around the sun and the length of the way that each pixel gathers it along. The code card shows the calls with the values on screen.
 local debugging = require('haylen.debug')
-local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
-local viewport = require('haylen.viewport')
 
+local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
+local LowSun = require('categories.graphics-3d.low-sun')
 local shapes = require('categories.graphics-3d.shapes')
 
-local LightShafts = haylen.class('LightShafts', Test)
+local LightShafts = haylen.class('LightShafts', Stage3D)
 
-local kModes = {{id = 'lightShafts', text = 'Default shafts'}, {id = 'goldenShafts', text = 'Golden shafts'}, {id = 'none', text = 'No shafts'}}
+LightShafts.yaw = math.rad(-10)
+LightShafts.pitch = math.rad(8)
 
-local kCode = [[
-local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(0.2, -0.15, 1), lightShafts = true})
-camera.postEffects = {'lightShafts'}
-local golden = graphics3d.newLightShafts({intensity = 1.5, radius = 0.4, length = 1})
-graphics3d.addPostEffect('goldenShafts', golden, {owner = self})]]
+-- The middle of the colonnade, which the sun shines toward.
+LightShafts.center = m.vec3(0, 2, 0)
+
+LightShafts.code = [[
+sun.lightShafts = true
+sun.direction = m.vec3(0.20, -0.12, 0.97)
+local shafts = graphics3d.newLightShafts({intensity = 1.00, radius = 0.25, length = 0.80})
+graphics3d.addPostEffect('shafts', shafts, {owner = self})
+camera.postEffects = {'shafts'}]]
 
 function LightShafts:enter()
-    self.time = 0
-    self.world = graphics3d.newRenderWorld()
+    local world = self:renderWorld()
+    local pane = self.orbit.panes[1]
     local ground = graphics3d.newMaterial({baseColor = {r = 0.34, g = 0.3, b = 0.24, a = 1}, roughness = 0.9})
     local stone = graphics3d.newMaterial({baseColor = {r = 0.52, g = 0.47, b = 0.4, a = 1}, roughness = 0.8})
     local wood = graphics3d.newMaterial({baseColor = {r = 0.36, g = 0.24, b = 0.15, a = 1}, roughness = 0.7})
-    self.world:add({mesh = shapes.floor(20), materials = {ground}})
-    local box = shapes.box(1)
+    world:add({mesh = shapes.floor(40), materials = {ground}})
+    local block = shapes.box(1)
     for index = -4, 4 do
-        self.world:add({mesh = box, materials = {stone}, transform = m.compose({index * 1.1, 1.6, -5}, nil, {0.45, 3.2, 0.45})})
+        world:add({mesh = block, materials = {stone}, transform = m.compose({index * 1.1, 2, -1.5}, nil, {0.45, 4, 0.45})})
     end
     for index = -3, 3 do
-        self.world:add({mesh = box, materials = {wood}, transform = m.compose({0, 3.35, -5 + index * 0.6}, nil, {10, 0.18, 0.22})})
+        world:add({mesh = block, materials = {wood}, transform = m.compose({0, 4.15, index * 0.55}, nil, {10, 0.18, 0.22})})
     end
-    self.world:addLight({type = 'hemisphere', color = {r = 0.55, g = 0.6, b = 0.7, a = 1}, groundColor = {r = 0.25, g = 0.2, b = 0.15, a = 1}, intensity = 0.5})
-    self.sun = self.world:addLight({type = 'directional', color = {r = 1, g = 0.82, b = 0.6, a = 1}, intensity = 3, direction = m.vec3(0, -0.15, 1), lightShafts = true})
-    self.golden = graphics3d.newLightShafts({intensity = 1.5, radius = 0.4, length = 1})
-    graphics3d.addPostEffect('goldenShafts', self.golden, {owner = self})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 1.4, 3), clearColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, antialiasing = 'temporal', postEffects = {'lightShafts'}})
-    self.eye:lookAt(m.vec3(0, 2, -5))
+    pane.sky.color = {r = 0.55, g = 0.6, b = 0.7, a = 1}
+    pane.sky.groundColor = {r = 0.25, g = 0.2, b = 0.15, a = 1}
+    pane.sky.intensity = 0.5
+    pane.sun.color = {r = 1, g = 0.82, b = 0.6, a = 1}
+    pane.sun.lightShafts = true
+    self.sun = LowSun(pane.sun, LightShafts.center, m.vec3(0.2, -0.12, 0.97))
+
+    self.shafts = graphics3d.newLightShafts()
+    graphics3d.addPostEffect('shafts', self.shafts, {owner = self})
+    local eye = self:eye()
+    eye.clear = 'color'
+    eye.clearColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}
+    eye.antialiasing = 'temporal'
+    eye.postEffects = {'shafts'}
+    self.orbit:frame(m.box({-5, 0, -2}, {5, 4.4, 2}))
+
+    self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = LightShafts.center, color = Test.warm, get = function() return self.sun:getPoint() end, set = function(point) self.sun:move(point) end})
     self:frame({
-        hint = 'The sun sweeps behind the colonnade: rays of its light fan out through every gap between the pillars and under the beams, and the shafts move with the sun.',
-        code = kCode,
+        hint = 'Rays of the sun fan out through every gap between the pillars and the beams and move with the sun. A wider radius lights more of the sky around the sun, so the rays grow wider and brighter, and a shorter length ends them closer to the sun.',
+        act = 'Put the sun where you point',
         controls = {
-            ui.formField{label = 'Shafts', ui.stepper{id = 'mode', items = kModes, selected = 'lightShafts', onChange = function(event) self:choose(event.value) end}},
+            ui.toggle{id = 'shafts', text = 'Light shafts', checked = true, onChange = function(event) self:eye().postEffects = event.checked and {'shafts'} or {} end},
+            ui.formField{label = 'Intensity', ui.slider{id = 'intensity', min = 0, max = 3, value = self.shafts.intensity, showValue = true, onChange = function(event) self.shafts.intensity = event.value end}},
+            ui.formField{label = 'Radius of the glow', ui.slider{id = 'radius', min = 0.05, max = 0.8, value = self.shafts.radius, showValue = true, onChange = function(event) self.shafts.radius = event.value end}},
+            ui.formField{label = 'Length', ui.slider{id = 'length', min = 0.1, max = 1, value = self.shafts.length, showValue = true, onChange = function(event) self.shafts.length = event.value end}},
         },
-        focus = 'mode',
     })
 end
 
-function LightShafts:choose(mode)
-    self.eye.postEffects = mode == 'none' and {} or {mode}
+function LightShafts:act(ray)
+    self.sun:aim(ray)
+end
+
+-- The card follows the sun and the shafts on screen, written again only when a value it shows changes.
+function LightShafts:showCode()
+    local direction = self.sun.light.direction
+    local shafts = self.shafts
+    local lines = {
+        'sun.lightShafts = true',
+        string.format('sun.direction = m.vec3(%.2f, %.2f, %.2f)', direction.x, direction.y, direction.z),
+        string.format('local shafts = graphics3d.newLightShafts({intensity = %.2f, radius = %.2f, length = %.2f})', shafts.intensity, shafts.radius, shafts.length),
+        "graphics3d.addPostEffect('shafts', shafts, {owner = self})",
+        #self:eye().postEffects > 0 and "camera.postEffects = {'shafts'}" or 'camera.postEffects = {}',
+    }
+    local source = table.concat(lines, '\n')
+    if source ~= self.shownCode then
+        self.shownCode = source
+        self:setCode(source)
+    end
 end
 
 function LightShafts:update(dt)
     LightShafts.super.update(self, dt)
-    self.time = self.time + dt
-    self.sun.direction = m.vec3(math.sin(self.time * 0.2) * 0.4, -0.15, 1)
+    self:showCode()
     local rendering = debugging.stats().rendering
-    self:status(string.format('Passes %d, effects %d', rendering.passes or 0, rendering.effects3D or 0))
-end
-
--- The view covers the play area, whose place on the screen the camera takes as a share of the visible area.
-function LightShafts:render()
-    graphics2d.beginScreen({order = -1})
-    local visible = viewport.visibleRect()
-    graphics2d.drawRect(visible, ui.themeColor('background'))
-    local stage = self.stage
-    if not stage then
-        return
-    end
-    self.eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
-    graphics3d.render(self.world, self.eye)
+    self:status(string.format('Sun %d degrees high, effects %d, passes %d', self.sun:getElevation(), rendering.effects3D or 0, rendering.passes or 0))
 end
 
 return LightShafts

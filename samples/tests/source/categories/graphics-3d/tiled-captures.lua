@@ -1,4 +1,4 @@
--- Tiled captures: a garden of stones, posts and glowing lanterns under a low sun, captured at twice or four times the size of the view, in tiles that the device picks or in tiles of 512 or 256 pixels, whose middle shows at the pixels of the capture with the count of its tiles and what the capture changed.
+-- Tiled captures: a garden of stones, posts and glowing lanterns under a low sun, captured at twice or four times the size of the view in tiles that the device picks or of 512 or 256 pixels. The person moves the camera and the lone lantern, presses Capture, and taps the view to pick the part of the capture that a loupe shows at the pixels of the capture, beside the frame that marks it on the view, with the count of the tiles and what the capture changed. The code card shows the calls with the values on screen.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -7,105 +7,181 @@ local m = require('haylen.math')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 
+local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
 local shapes = require('categories.graphics-3d.shapes')
 
-local TiledCaptures = haylen.class('TiledCaptures', Test)
+local TiledCaptures = haylen.class('TiledCaptures', Stage3D)
 
-local kSizes = {{id = '2', text = 'Twice the view'}, {id = '4', text = 'Four times the view'}}
-local kTiles = {{id = '0', text = 'Tiles of the device'}, {id = '512', text = 'Tiles of 512'}, {id = '256', text = 'Tiles of 256'}}
+TiledCaptures.sizes = {{id = '2', text = 'Twice the view'}, {id = '4', text = 'Four times the view'}}
+TiledCaptures.tileSizes = {{id = '0', text = 'Tiles of the device'}, {id = '512', text = 'Tiles of 512'}, {id = '256', text = 'Tiles of 256'}}
 
-local kCode = [[
-local shot = graphics3d.capture(world, camera, {width = 7680, height = 4320, tileSize = 512}):await()
+-- The most pixels on a side of a capture, the height of the lone lantern and the part of the garden it stays in.
+TiledCaptures.largest = 16384
+TiledCaptures.lanternHeight = 1.3
+TiledCaptures.lanternBox = m.box({-3.5, TiledCaptures.lanternHeight, -2.5}, {3.5, TiledCaptures.lanternHeight, 2.5})
+
+TiledCaptures.code = [[
+local shot = graphics3d.capture(world, camera, {width = 3840, height = 2160, tileSize = 0}):await()
 print(shot.tiles .. ' tiles')
 for _, change in ipairs(shot.changes) do print(change) end
-local detail = graphics.newTexture(shot.image:crop({x, y, width, height}))]]
+local loupe = graphics.newTexture(shot.image:crop({x, y, width, height}))]]
 
 function TiledCaptures:enter()
     self.scale = 2
     self.tileSize = 0
-    self.world = graphics3d.newRenderWorld()
+    self.loupe = {x = 0.5, y = 0.5}
+    local world = self:renderWorld()
+    local pane = self.orbit.panes[1]
     local moss = graphics3d.newMaterial({baseColor = {r = 0.36, g = 0.46, b = 0.3, a = 1}, roughness = 0.9})
     local stone = graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.8})
     local wood = graphics3d.newMaterial({baseColor = {r = 0.5, g = 0.34, b = 0.22, a = 1}, roughness = 0.7})
-    local lantern = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 1, g = 0.7, b = 0.35, a = 1}, emissiveStrength = 20})
-    self.world:add({mesh = shapes.floor(16), materials = {moss}})
+    local glow = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 1, g = 0.7, b = 0.35, a = 1}, emissiveStrength = 20})
+    world:add({mesh = shapes.floor(16), materials = {moss}})
     local post = shapes.box(1)
     local rock = shapes.sphere(0.4)
     for index = 0, 6 do
         local x = -3 + index
-        self.world:add({mesh = post, materials = {wood}, transform = m.compose({x, 0.6, -1.5}, m.fromAxisAngle(m.up(), index * 0.4), {0.12, 1.2, 0.12})})
-        self.world:add({mesh = post, materials = {lantern}, transform = m.compose({x, 1.3, -1.5}, nil, {0.16, 0.16, 0.16})})
-        self.world:add({mesh = rock, materials = {stone}, transform = m.compose({x + 0.5, 0.25, 0.2 + (index % 2) * 0.6}, nil, {1, 0.6, 1})})
+        world:add({mesh = post, materials = {wood}, transform = m.compose({x, 0.6, -1.5}, m.fromAxisAngle(m.up(), index * 0.4), {0.12, 1.2, 0.12})})
+        world:add({mesh = post, materials = {glow}, transform = m.compose({x, 1.3, -1.5}, nil, {0.16, 0.16, 0.16})})
+        world:add({mesh = rock, materials = {stone}, transform = m.compose({x + 0.5, 0.25, 0.2 + (index % 2) * 0.6}, nil, {1, 0.6, 1})})
     end
-    self.world:addLight({type = 'hemisphere', color = {r = 0.6, g = 0.7, b = 0.95, a = 1}, groundColor = {r = 0.3, g = 0.28, b = 0.2, a = 1}, intensity = 0.7})
-    self.world:addLight({type = 'directional', color = {r = 1, g = 0.85, b = 0.65, a = 1}, intensity = 3, direction = m.vec3(-0.6, -0.4, -0.5), castsShadows = true})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 1.8, 4.2), clearColor = {r = 0.55, g = 0.68, b = 0.9, a = 1}, effects = {'ambientOcclusion'}, antialiasing = 'smaa', postEffects = {'bloom'}, autoExposure = {}})
-    self.eye:lookAt(m.vec3(0, 0.5, -1))
+    self.lanternPoint = m.vec3(-1.2, TiledCaptures.lanternHeight, 1.6)
+    self.lanternPost = world:add({mesh = post, materials = {wood}})
+    self.lantern = world:add({mesh = post, materials = {glow}})
+    self.lanternLight = world:addLight({type = 'point', color = {r = 1, g = 0.7, b = 0.35, a = 1}, intensity = 6, range = 4})
+    pane.sun.direction = m.vec3(-0.6, -0.4, -0.5)
+    pane.sun.color = {r = 1, g = 0.85, b = 0.65, a = 1}
+
+    local eye = self:eye()
+    eye.clear = 'color'
+    eye.clearColor = {r = 0.55, g = 0.68, b = 0.9, a = 1}
+    eye.effects = {'ambientOcclusion'}
+    eye.antialiasing = 'smaa'
+    eye.postEffects = {'bloom'}
+    eye.autoExposure = {}
+    self.orbit:frame(m.box({-3.5, 0, -2}, {3.5, 1.5, 1.8}))
+
+    self:addHandle({id = 'lantern', text = 'Lantern', box = TiledCaptures.lanternBox, color = Test.warm, get = function() return self.lanternPoint end, set = function(point) self.lanternPoint = point end})
     self:frame({
-        hint = 'The test captures the garden once as it opens, and Capture draws it again at twice or four times the size of the view in tiles, each with a guard band that its ambient occlusion, its antialiasing and its bloom read, and joins them without a seam. The middle of the capture shows over the view at its own pixels, so the stones and the lanterns come out sharper than the view draws them, and the status tells the tiles and what the capture changed, such as the exposure that holds in every tile.',
-        code = kCode,
+        hint = 'Capture draws the garden again at twice or four times the size of the view in tiles, each with a guard band that its ambient occlusion, its antialiasing and its bloom read, and joins them without a seam. The loupe shows a part of the capture at its own pixels, so the stones and the lanterns come out sharper than the view draws them. The frame on the view marks that part, as the view stood when you captured.',
+        act = 'Pick the part that the loupe shows',
         controls = {
-            ui.formField{label = 'Size', ui.stepper{id = 'size', items = kSizes, selected = '2', onChange = function(event) self.scale = tonumber(event.value) end}},
-            ui.formField{label = 'Tiles', ui.stepper{id = 'tiles', items = kTiles, selected = '0', onChange = function(event) self.tileSize = tonumber(event.value) end}},
+            ui.formField{label = 'Size', ui.stepper{id = 'size', items = TiledCaptures.sizes, selected = '2', wrap = true, onChange = function(event) self.scale = tonumber(event.value) end}},
+            ui.formField{label = 'Tiles', ui.stepper{id = 'tiles', items = TiledCaptures.tileSizes, selected = '0', wrap = true, onChange = function(event) self.tileSize = tonumber(event.value) end}},
             ui.button{id = 'capture', text = 'Capture', variant = 'primary', onClick = function() self:capture() end},
         },
-        focus = 'size',
     })
 end
 
--- The capture draws over the next frames while the view keeps drawing, and its middle comes back as a texture at the pixels of the capture.
-function TiledCaptures:capture()
+-- The size in pixels of a capture of the view at the scale that the person picked.
+function TiledCaptures:captureSize()
     local stage = self.stage
-    if not stage or self.capturing then
+    local width = math.min(TiledCaptures.largest, math.floor(stage.width * viewport.pixelsPerUnit() * self.scale))
+    local height = math.min(TiledCaptures.largest, math.floor(stage.height * viewport.pixelsPerUnit() * self.scale))
+    return width, height
+end
+
+-- The capture draws over the next frames while the view keeps drawing, and the loupe then shows a part of it.
+function TiledCaptures:capture()
+    if not self.stage or self.capturing then
         return
     end
     self.capturing = true
-    local width = math.min(16384, math.floor(stage.width * viewport.pixelsPerUnit() * self.scale))
-    local height = math.min(16384, math.floor(stage.height * viewport.pixelsPerUnit() * self.scale))
+    local width, height = self:captureSize()
     self:status(string.format('Capturing %d by %d pixels', width, height))
     self:spawn(function()
-        local shot, failure = graphics3d.capture(self.world, self.eye, {width = width, height = height, tileSize = self.tileSize, owner = self}):await()
+        local shot, failure = graphics3d.capture(self:renderWorld(), self:eye(), {width = width, height = height, tileSize = self.tileSize, owner = self}):await()
         self.capturing = false
         if not shot then
             self:status('The capture failed: ' .. failure)
             return
         end
-        local detailWidth = math.floor(width / self.scale)
-        local detailHeight = math.floor(height / self.scale)
-        local area = {math.floor((width - detailWidth) / 2), math.floor((height - detailHeight) / 2), detailWidth, detailHeight}
-        self.detail = graphics.newTexture(shot.image:crop(area), {filter = 'linear'})
+        self.shot = shot
+        self.shotScale = self.scale
+        self:showLoupe()
         for _, change in ipairs(shot.changes) do
-            print('Change: ' .. change)
+            self:log('Change: %s', change)
         end
         self:status(string.format('Captured %d by %d pixels in %d tiles, %d changes', shot.image.width, shot.image.height, shot.tiles, #shot.changes))
     end)
 end
 
+-- The loupe takes the part of the capture around its middle that fills a quarter of the play area at the pixels of the capture, kept inside the capture.
+function TiledCaptures:showLoupe()
+    local image = self.shot.image
+    local ppu = viewport.pixelsPerUnit()
+    local width = math.min(image.width, math.floor(self.stage.width / 2 * ppu))
+    local height = math.min(image.height, math.floor(self.stage.height / 2 * ppu))
+    local x = math.floor(m.clamp(self.loupe.x * image.width - width / 2, 0, image.width - width))
+    local y = math.floor(m.clamp(self.loupe.y * image.height - height / 2, 0, image.height - height))
+    self.loupeArea = {x = x, y = y, width = width, height = height}
+    self.loupeTexture = graphics.newTexture(image:crop({x, y, width, height}), {filter = 'linear'})
+end
+
+-- A tap or the action button picks the part of the capture that the loupe shows, where the ray points in the view.
+function TiledCaptures:act(ray)
+    local stage = self.stage
+    local x, y, depth = self:eye():project(ray:at(10))
+    if not stage or depth <= 0 then
+        return
+    end
+    self.loupe = {x = m.clamp((x - stage.x) / stage.width, 0, 1), y = m.clamp((y - stage.y) / stage.height, 0, 1)}
+    if self.shot then
+        self:showLoupe()
+    end
+end
+
+-- The card follows the size, the tiles and the part of the loupe, written again only when a value it shows changes.
+function TiledCaptures:showCode()
+    if not self.stage then
+        return
+    end
+    local width, height = self:captureSize()
+    local area = self.loupeArea or {x = 0, y = 0, width = 0, height = 0}
+    local lines = {
+        string.format('local shot = graphics3d.capture(world, camera, {width = %d, height = %d, tileSize = %d}):await()', width, height, self.tileSize),
+        "print(shot.tiles .. ' tiles')",
+        'for _, change in ipairs(shot.changes) do print(change) end',
+        string.format('local loupe = graphics.newTexture(shot.image:crop({%d, %d, %d, %d}))', area.x, area.y, area.width, area.height),
+    }
+    local source = table.concat(lines, '\n')
+    if source ~= self.shownCode then
+        self.shownCode = source
+        self:setCode(source)
+    end
+end
+
 -- The test captures the garden once as soon as the play area has its place, and again at every press of Capture.
 function TiledCaptures:update(dt)
     TiledCaptures.super.update(self, dt)
+    local point = self.lanternPoint
+    self.lanternPost.transform = m.compose({point.x, point.y / 2, point.z}, nil, {0.12, point.y, 0.12})
+    self.lantern.transform = m.compose({point.x, point.y + 0.08, point.z}, nil, {0.16, 0.16, 0.16})
+    self.lanternLight.position = m.vec3(point.x, point.y + 0.08, point.z)
     if self.stage and not self.started then
         self.started = true
         self:capture()
     end
+    self:showCode()
 end
 
--- The view covers the play area, whose place on the screen the camera takes as a share of the visible area, and the middle of the last capture covers its right half.
-function TiledCaptures:render()
-    graphics2d.beginScreen({order = -1})
-    local visible = viewport.visibleRect()
-    graphics2d.drawRect(visible, ui.themeColor('background'))
+-- The loupe fills a quarter of the play area at the pixels of the capture, in the corner away from the part it shows, which a frame marks on the view.
+function TiledCaptures:draw(area)
     local stage = self.stage
-    if not stage then
+    if not self.loupeTexture or not stage then
         return
     end
-    self.eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
-    graphics3d.render(self.world, self.eye)
-    if self.detail then
-        graphics2d.beginScreen({order = 1})
-        graphics2d.draw(self.detail, stage.x + stage.width / 2, stage.y, {width = stage.width / 2, height = stage.height / 2, pivotX = 0, pivotY = 0})
-    end
+    local shown = self.loupeArea
+    local scale = self.shot.image.width / stage.width
+    local frame = m.rect(stage.x + shown.x / scale, stage.y + shown.y / scale, shown.width / scale, shown.height / scale)
+    local left = frame.x + frame.width / 2 > stage.x + stage.width / 2 and stage.x or stage.x + stage.width / 2
+    local top = frame.y + frame.height / 2 > stage.y + stage.height / 2 and stage.y or stage.y + stage.height / 2
+    local loupe = m.rect(left, top, stage.width / 2, stage.height / 2)
+    graphics2d.draw(self.loupeTexture, loupe.x, loupe.y, {width = loupe.width, height = loupe.height, pivotX = 0, pivotY = 0, layer = 30})
+    graphics2d.drawShape({loupe.x, loupe.y, loupe.width, loupe.height}, {kind = 'rectangle', color = '#00000000', borderColor = Test.warm, borderWidth = 3, layer = 31})
+    graphics2d.drawShape({frame.x, frame.y, frame.width, frame.height}, {kind = 'rectangle', color = '#00000000', borderColor = Test.warm, borderWidth = 3, layer = 31})
+    Test.caption(string.format('Loupe at the pixels of the capture, %d times the view', self.shotScale), loupe.x + 12, loupe.y + 10, {size = 16, color = Test.ink, wrap = false, maxWidth = loupe.width - 24, minScale = 0.5, layer = 32})
 end
 
 return TiledCaptures

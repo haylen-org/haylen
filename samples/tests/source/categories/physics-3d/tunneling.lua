@@ -1,4 +1,4 @@
--- Fast balls fired at a thin wall in two worlds: in the first pane they move in jumps of one step and pass through it, in the second their motion quality `linearCast` sweeps them from where they were to where they go, so they stop at it.
+-- Fast balls fired at a thin wall in two worlds: in the first pane they move in jumps of one step and pass through it, in the second their motion quality `linearCast` sweeps them from where they were to where they go, so they stop at it. The person fires the same ball into both worlds from the camera with a tap or the action button, turns the gun on the floor on and off, and changes the speed and the size of the balls and the thickness of the wall, so the walls that a ball jumps over show at once. The code card shows the calls with the values on screen.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
@@ -10,65 +10,147 @@ local Tunneling = haylen.class('Tunneling3D', PhysicsView3D)
 
 Tunneling.panes = 2
 
-Tunneling.code = [[
-local wall = world:addBody({type = 'static', shape = physics3d.newBox({0.05, 2, 2})})
--- A fast body sweeps its shape, so it never jumps over a thin wall.
-world:addBody({shape = physics3d.newSphere(0.1), position = {-4, 1, 0},
-    linearVelocity = {80, 0, 0}, gravityScale = 0, motionQuality = 'linearCast'})]]
+-- Where the wall stands across the x axis, its height and its depth, in meters.
+Tunneling.wallX = 2
+Tunneling.wallHeight = 3
+Tunneling.wallDepth = 4
 
+-- The gun on the floor fires along x from its muzzle every half second, and every ball goes once its time runs out.
+Tunneling.muzzle = m.vec3(-4, 1, 0)
 Tunneling.interval = 0.5
 Tunneling.lifetime = 1.5
 
+-- The time after which every run checks that no ball of linear cast passed the wall and that one stopped at it.
+Tunneling.checkTime = 1.2
+
 function Tunneling:enter()
-    self:frame{
-        code = Tunneling.code,
-        hint = 'Both sides fire a ball every half second at a wall five centimeters thick. Raise the speed to see more of the discrete balls pass.',
-        controls = {
-            ui.label{text = 'Speed of the balls', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'speed', value = 80, min = 10, max = 200, step = 10, showValue = true, decimals = 0, onChange = function(event) self.speed = event.value end},
-        },
-        focus = 'speed',
-    }
     self.speed = 80
+    self.radius = 0.1
+    self.thickness = 0.05
+    self.firing = true
+    self.shot = physics3d.newSphere(self.radius)
     self.halves = {}
     for index, quality in ipairs({'discrete', 'linearCast'}) do
         local world = physics3d.newWorld({owner = self})
-        local wall = world:addBody({type = 'static', shape = physics3d.newBox({0.05, 2, 2}), position = {2, 1, 0}})
-        local floor = world:addBody({type = 'static', shape = physics3d.newBox({9, 0.2, 4}), position = {0, -0.1, 0}})
-        self:showAll({wall, floor}, {pane = index})
-        self.halves[index] = {world = world, quality = quality, shots = {}, through = 0, stopped = 0, pane = index}
+        local floor = world:addBody({type = 'static', shape = physics3d.newBox({12, 0.2, 6}), position = {0, -0.1, 0}})
+        local wall = world:addBody({type = 'static', shape = self:wallShape(), position = {Tunneling.wallX, Tunneling.wallHeight / 2, 0}})
+        local half = {world = world, quality = quality, wall = wall, shots = {}, through = 0, stopped = 0, pane = index}
+        world:on('contactBegin', function(first, second)
+            self:touched(half, first, second)
+        end, {owner = self})
+        self:show(floor, {pane = index})
+        self:show(wall, {pane = index, color = 'static'})
+        self.halves[index] = half
     end
-    self.ball = physics3d.newSphere(0.1)
     self.clock = 0
+    self.time = 0
+    self.checked = false
+    self:look({yaw = math.rad(-35), pitch = math.rad(25), bounds = m.box({-5, 0, -3}, {5, 3, 3})})
+
+    self:frame({
+        code = self:codeText(),
+        hint = 'The same ball flies into both worlds. Raise the speed or thin the wall to see more of the discrete balls jump through it, while the balls of linear cast always stop.',
+        act = 'Fire a ball from the camera into both worlds',
+        controls = {
+            ui.toggle{id = 'firing', text = 'The gun fires every half second', checked = self.firing, onChange = function(event) self.firing = event.checked end},
+            ui.formField{label = 'Speed of the balls in m/s', ui.slider{id = 'speed', value = self.speed, min = 10, max = 200, step = 10, showValue = true, decimals = 0, onChange = function(event) self.speed = event.value end}},
+            ui.formField{label = 'Radius of the balls', ui.slider{id = 'radius', value = self.radius, min = 0.05, max = 0.3, step = 0.05, showValue = true, decimals = 2, onChange = function(event) self:setRadius(event.value) end}},
+            ui.formField{label = 'Thickness of the wall', ui.slider{id = 'thickness', value = self.thickness, min = 0.02, max = 0.5, step = 0.01, showValue = true, decimals = 2, onChange = function(event) self:setThickness(event.value) end}},
+        },
+    })
 end
 
-function Tunneling:fire()
+function Tunneling:wallShape()
+    return physics3d.newBox({self.thickness, Tunneling.wallHeight, Tunneling.wallDepth})
+end
+
+function Tunneling:setRadius(value)
+    self.radius = value
+    self.shot = physics3d.newSphere(value)
+end
+
+-- Both walls take the new shape, and their meshes follow it.
+function Tunneling:setThickness(value)
+    self.thickness = value
+    local shape = self:wallShape()
     for _, half in ipairs(self.halves) do
-        local ball = half.world:addBody({shape = self.ball, position = {-4, 1, 0}, linearVelocity = {self.speed, 0, 0}, gravityScale = 0, motionQuality = half.quality})
-        half.shots[#half.shots + 1] = {body = ball, age = 0}
-        self:show(ball, {shape = self.ball, pane = half.pane, color = 'hot'})
+        self:forget(half.wall)
+        half.wall.shape = shape
+        self:show(half.wall, {pane = half.pane, color = 'static'})
     end
 end
 
--- A ball counts once, as through when it is past the wall and as stopped when its time runs out before.
+-- A tap or the action button fires the same ball along the ray from the camera into both worlds.
+function Tunneling:act(ray)
+    self:fire(ray.origin + ray.direction * 0.6, ray.direction)
+end
+
+-- Fires a ball from the point along the direction into each world, with the motion quality of the world.
+function Tunneling:fire(start, direction)
+    for _, half in ipairs(self.halves) do
+        local ball = half.world:addBody({shape = self.shot, position = start, linearVelocity = direction * self.speed, gravityScale = 0, motionQuality = half.quality})
+        half.shots[#half.shots + 1] = {body = ball, age = 0, last = start, touched = false, crossed = false}
+        self:show(ball, {shape = self.shot, pane = half.pane, color = 'hot'})
+    end
+end
+
+-- A ball that touches the wall counts as stopped, unless it later passes it, and gravity takes it from then on, so it drops out of the way of the next ball.
+function Tunneling:touched(half, first, second)
+    local other
+    if first == half.wall then
+        other = second
+    elseif second == half.wall then
+        other = first
+    end
+    if not other then
+        return
+    end
+    for _, shot in ipairs(half.shots) do
+        if shot.body == other and not shot.touched then
+            shot.touched = true
+            shot.body.gravityScale = 1
+            half.stopped = half.stopped + 1
+        end
+    end
+end
+
+-- A ball passes the wall when it crosses the plane of the wall within the face of the wall in one step.
+function Tunneling:follow(half, shot)
+    local now = shot.body.position
+    local before = shot.last
+    shot.last = now
+    local wallX = Tunneling.wallX
+    if shot.crossed or (before.x - wallX) * (now.x - wallX) > 0 or now.x == before.x then
+        return
+    end
+    local share = (wallX - before.x) / (now.x - before.x)
+    local crossing = before + (now - before) * share
+    local reach = self.radius + self.thickness / 2
+    if crossing.y < Tunneling.wallHeight + reach and math.abs(crossing.z) < Tunneling.wallDepth / 2 + reach then
+        shot.crossed = true
+        half.through = half.through + 1
+        if shot.touched then
+            half.stopped = half.stopped - 1
+        end
+    end
+end
+
 function Tunneling:fixedUpdate(step)
     self.clock = self.clock + step
+    self.time = self.time + step
     if self.clock >= Tunneling.interval then
         self.clock = self.clock - Tunneling.interval
-        self:fire()
+        if self.firing then
+            self:fire(Tunneling.muzzle, m.vec3(1, 0, 0))
+        end
     end
     for _, half in ipairs(self.halves) do
         half.world:step(step)
         for index = #half.shots, 1, -1 do
             local shot = half.shots[index]
             shot.age = shot.age + step
-            if shot.body.x > 2.2 then
-                half.through = half.through + 1
-                self:forget(shot.body)
-                shot.body:destroy()
-                table.remove(half.shots, index)
-            elseif shot.age > Tunneling.lifetime then
-                half.stopped = half.stopped + 1
+            self:follow(half, shot)
+            if shot.age > Tunneling.lifetime then
                 self:forget(shot.body)
                 shot.body:destroy()
                 table.remove(half.shots, index)
@@ -77,10 +159,25 @@ function Tunneling:fixedUpdate(step)
     end
 end
 
+-- The card shows the wall and the ball with the sizes and the speed on screen.
+function Tunneling:codeText()
+    return table.concat({
+        string.format("local wall = world:addBody({type = 'static', shape = physics3d.newBox({%.2f, 3, 4})})", self.thickness),
+        '-- A ball of linear cast sweeps its path, so it never jumps over a thin wall.',
+        string.format('world:addBody({shape = physics3d.newSphere(%.2f), linearVelocity = direction * %d,', self.radius, math.floor(self.speed + 0.5)),
+        "    gravityScale = 0, motionQuality = 'linearCast'})  -- The first world keeps 'discrete'.",
+    }, '\n')
+end
+
 function Tunneling:update(dt)
     Tunneling.super.update(self, dt)
-    local left, right = self.halves[1], self.halves[2]
-    self:status(string.format('Discrete: %d through, %d stopped. Linear cast: %d through, %d stopped.', left.through, left.stopped, right.through, right.stopped))
+    self:setCode(self:codeText())
+    local discrete, cast = self.halves[1], self.halves[2]
+    self:status(string.format('Discrete through %d, stopped %d. Linear cast through %d, stopped %d.', discrete.through, discrete.stopped, cast.through, cast.stopped))
+    if self.time >= Tunneling.checkTime and not self.checked then
+        self.checked = true
+        self:check('linearCast', cast.through == 0 and cast.stopped > 0, 'Balls of linear cast stop at the wall', string.format('%d passed it and %d stopped at it.', cast.through, cast.stopped))
+    end
 end
 
 function Tunneling:draw()

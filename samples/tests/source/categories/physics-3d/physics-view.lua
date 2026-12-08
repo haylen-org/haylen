@@ -1,4 +1,4 @@
--- The base of the tests of 3D physics, which show their worlds in 3D through the 3D renderer: each body, soft body, character, wheel and sea of a world draws as a mesh of its shape in the render world of a pane of an orbit view, whose camera the person turns and moves. Most tests show a problem in the world of the first pane next to its solution in the world of the second, side by side or one above the other as the play area shows them larger, with a plate in a caption over each pane that names its world. The renderer knows no physics, so the test reads where each body is in every frame and moves its mesh there.
+-- The base of the tests of 3D physics, which show their worlds in 3D through the 3D renderer: each body, soft body, character, wheel and sea of a world draws as a mesh of its shape in the render world of a pane of the stage, whose camera the person turns and moves. Most tests show a problem in the world of the first pane next to its solution in the world of the second, side by side or one above the other as the play area shows them larger, with a plate in a caption over each pane that names its world. The renderer knows no physics, so the test reads where each body is in every frame and moves its mesh there. In every world that a test hands to `reach`, the person grabs a body and throws it with the mouse, a finger or a long press of the action button, and throws a ball where they tap or at the cross in the middle of the view.
 local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -6,11 +6,10 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 
-local OrbitView = require('harness.orbit-view')
 local Results = require('harness.results')
-local Test = require('harness.test')
+local Stage3D = require('harness.stage3d')
 
-local PhysicsView3D = haylen.class('PhysicsView3D', Test)
+local PhysicsView3D = haylen.class('PhysicsView3D', Stage3D)
 
 -- The colors of the surfaces in sRGB: what does not move, the bodies that move, those that sleep, the body a test points at, the solution and the problem, soft bodies, water and wheels.
 PhysicsView3D.colors = {
@@ -50,30 +49,94 @@ PhysicsView3D.smoothing = math.rad(46)
 PhysicsView3D.ropeRadius = 0.05
 PhysicsView3D.lineRadius = 0.025
 
+-- The radius and the density of the balls that the person throws, their speed, and how many each world keeps before the oldest goes.
+PhysicsView3D.ballRadius = 0.2
+PhysicsView3D.ballDensity = 2000
+PhysicsView3D.ballSpeed = 16
+PhysicsView3D.maxBalls = 12
+
 function PhysicsView3D:init(entry)
     PhysicsView3D.super.init(self, entry)
-    local caption = self.panes > 1 and PhysicsView3D.plateHeight + PhysicsView3D.plateMargin * 2 or 0
-    self.orbit = OrbitView({panes = self.panes, caption = caption, yaw = PhysicsView3D.yaw, pitch = PhysicsView3D.pitch})
     self.shown = {}
     self.softs = {}
     self.seas = {}
+    self.reaches = {}
     self.meshes = setmetatable({}, {__mode = 'k'})
     self.materials = {}
+    self.ball = physics3d.newSphere(PhysicsView3D.ballRadius, {density = PhysicsView3D.ballDensity})
     self.rod = graphics3d.newMesh({positions = PhysicsView3D.along(physics3d.newCylinder(1, 1):triangles(), 'z'), generateNormals = PhysicsView3D.smoothing})
 end
 
--- Mounts the frame with the play area as the first focus, and loads the actions of the test with those that turn the camera. The table `options` takes `actions`, the list of actions of the test, and `orbit`, the options of `OrbitView.actions`.
+-- Mounts the frame with the play area as the first focus, and loads the actions of the test with those of the stage. The table `options` takes what `Stage3D:frame` takes, and a test gets the action that throws a ball unless it names `act = false`.
 function PhysicsView3D:frame(options)
-    options.play = true
+    if options.act == nil then
+        options.act = 'Throw a ball'
+    elseif options.act == false then
+        options.act = nil
+    end
     PhysicsView3D.super.frame(self, options)
-    local actions = {}
-    for _, action in ipairs(options.actions or {}) do
-        actions[#actions + 1] = action
+end
+
+-- Lets the person grab the dynamic bodies of the physics world of a pane, the first by default, and throw balls into it. A world built at another `scale` than meters, such as 0.01 for centimeters, gives it in the options, and its balls keep the size and the mass of the balls of a world in meters. The field `touched` of the test turns true at the first throw or grab, so a test stops the checks of a scene that the person changed.
+function PhysicsView3D:reach(world, options)
+    options = options or {}
+    local pane = options.pane or 1
+    local scale = options.scale or 1
+    local ball = self.ball
+    if scale ~= 1 then
+        ball = physics3d.newSphere(PhysicsView3D.ballRadius / scale, {density = PhysicsView3D.ballDensity * scale ^ 3})
     end
-    for _, action in ipairs(OrbitView.actions(options.orbit)) do
-        actions[#actions + 1] = action
+    self.reaches[pane] = {world = world, scale = scale, ball = ball, hand = world:addGrabber({strength = options.strength or 40}), balls = {}}
+end
+
+-- Throws a ball along the ray from the camera into the world of the pane.
+function PhysicsView3D:act(ray, pane)
+    pane = pane or 1
+    local reach = self.reaches[pane]
+    if not reach then
+        return
     end
-    self:loadActions({actions = actions})
+    if #reach.balls >= PhysicsView3D.maxBalls then
+        local oldest = table.remove(reach.balls, 1)
+        self:forget(oldest)
+        oldest:destroy()
+    end
+    local scale = reach.scale
+    local start = (ray.origin + ray.direction * 0.6) / scale
+    local ball = reach.world:addBody({shape = reach.ball, position = start, linearVelocity = ray.direction * (PhysicsView3D.ballSpeed / scale), motionQuality = 'linearCast'})
+    reach.balls[#reach.balls + 1] = ball
+    self:show(ball, {shape = reach.ball, color = 'hot', pane = pane, scale = scale})
+    self.touched = true
+end
+
+-- A press or a hold over a dynamic body takes it by the point under the ray, carries it at that distance from the camera and lets it go with the speed it moves at, so a quick drag throws it.
+function PhysicsView3D:carry(ray, pane, phase)
+    local reach = self.reaches[pane]
+    if not reach then
+        return false
+    end
+    local scale = reach.scale
+    local scaled = m.ray3d(ray.origin / scale, ray.direction)
+    if phase == 'began' then
+        if not reach.hand:grab(scaled) then
+            return false
+        end
+        reach.distance = (reach.hand.handle - scaled.origin):length()
+        self.touched = true
+    elseif phase == 'moved' and reach.hand.holding then
+        reach.hand:moveTo(scaled:at(reach.distance))
+    elseif phase == 'ended' then
+        reach.hand:release()
+    end
+    return true
+end
+
+function PhysicsView3D:press(ray, pane, phase)
+    return self:carry(ray, pane, phase)
+end
+
+function PhysicsView3D:hold(ray, pane, phase)
+    return self:carry(ray, pane, phase)
 end
 
 -- Turns the camera to the `yaw` and `pitch` of the table, which the person then turns further. The camera frames the box of the world that the table names as `bounds`, such as the circle that a rotor sweeps, or else everything that the view shows in its first frame.
@@ -208,11 +271,6 @@ function PhysicsView3D:showLine(from, to, color, pane)
     local instance = self:renderWorld(pane or 1):add({mesh = self.rod, materials = {self:material(color)}, castsShadows = false})
     self:placeRod(instance, from, to, PhysicsView3D.lineRadius)
     return instance
-end
-
--- The render world of the pane of the index.
-function PhysicsView3D:renderWorld(pane)
-    return self.orbit.panes[pane].world
 end
 
 -- Takes the mesh of a shown thing out of the view, such as before its world destroys it.
@@ -364,7 +422,6 @@ function PhysicsView3D:update(dt)
         self.framed = true
         self.orbit:frame(self.bounds or self:extent())
     end
-    self.orbit:update(dt, self.stage)
     for _, entry in ipairs(self.shown) do
         self:syncShown(entry)
     end
@@ -374,16 +431,6 @@ function PhysicsView3D:update(dt)
     for _, entry in ipairs(self.seas) do
         self:syncWater(entry)
     end
-end
-
--- Draws the worlds through the cameras, then the plates and labels of the test over them in the coordinates of the screen.
-function PhysicsView3D:render()
-    self.orbit:render(self.stage)
-    if not self.area then
-        return
-    end
-    graphics2d.beginScreen({order = 1})
-    self:draw(self.area)
 end
 
 -- Settles the check of `key` as passed or failed with its sentence, so a run of every test fails on a world that does not behave as the test shows. The checks go to the log with the code of the test.

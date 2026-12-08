@@ -1,4 +1,4 @@
--- Rotors that a hinge motor drives at sixteen turns a second: in the first pane the default `maxAngularSpeed` of a body, seven and a half turns a second, holds the rotor back, in the second a body whose `maxAngularSpeed` the app raised reaches the speed of its motor.
+-- Rotors that a hinge motor drives in a world without gravity: in the first pane the default `maxAngularSpeed` of a body, seven and a half turns a second, holds the rotor back, in the second a body whose `maxAngularSpeed` the app raised reaches the speed of its motor. The person sets the speed of the motors and the raised limit, turns the motors off to let the rotors coast, grabs a rotor and throws balls into the blades.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
@@ -10,43 +10,84 @@ local FastRotation = haylen.class('FastRotation3D', PhysicsView3D)
 
 FastRotation.panes = 2
 
-FastRotation.code = [[
--- A body turns no faster than its max angular speed, 15 pi radians a second by default.
-local rotor = world:addBody({shape = blade, maxAngularSpeed = 200})
-world:addJoint('hinge', rotor, nil, {axis = {0, 0, 1}, normal = {1, 0, 0},
-    motor = {state = 'velocity', targetVelocity = 100, maxTorque = 5000}})]]
+-- The highest spin of a body unless it names another, in radians a second.
+FastRotation.defaultLimit = 47.12
+
+FastRotation.maxTorque = 5000
 
 function FastRotation:enter()
-    self:frame{
-        code = FastRotation.code,
-        hint = 'Both rotors take the same motor. Change its speed to see where the rotor of the default limit stops following it.',
-        controls = {
-            ui.label{text = 'Speed of the motors in radians a second', font = 'caption', color = 'textMuted'},
-            ui.slider{id = 'speed', value = 100, min = 10, max = 180, step = 10, showValue = true, decimals = 0, onChange = function(event) self:setSpeed(event.value) end},
-        },
-        focus = 'speed',
-    }
+    self.speed = 100
+    self.limit = 200
+    self.running = true
     self.halves = {}
     local blade = physics3d.newBox({3, 0.15, 0.1})
-    for index, limit in ipairs({false, true}) do
+    for index, raised in ipairs({false, true}) do
         local world = physics3d.newWorld({owner = self, gravity = {0, 0, 0}})
         local options = {shape = blade, position = {0, 3, 0}, angularDamping = 0}
-        if limit then
-            options.maxAngularSpeed = 200
+        if raised then
+            options.maxAngularSpeed = self.limit
         end
         local rotor = world:addBody(options)
-        local hinge = world:addJoint('hinge', rotor, nil, {point = {0, 3, 0}, axis = {0, 0, 1}, normal = {1, 0, 0}, motor = {state = 'velocity', targetVelocity = 100, maxTorque = 5000}})
+        local hinge = world:addJoint('hinge', rotor, nil, {point = {0, 3, 0}, axis = {0, 0, 1}, normal = {1, 0, 0}, motor = self:motor()})
         self:show(rotor, {pane = index, color = 'hot'})
+        self:reach(world, {pane = index})
         self.halves[index] = {world = world, rotor = rotor, hinge = hinge}
     end
     -- The view frames the circle that each blade sweeps around its hinge.
     self:look({pitch = math.rad(12), bounds = m.box({-1.5, 1.5, -0.05}, {1.5, 4.5, 0.05})})
+    self:frame{
+        code = self:source(),
+        hint = 'Both rotors take the same motor. Raise its speed past 47 radians a second to see the rotor on the left stop following it, and lower the limit on the right under the speed of the motor to hold that rotor back too. The worlds have no gravity, so a ball flies straight until a blade bats it away. Press and drag a rotor, or hold the action button over it, to grab it.',
+        controls = {
+            ui.formField{label = 'Speed of the motors in radians a second', ui.slider{id = 'speed', min = 10, max = 180, step = 10, value = self.speed, showValue = true, decimals = 0, onChange = function(event) self:setSpeed(event.value) end}},
+            ui.formField{label = 'Max angular speed on the right', ui.slider{id = 'limit', min = 20, max = 300, step = 10, value = self.limit, showValue = true, decimals = 0, onChange = function(event) self:setLimit(event.value) end}},
+            ui.toggle{id = 'motors', text = 'Motors', checked = self.running, onChange = function(event) self:setRunning(event.checked) end},
+        },
+    }
 end
 
-function FastRotation:setSpeed(speed)
-    for _, half in ipairs(self.halves) do
-        half.hinge.motor = {state = 'velocity', targetVelocity = speed, maxTorque = 5000}
+-- The motor of both hinges with the values of the controls, which lets the rotors coast while it is off.
+function FastRotation:motor()
+    if not self.running then
+        return {state = 'off'}
     end
+    return {state = 'velocity', targetVelocity = self.speed, maxTorque = FastRotation.maxTorque}
+end
+
+function FastRotation:changed()
+    for _, half in ipairs(self.halves) do
+        half.hinge.motor = self:motor()
+        half.rotor.awake = true
+    end
+    self:setCode(self:source())
+end
+
+function FastRotation:setSpeed(value)
+    self.speed = value
+    self:changed()
+end
+
+function FastRotation:setLimit(value)
+    self.limit = value
+    self.halves[2].rotor.maxAngularSpeed = value
+    self:changed()
+end
+
+function FastRotation:setRunning(value)
+    self.running = value
+    self:changed()
+end
+
+-- The calls of the rotor on the right with the values of the controls.
+function FastRotation:source()
+    local motor = self.running and string.format("{state = 'velocity', targetVelocity = %d, maxTorque = %d}", self.speed, FastRotation.maxTorque) or "{state = 'off'}"
+    local lines = {
+        '-- A body turns no faster than its max angular speed, 47.12 radians a second by default.',
+        string.format('local rotor = world:addBody({shape = blade, maxAngularSpeed = %d})', self.limit),
+        "local hinge = world:addJoint('hinge', rotor, nil, {point = {0, 3, 0}, axis = {0, 0, 1}, normal = {1, 0, 0}})",
+        'hinge.motor = ' .. motor,
+    }
+    return table.concat(lines, '\n')
 end
 
 function FastRotation:fixedUpdate(step)
@@ -57,11 +98,12 @@ end
 
 function FastRotation:update(dt)
     FastRotation.super.update(self, dt)
-    self:status(string.format('The rotor with the default limit turns at %.0f radians a second. The rotor whose limit was raised: %.0f.', self.halves[1].rotor.angularVelocity.z, self.halves[2].rotor.angularVelocity.z))
+    local left, right = self.halves[1].rotor.angularVelocity.z, self.halves[2].rotor.angularVelocity.z
+    self:status(string.format('The rotor on the left turns at %.0f radians a second, %.1f turns a second. The rotor on the right turns at %.0f radians a second, %.1f turns a second.', left, left / (2 * math.pi), right, right / (2 * math.pi)))
 end
 
 function FastRotation:draw()
-    self:compare('The default max angular speed', 'A raised max angular speed')
+    self:compare(string.format('The default limit of %.0f radians a second', FastRotation.defaultLimit), string.format('A limit of %d radians a second', self.limit))
 end
 
 return FastRotation

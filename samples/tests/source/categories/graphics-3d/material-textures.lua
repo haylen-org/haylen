@@ -1,44 +1,60 @@
--- Material textures: a panel of square tiles whose normal texture raises each tile with a bevel, whose metallic and roughness texture makes the tiles polished metal and the grout rough stone, whose occlusion texture darkens the grout under the sky and whose emissive texture lights a strip in each tile, under a lamp that circles the panel, with each texture on or off.
+-- Material textures: a panel of square tiles on a wall, whose normal texture raises each tile with a bevel, whose metallic and roughness texture makes the tiles polished metal and the grout rough stone, whose occlusion texture darkens the grout under the sky and whose emissive texture lights a strip in each tile. The person drags the lamp in front of the panel or taps the panel to hold the lamp there, turns each texture on and off, and sets how far the normals tilt and how bright the strips glow. The code card shows the calls with the values on screen.
 local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
-local viewport = require('haylen.viewport')
 
-local Test = require('harness.test')
+local Stage3D = require('harness.stage3d')
+local shapes = require('categories.graphics-3d.shapes')
 
-local MaterialTextures = haylen.class('MaterialTextures', Test)
+local MaterialTextures = haylen.class('MaterialTextures', Stage3D)
+
+MaterialTextures.yaw = math.rad(-22)
+MaterialTextures.pitch = math.rad(12)
 
 -- The side of the textures in pixels, the tiles along each side, and the share of a tile that its bevel takes.
-local kSize = 128
-local kTiles = 4
-local kBevel = 0.18
+MaterialTextures.size = 128
+MaterialTextures.tiles = 4
+MaterialTextures.bevel = 0.18
 
-local kCode = [[
-local bumps = graphics.newTexture(normals, {colorSpace = 'linear'})
-local panel = graphics3d.newMaterial({
-    baseColorTexture = color, metallicRoughnessTexture = surface,
-    occlusionTexture = surface, normalTexture = bumps,
-    emissiveTexture = glow, emissiveColor = {r = 1, g = 1, b = 1, a = 1},
-})]]
+-- The middle of the panel, the side of the panel in meters, and how far in front of the panel a tap holds the lamp.
+MaterialTextures.center = m.vec3(0, 1.7, 0.08)
+MaterialTextures.side = 3
+MaterialTextures.lampReach = 0.9
+
+-- The textures the toggles turn on and off, each with the property of the material it fills and the texture it fills it with.
+MaterialTextures.slots = {
+    {id = 'normal', text = 'Normal texture', property = 'normalTexture', texture = 'bumps'},
+    {id = 'surface', text = 'Metallic and roughness texture', property = 'metallicRoughnessTexture', texture = 'surface'},
+    {id = 'occlusion', text = 'Occlusion texture', property = 'occlusionTexture', texture = 'surface'},
+    {id = 'glow', text = 'Emissive texture', property = 'emissiveTexture', texture = 'glow'},
+}
+
+MaterialTextures.code = [[
+panel.normalTexture = bumps
+panel.normalScale = 1.00
+panel.metallicRoughnessTexture = surface
+panel.occlusionTexture = surface
+panel.emissiveTexture = glow
+panel.emissiveStrength = 1.50]]
 
 -- Where a pixel lies in its tile, from 0 to 1 on each axis.
 function MaterialTextures.tileCoordinates(x, y)
-    local u = (x + 0.5) / kSize * kTiles % 1
-    local v = (y + 0.5) / kSize * kTiles % 1
+    local u = (x + 0.5) / MaterialTextures.size * MaterialTextures.tiles % 1
+    local v = (y + 0.5) / MaterialTextures.size * MaterialTextures.tiles % 1
     return u, v
 end
 
--- Paints the five images of the panel pixel by pixel: the color, the metallic and roughness with the occlusion in red, the normal and the glow.
+-- Paints the four images of the panel pixel by pixel: the color, the occlusion in red with the roughness in green and the metallic in blue, the normal and the glow.
 function MaterialTextures.paint()
-    local color = graphics.newImage(kSize, kSize, {r = 0, g = 0, b = 0, a = 1})
-    local surface = graphics.newImage(kSize, kSize, {r = 0, g = 0, b = 0, a = 1})
-    local bumps = graphics.newImage(kSize, kSize, {r = 0.5, g = 0.5, b = 1, a = 1})
-    local glow = graphics.newImage(kSize, kSize, {r = 0, g = 0, b = 0, a = 1})
-    for y = 0, kSize - 1 do
-        for x = 0, kSize - 1 do
+    local size = MaterialTextures.size
+    local color = graphics.newImage(size, size, {r = 0, g = 0, b = 0, a = 1})
+    local surface = graphics.newImage(size, size, {r = 0, g = 0, b = 0, a = 1})
+    local bumps = graphics.newImage(size, size, {r = 0.5, g = 0.5, b = 1, a = 1})
+    local glow = graphics.newImage(size, size, {r = 0, g = 0, b = 0, a = 1})
+    for y = 0, size - 1 do
+        for x = 0, size - 1 do
             local u, v = MaterialTextures.tileCoordinates(x, y)
             local edge = math.min(u, v, 1 - u, 1 - v)
             local grout = edge < 0.04
@@ -50,7 +66,7 @@ function MaterialTextures.paint()
                 surface:setPixel(x, y, {r = 1, g = 0.3, b = 1, a = 1})
             end
             -- The bevel tilts the normal toward the nearest edge of the tile.
-            if not grout and edge < kBevel then
+            if not grout and edge < MaterialTextures.bevel then
                 local nx, ny = 0, 0
                 if edge == u then
                     nx = -1
@@ -77,11 +93,12 @@ function MaterialTextures.paint()
     }
 end
 
--- A square panel of 3 meters that faces the camera, with texture coordinates and its tangents.
+-- A square panel that faces along positive `z`, with texture coordinates and its tangents.
 function MaterialTextures.makePanel()
+    local half = MaterialTextures.side / 2
     local normal = m.vec3(0, 0, 1)
     return graphics3d.newMesh({
-        positions = {m.vec3(-1.5, -1.5, 0), m.vec3(1.5, -1.5, 0), m.vec3(1.5, 1.5, 0), m.vec3(-1.5, 1.5, 0)},
+        positions = {m.vec3(-half, -half, 0), m.vec3(half, -half, 0), m.vec3(half, half, 0), m.vec3(-half, half, 0)},
         normals = {normal, normal, normal, normal},
         uv0 = {m.vec2(0, 1), m.vec2(1, 1), m.vec2(1, 0), m.vec2(0, 0)},
         indices = {1, 2, 3, 1, 3, 4},
@@ -90,67 +107,88 @@ function MaterialTextures.makePanel()
 end
 
 function MaterialTextures:enter()
-    self.time = 0
+    local world = self:renderWorld()
+    local pane = self.orbit.panes[1]
+    local center = MaterialTextures.center
     self.textures = MaterialTextures.paint()
-    self.material = graphics3d.newMaterial({emissiveColor = {r = 1, g = 1, b = 1, a = 1}, emissiveStrength = 1.5})
-    self.enabled = {normal = true, surface = true, glow = true}
+    self.enabled = {normal = true, surface = true, occlusion = true, glow = true}
+    self.glow = 1.5
+    self.panel = graphics3d.newMaterial({baseColorTexture = self.textures.color, emissiveColor = {r = 1, g = 1, b = 1, a = 1}})
     self:apply()
-    self.world = graphics3d.newRenderWorld()
-    self.world:add({mesh = MaterialTextures.makePanel(), materials = {self.material}})
-    self.world:addLight({type = 'hemisphere', color = {r = 0.6, g = 0.7, b = 0.9, a = 1}, groundColor = {r = 0.25, g = 0.22, b = 0.2, a = 1}, intensity = 0.6})
-    self.lamp = self.world:addLight({type = 'point', color = {r = 1, g = 0.85, b = 0.7, a = 1}, intensity = 6, range = 8})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 0, 4.2), clearColor = Test.stageColor})
-    self:place()
+    world:add({mesh = shapes.floor(12), materials = {graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.9})}})
+    -- The panel hangs on the front of a wall of plain stone, which the camera sees from behind too.
+    local stone = graphics3d.newMaterial({baseColor = {r = 0.45, g = 0.43, b = 0.4, a = 1}, roughness = 0.85})
+    world:add({mesh = shapes.box(1), materials = {stone}, transform = m.compose({0, center.y, 0}, nil, {MaterialTextures.side + 0.4, center.y * 2, 0.14})})
+    world:add({mesh = MaterialTextures.makePanel(), materials = {self.panel}, transform = m.compose(center)})
+    -- The sun shines low and dim, so the lamp shows the bevels and the strips glow.
+    pane.sun.intensity = 1
+    self.lamp = world:addLight({type = 'point', color = {r = 1, g = 0.85, b = 0.7, a = 1}, intensity = 10, range = 6, position = m.vec3(1, 2.3, 1.2)})
+    self.orbit:frame(m.box({-1.8, 0, -0.2}, {1.8, center.y * 2, 0.6}))
+    self:addHandle({id = 'lamp', text = 'Lamp', plane = 'wall', box = m.box({-2.5, 0.3, 0.4}, {2.5, 3.6, 2.5}), color = '#FFFF9E52', get = function() return self.lamp.position end, set = function(point) self.lamp.position = point end})
+
+    local toggles = {}
+    for _, slot in ipairs(MaterialTextures.slots) do
+        toggles[#toggles + 1] = ui.toggle{id = slot.id, text = slot.text, checked = true, onChange = function(event)
+            self.enabled[slot.id] = event.checked
+            self:apply()
+        end}
+    end
+    toggles[#toggles + 1] = ui.formField{label = 'Normal scale', ui.slider{id = 'normalScale', min = 0, max = 2, value = 1, showValue = true, onChange = function(event) self.panel.normalScale = event.value end}}
+    toggles[#toggles + 1] = ui.formField{label = 'Glow', ui.slider{id = 'glowStrength', min = 0, max = 6, value = self.glow, showValue = true, onChange = function(event)
+        self.glow = event.value
+        self:apply()
+    end}}
     self:frame({
-        hint = 'The lamp circles the panel: the bevels of the tiles catch its light on the side that faces it, the polished tiles shine while the grout stays matte, and the strips glow in the dark.',
-        code = kCode,
-        controls = {
-            ui.toggle{id = 'normal', text = 'Normal texture', checked = true, onChange = function(event) self:toggle('normal', event.checked) end},
-            ui.toggle{id = 'surface', text = 'Metallic, roughness and occlusion', checked = true, onChange = function(event) self:toggle('surface', event.checked) end},
-            ui.toggle{id = 'glow', text = 'Emissive texture', checked = true, onChange = function(event) self:toggle('glow', event.checked) end},
-        },
-        focus = 'normal',
+        hint = 'The bevels of the tiles catch the lamp on the side that faces it, the polished tiles mirror it while the grout stays matte, the grout darkens where the sky reaches it less, and the strips glow whatever lights them.',
+        act = 'Hold the lamp in front of a point of the panel',
+        controls = toggles,
     })
 end
 
-function MaterialTextures:toggle(name, enabled)
-    self.enabled[name] = enabled
-    self:apply()
-end
-
--- Sets the textures that are on, and takes away those that are off.
+-- Sets the textures that are on and takes away those that are off. Without its texture the emissive color would light the whole panel, so the glow goes out with it.
 function MaterialTextures:apply()
-    local material, textures, enabled = self.material, self.textures, self.enabled
-    material.baseColorTexture = textures.color
-    material.normalTexture = enabled.normal and textures.bumps or nil
-    material.metallicRoughnessTexture = enabled.surface and textures.surface or nil
-    material.occlusionTexture = enabled.surface and textures.surface or nil
-    material.emissiveTexture = enabled.glow and textures.glow or nil
-    material.emissiveStrength = enabled.glow and 1.5 or 0
+    for _, slot in ipairs(MaterialTextures.slots) do
+        self.panel[slot.property] = self.enabled[slot.id] and self.textures[slot.texture] or nil
+    end
+    self.panel.emissiveStrength = self.enabled.glow and self.glow or 0
 end
 
-function MaterialTextures:place()
-    local time = self.time
-    self.lamp.position = m.vec3(math.cos(time) * 1.6, math.sin(time) * 1.6, 1)
+-- A tap or the action button holds the lamp a little in front of the point of the panel that it meets.
+function MaterialTextures:act(ray)
+    local center, half = MaterialTextures.center, MaterialTextures.side / 2
+    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 0, 1), center))
+    if hit and math.abs(hit.point.x - center.x) <= half and math.abs(hit.point.y - center.y) <= half then
+        self.lamp.position = hit.point + m.vec3(0, 0, MaterialTextures.lampReach)
+    end
+end
+
+-- The card follows the textures, the scale of the normals, the glow and the lamp on screen, written again only when a value it shows changes.
+function MaterialTextures:showCode()
+    local lines = {}
+    for _, slot in ipairs(MaterialTextures.slots) do
+        lines[#lines + 1] = string.format('panel.%s = %s', slot.property, self.enabled[slot.id] and slot.texture or 'nil')
+        if slot.id == 'normal' then
+            lines[#lines + 1] = string.format('panel.normalScale = %.2f', self.panel.normalScale)
+        end
+    end
+    lines[#lines + 1] = string.format('panel.emissiveStrength = %.2f', self.panel.emissiveStrength)
+    local lamp = self.lamp.position
+    lines[#lines + 1] = string.format('lamp.position = m.vec3(%.2f, %.2f, %.2f)', lamp.x, lamp.y, lamp.z)
+    local source = table.concat(lines, '\n')
+    if source ~= self.shownCode then
+        self.shownCode = source
+        self:setCode(source)
+    end
 end
 
 function MaterialTextures:update(dt)
     MaterialTextures.super.update(self, dt)
-    self.time = self.time + dt
-    self:place()
-end
-
--- The view covers the play area, whose place on the screen the camera takes as a share of the visible area.
-function MaterialTextures:render()
-    graphics2d.beginScreen({order = -1})
-    local visible = viewport.visibleRect()
-    graphics2d.drawRect(visible, ui.themeColor('background'))
-    local stage = self.stage
-    if not stage then
-        return
+    self:showCode()
+    local count = 0
+    for _, enabled in pairs(self.enabled) do
+        count = count + (enabled and 1 or 0)
     end
-    self.eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
-    graphics3d.render(self.world, self.eye)
+    self:status(string.format('Textures on %d of 4, normal scale %.2f, glow %.2f', count, self.panel.normalScale, self.panel.emissiveStrength))
 end
 
 return MaterialTextures

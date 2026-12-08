@@ -1,71 +1,115 @@
--- Bloom and glow: neon tubes, glowing panels from 2 to 40 times white and a polished ball at night, whose bright light spreads a glow around itself through the bloom of the camera, physical by default, with a threshold for a stylized look, or none.
+-- Bloom and glow: neon tubes, glowing panels from 2 to 40 times white, a polished ball and a glowing orb at night, whose bright light spreads a glow around itself through a bloom of the camera. The person turns the bloom on and off, sets its intensity, its threshold and the levels that spread it, drags the orb across the floor and sets how bright it glows. The code card shows the calls with the values on screen.
 local debugging = require('haylen.debug')
-local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
-local viewport = require('haylen.viewport')
 
+local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
 local shapes = require('categories.graphics-3d.shapes')
 
-local Bloom = haylen.class('Bloom', Test)
+local Bloom = haylen.class('Bloom', Stage3D)
 
-local kModes = {{id = 'bloom', text = 'Physical bloom'}, {id = 'neon', text = 'Threshold of white'}, {id = 'none', text = 'No bloom'}}
-local kIntensities = {{id = '0.04', text = 'Intensity 0.04'}, {id = '0.1', text = 'Intensity 0.1'}, {id = '0.2', text = 'Intensity 0.2'}}
+Bloom.yaw = math.rad(-15)
+Bloom.pitch = math.rad(18)
 
-local kCode = [[
-camera.postEffects = {'bloom'}
-local neon = graphics3d.newBloom({intensity = 0.1, threshold = 1, knee = 0.3})
-graphics3d.addPostEffect('neon', neon, {owner = self})
-camera.postEffects = {'neon'}]]
+-- How bright each panel glows, in times white, the height the orb floats at and the part of the floor it stays over.
+Bloom.strengths = {2, 6, 15, 40}
+Bloom.orbHeight = 0.5
+Bloom.orbBox = m.box({-3.5, Bloom.orbHeight, -1}, {3.5, Bloom.orbHeight, 2.5})
+
+-- The color of the orb, which its light shares.
+Bloom.orbColor = {r = 0.55, g = 1, b = 0.7, a = 1}
+
+Bloom.code = [[
+local glow = graphics3d.newBloom({intensity = 0.04, threshold = 0.00, levels = 6})
+graphics3d.addPostEffect('glow', glow, {owner = self})
+camera.postEffects = {'glow'}
+orb.emissiveStrength = 20]]
 
 function Bloom:enter()
     self.time = 0
-    self.world = graphics3d.newRenderWorld()
+    local world = self:renderWorld()
+    local pane = self.orbit.panes[1]
     local ground = graphics3d.newMaterial({baseColor = {r = 0.08, g = 0.08, b = 0.1, a = 1}, roughness = 0.35})
     local chrome = graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.9, b = 0.92, a = 1}, metallic = 1, roughness = 0.15})
-    self.world:add({mesh = shapes.floor(12), materials = {ground}})
-    self.world:add({mesh = shapes.sphere(0.45), materials = {chrome}, transform = m.compose({0.9, 0.45, 0.6})})
+    world:add({mesh = shapes.floor(12), materials = {ground}})
+    world:add({mesh = shapes.sphere(0.45), materials = {chrome}, transform = m.compose({0.9, 0.45, 0.6})})
     local panel = shapes.box(1)
-    local strengths = {2, 6, 15, 40}
-    for index, strength in ipairs(strengths) do
+    self.panels = {}
+    for index, strength in ipairs(Bloom.strengths) do
         local glow = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 1, g = 0.85, b = 0.6, a = 1}, emissiveStrength = strength})
-        self.world:add({mesh = panel, materials = {glow}, transform = m.compose({-2.1 + index * 0.75, 1.6, -1.2}, nil, {0.5, 0.5, 0.05})})
+        self.panels[index] = m.vec3(-2.6 + index * 1.05, 1.6, -1.2)
+        world:add({mesh = panel, materials = {glow}, transform = m.compose(self.panels[index], nil, {0.7, 0.7, 0.05})})
     end
     local pink = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 1, g = 0.2, b = 0.6, a = 1}, emissiveStrength = 12})
     local cyan = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 0.2, g = 0.85, b = 1, a = 1}, emissiveStrength = 12})
-    self.tubes = {
-        self.world:add({mesh = panel, materials = {pink}}),
-        self.world:add({mesh = panel, materials = {cyan}}),
-    }
-    self.world:addLight({type = 'hemisphere', color = {r = 0.12, g = 0.14, b = 0.22, a = 1}, groundColor = {r = 0.04, g = 0.03, b = 0.05, a = 1}, intensity = 1})
-    self.world:addLight({type = 'point', color = {r = 1, g = 0.3, b = 0.7, a = 1}, intensity = 6, position = m.vec3(-0.8, 0.6, 0.6), range = 6})
-    self.neon = graphics3d.newBloom({intensity = 0.1, threshold = 1, knee = 0.3})
-    graphics3d.addPostEffect('neonGlow', self.neon, {owner = self})
-    self.physical = graphics3d.newBloom()
-    graphics3d.addPostEffect('physicalGlow', self.physical, {owner = self})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 1.3, 4), clearColor = {r = 0.01, g = 0.01, b = 0.02, a = 1}, antialiasing = 'temporal', postEffects = {'physicalGlow'}})
-    self.eye:lookAt(m.vec3(0, 0.9, -0.5))
+    self.tubes = {world:add({mesh = panel, materials = {pink}}), world:add({mesh = panel, materials = {cyan}})}
+    world:addLight({type = 'point', color = {r = 1, g = 0.3, b = 0.7, a = 1}, intensity = 6, position = m.vec3(-0.8, 0.6, 0.6), range = 6})
+
+    self.orbMaterial = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = Bloom.orbColor, emissiveStrength = 20})
+    self.orbPoint = m.vec3(-1.6, Bloom.orbHeight, 1.2)
+    self.orb = world:add({mesh = shapes.sphere(0.18), materials = {self.orbMaterial}, castsShadows = false})
+    self.orbLight = world:addLight({type = 'point', color = Bloom.orbColor, intensity = 4, range = 4})
+
+    -- The night keeps a faint moon and a dark sky, so only what glows stands out.
+    pane.sky.color = {r = 0.12, g = 0.14, b = 0.22, a = 1}
+    pane.sky.groundColor = {r = 0.04, g = 0.03, b = 0.05, a = 1}
+    pane.sky.intensity = 0.6
+    pane.sun.color = {r = 0.6, g = 0.7, b = 1, a = 1}
+    pane.sun.intensity = 0.15
+    local eye = self:eye()
+    eye.clear = 'color'
+    eye.clearColor = {r = 0.01, g = 0.01, b = 0.02, a = 1}
+    eye.antialiasing = 'temporal'
+    self.glow = graphics3d.newBloom()
+    graphics3d.addPostEffect('glow', self.glow, {owner = self})
+    eye.postEffects = {'glow'}
+    self.orbit:frame(m.box({-2.6, 0, -1.4}, {2.6, 2.1, 1.8}))
+
+    self:addHandle({id = 'orb', text = 'Orb', box = Bloom.orbBox, color = Test.green, get = function() return self.orbPoint end, set = function(point) self.orbPoint = point end})
     self:frame({
-        hint = 'The panels glow more the brighter they are: the dimmest, twice white, barely glows with the physical bloom, and the brightest spreads a wide halo. The threshold of white makes everything above white glow strongly and nothing below it, and the ball reflects the tubes with a glow of its own.',
-        code = kCode,
+        hint = 'The panels glow more the brighter they are: the one at twice white barely glows with the physical bloom, which has no threshold, and the one at 40 times white spreads a wide halo. A threshold of 1 keeps everything under white from glowing, so the tubes and the panels glow strongly and the ball only where it mirrors them. More levels spread the glow farther.',
+        act = 'Put the orb where you point',
         controls = {
-            ui.formField{label = 'Bloom', ui.stepper{id = 'mode', items = kModes, selected = 'bloom', onChange = function(event) self:choose(event.value) end}},
-            ui.formField{label = 'Intensity', ui.stepper{id = 'intensity', items = kIntensities, selected = '0.04', onChange = function(event) self.physical.intensity = tonumber(event.value) end}},
+            ui.toggle{id = 'bloom', text = 'Bloom', checked = true, onChange = function(event) self:eye().postEffects = event.checked and {'glow'} or {} end},
+            ui.formField{label = 'Intensity', ui.slider{id = 'intensity', min = 0, max = 0.3, value = self.glow.intensity, showValue = true, onChange = function(event) self.glow.intensity = event.value end}},
+            ui.formField{label = 'Threshold', ui.slider{id = 'threshold', min = 0, max = 4, value = self.glow.threshold, showValue = true, onChange = function(event) self.glow.threshold = event.value end}},
+            ui.formField{label = 'Levels', ui.stepper{id = 'levels', min = 1, max = 8, value = self.glow.levels, onChange = function(event) self.glow.levels = event.value end}},
+            ui.formField{label = 'Brightness of the orb', ui.slider{id = 'orb', min = 0, max = 60, step = 1, value = 20, showValue = true, decimals = 0, onChange = function(event) self:brighten(event.value) end}},
         },
-        focus = 'mode',
     })
 end
 
-function Bloom:choose(mode)
-    if mode == 'bloom' then
-        self.eye.postEffects = {'physicalGlow'}
-    elseif mode == 'neon' then
-        self.eye.postEffects = {'neonGlow'}
-    else
-        self.eye.postEffects = {}
+-- The orb lights the floor around it by as much as it glows.
+function Bloom:brighten(strength)
+    self.orbMaterial.emissiveStrength = strength
+    self.orbLight.intensity = strength / 5
+end
+
+-- A tap or the action button puts the orb over the point of the floor that the ray meets.
+function Bloom:act(ray)
+    local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), self.orbPoint))
+    if hit then
+        local box = Bloom.orbBox
+        self.orbPoint = m.vec3(m.clamp(hit.point.x, box.min.x, box.max.x), Bloom.orbHeight, m.clamp(hit.point.z, box.min.z, box.max.z))
+    end
+end
+
+-- The card follows the bloom and the orb on screen, written again only when a value it shows changes.
+function Bloom:showCode()
+    local glow = self.glow
+    local lines = {
+        string.format('local glow = graphics3d.newBloom({intensity = %.2f, threshold = %.2f, levels = %d})', glow.intensity, glow.threshold, glow.levels),
+        "graphics3d.addPostEffect('glow', glow, {owner = self})",
+        #self:eye().postEffects > 0 and "camera.postEffects = {'glow'}" or 'camera.postEffects = {}',
+        string.format('orb.emissiveStrength = %d', math.floor(self.orbMaterial.emissiveStrength + 0.5)),
+    }
+    local source = table.concat(lines, '\n')
+    if source ~= self.shownCode then
+        self.shownCode = source
+        self:setCode(source)
     end
 end
 
@@ -75,21 +119,21 @@ function Bloom:update(dt)
     local swing = math.sin(self.time * 0.8) * 0.4
     self.tubes[1].transform = m.compose({-0.9, 0.9 + swing * 0.3, 0.2}, m.fromAxisAngle(m.vec3(0, 0, 1), 0.3 + swing), {1.2, 0.06, 0.06})
     self.tubes[2].transform = m.compose({1.6, 1.0, -0.4}, m.fromAxisAngle(m.vec3(0, 0, 1), 1.2 - swing), {1, 0.06, 0.06})
+    self.orb.transform = m.compose(self.orbPoint)
+    self.orbLight.position = self.orbPoint
+    self:showCode()
     local rendering = debugging.stats().rendering
-    self:status(string.format('Passes %d, effects %d', rendering.passes or 0, rendering.effects3D or 0))
+    self:status(string.format('Effects %d, passes %d, orb at %d times white', rendering.effects3D or 0, rendering.passes or 0, math.floor(self.orbMaterial.emissiveStrength + 0.5)))
 end
 
--- The view covers the play area, whose place on the screen the camera takes as a share of the visible area.
-function Bloom:render()
-    graphics2d.beginScreen({order = -1})
-    local visible = viewport.visibleRect()
-    graphics2d.drawRect(visible, ui.themeColor('background'))
-    local stage = self.stage
-    if not stage then
-        return
+-- Each panel names the emissive strength it glows with under it.
+function Bloom:draw(area)
+    for index, strength in ipairs(Bloom.strengths) do
+        local x, y, depth = self:eye():project(self.panels[index] - m.vec3(0, 0.5, 0))
+        if depth > 0 then
+            Test.caption(string.format('Strength %d', strength), x, y, {size = 16, color = Test.ink, anchor = {0.5, 0}, wrap = false, layer = 40})
+        end
     end
-    self.eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
-    graphics3d.render(self.world, self.eye)
 end
 
 return Bloom

@@ -1,8 +1,9 @@
--- Soft bodies in 3D: two long curtains that face the camera and hang from their rails, solved in one pass each step, the first without tethers, which stretches under its own weight past the line of its length, and the second with tethers, which keeps its length, and below them a jelly box and a balloon that land on the floor and a rope tied to a crane that swings it.
+-- Soft bodies in 3D: two long curtains that face the camera and hang from their rails, solved in one pass each step at the start, the first without tethers, which stretches under its own weight past the line of its length, and the second with tethers, which keeps its length, and below them a jelly box and a balloon that land on the floor and a rope tied to a crane that swings it. The person sets the passes of the curtains, blows wind through them, fills and empties the balloon, drags the crane and sets its swing, throws balls into the soft bodies and builds the scene again.
 local collections = require('haylen.collections')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
+local ui = require('haylen.ui')
 
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
@@ -10,60 +11,135 @@ local SoftBodies = haylen.class('SoftBodies3D', PhysicsView3D)
 
 SoftBodies.panes = 2
 
-SoftBodies.code = [[
-local curtain = world:addSoftBody({shape = physics3d.newCloth({width = 2, height = 4,
-    columns = 9, rows = 33, pin = 'topEdge', tether = 'geodesic'}), position = {0, 7, 0}, iterations = 1})
-local balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.5,
-    rings = 8, segments = 16, mass = 20}), position = {2, 1.5, 0}, pressure = 267})
-rope:attach(1, crane)]]
-
--- The time after which every run checks that the curtain without tethers stretches, the one with tethers keeps its length, the jelly and the balloon rest on the floor, and the pressure holds the balloon round.
+-- The time after which a run that the person left alone checks that the curtain without tethers stretches, the one with tethers keeps its length, the jelly and the balloon rest on the floor, and the pressure holds the balloon round.
 SoftBodies.checkTime = 1.5
 
 -- The rail of each curtain, which hangs four meters down to the line of its length.
 SoftBodies.rail = 10
 SoftBodies.length = 4
 
+-- The pressure that fills the balloon at the start, and where the crane hangs the rope at the start.
+SoftBodies.pressure = 267
+SoftBodies.craneHome = m.vec3(4, 6, 0)
+
+-- The box of air around each curtain that the wind blows through, toward the camera.
+SoftBodies.windCenter = {-3, 8, 0}
+SoftBodies.windSize = {4, 8, 6}
+
 function SoftBodies:enter()
+    self.passes = 1
+    self.wind = 0
+    self.pressure = SoftBodies.pressure
+    self.swing = 0.8
+    self:build()
+    self:look({pitch = math.rad(20)})
+    self:addHandle({id = 'crane', text = 'Crane', pane = 2, box = m.box({-5, 6, -1.6}, {5.5, 6, 1.6}), get = function() return self.craneBase end, set = function(point) self.craneBase = point end})
     self:frame{
-        code = SoftBodies.code,
-        hint = 'The curtains face the camera, and the green line under each one marks its length at rest. The status shows how much longer than at rest each curtain hangs, the volume of the balloon and whether it sleeps once it comes to rest. Drag to turn the view and use the wheel or a pinch to move it.',
+        code = self:source(),
+        hint = 'The curtains face the camera, and the green line under each one marks its length at rest. Give the curtains more passes to see the one without tethers hold its length better, blow wind through them, let the air out of the balloon and swing the rope from the crane. Balls push every soft body they meet.',
+        controls = {
+            ui.formField{label = 'Passes of the curtains', ui.slider{id = 'passes', min = 1, max = 20, step = 1, value = self.passes, showValue = true, decimals = 0, onChange = function(event) self:setPasses(event.value) end}},
+            ui.formField{label = 'Wind in meters a second', ui.slider{id = 'wind', min = 0, max = 12, step = 1, value = self.wind, showValue = true, decimals = 0, onChange = function(event) self:setWind(event.value) end}},
+            ui.formField{label = 'Pressure of the balloon', ui.slider{id = 'pressure', min = 0, max = 600, step = 10, value = self.pressure, showValue = true, decimals = 0, onChange = function(event) self:setPressure(event.value) end}},
+            ui.formField{label = 'Swing of the crane in meters', ui.slider{id = 'swing', min = 0, max = 2, step = 0.1, value = self.swing, showValue = true, decimals = 1, onChange = function(event) self:setSwing(event.value) end}},
+            ui.button{id = 'build', text = 'Build again', onClick = function() self:build() end},
+        },
     }
+end
+
+-- Builds both worlds again with the values of the controls, with the crane back at its place.
+function SoftBodies:build()
+    for _, half in ipairs(self.halves or {}) do
+        half.world:destroy()
+    end
+    self:clear()
     self.halves = {}
+    self.craneBase = SoftBodies.craneHome
     for index, tether in ipairs({'none', 'geodesic'}) do
         local world = physics3d.newWorld({owner = self})
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({12, 1, 4}), position = {0, -0.5, 0}})
-        local curtain = world:addSoftBody({shape = physics3d.newCloth({width = 2, height = SoftBodies.length, columns = 9, rows = 33, pin = 'topEdge', tether = tether, stretchCompliance = 0.001}), position = {-3, SoftBodies.rail - SoftBodies.length / 2, 0}, iterations = 1, linearDamping = 0.5})
-        local half = {world = world, statics = {floor}, curtain = curtain, positions = collections.newFloatBuffer(curtain.vertexCount * 3), pane = index}
-        self:show(floor, {pane = half.pane})
-        self:showSoft(curtain, {pane = half.pane})
+        -- The curtains never sleep, so the wind, which never wakes what it blows on, always reaches them.
+        local curtain = world:addSoftBody({shape = physics3d.newCloth({width = 2, height = SoftBodies.length, columns = 9, rows = 33, pin = 'topEdge', tether = tether, stretchCompliance = 0.001}), position = {-3, SoftBodies.rail - SoftBodies.length / 2, 0}, iterations = self.passes, linearDamping = 0.5, sleepEnabled = false})
+        local wind = world:addForceField({kind = 'wind', position = SoftBodies.windCenter, size = SoftBodies.windSize, direction = {0, 0, 1}, strength = self.wind, enabled = self.wind > 0})
+        local half = {world = world, curtain = curtain, wind = wind, positions = collections.newFloatBuffer(curtain.vertexCount * 3)}
+        self:show(floor, {pane = index})
+        self:showSoft(curtain, {pane = index})
         -- The rail holds the curtain, and the line under it marks the length of the curtain at rest.
-        self:showLine(m.vec3(-4.2, SoftBodies.rail, 0), m.vec3(-1.8, SoftBodies.rail, 0), 'static', half.pane)
-        self:showLine(m.vec3(-4.3, SoftBodies.rail - SoftBodies.length, 0), m.vec3(-1.7, SoftBodies.rail - SoftBodies.length, 0), 'good', half.pane)
+        self:showLine(m.vec3(-4.2, SoftBodies.rail, 0), m.vec3(-1.8, SoftBodies.rail, 0), 'static', index)
+        self:showLine(m.vec3(-4.3, SoftBodies.rail - SoftBodies.length, 0), m.vec3(-1.7, SoftBodies.rail - SoftBodies.length, 0), 'good', index)
         if index == 2 then
             half.jelly = world:addSoftBody({shape = physics3d.newSoftBox({size = {0.8, 0.8, 0.8}, resolution = 4, volumeCompliance = 0.0001}), position = {0, 3, 0}})
-            half.balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.5, rings = 8, segments = 16, mass = 20}), position = {2, 1.5, 0}, pressure = 267})
-            half.crane = world:addBody({type = 'kinematic', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = {4, 6, 0}})
+            half.balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.5, rings = 8, segments = 16, mass = 20}), position = {2, 1.5, 0}, pressure = self.pressure})
+            half.crane = world:addBody({type = 'kinematic', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = self.craneBase})
             half.rope = world:addSoftBody({shape = physics3d.newRope({start = {4, 5.9, 0}, ['end'] = {4, 3.9, 0}, segments = 12, pinStart = false}), vertexRadius = 0.05})
             half.rope:attach(1, half.crane)
-            half.statics[#half.statics + 1] = half.crane
-            self:show(half.crane, {pane = half.pane, color = 'hot'})
+            self:show(half.crane, {pane = index, color = 'hot'})
             for _, body in ipairs({half.jelly, half.balloon, half.rope}) do
-                self:showSoft(body, {pane = half.pane})
+                self:showSoft(body, {pane = index})
             end
         end
+        self:reach(world, {pane = index})
         self.halves[index] = half
     end
-    self:look({pitch = math.rad(20)})
     self.time = 0
-    self.still = m.quat()
     self.checked = false
 end
 
+function SoftBodies:setPasses(value)
+    self.passes = value
+    for _, half in ipairs(self.halves) do
+        half.curtain.iterations = value
+    end
+    self:changed()
+end
+
+-- Wind of no speed would still drag the curtains toward still air, so the field stops instead.
+function SoftBodies:setWind(value)
+    self.wind = value
+    for _, half in ipairs(self.halves) do
+        half.wind.strength = value
+        half.wind.enabled = value > 0
+    end
+    self:changed()
+end
+
+-- A new pressure wakes the balloon, so it fills or empties at once.
+function SoftBodies:setPressure(value)
+    self.pressure = value
+    local balloon = self.halves[2].balloon
+    balloon.pressure = value
+    balloon.awake = true
+    self:changed()
+end
+
+function SoftBodies:setSwing(value)
+    self.swing = value
+    self:changed()
+end
+
+function SoftBodies:changed()
+    self.tuned = true
+    self:setCode(self:source())
+end
+
+-- The calls of the world on the right with the values of the controls.
+function SoftBodies:source()
+    local lines = {
+        "local curtain = world:addSoftBody({shape = physics3d.newCloth({width = 2, height = 4, columns = 9, rows = 33,",
+        string.format("    pin = 'topEdge', tether = 'geodesic'}), position = {-3, 8, 0}, iterations = %d})", self.passes),
+        "local wind = world:addForceField({kind = 'wind', position = {-3, 8, 0}, size = {4, 8, 6}, direction = {0, 0, 1}})",
+        self.wind > 0 and string.format('wind.strength = %d', self.wind) or 'wind.enabled = false',
+        string.format('balloon.pressure = %d', self.pressure),
+        'rope:attach(1, crane)',
+    }
+    return table.concat(lines, '\n')
+end
+
+-- The crane swings around the place where the person put it.
 function SoftBodies:fixedUpdate(step)
     self.time = self.time + step
     local crane = self.halves[2].crane
-    crane:moveTo({4 + math.sin(self.time) * 0.8, 6, 0}, self.still, step)
+    crane:moveTo(self.craneBase + m.vec3(math.sin(self.time) * self.swing, 0, 0), m.quat(), step)
     for _, half in ipairs(self.halves) do
         half.world:step(step)
     end
@@ -83,7 +159,7 @@ function SoftBodies:update(dt)
     SoftBodies.super.update(self, dt)
     local right = self.halves[2]
     self:status(string.format('The curtain without tethers hangs %.0f cm longer than at rest, the one with tethers %.0f cm. The balloon holds %.2f cubic meters and %s.', self:stretch(self.halves[1]) * 100, self:stretch(right) * 100, right.balloon.volume, right.balloon.awake and 'moves' or 'sleeps'))
-    if self.time >= SoftBodies.checkTime and not self.checked then
+    if self.time >= SoftBodies.checkTime and not self.checked and not self.tuned and not self.touched then
         self.checked = true
         local loose, tethered = self:stretch(self.halves[1]), self:stretch(right)
         self:check('tethers', loose > 0.1 and tethered < 0.03, 'Tethers keep the curtain at its length', string.format('The curtain without tethers hangs %.0f cm longer than at rest, the one with tethers %.1f cm.', loose * 100, tethered * 100))
