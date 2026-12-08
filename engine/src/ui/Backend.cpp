@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cfloat>
 #include <cmath>
 #include <cstring>
@@ -495,46 +496,42 @@ float Backend::getFontHeight(std::string_view name, float size, bool bold, bool 
     return size * findFace(name, bold, italic).height;
 }
 
-void Backend::handleEvent(const platform::Event& event, const graphics::Viewport& viewport) {
+// A native field edits the focused text itself, so its editing keys reach ImGui only as the actions the platform reports.
+void Backend::handleKey(const KeyEvent& event) {
     makeCurrent();
     ImGuiIO& io = ImGui::GetIO();
-    switch (event.type) {
-    case platform::Event::Type::KeyDown:
-    case platform::Event::Type::KeyUp: {
-        io.AddKeyEvent(ImGuiMod_Ctrl, event.modifiers.control);
-        io.AddKeyEvent(ImGuiMod_Shift, event.modifiers.shift);
-        io.AddKeyEvent(ImGuiMod_Alt, event.modifiers.alt);
-        io.AddKeyEvent(ImGuiMod_Super, event.modifiers.super);
+    io.AddKeyEvent(ImGuiMod_Ctrl, event.modifiers.control);
+    io.AddKeyEvent(ImGuiMod_Shift, event.modifiers.shift);
+    io.AddKeyEvent(ImGuiMod_Alt, event.modifiers.alt);
+    io.AddKeyEvent(ImGuiMod_Super, event.modifiers.super);
 
-        // A native field edits the focused text itself, so its editing keys reach ImGui only as the actions the platform reports.
-        const ImGuiKey key = toImGuiKey(event.key);
-        const bool native = event.type == platform::Event::Type::KeyDown && textSession->isNativeEditing() && isEditKey(key);
-        if (key == ImGuiKey_None || native) {
-            break;
-        }
-
-        if (event.repeat && io.ConfigKeyRepeatFromBackend) {
-            io.AddKeyRepeatEvent(key);
-        } else {
-            io.AddKeyEvent(key, event.type == platform::Event::Type::KeyDown);
-        }
-
-        break;
+    const ImGuiKey key = toImGuiKey(event.key);
+    const bool native = event.down && textSession->isNativeEditing() && isEditKey(key);
+    if (key == ImGuiKey_None || native) {
+        return;
     }
-    case platform::Event::Type::Character:
+
+    if (event.repeat && io.ConfigKeyRepeatFromBackend) {
+        io.AddKeyRepeatEvent(key);
+    } else {
+        io.AddKeyEvent(key, event.down);
+    }
+}
+
+void Backend::handleText(const TextEvent& event) {
+    makeCurrent();
+    switch (event.kind) {
+    case TextEvent::Kind::Character:
         if (!textSession->isNativeEditing() && event.character >= 32 && event.character != 127) {
-            io.AddInputCharacter(static_cast<unsigned int>(event.character));
+            ImGui::GetIO().AddInputCharacter(static_cast<unsigned int>(event.character));
         }
 
         break;
-    case platform::Event::Type::TextEdited:
-        textSession->receiveEdit(event.textEdit);
+    case TextEvent::Kind::Edit:
+        textSession->receiveEdit(event.edit);
         break;
-    case platform::Event::Type::TextAction:
+    case TextEvent::Kind::Action:
         handleTextAction(event);
-        break;
-    default:
-        handlePointer(event, viewport);
         break;
     }
 }
@@ -552,47 +549,35 @@ void Backend::setKeyboardArea(const math::Rect& designArea) {
     textSession->setKeyboardFrame(designArea.isEmpty() ? math::Rect{} : math::Rect::fromMinMax(toUi(designArea.getMin()), toUi(designArea.getMax())));
 }
 
-// The mouse that a finger drives for the app never reaches ImGui, which follows the finger itself, so a drag of the finger scrolls the area under it.
-void Backend::handlePointer(const platform::Event& event, const graphics::Viewport& viewport) {
-    if (event.fromTouch) {
-        return;
+void Backend::handlePointer(const PointerEvent& event) {
+    makeCurrent();
+    if (event.device == PointerEvent::Device::Touch) {
+        handleTouch(event);
+    } else {
+        handleMouse(event);
     }
+}
 
-    ImGuiIO& io = ImGui::GetIO();
-    // clang-format off
-    const auto locate = [&](math::Vec2 framebufferPoint) {
-        pointerPosition = framebufferPoint;
-        return toUi(viewport.toDesign(framebufferPoint));
-    };
-
-    const auto place = [&](math::Vec2 framebufferPoint) {
-        const math::Vec2 point = locate(framebufferPoint);
-        io.AddMousePosEvent(point.x, point.y);
-        return point;
-    };
-
-    const auto placeMouse = [&](math::Vec2 framebufferPoint) {
-        const math::Vec2 point = locate(framebufferPoint);
-        addMouse({.kind = MouseInput::Kind::Position, .value = point});
-        return point;
-    };
-    // clang-format on
-
-    switch (event.type) {
-    case platform::Event::Type::MouseMove:
-        placeMouse(event.position);
+// A pen moves the pointer of ImGui as the mouse does.
+void Backend::handleMouse(const PointerEvent& event) {
+    using Kind = PointerEvent::Kind;
+    switch (event.kind) {
+    case Kind::Move:
+        pointerPosition = event.framebufferPosition;
+        addMouse({.kind = MouseInput::Kind::Position, .value = event.position});
         break;
-    case platform::Event::Type::MouseDown:
-    case platform::Event::Type::MouseUp: {
-        if (event.type == platform::Event::Type::MouseDown) {
+    case Kind::Down:
+    case Kind::Up:
+    case Kind::Cancel:
+        if (event.kind == Kind::Down) {
             ++pressCount;
         }
 
-        const math::Vec2 point = placeMouse(event.position);
-        addMouse({.kind = MouseInput::Kind::Button, .value = point, .button = static_cast<int>(event.mouseButton), .down = event.type == platform::Event::Type::MouseDown});
+        pointerPosition = event.framebufferPosition;
+        addMouse({.kind = MouseInput::Kind::Position, .value = event.position});
+        addMouse({.kind = MouseInput::Kind::Button, .value = event.position, .button = static_cast<int>(event.button), .down = event.kind == Kind::Down});
         break;
-    }
-    case platform::Event::Type::MouseScroll: {
+    case Kind::Wheel: {
         // Shift turns a wheel that only scrolls up and down sideways for the components, as macOS does for every app, and the ImGui windows of the app take the scroll as it came in steps of ImGui, since ImGui turns it with Shift itself.
         const bool sideways = !event.preciseScroll && event.modifiers.shift && event.scroll.x == 0.0F;
         scrollArbiter->addWheel(sideways ? math::Vec2{event.scroll.y, 0.0F} : event.scroll, event.preciseScroll, event.scrollPhase);
@@ -600,78 +585,85 @@ void Backend::handlePointer(const platform::Event& event, const graphics::Viewpo
         addMouse({.kind = MouseInput::Kind::Wheel, .value = steps});
         break;
     }
-    case platform::Event::Type::MouseLeave:
+    case Kind::Leave:
         addMouse({.kind = MouseInput::Kind::Position, .value = {-FLT_MAX, -FLT_MAX}});
         pointerPosition.reset();
         break;
-    default:
+    case Kind::Enter:
         break;
     }
+}
 
-    // ImGui follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app. While a field edits, a finger that presses outside it is held from ImGui, so ImGui never ends the editing at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop reaches ImGui, as a tap that ends the editing and presses what it tapped.
-    const std::span<const platform::TouchPoint> touches(event.touches.data(), event.touchCount);
-    switch (event.type) {
-    case platform::Event::Type::TouchBegan:
+// ImGui follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app. While a field edits, a finger that presses outside it is held from ImGui, so ImGui never ends the editing at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop reaches ImGui, as a tap that ends the editing and presses what it tapped.
+void Backend::handleTouch(const PointerEvent& event) {
+    ImGuiIO& io = ImGui::GetIO();
+    // clang-format off
+    const auto place = [&] {
+        pointerPosition = event.framebufferPosition;
+        io.AddMousePosEvent(event.position.x, event.position.y);
+    };
+    // clang-format on
+
+    switch (event.kind) {
+    case PointerEvent::Kind::Down:
         ++pressCount;
-        for (const platform::TouchPoint& touch : touches) {
-            if (primaryTouch && touch.changed && touch.id != *primaryTouch) {
-                touchShared = true;
-            }
-
-            if (!primaryTouch && touch.changed) {
-                primaryTouch = touch.id;
-                touchShared = false;
-                io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-                const math::Vec2 point = place(touch.position);
-
-                if (textSession->getActiveField() != 0 && !textSession->getFieldBounds().contains(point)) {
-                    scrollArbiter->holdFinger(point);
-                } else {
-                    io.AddMouseButtonEvent(0, true);
-                }
-            }
+        if (primaryTouch && event.id != *primaryTouch) {
+            touchShared = true;
         }
 
-        break;
-    case platform::Event::Type::TouchMoved:
-        for (const platform::TouchPoint& touch : touches) {
-            if (primaryTouch == touch.id) {
-                io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-                scrollArbiter->moveFinger(place(touch.position));
-            }
-        }
-
-        break;
-    case platform::Event::Type::TouchEnded:
-    case platform::Event::Type::TouchCancelled:
-        for (const platform::TouchPoint& touch : touches) {
-            if (primaryTouch != touch.id || !touch.changed) {
-                continue;
-            }
-
-            // The release happens where the finger lifted, and the pointer leaves with the finger in the next frame, so nothing stays hovered. A held finger that lifts within the slop reaches ImGui there as a tap.
-            const bool held = scrollArbiter->isHoldingFinger();
-            const bool tapped = scrollArbiter->releaseFinger() && !touchShared && event.type == platform::Event::Type::TouchEnded;
+        if (!primaryTouch) {
+            primaryTouch = event.id;
+            touchShared = false;
             io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-            place(touch.position);
+            place();
 
-            if (tapped) {
+            if (textSession->getActiveField() != 0 && !textSession->getFieldBounds().contains(event.position)) {
+                scrollArbiter->holdFinger(event.position);
+            } else {
                 io.AddMouseButtonEvent(0, true);
             }
-
-            // ImGui may read the release frames later, so each queued release keeps whether it taps until then.
-            if (!held || tapped) {
-                io.AddMouseButtonEvent(0, false);
-                queuedTouchTaps.push_back(tapped || (!touchShared && event.type == platform::Event::Type::TouchEnded));
-            }
-
-            io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
-            pointerPosition.reset();
-            primaryTouch.reset();
         }
 
         break;
-    default:
+    case PointerEvent::Kind::Move:
+        if (primaryTouch == event.id) {
+            io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
+            place();
+            scrollArbiter->moveFinger(event.position);
+        }
+
+        break;
+    case PointerEvent::Kind::Up:
+    case PointerEvent::Kind::Cancel: {
+        if (primaryTouch != event.id) {
+            break;
+        }
+
+        // The release happens where the finger lifted, and the pointer leaves with the finger in the next frame, so nothing stays hovered. A held finger that lifts within the slop reaches ImGui there as a tap.
+        const bool lifted = event.kind == PointerEvent::Kind::Up;
+        const bool held = scrollArbiter->isHoldingFinger();
+        const bool tapped = scrollArbiter->releaseFinger() && !touchShared && lifted;
+        io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
+        place();
+
+        if (tapped) {
+            io.AddMouseButtonEvent(0, true);
+        }
+
+        // ImGui may read the release frames later, so each queued release keeps whether it taps until then.
+        if (!held || tapped) {
+            io.AddMouseButtonEvent(0, false);
+            queuedTouchTaps.push_back(tapped || (!touchShared && lifted));
+        }
+
+        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+        pointerPosition.reset();
+        primaryTouch.reset();
+        break;
+    }
+    case PointerEvent::Kind::Wheel:
+    case PointerEvent::Kind::Enter:
+    case PointerEvent::Kind::Leave:
         break;
     }
 }
@@ -710,13 +702,13 @@ void Backend::feedMouse(const MouseInput& input) {
 }
 
 // Moving on presses tab, as a physical keyboard would, while the editor of the field applies a submit, cancel or dismiss itself. A return key labelled `next` moves on too.
-void Backend::handleTextAction(const platform::Event& event) {
+void Backend::handleTextAction(const TextEvent& event) {
     const ImGuiID field = textSession->getActiveField();
-    if (field == 0 || event.textEdit.field != field) {
+    if (field == 0 || event.edit.field != field) {
         return;
     }
 
-    const platform::TextInput::Action action = event.textAction;
+    const platform::TextInput::Action action = event.action;
     const bool next = action == platform::TextInput::Action::Next || (action == platform::TextInput::Action::Submit && textSession->getOptions().returnKey == platform::TextInput::ReturnKey::Next);
     if (!next) {
         textSession->receiveAction(action);
@@ -739,7 +731,7 @@ void Backend::closeAbandonedPopups() {
     }
 }
 
-void Backend::feedGamepad(const input::Input& input, const NavigationInput& navigation) {
+void Backend::feedGamepad(const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld) {
     ImGuiIO& io = ImGui::GetIO();
     constexpr std::array<std::pair<NavigationInput::Action, ImGuiKey>, 6> kNavigation{{
         {NavigationInput::Action::Accept, ImGuiKey_GamepadFaceDown},
@@ -768,7 +760,7 @@ void Backend::feedGamepad(const input::Input& input, const NavigationInput& navi
     // clang-format on
 
     for (const auto& [action, key] : kNavigation) {
-        io.AddKeyEvent(key, navigation.isDown(action) && !typed(action));
+        io.AddKeyEvent(key, navigation.isDown(action) && !withheld.test(static_cast<std::size_t>(action)) && !typed(action));
     }
 
     // The other buttons and the triggers come from the first connected gamepad that the UI hears, for the windows ImGui navigates itself.
@@ -805,7 +797,7 @@ void Backend::feedGamepad(const input::Input& input, const NavigationInput& navi
     analog(ImGuiKey_GamepadR2, pad ? input.getGamepadAxis(*pad, input::GamepadAxis::RightTrigger) : 0.0F);
 }
 
-void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation) {
+void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld) {
     makeCurrent();
     ImGuiIO& io = ImGui::GetIO();
     if (frameActive) {
@@ -849,7 +841,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     const bool pointerDown = buttonDown || buttonQueued || scrollArbiter->isHoldingFinger();
     textSession->beginFrame(viewport, scale, deltaSeconds, pointerDown);
     closeAbandonedPopups();
-    feedGamepad(input, navigation);
+    feedGamepad(input, navigation, withheld);
 
     // The two lists trade places, so the areas of every frame reuse the storage of the frame before the last one.
     std::swap(blockedPrevious, blocked);
@@ -1118,6 +1110,35 @@ bool Backend::isUsingPointer() const {
     return state.HoveredIdPreviousFrame != 0 || activeItem || std::ranges::any_of(blockedPrevious, covers);
 }
 
+// The router asks between frames of ImGui, where the windows that are active and the areas that the components took are those of the last frame, which is what the person saw. The windows lie in the order ImGui shows them, from the back, and a window that takes no mouse input, such as the one of the GUIs under a presentation, lets the pointer through.
+bool Backend::coversPoint(math::Vec2 point) const {
+    if (mouseHeld || mouseHeldPrevious) {
+        return true;
+    }
+
+    const ImVec2 place{point.x, point.y};
+    const ImGuiWindow* hovered = nullptr;
+    for (int index = imguiContext->Windows.Size - 1; index >= 0; --index) {
+        const ImGuiWindow* candidate = imguiContext->Windows[index];
+        const bool shown = candidate->Active && !candidate->Hidden && (candidate->Flags & ImGuiWindowFlags_NoMouseInputs) == 0;
+        if (shown && candidate->OuterRectClipped.Contains(place)) {
+            hovered = candidate;
+            break;
+        }
+    }
+
+    if (hovered == nullptr) {
+        return imguiContext->OpenPopupStack.Size > 0;
+    }
+
+    if (hovered->ID != transparentWindow) {
+        return true;
+    }
+
+    const auto covers = [point](const math::Rect& area) { return area.contains(point); };
+    return std::ranges::any_of(pointerAreas, covers, &PointerArea::area) || std::ranges::any_of(blocked, covers);
+}
+
 bool Backend::isUsingKeyboard() const {
     return imguiContext->IO.WantCaptureKeyboard;
 }
@@ -1272,7 +1293,8 @@ void Backend::renderWindow(graphics2d::Renderer2D& renderer, const ImGuiWindow& 
     drawLists(renderer, drawnLists);
 }
 
-void Backend::beginDeferring() {
+void Backend::beginDeferring(const void* group) {
+    deferringGroup = group;
     deferredFrom = imguiContext->WindowsActiveCount;
 }
 
@@ -1280,25 +1302,28 @@ void Backend::beginDeferring() {
 void Backend::endDeferring() {
     for (const ImGuiWindow* begun : imguiContext->Windows) {
         if (begun->Active && begun->BeginOrderWithinContext >= deferredFrom) {
-            deferredLists.push_back(begun->DrawList);
+            deferredLists.push_back({.group = deferringGroup, .list = begun->DrawList});
         }
     }
 }
 
 // The deferred windows draw in the order of the draw data of the frame, so they cover each other as they would have in it.
-void Backend::renderDeferred(graphics2d::Renderer2D& renderer) {
-    if (deferredLists.empty()) {
+void Backend::renderDeferred(graphics2d::Renderer2D& renderer, const void* group) {
+    const auto inGroup = [group](const DeferredList& deferred) { return deferred.group == group; };
+    if (std::ranges::none_of(deferredLists, inGroup)) {
         return;
     }
+
     makeCurrent();
     drawnLists.clear();
     const ImDrawData& data = *ImGui::GetDrawData();
     for (const ImDrawList* list : std::span<ImDrawList* const>(data.CmdLists.Data, static_cast<std::size_t>(data.CmdLists.Size))) {
-        if (std::ranges::find(deferredLists, list) != deferredLists.end()) {
+        if (std::ranges::any_of(deferredLists, [&](const DeferredList& deferred) { return deferred.group == group && deferred.list == list; })) {
             drawnLists.push_back(list);
         }
     }
-    deferredLists.clear();
+
+    std::erase_if(deferredLists, inGroup);
     drawLists(renderer, drawnLists);
 }
 
@@ -1348,7 +1373,8 @@ void Backend::drawWindow(const ImGuiWindow& imguiWindow) {
 
 // A list draws once a frame, so a child window drawn inside its parent, or a window drawn before the frame ends, is left out when the lists of ImGui reach it, and a deferred list waits for `renderDeferred`.
 void Backend::drawList(const ImDrawList& list) {
-    if (std::ranges::find(renderedLists, &list) != renderedLists.end() || std::ranges::find(deferredLists, &list) != deferredLists.end()) {
+    const bool deferred = std::ranges::find(deferredLists, &list, &DeferredList::list) != deferredLists.end();
+    if (deferred || std::ranges::find(renderedLists, &list) != renderedLists.end()) {
         return;
     }
 

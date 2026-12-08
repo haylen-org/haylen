@@ -1,0 +1,387 @@
+#include "haylen/ui/input/InputRouter.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <exception>
+#include <ranges>
+#include <span>
+#include <utility>
+
+#include "haylen/graphics/Viewport.hpp"
+
+namespace haylen::ui {
+
+void InputRouter::setMapping(const graphics::Viewport* value, math::Vec2 designOrigin, float designScale) noexcept {
+    viewport = value;
+    origin = designOrigin;
+    scale = designScale;
+}
+
+void InputRouter::queue(const platform::Event& event) {
+    if (event.isInput()) {
+        queued.push_back(event);
+    }
+}
+
+// The two lists trade places, so the events of every frame reuse the storage of the frame before.
+void InputRouter::handleQueued() {
+    std::swap(queued, handling);
+    std::exception_ptr failure;
+    for (const platform::Event& event : handling) {
+        try {
+            static_cast<void>(handle(event));
+        } catch (...) {
+            if (!failure) {
+                failure = std::current_exception();
+            }
+        }
+    }
+
+    handling.clear();
+    if (failure) {
+        std::rethrow_exception(failure);
+    }
+}
+
+math::Vec2 InputRouter::toUi(math::Vec2 framebufferPoint) const noexcept {
+    const math::Vec2 design = viewport != nullptr ? viewport->toDesign(framebufferPoint) : framebufferPoint;
+    return (design - origin) / scale;
+}
+
+PointerEvent InputRouter::makePointer(const platform::Event& event, PointerEvent::Kind kind, PointerEvent::Device device, std::uint64_t id, math::Vec2 framebufferPoint) const {
+    return {
+        .id = id,
+        .kind = kind,
+        .device = device,
+        .position = toUi(framebufferPoint),
+        .framebufferPosition = framebufferPoint,
+        .button = event.mouseButton,
+        .modifiers = event.modifiers,
+        .time = time,
+        .scroll = event.scroll,
+        .preciseScroll = event.preciseScroll,
+        .scrollPhase = event.scrollPhase,
+    };
+}
+
+// The mouse that a finger drives for the app through `input.touchAsMouse` reaches the app alone, since the UI follows the finger itself. A scroll and the mouse that enters or leaves carry no place of their own, so they take the last place of the mouse.
+bool InputRouter::handle(const platform::Event& event) {
+    using Type = platform::Event::Type;
+    using Kind = PointerEvent::Kind;
+    const math::Vec2 lastPlace = mousePosition ? mouseFramebufferPosition : event.position;
+    switch (event.type) {
+    case Type::KeyDown:
+    case Type::KeyUp:
+        return handle(KeyEvent{.key = event.key, .down = event.type == Type::KeyDown, .repeat = event.repeat, .modifiers = event.modifiers, .typedOnScreen = event.typedOnScreen, .fromBackButton = event.fromBackButton});
+    case Type::Character:
+        return handle(TextEvent{.kind = TextEvent::Kind::Character, .character = event.character});
+    case Type::TextEdited:
+        return handle(TextEvent{.kind = TextEvent::Kind::Edit, .edit = event.textEdit});
+    case Type::TextAction:
+        return handle(TextEvent{.kind = TextEvent::Kind::Action, .edit = event.textEdit, .action = event.textAction});
+    case Type::MouseDown:
+    case Type::MouseUp:
+    case Type::MouseMove: {
+        if (event.fromTouch) {
+            return false;
+        }
+
+        const Kind kind = event.type == Type::MouseDown ? Kind::Down : (event.type == Type::MouseUp ? Kind::Up : Kind::Move);
+        return handle(makePointer(event, kind, PointerEvent::Device::Mouse, 0, event.position));
+    }
+    case Type::MouseScroll:
+        return !event.fromTouch && handle(makePointer(event, Kind::Wheel, PointerEvent::Device::Mouse, 0, lastPlace));
+    case Type::MouseEnter:
+        return !event.fromTouch && handle(makePointer(event, Kind::Enter, PointerEvent::Device::Mouse, 0, lastPlace));
+    case Type::MouseLeave:
+        return !event.fromTouch && handle(makePointer(event, Kind::Leave, PointerEvent::Device::Mouse, 0, lastPlace));
+    case Type::TouchBegan:
+    case Type::TouchMoved:
+    case Type::TouchEnded:
+    case Type::TouchCancelled:
+        return handleTouches(event);
+    default:
+        return false;
+    }
+}
+
+// Every finger that the event moves is a pointer of its own, in the order of the event.
+bool InputRouter::handleTouches(const platform::Event& event) {
+    using Type = platform::Event::Type;
+    using Kind = PointerEvent::Kind;
+    Kind kind = Kind::Move;
+    if (event.type == Type::TouchBegan) {
+        kind = Kind::Down;
+    } else if (event.type == Type::TouchEnded) {
+        kind = Kind::Up;
+    } else if (event.type == Type::TouchCancelled) {
+        kind = Kind::Cancel;
+    }
+
+    bool taken = false;
+    for (const platform::TouchPoint& touch : std::span(event.touches.data(), event.touchCount)) {
+        if (touch.changed) {
+            taken = handle(makePointer(event, kind, PointerEvent::Device::Touch, touch.id, touch.position)) || taken;
+        }
+    }
+
+    return taken;
+}
+
+bool InputRouter::handle(const PointerEvent& event) {
+    using Kind = PointerEvent::Kind;
+    if (event.device == PointerEvent::Device::Mouse) {
+        if (event.kind == Kind::Leave) {
+            mousePosition.reset();
+        } else {
+            mousePosition = event.position;
+            mouseFramebufferPosition = event.framebufferPosition;
+        }
+    }
+
+    const auto matches = [&event](const PointerPress& press) { return press.device == event.device && press.id == event.id; };
+    const auto pressed = std::ranges::find_if(pointers, matches);
+
+    if (event.kind == Kind::Down) {
+        std::erase_if(pointers, matches);
+        PointerEvent cancel = event;
+        cancel.kind = Kind::Cancel;
+        const std::uint64_t holder = routePress(event, cancel);
+        pointers.push_back({.device = event.device, .id = event.id, .holder = holder});
+        return holder != 0;
+    }
+
+    if (pressed != pointers.end()) {
+        const std::uint64_t holder = pressed->holder;
+        if (event.kind == Kind::Up || event.kind == Kind::Cancel) {
+            pointers.erase(pressed);
+        }
+
+        return routeHeld(holder, event);
+    }
+
+    if (event.kind == Kind::Leave) {
+        routeAll(event);
+        std::erase_if(hovers, [&event](const Hover& hover) { return hover.device == event.device && hover.id == event.id; });
+        return false;
+    }
+
+    const std::uint64_t holder = routeLoose(event);
+    if (event.kind == Kind::Move && isHovering(event.device)) {
+        follow(event, holder);
+    }
+
+    return holder != 0;
+}
+
+bool InputRouter::handle(const KeyEvent& event) {
+    const auto pressed = std::ranges::find(keys, event.key, &KeyPress::key);
+    if (event.down && !event.repeat) {
+        if (pressed != keys.end()) {
+            keys.erase(pressed);
+        }
+
+        KeyEvent cancel = event;
+        cancel.down = false;
+        cancel.cancelled = true;
+        const std::uint64_t holder = routePress(event, cancel);
+        keys.push_back({.key = event.key, .holder = holder});
+        return holder != 0;
+    }
+
+    if (pressed == keys.end()) {
+        return routeLoose(event) != 0;
+    }
+
+    const std::uint64_t holder = pressed->holder;
+    if (!event.down) {
+        keys.erase(pressed);
+    }
+
+    return routeHeld(holder, event);
+}
+
+bool InputRouter::handle(const TextEvent& event) {
+    return routeLoose(event) != 0;
+}
+
+bool InputRouter::handle(const ActionEvent& event) {
+    const auto index = static_cast<std::size_t>(event.action);
+    if (event.down) {
+        ActionEvent cancel = event;
+        cancel.down = false;
+        cancel.cancelled = true;
+        actionsDown[index] = true;
+        actionHolders[index] = routePress(event, cancel);
+        return actionHolders[index] != 0;
+    }
+
+    if (!actionsDown[index]) {
+        return routeLoose(event) != 0;
+    }
+
+    const std::uint64_t holder = std::exchange(actionHolders[index], 0);
+    actionsDown[index] = false;
+    return routeHeld(holder, event);
+}
+
+void InputRouter::handleActions(const NavigationInput& navigation) {
+    for (std::size_t index = 0; index < NavigationInput::kActionCount; ++index) {
+        const auto action = static_cast<NavigationInput::Action>(index);
+        const bool down = navigation.isDown(action);
+        if (down != actionsDown[index]) {
+            static_cast<void>(handle(ActionEvent{.action = action, .down = down}));
+        }
+    }
+}
+
+const Layer* InputRouter::getActionHolder(NavigationInput::Action action) const noexcept {
+    const std::uint64_t holder = actionHolders[static_cast<std::size_t>(action)];
+    return holder != 0 ? layers.find(holder) : nullptr;
+}
+
+bool InputRouter::deliver(Layer& layer, const PointerEvent& event) {
+    return layer.handlePointer(event);
+}
+
+bool InputRouter::deliver(Layer& layer, const KeyEvent& event) {
+    return layer.handleKey(event);
+}
+
+bool InputRouter::deliver(Layer& layer, const TextEvent& event) {
+    return layer.handleText(event);
+}
+
+bool InputRouter::deliver(Layer& layer, const ActionEvent& event) {
+    return layer.handleAction(event);
+}
+
+void InputRouter::snapshot() {
+    walking.clear();
+    for (const LayerStack::Entry& entry : layers.getLayers() | std::views::reverse) {
+        if (!entry.lifetime.isEnded()) {
+            walking.push_back(entry);
+        }
+    }
+}
+
+template <typename Event> std::uint64_t InputRouter::routePress(const Event& event, const Event& cancel) {
+    snapshot();
+    const auto taker = std::ranges::find_if(walking, [&event](const LayerStack::Entry& entry) { return deliver(*entry.layer, event); });
+    if (taker == walking.end()) {
+        walking.clear();
+        return 0;
+    }
+
+    const std::uint64_t holder = taker->serial;
+    for (const LayerStack::Entry& above : std::ranges::subrange(walking.begin(), taker)) {
+        static_cast<void>(deliver(*above.layer, cancel));
+    }
+
+    walking.clear();
+    return holder;
+}
+
+template <typename Event> bool InputRouter::routeHeld(std::uint64_t holder, const Event& event) {
+    if (holder == 0) {
+        routeAll(event);
+        return false;
+    }
+
+    Layer* layer = layers.find(holder);
+    if (layer == nullptr) {
+        return false;
+    }
+
+    static_cast<void>(deliver(*layer, event));
+    return true;
+}
+
+template <typename Event> std::uint64_t InputRouter::routeLoose(const Event& event) {
+    snapshot();
+    const auto taker = std::ranges::find_if(walking, [&event](const LayerStack::Entry& entry) { return deliver(*entry.layer, event); });
+    const std::uint64_t holder = taker != walking.end() ? taker->serial : 0;
+    walking.clear();
+    return holder;
+}
+
+template <typename Event> void InputRouter::routeAll(const Event& event) {
+    snapshot();
+    for (const LayerStack::Entry& entry : walking) {
+        static_cast<void>(deliver(*entry.layer, event));
+    }
+
+    walking.clear();
+}
+
+// Every layer above the one that took the move heard it, so only a layer below it that had the pointer misses it.
+void InputRouter::follow(const PointerEvent& event, std::uint64_t holder) {
+    auto found = std::ranges::find_if(hovers, [&event](const Hover& hover) { return hover.device == event.device && hover.id == event.id; });
+    if (found == hovers.end()) {
+        found = hovers.insert(hovers.end(), Hover{.device = event.device, .id = event.id});
+    }
+
+    const std::uint64_t previous = std::exchange(found->holder, holder);
+    if (previous == 0 || previous == holder || holder == 0 || !isAbove(holder, previous)) {
+        return;
+    }
+
+    Layer* left = layers.find(previous);
+    if (left == nullptr) {
+        return;
+    }
+
+    PointerEvent leave = event;
+    leave.kind = PointerEvent::Kind::Leave;
+    static_cast<void>(left->handlePointer(leave));
+}
+
+bool InputRouter::isAbove(std::uint64_t upper, std::uint64_t lower) const noexcept {
+    const std::span<const LayerStack::Entry> stack = layers.getLayers();
+    const auto upperAt = std::ranges::find(stack, upper, &LayerStack::Entry::serial);
+    const auto lowerAt = std::ranges::find(stack, lower, &LayerStack::Entry::serial);
+    return upperAt != stack.end() && lowerAt != stack.end() && upperAt > lowerAt;
+}
+
+bool InputRouter::isUsingPointer() const {
+    for (const LayerStack::Entry& entry : layers.getLayers()) {
+        if (entry.lifetime.isEnded()) {
+            continue;
+        }
+
+        const bool pressed = std::ranges::find(pointers, entry.serial, &PointerPress::holder) != pointers.end();
+        const bool covered = mousePosition && entry.layer->hitTest(*mousePosition);
+        if (entry.layer->isUsingPointer(pressed || covered)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool InputRouter::isUsingKeyboard() const {
+    for (const LayerStack::Entry& entry : layers.getLayers()) {
+        if (entry.lifetime.isEnded()) {
+            continue;
+        }
+
+        const bool held = std::ranges::find(keys, entry.serial, &KeyPress::holder) != keys.end();
+        if (entry.layer->isUsingKeyboard(held)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void InputRouter::reset() noexcept {
+    queued.clear();
+    handling.clear();
+    walking.clear();
+    pointers.clear();
+    keys.clear();
+    hovers.clear();
+    actionHolders.fill(0);
+    actionsDown.fill(false);
+    mousePosition.reset();
+}
+
+} // namespace haylen::ui
