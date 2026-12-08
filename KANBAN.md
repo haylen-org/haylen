@@ -15805,6 +15805,14 @@ A engine ganha uma camada de multijogador sobre o `haylen::net`, para 2D e 3D, e
 
 A camada mede a latência, a perda e o tempo de volta de cada jogador, simula latência e perda em desenvolvimento e mostra tudo nas estatísticas de depuração.
 
+#### Servidores e transporte
+
+- A Haylen não hospeda nenhum servidor. Quem publica o jogo escolhe onde ele roda, e a engine dá as três formas de servidor: o servidor dedicado, que é o mesmo app construído como alvo de servidor sem janela, sem GPU e sem áudio para Linux x64 e arm64, com a imagem de contêiner gerada por `haylen app package`, o servidor que roda no aparelho de um dos jogadores, e a conexão direta entre os jogadores para o rollback.
+- O transporte é da engine: UDP com canais confiáveis e não confiáveis, ordem, fragmentação, controle de congestionamento e criptografia de ponta a ponta feita só com Monocypher nos aparelhos e desktops, e canais de dados WebRTC no navegador, que não abre UDP.
+- A conexão direta atravessa o NAT com STUN e, quando não dá, passa por um relay. O relay e o ponto de encontro dos jogadores são o próprio servidor dedicado da Haylen, que qualquer app sobe com um comando, então ninguém depende de um serviço pago.
+- Os serviços de terceiros, como as redes das lojas e as frotas de servidores na nuvem, entram como plugins pelo ponto de extensão do transporte e do encontro dos jogadores, no repositório de plugins.
+- Em desenvolvimento, `haylen app run` sobe o servidor dedicado do app na máquina junto com os clientes.
+
 #### Acceptance criteria
 
 - [ ] Os três modelos funcionam em 2D e 3D, em C++ e Lua, com testes de CPU que simulam latência e perda.
