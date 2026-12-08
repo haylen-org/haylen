@@ -14,10 +14,13 @@ class AppleContributions:
     """The contribution types that plugins give the Apple platforms and the sections of `haylen.json` that the Apple backend reads. Paths of contributions are relative to the plugin folder, and a `file` parameter of a plugin names a file of the app instead."""
 
     PLATFORMS = frozenset({"ios", "catalyst", "tvos", "visionos", "macos"})
+    # The platforms whose apps run in scenes of UIKit, which every platform but macOS does.
+    SCENE_PLATFORMS = frozenset({"ios", "catalyst", "tvos", "visionos"})
     # App extensions build for every Apple platform but Mac Catalyst, whose apps take none.
     EXTENSION_PLATFORMS = frozenset({"ios", "tvos", "visionos", "macos"})
 
     CLASS = "appleClass"
+    SCENE = "appleScene"
     SOURCES = "appleSources"
     SWIFT_PACKAGE = "swiftPackage"
     FRAMEWORK = "framework"
@@ -121,6 +124,25 @@ class AppleContributions:
             ("name",),
             MergeMode.UNIQUE,
             "An app extension that the app embeds, built from sources of the plugin.",
+        )
+        class_name = {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$"}
+        scene = {
+            "role": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9]*$",
+                "description": "The role of the scene session, such as CPTemplateApplicationSceneSessionRoleApplication for the car display of CarPlay.",
+            },
+            "delegateClass": {**class_name, "description": "The Objective-C runtime name of the class of the plugin that delegates the scene."},
+            "sceneClass": {**class_name, "description": "The class of the scene of the system, such as CPTemplateApplicationScene."},
+        }
+        # One plugin owns each role, and the engine owns the roles of its own scenes, which the Apple project refuses.
+        types[AppleContributions.SCENE] = ContributionType(
+            AppleContributions.SCENE,
+            AppleContributions.SCENE_PLATFORMS,
+            schema(["role", "delegateClass", "sceneClass"], scene),
+            ("role",),
+            MergeMode.EXCLUSIVE,
+            "A scene of a role of the system that the plugin runs with its own delegate, which joins the scene manifest of the Info.plist.",
         )
         types[CoreContributions.NATIVE_LIBRARY] = CoreContributions.native_library(platforms)
         return MappingProxyType(types)

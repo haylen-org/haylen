@@ -28,7 +28,8 @@ class ContributionMerger:
                 continue
 
             if kind.merge is MergeMode.EXCLUSIVE and contribution.owner not in previous.owners:
-                conflicts.append(f'The contribution "{contribution.type}" comes from one owner of an app, and both {ContributionMerger.owners(previous, contribution)} give it.')
+                subject = f'The contribution "{contribution.type}"{ContributionMerger.described(kind, contribution)}'
+                conflicts.append(f"{subject} comes from one owner of an app, and both {ContributionMerger.owners(previous, contribution)} give it.")
                 continue
             if kind.merge is MergeMode.DICTIONARY:
                 fields = ContributionMerger.join(previous.fields, contribution.fields, contribution.type, previous, contribution, conflicts)
@@ -37,9 +38,10 @@ class ContributionMerger:
             else:
                 differing = ContributionMerger.differing(previous.fields, contribution.fields, kind.joined)
                 if differing:
-                    identity = ", ".join(f'"{name}" {json.dumps(Frozen.thaw(contribution.fields.get(name)))}' for name in kind.identity)
                     names = SchemaValidator.choices(differing, "and")
-                    conflicts.append(f'The contribution "{contribution.type}" with {identity} differs in {names} between {ContributionMerger.owners(previous, contribution)}. Make them agree.')
+                    conflicts.append(
+                        f'The contribution "{contribution.type}"{ContributionMerger.described(kind, contribution)} differs in {names} between {ContributionMerger.owners(previous, contribution)}. Make them agree.'
+                    )
                     continue
                 fields = ContributionMerger.join_lists(previous.fields, contribution.fields, kind.joined)
             merged[key] = MergedContribution(
@@ -59,9 +61,16 @@ class ContributionMerger:
     def identity(kind: ContributionType, contribution: Contribution, index: int) -> str:
         if kind.merge is MergeMode.ACCUMULATE:
             return str(index)
-        if kind.merge in (MergeMode.DICTIONARY, MergeMode.EXCLUSIVE):
+        if kind.merge is MergeMode.DICTIONARY:
             return ""
         return json.dumps([Frozen.thaw(contribution.fields.get(name)) for name in kind.identity])
+
+    @staticmethod
+    def described(kind: ContributionType, contribution: Contribution) -> str:
+        """The identity of a contribution after the name of its type, such as ` with "role" "CPTemplateApplicationSceneSessionRoleApplication"`, or nothing for a type without one."""
+        if not kind.identity:
+            return ""
+        return " with " + ", ".join(f'"{name}" {json.dumps(Frozen.thaw(contribution.fields.get(name)))}' for name in kind.identity)
 
     @staticmethod
     def differing(left: Mapping[str, object], right: Mapping[str, object], joined: tuple[str, ...]) -> list[str]:

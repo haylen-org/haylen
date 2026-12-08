@@ -1,0 +1,57 @@
+#import "platform/apple/AppleScenes.hpp"
+
+#if !TARGET_OS_OSX
+#include <exception>
+
+#include "haylen/core/Log.hpp"
+
+namespace haylen::platform {
+
+PluginScenes AppleScenes::scenes;
+
+void AppleScenes::add(std::string_view plugin, const std::vector<PluginManifest::AppleScene>& declared) {
+    for (const PluginManifest::AppleScene& scene : declared) {
+        if (!hasClasses(plugin, scene)) {
+            continue;
+        }
+
+        try {
+            scenes.add(plugin, scene);
+        } catch (const std::exception& error) {
+            core::Log::error("{}", error.what());
+        }
+    }
+}
+
+UISceneConfiguration* AppleScenes::configure(UISceneSessionRole role) {
+    const PluginScenes::Scene* scene = scenes.find(role.UTF8String);
+    if (scene == nullptr) {
+        return nil;
+    }
+
+    UISceneConfiguration* configuration = [[UISceneConfiguration alloc] initWithName:@(scene->plugin.c_str()) sessionRole:role];
+    configuration.delegateClass = NSClassFromString(@(scene->declared.delegateClass.c_str()));
+    configuration.sceneClass = NSClassFromString(@(scene->declared.sceneClass.c_str()));
+    return configuration;
+}
+
+bool AppleScenes::hasClasses(std::string_view plugin, const PluginManifest::AppleScene& scene) {
+    const char* delegateName = scene.delegateClass.c_str();
+    Class delegate = NSClassFromString(@(delegateName));
+    if (delegate == nil || ![delegate conformsToProtocol:@protocol(UISceneDelegate)]) {
+        core::Log::error("The scene of the role \"{}\" of the plugin \"{}\" does not run, because the app holds no class \"{}\" that conforms to \"UISceneDelegate\". The \"appleSources\" of the plugin do not define it, or a Swift class of them names itself without \"@objc({})\".", scene.role, plugin, delegateName, delegateName);
+        return false;
+    }
+
+    const char* sceneName = scene.sceneClass.c_str();
+    Class type = NSClassFromString(@(sceneName));
+    if (type == nil || ![type isSubclassOfClass:UIScene.class]) {
+        core::Log::error("The scene of the role \"{}\" of the plugin \"{}\" does not run, because \"{}\" is no scene class of the system that the app links, such as \"CPTemplateApplicationScene\" of the \"CarPlay.framework\" that the plugin adds with a \"framework\" contribution.", scene.role, plugin, sceneName);
+        return false;
+    }
+
+    return true;
+}
+
+} // namespace haylen::platform
+#endif

@@ -28,6 +28,7 @@ PluginManifest PluginManifest::read(const io::Package& package, std::string_view
     read.defaults = readDefaults(manifest, path);
     read.nativePlatforms = readNativePlatforms(manifest, path);
     read.appleClasses = readAppleClasses(manifest, path);
+    read.appleScenes = readAppleScenes(manifest, path);
     return read;
 }
 
@@ -59,6 +60,21 @@ std::optional<std::string> PluginManifest::findAppleClass(std::string_view platf
     }
 
     return std::nullopt;
+}
+
+std::vector<PluginManifest::AppleScene> PluginManifest::findAppleScenes(std::string_view platform) const {
+    if (!isNative(platform)) {
+        return {};
+    }
+
+    std::vector<AppleScene> scenes;
+    for (const DeclaredScene& declared : appleScenes) {
+        if (std::ranges::find(declared.platforms, platform) != declared.platforms.end()) {
+            scenes.push_back(declared.scene);
+        }
+    }
+
+    return scenes;
 }
 
 std::vector<std::string> PluginManifest::readDependencies(const core::Json& manifest, const std::string& path) {
@@ -128,25 +144,8 @@ std::vector<std::string> PluginManifest::readNativePlatforms(const core::Json& m
 }
 
 std::vector<PluginManifest::AppleClass> PluginManifest::readAppleClasses(const core::Json& manifest, const std::string& path) {
-    const auto declared = manifest.find("contributions");
-    if (declared == manifest.end()) {
-        return {};
-    }
-
-    if (!declared->is_array()) {
-        throw std::runtime_error("The \"contributions\" of \"" + path + "\" in the package is not a list of contributions.");
-    }
-
     std::vector<AppleClass> classes;
-    for (const core::Json& contribution : *declared) {
-        if (!contribution.is_object() || !contribution.contains("type") || !contribution.at("type").is_string()) {
-            throw std::runtime_error("A contribution of \"" + path + "\" in the package is not an object with its \"type\" and \"platforms\".");
-        }
-
-        if (contribution.at("type") != "appleClass") {
-            continue;
-        }
-
+    for (const core::Json& contribution : readContributions(manifest, path, "appleClass")) {
         const auto name = contribution.find("name");
         if (name == contribution.end() || !name->is_string() || name->get_ref<const std::string&>().empty()) {
             throw std::runtime_error("The \"appleClass\" contribution of \"" + path + "\" in the package needs the \"name\" of the Objective-C class of the plugin.");
@@ -156,6 +155,53 @@ std::vector<PluginManifest::AppleClass> PluginManifest::readAppleClasses(const c
     }
 
     return classes;
+}
+
+std::vector<PluginManifest::DeclaredScene> PluginManifest::readAppleScenes(const core::Json& manifest, const std::string& path) {
+    std::vector<DeclaredScene> scenes;
+    for (const core::Json& contribution : readContributions(manifest, path, "appleScene")) {
+        const AppleScene scene{
+            .role = readSceneField(contribution, path, "role"),
+            .delegateClass = readSceneField(contribution, path, "delegateClass"),
+            .sceneClass = readSceneField(contribution, path, "sceneClass"),
+        };
+        scenes.push_back({.scene = scene, .platforms = readPlatforms(contribution, path)});
+    }
+
+    return scenes;
+}
+
+std::vector<core::Json> PluginManifest::readContributions(const core::Json& manifest, const std::string& path, std::string_view type) {
+    const auto declared = manifest.find("contributions");
+    if (declared == manifest.end()) {
+        return {};
+    }
+
+    if (!declared->is_array()) {
+        throw std::runtime_error("The \"contributions\" of \"" + path + "\" in the package is not a list of contributions.");
+    }
+
+    std::vector<core::Json> found;
+    for (const core::Json& contribution : *declared) {
+        if (!contribution.is_object() || !contribution.contains("type") || !contribution.at("type").is_string()) {
+            throw std::runtime_error("A contribution of \"" + path + "\" in the package is not an object with its \"type\" and \"platforms\".");
+        }
+
+        if (contribution.at("type").get_ref<const std::string&>() == type) {
+            found.push_back(contribution);
+        }
+    }
+
+    return found;
+}
+
+std::string PluginManifest::readSceneField(const core::Json& contribution, const std::string& path, std::string_view field) {
+    const auto value = contribution.find(field);
+    if (value == contribution.end() || !value->is_string() || value->get_ref<const std::string&>().empty()) {
+        throw std::runtime_error("The \"appleScene\" contribution of \"" + path + "\" in the package needs its \"" + std::string(field) + "\", the role of the scene with the Objective-C classes of its delegate and of its scene.");
+    }
+
+    return value->get<std::string>();
 }
 
 std::vector<std::string> PluginManifest::readPlatforms(const core::Json& contribution, const std::string& path) {

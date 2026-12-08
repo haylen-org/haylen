@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Log.hpp"
@@ -13,9 +14,9 @@
 #include "haylen/io/Path.hpp"
 #include "haylen/platform/AppPlugin.hpp"
 #include "platform/PluginLoadOrder.hpp"
-#include "platform/PluginManifest.hpp"
 #include "platform/Services.hpp"
 #import "platform/apple/AppleBridge.hpp"
+#import "platform/apple/AppleScenes.hpp"
 #import "platform/apple/HaylenPluginContext+Runtime.h"
 
 namespace haylen::platform {
@@ -33,7 +34,14 @@ void ApplePlugins::load() {
     }
 
     for (const Declaration& declaration : declarations) {
-        const char* name = declaration.className.c_str();
+#if !TARGET_OS_OSX
+        AppleScenes::add(declaration.identifier, declaration.scenes);
+#endif
+        if (!declaration.className) {
+            continue;
+        }
+
+        const char* name = declaration.className->c_str();
         Class type = NSClassFromString(@(name));
         if (type == nil) {
             core::Log::error("The class \"{}\" of the plugin \"{}\" is missing from the app, so the plugin runs without its native part. The \"appleSources\" of the plugin do not define it, or a Swift class of them names itself without \"@objc({})\".", name, declaration.identifier, name);
@@ -131,12 +139,15 @@ std::vector<ApplePlugins::Declaration> ApplePlugins::readDeclarations() {
     const std::map<std::string, core::AppConfig::Plugin> listed = core::AppConfig::readPlugins(*package);
     std::vector<Declaration> declarations;
     for (const std::string& identifier : PluginLoadOrder::read(*package)) {
-        const std::optional<std::string> className = PluginManifest::read(*package, identifier).findAppleClass(getDestination());
-        if (!className) {
+        const PluginManifest manifest = PluginManifest::read(*package, identifier);
+        std::optional<std::string> className = manifest.findAppleClass(getDestination());
+        std::vector<PluginManifest::AppleScene> scenes = manifest.findAppleScenes(getDestination());
+        if (!className && scenes.empty()) {
             continue;
         }
 
-        declarations.push_back({.identifier = identifier, .className = *className, .config = AppPlugin::read(*package, identifier, listed.at(identifier).parameters).config});
+        core::Json config = AppPlugin::read(*package, identifier, listed.at(identifier).parameters).config;
+        declarations.push_back({.identifier = identifier, .className = std::move(className), .scenes = std::move(scenes), .config = std::move(config)});
     }
 
     return declarations;

@@ -178,6 +178,8 @@ events.on('displayConnected', function(info)
 end)
 ```
 
+The car display of CarPlay is no display of the engine, and `display.list()` leaves it out. Its scene belongs to the plugin that runs its role, which shows the templates of CarPlay there, as [scenes of plugins](plugins.md#scenes-of-plugins) describes.
+
 ## Every screen of a browser
 
 A page sees only the screen it shows on, until the person lets it see every screen. Before that, [`display.unlisted()`](../lua-api/display.md#displayunlisted) tells whether the device has more screens, which the browser reports through `screen.isExtended`. The function [`display.requestEveryScreen()`](../lua-api/display.md#displayrequesteveryscreen) asks for them through the Window Management API, which Chrome and Edge offer. A browser asks the person only shortly after a click or a key, so an app asks from a button. The screens that the answer adds reach the app as `displayConnected` events. A browser without the API rejects the promise with the code `unsupported`, and a refusal rejects with the code `denied`. Every other platform resolves at once, since the list already holds every display.
