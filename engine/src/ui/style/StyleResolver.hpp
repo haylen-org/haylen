@@ -9,7 +9,9 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/motion/MotionStyle.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
+#include "haylen/ui/style/PartStyle.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
 
@@ -48,6 +50,9 @@ class StyleResolver final {
         // Every state and condition that a block of a layer names.
         [[nodiscard]] StyleKey getKeys() const noexcept;
 
+        // Whether a layer gives the node or a part values for an edge of its life.
+        [[nodiscard]] bool hasEdge(PartStyle::Edge edge) const noexcept;
+
         // What changes between the values for two keys in any layer.
         [[nodiscard]] std::uint8_t getReach(StyleKey from, StyleKey to) const noexcept;
 
@@ -60,8 +65,8 @@ class StyleResolver final {
         const ComponentStyle* node;
     };
 
-    // Resolves the node and each part that the kind names for a key, into storage that keeps its capacity.
-    static void resolve(Context& context, const Layers& layers, std::span<const std::string> parts, StyleKey key, ResolvedStyle& out);
+    // Resolves the node and each part that the kind names for a key, into storage that keeps its capacity. With an edge, the values that every layer gives that edge apply over the others, which gives the look a node appears from or disappears to.
+    static void resolve(Context& context, const Layers& layers, std::span<const std::string> parts, StyleKey key, ResolvedStyle& out, std::optional<PartStyle::Edge> edge = std::nullopt);
 
     // Returns the color of a style value, taking a theme color role from the layers around the node.
     [[nodiscard]] static math::Color toColor(const Context& context, const Style::Color& color);
@@ -69,6 +74,8 @@ class StyleResolver final {
 
   private:
     static void applyPart(const ComponentStyle& style, std::string_view part, StyleKey key, StyleBlock& values);
+    static void applyEdge(const PartStyle* style, std::optional<PartStyle::Edge> edge, StyleBlock& values);
+    static void writeTransitions(const Context& context, const MotionStyle& motion, const MotionStyle* node, ResolvedStyle::Part& part, ResolvedStyle& out);
     static void flatten(Context& context, const StyleBlock& values, ResolvedStyle::Part& out);
     static void writeBackground(Context& context, const BoxStyle& box, float tint, ResolvedStyle::Part& out);
     static void writeBorder(const Context& context, const BoxStyle& box, ResolvedStyle::Part& out);

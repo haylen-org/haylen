@@ -1,5 +1,8 @@
 #include "haylen/ui/style/ResolvedStyle.hpp"
 
+#include <algorithm>
+#include <cstddef>
+
 namespace haylen::ui {
 
 // A border paints where a side has width and a color or the gradient of the border shows on it.
@@ -12,6 +15,16 @@ bool ResolvedStyle::Part::isPainted() const noexcept {
     const bool background = box.background.color.a > 0.0F || box.background.gradient.has_value() || image != nullptr;
     const bool outlined = box.outline.width > 0.0F && box.outline.color.a > 0.0F;
     return background || bordered || outlined || !box.shadows.empty();
+}
+
+// A style holds few distinct transitions, mostly the one a theme gives a whole component, so the parts that move alike point to one of them.
+void ResolvedStyle::setTransition(Part& part, Transition::Property property, const Transition& transition) {
+    const std::size_t place = static_cast<std::size_t>(std::ranges::find(transitions, transition) - transitions.begin());
+    if (place == transitions.size()) {
+        transitions.push_back(transition);
+    }
+
+    part.transitions[static_cast<std::size_t>(property)] = static_cast<std::uint8_t>(place + 1);
 }
 
 } // namespace haylen::ui

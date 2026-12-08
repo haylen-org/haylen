@@ -1779,6 +1779,8 @@ Every kind takes these properties. A hidden node takes no room.
 | `variant` | string | none | The variant of the kind that the theme styles, such as `'primary'`. A variant that the kind does not draw takes its default look, which the theme can style under that name. |
 | `class` | string or list | none | The classes of the theme that style the node, in their order, as a name, a list of names or names separated by spaces. Any other value raises `The property "class" of a "<kind>" must be a class name, a list of class names or names separated by spaces.`. |
 | `style` | table | none | The own look of the node and the parts of its kind, with blocks of states and conditions, as [styles](#styles) describes. Setting it again replaces the whole style, and an empty table or `nil` goes back to the look of its layers. |
+| `animateLayout` | boolean or transition | `false` | Slides the children of the node from where they drew to where a new layout puts them, such as items that a list adds, removes or reorders, and resizes them the same way. The value `true` takes the `motion.medium` duration and the `motion.standard` easing of the theme, and a [transition](#styles) without `properties` gives the motion. Children keep their places through their `id`. The layout runs once, and the children draw through the transforms of their paint while they slide, while their input already lies at the new place. A decorative slide does not play under reduced motion, and an essential one fades the child in at its new place. |
+| `transitionId` | string | none | Pairs the node with the node of the same `transitionId` in the screen that comes when a [navigation stack](#navigation) changes screens, so that node flies from the place of this one to its own as a shared element. |
 | `cursor` | string | none | The shape of the mouse cursor over the node: `'default'`, `'arrow'`, `'iBeam'`, `'crosshair'`, `'pointingHand'`, `'resizeHorizontal'`, `'resizeVertical'`, `'resizeDiagonalDown'`, `'resizeDiagonalUp'`, `'resizeAll'` or `'notAllowed'`. The innermost node under the pointer with a cursor wins. |
 | `accessibilityLabel` | text | none | What screen readers say the node is, as [screen readers](#screen-readers) describes. |
 | `accessibilityHint` | text | the tooltip | What screen readers say the node does, after a pause. |
@@ -2219,11 +2221,29 @@ A style gives one node its own look on top of its theme, as the [styles guide](.
 | `size`, `bold`, `italic` | number or boolean | The size and the weight of the text of the node and the nodes inside. |
 | `opacity` | number from 0 to 1 | Fades the node and everything it draws. |
 | `tint` | color | Multiplies the colors of the node and everything it draws. |
+| `transform` | table | `{translateX, translateY, scale}`, or `scaleX` and `scaleY` instead of `scale`, which move the node and scale it around its center without moving its input. |
+| `transition` | transition | How the values of the style move when the style changes, such as on a hover or a press. A table of it may name the `properties` it moves. |
+| `transitions` | table | Transitions of single values by their names, such as `{background = 'motion.short', transform = {spring = 'motion.bouncy'}}`, which take precedence over `transition`. |
 | `colors`, `metrics`, `fonts`, `surfaces`, `sounds` | table | Theme roles for the node and every node inside it, as the sections of a [theme file](#theme-files) give them. |
 
 A color is a theme color role, such as `'accent'`, a color such as `'#FF2E9E62'`, `'#2E9E62'` or the short `'#F80'`, an `'oklch(0.7 0.15 250)'` color with an optional `/ alpha`, or a table `{r = 1, g = 0.5, b = 0, a = 1}`. A paint is a color, a gradient table such as `{gradient = 'linear', angle = 90, stops = {'accent', {color = 'accentStrong', at = 0.8}}}`, where `gradient` is `'linear'`, `'radial'` or `'conic'` and `center` and `radius` are shares of the box, or a surface table such as `{surface = 'card'}`.
 
 A key made of the names of states and conditions joined with dots, such as `hovered`, `dark` or `'checked.hovered'`, holds a block of values, which applies while every name of its key holds. Blocks apply in a fixed order: blocks of fewer names first, conditions before states, states in the order `selected`, `checked`, `indeterminate`, `expanded`, `empty`, `loading`, `invalid`, `readOnly`, `editing`, `dropTarget`, `dragging`, `hovered`, `focusWithin`, `focused`, `focusVisible` and `pressed`, and blocks with `disabled` last. The conditions are `compact` and `regular`, the width class of the area of the GUI below and from 600 points, `portrait` and `landscape`, `dark` and `light`, `highContrast`, `forcedColors`, `reducedMotion`, `reducedTransparency`, `rtl`, `coarsePointer`, `finePointer`, `hoverCapable`, `screenReader`, and the platforms `ios`, `ipados`, `tvos`, `macos`, `android`, `androidTv`, `web`, `windows` and `linux`. No platform reports forced colors yet, so `forcedColors` never holds.
+
+A transition is `'none'`, a number of seconds, a duration of the theme (`'motion.short'`, `'motion.medium'` or `'motion.long'`), a spring of the theme (`'motion.snappy'` or `'motion.bouncy'`), or a table with these keys:
+
+| Key | Value | Default | Meaning |
+| --- | --- | --- | --- |
+| `duration` | seconds or duration of the theme | `'motion.medium'` | How long the curve takes. |
+| `delay` | seconds or duration of the theme | `0` | How long the transition waits before it moves. |
+| `easing` | easing of the theme or `{x1, y1, x2, y2}` | `'motion.standard'` | The curve, `'motion.standard'`, `'motion.emphasized'`, `'motion.decelerate'` or `'motion.accelerate'`, or a cubic Bézier curve whose x values lie from 0 to 1. |
+| `spring` | spring of the theme or `{stiffness, damping, mass}` | none | Moves the values by a spring instead of a curve. It takes no `duration` or `easing`, and keeps its speed when the target changes. Its `stiffness`, `damping` and `mass` are above 0, and `mass` defaults to 1. |
+| `motion` | string | `'decorative'` | The value `'decorative'` ends at once under reduced motion. The value `'essential'` becomes a short cross-fade of the colors and the opacity there, while its geometry changes at once. |
+| `properties` | list | every value | The values that `transition` moves: `'background'`, `'border'`, `'radius'`, `'shadows'`, `'outline'`, `'color'`, `'opacity'`, `'tint'`, `'transform'`, `'padding'`, `'margin'`, `'width'` and `'height'`. |
+
+A value moves from the look on the screen, so a press that ends halfway turns back from where it is. Colors blend in Oklab, gradients stop by stop, shadows one by one, lengths side by side and corner by corner, corner shapes through the exponent of a superellipse, and values without a number, such as the style of a border, switch halfway. Text values other than `color` and the sections of theme roles change at once. The [styles guide](../ui/styles.md#motion) explains how motion works.
+
+The keys `appear` and `disappear`, at the top of a style or of a part, hold the values that the node moves from by its transitions when it shows for the first time and moves to when it leaves its GUI, such as `appear = {opacity = 0, transform = {translateY = 12}}`. They hold values only. A node that disappears stays on the screen, without input and focus and hidden from screen readers, until its motion ends.
 
 Any other key names a part of the kind and holds a table of values and blocks for that part. Every kind has the part `focusRing`, whose `outline` draws the focus ring. These kinds paint their parts from a style:
 
@@ -2278,6 +2298,11 @@ Each error of a style starts with the property that holds it, such as `The prope
 - `... must be one, two or four non-negative numbers, or a table of sides such as "top" and "start".`, the same without `non-negative` for `margin`, and `... sets either "start" and "end" or "left" and "right", never both.`
 - `... must name a theme font role such as "title" or a font family that the UI registered.`
 - `... has the unknown key "<key>".` for a key that a table of a value does not take.
+- `... must be "none", a number of seconds, a duration or a spring of the theme such as "motion.short" or "motion.snappy", or a table with "duration", "delay", "easing" or "spring" and "motion".`, `... must name a duration of the theme such as "motion.short", "motion.medium" or "motion.long", or a spring of the theme such as "motion.snappy" or "motion.bouncy".` and `... takes a "duration" and an "easing", or a "spring", which has no duration of its own.`
+- `... must give its easing as an easing of the theme such as "motion.standard", or as the four numbers x1, y1, x2 and y2 of a cubic Bézier curve whose x values lie from 0 to 1.`, `... must give its spring as a spring of the theme such as "motion.snappy", or as a table with "stiffness" and "mass" above 0 and "damping" above 0.`, `... must give its duration and its delay as a number of seconds or a duration of the theme such as "motion.short".` and `... must give its motion as "decorative" or "essential".`
+- `... must name its properties as a list such as {"background", "opacity"}.`, `... names a property that does not move, ...` and, for `transitions`, `... names "<name>", which is not a property that moves, ...`
+- `... must be a table with "translateX", "translateY" and "scale", or "scaleX" and "scaleY".` and `... takes either "scale" or "scaleX" and "scaleY".`
+- `The property "style.appear" of a "<kind>" must be a table of the style values the node moves from as it appears or to as it disappears.` and `... "style.appear.<key>" ... is not a style value that a node appears from or disappears to.`
 - The range errors of numbers, such as `... must be from 0 to 5.` for `elevation`, and the errors of the sections of theme roles, such as `The property "style" of a "<kind>" has no color role named "<name>".`, `The color "<name>" of the property "style" of a "<kind>" must name a theme color such as "accent" or "textMuted".` and `The metric "<name>" of the property "style" of a "<kind>" must be a non-negative number.`
 
 ### Theme colors

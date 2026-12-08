@@ -267,6 +267,29 @@ TEST_F(StyleTest, DrawsThePaletteOfAThemeThatTheSameUpdateSwitchesTo) {
     EXPECT_TRUE(drawsColor(haylen::math::Color::fromRgba8(0, 200, 0)));
 }
 
+// A style that changes moves through its transition, and the layout motion and the shared elements of nodes take their properties from Lua.
+TEST_F(StyleTest, MovesStylesThroughTransitionsFromLua) {
+    const haylen::math::Color blue = haylen::math::Color::fromRgba8(0, 0, 200);
+    const haylen::math::Color green = haylen::math::Color::fromRgba8(0, 200, 0);
+    getFixture().runLua("ui = require('haylen.ui') linear = {duration = 0.2, easing = {0, 0, 1, 1}} gui = ui.mount(ui.column{id = 'list', padding = 100, animateLayout = true, ui.button{id = 'go', text = 'Go', transitionId = 'hero', style = {background = '#FF0000C8', transition = linear}}}, {placement = 'screen'})");
+    frames(2);
+    EXPECT_TRUE(drawsColor(blue));
+
+    getFixture().runLua("gui:setStyle('go', {background = '#FF00C800', transition = linear})");
+    frames(4);
+    EXPECT_FALSE(drawsColor(blue));
+    EXPECT_FALSE(drawsColor(green));
+    frames(30);
+    EXPECT_TRUE(drawsColor(green));
+
+    EXPECT_EQ(getFixture().lua("return gui:get('list').animateLayout"), "true");
+    EXPECT_EQ(getFixture().lua("return gui:get('go').transitionId"), "hero");
+    EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transition = 'motion.slow'})"), R"(error: test:1: The property "style.transition" of a "button" must name a duration of the theme such as "motion.short", "motion.medium" or "motion.long", or a spring of the theme such as "motion.snappy" or "motion.bouncy".)");
+    EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transition = {spring = 'motion.snappy', duration = 0.2}})"), R"(error: test:1: The property "style.transition" of a "button" takes a "duration" and an "easing", or a "spring", which has no duration of its own.)");
+    EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transform = {scale = 2, scaleX = 1}})"), R"(error: test:1: The property "style.transform" of a "button" takes either "scale" or "scaleX" and "scaleY".)");
+    EXPECT_EQ(getFixture().lua("gui:set('list', {animateLayout = 'fast'})"), R"(error: test:1: The property "animateLayout" of a "column" must name a duration of the theme such as "motion.short", "motion.medium" or "motion.long", or a spring of the theme such as "motion.snappy" or "motion.bouncy".)");
+}
+
 TEST_F(StyleTest, ShowsTheCursorOfTheNodeUnderThePointer) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "link", "text": "Open the map", "cursor": "pointingHand"}, {"kind": "label", "id": "plain", "text": "Plain"}]})");
     pointer(haylen::platform::Event::Type::MouseMove, getBounds(*gui, "link").getCenter());

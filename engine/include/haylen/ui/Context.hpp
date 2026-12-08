@@ -496,8 +496,8 @@ class Context final {
     // Returns the radii of the top-left, top-right, bottom-right and bottom-left corners of a highlight, such as a selected row: concentric with a corner of the innermost enclosure that the highlight comes within its radius of, and `radius` elsewhere.
     [[nodiscard]] std::array<float, 4> getInnerRadii(const math::Rect& bounds, float radius) const;
 
-    // Nodes whose transform scales, fades or tints them push it around their drawing.
-    void pushReshape(const Transform& shape, math::Vec2 center);
+    // Nodes whose transform scales, fades or tints them push it around their drawing, with the shift that moves only how they look, such as a node that slides to its new place.
+    void pushReshape(const Transform& shape, math::Vec2 center, math::Vec2 shift = {});
     void popReshape();
 
     // Starts a window of its own, a popup, a tooltip, a dialog, a message or a window, which keeps its look whatever the transforms of the nodes around it, until `popReshape`.
@@ -574,7 +574,7 @@ class Context final {
     [[nodiscard]] Reshape getClipReshape() const noexcept;
     [[nodiscard]] DrawListPlayer::Segment makeSegment(const DrawList& list, math::Vec2 offset) const;
 
-    [[nodiscard]] static Reshape compose(const Reshape& outer, const Transform& shape, math::Vec2 center) noexcept;
+    [[nodiscard]] static Reshape compose(const Reshape& outer, const Transform& shape, math::Vec2 center, math::Vec2 shift) noexcept;
     [[nodiscard]] static ImGuiID getCurrentWindowId() noexcept;
 
     struct Enclosure {

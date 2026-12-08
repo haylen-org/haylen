@@ -132,14 +132,14 @@ void SlotGrid::render(Context& context, const math::Rect& bounds) {
     }
 
     // The picture of a slot whose item is on its way to another place fades, which changes the paint once a drag or a carry starts or ends.
-    std::string_view leaving = dragging;
+    std::string_view leavingItem = dragging;
     const std::optional<FocusNavigator::Carry>& carried = context.getFocus().getCarried();
     if (carried && carried->source == getId()) {
-        leaving = carried->item;
+        leavingItem = carried->item;
     }
 
-    if (leaving != leavingSlot) {
-        leavingSlot.assign(leaving);
+    if (leavingItem != leavingSlot) {
+        leavingSlot.assign(leavingItem);
         invalidatePaint();
     }
 }

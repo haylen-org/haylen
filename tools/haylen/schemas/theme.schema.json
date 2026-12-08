@@ -495,7 +495,7 @@
             "additionalProperties": false,
             "properties": {
                 "stiffness": {"type": "number", "exclusiveMinimum": 0, "description": "How hard the spring pulls toward its target."},
-                "damping": {"type": "number", "minimum": 0, "description": "How much the spring slows down, which ends its bounces."},
+                "damping": {"type": "number", "exclusiveMinimum": 0, "description": "How much the spring slows down, which ends its bounces."},
                 "mass": {"type": "number", "exclusiveMinimum": 0, "description": "The mass that the spring moves."}
             }
         },
@@ -768,6 +768,79 @@
             ],
             "description": "One length for every side, two for the vertical and the horizontal sides, four from the top clockwise, or a table of the sides it sets. A table takes \"top\", \"bottom\", \"horizontal\" and \"vertical\" with either \"start\" and \"end\", which follow the direction of the node, or \"left\" and \"right\"."
         },
+        "transition": {
+            "description": "A transition: \"none\", a number of seconds, a duration of the theme such as \"motion.short\", a spring of the theme such as \"motion.snappy\", or a table of its duration, delay, easing or spring and motion.",
+            "oneOf": [
+                {"const": "none"},
+                {"type": "number", "minimum": 0},
+                {"enum": ["motion.short", "motion.medium", "motion.long", "motion.snappy", "motion.bouncy"]},
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "not": {"anyOf": [{"required": ["spring", "easing"]}, {"required": ["spring", "duration"]}]},
+                    "properties": {
+                        "duration": {"$ref": "#/$defs/motionTime", "description": "The seconds the curve takes, \"motion.medium\" when it names none."},
+                        "delay": {"$ref": "#/$defs/motionTime", "description": "The seconds the transition waits before it starts."},
+                        "easing": {"oneOf": [{"enum": ["motion.standard", "motion.emphasized", "motion.decelerate", "motion.accelerate"]}, {"$ref": "#/$defs/cubicBezier"}], "description": "The easing of the curve, an easing of the theme or a cubic Bézier curve, \"motion.standard\" when it names none."},
+                        "spring": {"oneOf": [{"enum": ["motion.snappy", "motion.bouncy"]}, {"$ref": "#/$defs/spring"}], "description": "The spring that moves the values instead of a curve, which keeps its speed when the target changes."},
+                        "motion": {"enum": ["decorative", "essential"], "description": "Whether the motion only decorates, which reduced motion leaves out, or tells what changed, which reduced motion shortens to a cross-fade."},
+                        "properties": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/transitionProperty"}, "description": "The values the transition moves, every value when it names none."}
+                    }
+                }
+            ]
+        },
+        "motionTime": {"oneOf": [{"type": "number", "minimum": 0}, {"enum": ["motion.short", "motion.medium", "motion.long"]}], "description": "A number of seconds or a duration of the theme."},
+        "transitionProperty": {"enum": ["background", "border", "radius", "shadows", "outline", "color", "opacity", "tint", "transform", "padding", "margin", "width", "height"], "description": "A value of a style that moves."},
+        "transitions": {
+            "type": "object",
+            "description": "The transitions of single values of a style.",
+            "propertyNames": {"$ref": "#/$defs/transitionProperty"},
+            "additionalProperties": {"$ref": "#/$defs/transition"}
+        },
+        "transform": {
+            "type": "object",
+            "description": "A move and a scale around the center of the node.",
+            "additionalProperties": false,
+            "not": {"anyOf": [{"required": ["scale", "scaleX"]}, {"required": ["scale", "scaleY"]}]},
+            "properties": {
+                "translateX": {"type": "number", "description": "The move along the width."},
+                "translateY": {"type": "number", "description": "The move along the height."},
+                "scale": {"type": "number", "description": "The scale on both axes."},
+                "scaleX": {"type": "number", "description": "The scale along the width."},
+                "scaleY": {"type": "number", "description": "The scale along the height."}
+            }
+        },
+        "edge": {
+            "type": "object",
+            "description": "The values a node moves from as it appears or to as it disappears. It holds style values only, without transitions.",
+            "additionalProperties": false,
+            "properties": {
+                "background": {"$ref": "#/$defs/paints", "description": "The paint of the box, or a list of paints that lay one over another from the first: a color, a gradient or a theme surface."},
+                "border": {"$ref": "#/$defs/border", "description": "The border of the box: a width for every side in the theme color \"border\", or a table of its width, color, style and sides."},
+                "borderAlign": {"enum": ["inside", "center", "outside"], "description": "Where the border lies on the edge of the box: \"inside\", \"center\" or \"outside\"."},
+                "radius": {"$ref": "#/$defs/radius", "description": "The radius of the corners: a length, a percentage of the side such as \"50%\", or a table of the corners."},
+                "cornerShape": {"$ref": "#/$defs/cornerShape", "description": "The shape of the corners: \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" of a superellipse."},
+                "shadows": {"type": "array", "items": {"$ref": "#/$defs/shadow"}, "description": "The shadows of the box, from the one under every other."},
+                "elevation": {"$ref": "#/$defs/elevation", "description": "The level of the elevation scale of the theme that the box rises to, whose shadows and surface tint it takes."},
+                "outline": {"$ref": "#/$defs/outline", "description": "The line around the box outside its border, such as a focus ring: a width, or a table with \"width\", \"color\", \"style\" and \"offset\"."},
+                "padding": {"$ref": "#/$defs/padding", "description": "The room between the border of the box and its content."},
+                "margin": {"$ref": "#/$defs/margin", "description": "The room around the box, which may be negative."},
+                "width": {"$ref": "#/$defs/nonNegativeLength", "description": "The width of the box in UI units."},
+                "height": {"$ref": "#/$defs/nonNegativeLength", "description": "The height of the box in UI units."},
+                "minWidth": {"$ref": "#/$defs/nonNegativeLength", "description": "The smallest width of the box in UI units."},
+                "maxWidth": {"$ref": "#/$defs/nonNegativeLength", "description": "The largest width of the box in UI units."},
+                "minHeight": {"$ref": "#/$defs/nonNegativeLength", "description": "The smallest height of the box in UI units."},
+                "maxHeight": {"$ref": "#/$defs/nonNegativeLength", "description": "The largest height of the box in UI units."},
+                "color": {"$ref": "#/$defs/styleColor", "description": "The color of the text, which the nodes inside take."},
+                "font": {"type": "string", "minLength": 1, "description": "The font of the text, which the nodes inside take: a font role such as \"title\", a font family that the UI registered, or a step of the type scale such as \"type.bodyLarge\"."},
+                "size": {"type": "number", "minimum": 1, "description": "The size of the em square of the text in UI units, which the nodes inside take."},
+                "bold": {"type": "boolean", "description": "Whether the text draws with the bold face of its font, which the nodes inside take."},
+                "italic": {"type": "boolean", "description": "Whether the text draws with the italic face of its font, which the nodes inside take."},
+                "opacity": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity of the node and everything it draws, from 0 to 1."},
+                "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."},
+                "transform": {"$ref": "#/$defs/transform", "description": "The move and the scale around its center that change only how the node looks, while its input stays where its layout puts it."}
+            }
+        },
         "block": {
             "type": "object",
             "description": "A block of values that applies while every state and condition of its key holds, such as \"hovered\", \"compact\" or \"selected.hovered\". It holds style values only.",
@@ -795,7 +868,10 @@
                 "bold": {"type": "boolean", "description": "Whether the text draws with the bold face of its font, which the nodes inside take."},
                 "italic": {"type": "boolean", "description": "Whether the text draws with the italic face of its font, which the nodes inside take."},
                 "opacity": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity of the node and everything it draws, from 0 to 1."},
-                "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."}
+                "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."},
+                "transform": {"$ref": "#/$defs/transform", "description": "The move and the scale around its center that change only how the node looks, while its input stays where its layout puts it."},
+                "transition": {"$ref": "#/$defs/transition", "description": "How every value of the style moves when the style changes, or the values it names in \"properties\"."},
+                "transitions": {"$ref": "#/$defs/transitions", "description": "How single values move when the style changes, which take precedence over \"transition\"."}
             }
         },
         "part": {
@@ -825,7 +901,12 @@
                 "bold": {"type": "boolean", "description": "Whether the text draws with the bold face of its font, which the nodes inside take."},
                 "italic": {"type": "boolean", "description": "Whether the text draws with the italic face of its font, which the nodes inside take."},
                 "opacity": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity of the node and everything it draws, from 0 to 1."},
-                "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."}
+                "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."},
+                "transform": {"$ref": "#/$defs/transform", "description": "The move and the scale around its center that change only how the node looks, while its input stays where its layout puts it."},
+                "transition": {"$ref": "#/$defs/transition", "description": "How every value of the style moves when the style changes, or the values it names in \"properties\"."},
+                "transitions": {"$ref": "#/$defs/transitions", "description": "How single values move when the style changes, which take precedence over \"transition\"."},
+                "appear": {"$ref": "#/$defs/edge", "description": "The values the node moves from by its transitions when it shows for the first time."},
+                "disappear": {"$ref": "#/$defs/edge", "description": "The values the node moves to by its transitions when it leaves its GUI, which keeps it on the screen until it gets there."}
             },
             "patternProperties": {
                 "^(?:compact|regular|portrait|landscape|dark|light|highContrast|forcedColors|reducedMotion|reducedTransparency|rtl|coarsePointer|finePointer|hoverCapable|screenReader|ios|ipados|tvos|macos|android|androidTv|web|windows|linux|hovered|pressed|focused|focusVisible|focusWithin|selected|checked|indeterminate|expanded|disabled|readOnly|invalid|editing|empty|dragging|dropTarget|loading)(?:\\.(?:compact|regular|portrait|landscape|dark|light|highContrast|forcedColors|reducedMotion|reducedTransparency|rtl|coarsePointer|finePointer|hoverCapable|screenReader|ios|ipados|tvos|macos|android|androidTv|web|windows|linux|hovered|pressed|focused|focusVisible|focusWithin|selected|checked|indeterminate|expanded|disabled|readOnly|invalid|editing|empty|dragging|dropTarget|loading))*$": {"$ref": "#/$defs/block"}
@@ -859,6 +940,11 @@
                 "italic": {"type": "boolean", "description": "Whether the text draws with the italic face of its font, which the nodes inside take."},
                 "opacity": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity of the node and everything it draws, from 0 to 1."},
                 "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."},
+                "transform": {"$ref": "#/$defs/transform", "description": "The move and the scale around its center that change only how the node looks, while its input stays where its layout puts it."},
+                "transition": {"$ref": "#/$defs/transition", "description": "How every value of the style moves when the style changes, or the values it names in \"properties\"."},
+                "transitions": {"$ref": "#/$defs/transitions", "description": "How single values move when the style changes, which take precedence over \"transition\"."},
+                "appear": {"$ref": "#/$defs/edge", "description": "The values the node moves from by its transitions when it shows for the first time."},
+                "disappear": {"$ref": "#/$defs/edge", "description": "The values the node moves to by its transitions when it leaves its GUI, which keeps it on the screen until it gets there."},
                 "colors": {"$ref": "#/$defs/colors", "description": "The color roles that the node and the nodes inside it take instead of those of the theme."},
                 "metrics": {"$ref": "#/$defs/metrics", "description": "The metrics that the node and the nodes inside it take instead of those of the theme."},
                 "fonts": {"$ref": "#/$defs/fonts", "description": "The font roles that the node and the nodes inside it take instead of those of the theme."},
@@ -897,6 +983,11 @@
                 "italic": {"type": "boolean", "description": "Whether the text draws with the italic face of its font, which the nodes inside take."},
                 "opacity": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity of the node and everything it draws, from 0 to 1."},
                 "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."},
+                "transform": {"$ref": "#/$defs/transform", "description": "The move and the scale around its center that change only how the node looks, while its input stays where its layout puts it."},
+                "transition": {"$ref": "#/$defs/transition", "description": "How every value of the style moves when the style changes, or the values it names in \"properties\"."},
+                "transitions": {"$ref": "#/$defs/transitions", "description": "How single values move when the style changes, which take precedence over \"transition\"."},
+                "appear": {"$ref": "#/$defs/edge", "description": "The values the node moves from by its transitions when it shows for the first time."},
+                "disappear": {"$ref": "#/$defs/edge", "description": "The values the node moves to by its transitions when it leaves its GUI, which keeps it on the screen until it gets there."},
                 "colors": {"$ref": "#/$defs/colors", "description": "The color roles that the node and the nodes inside it take instead of those of the theme."},
                 "metrics": {"$ref": "#/$defs/metrics", "description": "The metrics that the node and the nodes inside it take instead of those of the theme."},
                 "fonts": {"$ref": "#/$defs/fonts", "description": "The font roles that the node and the nodes inside it take instead of those of the theme."},

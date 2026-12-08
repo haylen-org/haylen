@@ -30,6 +30,7 @@ namespace haylen::ui {
 class Collection;
 class ComponentRegistry;
 class Context;
+class MotionSet;
 
 // A mounted tree of components. A node is an object with `kind`, an optional `id`, `children` and its properties, and ids are unique within the GUI. Events wait in a queue until the owner takes them.
 class Gui final {
@@ -41,6 +42,10 @@ class Gui final {
     static constexpr std::size_t kMaxNodes = 20000;
 
     Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Placement where = Placement::Safe);
+    ~Gui();
+
+    Gui(const Gui&) = delete;
+    Gui& operator=(const Gui&) = delete;
 
     [[nodiscard]] Component& getRoot() noexcept {
         return *root;
@@ -113,6 +118,18 @@ class Gui final {
         return !events.empty();
     }
 
+    // How many nodes of the GUI move: their style, their place in the layout or as a shared element.
+    [[nodiscard]] std::size_t getMotionCount() const noexcept;
+
+    // Lists the nodes that name a `transitionId`, which a change of screens pairs with the nodes of the same name in the other screen.
+    void collectShared(std::vector<Component*>& found) const;
+
+    // Draws a node between a rectangle on the screen and its own place, at a share from 0 at the rectangle to 1 at its place, as a shared element that flies from the screen that leaves.
+    void shareFrom(Component& node, const math::Rect& source, float share);
+
+    // Hides a node, such as the shared element of the screen that leaves while its pair flies, or shows it again and ends its flight.
+    void setSharedHidden(Component& node, bool hidden);
+
     [[nodiscard]] bool isVisible() const noexcept {
         return visible;
     }
@@ -182,6 +199,10 @@ class Gui final {
     void forgetRelayoutRoots() noexcept;
 
     static void collectUnmounts(Component& component, EventQueue& found);
+    static void collectShared(Component& component, std::vector<Component*>& found);
+
+    // Hands the new children of a node the places of the children of their keys that leave, and keeps the children that leave with a look to disappear to until they disappeared.
+    void handOver(Component& component, std::vector<std::unique_ptr<Component>>& leaving);
     void reportMounts(Component& component);
     void deliver(const EventQueue& found);
     void adopt(Component& component);
@@ -192,6 +213,9 @@ class Gui final {
     [[nodiscard]] Component& require(std::string_view id) const;
 
     const ComponentRegistry& registry;
+
+    // The motion of the nodes, which outlives them, since a node gives back its slot as it goes.
+    std::unique_ptr<MotionSet> motions;
     std::unique_ptr<Component> root;
     std::map<std::string, Component*, std::less<>> ids;
     std::size_t nodeCount = 0;

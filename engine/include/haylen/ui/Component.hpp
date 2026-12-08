@@ -41,6 +41,7 @@
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/DirectionalInsets.hpp"
 #include "haylen/ui/layout/LayoutCache.hpp"
+#include "haylen/ui/motion/Transition.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
@@ -54,6 +55,7 @@ class ComponentRegistry;
 template <typename Kind> class KindBuilder;
 class Context;
 class LayoutContext;
+class MotionSet;
 class PaintContext;
 class Painter;
 
@@ -147,6 +149,12 @@ class Component {
         TextValue accessibilityHint;
         std::optional<platform::AccessibilityElement::Role> accessibilityRole;
         bool accessibilityHidden = false;
+
+        // The motion that the children of the node slide with from where they drew to where a new layout puts them, such as items that a list reorders, or none.
+        std::optional<Transition> animateLayout;
+
+        // The name that pairs the node with the node of the same name in the screen that comes, which flies from the place of this one to its own while the screens change.
+        std::string transitionId;
     };
 
     // The events every kind reports, each only for the nodes that listen to it, since telling them apart costs a check every frame.
@@ -281,7 +289,7 @@ class Component {
     // The child limit of kinds that take any number of children.
     static constexpr std::size_t kUnlimitedChildren = std::numeric_limits<std::size_t>::max();
 
-    virtual ~Component() = default;
+    virtual ~Component();
 
     Component(const Component&) = delete;
     Component& operator=(const Component&) = delete;
@@ -333,7 +341,12 @@ class Component {
     }
 
     // The look of the node and of its parts for the states and conditions it last drew or measured in, resolved from the defaults of its kind, its theme, its variant, its classes and its own style.
+    // While a transition moves the style, the look on the screen.
     [[nodiscard]] const ResolvedStyle& getStyle() const noexcept {
+        if (shownStyle != nullptr) {
+            return *shownStyle;
+        }
+
         return resolvedStyle != nullptr ? *resolvedStyle : getEmptyStyle();
     }
 
@@ -593,6 +606,7 @@ class Component {
     friend class Collection;
     friend class ComponentRegistry;
     friend class Gui;
+    friend class MotionSet;
     template <typename Kind> friend class KindBuilder;
 
     static constexpr float kMinAspectRatio = 0.01F;
@@ -645,6 +659,8 @@ class Component {
     [[nodiscard]] core::Json writeStyle(std::string_view name) const;
     void readClasses(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeClasses(std::string_view name) const;
+    void readAnimateLayout(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeAnimateLayout(std::string_view name) const;
 
     // Takes a style that `Gui::setStyle` sets, which marks the layout of the node only when a value that takes room changes.
     void setStyle(std::shared_ptr<const ComponentStyle> value);
@@ -653,10 +669,19 @@ class Component {
     void updateStyle(Context& context, bool measuring);
 
     void markStyleReach(std::uint8_t reach, bool measuring);
+
+    // Moves the look of the node from the one on the screen to the style it resolved, from the look it appears from when it shows for the first time, or to the look it disappears to once it left its GUI.
+    void moveStyle(Context& context, const ResolvedStyle* previous, const ResolvedStyle& found, bool appears);
+
+    // Slides the node from where it drew to where its layout put it, relative to its parent, when its parent animates the layout of its children.
+    void slideFrom(LayoutContext& layout, const math::Rect& previous);
+
+    // Draws the children that left the GUI and still disappear, without input or focus, and lets go of those whose motion ended.
+    void drawDeparting(Context& context);
     void markTextChanged(bool layout) noexcept;
 
     // Forgets the resolved styles of the node, and of every node inside it for a change that they read too, such as the theme roles of a style.
-    void clearStyles(bool subtree) noexcept;
+    void clearStyles(bool subtree);
     [[nodiscard]] static const ResolvedStyle& getEmptyStyle() noexcept;
 
     void readNeighbor(PropertyReader& reader, std::string_view name, Invalidation what);
@@ -790,6 +815,21 @@ class Component {
     bool mountReported = false;
     bool focusRequested = false;
     std::uint64_t focusRequestPresses = 0;
+
+    // The motion of the GUI that holds the node with the slot of the node while it moves, and the look on the screen while its style moves.
+    MotionSet* motions = nullptr;
+    std::uint32_t motionSlot = std::numeric_limits<std::uint32_t>::max();
+    const ResolvedStyle* shownStyle = nullptr;
+
+    // The children that left the GUI and disappear, and whether the style of the node gives it a look to disappear to.
+    std::vector<std::unique_ptr<Component>> departing;
+    bool disappears = false;
+    bool leaving = false;
+    bool departureStarted = false;
+
+    // Where the node of the same key drew before its GUI built it again, which it slides from, and the place the node had at the start of its arrange, which its children slide relative to.
+    std::optional<math::Rect> handedBounds;
+    math::Vec2 arrangedFrom{};
     core::LifetimeSource lifetime;
 };
 

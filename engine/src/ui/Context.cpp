@@ -602,20 +602,20 @@ std::array<float, 4> Context::getInnerRadii(const math::Rect& bounds, float radi
     return radii;
 }
 
-void Context::pushReshape(const Transform& shape, math::Vec2 center) {
+void Context::pushReshape(const Transform& shape, math::Vec2 center, math::Vec2 shift) {
     const ImGuiID window = getCurrentWindowId();
     const bool sameWindow = !reshapes.empty() && reshapes.back().window == window;
     const Reshape outer = getReshape();
-    const Reshape whole = compose(outer, shape, center);
-    const Reshape inWindow = compose(sameWindow ? reshapes.back().inWindow : Reshape{}, shape, center);
+    const Reshape whole = compose(outer, shape, center, shift);
+    const Reshape inWindow = compose(sameWindow ? reshapes.back().inWindow : Reshape{}, shape, center, shift);
     const Reshape aroundWindow = sameWindow ? reshapes.back().aroundWindow : outer;
     reshapes.push_back({.whole = whole, .inWindow = inWindow, .aroundWindow = aroundWindow, .window = window});
 }
 
-// A node scales around its center, which maps a point `p` to `p * s + center * (1 - s)`, and the nodes around it apply their own mapping after it.
-Context::Reshape Context::compose(const Reshape& outer, const Transform& shape, math::Vec2 center) noexcept {
+// A node scales around its center and then shifts, which maps a point `p` to `p * s + center * (1 - s) + shift`, and the nodes around it apply their own mapping after it.
+Context::Reshape Context::compose(const Reshape& outer, const Transform& shape, math::Vec2 center, math::Vec2 shift) noexcept {
     const math::Color color = shape.tint.withAlpha(shape.tint.a * shape.opacity);
-    const math::Vec2 offset = center * (math::Vec2{1.0F, 1.0F} - shape.scale) * outer.scale + outer.offset;
+    const math::Vec2 offset = (center * (math::Vec2{1.0F, 1.0F} - shape.scale) + shift) * outer.scale + outer.offset;
     return {.scale = shape.scale * outer.scale, .offset = offset, .color = color * outer.color};
 }
 

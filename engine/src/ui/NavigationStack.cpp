@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Screen.hpp"
 
@@ -195,6 +196,7 @@ void NavigationStack::finish() {
 
     Change ended = std::move(*change);
     change.reset();
+    endShared(ended);
 
     if (ended.outgoing && ended.outgoing->getState() == Screen::State::Disappearing) {
         navigation.endDisappear(*ended.outgoing);
@@ -226,11 +228,72 @@ void NavigationStack::advance(float deltaSeconds) {
         if (!change->moving) {
             return;
         }
+
+        pairShared();
     }
 
     change->elapsed += deltaSeconds;
     if (change->elapsed >= change->transition.duration) {
         finish();
+        return;
+    }
+
+    flyShared();
+}
+
+// Reduced motion keeps every node in its screen, and a name that the screen that leaves holds more than once pairs its first node.
+void NavigationStack::pairShared() {
+    const std::shared_ptr<Gui>& from = change->outgoing->getGui();
+    const std::shared_ptr<Gui>& to = change->incoming->getGui();
+    if (from == nullptr || to == nullptr || navigation.isMotionReduced()) {
+        return;
+    }
+
+    std::vector<Component*> leaving;
+    std::vector<Component*> coming;
+    from->collectShared(leaving);
+    to->collectShared(coming);
+    for (Component* node : coming) {
+        const auto source = std::ranges::find(leaving, node->getCommon().transitionId, [](const Component* entry) { return entry->getCommon().transitionId; });
+        if (source == leaving.end() || (*source)->getDrawnFrame() == 0) {
+            continue;
+        }
+
+        change->shared.push_back({.outgoing = (*source)->getHandle(), .incoming = node->getHandle()});
+        from->setSharedHidden(**source, true);
+        to->shareFrom(*node, (*source)->getBounds(), 0.0F);
+    }
+}
+
+// Each element flies from where its hidden pair draws to where it draws itself, so both screens may move meanwhile.
+void NavigationStack::flyShared() {
+    const float progress = getProgress();
+    const std::shared_ptr<Gui>& from = change->outgoing->getGui();
+    const std::shared_ptr<Gui>& to = change->incoming->getGui();
+    for (const SharedElement& element : change->shared) {
+        Component* source = from != nullptr ? from->findNode(element.outgoing) : nullptr;
+        Component* node = to != nullptr ? to->findNode(element.incoming) : nullptr;
+        if (source != nullptr && node != nullptr) {
+            to->shareFrom(*node, source->getBounds(), progress);
+        }
+    }
+}
+
+void NavigationStack::endShared(const Change& ended) {
+    if (ended.shared.empty()) {
+        return;
+    }
+
+    const std::shared_ptr<Gui>& from = ended.outgoing->getGui();
+    const std::shared_ptr<Gui>& to = ended.incoming->getGui();
+    for (const SharedElement& element : ended.shared) {
+        if (Component* source = from != nullptr ? from->findNode(element.outgoing) : nullptr) {
+            from->setSharedHidden(*source, false);
+        }
+
+        if (Component* node = to != nullptr ? to->findNode(element.incoming) : nullptr) {
+            to->setSharedHidden(*node, false);
+        }
     }
 }
 
