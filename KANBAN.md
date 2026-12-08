@@ -15676,6 +15676,10 @@ O teste `MouseMotionTest.ReachesEveryFrameWhileThePointerStaysInTheWindow` falho
 - [ ] A causa da pausa está explicada com evidência e corrigida na raiz.
 - [ ] O teste passa no Mac do CI e sob carga no Mac de desenvolvimento.
 
+#### Progress
+
+- Em 2026-12-07 a causa está achada: no Mac hospedado do CI, processos sem relação com o teste travaram nos mesmos segundos, e os dois jobs levaram cerca de 1.180 s de testes contra 730 s num job que passa. No Mac de desenvolvimento, um quadro do teste custa no máximo 3 ms mesmo com carga. O teste deixa de medir o tempo que o sistema dá às threads e passa a exigir que cada quadro tome todo movimento que já estava na fila quando começou e que um fluxo contínuo nunca prenda um quadro. A checagem nova falha com uma engine quebrada e passa sob carga e com o processo parado. Espera o CI para entrar no main.
+
 #### Attachments
 
 - None
