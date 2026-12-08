@@ -19,7 +19,7 @@ namespace haylen::graphics3d {
 
 // The programs and pipelines of the denoiser and the images it keeps for each slot of a view.
 struct Denoiser3D::State {
-    // The images of one slot of a view: the history of this frame and of the frame before, which swap every frame, and two images that the passes of the spatial step take turns writing.
+    // The images of one slot of a view: the history of this frame and of the frame before, which swap every frame, and two images that the passes of the spatial step take turns writing, with the count of the frames that its history gathered in a row.
     struct Slot {
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> history;
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> passes;
@@ -27,6 +27,7 @@ struct Denoiser3D::State {
         int width = 0;
         int height = 0;
         std::uint64_t frame = 0;
+        std::uint64_t gathered = 0;
         bool filled = false;
     };
 
@@ -53,6 +54,8 @@ struct Denoiser3D::State {
     void loadShader(const Shaders3D& shaders);
     [[nodiscard]] Slot& prepareSlot(std::size_t view, int width, int height);
     void drawPass(graphics::FrameComposer& composer, gpu::Device::Image destination, int width, int height, bool spatial, const gpu::Device::Bindings& bindings, const Block& block);
+    [[nodiscard]] static std::uint64_t getGatheringFrames(float history) noexcept;
+    [[nodiscard]] static float getShare(float history, std::uint64_t gathered) noexcept;
 
     graphics::Device& device;
     gpu::Device::PixelFormat format;
@@ -106,6 +109,20 @@ Denoiser3D::State::Slot& Denoiser3D::State::prepareSlot(std::size_t view, int wi
     return slot;
 }
 
+// A history gathers the plain average of its frames until that average weighs the history as much as the share of the options, after the share over 1 minus the share frames, 9 for 0.9, so the first frame of a history leaves no trace that must fade.
+std::uint64_t Denoiser3D::State::getGatheringFrames(float history) noexcept {
+    return static_cast<std::uint64_t>(std::ceil(static_cast<double>(history) / (1.0 - static_cast<double>(history))));
+}
+
+// The share of the history after `gathered` frames: 1 / 2 after one frame, 2 / 3 after two, and the share of the options once the history gathered its frames.
+float Denoiser3D::State::getShare(float history, std::uint64_t gathered) noexcept {
+    if (gathered >= getGatheringFrames(history)) {
+        return history;
+    }
+
+    return static_cast<float>(gathered) / static_cast<float>(gathered + 1);
+}
+
 void Denoiser3D::State::drawPass(graphics::FrameComposer& composer, gpu::Device::Image destination, int width, int height, bool spatial, const gpu::Device::Bindings& bindings, const Block& block) {
     const std::string_view program = spatial ? "denoise3d_spatial" : "denoise3d";
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *shader, spatial ? 1U : 0U, program, format, gpu::Device::ColorMask::All);
@@ -142,11 +159,12 @@ gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, g
     const bool continues = slot.filled && slot.frame + 1 == surfaces.frame && surfaces.history;
     slot.frame = surfaces.frame;
     slot.filled = true;
+    slot.gathered = continues ? slot.gathered + 1 : 0;
     slot.current ^= 1U;
 
     const float scaleX = static_cast<float>(surfaces.width) / static_cast<float>(width);
     const float scaleY = static_cast<float>(surfaces.height) / static_cast<float>(height);
-    State::Block block{.reconstruction = surfaces.reconstruction, .previous = surfaces.previousReconstruction, .settings = {current.options.history, surfaces.farDepth, continues ? 1.0F : 0.0F, 1.0F}, .imageSize = {static_cast<float>(width), static_cast<float>(height), scaleX, scaleY}, .blur = {current.options.followsRoughness ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F}};
+    State::Block block{.reconstruction = surfaces.reconstruction, .previous = surfaces.previousReconstruction, .settings = {State::getShare(current.options.history, slot.gathered), surfaces.farDepth, continues ? 1.0F : 0.0F, 1.0F}, .imageSize = {static_cast<float>(width), static_cast<float>(height), scaleX, scaleY}, .blur = {current.options.followsRoughness ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F}};
 
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
@@ -184,15 +202,14 @@ gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, g
     return result;
 }
 
-// Each frame keeps the share of the history, so what the frames before a view held still left fades below a 255th after the log of 1 / 255 over the log of that share.
+// A view that holds still settles once its history gathered its frames, since the history then holds their plain average with nothing of a first frame left to fade.
 bool Denoiser3D::isSettling(const ViewEffect3D::Surfaces& surfaces) const noexcept {
     const float history = state->options.history;
     if (history <= 0.0F || !surfaces.motion.isValid()) {
         return false;
     }
 
-    const auto frames = static_cast<std::uint64_t>(std::ceil(std::log(1.0F / 255.0F) / std::log(history)));
-    return surfaces.stillFrames < frames;
+    return surfaces.stillFrames < State::getGatheringFrames(history);
 }
 
 } // namespace haylen::graphics3d
