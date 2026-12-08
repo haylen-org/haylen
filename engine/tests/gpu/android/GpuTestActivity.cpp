@@ -105,8 +105,10 @@ void GpuTestActivity::take(const std::string& name, const std::string& value) {
     flags.push_back(std::move(flag));
 }
 
+// A folder of the assets lists only its files, so each folder of the references, such as `3d/` of the reference cases of the 3D renderer, copies on its own after the folder that holds it.
 void GpuTestActivity::copyReferences(AAssetManager* assets) {
     copyAssets(assets, "gpu", GpuTestFiles::getReferencesDirectory());
+    copyAssets(assets, "gpu/3d", GpuTestFiles::getReferencesDirectory() / "3d");
     copyAssets(assets, "shaders/haylen-shaders", TestShaders::getFolder() / "haylen-shaders");
 }
 

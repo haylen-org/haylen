@@ -396,8 +396,9 @@ struct Renderer3D::State {
         int surfaceWidth = 0;
         int surfaceHeight = 0;
 
-        // The frame that the slot drew last, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame, the frames in a row that drew the same camera, instances and lights, and whether an effect or the antialiasing of the view still settles.
+        // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame, the frames in a row that drew the same camera, instances and lights, and whether an effect or the antialiasing of the view still settles.
         std::uint64_t drawnFrame = 0;
+        std::uint64_t slotFrame = 0;
         math::Mat4 steadyProjection;
         math::Mat4 previousSteadyProjection;
         math::Mat4 previousViewMatrix;
@@ -637,7 +638,7 @@ struct Renderer3D::State {
     [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth);
     [[nodiscard]] static int scaleSide(int side, float scale) noexcept;
     [[nodiscard]] static ViewTile3D scaleTile(const ViewTile3D& tile, float scale) noexcept;
-    [[nodiscard]] std::uint64_t getEffectFrame(const View& view) const noexcept;
+    [[nodiscard]] static std::uint64_t getEffectFrame(const View& view) noexcept;
     [[nodiscard]] std::pair<gpu::Device::PixelFormat, int> checkCamera(const Camera3D& camera);
     [[nodiscard]] static math::Mat4 cropProjection(const math::Mat4& projection, const math::Rect& part, int width, int height) noexcept;
     [[nodiscard]] std::vector<std::string> describeCapture(const CaptureJob& job, const Camera3D& camera) const;
@@ -3166,6 +3167,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
         view.previousJitter = view.jitter;
     }
 
+    // The renderer counts its frames from 1, so a slot that never drew holds the frame 0 and starts its own count at 0.
+    view.slotFrame = view.drawnFrame == 0 ? 0 : view.slotFrame + 1;
     view.cuts = camera.cuts;
     view.capture = sight.capture;
     view.tileFrame = sight.tileFrame;
@@ -3523,9 +3526,9 @@ ViewTile3D Renderer3D::State::scaleTile(const ViewTile3D& tile, float scale) noe
     return {.x = scaled(tile.x), .y = scaled(tile.y), .width = std::max(1, scaled(tile.width)), .height = std::max(1, scaled(tile.height)), .reach = scaled(tile.reach), .capture = tile.capture};
 }
 
-// The effects of a tile of a capture count the frames of the tile, so every tile draws the same noise and jitter in the same frame of its own, and the effects of a view of the screen count the frames of the renderer.
-std::uint64_t Renderer3D::State::getEffectFrame(const View& view) const noexcept {
-    return view.capture != 0 ? view.tileFrame : frame;
+// The effects of a tile of a capture count the frames of the tile, so every tile draws the same noise and jitter in the same frame of its own, and the effects of a view of the screen count the frames of its slot, so a view draws the same sequence from its first frame whatever the engine drew before it.
+std::uint64_t Renderer3D::State::getEffectFrame(const View& view) noexcept {
+    return view.capture != 0 ? view.tileFrame : view.slotFrame;
 }
 
 // The projection of a part of the whole image: the rows of clip space along x and y scale the part to the range from -1 to 1 and move its middle to the middle, times the row of w so the move holds at every depth, as the jitter of a camera does. The rows of an image run down from its top, and y runs up in clip space.

@@ -404,7 +404,7 @@ graphics3d.addAntialiasing('sharp', sharp, {owner = self})
 camera.antialiasing = 'sharp'
 ```
 
-An app that redraws on change keeps drawing while the history of a still view settles, about 50 frames with the default `feedback`. An app or a plugin adds a method of its own with [`graphics3d.addAntialiasing`](../lua-api/graphics3d.md#graphics3daddantialiasingname-antialiasing-options), or in C++ with `Renderer3D::addAntialiasing` and a class that implements `Antialiasing3D`, the interface that the built-in methods implement, which can ask the view for the motion of its surfaces and a jitter of its own.
+An app that redraws on change keeps drawing while the history of a still view settles, about 50 frames with the default `feedback`. The jitter of a view and the noise of its effects follow the count of the frames that the view drew, from its first frame, so a view draws the same sequence of frames whatever the engine drew before it, and two runs of the same scene give the same images. An app or a plugin adds a method of its own with [`graphics3d.addAntialiasing`](../lua-api/graphics3d.md#graphics3daddantialiasingname-antialiasing-options), or in C++ with `Renderer3D::addAntialiasing` and a class that implements `Antialiasing3D`, the interface that the built-in methods implement, which can ask the view for the motion of its surfaces and a jitter of its own.
 
 ## Resolution scale
 

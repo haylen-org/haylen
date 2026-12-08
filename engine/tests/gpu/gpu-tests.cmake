@@ -11,6 +11,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/PassTests.cpp"
   "${haylen_tests_dir}/gpu/Renderer2DImageTests.cpp"
   "${haylen_tests_dir}/gpu/Renderer3DImageTests.cpp"
+  "${haylen_tests_dir}/gpu/Renderer3DReferenceTests.cpp"
   "${haylen_tests_dir}/gpu/ShaderPackageTests.cpp"
   "${haylen_tests_dir}/gpu/SurfaceTests.cpp"
   "${haylen_tests_dir}/gpu/TextureTests.cpp"
@@ -61,6 +62,9 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/s
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/backdrop-shift.glsl" SYMBOL getBackdropShiftShader)
 # The tone mapping of the image tests of 3D compiles into the four variants of a tone mapping that the shader library declares, the way `haylen app shaders` compiles the tone mappings of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/soft-tone.glsl" SYMBOL getSoftToneShader)
+# The reference cases of the 3D renderer read the glTF files of the grid of materials and of the textured cube from the program itself, so every platform reads them without files beside the tests.
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/material-grid.glb" getMaterialGridModel)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/textured-materials.glb" getTexturedMaterialsModel)
 haylen_enable_warnings(haylen-gpu-tests)
 # The drivers of a laptop with two GPUs read which one the tests want from variables of the executable itself, which the variable `HAYLEN_TEST_GPU_LOW_POWER` turns to the integrated GPU.
 if(WIN32)
@@ -69,16 +73,21 @@ endif()
 
 # An iOS or tvOS device starts no plain executable, so there the tests are a signed app that carries the reference images and keeps its results in its container, which `haylen test --gpu` installs, launches and copies the results back from.
 if(HAYLEN_PLATFORM MATCHES "^(ios|tvos)$" AND NOT HAYLEN_CATALYST AND NOT CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
-  file(GLOB haylen_gpu_references CONFIGURE_DEPENDS "${haylen_tests_dir}/data/gpu/*.png")
+  # The references keep their folders, such as `3d/` of the reference cases of the 3D renderer, inside the folder `gpu` of the resources.
+  file(GLOB_RECURSE haylen_gpu_references CONFIGURE_DEPENDS RELATIVE "${haylen_tests_dir}/data/gpu" "${haylen_tests_dir}/data/gpu/*.png" "${haylen_tests_dir}/data/gpu/*.pfm")
+  list(TRANSFORM haylen_gpu_references PREPEND "${haylen_tests_dir}/data/gpu/" OUTPUT_VARIABLE haylen_gpu_reference_files)
   target_sources(haylen-gpu-tests PRIVATE
     "${haylen_tests_dir}/gpu/apple/GpuTestApp.mm"
     "${haylen_tests_dir}/gpu/apple/GpuTestFiles.mm"
     "${haylen_tests_dir}/gpu/apple/GpuTestMain.cpp"
     "${haylen_tests_dir}/gpu/apple/HaylenGpuTestSceneDelegate.mm"
     "${haylen_tests_dir}/gpu/apple/TestShaders.mm"
-    ${haylen_gpu_references}
+    ${haylen_gpu_reference_files}
   )
-  set_source_files_properties(${haylen_gpu_references} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/gpu")
+  foreach(haylen_gpu_reference IN LISTS haylen_gpu_references)
+    get_filename_component(haylen_gpu_reference_folder "Resources/gpu/${haylen_gpu_reference}" DIRECTORY)
+    set_source_files_properties("${haylen_tests_dir}/data/gpu/${haylen_gpu_reference}" PROPERTIES MACOSX_PACKAGE_LOCATION "${haylen_gpu_reference_folder}")
+  endforeach()
   # The app carries the shader packages of 3D of the build, which the engine fixtures play with.
   get_target_property(haylen_gpu_shaders haylen-engine HAYLEN_SHADER_FILES)
   target_sources(haylen-gpu-tests PRIVATE ${haylen_gpu_shaders})

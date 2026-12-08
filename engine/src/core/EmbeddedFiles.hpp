@@ -67,11 +67,13 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getJsonHighlightRules();
     [[nodiscard]] static std::span<const std::uint8_t> getShaderHighlightRules();
 
-    // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points, of the material of glass that reads what lies behind it shifted and of the tone mapping of the image tests of 3D, which only `haylen-gpu-tests` embeds.
+    // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points, of the material of glass that reads what lies behind it shifted and of the tone mapping of the image tests of 3D, and the glTF files of the grid of materials and of the textured cube of the reference cases of 3D, which only `haylen-gpu-tests` embeds.
     [[nodiscard]] static std::span<const std::uint8_t> getConformanceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getScatteredSamplingShader();
     [[nodiscard]] static std::span<const std::uint8_t> getBackdropShiftShader();
     [[nodiscard]] static std::span<const std::uint8_t> getSoftToneShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getMaterialGridModel();
+    [[nodiscard]] static std::span<const std::uint8_t> getTexturedMaterialsModel();
 };
 
 } // namespace haylen::core

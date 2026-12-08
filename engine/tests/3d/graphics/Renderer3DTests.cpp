@@ -148,6 +148,35 @@ class Renderer3DTest : public ::testing::Test {
         bool history = false;
     };
 
+    // An antialiasing whose jitter tells the frame it was asked for, which records the jitter of each run by the slot of its view.
+    class JitterRecording final : public Antialiasing3D {
+      public:
+        [[nodiscard]] static math::Vec2 getJitterOf(std::uint64_t frame) {
+            return {static_cast<float>(frame % 8) * 0.05F - 0.2F, static_cast<float>(frame % 3) * 0.1F - 0.1F};
+        }
+
+        [[nodiscard]] Support getSupport(Tier3D, const gpu::Device::Capabilities&) const override {
+            return {};
+        }
+        [[nodiscard]] Needs getNeeds(Tier3D, const gpu::Device::Capabilities&) const override {
+            return {.jitter = true};
+        }
+        [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame) const override {
+            return getJitterOf(frame);
+        }
+
+        Result render(const Frame& frame) override {
+            jitters[frame.view].push_back(frame.jitter);
+            return {.light = frame.light, .settling = false};
+        }
+
+        [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
+            return {};
+        }
+
+        std::map<std::size_t, std::vector<math::Vec2>> jitters;
+    };
+
     // An effect of the lens that records what each run handed it, which asks for the G-buffer that the options name and returns the light it took or writes into its output.
     class RecordingPostEffect final : public PostEffect3D {
       public:
@@ -361,6 +390,43 @@ TEST_F(Renderer3DTest, SmoothsTheLightOfAViewWithTheAntialiasingOfItsCamera) {
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(refusal, "No antialiasing of 3D views has the name \"missing\". Add the antialiasing with \"addAntialiasing\" before a camera names it.");
+}
+
+// The jitter of a view follows the count of the frames that its slot drew, so a view that starts after the engine drew frames without it, and a second view that starts frames after the first, each draw the sequence of jitter from its first frame, frame by frame.
+TEST_F(Renderer3DTest, GivesEveryNewViewTheSameSequenceOfJitterFromItsFirstFrame) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto recording = std::make_shared<JitterRecording>();
+    const core::Connection connection = getRenderer().addAntialiasing("recorded", recording);
+    camera.antialiasing = "recorded";
+    Camera3D second = camera;
+    second.viewport = {0.0F, 0.0F, 0.5F, 0.5F};
+    fixture.frames(4);
+
+    int views = 1;
+    // clang-format off
+    drawEachFrame([&](core::Engine& engine) {
+        Renderer3D& renderer = engine.getService<plugins::Graphics3DPlugin>().getRenderer();
+        renderer.render(world, camera);
+        if (views > 1) {
+            renderer.render(world, second);
+        }
+    });
+    // clang-format on
+    fixture.frames(3);
+    views = 2;
+    fixture.frames(5);
+
+    const std::vector<math::Vec2>& first = recording->jitters[0];
+    const std::vector<math::Vec2>& later = recording->jitters[1];
+    ASSERT_EQ(first.size(), 8U);
+    ASSERT_EQ(later.size(), 5U);
+    for (std::size_t frame = 0; frame < first.size(); ++frame) {
+        EXPECT_EQ(first[frame], JitterRecording::getJitterOf(frame)) << "frame " << frame;
+    }
+
+    for (std::size_t frame = 0; frame < later.size(); ++frame) {
+        EXPECT_EQ(later[frame], first[frame]) << "frame " << frame;
+    }
 }
 
 // The lens flares of a view measure what the view sees of each light that asks for one in a pass of one draw for each light, draw the elements of the flares in a pass of their own, one draw for each element of each light, and add them to the light of the view in a third pass, while a view whose lights ask for no flare keeps its light as it is without a pass.

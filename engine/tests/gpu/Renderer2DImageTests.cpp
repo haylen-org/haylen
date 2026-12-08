@@ -63,8 +63,7 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
     static constexpr int kSize = 128;
 
     // The difference in 255ths that a channel may take, and the pixels that may pass it, which leave room for the edges that APIs rasterize apart.
-    static constexpr int kTolerance = 6;
-    static constexpr int kAllowedPixels = kSize * kSize / 100;
+    static constexpr test::ImageComparison::Tolerance kTolerance{.channel = 6, .allowedPixels = kSize * kSize / 100};
 
     void SetUp() override {
         if (GetParam() == Device::Api::None) {
@@ -110,7 +109,7 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
         readScene(name, std::move(draw), image);
 
         if (image) {
-            test::ImageComparison::expectReference(*image, name, kTolerance, kAllowedPixels);
+            test::ImageComparison::expectReference(*image, name, kTolerance);
         }
     }
 
