@@ -271,6 +271,7 @@ set(HAYLEN_TEST_SOURCES
   platform/PlatformTests.cpp
   platform/PluginLoadOrderTests.cpp
   platform/PluginManifestTests.cpp
+  platform/PluginScenesTests.cpp
   platform/PlayerTests.cpp
   platform/ReturnHoldTests.cpp
   platform/SdkShadersTests.cpp

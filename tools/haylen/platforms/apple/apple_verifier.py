@@ -15,6 +15,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_project import AppleProject
+from haylen.platforms.apple.apple_scenes import AppleScenes
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.dsym_symbols import DsymSymbols
@@ -79,10 +80,17 @@ class AppleVerifier:
         classes = bundle.classes()
         lost = [f'"{contribution.fields["name"]}" of the plugin "{contribution.owners[0]}"' for contribution in project.of_type(AppleContributions.CLASS) if contribution.fields["name"] not in classes]
         checks.append(self.check("classes", not lost, "The app holds the class of every plugin.", f"The app lacks the classes {', '.join(lost)}, so those plugins do not load."))
+        scenes = project.of_type(AppleContributions.SCENE)
+        lost_delegates = [f'"{scene.fields["delegateClass"]}" of the plugin "{scene.owners[0]}"' for scene in scenes if scene.fields["delegateClass"] not in classes]
+        checks.append(
+            self.check(
+                "scenes", not lost_delegates, "The app holds the delegate of every scene of its plugins.", f"The app lacks the scene delegates {', '.join(lost_delegates)}, so those scenes do not run."
+            )
+        )
 
         needed = InfoPlistKeys.of(app, target)
         if target.folder != "macos":
-            needed["UIApplicationSceneManifest"] = {}
+            needed |= PropertyLists.join([("the engine", {AppleScenes.MANIFEST: {}}), *AppleScenes.layers(scenes)], f'the scenes of "{target.name}"')
         for contribution in project.of_type(AppleContributions.INFO_PLIST):
             needed |= Frozen.thaw(contribution.fields["values"])
         checks.append(self.holds("infoPlist", bundle.info, needed, settings, "the Info.plist"))

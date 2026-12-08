@@ -233,7 +233,7 @@ The Apple backend generates one XcodeGen project for each target, with one app t
 3. It joins the `Info.plist` of the template of the platform with the keys of the engine and the `infoPlist` contributions of the plugins and the app. The `entitlements` contributions make the entitlements of the app, and the `privacy` contributions join the privacy manifest of the engine. Every conflict fails, as [contributions](../reference/plugin-json.md#contributions) describes.
 4. It copies every `appleResource` to the root of the app bundle, runs every `buildScript` as a post-build phase and adds a target for every `appExtension`, which the app embeds.
 
-Swift sources reach the engine through the bridging header `HaylenBridging.h` of the project. The runtime reads the plugin classes and their order from the package, as [the Apple plugin class](#the-apple-plugin-class) describes. Since every target has a project of its own, a plugin that lists `ios` and leaves out `catalyst` simply brings nothing to the Mac Catalyst app.
+Swift sources reach the engine through the bridging header `HaylenBridging.h` of the project. Every `appleScene` joins the scene manifest of `Info.plist`, as [scenes of plugins](#scenes-of-plugins) describes. The runtime reads the plugin classes and their order from the package, as [the Apple plugin class](#the-apple-plugin-class) describes. Since every target has a project of its own, a plugin that lists `ios` and leaves out `catalyst` simply brings nothing to the Mac Catalyst app.
 
 #### Android
 
@@ -1075,6 +1075,32 @@ The application delegate of the runtime hands every event below to the plugins t
 - **Completion handlers.** Each plugin that implements a method with a completion handler receives a handler of its own, which it calls once. The runtime calls the handler of the system once, after every plugin called its own, or at once when no plugin implements the method. A background fetch counts as new data when any plugin received new data, and otherwise as failed when any plugin failed. A shortcut action counts as handled when any plugin handled it.
 - **Remote notifications in the background.** UIKit warns about an application delegate that implements `application:didReceiveRemoteNotification:fetchCompletionHandler:` in an app without the background mode `remote-notification`. So the runtime takes that method, and hands it to the plugins, only when the `Info.plist` of the app lists `remote-notification` in `UIBackgroundModes`. A plugin that receives remote notifications declares it in the `infoPlist` of its `apple` section.
 - **The window going away.** When the scene of the app disconnects, the runtime ends the covers that plugins left open and takes the overlay off the window. The overlay comes back when a scene connects again.
+
+### Scenes of plugins
+
+UIKit runs an app in scenes, and each scene has a role. The engine runs the scenes of its own roles: the window of the app, `UIWindowSceneSessionRoleApplication`, and the external displays of an iPhone or an iPad, `UIWindowSceneSessionRoleExternalDisplayNonInteractive`. A plugin runs the scenes of another role with an `appleScene` contribution, such as the car display of CarPlay. The contribution names the role, the delegate class of the plugin and the class of the scene of the system:
+
+```json
+"contributions": [
+    {"type": "appleClass", "platforms": ["ios"], "name": "CarPlugin"},
+    {"type": "appleSources", "platforms": ["ios"], "path": "apple"},
+    {"type": "framework", "platforms": ["ios"], "name": "CarPlay.framework"},
+    {
+        "type": "appleScene",
+        "platforms": ["ios"],
+        "role": "CPTemplateApplicationSceneSessionRoleApplication",
+        "delegateClass": "CarSceneDelegate",
+        "sceneClass": "CPTemplateApplicationScene"
+    },
+    {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-maps": true}}
+]
+```
+
+- **The scene manifest.** The Apple backend writes each scene into `UISceneConfigurations` of `UIApplicationSceneManifest` in `Info.plist`, under the id of the plugin, so the system knows that the app runs scenes of that role. One plugin of an app runs each role. A second plugin with the same role, or a plugin with a role of the engine, stops the preparation with the plugins named.
+- **The connection.** When the system connects a scene, the runtime answers UIKit by its role. The roles of the engine keep the delegates of the engine. The role of an `appleScene` of a plugin of the bundled package, which the runtime reads from its `plugin.json` while the app launches, as it reads `appleClass`, takes the delegate class and the scene class of that plugin. A role that neither the engine nor a plugin runs connects a scene without a delegate, and the log says which role it was and how a plugin runs it. A delegate class that the app lacks, or a scene class that the app does not link, is logged as an error, and the scenes of that role do not run.
+- **The delegate.** UIKit creates the delegate of each scene, so the delegate reaches the plugin through a reference that the plugin class keeps once it loads, which happens before any scene connects. The scenes of plugins never become the window of the app, so they receive none of the [events of the app](#events-of-the-app), which belong to the scene of the window, and their delegate hears its own scene.
+- **A scene before the window.** The engine starts the app when the scene of the window of the app connects. A scene of a plugin that connects first, such as the car display when the person opens the app from the car, runs its delegate at once, while the app and its Lua start only once the person opens the app on the phone. Until then the plugin shows what its native part knows alone, and the events it sends wait for the app, as [the Apple context](#the-apple-context) describes.
+- **Testing.** No public tool attaches the CarPlay display of the iOS Simulator without a window of the device tools of Xcode, so the UI tests of `haylen test --ui` never reach a car display. The scene manifest, the routing of roles and the data that a plugin hands its scenes are checked by the tests of the tooling, the engine and the app, and the car display itself by captures of that display with `xcrun simctl io <device> screenshot`.
 
 ### Notifications
 

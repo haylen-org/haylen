@@ -1,6 +1,7 @@
 #import "platform/sdl/apple/HaylenSceneDelegate.h"
 
 #if !TARGET_OS_OSX
+#include "haylen/core/Log.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/NativeWindow.hpp"
@@ -8,6 +9,7 @@
 #import "platform/apple/AppleBackgroundAudio.hpp"
 #import "platform/apple/AppleOrientation.hpp"
 #import "platform/apple/ApplePlugins.hpp"
+#import "platform/apple/AppleScenes.hpp"
 #import "platform/apple/AppleScreens.hpp"
 #import "platform/apple/HaylenAccessibilityView.h"
 #import "platform/apple/HaylenDisplaySceneDelegate.h"
@@ -20,6 +22,7 @@ using haylen::platform::AppleBackgroundAudio;
 using haylen::platform::AppleOrientation;
 #endif
 using haylen::platform::ApplePlugins;
+using haylen::platform::AppleScenes;
 using haylen::platform::AppleScreens;
 using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeWindow;
@@ -67,37 +70,50 @@ using haylen::platform::Player;
 }
 #endif
 
-// The windows of screens and the scenes of external displays connect with delegates of their own, so they never become the window of the app.
+// UIKit asks for the configuration of every scene by its role. The window of the app, the windows of screens and the scenes of external displays connect with the delegates of the engine, and the scenes of the roles that the plugins declare, such as the car display of CarPlay, with the classes of their plugin, so only the scene of the window of the app ever reaches SDL. A role that neither declares connects a scene without a delegate, which the log reports.
 - (UISceneConfiguration*)application:(UIApplication*)application configurationForConnectingSceneSession:(UISceneSession*)connectingSceneSession options:(UISceneConnectionOptions*)options {
+    const UISceneSessionRole role = connectingSceneSession.role;
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    if ([connectingSceneSession.role isEqualToString:UIWindowSceneSessionRoleExternalDisplayNonInteractive]) {
-        UISceneConfiguration* configuration = [[UISceneConfiguration alloc] initWithName:@"HaylenDisplay" sessionRole:connectingSceneSession.role];
+    if ([role isEqualToString:UIWindowSceneSessionRoleExternalDisplayNonInteractive]) {
+        UISceneConfiguration* configuration = [[UISceneConfiguration alloc] initWithName:@"HaylenDisplay" sessionRole:role];
         configuration.delegateClass = HaylenDisplaySceneDelegate.class;
         return configuration;
     }
 #endif
+    if ([role isEqualToString:UIWindowSceneSessionRoleApplication]) {
+        return [self configurationForWindowOfRole:role options:options];
+    }
+
+    UISceneConfiguration* declared = BoundaryGuard::run(__func__, nil, [&] { return AppleScenes::configure(role); });
+    if (declared != nil) {
+        return declared;
+    }
+
+    BoundaryGuard::run(__func__, [&] { haylen::core::Log::error("The system connected a scene of the role \"{}\", which neither the engine nor a plugin of the app runs, so the scene stays empty. A plugin runs the scenes of a role with an \"appleScene\" contribution in its \"plugin.json\".", role.UTF8String); });
+    return [[UISceneConfiguration alloc] initWithName:nil sessionRole:role];
+}
+
+// A window of the app holds the app, unless the activity of a screen asks for it.
+- (UISceneConfiguration*)configurationForWindowOfRole:(UISceneSessionRole)role options:(UISceneConnectionOptions*)options {
 #if !TARGET_OS_TV
     for (NSUserActivity* activity in options.userActivities) {
         if ([activity.activityType isEqualToString:AppleScreens::kWindowActivity]) {
-            UISceneConfiguration* configuration = [[UISceneConfiguration alloc] initWithName:@"HaylenScreen" sessionRole:connectingSceneSession.role];
+            UISceneConfiguration* configuration = [[UISceneConfiguration alloc] initWithName:@"HaylenScreen" sessionRole:role];
             configuration.delegateClass = HaylenScreenSceneDelegate.class;
             return configuration;
         }
     }
 #endif
-    UISceneConfiguration* configuration = [[UISceneConfiguration alloc] initWithName:@"Haylen" sessionRole:connectingSceneSession.role];
+    UISceneConfiguration* configuration = [[UISceneConfiguration alloc] initWithName:@"Haylen" sessionRole:role];
     configuration.delegateClass = HaylenSceneDelegate.class;
     return configuration;
 }
 
-// SDL starts the app while the first scene connects, so the window of the app with the cover of the launch screen is in the first frame of the scene, and the plugins hear the connection once the window is in the scene. The app draws in one window, so a scene that connects while the window of the app has a scene, such as a second window that the person opens on an iPad, goes away at once. The window outlives a scene of the app that disconnected, such as the Mac Catalyst window that the person closed while the process goes on, so the next scene of the app takes the window over with the app as it was.
+// Only the scenes of the role of the window of the app connect with this delegate, so a scene of another role, such as the car display of CarPlay that connects before the window, never becomes the window of the app. SDL starts the app while the first of them connects, so the window of the app with the cover of the launch screen is in the first frame of the scene, and the plugins hear the connection once the window is in the scene. The app draws in one window, so a scene that connects while the window of the app has a scene, such as a second window that the person opens on an iPad, goes away at once. The window outlives a scene of the app that disconnected, such as the Mac Catalyst window that the person closed while the process goes on, so the next scene of the app takes the window over with the app as it was.
 - (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)options {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     if (window.windowScene != nil) {
-        if ([session.role isEqualToString:UIWindowSceneSessionRoleApplication]) {
-            [UIApplication.sharedApplication requestSceneSessionDestruction:session options:nil errorHandler:nil];
-        }
-
+        [UIApplication.sharedApplication requestSceneSessionDestruction:session options:nil errorHandler:nil];
         return;
     }
 

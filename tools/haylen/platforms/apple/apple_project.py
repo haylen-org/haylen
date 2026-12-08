@@ -16,6 +16,7 @@ from haylen.platforms.apple.app_extension import AppExtension
 from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_native_libraries import AppleNativeLibraries
+from haylen.platforms.apple.apple_scenes import AppleScenes
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
@@ -169,12 +170,13 @@ class AppleProject:
         return [(AppleProject.origin(contribution), contribution.fields["values"]) for contribution in self.project.of_type(kind)]
 
     def write_info_plist(self, template: Path) -> None:
-        """Writes the Info.plist of the app target: the one of the template, or the one that `files` gives, with the keys of the engine and the `infoPlist` keys of the plugins and the app. The keys of the template that `InfoPlistKeys.FIXED` names hold their values, and its other keys are defaults that the plugins and the app replace."""
+        """Writes the Info.plist of the app target: the one of the template, or the one that `files` gives, with the keys of the engine, the scenes of the `appleScene` contributions in the scene manifest and the `infoPlist` keys of the plugins and the app. The keys of the template that `InfoPlistKeys.FIXED` names hold their values, and its other keys are defaults that the plugins and the app replace."""
         values = PropertyLists.read(template)
         fixed = {key: value for key, value in values.items() if key in InfoPlistKeys.FIXED}
         base = (f"the Info.plist `{Repository.shown(template)}`", fixed)
         engine = (f"the engine from `{self.product.app.origin}`", InfoPlistKeys.of(self.product.app, self.target))
-        joined = PropertyLists.join([base, engine, *self.contributed(AppleContributions.INFO_PLIST)], f'the Info.plist of "{self.target.name}"')
+        scenes = AppleScenes.layers(self.project.of_type(AppleContributions.SCENE))
+        joined = PropertyLists.join([base, engine, *scenes, *self.contributed(AppleContributions.INFO_PLIST)], f'the Info.plist of "{self.target.name}"')
         for key, value in values.items():
             joined.setdefault(key, value)
         self.tree.write_bytes(AppleProject.INFO_PLIST, PropertyLists.dumps(joined))

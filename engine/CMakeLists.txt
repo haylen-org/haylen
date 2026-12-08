@@ -717,6 +717,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/NativeViews.cpp
   src/platform/ReturnHold.cpp
   src/platform/PluginManifest.cpp
+  src/platform/PluginScenes.cpp
   src/platform/PluginStreams.cpp
   src/platform/Fold.cpp
   src/platform/FoldSimulation.cpp
@@ -1223,6 +1224,7 @@ elseif(APPLE)
     src/platform/apple/ApplePresenter.mm
     src/platform/apple/AppleRuntime.mm
     src/platform/apple/AppleScroll.mm
+    src/platform/apple/AppleScenes.mm
     src/platform/apple/AppleScreens.mm
     src/platform/apple/AppleServices.mm
     src/platform/apple/AppleSplash.mm
