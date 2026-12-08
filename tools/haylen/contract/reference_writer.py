@@ -5,7 +5,7 @@ from haylen.contract.contract_names import ContractNames
 
 
 class ReferenceWriter:
-    """Writes `docs/reference/contract.md`, the reference of every context of the description: each service and interface with its functions, and each enum and struct with its values and fields."""
+    """Writes `docs/reference/contract.md`, the reference of every context of the description: its stages, each service and interface with its functions, and each enum and struct with its values and fields."""
 
     def __init__(self, description: ContractDescription) -> None:
         self.description = description
@@ -25,6 +25,10 @@ class ReferenceWriter:
     def context(self, document: dict[str, Any]) -> list[str]:
         context = document["context"]
         lines = ["", f"## The context {context}", "", document["documentation"]]
+        stages = document.get("stages", [])
+        if stages:
+            lines += ["", f"### The stages of {context}", "", "| Stage | Per view | Description |", "| --- | --- | --- |"]
+            lines += [f"| `{ContractNames.stage(context, stage['name'])}` | {'Yes' if stage.get('perView') else 'No'} | {stage['documentation']} |" for stage in stages]
         for enum in document.get("enums", []):
             lines += self.enum(context, None, enum)
         for struct in document.get("structs", []) + document.get("events", []):

@@ -149,6 +149,7 @@ set(HAYLEN_TEST_SOURCES
   core/kernel/KernelTests.cpp
   core/kernel/PluginSetTests.cpp
   core/kernel/ProcessTests.cpp
+  core/kernel/StageRunnerTests.cpp
   core/LifetimeTests.cpp
   core/LogTests.cpp
   core/MessagePackTests.cpp

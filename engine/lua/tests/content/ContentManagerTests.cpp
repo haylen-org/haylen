@@ -66,7 +66,8 @@ TEST_F(ContentManagerTest, ShowsWhyTheRequiredContentCannotDownloadAndTriesAgain
     // The update screen offers to try again, which the keyboard, a gamepad and a TV remote press with the focus on its first button.
     setPacksStatus(0);
     engine->handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::Enter});
-    EXPECT_EQ(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Downloading);
+    engine->frame(1.0 / 60.0);
+    EXPECT_NE(engine->getContent().getStatus(), haylen::content::ContentManager::Status::Failed);
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
 }
 

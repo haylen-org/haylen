@@ -25,8 +25,8 @@ class VideoPlugin final : public core::Plugin {
     void stop(core::Engine& engine) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Whether a video loads or plays in a frame that its process mode runs, so its picture changes.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Creates a video of a file of the package, by its path relative to `content`, which opens at once when the file is on the device and once the content manager brought it otherwise. Throws `std::invalid_argument` for invalid options and for an asset that does not exist.
     [[nodiscard]] std::shared_ptr<graphics::Video> create(core::Engine& engine, const std::string& path, const graphics::Video::Options& options);
@@ -39,6 +39,9 @@ class VideoPlugin final : public core::Plugin {
     }
 
   private:
+    // Whether a video loads or plays in a frame that its process mode runs, so its picture changes.
+    [[nodiscard]] bool isMoving() const;
+
     platform::Host& host;
     std::vector<std::shared_ptr<graphics::Video>> videos;
 

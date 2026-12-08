@@ -8,7 +8,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 
 
 class CppLayerWriter:
-    """Writes the C++ layer of a context of the description: for each service and interface a client class that calls its table and a provider base that fills one, with the enums and structs of the holder nested in its client, and a file of its own for each enum and struct of the context. Every client converts its arguments to the C forms without allocating and throws the `core::ContractError` that `core::ContractGuard::Collector` makes when a call fails, and every provider runs its functions through `core::ContractGuard` with the development checks of `core::ContractChecks` for the thread of each function that runs on the frame thread and the type of each struct that a call passes."""
+    """Writes the C++ layer of a context of the description: the class `Stages` with the names of its stages, for each service and interface a client class that calls its table and a provider base that fills one, with the enums and structs of the holder nested in its client, and a file of its own for each enum and struct of the context. Every client converts its arguments to the C forms without allocating and throws the `core::ContractError` that `core::ContractGuard::Collector` makes when a call fails, and every provider runs its functions through `core::ContractGuard` with the development checks of `core::ContractChecks` for the thread of each function that runs on the frame thread and the type of each struct that a call passes."""
 
     # The kinds that the C++ layer passes by reference instead of by value.
     BY_REFERENCE: ClassVar[frozenset[str]] = frozenset({"struct", "mat3", "mat4", "variant"})
@@ -31,6 +31,8 @@ class CppLayerWriter:
         """The files of the C++ layer of a context by their paths relative to `engine/include`."""
         context = document["context"]
         written = {}
+        if document.get("stages"):
+            written[f"haylen/{context}/Stages.hpp"] = self.stages(document)
         for enum in document.get("enums", []):
             written[f"haylen/{context}/{enum['name']}.hpp"] = self.own_enum(document, enum)
         for struct in document.get("structs", []) + document.get("events", []):
@@ -39,6 +41,26 @@ class CppLayerWriter:
             written[f"haylen/{context}/{ContractNames.client(holder['name'])}.hpp"] = self.client(document, category, holder)
             written[f"haylen/{context}/{ContractNames.provider(holder['name'])}.hpp"] = self.provider(document, holder)
         return written
+
+    def stages(self, document: dict[str, Any]) -> str:
+        context = document["context"]
+        lines = [
+            "#pragma once",
+            "",
+            "#include <string_view>",
+            "",
+            f"namespace haylen::{context} {{",
+            "",
+            f"// The names of the stages that the context `{context}` describes, which plugins hook in their definitions.",
+            "class Stages final {",
+            "  public:",
+        ]
+        for index, stage in enumerate(document["stages"]):
+            if index > 0:
+                lines.append("")
+            lines += [f"    // {stage['documentation']}", f'    static constexpr std::string_view k{ContractNames.pascal(stage["name"])} = "{ContractNames.stage(context, stage["name"])}";']
+        lines += ["};", "", f"}} // namespace haylen::{context}"]
+        return "\n".join(lines) + "\n"
 
     def own_enum(self, document: dict[str, Any], enum: dict[str, Any]) -> str:
         context = document["context"]

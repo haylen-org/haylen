@@ -46,6 +46,7 @@ class DebugDrawingTest : public ::testing::Test {
         event.type = haylen::platform::Event::Type::KeyDown;
         event.key = key;
         fixture.engine().handleEvent(event);
+        fixture.frames(1);
     }
 
     // Draws a texture in a world canvas and another in a screen canvas every frame, and returns the number of quads the last frame drew.

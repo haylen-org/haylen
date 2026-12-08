@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4a3cbd8fc95ef70a9f15da3969381c51b9571d78d4f4535d4188bfdb40142634`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `65ebf7260a8700b84e48163c701715843a1387c552e126812860e4af806b7e96`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,40 @@
 extern "C" {
 #endif
 
-// The services of the kernel, which every plugin reaches and none removes: the plugin set, the log, the accounting of memory and the process.
+// The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory and the process.
+
+// Runs first in every frame: the covers of native screens, the viewport and the safe area, the news of the window and the devices, the events that plugins of the process published and the replies of the platform.
+static const char HAYLEN_STAGE_PLATFORM[] = "haylen.stage.platform";
+
+// Runs in every frame after `platform`: the input of the player reaches the listeners of the input in the order it arrived, then the gamepads, the action map and the gestures update.
+static const char HAYLEN_STAGE_INPUT[] = "haylen.stage.input";
+
+// Runs in every frame of an app in the foreground after `input`, also in a frame that an app that redraws on change skips: the start of the app once its holds ended, the assets that finished loading and the event loop of the scheduler.
+static const char HAYLEN_STAGE_PRE_UPDATE[] = "haylen.stage.preUpdate";
+
+// Runs once for each fixed step that the clock owes, with the seconds of the step, before the scenes take the same step.
+static const char HAYLEN_STAGE_FIXED_UPDATE[] = "haylen.stage.fixedUpdate";
+
+// Runs once in each frame that updates the app, after the timers and the tweens and before the scenes update.
+static const char HAYLEN_STAGE_UPDATE[] = "haylen.stage.update";
+
+// Runs after the scenes updated, such as for the transforms of nodes that the scenes moved.
+static const char HAYLEN_STAGE_LATE_UPDATE[] = "haylen.stage.lateUpdate";
+
+// Runs once in each frame that draws, before any view draws, once the views of the frame are known.
+static const char HAYLEN_STAGE_PREPARE_RENDER[] = "haylen.stage.prepareRender";
+
+// Runs once for each view of the frame that shows the current scene, after the scenes of the view drew, with the view.
+static const char HAYLEN_STAGE_RENDER[] = "haylen.stage.render";
+
+// Runs once for each view of the frame after the interface of its scenes, with the view.
+static const char HAYLEN_STAGE_UI[] = "haylen.stage.ui";
+
+// Runs once in each frame that draws, above every view, the error screen and the status bar.
+static const char HAYLEN_STAGE_OVERLAY[] = "haylen.stage.overlay";
+
+// Runs once in each frame that draws, after the frame was submitted to the GPU.
+static const char HAYLEN_STAGE_END_FRAME[] = "haylen.stage.endFrame";
 
 // Whether a plugin starts with each engine or once for the process.
 enum HaylenCorePluginsScope { HAYLEN_CORE_PLUGINS_SCOPE_ENGINE = 0, HAYLEN_CORE_PLUGINS_SCOPE_PROCESS = 1 };

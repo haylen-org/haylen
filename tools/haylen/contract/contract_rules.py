@@ -5,7 +5,7 @@ from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a boolean is only the one switch of a function, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a stage has one name, a boolean is only the one switch of a function, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -28,6 +28,7 @@ class ContractRules:
             found += self.type_problems(file, document)
             found += self.enum_problems(file, document)
             found += self.member_problems(file, document)
+            found += ContractRules.stage_problems(file, document)
             found += ContractRules.documentation_problems(file, document, document["context"])
             for _, holder in self.description.holders(document):
                 for function in holder.get("functions", []):
@@ -77,6 +78,12 @@ class ContractRules:
                 if field["name"] in ContractRules.RESERVED:
                     found.append(f'The file `{file}` names a field of the struct "{local}" "{field["name"]}", which the C form of every struct keeps for itself. Give the field another name.')
         return found
+
+    @staticmethod
+    def stage_problems(file: str, document: dict[str, Any]) -> list[str]:
+        names = [stage["name"] for stage in document.get("stages", [])]
+        repeated = sorted({name for name in names if names.count(name) > 1})
+        return [f'The file `{file}` describes the stage "{name}" twice. Give every stage its own name.' for name in repeated]
 
     @staticmethod
     def documentation_problems(file: str, node: Any, place: str) -> list[str]:

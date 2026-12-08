@@ -404,14 +404,15 @@ TEST(AutoloadTest, LoadsModulesBeforeMainAndRunsTheirCallbacks) {
     EXPECT_EQ(fixture.lua("return startCoins .. ' ' .. tostring(sameTable)"), "0 true");
     fixture.frames(3);
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A});
-    EXPECT_EQ(fixture.lua("local data = require('state.player-data') return data.coins .. ' ' .. table.concat(data.log, ',')"), "3 start,keyDown");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("local data = require('state.player-data') return data.coins .. ' ' .. table.concat(data.log, ',')"), "4 start,keyDown");
 
     fixture.runLua("haylen = require('haylen') music = haylen.autoload('soundtrack', 'state.menu-music')");
     fixture.frames(1);
     fixture.runLua("haylen.setPaused(true)");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return music.ticks .. ' ' .. tostring(haylen.autoloads.soundtrack == music)"), "2 true");
-    EXPECT_EQ(fixture.lua("return require('state.player-data').coins"), "4");
+    EXPECT_EQ(fixture.lua("return require('state.player-data').coins"), "5");
     EXPECT_NE(fixture.lua("haylen.autoload('soundtrack', 'state.player-data')").find("already exists"), std::string::npos);
     EXPECT_NE(fixture.lua("haylen.autoload('state.menu-music')").find("is already the autoload \"soundtrack\""), std::string::npos);
     EXPECT_NE(fixture.lua("haylen.autoload('missing.module')").find("missing/module"), std::string::npos);
@@ -429,8 +430,10 @@ TEST(AutoloadTest, HearsNoEventsWhileTheErrorScreenShows) {
         {"source/listener.lua", "heard = {} return {event = function(self, event) heard[#heard + 1] = event.type end}"},
     });
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A});
+    fixture.frames(1);
     fixture.engine().reportError("The level broke.");
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::B});
+    fixture.frames(1);
     EXPECT_EQ(fixture.lua("return #heard"), "1");
 }
 

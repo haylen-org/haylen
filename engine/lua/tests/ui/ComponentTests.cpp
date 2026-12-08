@@ -270,28 +270,28 @@ TEST_F(ComponentTest, ClosesThePopupsOfNodesThatStopDrawing) {
     // clang-format on
     frames(2);
     click(*gui, "menu");
-    ASSERT_TRUE(getUi().isCapturingBack());
+    ASSERT_TRUE(getEngine().isBackCaptured());
     gui->set("menu", {{"visible", false}});
     frames(2);
-    EXPECT_FALSE(getUi().isCapturingBack());
+    EXPECT_FALSE(getEngine().isBackCaptured());
     click(*gui, "play");
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"play:click"}));
 
     gui->set("menu", {{"visible", true}});
     frames(2);
     click(*gui, "menu");
-    ASSERT_TRUE(getUi().isCapturingBack());
+    ASSERT_TRUE(getEngine().isBackCaptured());
     gui->setVisible(false);
     frames(2);
-    EXPECT_FALSE(getUi().isCapturingBack());
+    EXPECT_FALSE(getEngine().isBackCaptured());
 
     gui->setVisible(true);
     frames(2);
     click(*gui, "menu");
-    ASSERT_TRUE(getUi().isCapturingBack());
+    ASSERT_TRUE(getEngine().isBackCaptured());
     getUi().unmount(*gui);
     frames(2);
-    EXPECT_FALSE(getUi().isCapturingBack());
+    EXPECT_FALSE(getEngine().isBackCaptured());
 }
 
 TEST_F(ComponentTest, ScrollsTheContentOfDialogsTallerThanTheScreen) {
@@ -931,18 +931,18 @@ TEST_F(ComponentTest, KeepsPressesTheInterfaceAnswersFromActions) {
 
     // The combo keeps the focus once its list closes, so cancel still belongs to the interface until nothing has the focus.
     click(getBounds(*gui, "size").getCenter());
-    ASSERT_TRUE(getUi().isCapturingBack());
+    ASSERT_TRUE(getEngine().isBackCaptured());
     EXPECT_FALSE(reaches(haylen::input::Key::Escape, "back"));
-    EXPECT_FALSE(getUi().isCapturingBack());
+    EXPECT_FALSE(getEngine().isBackCaptured());
     EXPECT_FALSE(reaches(haylen::input::Key::Escape, "back"));
     getLuaFixture().runLua("require('haylen.ui').clearFocus()");
     frames();
     EXPECT_TRUE(reaches(haylen::input::Key::Escape, "back"));
 
     click(getBounds(*gui, "size").getCenter());
-    ASSERT_TRUE(getUi().isCapturingBack());
+    ASSERT_TRUE(getEngine().isBackCaptured());
     EXPECT_FALSE(reachesButton(haylen::input::GamepadButton::East, "back"));
-    EXPECT_FALSE(getUi().isCapturingBack());
+    EXPECT_FALSE(getEngine().isBackCaptured());
     getLuaFixture().runLua("require('haylen.ui').clearFocus()");
     frames();
     EXPECT_TRUE(reachesButton(haylen::input::GamepadButton::East, "back"));

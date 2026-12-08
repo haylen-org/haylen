@@ -19,12 +19,15 @@ class Navigation3DPlugin final : public core::Plugin {
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
     void stop(core::Engine& engine) override;
 
-    // Whether the tiles of a mesh wait for their rebuild.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     void track(const std::shared_ptr<navigation3d::NavMesh>& mesh);
 
   private:
+    // Whether the tiles of a mesh wait for their rebuild.
+    [[nodiscard]] bool isMoving() const;
+
     LiveObjects<navigation3d::NavMesh> meshes;
 };
 

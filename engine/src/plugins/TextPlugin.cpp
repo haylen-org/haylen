@@ -15,9 +15,11 @@
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/TextureImage.hpp"
@@ -35,8 +37,9 @@ void TextPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.text");
     definition.setName("Text");
     definition.provide(*this);
-    definition.hook<&TextPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
-    definition.hook<&TextPlugin::endFrame>(core::PluginDefinition::kEndFrame);
+    definition.hook<&TextPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&TextPlugin::beginFrame>(core::Stages::kPreUpdate);
+    definition.hook<&TextPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
 struct TextPlugin::DecodedFont {
@@ -329,7 +332,13 @@ text::RichText& TextPlugin::getDrawnText(std::string_view markup, const text::Ri
     return *drawn.text;
 }
 
-bool TextPlugin::isAnimating() const {
+void TextPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool TextPlugin::isMoving() const {
     return std::ranges::any_of(drawnTexts, [](const auto& entry) { return entry.second.text->isAnimating(); });
 }
 

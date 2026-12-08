@@ -20,14 +20,17 @@ class Animation2DPlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 
-    // Whether an animator, a skeleton or an animated batch plays, which its next update moves.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     void track(const std::shared_ptr<animation2d::Animator>& animator);
     void track(const std::shared_ptr<animation2d::Skeleton>& skeleton);
     void track(const std::shared_ptr<animation2d::AnimatedBatch>& batch);
 
   private:
+    // Whether an animator, a skeleton or an animated batch plays, which its next update moves.
+    [[nodiscard]] bool isMoving() const;
+
     struct DecodedAtlas;
     struct DecodedSkeleton;
 

@@ -110,7 +110,7 @@ class PluginSet final {
     void checkProviders() const;
     void checkRequirements() const;
     void checkScope(PluginDefinition::Scope scope) const;
-    void checkHooks() const;
+    void checkHooks(PluginDefinition::Scope scope) const;
     void checkWrappers() const;
     [[nodiscard]] static std::string_view getText(HaylenString text) noexcept;
     [[nodiscard]] static bool isProcess(const Entry& entry) noexcept;

@@ -10,6 +10,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -225,7 +226,7 @@ TEST_F(ThemeSoundTest, PlaysTheNewSoundOfAChangedFile) {
     getFixture().package().setFile("content/ui/short.wav", makeTone(kRate * 2));
     getEngine().getAssets().reload("ui/short.wav");
     const std::vector<std::string> changed{"content/ui/short.wav"};
-    getUi().packageChanged(getEngine(), changed);
+    getEngine().getEvents().emit(haylen::core::Engine::PackageChanged{.paths = changed});
     // clang-format off
     EXPECT_TRUE(getFixture().frameUntil([&] {
         click(*gui, "play");

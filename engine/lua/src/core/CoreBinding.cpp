@@ -511,9 +511,21 @@ template <typename Report> void CoreBinding::pushErrorEvent(lua_State* L, const 
     pushErrorRecord(L, event.error, event.phase);
 }
 
+void CoreBinding::pushPackageChanged(lua_State* L, const haylen::core::Engine::PackageChanged& event) {
+    lua_createtable(L, 0, 1);
+    lua_createtable(L, static_cast<int>(event.paths.size()), 0);
+    for (std::size_t index = 0; index < event.paths.size(); ++index) {
+        lua::Stack::push(L, event.paths[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "paths");
+}
+
 void CoreBinding::install(lua_State* L) {
     EventsBinding::addPayload<haylen::core::Engine::AppErrorRaised>(&pushErrorEvent<haylen::core::Engine::AppErrorRaised>);
     EventsBinding::addPayload<haylen::core::Engine::AppRecovered>(&pushErrorEvent<haylen::core::Engine::AppRecovered>);
+    EventsBinding::addPayload<haylen::core::Engine::PackageChanged>(&pushPackageChanged);
     lua::Binding::preload(L, "haylen", &lua::Binding::native<&openRoot>);
     lua::Binding::preload(L, "haylen.log", &openLog);
     lua::Binding::preload(L, "haylen.viewport", &openViewport);

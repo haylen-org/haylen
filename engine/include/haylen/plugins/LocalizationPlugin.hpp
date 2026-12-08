@@ -42,9 +42,6 @@ class LocalizationPlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Adds a changed language file of a loaded folder again, so `localization.text` returns its new texts at once. A text the file no longer has stays until the app restarts.
-    void packageChanged(core::Engine& engine, std::span<const std::string> paths) override;
-
     [[nodiscard]] localization::Catalog& getCatalog() noexcept {
         return catalog;
     }
@@ -59,6 +56,9 @@ class LocalizationPlugin final : public core::Plugin {
     [[nodiscard]] static std::vector<std::string> getLanguageFiles(const io::Package& package, std::string_view folder);
 
   private:
+    // Adds a changed language file of a loaded folder again, so `localization.text` returns its new texts at once. A text the file no longer has stays until the app restarts.
+    void reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths);
+
     // Adds a language file and returns its language.
     std::string addFile(const io::Package& package, const std::string& file);
     void loadConfiguredLanguages(core::Engine& engine);

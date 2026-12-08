@@ -5,7 +5,9 @@
 #include "haylen/2d/nodes/Prefab.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Stages.hpp"
 
 namespace haylen::plugins {
 
@@ -13,6 +15,7 @@ void Nodes2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.nodes2d");
     definition.setName("2D nodes");
     definition.provide(*this);
+    definition.hook<&Nodes2DPlugin::requestFrames>(core::Stages::kPlatform);
 }
 
 void Nodes2DPlugin::start(core::Engine& engine) {
@@ -36,7 +39,13 @@ void Nodes2DPlugin::stop(core::Engine&) {
     trees.clear();
 }
 
-bool Nodes2DPlugin::isAnimating() const {
+void Nodes2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool Nodes2DPlugin::isMoving() const {
     return trees.any([](const nodes2d::NodeTree& tree) { return tree.hasLiveParticles(); });
 }
 

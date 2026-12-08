@@ -8,6 +8,8 @@
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/io/Package.hpp"
 #include "platform/Host.hpp"
 
@@ -17,7 +19,8 @@ void VideoPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.video");
     definition.setName("Video");
     definition.provide(*this);
-    definition.hook<&VideoPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+    definition.hook<&VideoPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&VideoPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 
 void VideoPlugin::stop(core::Engine&) {
@@ -44,7 +47,13 @@ void VideoPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageCont
     updating.clear();
 }
 
-bool VideoPlugin::isAnimating() const {
+void VideoPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool VideoPlugin::isMoving() const {
     return animating;
 }
 

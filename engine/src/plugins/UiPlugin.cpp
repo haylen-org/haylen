@@ -23,9 +23,11 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SceneView.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
@@ -36,6 +38,7 @@
 #include "haylen/io/Path.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
@@ -56,11 +59,12 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.ui");
     definition.setName("UI");
     definition.provide(*this);
-    definition.hook<&UiPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
-    definition.hook<&UiPlugin::update>(core::PluginDefinition::kUpdate);
-    definition.hook<&UiPlugin::render>(core::PluginDefinition::kRender);
-    definition.hook<&UiPlugin::renderUi>(core::PluginDefinition::kUi);
-    definition.hook<&UiPlugin::endFrame>(core::PluginDefinition::kEndFrame);
+    definition.hook<&UiPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&UiPlugin::beginFrame>(core::Stages::kPreUpdate);
+    definition.hook<&UiPlugin::update>(core::Stages::kUpdate);
+    definition.hook<&UiPlugin::render>(core::Stages::kRender);
+    definition.hook<&UiPlugin::renderUi>(core::Stages::kUi);
+    definition.hook<&UiPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
 UiPlugin::UiPlugin() {
@@ -87,6 +91,19 @@ void UiPlugin::start(core::Engine& engine) {
     listeners.add(bus.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { backend->setFocused(false); }, first));
     listeners.add(bus.on<core::Engine::KeyboardShown>([this](const core::Engine::KeyboardShown& keyboard, core::EventBus::Event&) { backend->setKeyboardArea({keyboard.x, keyboard.y, keyboard.width, keyboard.height}); }, first));
     listeners.add(bus.on<core::Engine::KeyboardHidden>([this](const core::Engine::KeyboardHidden&, core::EventBus::Event&) { backend->setKeyboardArea({}); }, first));
+    listeners.add(bus.on<core::Engine::PackageChanged>([this, &engine](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { reloadChangedFiles(engine, changed.paths); }, first));
+
+    // The UI takes the back before the app hears it, while a popup is open or the navigation can go back.
+    // clang-format off
+    listeners.add(bus.on<core::Engine::BackRequested>([this](const core::Engine::BackRequested&, core::EventBus::Event& event) {
+        if (isTakingBack()) {
+            event.consume();
+        }
+    }, first));
+    // clang-format on
+
+    // The UI hears the input of the player in the order of the plugins, before the scenes.
+    listeners.add(engine.getInput().listen([this, &engine](const platform::Event& event) { backend->handleEvent(event, engine.getViewport()); }, getLifetime()));
 
     safeAreaVisible = engine.getConfig().debug.showSafeArea;
     scaling = engine.getConfig().uiScaling;
@@ -192,12 +209,6 @@ ui::Context& UiPlugin::getContext() {
     return *context;
 }
 
-void UiPlugin::event(core::Engine& engine, const platform::Event& event) {
-    if (backend) {
-        backend->handleEvent(event, engine.getViewport());
-    }
-}
-
 void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     // The UI runs a frame of ImGui only when the frame draws, since ImGui lets go of the windows that a frame leaves out, and with them the focus that the remote of a TV moves on from, such as while native UI covers the app.
     if (!engine.isDrawing()) {
@@ -285,10 +296,14 @@ void UiPlugin::perform(const platform::Accessibility::Request& request) {
     }
 }
 
-// The tree goes to the platform once every plugin drew its UI, so the windows of the debug tools join the GUIs of the app in it.
+// The tree goes to the platform once every plugin drew its UI, so the windows of the debug tools join the GUIs of the app in it. A frame that showed a GUI for the first time or left a place of a picture that is still loading empty is incomplete, so the splash screen stays until the next frame.
 void UiPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     if (std::exchange(currentDrawn, false)) {
         publishAccessibility(engine);
+    }
+
+    if (guiAppeared || images->isWaiting()) {
+        engine.getFrames().markIncomplete();
     }
 }
 
@@ -1082,7 +1097,7 @@ std::string UiPlugin::loadTheme(core::Engine& engine, std::string_view path, std
 }
 
 // An editor may still be writing a file when it is seen, so a theme that fails to build waits for the next save.
-void UiPlugin::packageChanged(core::Engine& engine, std::span<const std::string> paths) {
+void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths) {
     for (const std::string& path : paths) {
         if (!io::Path::isInside(path, io::Path::kContentDirectory)) {
             continue;
@@ -1205,16 +1220,18 @@ std::shared_ptr<text::FontFamily> UiPlugin::getFontFamily(core::Engine& engine, 
 }
 
 // Back closes an open popup or dialog, which the UI does itself, and goes back in the navigation of the app while it can.
-bool UiPlugin::isCapturingBack() const {
-    if (!backend) {
-        return false;
-    }
-
+bool UiPlugin::isTakingBack() const {
     return backend->getImGuiContext()->OpenPopupStack.Size > 0 || navigation->canGoBack();
 }
 
+void UiPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
 // A GUI lays out as it draws for the first time, so the code of the app that places the world around its nodes finds their bounds only from the next frame. A picture that is still loading leaves its place empty.
-bool UiPlugin::isAnimating() const {
+bool UiPlugin::isMoving() const {
     if (!backend) {
         return false;
     }
@@ -1224,10 +1241,6 @@ bool UiPlugin::isAnimating() const {
     }
 
     return std::ranges::any_of(guis, [](const Mounted& entry) { return entry.gui->hasEvents(); });
-}
-
-bool UiPlugin::isFrameComplete() const {
-    return !guiAppeared && !(images && images->isWaiting());
 }
 
 bool UiPlugin::isUsingPointer() const {

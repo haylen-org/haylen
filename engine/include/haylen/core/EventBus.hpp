@@ -121,6 +121,12 @@ class EventBus final {
     // Delivers a value as an event of a registered type, which must be a value of the C++ type of the event when it has one.
     bool emit(const TypeDescriptor& type, const void* value, std::string_view channel = {});
 
+    // Asks the listeners of an event a question and returns whether one of them consumed it, such as whether a part of the app takes the next press of the back button. A question changes nothing, so it never counts among the events that listeners heard.
+    template <typename T> bool ask(const T& value) {
+        return ask(types.get<T>(), &value);
+    }
+    bool ask(const TypeDescriptor& type, const void* value);
+
     // Queues the event from any thread with a copy of its value. It is delivered on the frame thread at the end of the frame.
     template <typename T>
         requires(!std::same_as<std::remove_cvref_t<T>, TypeDescriptor>)
@@ -164,6 +170,8 @@ class EventBus final {
         std::uint64_t heard = 0;
 
         bool deliver(const TypeDescriptor& type, const void* value, std::string_view channel);
+        [[nodiscard]] Listeners* find(const TypeDescriptor& type) const noexcept;
+        static bool run(Listeners& found, const TypeDescriptor& type, const void* value, std::string_view channel);
     };
 
     static void requireListener(bool present);

@@ -18,10 +18,13 @@ class AudioPlugin final : public core::Plugin {
     void stop(core::Engine& engine) override;
     void update(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Whether the state of the output changed since the last update, which the next update publishes.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
   private:
+    // Whether the state of the output changed since the last update, which the next update publishes.
+    [[nodiscard]] bool isMoving() const;
+
     void handleDeviceEvent(core::Engine& engine, audio::Mixer::DeviceEvent deviceEvent);
     void beginInterruption(core::Engine& engine);
     void endInterruption(core::Engine& engine);

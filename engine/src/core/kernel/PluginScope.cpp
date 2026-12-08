@@ -1,12 +1,12 @@
 #include "core/kernel/PluginScope.hpp"
 
+#include <algorithm>
 #include <format>
 #include <span>
 #include <utility>
 
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "haylen/core/Names.hpp"
 
 namespace haylen::core {
 
@@ -28,10 +28,11 @@ PluginScope::PluginScope(PluginSet plugins, ServiceRegistry& services, PluginSco
         members.push_back(member);
     }
 
-    for (std::size_t index = 0; index < kStageCount; ++index) {
-        stageNames[index] = Names::intern(kStageNames[index]);
+    for (const Member& member : members) {
+        participants.push_back({.id = member.getId(), .definition = &member.entry->definition});
     }
 
+    runner = std::make_unique<StageRunner>(participants);
     registerServices();
 }
 
@@ -83,6 +84,17 @@ void PluginScope::registerServices() {
     }
 }
 
+std::vector<StageRunner::Participant> PluginScope::getParticipants() const {
+    std::vector<StageRunner::Participant> started;
+    for (const Member& member : members) {
+        if (member.started) {
+            started.push_back({.id = member.getId(), .definition = &member.entry->definition});
+        }
+    }
+
+    return started;
+}
+
 PluginsClient::Info PluginScope::describe(const Member& member) const noexcept {
     const HaylenPluginDefinition& definition = member.entry->definition;
     const auto scope = definition.scope == HAYLEN_PLUGIN_SCOPE_PROCESS ? PluginsClient::Scope::Process : PluginsClient::Scope::Engine;
@@ -108,20 +120,9 @@ void PluginScope::start(Member& member) {
     }
 
     member.started = true;
-    for (const HaylenStageHook& hook : std::span(definition.stages, definition.stageCount)) {
-        for (std::size_t index = 0; index < kStageCount; ++index) {
-            if (PluginSet::getText(hook.stage) == kStageNames[index]) {
-                hooks[index].push_back({.run = hook.run, .member = &member});
-            }
-        }
-    }
 }
 
 void PluginScope::stop(Member& member) {
-    for (std::vector<Hook>& stage : hooks) {
-        std::erase_if(stage, [&member](const Hook& hook) { return hook.member == &member; });
-    }
-
     member.started = false;
     const HaylenPluginDefinition& definition = member.entry->definition;
     if (definition.stop != nullptr) {
@@ -157,30 +158,40 @@ void PluginScope::stopProcess(Member& member) {
 }
 
 void PluginScope::runLaunch(std::string_view phase, const std::optional<Kernel::Exit>& exit) {
-    for (Member& member : members) {
-        const HaylenPluginDefinition& definition = member.entry->definition;
-        for (const HaylenLaunchHook& hook : std::span(definition.launchHooks, definition.launchHookCount)) {
-            if (!member.started || exit || PluginSet::getText(hook.phase) != phase) {
-                continue;
-            }
-
-            ContractGuard::Collector collector;
-            check(member, hook.run(definition.self, &kernel, collector.getError()), collector, phase);
+    const auto index = static_cast<std::size_t>(std::ranges::find(StageRunner::kPhaseNames, phase) - StageRunner::kPhaseNames.begin());
+    for (const StageRunner::LaunchStep& step : runner->getLaunch(index)) {
+        Member& member = members[step.participant];
+        if (!member.started || exit) {
+            continue;
         }
+
+        ContractGuard::Collector collector;
+        check(member, step.hook->run(member.entry->definition.self, &kernel, collector.getError()), collector, phase);
     }
 }
 
-// The hooks that a plugin adds while the stage runs, which none does since plugins start only with their scope, wait for the next frame, so the loop reaches the hooks by index up to the count it began with.
 void PluginScope::runStage(Stage stage, HaylenStageContext context) {
-    const auto index = static_cast<std::size_t>(stage);
-    const std::vector<Hook>& stageHooks = hooks[index];
     context.header.type = HAYLEN_STAGE_CONTEXT_TYPE;
-    context.stage = stageNames[index];
-    for (std::size_t hook = 0, count = stageHooks.size(); hook < count; ++hook) {
-        const Hook& running = stageHooks[hook];
-        const HaylenPluginDefinition& definition = running.member->entry->definition;
+    runSteps(static_cast<std::size_t>(stage), context);
+}
+
+// A stage that a plugin adds runs while that plugin runs, and its hooks receive its own name. The plans never change while the scope lives, and a plugin that stops while a stage runs skips its later hooks.
+void PluginScope::runSteps(std::size_t stage, HaylenStageContext context) {
+    const StageRunner::StagePlan& plan = runner->getStage(stage);
+    context.stage = plan.interned;
+    for (const StageRunner::Step& step : plan.steps) {
+        Member& member = members[step.participant];
+        if (!member.started) {
+            continue;
+        }
+
+        if (step.hook == nullptr) {
+            runSteps(step.stage, context);
+            continue;
+        }
+
         ContractGuard::Collector collector;
-        check(*running.member, running.run(definition.self, &context, collector.getError()), collector, kStageNames[index]);
+        check(member, step.hook->run(member.entry->definition.self, &context, collector.getError()), collector, plan.name);
     }
 }
 

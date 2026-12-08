@@ -9,8 +9,10 @@
 #include "haylen/2d/particles/ImageShape.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
 
@@ -20,6 +22,7 @@ void Particles2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.particles2d");
     definition.setName("2D particles");
     definition.provide(*this);
+    definition.hook<&Particles2DPlugin::requestFrames>(core::Stages::kPlatform);
 }
 
 // The texture options a caller passes stay as given, so they win over the options of the effect file only where they name a key.
@@ -113,7 +116,13 @@ void Particles2DPlugin::stop(core::Engine&) {
     trails.clear();
 }
 
-bool Particles2DPlugin::isAnimating() const {
+void Particles2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool Particles2DPlugin::isMoving() const {
     return emitters.any([](const particles2d::Emitter& emitter) { return emitter.isAlive(); }) || systems.any([](const particles2d::System& system) { return system.isAlive(); }) || trails.any([](const particles2d::Trail& trail) { return trail.isAlive(); });
 }
 

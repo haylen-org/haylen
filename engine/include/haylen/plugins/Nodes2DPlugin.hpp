@@ -18,12 +18,15 @@ class Nodes2DPlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 
-    // Whether the particles of a node of a tree live, which the next update of the tree moves.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     void track(const std::shared_ptr<nodes2d::NodeTree>& tree);
 
   private:
+    // Whether the particles of a node of a tree live, which the next update of the tree moves.
+    [[nodiscard]] bool isMoving() const;
+
     LiveObjects<nodes2d::NodeTree> trees;
 };
 

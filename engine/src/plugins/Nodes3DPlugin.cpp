@@ -4,7 +4,9 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Stages.hpp"
 
 namespace haylen::plugins {
 
@@ -12,9 +14,10 @@ void Nodes3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.nodes3d");
     definition.setName("3D nodes");
     definition.provide(*this);
-    definition.hook<&Nodes3DPlugin::fixedUpdate>(core::PluginDefinition::kFixedUpdate);
-    definition.hook<&Nodes3DPlugin::update>(core::PluginDefinition::kUpdate);
-    definition.hook<&Nodes3DPlugin::lateUpdate>(core::PluginDefinition::kLateUpdate);
+    definition.hook<&Nodes3DPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&Nodes3DPlugin::fixedUpdate>(core::Stages::kFixedUpdate);
+    definition.hook<&Nodes3DPlugin::update>(core::Stages::kUpdate);
+    definition.hook<&Nodes3DPlugin::lateUpdate>(core::Stages::kLateUpdate);
 }
 
 void Nodes3DPlugin::start(core::Engine& engine) {
@@ -26,7 +29,13 @@ void Nodes3DPlugin::stop(core::Engine&) {
     clock = nullptr;
 }
 
-bool Nodes3DPlugin::isAnimating() const {
+void Nodes3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool Nodes3DPlugin::isMoving() const {
     return clock != nullptr && trees.any([this](const nodes3d::NodeTree3D& tree) { return clock->canProcess(tree.getProcessMode()) && tree.getComponents().isAnimating(); });
 }
 

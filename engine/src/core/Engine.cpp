@@ -370,41 +370,22 @@ void Engine::frame(double frameSeconds) {
     const bool taking = current.host.isTakingFrames();
     current.drawing = !hidden && taking && !current.hiddenByScreen && !(current.covered && current.coveredFrameDrawn) && hasWindowArea();
     remapViewport();
-    current.gamepadMotion->update(!hidden);
-    current.host.pollGamepads(current.gamepads);
-    current.input.updateGamepads(current.gamepads);
-    if (!std::exchange(current.gamepadsPolled, true)) {
-        current.input.hideHeldButtons();
-    }
-
-    current.actions.update(current.input, current.virtualInput, halted || current.scenes->isInputBlocked());
-
     current.clock.advance(halted ? 0.0 : frameSeconds);
     const auto delta = static_cast<float>(current.clock.getDelta());
-    current.input.updateTouchDurations(static_cast<float>(current.clock.getUnscaledDelta()));
-    current.gestures.update(current.input, static_cast<float>(current.clock.getUnscaledDelta()));
 
     debug::Profiler& profiler = current.profiler;
     profiler.beginFrame(frameSeconds);
     current.lifecycleFailed = false;
 
     try {
-        if (current.recovering) {
-            leaveErrorScreen();
-        }
+        runPlatformStage(delta);
+    } catch (const std::exception& exception) {
+        reportError(exception);
+    }
 
-        // An app that waited for its holds starts in the first frame after they end, as a lifecycle step.
-        if (current.applicationPending && !current.errorScreen && !isStartHeld()) {
-            const PhaseScope scope(*this, Phase::Lifecycle);
-            startApplication();
-        }
+    runInputStage(delta, halted, hidden);
 
-        // Window and gamepad changes, asynchronous results, platform replies and the events of the plugins of the process arrive before the app updates, and their callbacks may fail like any app code.
-        publishDeviceChanges();
-        if (current.kernel.deliver(current.events)) {
-            requestRedraw();
-        }
-
+    try {
         if (current.errorScreen) {
             current.errorScreen->update();
         }
@@ -414,7 +395,7 @@ void Engine::frame(double frameSeconds) {
             requestRedraw();
         }
 
-        runScripts(frameSeconds);
+        runEventLoop(frameSeconds);
 
         // A frame that an app that redraws on change skips draws nothing and updates nothing, so the picture of the frame before stays on the screen, and it only lets the time of the timers pass and keeps its time out of the fixed steps, so the frame after it neither jumps nor catches up. A change that a frame updated while the window system took no frame draws once it takes frames again.
         if (taking && std::exchange(current.drawMissed, false)) {
@@ -465,10 +446,24 @@ void Engine::frame(double frameSeconds) {
     profiler.endFrame();
 }
 
-// The replies of the platform settle their promises before the event loop runs, so a coroutine that awaits a native call resumes in the frame its reply reaches, and whatever arrived asks an app that redraws on change for this frame.
-void Engine::runScripts(double frameSeconds) {
+// An app that waited for its holds starts first, as a lifecycle step, so it hears the news of its first frame. Window changes, the events of the plugins of the process and the replies of the platform arrive before the app updates, and their callbacks may fail like any app code. The replies of the platform settle their promises before the event loop runs, so a coroutine that awaits a native call resumes in the frame its reply reaches, and whatever arrived asks an app that redraws on change for this frame.
+void Engine::runPlatformStage(float delta) {
     EngineState& current = *state;
-    const debug::ProfileScope scope(current.profiler, "scripts");
+    if (current.recovering) {
+        leaveErrorScreen();
+    }
+
+    if (current.applicationPending && !current.errorScreen && !isStartHeld()) {
+        const PhaseScope scope(*this, Phase::Lifecycle);
+        startApplication();
+    }
+
+    publishWindowChanges();
+    if (current.kernel.deliver(current.events)) {
+        requestRedraw();
+    }
+
+    const debug::ProfileScope scope(current.profiler, "platform");
     const bool replied = current.platform->pump();
     const bool answered = current.system->pump();
     publishLinks();
@@ -481,20 +476,62 @@ void Engine::runScripts(double frameSeconds) {
 
     // A screen that ended in the pump uncovers the app before the code that awaited its answer resumes.
     applyCover();
+    current.plugins->runStage(PluginScope::Stage::Platform, makeStageContext(delta, 0.0F, nullptr));
+}
 
+// The input of the player reaches the listeners of the input and then the top scene in the order it arrived, and every input reaches them also when a listener of an earlier one failed. The gamepads, the action map and the gestures update after it, and the gamepads that connected or disconnected are announced, the ones of the start in the first frame.
+void Engine::runInputStage(float delta, bool halted, bool hidden) {
+    EngineState& current = *state;
+    const debug::ProfileScope scope(current.profiler, "input");
+    std::swap(current.queuedInput, current.deliveredInput);
+    for (const platform::Event& event : current.deliveredInput) {
+        try {
+            current.input.dispatch(event);
+            if (!current.errorScreen) {
+                current.scenes->event(event);
+            }
+        } catch (const std::exception& exception) {
+            reportError(exception);
+        }
+    }
+
+    current.deliveredInput.clear();
+
+    try {
+        current.gamepadMotion->update(!hidden);
+        current.host.pollGamepads(current.gamepads);
+        current.input.updateGamepads(current.gamepads);
+        if (!std::exchange(current.gamepadsPolled, true)) {
+            current.input.hideHeldButtons();
+        }
+
+        current.actions.update(current.input, current.virtualInput, halted || current.scenes->isInputBlocked());
+        current.input.updateTouchDurations(static_cast<float>(current.clock.getUnscaledDelta()));
+        current.gestures.update(current.input, static_cast<float>(current.clock.getUnscaledDelta()));
+        publishGamepadChanges();
+        current.plugins->runStage(PluginScope::Stage::Input, makeStageContext(delta, 0.0F, nullptr));
+    } catch (const std::exception& exception) {
+        reportError(exception);
+    }
+}
+
+void Engine::runEventLoop(double frameSeconds) {
+    EngineState& current = *state;
+    const debug::ProfileScope scope(current.profiler, "scripts");
     const std::chrono::nanoseconds budget = getPollBudget(frameSeconds);
     const JobSystem::Poll polled = current.jobs->poll(budget);
     current.loopPoll = {.budget = budget, .ran = polled.ran, .pending = polled.pending, .idleMilliseconds = polled.idleMilliseconds};
 }
 
-// An app that redraws always needs every frame. The frame that a change needs starts the settle of the frames after it, and a frame without a change still draws while the settle lasts.
+// An app that redraws always needs every frame. The frame that a change or a request of a plugin needs starts the settle of the frames after it, and a frame without a change still draws while the settle lasts. The requests of the plugins are taken in every frame, so none of them outlasts the frame after it.
 bool Engine::takeRedraw(bool halted) {
     EngineState& current = *state;
+    const bool requested = current.frames.takeRequests();
     if (current.redraw == platform::Window::Redraw::Always) {
         return true;
     }
 
-    const bool needed = isRedrawNeeded(halted);
+    const bool needed = requested || isRedrawNeeded(halted);
     current.redrawRequested = false;
     current.heardEvents = current.events.getHeardCount();
     if (needed) {
@@ -510,7 +547,7 @@ bool Engine::takeRedraw(bool halted) {
     return false;
 }
 
-// The checks run from the cheapest, and the plugins answer last.
+// The checks run from the cheapest.
 bool Engine::isRedrawNeeded(bool halted) const {
     const EngineState& current = *state;
     if (current.redrawRequested || current.loopPoll.ran || current.events.getHeardCount() != current.heardEvents) {
@@ -527,12 +564,6 @@ bool Engine::isRedrawNeeded(bool halted) const {
 
     if (!halted && (current.timers.isDue(current.clock) || current.tweens.isAnimating(current.clock))) {
         return true;
-    }
-
-    for (const PluginScope::Member& member : current.plugins->getMembers()) {
-        if (member.isStarted() && member.getFace() != nullptr && member.getFace()->isAnimating()) {
-            return true;
-        }
     }
 
     return false;
@@ -565,8 +596,7 @@ HaylenStageContext Engine::makeStageContext(float delta, float step, const Scene
     return {.header = {}, .stage = 0, .frame = state->clock.getFrameIndex(), .delta = delta, .step = step, .view = view};
 }
 
-// Gamepads that are connected when the app starts are announced on its first frame.
-void Engine::publishDeviceChanges() {
+void Engine::publishWindowChanges() {
     EngineState& current = *state;
     const bool fullscreen = current.host.isFullscreen();
     if (fullscreen != current.fullscreen) {
@@ -601,8 +631,11 @@ void Engine::publishDeviceChanges() {
         std::swap(current.readCutouts, current.cutouts);
         current.events.emit(WindowCutoutsChanged{.cutouts = current.cutouts});
     }
+}
 
-    // Gamepads count from one in the event, as haylen.input counts them.
+// Gamepads count from one in the event, as haylen.input counts them.
+void Engine::publishGamepadChanges() {
+    EngineState& current = *state;
     for (std::size_t index = 0; index < current.gamepads.size(); ++index) {
         const auto& gamepad = current.gamepads[index];
         std::optional<std::string>& known = current.gamepadNames[index];
@@ -629,6 +662,7 @@ void Engine::render() {
     graphics::FrameComposer& composer = *current.composer;
 
     // Rendering records the entries of every renderer and the composer submits the whole frame at the end. A frame the app asked to read back renders into an image of the pixel size of the viewport, which then covers the screen.
+    current.frames.beginDrawing();
     composer.beginFrame(current.viewport, current.config.clearColor);
 
     try {
@@ -708,6 +742,7 @@ void Engine::renderScenes() {
     graphics::FrameComposer& composer = *current.composer;
     SceneManager& scenes = *current.scenes;
     scenes.prepareViews();
+    current.plugins->runStage(PluginScope::Stage::PrepareRender, makeStageContext(0.0F, 0.0F, nullptr));
 
     for (const SceneView& view : scenes.getViews()) {
         if (view.target.isValid()) {
@@ -866,24 +901,9 @@ void Engine::dispatchEvent(const platform::Event& event) {
         reportError(exception);
     }
 
-    // The plugins and the top scene hear the input of the player, also when a listener of an engine event failed, and every other fact reaches them as an event of the bus.
-    if (!event.isInput()) {
-        return;
-    }
-
-    try {
-        std::vector<PluginScope::Member>& members = current.plugins->getMembers();
-        for (std::size_t index = 0, count = members.size(); index < count; ++index) {
-            if (members[index].isStarted() && members[index].getFace() != nullptr) {
-                members[index].getFace()->event(*this, event);
-            }
-        }
-
-        if (!current.errorScreen) {
-            current.scenes->event(event);
-        }
-    } catch (const std::exception& exception) {
-        reportError(exception);
+    // The listeners of the input and the top scene hear the input of the player in the input stage of the next frame, and every other fact reaches them as an event of the bus.
+    if (event.isInput()) {
+        current.queuedInput.push_back(event);
     }
 }
 
@@ -1302,19 +1322,20 @@ bool Engine::canBackLeaveApp() const noexcept {
     return state->backLeavesApp;
 }
 
-bool Engine::isBackCaptured() const {
-    const EngineState& current = *state;
+// The listeners of the question are code of the app that may fail, and a failure shows the error screen, which takes the press.
+bool Engine::isBackCaptured() {
+    const EntryScope entry(*this, "back");
+    EngineState& current = *state;
     if (!current.backLeavesApp || (current.errorScreen && current.recoverable)) {
         return true;
     }
 
-    for (const PluginScope::Member& member : current.plugins->getMembers()) {
-        if (member.isStarted() && member.getFace() != nullptr && member.getFace()->isCapturingBack()) {
-            return true;
-        }
+    try {
+        return current.events.ask(BackRequested{});
+    } catch (const std::exception& exception) {
+        reportError(exception);
+        return true;
     }
-
-    return false;
 }
 
 void Engine::setRedraw(platform::Window::Redraw value) noexcept {
@@ -1350,13 +1371,7 @@ bool Engine::checkFrameComplete() const {
         return false;
     }
 
-    for (const PluginScope::Member& member : current.plugins->getMembers()) {
-        if (member.isStarted() && member.getFace() != nullptr && !member.getFace()->isFrameComplete()) {
-            return false;
-        }
-    }
-
-    return true;
+    return !current.frames.isIncomplete();
 }
 
 Engine::PhaseScope::PhaseScope(Engine& owner, Phase value) noexcept : engine(owner), previous(owner.state->phase), exceptions(std::uncaught_exceptions()) {
@@ -1475,15 +1490,6 @@ void Engine::requestRestart() noexcept {
     state->restartRequested = true;
 }
 
-void Engine::notifyPackageChanged(std::span<const std::string> paths) {
-    std::vector<PluginScope::Member>& members = state->plugins->getMembers();
-    for (std::size_t index = 0; index < members.size(); ++index) {
-        if (members[index].isStarted() && members[index].getFace() != nullptr) {
-            members[index].getFace()->packageChanged(*this, paths);
-        }
-    }
-}
-
 bool Engine::isRestartRequested() const noexcept {
     return state->restartRequested;
 }
@@ -1594,6 +1600,10 @@ EventBus& Engine::getEvents() noexcept {
 
 TypeRegistry& Engine::getTypes() noexcept {
     return state->types;
+}
+
+Frames& Engine::getFrames() noexcept {
+    return state->frames;
 }
 
 FrameQueue& Engine::getFrameQueue() noexcept {
@@ -1743,6 +1753,8 @@ void Engine::registerEvents(TypeRegistry& types) {
     types.add<InterruptionBegan>();
     types.add<InterruptionEnded>();
     types.add<AudioServicesReset>();
+    types.add<BackRequested>();
+    types.add<PackageChanged>();
     SceneManager::registerEvents(types);
     platform::Displays::registerEvents(types);
     platform::Outputs::registerEvents(types);

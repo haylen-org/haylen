@@ -11,6 +11,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageWatcher.hpp"
 #include "haylen/io/Path.hpp"
@@ -22,7 +23,7 @@ void HotReloadPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.hotReload");
     definition.setName("Hot reload");
     definition.provide(*this);
-    definition.hook<&HotReloadPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+    definition.hook<&HotReloadPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 
 core::Json HotReloadPlugin::Report::toJson() const {
@@ -187,7 +188,7 @@ void HotReloadPlugin::apply(core::Engine& engine, const std::vector<std::string>
 
     reloadAssets(engine, batch, report);
 
-    engine.notifyPackageChanged(batch.files);
+    engine.getEvents().emit(core::Engine::PackageChanged{.paths = batch.files});
 
     removeModules(engine, batch, report);
     std::string restartFile;

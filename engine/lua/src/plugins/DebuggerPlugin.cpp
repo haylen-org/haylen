@@ -3,6 +3,7 @@
 #include "debug/Debugger.hpp"
 #include "development/Development.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 
@@ -12,7 +13,7 @@ void DebuggerPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.setId("haylen.lua.debugger");
     definition.setName("Lua debugger");
     definition.provide(*this);
-    definition.hook<&DebuggerPlugin::beginFrame>(haylen::core::PluginDefinition::kPreUpdate);
+    definition.hook<&DebuggerPlugin::beginFrame>(haylen::core::Stages::kPreUpdate);
 }
 
 // The script plugin starts before the debugger, so the debugger follows the Lua state from before the code of the app runs.

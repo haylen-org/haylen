@@ -91,7 +91,7 @@ HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDef
     requirements[1].resolved = &state.memory;
 
     memset(stages, 0, sizeof stages);
-    stages[0].stage = counterText("haylen.stage.update");
+    stages[0].stage = counterText(HAYLEN_STAGE_UPDATE);
     stages[0].run = counterUpdate;
 
     memset(definition, 0, sizeof *definition);

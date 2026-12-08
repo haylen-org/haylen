@@ -42,6 +42,7 @@
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/platform/Event.hpp"
 
 namespace haylen::debug {
 class InspectorWindow;
@@ -116,14 +117,13 @@ class DebugPlugin final : public core::Plugin {
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
-    void event(core::Engine& engine, const platform::Event& event) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
     void renderUi(core::Engine& engine, const core::Plugin::StageContext& context);
     void renderOverlay(core::Engine& engine, const core::Plugin::StageContext& context);
     void endFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Whether the statistics, the inspector or a trace show what changes from frame to frame.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     void setStatsMode(debug::StatsDisplay::Mode value) noexcept {
         statsMode = value;
@@ -265,6 +265,12 @@ class DebugPlugin final : public core::Plugin {
     void toggleDrawings();
 
   private:
+    // Whether the statistics, the inspector or a trace show what changes from frame to frame.
+    [[nodiscard]] bool isMoving() const;
+
+    // The keys of the statistics, the drawings and the inspector.
+    void handleKey(const platform::Event& event);
+
     // A registered monitor and the link of its connection, which ends once the monitor is removed or replaced.
     struct MonitorEntry final : core::Connection::Link {
         DebugPlugin* plugin = nullptr;

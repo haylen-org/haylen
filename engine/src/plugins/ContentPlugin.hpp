@@ -24,15 +24,16 @@ class ContentPlugin final : public core::Plugin {
 
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
-    void event(core::Engine& engine, const platform::Event& event) override;
     void update(core::Engine& engine, const core::Plugin::StageContext& context);
     void renderOverlay(core::Engine& engine, const core::Plugin::StageContext& context);
-    [[nodiscard]] bool isCapturingBack() const override;
 
-    // Whether the update screen shows the progress of the content that the start of the app waits for.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
   private:
+    // Whether the update screen shows the progress of the content that the start of the app waits for.
+    [[nodiscard]] bool isMoving() const;
+
     std::unique_ptr<content::UpdateScreen> screen;
 };
 

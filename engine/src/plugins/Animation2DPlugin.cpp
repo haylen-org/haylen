@@ -9,7 +9,9 @@
 #include "haylen/2d/animation/SpriteAtlas.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -22,6 +24,7 @@ void Animation2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.animation2d");
     definition.setName("2D animation");
     definition.provide(*this);
+    definition.hook<&Animation2DPlugin::requestFrames>(core::Stages::kPlatform);
 }
 
 struct Animation2DPlugin::DecodedAtlas {
@@ -97,7 +100,13 @@ void Animation2DPlugin::stop(core::Engine&) {
     batches.clear();
 }
 
-bool Animation2DPlugin::isAnimating() const {
+void Animation2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool Animation2DPlugin::isMoving() const {
     return animators.any([](const animation2d::Animator& animator) { return animator.isPlaying() && !animator.isFinished() && animator.speed != 0.0F; }) || skeletons.any([](const animation2d::Skeleton& skeleton) { return skeleton.isPlaying(); }) || batches.any([](const animation2d::AnimatedBatch& batch) { return batch.isPlaying(); });
 }
 

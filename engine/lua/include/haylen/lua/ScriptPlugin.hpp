@@ -38,14 +38,13 @@ class ScriptPlugin final : public haylen::core::Plugin {
     void define(haylen::core::PluginDefinition& definition) override;
     void start(haylen::core::Engine& engine) override;
     void stop(haylen::core::Engine& engine) override;
-    void event(haylen::core::Engine& engine, const haylen::platform::Event& event) override;
     void fixedUpdate(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
     void update(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
     void render(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
     void renderUi(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
 
-    // Whether jobs wait for the next frame to go on.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
 
     // Adds a Lua module after the modules of the engine, such as the module of a plugin of a project that extends the engine, and installs it at once when the Lua state already runs. Throws `std::invalid_argument` when a module of the same name is already added.
     template <typename T> T& addModule(std::unique_ptr<T> module) {
@@ -70,6 +69,9 @@ class ScriptPlugin final : public haylen::core::Plugin {
     [[nodiscard]] Jobs& getJobs() noexcept;
 
   private:
+    // Whether jobs wait for the next frame to go on.
+    [[nodiscard]] bool isMoving() const;
+
     void install(Module& module);
     void attachBudget(haylen::core::Engine& engine, lua_State* L);
     static int refuseHook(lua_State* L);

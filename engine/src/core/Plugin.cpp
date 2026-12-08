@@ -17,22 +17,6 @@ void Plugin::startProcess(Kernel&) {}
 
 void Plugin::stopProcess(Kernel&) {}
 
-void Plugin::event(Engine&, const platform::Event&) {}
-
-bool Plugin::isCapturingBack() const {
-    return false;
-}
-
-bool Plugin::isFrameComplete() const {
-    return true;
-}
-
-bool Plugin::isAnimating() const {
-    return false;
-}
-
-void Plugin::packageChanged(Engine&, std::span<const std::string>) {}
-
 void Plugin::describe(PluginDefinition& definition) {
     define(definition);
     definition.setEntries({.self = this, .start = &Plugin::startEntry, .stop = &Plugin::stopEntry, .startProcess = &Plugin::startProcessEntry, .stopProcess = &Plugin::stopProcessEntry});
@@ -79,12 +63,14 @@ void Plugin::stopProcessEntry(void* self) noexcept {
 
 void Plugin::startEngine(Engine& engine) {
     startedEngine = &engine;
+    pluginLifetime.restart();
     keep([this, &engine] { start(engine); });
 }
 
 // A failure of `stop` stays with the plugin, which the scope that stops it throws again once the stop returns.
 void Plugin::stopEngine() noexcept {
     Engine& stopping = *std::exchange(startedEngine, nullptr);
+    pluginLifetime.end();
     try {
         stop(stopping);
     } catch (...) {

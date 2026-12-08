@@ -91,6 +91,7 @@ namespace haylen::core {
 class Application;
 class EventBus;
 class FrameClock;
+class Frames;
 class Kernel;
 class FrameQueue;
 class JobSystem;
@@ -388,6 +389,22 @@ class Engine final {
         }
     };
 
+    // Asks whether a part of the app takes the next press of the back button of the platform, which the platform asks before a press reaches the app, such as Android before it decides whether the system plays its back animation. A listener that takes it consumes the event, such as the UI while a popup is open or the navigation can go back, and the press then reaches the app as input instead of leaving it.
+    struct BackRequested {
+        static void describe(TypeBuilder<BackRequested>& type) {
+            type.name("BackRequested").category(TypeDescriptor::Category::Event);
+        }
+    };
+
+    // Files of the package changed in place while the app runs in development, such as the files that hot reload applied without a restart, after the assets read from them reloaded, so a plugin rebuilds what it built from files outside the asset cache. The paths are valid while the event is delivered.
+    struct PackageChanged {
+        std::span<const std::string> paths;
+
+        static void describe(TypeBuilder<PackageChanged>& type) {
+            type.name("PackageChanged").category(TypeDescriptor::Category::Event);
+        }
+    };
+
     // The source-only service through which the plugins of C++ find the engine that starts them.
     static constexpr std::string_view kService = "haylen.core.Engine";
 
@@ -456,6 +473,7 @@ class Engine final {
     [[nodiscard]] platform::Screens& getScreens() noexcept;
     [[nodiscard]] const std::shared_ptr<text::Font>& getDefaultFont() noexcept;
     [[nodiscard]] const EventLoopPoll& getEventLoopPoll() const noexcept;
+    [[nodiscard]] Frames& getFrames() noexcept;
     [[nodiscard]] Kernel& getKernel() noexcept;
 
     // Returns the object of a service of the engine or of the process, or an empty object when no plugin provides it.
@@ -530,9 +548,6 @@ class Engine final {
     void requestRestart() noexcept;
     [[nodiscard]] bool isRestartRequested() const noexcept;
 
-    // Tells every plugin that started that these files of the package changed in place, such as the files that hot reload applied without a restart.
-    void notifyPackageChanged(std::span<const std::string> paths);
-
     // The app that `requestLaunch` runs: the package at a path, a folder or a zip file, the address of the development server that plays it in development with hot reload, or an empty text for an app that plays as it is, and whether it reaches native code. Without native access the app and every app it launches in turn have no `ffi`, `process` or `haylen.native` module and no `io.popen` or `os.execute`, so it reaches the system only through the engine and the plugins of the process.
     // The package to run, the address it came from, which names an app whose `haylen.json` names no identifier, such as the address that a launcher downloaded it from, the development server that sends its saved files and whether it reaches native code.
     struct Launch {
@@ -606,7 +621,9 @@ class Engine final {
     // Whether the back button of the platform, the Menu button of the Apple TV remote and the Back button of Android, leaves the app, which is right on the root screen. Otherwise the app keeps the press, which reaches it as uiCancel, and an open UI popup always keeps it.
     void setBackLeavesApp(bool value) noexcept;
     [[nodiscard]] bool canBackLeaveApp() const noexcept;
-    [[nodiscard]] bool isBackCaptured() const;
+
+    // Whether the app takes the next press of the back button of the platform: an app whose back does not leave it, a recoverable error screen, or a listener that consumes `BackRequested`.
+    [[nodiscard]] bool isBackCaptured();
 
     // Whether the frame that rendered last drew the app complete, which no frame did before the first one rendered: the error screen or the update screen, or the app with its first scene loaded and nothing that a plugin draws still loading. A frame that renders nothing, such as one of an app in the background or covered by native UI, leaves the answer of the frame before. The platform shows the app for the first time with such a frame, so a splash screen hands over to the first real frame of the app.
     [[nodiscard]] bool isFrameComplete() const noexcept;
@@ -614,7 +631,7 @@ class Engine final {
     // Whether the current frame draws the app, which it does unless the app is in the background, an opaque screen of a plugin hides it, a covered app already drew the frame that stays on screen under the cover, the window has no area or an app that redraws on change skips the frame. Plugins that prepare drawing in `beginFrame` skip a frame that draws nothing.
     [[nodiscard]] bool isDrawing() const noexcept;
 
-    // When the app updates and draws, which starts as the `window.redraw` of haylen.json. An app that redraws always updates and draws in every frame. An app that redraws on change updates its plugins and scenes and draws only in the frames that need it, and in the other frames it keeps its time, its timers, its event loop and the replies of the platform going and leaves the picture it drew last on the screen. A frame needs it when an event of the platform reached the app, the event loop ran work, an event reached a listener of the event bus, a timer fires, a tween plays, the scenes change, the window or the viewport changed, input is held, the app has not drawn a complete frame yet, the error screen shows, a capture or a read of the GPU waits, the app asked for it with `requestRedraw` or a plugin animates, and the `kSettleFrames` frames after such a frame need it too.
+    // When the app updates and draws, which starts as the `window.redraw` of haylen.json. An app that redraws always updates and draws in every frame. An app that redraws on change updates its plugins and scenes and draws only in the frames that need it, and in the other frames it keeps its time, its timers, its event loop and the replies of the platform going and leaves the picture it drew last on the screen. A frame needs it when an event of the platform reached the app, the event loop ran work, an event reached a listener of the event bus, a timer fires, a tween plays, the scenes change, the window or the viewport changed, input is held, the app has not drawn a complete frame yet, the error screen shows, a capture or a read of the GPU waits, the app asked for it with `requestRedraw` or a plugin asked for it through `Frames::requestFrame`, and the `kSettleFrames` frames after such a frame need it too.
     void setRedraw(platform::Window::Redraw value) noexcept;
     [[nodiscard]] platform::Window::Redraw getRedraw() const noexcept;
 
@@ -670,13 +687,16 @@ class Engine final {
     void startApplication();
     void applyWindowOptions();
     void leaveErrorScreen();
-    void runScripts(double frameSeconds);
+    void runPlatformStage(float delta);
+    void runInputStage(float delta, bool halted, bool hidden);
+    void runEventLoop(double frameSeconds);
     [[nodiscard]] HaylenStageContext makeStageContext(float delta, float step, const SceneView* view) const noexcept;
     void updateApp(float delta);
     [[nodiscard]] bool takeRedraw(bool halted);
     [[nodiscard]] bool isRedrawNeeded(bool halted) const;
     void showError(const core::AppError& error, bool resumable);
-    void publishDeviceChanges();
+    void publishWindowChanges();
+    void publishGamepadChanges();
     void publishKeyboard(const math::Rect& value);
 
     void dispatchEvent(const platform::Event& event);

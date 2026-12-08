@@ -50,6 +50,10 @@ void PluginDefinition::hook(std::string_view stage, StageRun run, Order order) {
     stageHooks.push_back({.stage = std::string(stage), .run = run, .before = keep(order.before), .after = keep(order.after)});
 }
 
+void PluginDefinition::addStage(std::string_view stage, std::string_view parent, Order order) {
+    declaredStages.push_back({.stage = std::string(stage), .parent = std::string(parent), .before = keep(order.before), .after = keep(order.after)});
+}
+
 void PluginDefinition::hookLaunch(std::string_view phase, LaunchRun run, Order order) {
     launchHooks.push_back({.phase = std::string(phase), .run = run, .before = keep(order.before), .after = keep(order.after)});
 }
@@ -70,6 +74,11 @@ const HaylenPluginDefinition& PluginDefinition::build() {
         builtStageHooks.push_back({.stage = ContractValues::toC(stageHook.stage), .before = toNames(stageHook.before), .after = toNames(stageHook.after), .run = stageHook.run});
     }
 
+    builtDeclaredStages.clear();
+    for (const DeclaredStage& declared : declaredStages) {
+        builtDeclaredStages.push_back({.stage = ContractValues::toC(declared.stage), .parent = ContractValues::toC(declared.parent), .before = toNames(declared.before), .after = toNames(declared.after)});
+    }
+
     builtLaunchHooks.clear();
     for (const LaunchHook& launchHook : launchHooks) {
         builtLaunchHooks.push_back({.phase = ContractValues::toC(launchHook.phase), .before = toNames(launchHook.before), .after = toNames(launchHook.after), .run = launchHook.run});
@@ -86,8 +95,8 @@ const HaylenPluginDefinition& PluginDefinition::build() {
         .requirements = builtRequirements.data(),
         .requirementCount = builtRequirements.size(),
         .configSections = toNames(sections),
-        .declaredStages = nullptr,
-        .declaredStageCount = 0,
+        .declaredStages = builtDeclaredStages.data(),
+        .declaredStageCount = builtDeclaredStages.size(),
         .stages = builtStageHooks.data(),
         .stageCount = builtStageHooks.size(),
         .launchHooks = builtLaunchHooks.data(),

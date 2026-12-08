@@ -4,9 +4,13 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/InputDevice.hpp"
@@ -32,7 +36,15 @@ class Input final {
     // A precise scroll counts as one step of a wheel for every this many points of the screen it moves.
     static constexpr float kPointsPerLine = 40.0F;
 
+    using Listener = std::function<void(const platform::Event& event)>;
+
     void handleEvent(const platform::Event& event, const graphics::Viewport& viewport);
+
+    // Hears the input of the player, keys, text, the mouse and touches, in the order it arrived, in the stage `haylen.stage.input` of the next frame, until the owner ends, after the listeners that began to listen before it, such as a plugin from its start. Every other fact of the platform reaches plugins as an event of the event bus.
+    core::Connection listen(Listener listener, core::Lifetime owner);
+
+    // Hands one input of the player to every listener, which the engine does in the stage `haylen.stage.input`. Every listener hears it even when one of them fails, and the first failure is thrown again once the last listener heard it.
+    void dispatch(const platform::Event& event);
     void updateGamepads(std::span<const GamepadState> states);
 
     // Hides the buttons of the gamepads that are down until they are let go, which the engine does in its first frame, so a press that began before the app, such as the buttons of the hold that left an app that another app launched, never reaches it.
@@ -133,6 +145,8 @@ class Input final {
 
   private:
     static const GamepadState kDisconnectedGamepad;
+
+    core::Signal<const platform::Event&> listeners;
 
     [[nodiscard]] static std::size_t keyIndex(Key key) noexcept;
     [[nodiscard]] static std::size_t buttonIndex(MouseButton button) noexcept;

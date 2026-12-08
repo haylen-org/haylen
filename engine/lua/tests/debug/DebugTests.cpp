@@ -33,6 +33,7 @@ TEST(DebugPluginTest, CyclesTheStatisticsAndKeepsRecentLines) {
         event.type = haylen::platform::Event::Type::KeyDown;
         event.key = key;
         fixture.engine().handleEvent(event);
+        fixture.frames(1);
     };
     // clang-format on
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Off);

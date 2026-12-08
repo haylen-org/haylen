@@ -7,7 +7,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 
 
 class CHeaderWriter:
-    """Writes the C header of a context of the description: its enums, its structs with their headers and type ids, and the table of the functions of each interface and service, in the terms of `HaylenContract.h`."""
+    """Writes the C header of a context of the description: the names of its stages, its enums, its structs with their headers and type ids, and the table of the functions of each interface and service, in the terms of `HaylenContract.h`."""
 
     BOUNDARY = "haylen/contract/HaylenContract.h"
     VERSION = "haylen/contract/c/HaylenContractVersion.h"
@@ -31,6 +31,8 @@ class CHeaderWriter:
         lines += [f'#include "{CHeaderWriter.FOLDER}/{ContractNames.c_header(other)}"' for other in self.referenced_contexts(document)]
         lines += ["", "#ifdef __cplusplus", 'extern "C" {', "#endif", "", f"// {document['documentation']}"]
 
+        for stage in document.get("stages", []):
+            lines += ["", f"// {stage['documentation']}", f'static const char {ContractNames.stage_constant(context, stage["name"])}[] = "{ContractNames.stage(context, stage["name"])}";']
         for enum in document.get("enums", []):
             lines += self.enum(context, None, enum)
         for struct in document.get("structs", []) + document.get("events", []):

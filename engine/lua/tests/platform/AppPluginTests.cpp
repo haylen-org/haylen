@@ -13,6 +13,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Module.hpp"
@@ -33,7 +34,7 @@ class AppPluginTest : public ::testing::Test {
             definition.setId("game.counter");
             definition.setName("Counter");
             definition.provide(*this);
-            definition.hook<&CounterPlugin::update>(haylen::core::PluginDefinition::kUpdate);
+            definition.hook<&CounterPlugin::update>(haylen::core::Stages::kUpdate);
         }
         void update(haylen::core::Engine&, const StageContext&) {
             ++updates;

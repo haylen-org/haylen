@@ -2,11 +2,27 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 2 of the contract.
+The engine follows version 3 of the contract.
 
 ## The context core
 
-The services of the kernel, which every plugin reaches and none removes: the plugin set, the log, the accounting of memory and the process.
+The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory and the process.
+
+### The stages of core
+
+| Stage | Per view | Description |
+| --- | --- | --- |
+| `haylen.stage.platform` | No | Runs first in every frame: the covers of native screens, the viewport and the safe area, the news of the window and the devices, the events that plugins of the process published and the replies of the platform. |
+| `haylen.stage.input` | No | Runs in every frame after `platform`: the input of the player reaches the listeners of the input in the order it arrived, then the gamepads, the action map and the gestures update. |
+| `haylen.stage.preUpdate` | No | Runs in every frame of an app in the foreground after `input`, also in a frame that an app that redraws on change skips: the start of the app once its holds ended, the assets that finished loading and the event loop of the scheduler. |
+| `haylen.stage.fixedUpdate` | No | Runs once for each fixed step that the clock owes, with the seconds of the step, before the scenes take the same step. |
+| `haylen.stage.update` | No | Runs once in each frame that updates the app, after the timers and the tweens and before the scenes update. |
+| `haylen.stage.lateUpdate` | No | Runs after the scenes updated, such as for the transforms of nodes that the scenes moved. |
+| `haylen.stage.prepareRender` | No | Runs once in each frame that draws, before any view draws, once the views of the frame are known. |
+| `haylen.stage.render` | Yes | Runs once for each view of the frame that shows the current scene, after the scenes of the view drew, with the view. |
+| `haylen.stage.ui` | Yes | Runs once for each view of the frame after the interface of its scenes, with the view. |
+| `haylen.stage.overlay` | No | Runs once in each frame that draws, above every view, the error screen and the status bar. |
+| `haylen.stage.endFrame` | No | Runs once in each frame that draws, after the frame was submitted to the GPU. |
 
 ### `haylen.core.Plugins`
 

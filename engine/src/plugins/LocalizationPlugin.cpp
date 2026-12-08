@@ -16,6 +16,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/localization/LanguageTag.hpp"
@@ -27,12 +28,13 @@ void LocalizationPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.localization");
     definition.setName("Localization");
     definition.provide(*this);
-    definition.hook<&LocalizationPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+    definition.hook<&LocalizationPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 
 // The languages of the configuration load before the scripts, once the content manager has their files on the device, which a release may download first, as a web page does. The system decides the language unless the app names one.
 void LocalizationPlugin::start(core::Engine& engine) {
     engine.getTypes().add<LanguageChanged>();
+    engine.getEvents().on<core::Engine::PackageChanged>([this, &engine](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { reloadChangedFiles(engine, changed.paths); }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
     const std::string& folder = engine.getConfig().localization.folder;
     std::vector<std::string> files = folder.empty() ? std::vector<std::string>() : getLanguageFiles(engine.getPackage(), folder);
     engine.getContent().bringBeforeStart(std::move(files), [this, &engine] { loadConfiguredLanguages(engine); });
@@ -123,7 +125,7 @@ std::string LocalizationPlugin::getAssetPath(const assets::Manager& assets, std:
 }
 
 // An editor may still be writing a file when it is seen, so a file that fails waits for the next save.
-void LocalizationPlugin::packageChanged(core::Engine& engine, std::span<const std::string> paths) {
+void LocalizationPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths) {
     for (const std::string& path : paths) {
         if (!io::Path::isInside(path, io::Path::kContentDirectory) || io::Path::extension(path) != ".json") {
             continue;

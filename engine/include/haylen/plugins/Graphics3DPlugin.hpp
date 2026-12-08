@@ -22,14 +22,17 @@ class Graphics3DPlugin final : public core::Plugin {
     // The captures of the renderer draw their next frame once the app drew, over everything else of the frame.
     void renderOverlay(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // A view that adapts its exposure keeps moving it and a capture draws over several frames, so an app that redraws on change keeps drawing while one does.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Throws `std::logic_error` before the plugin starts and after it stops.
     [[nodiscard]] graphics3d::Renderer3D& getRenderer() const;
     [[nodiscard]] const graphics3d::Shaders3D& getShaders() const;
 
   private:
+    // A view that adapts its exposure keeps moving it and a capture draws over several frames, so an app that redraws on change keeps drawing while one does.
+    [[nodiscard]] bool isMoving() const;
+
     std::unique_ptr<graphics3d::Shaders3D> shaders;
     std::unique_ptr<graphics3d::Renderer3D> renderer;
 };

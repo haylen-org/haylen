@@ -7,7 +7,9 @@
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Stages.hpp"
 
 namespace haylen::plugins {
 
@@ -15,6 +17,7 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics3d");
     definition.setName("3D physics");
     definition.provide(*this);
+    definition.hook<&Physics3DPlugin::requestFrames>(core::Stages::kPlatform);
 }
 
 void Physics3DPlugin::start(core::Engine& engine) {
@@ -56,7 +59,13 @@ void Physics3DPlugin::createSoftBodyShapeAsync(physics3d::SoftBodyShape3D::Setti
     running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createSoftBodyShape(settings); }, std::move(completion));
 }
 
-bool Physics3DPlugin::isAnimating() const {
+void Physics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool Physics3DPlugin::isMoving() const {
     return worlds.any([](const physics3d::World& world) { return !world.isDestroyed() && world.getStats().activeBodies > 0; });
 }
 

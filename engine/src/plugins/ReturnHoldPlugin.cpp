@@ -4,8 +4,12 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/Style.hpp"
@@ -17,24 +21,27 @@ void ReturnHoldPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.returnHold");
     definition.setName("Return hold");
     definition.provide(*this);
-    definition.hook<&ReturnHoldPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
-    definition.hook<&ReturnHoldPlugin::renderOverlay>(core::PluginDefinition::kOverlay);
+    definition.hook<&ReturnHoldPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&ReturnHoldPlugin::beginFrame>(core::Stages::kPreUpdate);
+    definition.hook<&ReturnHoldPlugin::renderOverlay>(core::Stages::kOverlay);
 }
 
 void ReturnHoldPlugin::start(core::Engine& engine) {
     core::EventBus& events = engine.getEvents();
     listeners.add(events.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { hold.cancel(); }));
     listeners.add(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { hold.cancel(); }));
+
+    // clang-format off
+    listeners.add(engine.getInput().listen([this, &engine](const platform::Event& event) {
+        if (engine.isLaunched()) {
+            hold.handleEvent(event, engine.getWindow().getDpiScale());
+        }
+    }, getLifetime()));
+    // clang-format on
 }
 
 void ReturnHoldPlugin::stop(core::Engine&) {
     listeners.clear();
-}
-
-void ReturnHoldPlugin::event(core::Engine& engine, const platform::Event& event) {
-    if (engine.isLaunched()) {
-        hold.handleEvent(event, engine.getWindow().getDpiScale());
-    }
 }
 
 void ReturnHoldPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext& context) {
@@ -43,7 +50,13 @@ void ReturnHoldPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     }
 }
 
-bool ReturnHoldPlugin::isAnimating() const {
+void ReturnHoldPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool ReturnHoldPlugin::isMoving() const {
     return hold.isPending();
 }
 

@@ -1,12 +1,12 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
-#include <cstdint>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <vector>
 
+#include "core/kernel/StageRunner.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -21,20 +21,7 @@ class ServiceRegistry;
 // Runs the plugins of one scope, the process or an engine: it registers their services with the wrappers stacked, starts each plugin after the providers of what it requires with those providers written into its requirements, runs the hooks of the started plugins, and stops them in reverse order. The scope of an engine also runs the parts of the engine of the plugins of the process, first.
 class PluginScope final {
   public:
-    // The stages of the frame that the hooks of plugins run in, in the order of `PluginDefinition`.
-    enum class Stage : std::uint8_t {
-        PreUpdate,
-        FixedUpdate,
-        Update,
-        LateUpdate,
-        Render,
-        Ui,
-        Overlay,
-        EndFrame,
-    };
-
-    static constexpr std::size_t kStageCount = 8;
-    static constexpr std::array<std::string_view, kStageCount> kStageNames{PluginDefinition::kPreUpdate, PluginDefinition::kFixedUpdate, PluginDefinition::kUpdate, PluginDefinition::kLateUpdate, PluginDefinition::kRender, PluginDefinition::kUi, PluginDefinition::kOverlay, PluginDefinition::kEndFrame};
+    using Stage = StageRunner::Stage;
 
     class Member final {
       public:
@@ -69,9 +56,12 @@ class PluginScope final {
         return members;
     }
     [[nodiscard]] PluginsClient::Info describe(const Member& member) const noexcept;
+
+    // The plugins of the scope that started, as the order of the hooks of a scope that stands on this one counts them.
+    [[nodiscard]] std::vector<StageRunner::Participant> getParticipants() const;
     [[nodiscard]] std::vector<std::string_view> getConfigSections() const;
 
-    // Starts the part of the engine of a plugin and adds its hooks to the stages. Throws the failure of the plugin.
+    // Starts the part of the engine of a plugin, whose hooks run from then on. Throws the failure of the plugin.
     void start(Member& member);
     void stop(Member& member);
 
@@ -82,14 +72,11 @@ class PluginScope final {
     // Runs the hooks of a launch phase of the started plugins of the process, until one of them asks to end the process.
     void runLaunch(std::string_view phase, const std::optional<Kernel::Exit>& exit);
 
+    // Runs the hooks of the started plugins in a stage of the frame, with the stages that plugins add inside it in their places.
     void runStage(Stage stage, HaylenStageContext context);
 
   private:
-    struct Hook {
-        HaylenResult (*run)(void* self, const HaylenStageContext* context, HaylenError* error) = nullptr;
-        Member* member = nullptr;
-    };
-
+    void runSteps(std::size_t stage, HaylenStageContext context);
     void registerServices();
     void resolve(const Member& member) const;
     static void check(const Member& member, HaylenResult result, ContractGuard::Collector& collector, std::string_view step);
@@ -98,8 +85,8 @@ class PluginScope final {
     ServiceRegistry& registry;
     const HaylenKernel& kernel;
     std::vector<Member> members;
-    std::array<std::vector<Hook>, kStageCount> hooks;
-    std::array<HaylenName, kStageCount> stageNames{};
+    std::vector<StageRunner::Participant> participants;
+    std::unique_ptr<StageRunner> runner;
 };
 
 } // namespace haylen::core

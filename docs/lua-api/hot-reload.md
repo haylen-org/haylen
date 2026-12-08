@@ -144,7 +144,7 @@ return Level
 
 ## Events
 
-Hot reload publishes the event `moduleReloaded` on the [event bus](events.md#engine-events), once for each module of a save that reloaded in place. The event queues for the end of the frame, and its payload is `{module, path}`.
+Hot reload publishes the event `moduleReloaded` on the [event bus](events.md#engine-events), once for each module of a save that reloaded in place. The event queues for the end of the frame, and its payload is `{module, path}`. Before the modules reload, it publishes `packageChanged` at once with `{paths}`, the files of the save that changed in place, which the UI and the localization hear to read their themes, sounds, fonts and texts again.
 
 ```lua
 local events = require('haylen.events')

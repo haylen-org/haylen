@@ -24,6 +24,7 @@ class CoreBinding final {
     // Pushes the record of an error with the phase it happened in, the same record that the platform and the web page receive, which the events of an error carry.
     static void pushErrorRecord(lua_State* L, const haylen::core::AppError& error, std::string_view phase);
     template <typename Report> static void pushErrorEvent(lua_State* L, const Report& event);
+    static void pushPackageChanged(lua_State* L, const haylen::core::Engine::PackageChanged& event);
 
     // What an app package says about itself, which `haylen.packageInfo` reads on the I/O pool.
     struct PackageInfo {

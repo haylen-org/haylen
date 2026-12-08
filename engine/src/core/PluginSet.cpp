@@ -6,6 +6,8 @@
 #include <span>
 #include <string>
 
+#include "core/kernel/PluginScope.hpp"
+#include "core/kernel/StageRunner.hpp"
 #include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -102,9 +104,8 @@ void PluginSet::check(PluginDefinition::Scope scope) const {
     checkProviders();
     checkRequirements();
     checkScope(scope);
-    checkHooks();
+    checkHooks(scope);
     checkWrappers();
-    (void)sortByRequirements();
 }
 
 PluginSet::Entry* PluginSet::find(std::string_view id) const noexcept {
@@ -268,17 +269,11 @@ void PluginSet::checkScope(PluginDefinition::Scope scope) const {
     }
 }
 
-void PluginSet::checkHooks() const {
-    static constexpr std::array kStages{PluginDefinition::kPreUpdate, PluginDefinition::kFixedUpdate, PluginDefinition::kUpdate, PluginDefinition::kLateUpdate, PluginDefinition::kRender, PluginDefinition::kUi, PluginDefinition::kOverlay, PluginDefinition::kEndFrame};
+// The stages and the launch phases order the hooks of the plugins of the process and of the set together, as the scope that starts the set runs them.
+void PluginSet::checkHooks(PluginDefinition::Scope scope) const {
     static constexpr std::array kPhases{PluginDefinition::kEarly, PluginDefinition::kPlatform, PluginDefinition::kReady};
 
     for (const std::unique_ptr<Entry>& entry : entries) {
-        for (const HaylenStageHook& hook : std::span(entry->definition.stages, entry->definition.stageCount)) {
-            if (std::ranges::find(kStages, getText(hook.stage)) == kStages.end()) {
-                throw Error(Error::Problem::Stage, std::format("The plugin \"{}\" hooks the stage \"{}\", which the frame does not have.", entry->id, getText(hook.stage)));
-            }
-        }
-
         for (const HaylenLaunchHook& hook : std::span(entry->definition.launchHooks, entry->definition.launchHookCount)) {
             if (std::ranges::find(kPhases, getText(hook.phase)) == kPhases.end()) {
                 throw Error(Error::Problem::Stage, std::format("The plugin \"{}\" hooks the launch phase \"{}\", which the process does not have.", entry->id, getText(hook.phase)));
@@ -289,6 +284,18 @@ void PluginSet::checkHooks() const {
             }
         }
     }
+
+    std::vector<StageRunner::Participant> participants;
+    if (PluginScope* process = kernel->getScope(); process != nullptr && scope == PluginDefinition::Scope::Engine) {
+        participants = process->getParticipants();
+    }
+
+    for (const Entry* entry : sortByRequirements()) {
+        participants.push_back({.id = entry->id, .definition = &entry->definition});
+    }
+
+    // The order throws the first hook that it cannot place.
+    const StageRunner order(participants);
 }
 
 void PluginSet::checkWrappers() const {

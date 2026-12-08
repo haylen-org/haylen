@@ -10,11 +10,15 @@
 #include "development/Development.hpp"
 #include "development/ModuleHotReload.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/SceneView.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/Event.hpp"
 #include "modules/BuiltInModules.hpp"
 #include "runtime/Autoloads.hpp"
 #include "runtime/Config.hpp"
@@ -30,11 +34,12 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.setId("haylen.lua");
     definition.setName("Lua");
     definition.provide(*this);
+    definition.hook<&ScriptPlugin::requestFrames>(haylen::core::Stages::kPlatform);
     definition.readSection(Config::kSection);
-    definition.hook<&ScriptPlugin::fixedUpdate>(haylen::core::PluginDefinition::kFixedUpdate);
-    definition.hook<&ScriptPlugin::update>(haylen::core::PluginDefinition::kUpdate);
-    definition.hook<&ScriptPlugin::render>(haylen::core::PluginDefinition::kRender);
-    definition.hook<&ScriptPlugin::renderUi>(haylen::core::PluginDefinition::kUi);
+    definition.hook<&ScriptPlugin::fixedUpdate>(haylen::core::Stages::kFixedUpdate);
+    definition.hook<&ScriptPlugin::update>(haylen::core::Stages::kUpdate);
+    definition.hook<&ScriptPlugin::render>(haylen::core::Stages::kRender);
+    definition.hook<&ScriptPlugin::renderUi>(haylen::core::Stages::kUi);
 }
 
 ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
@@ -82,6 +87,15 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     }
 
     Environment::checkModules(engine);
+
+    // The app stops while the error screen shows, so its autoloads hear no input, like its scenes.
+    // clang-format off
+    engine.getInput().listen([this, &engine](const haylen::platform::Event& event) {
+        if (engine.getError() == nullptr) {
+            autoloads->event(engine, event);
+        }
+    }, getLifetime());
+    // clang-format on
 }
 
 void ScriptPlugin::install(Module& module) {
@@ -124,13 +138,6 @@ void ScriptPlugin::stop(haylen::core::Engine& engine) {
     }
 }
 
-// The app stops while the error screen shows, so its autoloads hear no events, like its scenes.
-void ScriptPlugin::event(haylen::core::Engine& engine, const haylen::platform::Event& event) {
-    if (engine.getError() == nullptr) {
-        autoloads->event(engine, event);
-    }
-}
-
 void ScriptPlugin::fixedUpdate(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context) {
     const float stepSeconds = context.step;
     autoloads->fixedUpdate(engine, stepSeconds);
@@ -153,7 +160,13 @@ void ScriptPlugin::renderUi(haylen::core::Engine&, const haylen::core::Plugin::S
     }
 }
 
-bool ScriptPlugin::isAnimating() const {
+void ScriptPlugin::requestFrames(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool ScriptPlugin::isMoving() const {
     return jobs->isAnimating();
 }
 

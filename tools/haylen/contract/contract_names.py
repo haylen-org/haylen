@@ -33,6 +33,17 @@ class ContractNames:
         return ".".join(part for part in ("haylen", context, owner, name) if part)
 
     @staticmethod
+    def stage(context: str, name: str) -> str:
+        """The qualified name of a stage, `haylen.stage.update` for the stages of the frame that the core describes and `haylen.physics3d.step` for a stage of another context."""
+        return f"haylen.stage.{name}" if context == "core" else f"haylen.{context}.{name}"
+
+    @staticmethod
+    def stage_constant(context: str, name: str) -> str:
+        """The C constant of the name of a stage, such as `HAYLEN_STAGE_UPDATE` or `HAYLEN_PHYSICS3D_STAGE_STEP`."""
+        prefix = "HAYLEN" if context == "core" else f"HAYLEN_{ContractNames.upper(context)}"
+        return f"{prefix}_STAGE_{ContractNames.upper(name)}"
+
+    @staticmethod
     def struct_id(qualified: str) -> int:
         """The id of a struct type, the 64-bit FNV-1a hash of its qualified name."""
         value = 0xCBF29CE484222325

@@ -43,8 +43,8 @@ class TextPlugin final : public core::Plugin {
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
     void endFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Whether rich text that the last frame drew moves by itself, through an effect or a reveal that runs.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     [[nodiscard]] const std::shared_ptr<text::RichTextRegistry>& getRegistry() const;
 
@@ -71,6 +71,9 @@ class TextPlugin final : public core::Plugin {
     [[nodiscard]] static std::function<std::shared_ptr<text::FontFamily>(std::string_view)> makeFontLookup(std::span<const FontName> fonts);
 
   private:
+    // Whether rich text that the last frame drew moves by itself, through an effect or a reveal that runs.
+    [[nodiscard]] bool isMoving() const;
+
     struct DecodedFont;
 
     // What a lookup of the fonts of the system found on the I/O pool: the faces it read that the engine had not loaded, with their files, the names of the faces it refused and why the faces it could not read failed.

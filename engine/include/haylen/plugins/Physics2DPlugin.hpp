@@ -48,13 +48,16 @@ class Physics2DPlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 
-    // Whether a world that its owner does not hold has awake bodies, which move at its next step.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Keeps a world for the debug drawing, and for the frames of an app that redraws on change while its bodies are awake, for as long as it lives and the returned link holds, which the owner of the world ends.
     [[nodiscard]] std::shared_ptr<TrackedWorld> track(const std::shared_ptr<physics2d::World>& world);
 
   private:
+    // Whether a world that its owner does not hold has awake bodies, which move at its next step.
+    [[nodiscard]] bool isMoving() const;
+
     // Worlds draw in world and render target canvases, whose units are the units of the worlds.
     void draw(debug::DebugDraw& target);
 

@@ -32,7 +32,8 @@ class Animation3DPlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
     void update(core::Engine& engine, const core::Plugin::StageContext& context);
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     void track(const std::shared_ptr<animation3d::ClipPlayer3D>& player);
     void track(const std::shared_ptr<animation3d::PoseBatch3D>& batch);
@@ -42,6 +43,8 @@ class Animation3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<const nodes3d::ComponentType3D> getBoneAttachmentType() const noexcept;
 
   private:
+    [[nodiscard]] bool isMoving() const;
+
     std::shared_ptr<animation3d::AnimatorComponent3D> animator;
     std::shared_ptr<animation3d::BoneAttachmentComponent3D> boneAttachment;
     LiveObjects<animation3d::ClipPlayer3D> players;

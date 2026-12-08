@@ -8,7 +8,9 @@
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Stages.hpp"
 
 namespace haylen::plugins {
 
@@ -16,7 +18,8 @@ void AudioPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.audio");
     definition.setName("Audio");
     definition.provide(*this);
-    definition.hook<&AudioPlugin::update>(core::PluginDefinition::kUpdate);
+    definition.hook<&AudioPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&AudioPlugin::update>(core::Stages::kUpdate);
 }
 
 void AudioPlugin::start(core::Engine& engine) {
@@ -77,7 +80,13 @@ void AudioPlugin::stop(core::Engine&) {
     mixer = nullptr;
 }
 
-bool AudioPlugin::isAnimating() const {
+void AudioPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool AudioPlugin::isMoving() const {
     return mixer != nullptr && mixer->getOutputState() != outputState;
 }
 

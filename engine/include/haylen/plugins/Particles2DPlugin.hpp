@@ -22,14 +22,17 @@ class Particles2DPlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 
-    // Whether an emitter, a system or a trail lives, which its next update moves.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     void track(const std::shared_ptr<particles2d::Emitter>& emitter);
     void track(const std::shared_ptr<particles2d::System>& system);
     void track(const std::shared_ptr<particles2d::Trail>& trail);
 
   private:
+    // Whether an emitter, a system or a trail lives, which its next update moves.
+    [[nodiscard]] bool isMoving() const;
+
     [[nodiscard]] static core::Json normalizeEffectOptions(const core::Json& options);
     [[nodiscard]] static core::Json textureOptions(const core::Json& fileOptions, const core::Json& loadOptions);
     [[nodiscard]] static particles2d::ImageShape::Options shapeOptionsFromJson(const core::Json& options);

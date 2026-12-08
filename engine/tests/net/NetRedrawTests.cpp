@@ -13,6 +13,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
 #include "net/WebSocketFixture.hpp"
@@ -35,7 +36,7 @@ class NetRedrawTest : public WebSocketFixture {
         void define(core::PluginDefinition& definition) override {
             definition.setId("test.upload");
             definition.setName("Upload");
-            definition.hook<&Upload::update>(core::PluginDefinition::kUpdate);
+            definition.hook<&Upload::update>(core::Stages::kUpdate);
         }
         void start(core::Engine& engine) override {
             socket = engine.getService<plugins::NetPlugin>().connectWebSocket(url);

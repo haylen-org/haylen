@@ -9,9 +9,11 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -26,15 +28,18 @@ namespace haylen::lua::core {
 
 class RedrawTest : public ::testing::Test {
   protected:
-    // Animates while the test says so, like a plugin whose picture moves by itself.
+    // Asks for frames while the test says so, like a plugin whose picture moves by itself.
     class AnimatingPlugin final : public haylen::core::Plugin {
       public:
         void define(haylen::core::PluginDefinition& definition) override {
             definition.setId("test.animating");
             definition.setName("Animating");
+            definition.hook<&AnimatingPlugin::requestFrames>(haylen::core::Stages::kPlatform);
         }
-        [[nodiscard]] bool isAnimating() const override {
-            return animating;
+        void requestFrames(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext&) {
+            if (animating) {
+                engine.getFrames().requestFrame(getLifetime());
+            }
         }
 
         bool animating = false;
@@ -203,6 +208,25 @@ TEST_F(RedrawTest, AwakeBodiesKeepDrawing) {
     EXPECT_EQ(drawn(*fixture, 5), 5U);
 
     fixture->runLua("world:destroy()");
+    EXPECT_EQ(drawn(*fixture, 10), kSettle);
+}
+
+// The animator component of a tree of 3D nodes moves the nodes by itself, so the nodes plugin asks for frames while it plays.
+TEST_F(RedrawTest, AnimatorOf3DThatPlaysKeepsDrawing) {
+    const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
+    // clang-format off
+    fixture->runLua(R"(
+        local animation3d = require('haylen.animation3d')
+        local walk = animation3d.newClip({name = 'walk', tracks = {animation3d.newTrack({target = 'Hips', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 0, 0, 1, 0}})}})
+        tree = require('haylen.nodes3d').newTree()
+        local character = tree:add({name = 'Character', children = {{name = 'Hips'}}})
+        animator = animation3d.animator(character:addComponent('animator', {clip = 'walk'}))
+        animator:addClip(walk)
+    )");
+    // clang-format on
+    EXPECT_EQ(drawn(*fixture, 20), 20U);
+
+    fixture->runLua("animator.paused = true");
     EXPECT_EQ(drawn(*fixture, 10), kSettle);
 }
 

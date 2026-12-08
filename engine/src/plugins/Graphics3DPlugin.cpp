@@ -5,6 +5,8 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 
 namespace haylen::plugins {
@@ -13,8 +15,9 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics3d");
     definition.setName("3D graphics");
     definition.provide(*this);
-    definition.hook<&Graphics3DPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
-    definition.hook<&Graphics3DPlugin::renderOverlay>(core::PluginDefinition::kOverlay);
+    definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate);
+    definition.hook<&Graphics3DPlugin::renderOverlay>(core::Stages::kOverlay);
 }
 
 // The shader packages of 3D that the features of the app need start reading on the I/O pool.
@@ -44,7 +47,13 @@ void Graphics3DPlugin::renderOverlay(core::Engine&, const core::Plugin::StageCon
     renderer->drawCaptures();
 }
 
-bool Graphics3DPlugin::isAnimating() const {
+void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool Graphics3DPlugin::isMoving() const {
     return renderer && (renderer->isSettling() || renderer->isCapturing());
 }
 

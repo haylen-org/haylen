@@ -24,8 +24,8 @@ class Nodes3DPlugin final : public core::Plugin {
     void update(core::Engine& engine, const core::Plugin::StageContext& context);
     void lateUpdate(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Whether a component of a tree that runs moves by itself, so an app that redraws on change draws while an animator plays.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     [[nodiscard]] nodes3d::ComponentRegistry3D& getComponentTypes() noexcept {
         return types;
@@ -35,6 +35,9 @@ class Nodes3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<nodes3d::NodeTree3D> createTree();
 
   private:
+    // Whether a component of a tree that runs moves by itself, so an app that redraws on change draws while an animator plays.
+    [[nodiscard]] bool isMoving() const;
+
     void run(nodes3d::ComponentType3D::Phase phase, float seconds);
 
     // The clock of the engine, whose pause decides which trees run.

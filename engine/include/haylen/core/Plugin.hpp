@@ -2,19 +2,15 @@
 
 #include <cstdint>
 #include <exception>
-#include <span>
-#include <string>
 #include <string_view>
 #include <utility>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/FunctionTraits.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/PluginDefinition.hpp"
-
-namespace haylen::platform {
-struct Event;
-}
 
 namespace haylen::core {
 
@@ -25,7 +21,7 @@ struct SceneView;
 // The face of C++ of a plugin of the contract, which the built-in plugins and the plugins of C++ apps derive from. It fills its definition in `define`, through the same contract that plugins of C and other languages fill in their entry, and runs its functions on the frame thread, while `startProcess` and `stopProcess` of a plugin of the process run on the main thread of the platform.
 class Plugin {
   public:
-    // What a hook of a stage receives: the number of the frame, the seconds since the last frame, the seconds of the fixed step in `haylen.stage.fixedUpdate`, and the view of the frame in `haylen.stage.ui`.
+    // What a hook of a stage receives: the number of the frame, the seconds since the last frame, the seconds of the fixed step in `haylen.stage.fixedUpdate`, and the view of the frame in `haylen.stage.render` and `haylen.stage.ui`.
     struct StageContext {
         std::uint64_t frame = 0;
         float delta = 0.0F;
@@ -42,20 +38,10 @@ class Plugin {
     virtual void startProcess(Kernel& kernel);
     virtual void stopProcess(Kernel& kernel);
 
-    // Hears the input of the player, keys, text, the mouse and touches, as the platform reports it. Every other fact, such as the app going to the background, reaches the plugin as an event of the event bus, which the plugin listens to from its `start`.
-    virtual void event(Engine& engine, const platform::Event& event);
-
-    // Whether the plugin takes the next press of the back button of the platform, such as the UI while a popup is open, so the press never leaves the app.
-    [[nodiscard]] virtual bool isCapturingBack() const;
-
-    // Whether the frame that just rendered drew everything the plugin had to draw, with nothing of it still loading, such as the UI while a picture it shows has not arrived. The engine asks it after each frame that renders, and the platform shows the app for the first time with such a frame.
-    [[nodiscard]] virtual bool isFrameComplete() const;
-
-    // Whether what the plugin draws still changes by itself, without input, such as a list that glides, a video that plays or particles that live, so an app that redraws only on change draws the next frame. The engine asks it before each frame of such an app, and a plugin answers it until what it shows rests.
-    [[nodiscard]] virtual bool isAnimating() const;
-
-    // Hears the package paths that changed while the app runs in development, after the assets read from them reloaded, so a plugin rebuilds what it built from files outside the asset cache.
-    virtual void packageChanged(Engine& engine, std::span<const std::string> paths);
+    // The lifetime of the plugin in the engine that runs it, which starts with the plugin and ends when it stops, so what the plugin registers under it, such as a listener or a request of frames, ends with it.
+    [[nodiscard]] Lifetime getLifetime() const noexcept {
+        return pluginLifetime.getLifetime();
+    }
 
     // Fills the definition with the plugin, its lifecycle and what `define` declares.
     void describe(PluginDefinition& definition);
@@ -104,6 +90,7 @@ class Plugin {
     static HaylenResult startProcessEntry(void* self, const HaylenKernel* kernel, HaylenError* error) noexcept;
     static void stopProcessEntry(void* self) noexcept;
 
+    LifetimeSource pluginLifetime;
     Engine* startedEngine = nullptr;
     Kernel* startedKernel = nullptr;
     std::exception_ptr keptFailure;

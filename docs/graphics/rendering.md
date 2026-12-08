@@ -33,7 +33,7 @@ class Banner final : public haylen::core::Plugin {
   public:
     void define(haylen::core::PluginDefinition& definition) override {
         definition.setId("app.banner");
-        definition.hook<&Banner::drawOverlay>(haylen::core::PluginDefinition::kOverlay);
+        definition.hook<&Banner::drawOverlay>(haylen::core::Stages::kOverlay);
     }
 
     void drawOverlay(haylen::core::Engine& engine, const StageContext&) {

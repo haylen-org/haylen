@@ -15,6 +15,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Event.hpp"
@@ -39,9 +40,13 @@ class EngineEventsTest : public ::testing::Test {
             definition.setId("test.recorder");
             definition.setName("Recorder");
         }
-        void event(Engine&, const platform::Event& event) override {
-            ++events;
-            log.emplace_back(std::ranges::find(platform::Event::kTypeNames, event.type, &std::pair<std::string_view, platform::Event::Type>::second)->first);
+        void start(Engine& engine) override {
+            // clang-format off
+            engine.getInput().listen([this](const platform::Event& event) {
+                ++events;
+                log.emplace_back(std::ranges::find(platform::Event::kTypeNames, event.type, &std::pair<std::string_view, platform::Event::Type>::second)->first);
+            }, getLifetime());
+            // clang-format on
         }
 
         int events = 0;
@@ -109,7 +114,7 @@ TEST_F(EngineEventsTest, StorageSavesAfterTheListenersOfTheApp) {
     EXPECT_STREQ(fixture.engine().getError()->what(), "The listener of the app failed.");
 }
 
-// The plugins and the scenes hear the input of the player through their event hook, and every other fact through the bus.
+// The plugins and the scenes hear the input of the player through the input listeners in the input stage of the next frame, and every other fact through the bus as it happens.
 TEST_F(EngineEventsTest, PluginsHearOnlyTheInputOfThePlayer) {
     const ScopedConnection hidden(fixture.engine().getEvents().on<Engine::WindowFocusLost>([this](const Engine::WindowFocusLost&, EventBus::Event&) { heard.emplace_back("windowFocusLost"); }));
     fixture.frames(1);
@@ -121,7 +126,10 @@ TEST_F(EngineEventsTest, PluginsHearOnlyTheInputOfThePlayer) {
     fixture.engine().handleEvent({.type = platform::Event::Type::FocusLost});
     fixture.engine().handleEvent({.type = platform::Event::Type::LowMemory});
     fixture.engine().handleEvent({.type = platform::Event::Type::MouseEnter});
-    EXPECT_EQ(heard, (std::vector<std::string>{"keyDown", "windowFocusLost", "mouseEnter"}));
+    EXPECT_EQ(heard, (std::vector<std::string>{"windowFocusLost"}));
+
+    fixture.frames(1);
+    EXPECT_EQ(heard, (std::vector<std::string>{"windowFocusLost", "keyDown", "mouseEnter"}));
     EXPECT_EQ(recorder->events, 2);
 }
 

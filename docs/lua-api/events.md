@@ -301,6 +301,7 @@ end)
 | `audioRouteChanged` | The audio output moved to another device, such as when headphones were unplugged. | None. |
 | `audioUnlocked` | A browser let the audio play after the first interaction with the page. | None. |
 | `audioServicesReset` | The audio services of iOS, tvOS or Mac Catalyst restarted, and the engine opened the audio device again. | None. |
+| `backRequested` | A question that the platform asks before each press of its back button: a listener that returns `true` takes the press, which then reaches the app as input instead of leaving it. The UI takes it first while a popup is open or the navigation can go back, as the [lifecycle guide](../core/lifecycle.md#the-back-button) describes. | None. |
 | `systemThemeChanged` | The system switched between light and dark colors, as [`system.theme()`](system.md#systemtheme) reports them. | `{theme}`, `'light'` or `'dark'`. |
 | `batteryChanged` | The level, the charging or the state of the battery changed, as [`system.battery()`](system.md#systembattery) reports it. | `{level, charging, state}`, without `level` when the platform does not know it. |
 | `powerSavingChanged` | The power saving mode of the system turned on or off, as [`system.powerSaving()`](system.md#systempowersaving) reports it. | `{enabled}` |
@@ -357,6 +358,7 @@ end)
 | `contentUpdateFailed` | A check or a download of an update failed. | `{code, message}` |
 | `contentRecovered` | The app fell back to earlier content when it started, because downloaded content could not play. It arrives during `appStarted`, so the listeners of `source/main.lua` hear it. | `{manifest, reason}`, where `manifest` is the ID of the content that could not play. |
 | `moduleReloaded` | During hot reload, a changed Lua module reloaded in place, once for each module of a save, as [`haylen.hotReload`](hot-reload.md) describes. Queued. | `{module, path}` |
+| `packageChanged` | During hot reload, files of the package changed in place after the assets read from them reloaded, once for each save that the app applies without a restart, before its modules reload. | `{paths}`, the paths of the files in the package, such as `content/ui/theme.json`. |
 | `breadcrumbAdded` | The function `debug.addBreadcrumb()` added a breadcrumb, which a crash reporting or analytics plugin forwards to its service. | `{message, data, time}`, where `time` counts the seconds since 1970. |
 | `objectCreated`, `objectDestroyed` | While object events are on, a counted object was created or destroyed, as [`haylen.debug`](debug.md#object-counts-and-events) describes. Queued. | `{type, count}`, where `type` is a counter name such as `'haylen.Sprite'` or `'Texture'`. |
 

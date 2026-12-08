@@ -16,13 +16,16 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SceneView.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/System.hpp"
@@ -38,10 +41,11 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.debug");
     definition.setName("Debug");
     definition.provide(*this);
-    definition.hook<&DebugPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
-    definition.hook<&DebugPlugin::renderUi>(core::PluginDefinition::kUi);
-    definition.hook<&DebugPlugin::renderOverlay>(core::PluginDefinition::kOverlay);
-    definition.hook<&DebugPlugin::endFrame>(core::PluginDefinition::kEndFrame);
+    definition.hook<&DebugPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&DebugPlugin::beginFrame>(core::Stages::kPreUpdate);
+    definition.hook<&DebugPlugin::renderUi>(core::Stages::kUi);
+    definition.hook<&DebugPlugin::renderOverlay>(core::Stages::kOverlay);
+    definition.hook<&DebugPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
 DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession) : session(developmentSession), inspectorWindow(std::make_unique<debug::InspectorWindow>()), overlayWindow(std::make_unique<debug::OverlayWindow>()), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
@@ -67,6 +71,7 @@ void DebugPlugin::start(core::Engine& engine) {
     engine.getFrameComposer().reportStats(lastRendering);
 
     breadcrumbsChanged = true;
+    engine.getInput().listen([this](const platform::Event& event) { handleKey(event); }, getLifetime());
     listener = core::Log::addListener([this](core::Log::Level level, std::string_view line) { record(level, line); });
     statsMode = engine.getConfig().debug.stats;
     statsDisplay.setItems(engine.getConfig().debug.statsItems);
@@ -373,7 +378,7 @@ void DebugPlugin::readMonitors(std::vector<std::shared_ptr<debug::Monitor>>& reg
     }
 }
 
-void DebugPlugin::event(core::Engine&, const platform::Event& event) {
+void DebugPlugin::handleKey(const platform::Event& event) {
     if (event.type != platform::Event::Type::KeyDown || event.repeat) {
         return;
     }
@@ -488,7 +493,13 @@ void DebugPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageCont
     runRelayedLines(engine);
 }
 
-bool DebugPlugin::isAnimating() const {
+void DebugPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool DebugPlugin::isMoving() const {
     return statsMode != debug::StatsDisplay::Mode::Off || inspectorVisible || tracing;
 }
 

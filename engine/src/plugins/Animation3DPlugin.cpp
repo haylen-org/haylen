@@ -5,6 +5,8 @@
 #include "3d/animation/AnimatorComponent3D.hpp"
 #include "3d/animation/BoneAttachmentComponent3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
 
 namespace haylen::plugins {
@@ -13,7 +15,8 @@ void Animation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.animation3d");
     definition.setName("3D animation");
     definition.provide(*this);
-    definition.hook<&Animation3DPlugin::update>(core::PluginDefinition::kUpdate);
+    definition.hook<&Animation3DPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&Animation3DPlugin::update>(core::Stages::kUpdate);
 }
 
 Animation3DPlugin::Animation3DPlugin() : animator(std::make_shared<animation3d::AnimatorComponent3D>()), boneAttachment(std::make_shared<animation3d::BoneAttachmentComponent3D>(animator)) {}
@@ -35,7 +38,13 @@ void Animation3DPlugin::update(core::Engine&, const core::Plugin::StageContext&)
     animator->deliverEvents();
 }
 
-bool Animation3DPlugin::isAnimating() const {
+void Animation3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool Animation3DPlugin::isMoving() const {
     return players.any([](const animation3d::ClipPlayer3D& player) { return player.isMoving(); }) || batches.any([](const animation3d::PoseBatch3D& batch) { return batch.isMoving(); });
 }
 

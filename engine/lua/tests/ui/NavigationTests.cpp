@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Navigation.hpp"
@@ -349,8 +351,10 @@ TEST_F(NavigationTest, PresentsAScreenThatTakesTheInputOfTheGuisUnderIt) {
     EXPECT_EQ(findLastEvent("click").id, "home");
 }
 
-// The system back pops the innermost stack, then goes to the first tab, then dismisses the presentation, and only then leaves the app.
+// The system back pops the innermost stack, then goes to the first tab, then dismisses the presentation, and only then leaves the app, whose listeners of the question hear it only then.
 TEST_F(NavigationTest, GoesBackThroughTheStacksTheTabsAndThePresentations) {
+    int heard = 0;
+    const haylen::core::ScopedConnection listening(getEngine().getEvents().on<haylen::core::Engine::BackRequested>([&heard](const haylen::core::Engine::BackRequested&, haylen::core::EventBus::Event&) { ++heard; }));
     const auto home = make("home");
     const auto search = make("search");
     // clang-format off
@@ -362,7 +366,8 @@ TEST_F(NavigationTest, GoesBackThroughTheStacksTheTabsAndThePresentations) {
     tabs->getCurrent()->push(make("artist"));
     const std::shared_ptr<haylen::ui::Presentation> sheet = getNavigation().present(make("compose"), {});
     settle();
-    EXPECT_TRUE(getUi().isCapturingBack());
+    EXPECT_TRUE(getEngine().isBackCaptured());
+    EXPECT_EQ(heard, 0);
 
     key(haylen::input::Key::Escape);
     settle();
@@ -375,7 +380,8 @@ TEST_F(NavigationTest, GoesBackThroughTheStacksTheTabsAndThePresentations) {
     key(haylen::input::Key::Escape);
     settle();
     EXPECT_EQ(tabs->getSelected(), "home");
-    EXPECT_FALSE(getUi().isCapturingBack());
+    EXPECT_FALSE(getEngine().isBackCaptured());
+    EXPECT_EQ(heard, 1);
 }
 
 TEST_F(NavigationTest, KeepsAScreenWhoseBackHookTakesTheBack) {

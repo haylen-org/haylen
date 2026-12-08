@@ -10,6 +10,7 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/Stages.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordingScene.hpp"
 #include "support/TestApplication.hpp"
@@ -27,9 +28,9 @@ class FrameOrderTest : public ::testing::Test {
         void define(PluginDefinition& definition) override {
             definition.setId("test.watcher");
             definition.setName("Watcher");
-            definition.hook<&Watcher::update>(PluginDefinition::kUpdate);
-            definition.hook<&Watcher::lateUpdate>(PluginDefinition::kLateUpdate);
-            definition.hook<&Watcher::render>(PluginDefinition::kRender);
+            definition.hook<&Watcher::update>(Stages::kUpdate);
+            definition.hook<&Watcher::lateUpdate>(Stages::kLateUpdate);
+            definition.hook<&Watcher::render>(Stages::kRender);
         }
         void update(Engine&, const StageContext&) {
             log.push_back("update " + std::to_string(scene.updates));

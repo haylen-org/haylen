@@ -24,6 +24,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -61,7 +62,7 @@ class EngineTest : public ::testing::Test {
     class FailingFramePlugin final : public haylen::core::Plugin {
       public:
         enum class Hook {
-            Event,
+            Input,
             Overlay,
             EndFrame,
         };
@@ -71,11 +72,11 @@ class EngineTest : public ::testing::Test {
         void define(haylen::core::PluginDefinition& definition) override {
             definition.setId("test.failing");
             definition.setName("Failing");
-            definition.hook<&FailingFramePlugin::overlay>(haylen::core::PluginDefinition::kOverlay);
-            definition.hook<&FailingFramePlugin::endFrame>(haylen::core::PluginDefinition::kEndFrame);
+            definition.hook<&FailingFramePlugin::overlay>(haylen::core::Stages::kOverlay);
+            definition.hook<&FailingFramePlugin::endFrame>(haylen::core::Stages::kEndFrame);
         }
-        void event(haylen::core::Engine&, const haylen::platform::Event&) override {
-            fail(Hook::Event, "event failed");
+        void start(haylen::core::Engine& engine) override {
+            engine.getInput().listen([this](const haylen::platform::Event&) { fail(Hook::Input, "input failed"); }, getLifetime());
         }
         void overlay(haylen::core::Engine&, const StageContext&) {
             fail(Hook::Overlay, "overlay failed");
@@ -117,24 +118,22 @@ class EngineTest : public ::testing::Test {
     class CountingPlugin final : public haylen::core::Plugin {
       public:
         void define(haylen::core::PluginDefinition& definition) override {
-            using Definition = haylen::core::PluginDefinition;
+            using Stages = haylen::core::Stages;
             definition.setId("test.counting");
             definition.setName("Counting");
-            definition.hook<&CountingPlugin::preUpdate>(Definition::kPreUpdate);
-            definition.hook<&CountingPlugin::fixedUpdate>(Definition::kFixedUpdate);
-            definition.hook<&CountingPlugin::update>(Definition::kUpdate);
-            definition.hook<&CountingPlugin::render>(Definition::kRender);
-            definition.hook<&CountingPlugin::ui>(Definition::kUi);
-            definition.hook<&CountingPlugin::endFrame>(Definition::kEndFrame);
+            definition.hook<&CountingPlugin::preUpdate>(Stages::kPreUpdate);
+            definition.hook<&CountingPlugin::fixedUpdate>(Stages::kFixedUpdate);
+            definition.hook<&CountingPlugin::update>(Stages::kUpdate);
+            definition.hook<&CountingPlugin::render>(Stages::kRender);
+            definition.hook<&CountingPlugin::ui>(Stages::kUi);
+            definition.hook<&CountingPlugin::endFrame>(Stages::kEndFrame);
         }
-        void start(haylen::core::Engine&) override {
+        void start(haylen::core::Engine& engine) override {
             ++started;
+            engine.getInput().listen([this](const haylen::platform::Event&) { ++events; }, getLifetime());
         }
         void stop(haylen::core::Engine&) override {
             ++stopped;
-        }
-        void event(haylen::core::Engine&, const haylen::platform::Event&) override {
-            ++events;
         }
         void preUpdate(haylen::core::Engine&, const StageContext&) {
             ++frames;
@@ -207,9 +206,13 @@ TEST_F(EngineTest, DrivesPluginsScenesAndTimers) {
     event.type = haylen::platform::Event::Type::KeyDown;
     event.key = haylen::input::Key::A;
     fixture.engine().handleEvent(event);
+    EXPECT_TRUE(fixture.engine().getInput().isKeyDown(haylen::input::Key::A));
+    EXPECT_EQ(plugin->events, 0);
+
+    // The listeners of the input and the top scene hear it in the input stage of the next frame.
+    fixture.frames(1);
     EXPECT_EQ(plugin->events, 1);
     EXPECT_EQ(log.back(), "main:event");
-    EXPECT_TRUE(fixture.engine().getInput().isKeyDown(haylen::input::Key::A));
 }
 
 // The frame loop reuses its storage, so only the scripts allocate, through the allocator of Lua.
@@ -662,7 +665,7 @@ TEST_F(EngineTest, ReportsFailuresFromAsynchronousCallbacksAndRendering) {
 }
 
 TEST_F(EngineTest, ReportsFailuresOfPluginsInEveryHookOfAFrame) {
-    for (const auto& [hook, message] : std::vector<std::pair<FailingFramePlugin::Hook, std::string_view>>{{FailingFramePlugin::Hook::Event, "event failed"}, {FailingFramePlugin::Hook::Overlay, "overlay failed"}, {FailingFramePlugin::Hook::EndFrame, "end of frame failed"}}) {
+    for (const auto& [hook, message] : std::vector<std::pair<FailingFramePlugin::Hook, std::string_view>>{{FailingFramePlugin::Hook::Input, "input failed"}, {FailingFramePlugin::Hook::Overlay, "overlay failed"}, {FailingFramePlugin::Hook::EndFrame, "end of frame failed"}}) {
         test::LuaFixture fixture({}, std::make_unique<test::TestApplication>(nullptr, [failing = hook](haylen::core::PluginSet& set) { set.add(std::make_unique<FailingFramePlugin>(failing)); }));
         fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A});
         fixture.frames(1);

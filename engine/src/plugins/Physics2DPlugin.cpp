@@ -5,6 +5,8 @@
 
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/debug/DebugDraw.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
 
@@ -14,6 +16,7 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics2d");
     definition.setName("2D physics");
     definition.provide(*this);
+    definition.hook<&Physics2DPlugin::requestFrames>(core::Stages::kPlatform);
 }
 
 void Physics2DPlugin::start(core::Engine& engine) {
@@ -53,7 +56,13 @@ std::shared_ptr<Physics2DPlugin::TrackedWorld> Physics2DPlugin::track(const std:
     return worlds.emplace_back(std::make_shared<TrackedWorld>(world));
 }
 
-bool Physics2DPlugin::isAnimating() const {
+void Physics2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool Physics2DPlugin::isMoving() const {
     for (const std::shared_ptr<TrackedWorld>& known : worlds) {
         if (const std::shared_ptr<physics2d::World> world = known->lock(); world && world->getAwakeBodyCount() > 0) {
             return true;

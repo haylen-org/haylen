@@ -11,22 +11,20 @@ The engine starts an app in a fixed order.
 3. The file `source/main.lua` runs. It usually adds listeners and pushes the first scene.
 4. The engine publishes `appStarted`, and the first frame begins.
 
-Then every frame runs the same steps. The [architecture guide](architecture.md#the-frame) lists them in full detail.
+Then every frame runs the same stages. The [architecture guide](architecture.md#the-frame) lists them in full detail, and the [plugins guide](plugins.md#stages-of-the-frame) says how plugins hook them.
 
-1. The engine gathers what happened since the last frame:
-    - It publishes the changes of the window and of the gamepads.
-    - Assets that finished decoding in the background create their GPU resources, within the upload budget of the frame.
-    - Varn's event loop runs. Promises settle, and the tasks of `async` and of scenes resume.
-    - Native replies of the platform bridge arrive.
-2. Fixed steps run for the time that passed. For each step, the top scene gets `fixedUpdate`, fixed-step tweens advance, and the autoloads get `fixedUpdate`.
-3. The frame updates. Timers and tweens advance, and the autoloads get `update`. Then scene loads that finished or failed settle, the pending scene change moves through its phases, the loading view gets `update`, and the top scene gets `update`.
-4. The frame draws:
+1. In `platform`, the engine gathers what happened since the last frame. It publishes the changes of the window and the events of the plugins of the process, and native replies of the platform bridge, the answers of the system and the links arrive.
+2. In `input`, the input of the player that arrived since the last frame, such as keys and touches, reaches the autoloads first and then the top scene, in the order it arrived, as the [scene reference](../lua-api/scene.md#events) describes. The gamepads, the action map and the gestures update, and the engine publishes the gamepads that connected or disconnected.
+3. In `preUpdate`, assets that finished decoding in the background create their GPU resources, within the upload budget of the frame. Varn's event loop runs, so promises settle and the tasks of `async` and of scenes resume.
+4. In `fixedUpdate`, fixed steps run for the time that passed. For each step, the top scene gets `fixedUpdate`, fixed-step tweens advance, and the autoloads get `fixedUpdate`.
+5. In `update` and `lateUpdate`, the frame updates. Timers and tweens advance, and the autoloads get `update`. Then scene loads that finished or failed settle, the pending scene change moves through its phases, the loading view gets `update`, and the top scene gets `update`.
+6. In `render` and `ui`, the frame draws:
     - The visible scenes get `render`, and then the loading view and the autoloads get `render`.
     - The visible scenes get `renderUi`, and then the loading view, the autoloads and the GUIs get `renderUi`. A GUI that a scene owns draws only while its scene shows.
     - During a scene transition, the scenes before and after the change each draw into an image of their own, with the GUIs they own. The loading view and the autoloads draw with the current scenes, and the transition effect draws the two images on the screen. The GUIs of no scene draw with the current scenes too, except during an effect that shows both scenes, such as a slide, where they draw on the screen above the effect, so a HUD of an autoload stays in place while the scenes move. The screens of an app move inside a scene, through the [navigation](../ui/navigation.md), and not through scene changes.
-5. Events queued with `events.post` and deferred signal listeners run.
+7. Events queued with `events.post` and deferred signal listeners run.
 
-The input of the player, such as keys and touches, arrives between frames. The autoloads get it first and then the top scene, as the [scene reference](../lua-api/scene.md#events) describes. Every other fact of the platform, such as a change of the focus, reaches the listeners of the [event bus](../lua-api/events.md#engine-events).
+Every fact of the platform other than the input of the player, such as a change of the focus, reaches the listeners of the [event bus](../lua-api/events.md#engine-events) as it arrives. An app that redraws on change runs only the cheap stages of a frame that nothing changed in, as [redraw on change](architecture.md#redraw-on-change) describes.
 
 When the app stops, the engine does these steps in order:
 
@@ -61,6 +59,19 @@ scene.push({
         end
     end,
 })
+```
+
+### The back button
+
+The back button of the platform, the Back button of Android and the Menu button of the Apple TV remote, leaves the app at its root, as Apple and Google ask. An app that another app launched takes every press, so it leaves only through the return hold. Before each press the platform asks the engine whether the app takes it, through the question `backRequested` of the event bus. The UI takes it while a popup is open or the navigation can go back, the update screen of the content takes it while it shows, and an app whose [`window.setBackLeavesApp`](../lua-api/window.md#windowsetbackleavesappenabled) is `false` or whose recoverable error screen shows takes it too. A press that the app takes reaches it as input, as `uiCancel` and the escape of the platform. A listener of the app hears the question only when no part of the engine took the press, and returns `true` to take the press itself. A question asks an app that redraws on change for no frame, and a listener that fails shows the error screen, which takes the press.
+
+```lua
+local events = require('haylen.events')
+
+-- The map screen keeps the back button while its legend is open.
+events.on('backRequested', function()
+    return legendOpen
+end)
 ```
 
 ### Launching another app

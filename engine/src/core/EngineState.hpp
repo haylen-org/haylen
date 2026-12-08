@@ -23,6 +23,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/FrameQueue.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -109,6 +110,10 @@ struct EngineState {
     std::array<input::GamepadState, input::Input::kMaxGamepads> gamepads{};
     bool gamepadsPolled = false;
 
+    // The input of the player that arrived since the stage `haylen.stage.input` of the last frame, in its order, and the storage that the stage hands to the listeners, which the next frame reuses.
+    std::vector<platform::Event> queuedInput;
+    std::vector<platform::Event> deliveredInput;
+
     // The window, the keyboard, the network and the gamepads as the app last heard of them, so every change is published once. A connected gamepad keeps its name here so its disconnection can report it.
     bool fullscreen = false;
     math::Vec2 windowPosition;
@@ -167,8 +172,9 @@ struct EngineState {
     int settleFrames = 0;
     std::uint64_t heardEvents = 0;
 
-    // Whether the frame that rendered last drew the app complete, which no frame did before the first one rendered.
+    // Whether the frame that rendered last drew the app complete, which no frame did before the first one rendered, and the requests of frames and marks of incomplete frames that plugins push.
     bool frameComplete = false;
+    Frames frames;
 
     bool started = false;
 

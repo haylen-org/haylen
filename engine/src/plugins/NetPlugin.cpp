@@ -6,6 +6,8 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::plugins {
@@ -14,7 +16,8 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.net");
     definition.setName("Network");
     definition.provide(*this);
-    definition.hook<&NetPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+    definition.hook<&NetPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&NetPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 
 NetPlugin::NetPlugin(std::string networkRequirement, net::WebSocket::BlockedReason blockedReason) : requirement(std::move(networkRequirement)), explainBlocked(std::move(blockedReason)) {}
@@ -75,7 +78,13 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
     std::erase_if(sockets, [](const std::shared_ptr<net::WebSocket>& socket) { return socket->getState() == net::WebSocket::State::Closed; });
 }
 
-bool NetPlugin::isAnimating() const {
+void NetPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool NetPlugin::isMoving() const {
     return std::ranges::any_of(sockets, [](const std::shared_ptr<net::WebSocket>& socket) { return socket->getBufferedAmount() > 0; });
 }
 

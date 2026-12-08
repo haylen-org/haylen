@@ -74,20 +74,14 @@ class UiPlugin final : public core::Plugin {
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
-    void event(core::Engine& engine, const platform::Event& event) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& stage);
     void update(core::Engine& engine, const core::Plugin::StageContext& stage);
     void render(core::Engine& engine, const core::Plugin::StageContext& stage);
     void renderUi(core::Engine& engine, const core::Plugin::StageContext& stage);
     void endFrame(core::Engine& engine, const core::Plugin::StageContext& stage);
-    [[nodiscard]] bool isCapturingBack() const override;
-    [[nodiscard]] bool isFrameComplete() const override;
 
-    // Whether the UI still moves or waits for time to pass, as `ui::Context::requestFrame` asks, a transition or a presentation of the navigation moves, ImGui settles, or events of the GUIs and requests of the person wait for the next update.
-    [[nodiscard]] bool isAnimating() const override;
-
-    // Builds a theme that `loadTheme` read from a changed file again on its base, and applies it when it is the current theme, loads the sounds of the UI read from changed files again, and reads a changed font file of a UI font again, which reaches ImGui before its next frame.
-    void packageChanged(core::Engine& engine, std::span<const std::string> paths) override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     [[nodiscard]] ui::Backend& getBackend();
     [[nodiscard]] ui::Context& getContext();
@@ -186,6 +180,15 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] bool isUsingKeyboard() const;
 
   private:
+    // Builds a theme that `loadTheme` read from a changed file again on its base, and applies it when it is the current theme, loads the sounds of the UI read from changed files again, and reads a changed font file of a UI font again, which reaches ImGui before its next frame.
+    void reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths);
+
+    // Whether the UI takes the next press of the back button, while a popup is open or the navigation can go back.
+    [[nodiscard]] bool isTakingBack() const;
+
+    // Whether the UI still moves or waits for time to pass, as `ui::Context::requestFrame` asks, a transition or a presentation of the navigation moves, ImGui settles, or events of the GUIs and requests of the person wait for the next update.
+    [[nodiscard]] bool isMoving() const;
+
     friend class ui::Navigation;
 
     // The layer of the GUIs of presentations, above every GUI of the app.

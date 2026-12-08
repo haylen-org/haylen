@@ -4,6 +4,8 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/Stages.hpp"
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/BridgeRelay.hpp"
 
@@ -13,7 +15,8 @@ void PlatformPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform");
     definition.setName("Platform");
     definition.provide(*this);
-    definition.hook<&PlatformPlugin::beginFrame>(core::PluginDefinition::kPreUpdate);
+    definition.hook<&PlatformPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&PlatformPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 
 void PlatformPlugin::start(core::Engine& engine) {
@@ -33,7 +36,13 @@ void PlatformPlugin::stop(core::Engine& engine) {
     updating.clear();
 }
 
-bool PlatformPlugin::isAnimating() const {
+void PlatformPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool PlatformPlugin::isMoving() const {
     return std::ranges::any_of(videoStreams, [](const std::shared_ptr<platform::VideoStream>& stream) { return stream->hasNewFrame(); });
 }
 

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Stages.hpp"
 
 namespace haylen::core {
 
@@ -42,16 +43,6 @@ class PluginDefinition final {
     using StageRun = HaylenResult (*)(void* self, const HaylenStageContext* context, HaylenError* error);
     using LaunchRun = HaylenResult (*)(void* self, const HaylenKernel* kernel, HaylenError* error);
 
-    // The stages of the frame that the hooks of the engine run in.
-    static constexpr std::string_view kPreUpdate = "haylen.stage.preUpdate";
-    static constexpr std::string_view kFixedUpdate = "haylen.stage.fixedUpdate";
-    static constexpr std::string_view kUpdate = "haylen.stage.update";
-    static constexpr std::string_view kLateUpdate = "haylen.stage.lateUpdate";
-    static constexpr std::string_view kRender = "haylen.stage.render";
-    static constexpr std::string_view kUi = "haylen.stage.ui";
-    static constexpr std::string_view kOverlay = "haylen.stage.overlay";
-    static constexpr std::string_view kEndFrame = "haylen.stage.endFrame";
-
     // The launch phases of the process, in the order they run.
     static constexpr std::string_view kEarly = "haylen.launch.early";
     static constexpr std::string_view kPlatform = "haylen.launch.platform";
@@ -83,10 +74,14 @@ class PluginDefinition final {
     // Reads the section of `haylen.json` with this name, which the engine then keeps for the plugin instead of refusing it.
     void readSection(std::string_view section);
 
+    // Hooks a function to a stage of the frame, such as `core::Stages::kUpdate`, or to a stage that a plugin of the set adds. The hooks of a stage run after the hooks of the plugins that `after` names and before those of the plugins that `before` names, and otherwise in the order the plugins start.
     void hook(std::string_view stage, StageRun run, Order order = {});
 
-    // Hooks a method of a plugin of C++ to a stage, which receives the engine and the context of the stage, such as `definition.hook<&MyPlugin::update>(PluginDefinition::kUpdate)`.
+    // Hooks a method of a plugin of C++ to a stage, which receives the engine and the context of the stage, such as `definition.hook<&MyPlugin::update>(core::Stages::kUpdate)`.
     template <auto Method> void hook(std::string_view stage, Order order = {});
+
+    // Adds a stage to the frame, which runs inside the stage `parent` in the place that `order` gives it among the hooks of that stage, with the hooks that plugins give it by its name, such as `physics3d.step` inside `core::Stages::kFixedUpdate`.
+    void addStage(std::string_view stage, std::string_view parent, Order order = {});
 
     void hookLaunch(std::string_view phase, LaunchRun run, Order order = {});
 
@@ -123,6 +118,13 @@ class PluginDefinition final {
         std::vector<HaylenString> after;
     };
 
+    struct DeclaredStage {
+        std::string stage;
+        std::string parent;
+        std::vector<HaylenString> before;
+        std::vector<HaylenString> after;
+    };
+
     struct LaunchHook {
         std::string phase;
         LaunchRun run = nullptr;
@@ -145,10 +147,12 @@ class PluginDefinition final {
     std::deque<Requirement> requirements;
     std::vector<HaylenString> sections;
     std::deque<StageHook> stageHooks;
+    std::deque<DeclaredStage> declaredStages;
     std::deque<LaunchHook> launchHooks;
     std::vector<HaylenServiceProvision> builtProvisions;
     std::vector<HaylenServiceRequirement> builtRequirements;
     std::vector<HaylenStageHook> builtStageHooks;
+    std::vector<HaylenStageDeclaration> builtDeclaredStages;
     std::vector<HaylenLaunchHook> builtLaunchHooks;
     HaylenPluginDefinition definition{};
 };

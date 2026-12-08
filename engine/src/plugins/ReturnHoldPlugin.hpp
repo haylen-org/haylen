@@ -21,14 +21,16 @@ class ReturnHoldPlugin final : public core::Plugin {
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
-    void event(core::Engine& engine, const platform::Event& event) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
     void renderOverlay(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Whether a hold lasts, whose progress shows once it lasted long enough.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
   private:
+    // Whether a hold lasts, whose progress shows once it lasted long enough.
+    [[nodiscard]] bool isMoving() const;
+
     static constexpr float kWidth = 320.0F;
     static constexpr float kHeight = 64.0F;
     static constexpr float kMargin = 16.0F;

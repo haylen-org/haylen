@@ -464,6 +464,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/FloatBuffer.cpp
   src/core/FrameClock.cpp
   src/core/FrameQueue.cpp
+  src/core/Frames.cpp
   src/core/JobSystem.cpp
   src/core/JsonBytes.cpp
   src/core/JsonNumber.cpp
@@ -475,6 +476,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/kernel/PluginsService.cpp
   src/core/kernel/ProcessService.cpp
   src/core/kernel/ServiceRegistry.cpp
+  src/core/kernel/StageRunner.cpp
   src/core/LifetimeSource.cpp
   src/core/LoadingView.cpp
   src/core/Log.cpp

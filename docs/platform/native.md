@@ -262,7 +262,7 @@ class GamePlatformPlugin final : public haylen::core::Plugin {
     void define(haylen::core::PluginDefinition& definition) override {
         definition.setId("game.platform");
         definition.setScope(haylen::core::PluginDefinition::Scope::Process);
-        definition.hook<&GamePlatformPlugin::update>(haylen::core::PluginDefinition::kUpdate);
+        definition.hook<&GamePlatformPlugin::update>(haylen::core::Stages::kUpdate);
     }
 
     void startProcess(haylen::core::Kernel&) override {

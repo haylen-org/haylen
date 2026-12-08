@@ -182,6 +182,7 @@ TEST_F(InputLuaTest, DeliversEventsToScenesInDesignCoordinates) {
     engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
     engine.handleEvent({.type = haylen::platform::Event::Type::MouseLeave});
     engine.handleEvent({.type = haylen::platform::Event::Type::MouseMove, .modifiers = {.control = true, .alt = true}, .position = {30.0F, 40.0F}, .delta = {3.0F, -4.0F}});
+    fixture.frames(1);
 
     EXPECT_EQ(lua("return events[1].type .. ' ' .. events[1].key .. ' ' .. tostring(events[1]['repeat'])"), "keyDown a false");
     EXPECT_EQ(lua("local m = events[1].modifiers return tostring(m.shift) .. tostring(m.control) .. tostring(m.alt) .. tostring(m.super)"), "truefalsefalsefalse");
@@ -308,6 +309,7 @@ TEST_F(InputLuaTest, EditsATextFieldTheAppDrawsWithTheNativeTextInput) {
     haylen::platform::Event typed{.type = haylen::platform::Event::Type::TextEdited};
     typed.textEdit = {.field = haylen::input::AppTextField::kField, .revision = published[0].revision, .text = "Ana\xE3\x81\x82", .selectionStart = 4, .selectionEnd = 4, .compositionStart = 3, .compositionEnd = 4};
     fixture.engine().handleEvent(typed);
+    fixture.frames(1);
     EXPECT_EQ(lua("local e = events[1] return e.field .. ' ' .. e.text .. ' ' .. e.selectionStart .. ' ' .. e.compositionStart .. ' ' .. e.compositionEnd"), "4294967296 Ana\xE3\x81\x82 4 3 4");
     lua("input.editText({text = events[1].text, selectionStart = 4, x = 100, y = 200, width = 400, height = 60, keyboard = 'email', returnKey = 'done'})");
     EXPECT_EQ(published.size(), 1U);

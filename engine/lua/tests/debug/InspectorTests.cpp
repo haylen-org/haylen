@@ -131,9 +131,11 @@ TEST(InspectorLuaTest, ShowsTheWindowInDevelopmentWithItsKey) {
     key.type = haylen::platform::Event::Type::KeyDown;
     key.key = haylen::input::Key::F2;
     fixture.engine().handleEvent(key);
+    fixture.frames(1);
     EXPECT_TRUE(plugin.isInspectorVisible());
     fixture.runLua("require('haylen.debug').setInspectorKey('f6')");
     fixture.engine().handleEvent(key);
+    fixture.frames(1);
     EXPECT_TRUE(plugin.isInspectorVisible());
     EXPECT_EQ(fixture.lua("return require('haylen.debug').inspectorKey()"), "f6");
 }

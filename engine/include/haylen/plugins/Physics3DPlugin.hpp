@@ -45,8 +45,8 @@ class Physics3DPlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 
-    // Whether a world has awake bodies, which move at its next step.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     [[nodiscard]] physics3d::BackendRegistry& getBackends() noexcept {
         return backends;
@@ -78,6 +78,9 @@ class Physics3DPlugin final : public core::Plugin {
     void createSoftBodyShapeAsync(physics3d::SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const;
 
   private:
+    // Whether a world has awake bodies, which move at its next step.
+    [[nodiscard]] bool isMoving() const;
+
     core::Engine* running = nullptr;
     physics3d::BackendRegistry backends;
     physics3d::WorldSettings defaults;

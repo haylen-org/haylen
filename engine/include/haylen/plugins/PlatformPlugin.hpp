@@ -19,13 +19,16 @@ class PlatformPlugin final : public core::Plugin {
     void stop(core::Engine& engine) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Whether a video stream received a frame that the next frame shows.
-    [[nodiscard]] bool isAnimating() const override;
+    // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
+    void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Uploads the newest frame of the stream at the start of every frame from now on, until the app stops, which lets go of its texture and its listeners.
     void watch(std::shared_ptr<platform::VideoStream> stream);
 
   private:
+    // Whether a video stream received a frame that the next frame shows.
+    [[nodiscard]] bool isMoving() const;
+
     std::vector<std::shared_ptr<platform::VideoStream>> videoStreams;
 
     // The streams that the frame updates, kept between frames so the snapshot never allocates again.

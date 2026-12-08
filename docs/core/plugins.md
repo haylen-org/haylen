@@ -46,7 +46,7 @@ class FrameCounter final : public haylen::core::Plugin {
         definition.setName("Frame counter");
         definition.setVersion("1.0.0");
         definition.provide(*this);
-        definition.hook<&FrameCounter::update>(haylen::core::PluginDefinition::kUpdate);
+        definition.hook<&FrameCounter::update>(haylen::core::Stages::kUpdate);
     }
 
     void update(haylen::core::Engine&, const StageContext& stage) {
@@ -64,36 +64,77 @@ class FrameCounter final : public haylen::core::Plugin {
 } // namespace app
 ```
 
-The face of C++ also hears what the stages of the frame do not carry yet. It runs each of these on the frame thread:
+The face of C++ runs these on the frame thread besides its hooks:
 
 | Function | When it runs |
 | --- | --- |
 | `start(core::Engine&)` | Once, when the engine starts, after the plugins that provide what the plugin requires. |
-| `event(core::Engine&, const Event&)` | For every input event of the player: keys, text, the mouse and touches. Every other fact of the platform reaches the plugin as an event of the bus, which the plugin listens to from its `start`. |
-| `isCapturingBack()` | Asked when the player presses the back button of the platform. A plugin that returns `true` takes the press, so it never leaves the app, such as the UI while a popup is open. |
-| `isFrameComplete()` | Asked after each frame that renders. A plugin that returns `false` drew something that still loads, such as the UI while a picture has not arrived, so the splash screen stays over that frame. |
-| `isAnimating()` | Asked before each frame of an app that redraws on change. A plugin that returns `true` changes what it draws by itself, without input, such as the UI while a list glides, so the frame updates and draws. |
-| `packageChanged(core::Engine&, paths)` | In development, after the assets read from the changed paths of the package reloaded. A plugin then rebuilds what it built from files outside the asset cache, such as the texts of localization and the themes of the UI. |
 | `stop(core::Engine&)` | Once, when the engine stops, in reverse order of the starts. |
+
+`Plugin::getLifetime` returns the lifetime of the plugin in the engine that runs it, which ends right before `stop`. A plugin hands it as the owner of what it registers from its `start`, so every registration ends with the plugin. The questions of the frame are pushes of the plugin, so the engine asks no plugin anything in a frame:
+
+| A plugin that | Does this |
+| --- | --- |
+| Hears the input of the player, keys, text, the mouse and touches | Listens with `engine.getInput().listen(listener, getLifetime())` from its `start`. The listeners hear each input in the stage `haylen.stage.input` of the next frame, in the order it arrived, before the top scene. Every other fact of the platform reaches the plugin as an event of the bus. |
+| Takes the back button of the platform, such as the UI while a popup is open | Listens to `core::Engine::BackRequested` at `EventBus::kBeforeApp` and consumes it, so the press never leaves the app and reaches it as input. The platform asks the question before each press, and a question never asks an app that redraws on change for a frame. |
+| Draws something that changes by itself, without input, such as the UI while a list glides | Asks for the next frame with `engine.getFrames().requestFrame(getLifetime())` in every frame while it moves, as [redraw on change](architecture.md#redraw-on-change) describes. |
+| Drew something that still loads, such as the UI while a picture has not arrived | Calls `engine.getFrames().markIncomplete()` from a stage that draws, so the splash screen stays over that frame and the next frame draws. |
+| Rebuilds what it built from files outside the asset cache, such as the texts of localization and the themes of the UI | Listens to `core::Engine::PackageChanged`, which development publishes with the changed paths of the package after the assets read from them reloaded. |
+
+```cpp
+void Spinner::define(haylen::core::PluginDefinition& definition) {
+    definition.setId("app.spinner");
+    definition.setName("Spinner");
+    definition.hook<&Spinner::requestFrames>(haylen::core::Stages::kPlatform);
+}
+
+void Spinner::start(haylen::core::Engine& engine) {
+    engine.getInput().listen([this](const haylen::platform::Event& event) { spinning = event.type == haylen::platform::Event::Type::KeyDown; }, getLifetime());
+}
+
+void Spinner::requestFrames(haylen::core::Engine& engine, const StageContext&) {
+    if (spinning) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+```
 
 A failure of a function of a plugin of C++ goes on with its own type, so an error of a script keeps its stack, and a plugin that fails to start shows the error screen with its reason.
 
-## Stages
+## Stages of the frame
 
-Each frame runs its stages in this order, and every hook of a stage runs once per frame unless the table says otherwise. The hooks of one stage run in the order of the plugin set.
+Each frame runs its stages in this order, and every hook of a stage runs once per frame unless the table says otherwise. The [architecture guide](architecture.md#the-frame) lists what the engine does in each stage.
 
 | Stage | When its hooks run |
 | --- | --- |
-| `haylen.stage.preUpdate` | At the start of every frame that is not in the background, after asynchronous results and the events of the process arrive and before any update. |
+| `haylen.stage.platform` | At the start of every frame, after the news of the window, the events of the process and the replies of the platform arrived. A plugin asks for frames here, which count for this frame. |
+| `haylen.stage.input` | In every frame, after the input of the player reached the listeners of the input and the top scene, and the gamepads, the action map and the gestures updated. |
+| `haylen.stage.preUpdate` | In every frame that is not in the background, after the event loop ran and before any update. |
 | `haylen.stage.fixedUpdate` | Zero or more times per frame, once per fixed step, with the step in `StageContext::step`. |
 | `haylen.stage.update` | Once per frame, with the scaled frame time in `StageContext::delta`, before the scenes update. |
 | `haylen.stage.lateUpdate` | Once per frame after the scenes updated, so a plugin works on what the app changed before anything draws. |
-| `haylen.stage.render` | After the scenes of the current view draw the world. |
+| `haylen.stage.prepareRender` | Once per frame that draws, after the views of the frame are known and before any of them draws. |
+| `haylen.stage.render` | After the scenes of the current view draw the world, with the view in `StageContext::view`. |
 | `haylen.stage.ui` | After the scenes of each view of the frame draw their UI, once per view, with the view in `StageContext::view`. |
-| `haylen.stage.overlay` | Once per frame, above everything else, scene transitions and the error screen included. |
-| `haylen.stage.endFrame` | After the frame is submitted, even while the error screen shows. |
+| `haylen.stage.overlay` | Once per frame that draws, above everything else, scene transitions and the error screen included. |
+| `haylen.stage.endFrame` | Once per frame that draws, after the frame is submitted, even while the error screen shows. |
 
-A plugin of C receives a `HaylenStageContext` whose header names its type, `HAYLEN_STAGE_CONTEXT_TYPE`, with the number of the frame, the seconds of the frame and of the fixed step, and the stage that runs.
+The names of the stages are constants of the contract: `core::Stages` in C++, such as `core::Stages::kUpdate`, and `HAYLEN_STAGE_UPDATE` and its siblings in C. A plugin of C receives a `HaylenStageContext` whose header names its type, `HAYLEN_STAGE_CONTEXT_TYPE`, with the number of the frame, the seconds of the frame and of the fixed step, the view and the stage that runs.
+
+The hooks of one stage run in the order of the plugin set, which puts the built-in plugins first, unless a hook names other plugins in its `before` or `after`. A hook runs after the hooks of every plugin that its `after` names and before those of every plugin that its `before` names, built-in or not, and the hooks of one plugin keep the order of its definition. An order that contradicts itself fails the check of the set with both plugins named.
+
+```cpp
+// The physics of the app steps its world before the built-in nodes of 3D read the transforms in the same frame.
+definition.hook<&Physics::step>(haylen::core::Stages::kUpdate, {.before = {"haylen.nodes3d"}, .after = {}});
+```
+
+A plugin adds a stage of its own with `addStage`, which runs as one step inside a stage of the frame or inside another added stage, in the place that its `before` and `after` give it among the hooks of its parent. Other plugins hook it by its name, as they hook the stages of the frame. The check of the set fails on a stage that two plugins add, on a parent that does not exist and on a hook of a stage that no plugin adds.
+
+```cpp
+// Steps the world inside the fixed update, after the hooks of the nodes, and lets other plugins hook the step.
+definition.addStage("app.physics.step", haylen::core::Stages::kFixedUpdate, {.before = {}, .after = {"haylen.nodes3d"}});
+definition.hook<&Physics::step>("app.physics.step");
+```
 
 ## A plugin of C
 
@@ -120,7 +161,7 @@ HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDef
     requirements[1].resolved = &state.memory;
 
     memset(stages, 0, sizeof stages);
-    stages[0].stage = counterText("haylen.stage.update");
+    stages[0].stage = counterText(HAYLEN_STAGE_UPDATE);
     stages[0].run = counterUpdate;
 
     memset(definition, 0, sizeof *definition);
