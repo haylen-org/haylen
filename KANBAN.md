@@ -2534,6 +2534,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Progress
 
 - Em 2026-12-08 a linha dos demos 3D achou a causa do STR-005 parar no simulador do iOS: o quadro tem uns 7.700 desenhos sem instanciação, e o buffer de comandos do Metal do simulador passa do que o libxpc manda ao host. Este cartão fecha só quando o STR-005 roda no simulador do iOS com os 20.000 brinquedos, sem mudar a amostra, com a contagem de desenhos antes e depois.
+- O STR-005 com 20.000 brinquedos roda no simulador do iPhone 17 sem cair, com 40 draw calls (eram 4.834) e 40 quadros por segundo no Metal. A queda vinha de uma escrita no buffer para cada instância que mudava, que o Metal transformava em 20.000 cópias por quadro, e agora as mudanças vão em no máximo 17 escritas por buffer, com um teste de regressão. O cartão fecha quando o bloco do mundo 3D entrar no main.
 
 #### Attachments
 
