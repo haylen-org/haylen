@@ -1,0 +1,253 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/input/VirtualInput.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/input/GestureArena.hpp"
+#include "haylen/ui/input/InputContext.hpp"
+#include "haylen/ui/layers/GuiLayer.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
+#include "support/UiFixture.hpp"
+
+namespace haylen::ui {
+
+class GuiLayerTest : public ::testing::Test, public test::UiFixture {
+  protected:
+    // A node that takes the pointer and writes down every pointer that enters and leaves it, with at most one child that fills it.
+    class HoverProbe final : public Component {
+      public:
+        static void describe(KindBuilder<HoverProbe>& builder) {
+            builder.name("HoverProbe");
+        }
+
+        [[nodiscard]] std::size_t getChildLimit() const noexcept override {
+            return 1;
+        }
+        [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {
+            return PointerCoverage::Take;
+        }
+        void handlePointer(InputContext&, const PointerEvent& event) override {
+            if (event.kind == PointerEvent::Kind::Enter) {
+                heard += 'e';
+            } else if (event.kind == PointerEvent::Kind::Leave) {
+                heard += 'l';
+            }
+        }
+
+        std::string heard;
+
+      protected:
+        [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override {
+            auto visible = getLayoutChildren();
+            return visible.empty() ? math::Vec2{} : visible.front()->measure(layout, constraints);
+        }
+        void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override {
+            auto visible = getLayoutChildren();
+            if (!visible.empty()) {
+                visible.front()->arrange(layout, bounds);
+            }
+        }
+        void render(Context& context, const math::Rect&) override {
+            drawChildren(context);
+        }
+    };
+
+    // Returns the last decision the layer kept for a pointer, or nothing.
+    [[nodiscard]] std::optional<GuiLayer::Decision> findDecision(std::uint64_t pointer) {
+        std::optional<GuiLayer::Decision> found;
+        for (const GuiLayer::Decision& decision : getUi().getGuiLayer().getDecisions()) {
+            if (decision.arena.pointer == pointer) {
+                found = decision;
+            }
+        }
+
+        return found;
+    }
+
+    // The id of the node that won a decision, or an empty id when none won.
+    [[nodiscard]] static std::string getWinnerId(const GuiLayer::Decision& decision) {
+        const std::shared_ptr<Gui> gui = decision.gui.lock();
+        const Component* node = gui ? gui->findNode(decision.node) : nullptr;
+        return node != nullptr ? node->getId() : std::string();
+    }
+
+    [[nodiscard]] bool hasEvent(const std::string& name) const {
+        const std::vector<std::string> names = getEventNames();
+        return std::ranges::find(names, name) != names.end();
+    }
+
+    [[nodiscard]] HoverProbe& getProbe(const Gui& gui, std::string_view id) {
+        auto* probe = dynamic_cast<HoverProbe*>(gui.find(id));
+        if (probe == nullptr) {
+            throw std::logic_error("The GUI has no hover probe with the id.");
+        }
+
+        return *probe;
+    }
+
+    // A list taller than its area whose rows are buttons.
+    std::shared_ptr<Gui> mountList() {
+        // clang-format off
+        return mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "area", "width": 400, "height": 300, "children": [{"kind": "column", "gap": 0, "children": [
+            {"kind": "button", "id": "first", "text": "First", "height": 200},
+            {"kind": "button", "id": "second", "text": "Second", "height": 200},
+            {"kind": "button", "id": "third", "text": "Third", "height": 200},
+            {"kind": "button", "id": "fourth", "text": "Fourth", "height": 200},
+            {"kind": "button", "id": "fifth", "text": "Fifth", "height": 200}
+        ]}]}]})");
+        // clang-format on
+    }
+};
+
+// The finger of a touch stick belongs to the stick until it lifts, so a second finger taps a button as if it were alone on the screen.
+TEST_F(GuiLayerTest, AStickClaimsItsFingerWhileASecondFingerTapsAButton) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "row", "padding": 40, "gap": 100, "children": [
+        {"kind": "touchStick", "id": "stick", "action": "move", "radius": 100, "deadZone": 0},
+        {"kind": "button", "id": "save", "text": "Save", "width": 200, "height": 80}
+    ]})");
+    // clang-format on
+    frames(2);
+    const math::Vec2 center = getBounds(*gui, "stick").getCenter();
+    const math::Vec2 save = getBounds(*gui, "save").getCenter();
+
+    touch(platform::Event::Type::TouchBegan, 1, center);
+    frames();
+    const std::optional<GuiLayer::Decision> claimed = findDecision(1);
+    ASSERT_TRUE(claimed.has_value());
+    EXPECT_EQ(claimed->arena.gesture, GestureArena::Gesture::Claim);
+    EXPECT_EQ(claimed->arena.reason, GestureArena::Reason::Claimed);
+    EXPECT_EQ(getWinnerId(*claimed), "stick");
+
+    touch(platform::Event::Type::TouchMoved, 1, center + math::Vec2{600.0F, 0.0F});
+    frames();
+    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+
+    // A finger reaches Dear ImGui a frame after it lands, so its tap clicks in the second frame after it lifts and the app hears the click in the third.
+    touch(platform::Event::Type::TouchBegan, 2, save);
+    frames();
+    touch(platform::Event::Type::TouchEnded, 2, save);
+    frames(3);
+    EXPECT_TRUE(hasEvent("save:click"));
+    const std::optional<GuiLayer::Decision> tapped = findDecision(2);
+    ASSERT_TRUE(tapped.has_value());
+    EXPECT_EQ(tapped->arena.gesture, GestureArena::Gesture::Tap);
+    EXPECT_EQ(getWinnerId(*tapped), "save");
+    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+
+    touch(platform::Event::Type::TouchEnded, 1, center + math::Vec2{600.0F, 0.0F});
+    frames();
+    EXPECT_EQ(getEngine().getVirtualInput().getStick("move"), math::Vec2());
+}
+
+// A stick that hides while a finger holds it hears the finger cancelled and never follows it again, even once it shows while the finger is still down.
+TEST_F(GuiLayerTest, AControlThatHidesLetsGoOfItsFinger) {
+    auto gui = mount(R"({"kind": "row", "padding": 40, "children": [{"kind": "touchStick", "id": "stick", "action": "move", "radius": 100, "deadZone": 0}]})");
+    frames(2);
+    const math::Vec2 center = getBounds(*gui, "stick").getCenter();
+    touch(platform::Event::Type::TouchBegan, 1, center);
+    frames();
+    touch(platform::Event::Type::TouchMoved, 1, center + math::Vec2{300.0F, 0.0F});
+    frames();
+    EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+
+    gui->set("stick", {{"visible", false}});
+    frames();
+    gui->set("stick", {{"visible", true}});
+    frames();
+    touch(platform::Event::Type::TouchMoved, 1, center + math::Vec2{0.0F, 300.0F});
+    frames();
+    EXPECT_EQ(getEngine().getVirtualInput().getStick("move"), math::Vec2());
+    touch(platform::Event::Type::TouchEnded, 1, center + math::Vec2{0.0F, 300.0F});
+    frames();
+}
+
+TEST_F(GuiLayerTest, ADragThatStartsOnAButtonScrollsTheListAndPressesNothing) {
+    auto gui = mountList();
+    frames(2);
+    const math::Rect first = getBounds(*gui, "first");
+    swipe(first.getCenter(), first.getCenter() - math::Vec2{0.0F, 200.0F});
+    EXPECT_LT(getBounds(*gui, "first").y, first.y);
+    EXPECT_FALSE(hasEvent("first:click"));
+
+    const std::optional<GuiLayer::Decision> decision = findDecision(1);
+    ASSERT_TRUE(decision.has_value());
+    EXPECT_EQ(decision->arena.gesture, GestureArena::Gesture::ScrollVertical);
+    EXPECT_EQ(decision->arena.reason, GestureArena::Reason::Slop);
+    EXPECT_EQ(getWinnerId(*decision), "area");
+}
+
+TEST_F(GuiLayerTest, AFingerThatLandsOnAFlingCatchesItAndPressesNothing) {
+    auto gui = mountList();
+    frames(2);
+    const math::Rect area = getBounds(*gui, "area");
+    const math::Vec2 start{getBounds(*gui, "second").getCenter().x, area.getBottom() - 40.0F};
+    touch(platform::Event::Type::TouchBegan, 1, start);
+    frames();
+    for (int step = 1; step <= 3; ++step) {
+        touch(platform::Event::Type::TouchMoved, 1, start - math::Vec2{0.0F, static_cast<float>(step) * 60.0F});
+        frames();
+    }
+
+    touch(platform::Event::Type::TouchEnded, 1, start - math::Vec2{0.0F, 180.0F});
+    frames();
+    touch(platform::Event::Type::TouchBegan, 2, start);
+    frames();
+    touch(platform::Event::Type::TouchEnded, 2, start);
+    frames(2);
+
+    const std::optional<GuiLayer::Decision> decision = findDecision(2);
+    ASSERT_TRUE(decision.has_value());
+    EXPECT_EQ(decision->arena.reason, GestureArena::Reason::Caught);
+    EXPECT_EQ(getWinnerId(*decision), "area");
+    for (const char* name : {"first:click", "second:click", "third:click", "fourth:click", "fifth:click"}) {
+        EXPECT_FALSE(hasEvent(name)) << name;
+    }
+}
+
+// The mouse tells the nodes it reaches that it entered them and the nodes it left that it left, from the node that holds both, which hears nothing.
+TEST_F(GuiLayerTest, TheMouseEntersAndLeavesNodesFromTheirCommonAncestor) {
+    getUi().getComponents().add<HoverProbe>("hoverProbe");
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "hoverProbe", "id": "outer", "children": [{"kind": "row", "gap": 40, "padding": 40, "children": [
+        {"kind": "hoverProbe", "id": "left", "width": 120, "height": 80},
+        {"kind": "hoverProbe", "id": "right", "width": 120, "height": 80}
+    ]}]}]})");
+    // clang-format on
+    frames(2);
+    const math::Rect outer = getBounds(*gui, "outer");
+
+    pointer(platform::Event::Type::MouseMove, getBounds(*gui, "left").getCenter());
+    frames();
+    EXPECT_EQ(getProbe(*gui, "outer").heard, "e");
+    EXPECT_EQ(getProbe(*gui, "left").heard, "e");
+
+    pointer(platform::Event::Type::MouseMove, getBounds(*gui, "right").getCenter());
+    frames();
+    EXPECT_EQ(getProbe(*gui, "outer").heard, "e");
+    EXPECT_EQ(getProbe(*gui, "left").heard, "el");
+    EXPECT_EQ(getProbe(*gui, "right").heard, "e");
+
+    pointer(platform::Event::Type::MouseMove, {outer.getRight() + 200.0F, outer.getBottom() + 200.0F});
+    frames();
+    EXPECT_EQ(getProbe(*gui, "outer").heard, "el");
+    EXPECT_EQ(getProbe(*gui, "right").heard, "el");
+}
+
+} // namespace haylen::ui

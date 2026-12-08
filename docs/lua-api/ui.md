@@ -1614,8 +1614,8 @@ slots:command('slotMenu', 'open')
 
 Touch controls are on-screen controls that drive the virtual buttons and sticks of the action map. Actions of [`haylen.input`](input.md) read them through the bindings `virtual:<name>` and `virtualStick:<name>`. The [UI guide](../ui/ui.md#touch-controls) shows how to place them.
 
-- Every control follows its own finger, so a stick and several buttons work at the same time. The mouse drives them when no finger is down.
-- A finger that lands on a control belongs to it until it lifts, wherever it slides, and nothing else receives it: not the app, whose `input.touches`, gestures and mouse of `input.setTouchAsMouse` never show it, and not another control, not even a `touchButton` with `slideIn`. The fingers list in [`input.controlTouches`](input.md#inputcontroltouches) instead. The mouse that presses a control stays with it the same way, and `ui.usingPointer` is `true` until it is released.
+- Every control follows its own finger, so a stick and several buttons work at the same time. The mouse and a pen drive them too, unless the control shows only to touch.
+- A finger that lands on a control belongs to it until it lifts, wherever it slides. The control claims the finger in its [gesture arena](../ui/pointer.md#the-gesture-arena) at once, so the finger never scrolls the area around it and never counts as a second finger that cancels the press of another finger on a button. Nothing else receives it: not the app, whose `input.touches`, gestures and mouse of `input.setTouchAsMouse` never show it, and not another control, not even a `touchButton` with `slideIn`. The fingers list in [`input.controlTouches`](input.md#inputcontroltouches) instead. The mouse that presses a control stays with it the same way, and `ui.usingPointer` is `true` until it is released.
 - They keep the pointer from reaching the app behind them.
 - A control that stops drawing lets go of the virtual button or stick it held, in that same frame. That happens when it, a container around it or its GUI is hidden or removed. A touch button that was pressed then reports `release`, unless its GUI was unmounted.
 - A control that shows again under a finger that is still down waits for a new press.
@@ -1765,6 +1765,7 @@ Every kind takes these properties. A hidden node takes no room.
 | `inset` | sides | none | The distances of an absolute node from the edges of its parent, such as `{top = 8, ['end'] = 8}`. It takes the [sides](#sides) of a margin, negative ones too. |
 | `zIndex` | integer from -1000000 to 1000000 | `0` | The order of the node among its siblings. A higher one draws above the others and takes the pointer first where they overlap, and siblings with the same one keep the order of the tree. |
 | `overflow` | string | `'visible'` | The value `'clip'` cuts what the node and its children draw at the edges of the node. The value `'visible'` lets them draw past them. |
+| `pointer` | string | `'auto'` | The value `'none'` lets the pointer through the node and every node inside it to what lies under them, in [`gui:hitTest`](#guihittestx-y), in the [gesture arena](../ui/pointer.md#the-gesture-arena) and for touch controls, and their cards and panels keep no pointer from the app, such as a decoration that lies over a play area. The value `'auto'` takes the pointer as the kind does. |
 | `aspectRatio` | number from 0.01 to 100 | none | The width divided by the height, which the node keeps, such as `16 / 9` for a video frame. Its height follows its width, and its width follows a fixed `height`. Without a fixed size, it takes the whole width it is offered. A place of another shape shrinks around its center to the ratio. |
 | `focusable` | boolean | `true` | The value `false` keeps the controls of the node, and of every node inside it, out of keyboard, gamepad and remote navigation. A click then presses them without moving the focus there, which suits HUD buttons that share keys with gameplay. |
 | `autofocus` | boolean | `false` | Gives the node the focus when it appears, such as when its GUI mounts or its dialog opens. It does nothing when the focus is already on a control of the same GUI and window. |
@@ -1832,7 +1833,7 @@ A node with `position = 'absolute'` takes no room in the flow of its parent, and
 
 A negative side places the node past the edge, such as a badge that hangs over a corner. An absolute node draws over the children in the flow of its parent, and the nodes out of the flow draw among themselves by their `zIndex`. Set `overflow = 'clip'` on the parent to cut what lies past its edges. An absolute node lies over its parent, while an [anchored](#anchors) node can lie over the safe area or the screen.
 
-A `position` other than `'relative'` or `'absolute'` raises `The property "position" of a "<kind>" must be "relative" or "absolute".`, an `overflow` other than `'visible'` or `'clip'` raises `The property "overflow" of a "<kind>" must be "visible" or "clip".`, and a `zIndex` out of range raises `The property "zIndex" of a "<kind>" must be from -1000000 to 1000000.`.
+A `position` other than `'relative'` or `'absolute'` raises `The property "position" of a "<kind>" must be "relative" or "absolute".`, an `overflow` other than `'visible'` or `'clip'` raises `The property "overflow" of a "<kind>" must be "visible" or "clip".`, a `pointer` other than `'auto'` or `'none'` raises `The property "pointer" of a "<kind>" must be "auto" or "none".`, and a `zIndex` out of range raises `The property "zIndex" of a "<kind>" must be from -1000000 to 1000000.`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -2895,6 +2896,27 @@ scene.push({
         end
     end,
 })
+```
+
+### ui.gestureDecisions()
+
+Returns how the [gesture arenas](../ui/pointer.md#the-gesture-arena) of the last pointers that went down on the GUIs ended, at most 16 and the oldest first, such as for a panel that shows what a finger did while you tune a screen. Each one is a table with these fields:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `pointer` | integer | The id of the pointer among those of its device. The mouse is `0`. |
+| `device` | string | The value `'mouse'`, `'touch'` or `'pen'`. |
+| `reason` | string | Why the arena ended: `'claimed'` by a control that claims the pointer, `'caught'` by a finger on content that glides, `'slop'` once the pointer travelled past the slop, `'longPress'` once it was held still, `'released'` when it went up, `'cancelled'` when its presses ended without a winner and `'unwanted'` when no node wanted it. |
+| `gesture` | string | The gesture that won: `'tap'`, `'longPress'`, `'dragSource'`, `'claim'`, `'scrollHorizontal'` or `'scrollVertical'`. It is absent when no gesture won. |
+| `id`, `kind` | string | The id and kind of the node whose gesture won, absent when no gesture won or the node is gone. |
+| `time` | number | The real time of the UI when the arena ended, in seconds. |
+
+```lua
+local ui = require('haylen.ui')
+
+for _, decision in ipairs(ui.gestureDecisions()) do
+    print(decision.device .. ' ' .. decision.pointer .. ': ' .. (decision.gesture or 'nothing') .. ' (' .. decision.reason .. ')')
+end
 ```
 
 ## Accessibility
@@ -4820,6 +4842,23 @@ scene.push({
         end
     end,
 })
+```
+
+### gui:hitTest(x, y)
+
+Returns the topmost node at a point in the design coordinates of screen canvases, like `gui:bounds`, as the GUI drew it in its last frame, or `nil` where every node lets the point through. The node is a table with its `id` and its `kind`. Controls take the point, cards, panels, scroll areas, lists, dialogs and windows block it over their whole box, and the empty space of columns, rows and stacks lets it through, as [hit testing](../ui/pointer.md#hit-testing) explains. A node inside a cell of a collection answers as the collection.
+
+```lua
+local input = require('haylen.input')
+local ui = require('haylen.ui')
+
+local hud = ui.mount(ui.row{ui.button{id = 'map', text = 'Map'}}, {placement = 'screen'})
+
+local x, y = input.mousePosition()
+local node = hud:hitTest(x, y)
+if node then
+    print('The pointer is over ' .. node.id .. ', a ' .. node.kind .. '.')
+end
 ```
 
 ### gui:states(id)

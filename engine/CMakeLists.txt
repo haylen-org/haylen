@@ -879,6 +879,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/CollectionIds.cpp
   src/ui/CollectionItems.cpp
   src/ui/Context.cpp
+  src/ui/DisplayList.cpp
   src/ui/EventQueue.cpp
   src/ui/FocusNavigator.cpp
   src/ui/FocusSearch.cpp
@@ -887,9 +888,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ImGuiConverter.cpp
   src/ui/ImGuiFontLoader.cpp
   src/ui/ImageLibrary.cpp
+  src/ui/input/GestureArena.cpp
   src/ui/input/InputRouter.cpp
   src/ui/KindDescriptor.cpp
   src/ui/layers/DebugLayer.cpp
+  src/ui/layers/GuiLayer.cpp
   src/ui/layers/ImGuiLayer.cpp
   src/ui/layers/Layer.cpp
   src/ui/layers/LayerStack.cpp

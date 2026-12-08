@@ -37,6 +37,18 @@ math::Vec2 TouchButton::measureContent(LayoutContext&, const Constraints&) {
     return {size, size};
 }
 
+GestureInterest TouchButton::getGestureInterest(const PointerEvent& pointer) const {
+    if (touchOnly && pointer.device != PointerEvent::Device::Touch) {
+        return {};
+    }
+
+    return {.claim = true, .slideIn = slideIn};
+}
+
+void TouchButton::handlePointer(InputContext&, const PointerEvent& event) {
+    tracker.follow(event);
+}
+
 void TouchButton::render(Context& context, const math::Rect&) {
     // A finger that lands on an enabled button belongs to the touch controls, also while the button hides for a mouse, since the finger shows it.
     if (getCommon().enabled) {
@@ -62,7 +74,7 @@ void TouchButton::render(Context& context, const math::Rect&) {
         tracker.reset();
     }
 
-    const bool pressed = getCommon().enabled && tracker.update(context, getBounds(), slideIn).has_value();
+    const bool pressed = getCommon().enabled && tracker.getPosition().has_value();
     if (pressed) {
         context.holdButton(action);
     }

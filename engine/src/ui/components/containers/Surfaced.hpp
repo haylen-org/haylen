@@ -15,6 +15,10 @@ class Surfaced : public Linear {
   public:
     Surfaced(Theme::Surface role, Theme::Color fillColor, bool hasBorder) : Linear(false), surface(role), fill(fillColor), bordered(hasBorder) {}
 
+    [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {
+        return PointerCoverage::Block;
+    }
+
   protected:
     // Describes the surface and the properties every surfaced column shares, those of a line of children and the glass, which the description of each such kind adds first.
     template <typename Kind> static void describeSurfaced(KindBuilder<Kind>& builder) {
