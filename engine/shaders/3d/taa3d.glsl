@@ -71,14 +71,15 @@ vec4 read_history(vec2 pixel) {
     return max(sum / weight, vec4(0.0));
 }
 
-// Moves the history toward the middle of the box until it lies inside it, which keeps its hue better than clamping each channel.
+// Moves the color of the history toward the middle of the box until it lies inside it, which keeps its hue better than clamping each channel, and clamps its alpha to the alpha around the pixel. The alpha stays out of the clip, since it is the same in every pixel of an opaque view, and a box that thin would turn the rounding of the filtered history into a clip that pulls the color toward the middle of its box.
 vec4 clip_to_box(vec4 history, vec4 low, vec4 high) {
-    vec4 middle = 0.5 * (low + high);
-    vec4 half_size = 0.5 * (high - low) + 1e-5;
-    vec4 offset = history - middle;
-    vec4 units = abs(offset / half_size);
-    float largest = max(max(units.x, units.y), max(units.z, units.w));
-    return largest > 1.0 ? middle + offset / largest : history;
+    vec3 middle = 0.5 * (low.xyz + high.xyz);
+    vec3 half_size = 0.5 * (high.xyz - low.xyz) + 1e-5;
+    vec3 offset = history.xyz - middle;
+    vec3 units = abs(offset / half_size);
+    float largest = max(units.x, max(units.y, units.z));
+    vec3 color = largest > 1.0 ? middle + offset / largest : history.xyz;
+    return vec4(color, clamp(history.w, low.w, high.w));
 }
 
 void main() {
