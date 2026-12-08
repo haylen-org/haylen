@@ -424,6 +424,23 @@ void Gauge::paint(ui::PaintContext& paintContext, ui::Painter& painter) {
 }
 ```
 
+### GUIs that follow the world
+
+A GUI can follow something that moves in the world instead of a place of the screen, such as a name over a character or the marker of an objective. The method [`gui:anchorTo(anchor)`](../lua-api/ui.md#guianchortoanchor) gives the GUI an anchor, and in every frame the anchor says where the GUI goes, at which scale and opacity, and how far it is from the viewer. The UI knows nothing of what the anchor follows. The 3D renderer makes anchors with [`graphics3d.newAnchor`](../lua-api/graphics3d.md#graphics3dnewanchorcamera-target-options), as the [anchors guide](../3d/anchors.md) explains, and a plugin can make anchors of its own.
+
+An anchored GUI draws under the other GUIs of its layer, so the HUD and the menus stay on top. Anchored GUIs draw from the farthest to the nearest, so a nearer label covers a farther one and takes the pointer and the taps from it. They keep the focus rules of every GUI and draw at the resolution of the UI, so their text stays sharp at every scale. Each one draws cut to the view of its anchor, such as the part of the screen that the camera of one player of a split screen covers. A GUI that the anchor keeps to the screen stays inside the view of the anchor within the safe area. Once its point leaves the view it slides along the edge toward the point, with an arrow in the accent color of the theme.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local ui = require('haylen.ui')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 3, 8)})
+local goal = graphics3d.newAnchor(camera, m.vec3(-20, 0, 15), {clampToScreen = true})
+local marker = ui.mount(ui.panel{padding = 8, ui.label{text = 'Objective'}})
+marker:anchorTo(goal)
+```
+
 ### Layers and drawing order
 
 GUIs draw in the order of their `layer` option, and GUIs on the same layer in the order you mounted them. So a later GUI covers an earlier one, with everything it holds. Inside a GUI, nodes draw in the order of the tree, and the [`zIndex`](#absolute-position-and-stacking-order) of a node moves it above or below its siblings. A scroll draws its content at the place of its node, so the nodes after it cover what scrolls, such as a sheet anchored to the bottom.
@@ -1368,6 +1385,7 @@ C++ code reaches the same system through `haylen::plugins::UiPlugin` (`haylen/pl
 - Long lists: a `haylen::ui::Collection` node (`haylen/ui/Collection.hpp`) is what `Gui::getCollection(id)` finds. A C++ app gives it items through a `haylen::ui::CollectionSource`, such as the ready `haylen::ui::CollectionItems`. It binds cells with `Collection::setBinder` and a `haylen::ui::CollectionCell`, and the `layout` property of the collection places the items as a list or a grid.
 - Focus: `UiPlugin::getFocus()` returns the `haylen::ui::FocusNavigator`, which tells which GUI and node hold the focus and whether the ring shows. `Gui::setSharedFocus` joins a GUI to the navigation space of the GUIs that share the focus. `UiPlugin::getNavigationInput()` returns the `haylen::ui::NavigationInput` with the navigation actions. A C++ component makes an ImGui item a focus target with `FocusNavigator::addTarget` while it draws, and keeps a direction for itself by overriding `Component::usesFocusDirection`.
 - Screen: the methods `core::Engine::setSafeAreaSimulation`, `setFoldSimulation` and `setBackLeavesApp` are the C++ side of the safe area simulation, the [fold simulation](../lua-api/window.md#folds-and-dual-screens) and the back button. The methods `setScaling` and `setDesignSize` change the mapping of design space that the UI lays out in, while the app runs.
+- Anchors: `Gui::setAnchor` gives a GUI a `haylen::ui::GuiAnchor` (`haylen/ui/GuiAnchor.hpp`), whose `locate` returns the `GuiAnchor::Spot` of the GUI in each frame: whether it shows, its point and pivot, its scale, opacity and distance, and whether it keeps to an area of the screen with an arrow. A plugin anchors GUIs to anything of its own, such as the bodies of a 2D world, by deriving from it, as `graphics3d::Anchor3D` does for 3D. The UI lays the GUI out through `haylen::ui::AnchoredLayout`. The Lua toolkit class `haylen::lua::GuiAnchorConverter` lets `gui:anchorTo` take the Lua type of the anchor: the binding of the type calls `GuiAnchorConverter::record<T>` on its metatable once it installs it.
 - Text fields reach the platform through `haylen::platform::TextInput`, as the [text input guide](text-input.md#from-c) describes.
 
 ### Properties and events in C++

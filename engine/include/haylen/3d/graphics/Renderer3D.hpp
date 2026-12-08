@@ -33,6 +33,8 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
+class Anchor3D;
+
 // Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh and draws the instances that share a submesh, a mesh and a material in one instanced draw, sorts the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, after the effects of the screen that its camera names ran on its surfaces and wrote the light of its screen, with several samples in each pixel that resolve into one after the view, weighted by their brightness where the device reads them one by one, smooths the edges of its light with the antialiasing that its camera names, runs the effects of the lens that its camera names on it, and then covers its area of the destination in the output color space of its camera through the tone mapping that its camera names. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
 class Renderer3D final : public graphics::FrameSource {
   public:
@@ -110,6 +112,11 @@ class Renderer3D final : public graphics::FrameSource {
     // Draws the next frame of the capture that runs, which the 3D plugin calls once in every frame after the app drew, and whether a capture waits or runs, which keeps an app that redraws on change drawing.
     void drawCaptures();
     [[nodiscard]] bool isCapturing() const noexcept;
+
+    // Measures how much of the anchor the first view of its camera sees in each frame, from the depth of its G-buffer, which the view then draws in the frames that measure, and hands the share to the anchor a frame or more later. A view measures only when its camera, its world or the point of an anchor changed since it last measured, so a frame that changes nothing measures nothing. The renderer holds the anchor while anything else owns it, and adding it twice changes nothing. Throws `std::invalid_argument` without an anchor.
+    void addAnchor(const std::shared_ptr<Anchor3D>& anchor);
+    void removeAnchor(const Anchor3D& anchor);
+    [[nodiscard]] bool hasAnchor(const Anchor3D& anchor) const noexcept;
 
     // The range and direction of depth that the views draw with, and the formats of their color and depth images: for the views of cameras without a color format, half floats where the device draws, blends and filters them and sRGB bytes elsewhere, and floats for depth where the device draws them.
     [[nodiscard]] const DepthConvention3D& getDepthConvention() const noexcept;

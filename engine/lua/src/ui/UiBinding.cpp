@@ -24,6 +24,7 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/GuiAnchorConverter.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -780,6 +781,21 @@ int UiBinding::guiPlacement(lua_State* L) {
     return 1;
 }
 
+// Anchors the GUI with `anchorTo(anchor)` to a value of a type that places GUIs, such as an anchor of `haylen.graphics3d`, or lays it out again in its placement with `anchorTo(nil)`. The GUI keeps the anchor, which `gui.anchor` returns.
+int UiBinding::guiAnchorTo(lua_State* L) {
+    haylen::ui::Gui& self = checkGui(L);
+    lua_settop(L, 2);
+    self.setAnchor(lua_isnil(L, 2) ? nullptr : lua::GuiAnchorConverter::check(L, 2));
+    lua::Userdata::setField(L, 1, "anchor", 2);
+    return 0;
+}
+
+int UiBinding::guiAnchor(lua_State* L) {
+    static_cast<void>(checkGui(L));
+    lua::Userdata::pushField(L, 1, "anchor");
+    return 1;
+}
+
 // Builds a node table with `node(kind, properties)`, the long form of `ui.<kind>{...}`.
 int UiBinding::node(lua_State* L) {
     const std::string kind = lua::Stack::read<std::string>(L, 1);
@@ -1281,6 +1297,8 @@ void UiBinding::install(lua_State* L) {
         .property("sharedFocus", &guiSharedFocus, &lua::Binding::native<&guiSetSharedFocus>)
         .property("mounted", &guiMounted)
         .property("placement", &guiPlacement)
+        .function("anchorTo", &lua::Binding::native<&guiAnchorTo>)
+        .property("anchor", &guiAnchor)
         .function("transform", &lua::Binding::native<&guiTransform>)
         .function("node", &lua::Binding::native<&guiNode>)
         .function("collection", &lua::Binding::native<&guiCollection>)

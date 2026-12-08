@@ -6,6 +6,7 @@ This guide maps the 3D graphics of Haylen, the module `haylen.graphics3d` and it
 
 | Part | What it is | Guide |
 | --- | --- | --- |
+| Anchors | GUIs of `haylen.ui` placed over points of the world as a camera sees them, scaled by the distance, kept to the edge of the view and hidden or faded behind surfaces. | [Anchors](anchors.md) |
 | Cameras | A point of view with its projection, viewport, layers and exposure, which turns points of the world into points of a destination and back. | [Cameras](cameras.md) |
 | Camera controls | Orbit, map, arcball, trackball, fly, first-person, follow and rail controls that move a camera from every input device, with shakes and transitions. | [Cameras](cameras.md#camera-controls) |
 | Lights | Directional, point, spot, ambient, hemisphere and rectangle lights of a render world in physical units, which light every lit surface of it. | [Render worlds](render-worlds.md#lights) |

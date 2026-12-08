@@ -91,6 +91,8 @@ class UiBinding final {
     static int guiSetSharedFocus(lua_State* L);
     static int guiMounted(lua_State* L);
     static int guiPlacement(lua_State* L);
+    static int guiAnchorTo(lua_State* L);
+    static int guiAnchor(lua_State* L);
     static int guiTransform(lua_State* L);
     static int guiNode(lua_State* L);
     static int guiCollection(lua_State* L);

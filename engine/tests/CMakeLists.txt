@@ -67,6 +67,7 @@ set(HAYLEN_TEST_SOURCES
   3d/gltf/AccessorReaderTests.cpp
   3d/gltf/ReaderRulesTests.cpp
   3d/gltf/ReaderTests.cpp
+  3d/graphics/Anchor3DTests.cpp
   3d/graphics/Camera3DTests.cpp
   3d/graphics/CameraControl3DTests.cpp
   3d/graphics/Frame3DTests.cpp
@@ -314,6 +315,7 @@ set(HAYLEN_TEST_SOURCES
   text/SelectionTests.cpp
   text/ShapingTests.cpp
   text/TextPluginTests.cpp
+  ui/AnchoredLayoutTests.cpp
   ui/BackendTests.cpp
   ui/CollectionDiffTests.cpp
   ui/CollectionTests.cpp
@@ -321,6 +323,7 @@ set(HAYLEN_TEST_SOURCES
   ui/ConstraintsTests.cpp
   ui/DirectionalInsetsTests.cpp
   ui/FocusRingTests.cpp
+  ui/GuiAnchorTests.cpp
   ui/GuiTests.cpp
   ui/LabelTests.cpp
   ui/LayoutEngineTests.cpp

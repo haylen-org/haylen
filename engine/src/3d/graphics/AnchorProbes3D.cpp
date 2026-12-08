@@ -1,0 +1,214 @@
+#include "3d/graphics/AnchorProbes3D.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "3d/graphics/ScreenPass3D.hpp"
+#include "haylen/3d/graphics/Anchor3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/Rect.hpp"
+
+namespace haylen::graphics3d {
+
+AnchorProbes3D::AnchorProbes3D(graphics::Device& graphics) : device(graphics) {}
+
+void AnchorProbes3D::add(const std::shared_ptr<Anchor3D>& anchor) {
+    if (contains(*anchor)) {
+        return;
+    }
+
+    entries.emplace_back().anchor = anchor;
+}
+
+void AnchorProbes3D::remove(const Anchor3D& anchor) {
+    std::erase_if(entries, [&anchor](const Entry& entry) { return entry.anchor.lock().get() == &anchor; });
+}
+
+bool AnchorProbes3D::contains(const Anchor3D& anchor) const noexcept {
+    return std::ranges::any_of(entries, [&anchor](const Entry& entry) { return entry.anchor.lock().get() == &anchor; });
+}
+
+AnchorProbes3D::Slot* AnchorProbes3D::findSlot(const Camera3D& camera) noexcept {
+    const auto found = std::ranges::find(slots, &camera, &Slot::camera);
+    return found != slots.end() ? &*found : nullptr;
+}
+
+// An anchor counts while its occlusion asks for a measure and its target shows.
+bool AnchorProbes3D::isMeasured(const Anchor3D& anchor) {
+    return anchor.getOptions().occlusion != Anchor3D::Occlusion::None && anchor.getWorldPoint().has_value();
+}
+
+bool AnchorProbes3D::isNamed(const Slot& slot) const noexcept {
+    for (const Entry& entry : entries) {
+        const std::shared_ptr<Anchor3D> anchor = entry.anchor.lock();
+        if (anchor && &anchor->getCamera() == slot.camera) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The second view of a stereo camera, a view while a read of the camera waits and a view where nothing moved since the last measure take the shares that the probes hold.
+bool AnchorProbes3D::plan(const Plan& request) {
+    Slot* slot = findSlot(request.camera);
+    if (slot != nullptr && slot->plannedFrame == request.frame) {
+        return false;
+    }
+
+    // An anchor that stops counting forgets where it was measured, so it measures again once it counts.
+    bool counted = false;
+    bool moved = false;
+    for (Entry& entry : entries) {
+        const std::shared_ptr<Anchor3D> anchor = entry.anchor.lock();
+        if (!anchor || &anchor->getCamera() != &request.camera) {
+            continue;
+        }
+
+        if (!isMeasured(*anchor)) {
+            entry.measuredPoint.reset();
+            continue;
+        }
+
+        counted = true;
+        moved = moved || entry.measuredPoint != anchor->getWorldPoint() || entry.measuredRadius != anchor->getOptions().occlusionRadius;
+    }
+
+    if (!counted) {
+        return false;
+    }
+
+    if (!request.samplesDepth) {
+        if (!depthWarned) {
+            depthWarned = true;
+            core::Log::warning("This device samples no depth image of 3D views, so 3D anchors cannot tell when surfaces cover them and always show.");
+        }
+
+        return false;
+    }
+
+    if (slot == nullptr) {
+        slot = &slots.emplace_back();
+        slot->camera = &request.camera;
+    }
+
+    slot->plannedFrame = request.frame;
+    slot->worldChanged = slot->worldChanged || request.worldChanged;
+    slot->plannedViewProjection = request.viewProjection;
+    if (slot->reading) {
+        return false;
+    }
+
+    return moved || slot->worldChanged || slot->measuredViewProjection != request.viewProjection;
+}
+
+// The image of the texels keeps its size while the anchors of its camera fit in it.
+void AnchorProbes3D::prepareTexels(Slot& slot, int count) {
+    if (slot.texels.isValid() && slot.capacity >= count) {
+        return;
+    }
+
+    slot.capacity = std::max({kMinTexels, count, slot.capacity * 2});
+    slot.texels = device.createRenderTarget(slot.capacity, 1);
+}
+
+// Each anchor of the camera measures, in its texel, the share of the points around it where the depth of the view sees past it, and a read hands the texels back in a later frame.
+void AnchorProbes3D::measure(const Measure& request) {
+    Slot& slot = *findSlot(request.camera);
+    slot.order.clear();
+    for (Entry& entry : entries) {
+        const std::shared_ptr<Anchor3D> anchor = entry.anchor.lock();
+        if (!anchor || &anchor->getCamera() != &request.camera || !isMeasured(*anchor)) {
+            continue;
+        }
+
+        entry.measuredPoint = anchor->getWorldPoint();
+        entry.measuredRadius = anchor->getOptions().occlusionRadius;
+        slot.order.push_back(anchor);
+    }
+
+    slot.measuredViewProjection = slot.plannedViewProjection;
+    slot.worldChanged = false;
+    if (!shader) {
+        shader = request.shaders.get("anchor3d");
+        shader->prepare(device);
+    }
+
+    prepareTexels(slot, static_cast<int>(slot.order.size()));
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::ColorAttachment color{.image = slot.texels.getTexture().getResource()->getImage(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
+    request.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-anchor3d-pass"});
+    gpu.applyPipeline(ScreenPass3D::getPipeline(device, *shader, 0, "anchor3d_visibility", gpu::Device::PixelFormat::Rgba8, gpu::Device::ColorMask::All));
+    gpu::Device::Bindings bindings;
+    bindings.textures[kDepthSlot] = request.depth;
+    bindings.samplers[kDepthSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    gpu.applyBindings(bindings);
+    constexpr std::array<float, 4> kTurn{1.0F, 0.0F, 0.0F, 1.0F};
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(kTurn)));
+    for (std::size_t index = 0; index < slot.order.size(); ++index) {
+        const std::shared_ptr<Anchor3D> anchor = slot.order[index].lock();
+        const math::Vec3 local = request.viewMatrix.apply(*anchor->getWorldPoint());
+        const math::Rect texel{static_cast<float>(index), 0.0F, 1.0F, 1.0F};
+        gpu.applyViewport(texel);
+        gpu.applyScissor(texel);
+        const VisibilityBlock block{
+            .anchor = {local.x, local.y, local.z, -local.z > 0.0F ? 1.0F : 0.0F},
+            .occlusion = {anchor->getOptions().occlusionRadius, request.farDepth, kDepthTolerance, 0.0F},
+            .reconstruction = request.reconstruction,
+        };
+        gpu.applyUniforms(kSettingsBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.draw(0, 3, 1);
+    }
+
+    request.composer.endPass();
+    slot.reading = true;
+    // clang-format off
+    device.readTarget(slot.texels, [this, camera = &request.camera](std::optional<graphics::Image> image, const std::string& error) {
+        deliver(camera, image, error);
+    }, reads.getLifetime());
+    // clang-format on
+}
+
+// A texel without alpha holds no measure, such as on a device that draws nothing, and its anchor keeps the share it had.
+void AnchorProbes3D::deliver(const Camera3D* camera, const std::optional<graphics::Image>& image, const std::string& error) {
+    Slot* slot = findSlot(*camera);
+    if (slot == nullptr) {
+        return;
+    }
+
+    slot->reading = false;
+    if (!image) {
+        core::Log::warning("The occlusion of 3D anchors could not be read back from the GPU, so they keep how much of them showed before. {}", error);
+        return;
+    }
+
+    const std::span<const std::uint8_t> pixels = image->getPixels();
+    for (std::size_t index = 0; index < slot->order.size(); ++index) {
+        const std::shared_ptr<Anchor3D> anchor = slot->order[index].lock();
+        const std::uint8_t alpha = pixels[index * 4 + 3];
+        if (!anchor || alpha == 0) {
+            continue;
+        }
+
+        anchor->setVisibility(static_cast<float>(pixels[index * 4]) / 255.0F);
+    }
+}
+
+void AnchorProbes3D::prune() noexcept {
+    std::erase_if(entries, [](const Entry& entry) { return entry.anchor.expired(); });
+    std::erase_if(slots, [this](const Slot& slot) { return !slot.reading && !isNamed(slot); });
+}
+
+} // namespace haylen::graphics3d

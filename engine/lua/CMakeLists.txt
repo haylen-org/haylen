@@ -69,6 +69,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/animation/Track3DBinding.cpp
   src/3d/gltf/GltfBinding.cpp
   src/3d/graphics/AmbientOcclusion3DBinding.cpp
+  src/3d/graphics/Anchor3DBinding.cpp
   src/3d/graphics/Bloom3DBinding.cpp
   src/3d/graphics/LensFlares3DBinding.cpp
   src/3d/graphics/LightShafts3DBinding.cpp
@@ -257,6 +258,7 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/Binding.cpp
   src/runtime/Environment.cpp
   src/runtime/ErrorReader.cpp
+  src/runtime/GuiAnchorConverter.cpp
   src/runtime/Jobs.cpp
   src/runtime/JobsBinding.cpp
   src/runtime/JsonConverter.cpp
