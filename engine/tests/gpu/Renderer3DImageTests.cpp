@@ -30,6 +30,7 @@
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
+#include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -1345,6 +1346,36 @@ TEST_P(GpuRenderer3DTest, ShowsTheFlareOfALightAlongTheLineThroughTheMiddleUntil
     const graphics::Image hidden = readScene();
     EXPECT_LT(readLight(hidden, static_cast<int>(light.x), static_cast<int>(light.y)), 0.002F);
     EXPECT_LT(readLight(hidden, static_cast<int>(ghost.x), static_cast<int>(ghost.y)), 0.002F);
+}
+
+// A sun of half a lux above a black ground that covers the lower half of the view glows at its place with its whole flare, a disc as bright as the sun times the intensity of the flare in its middle, the same on every graphics API, and the ground hides the flare once the sun sinks below its edge, so the points around a light read the depth where the light lies on every API and never at its mirror across the middle.
+TEST_P(GpuRenderer3DTest, ShowsTheFlareOfTheSunAsBrightOnEveryApiAboveTheGroundThatHidesItBelow) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const graphics3d::Material3D black = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::black()});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {black}, .transform = math::Mat4::compose({0.0F, -10.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    const math::Vec3 high{0.2F, 0.3F, -1.0F};
+    const graphics3d::LightInstance3D sun = world->addLight({.intensity = 0.5F, .direction = -high, .lensFlare = true});
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics3d::LensFlares3D::Options options{.intensity = 0.8F, .elements = {{.distance = 0.0F, .size = 0.25F}}};
+    const core::Connection glow = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().addPostEffect("glow", std::make_shared<graphics3d::LensFlares3D>(graphics, options));
+    camera.position = {};
+    camera.lookAt({0.0F, 0.0F, -1.0F});
+    camera.samples = 1;
+    camera.postEffects = {"glow"};
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Vec3 above = camera.project(high * 100.0F, destination);
+    const graphics::Image risen = readScene();
+
+    // The disc of the glow is brightest at the place of the sun, where the middle of its pixel lies a share of a pixel from the middle of the disc.
+    EXPECT_NEAR(readLight(risen, static_cast<int>(above.x), static_cast<int>(above.y)), 0.4F, 0.02F);
+    EXPECT_LT(readLight(risen, 2, 2), 0.002F);
+
+    const math::Vec3 low{0.2F, -0.3F, -1.0F};
+    world->setLight(sun, {.intensity = 0.5F, .direction = -low, .lensFlare = true});
+    const math::Vec3 below = camera.project(low * 100.0F, destination);
+    const graphics::Image sunk = readScene();
+    EXPECT_LT(readLight(sunk, static_cast<int>(below.x), static_cast<int>(below.y)), 0.002F);
 }
 
 // A sun right of the middle of an empty view glows through its light shafts around its place, a black wall over the left half of the view takes the shafts that the open sky casts past its edge, and a wall over the whole view hides the sky and every shaft.
