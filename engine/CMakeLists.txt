@@ -929,6 +929,16 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Scroller.cpp
   src/ui/SoundLibrary.cpp
   src/ui/Style.cpp
+  src/ui/style/BoxStyle.cpp
+  src/ui/style/ComponentStyle.cpp
+  src/ui/style/PartStyle.cpp
+  src/ui/style/ResolvedStyle.cpp
+  src/ui/style/StyleBlock.cpp
+  src/ui/style/StyleCache.cpp
+  src/ui/style/StyleKey.cpp
+  src/ui/style/StyleReader.cpp
+  src/ui/style/StyleResolver.cpp
+  src/ui/style/TextStyle.cpp
   src/ui/Surfaces.cpp
   src/ui/TextEditor.cpp
   src/ui/TextFieldLayout.cpp

@@ -23,7 +23,6 @@ void CircularProgress::describe(KindBuilder<CircularProgress>& builder) {
     builder.property<&CircularProgress::value>("value", {.invalidation = measured, .minimum = 0.0, .maximum = 1.0, .flags = animated});
     builder.property<&CircularProgress::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 2048.0, .flags = {.inspect = true}});
     builder.property<&CircularProgress::thickness>("thickness", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 512.0, .flags = animated});
-    builder.choice<kVariants, &CircularProgress::variant>("variant", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.choice<Widgets::kTones, &CircularProgress::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&CircularProgress::text>("text", {.invalidation = measured});
     builder.property<&CircularProgress::image>("image", {.invalidation = measured, .flags = inspected});
@@ -39,10 +38,11 @@ void CircularProgress::render(Context&, const math::Rect&) {}
 
 void CircularProgress::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float radius = std::min(bounds.width, bounds.height) * 0.5F;
     const math::Vec2 center = bounds.getCenter();
-    if (variant == Variant::Ring) {
+    const bool ring = getVariant() != "cooldown";
+    if (ring) {
         paintRing(painter, context, center, radius);
     } else {
         paintCooldown(painter, context, center, radius);
@@ -56,7 +56,7 @@ void CircularProgress::paint(PaintContext& paintContext, Painter& painter) {
     const Theme::Font font = radius < 40.0F ? Theme::Font::Caption : Theme::Font::Body;
     const float line = Typography::getLineHeight(context, font);
     const math::Rect label{center.x - radius, center.y - line * 0.5F, radius * 2.0F, line};
-    if (variant == Variant::Ring) {
+    if (ring) {
         Typography::drawAligned(painter, context, font, label, context.getColor(Theme::Color::Text), shown, Alignment::Center);
     } else {
         Typography::drawParagraph(painter, context, font, label, context.getColor(Theme::Color::Text), shown, Alignment::Center, {.outline = context.getColor(Theme::Color::Window)});

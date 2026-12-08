@@ -147,7 +147,7 @@ void Accordion::render(Context& context, const math::Rect& bounds) {
 // Each header paints its arrow, its label and the line under it, faded while its item is disabled.
 void Accordion::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float header = context.getMetric(Theme::Metric::ControlHeight);
     const float arrow = context.getMetric(Theme::Metric::IconSize);
     const float padding = context.getMetric(Theme::Metric::RowPadding);
@@ -172,7 +172,7 @@ void Accordion::paint(PaintContext& paintContext, Painter& painter) {
 
 void Accordion::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float header = context.getMetric(Theme::Metric::ControlHeight);
     for (const Row& row : rows) {
         ListRow::paintHighlight(painter, context, {bounds.x, bounds.y + row.top, bounds.width, header}, row.state, false, row.radii);

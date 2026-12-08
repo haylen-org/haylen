@@ -95,19 +95,19 @@ void Dialog::paint(PaintContext& paintContext, Painter& painter) {
     painter.drawLayer(PaintLayer::Highlight);
     for (const Answer& button : buttons) {
         if (button.variant != Widgets::ButtonVariant::Link) {
-            Widgets::paintButtonLabel(painter, context, button.place.translated(bounds.getMin()), context.getText(button.text), nullptr, button.variant, {}, {}, button.state);
+            Widgets::paintButtonLabel(painter, context, button.place.translated(paintContext.getContent().getMin()), context.getText(button.text), nullptr, button.variant, {}, {}, button.state, Widgets::getButtonTextColor(context, button.variant, button.state));
         }
     }
 }
 
 void Dialog::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Vec2 corner = paintContext.getBounds().getMin();
+    const math::Vec2 corner = paintContext.getContent().getMin();
     for (const Answer& button : buttons) {
         const math::Rect place = button.place.translated(corner);
         Widgets::paintButtonSurface(painter, context, place, button.variant, false, button.state);
         if (button.variant == Widgets::ButtonVariant::Link) {
-            Widgets::paintButtonLabel(painter, context, place, context.getText(button.text), nullptr, button.variant, {}, {}, button.state);
+            Widgets::paintButtonLabel(painter, context, place, context.getText(button.text), nullptr, button.variant, {}, {}, button.state, Widgets::getButtonTextColor(context, button.variant, button.state));
         }
     }
 }

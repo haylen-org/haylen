@@ -51,7 +51,7 @@ void EmptyState::render(Context&, const math::Rect&) {}
 
 void EmptyState::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float width = std::min(bounds.width, context.getMetric(Theme::Metric::ReadingWidth));
     const math::Rect column{std::floor(bounds.getCenter().x - width * 0.5F), bounds.y, width, bounds.height};

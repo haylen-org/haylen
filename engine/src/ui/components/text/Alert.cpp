@@ -51,7 +51,7 @@ void Alert::render(Context&, const math::Rect&) {}
 
 void Alert::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const Widgets::ToneColors colors = Widgets::getToneColors(tone);
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
     Surfaces::fill(painter, bounds, context.getColor(colors.background), radius);

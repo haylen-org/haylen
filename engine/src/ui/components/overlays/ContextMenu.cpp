@@ -61,10 +61,10 @@ void ContextMenu::command(Context& context, std::string_view name, const core::J
     openRequested = true;
 }
 
-void ContextMenu::render(Context& context, const math::Rect& bounds) {
+void ContextMenu::render(Context& context, const math::Rect&) {
     drawChildren(context);
 
-    if (const std::optional<math::Vec2> opening = findOpening(context, bounds)) {
+    if (const std::optional<math::Vec2> opening = findOpening(context, getBounds())) {
         ImGui::OpenPopup("##context");
         openedAt = *opening;
     }

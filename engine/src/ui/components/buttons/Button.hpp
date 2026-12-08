@@ -24,9 +24,6 @@ class Button final : public ButtonBase {
 
   protected:
     void render(Context& context, const math::Rect& bounds) override;
-    [[nodiscard]] bool isButtonChecked() const noexcept override {
-        return checked;
-    }
 
   private:
     bool checked = false;

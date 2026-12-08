@@ -72,6 +72,12 @@ class Gui final {
     // Changes the given properties of a node, leaves the others as they are and marks only what the changed properties invalidate.
     void set(std::string_view id, const core::Json& changes);
 
+    // Sets the style of a node, which marks its layout only when a value that takes room changes, such as a padding or a border width, and its paint otherwise. Throws for an unknown id or a part that the kind of the node does not name.
+    void setStyle(std::string_view id, ComponentStyle style);
+
+    // Sets the style of a node from a table of style values, parts and blocks of states and conditions, as its property `style` reads it.
+    void setStyle(std::string_view id, const core::Json& style);
+
     // Replaces the children of a node with new trees, checking every id before anything changes. A new node that takes the key of a node that leaves takes over what the person did to it, such as the place of its scroll.
     void replaceChildren(std::string_view id, const core::Json& trees);
 

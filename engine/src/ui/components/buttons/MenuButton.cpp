@@ -12,7 +12,7 @@
 namespace haylen::ui {
 
 void MenuButton::describe(KindBuilder<MenuButton>& builder) {
-    builder.name("MenuButton").parts({"surface", "label", "icon", "item"}).states({"open"}).event<Selected>();
+    builder.name("MenuButton").parts({"icon", "label", "item"}).states({"open"}).event<Selected>();
     describeButton(builder);
     builder.custom<&MenuButton::readItems, &MenuButton::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
 }
@@ -25,12 +25,12 @@ core::Json MenuButton::writeItems(std::string_view) const {
     return ChoiceItem::writeList(items);
 }
 
-void MenuButton::render(Context& context, const math::Rect& bounds) {
-    if (pressButton(context, bounds)) {
+void MenuButton::render(Context& context, const math::Rect&) {
+    if (pressButton(context)) {
         ImGui::OpenPopup("##menu");
     }
 
-    if (const std::optional<std::string> picked = PopupList::draw(context, popup, "##menu", items, {}, bounds, bounds.width)) {
+    if (const std::optional<std::string> picked = PopupList::draw(context, popup, "##menu", items, {}, getBounds(), getBounds().width)) {
         context.playSound(Theme::Sound::Press);
         context.emit(*this, Selected{.item = *picked});
     }

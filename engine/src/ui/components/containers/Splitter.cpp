@@ -109,7 +109,7 @@ void Splitter::render(Context& context, const math::Rect& bounds) {
 // The line of the handle lights while the person drags it, so it paints as the highlight of the node.
 void Splitter::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const math::Rect divider = getDivider(context, bounds, getFirstLength(context, bounds));
     const float thickness = context.getMetric(Theme::Metric::BorderWidth);
     const math::Vec2 start = divider.getCenter() - math::Vec2{thickness * 0.5F, thickness * 0.5F};

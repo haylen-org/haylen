@@ -83,6 +83,55 @@ void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, con
     painter.drawShape(shape);
 }
 
+void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect& bounds, const ResolvedStyle::Part& part) {
+    if (bounds.isEmpty() || !part.isPainted()) {
+        return;
+    }
+
+    const std::array<math::Vec2, 4> radii = part.radius.resolve({bounds.width, bounds.height}, context.isRightToLeft());
+    if (part.image != nullptr) {
+        drawNineSlice(painter, context, *part.image, bounds, part.box.background.color);
+        if (part.imageCover.a > 0.0F) {
+            painter.drawShape({.bounds = bounds, .radii = getShapeRadii(bounds, radii), .color = part.imageCover});
+        }
+
+        return;
+    }
+
+    if (isShape(part.box, radii)) {
+        const graphics2d::Box2D::Side& side = part.box.border.sides.front();
+        const bool bordered = side.width > 0.0F && side.color.a > 0.0F;
+        painter.drawShape({.bounds = bounds, .radii = getShapeRadii(bounds, radii), .color = part.box.background.color, .borderWidth = bordered ? side.width : 0.0F, .borderColor = bordered ? side.color : math::Color::transparent()});
+        return;
+    }
+
+    graphics2d::Box2D box = part.box;
+    for (std::size_t index = 0; index < radii.size(); ++index) {
+        box.corners[index].radius = radii[index];
+    }
+
+    painter.drawBox(bounds, box);
+}
+
+bool Surfaces::isShape(const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii) noexcept {
+    const graphics2d::Box2D::Side& first = box.border.sides.front();
+    for (std::size_t index = 0; index < radii.size(); ++index) {
+        const graphics2d::Box2D::Side& side = box.border.sides[index];
+        const bool sameSide = side.width == first.width && (side.color == first.color || side.width <= 0.0F);
+        if (!sameSide || radii[index].x != radii[index].y || box.corners[index].shape != graphics2d::Box2D::CornerShape::Round) {
+            return false;
+        }
+    }
+
+    const bool plainBorder = !box.border.gradient && box.border.style == graphics2d::Box2D::BorderStyle::Solid && box.border.align == graphics2d::Box2D::BorderAlign::Inside;
+    return plainBorder && !box.background.gradient && box.shadows.empty() && box.outline.width <= 0.0F;
+}
+
+std::array<float, 4> Surfaces::getShapeRadii(const math::Rect& bounds, const std::array<math::Vec2, 4>& radii) noexcept {
+    const float half = std::min(bounds.width, bounds.height) * 0.5F;
+    return {std::min(radii[0].x, half), std::min(radii[1].x, half), std::min(radii[2].x, half), std::min(radii[3].x, half)};
+}
+
 // A shape rounds each corner by at most half its shorter side, so the radius needs no limit here.
 void Surfaces::fill(Painter& painter, const math::Rect& bounds, math::Color color, float radius, ImDrawFlags corners) {
     if (color.a > 0.0F) {

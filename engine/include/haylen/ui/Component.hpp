@@ -43,6 +43,10 @@
 #include "haylen/ui/layout/LayoutCache.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
+#include "haylen/ui/style/ResolvedStyle.hpp"
+#include "haylen/ui/style/StyleCache.hpp"
+#include "haylen/ui/style/StyleKey.hpp"
 
 namespace haylen::ui {
 
@@ -126,9 +130,11 @@ class Component {
         std::optional<text::Direction> direction;
         std::string language;
 
-        // The registered theme and the style the node and its children read their colors, metrics, fonts and surfaces from, on top of the theme around them.
+        // The registered theme the node and its children read from, the variant of the kind and the classes of the theme that style the node, and its own style, whose theme roles the node and its children read on top of the theme around them.
         std::string theme;
-        std::shared_ptr<const Style> style;
+        std::string variant;
+        std::vector<std::string> classes;
+        std::shared_ptr<const ComponentStyle> style;
 
         // The shape of the mouse cursor while it is over the node.
         std::optional<platform::Window::Cursor> cursor;
@@ -323,6 +329,28 @@ class Component {
         return interaction;
     }
 
+    // The look of the node and of its parts for the states and conditions it last drew or measured in, resolved from the defaults of its kind, its theme, its variant, its classes and its own style.
+    [[nodiscard]] const ResolvedStyle& getStyle() const noexcept {
+        return resolvedStyle != nullptr ? *resolvedStyle : getEmptyStyle();
+    }
+
+    // The resolved look of a part that the kind names, such as the `knob` of a slider, or of the node for a name the kind does not have.
+    [[nodiscard]] const ResolvedStyle::Part& getPartStyle(std::string_view part) const noexcept;
+
+    // The margin and the sizes of the node, which its style sets over the properties of the node, and the padding of its style, which keeps what the kind lays out and draws inside the box of the node.
+    [[nodiscard]] math::Insets getMargin(bool rightToLeft) const noexcept;
+    [[nodiscard]] math::Insets getStylePadding() const noexcept;
+    [[nodiscard]] float getMarginWidth() const noexcept;
+    [[nodiscard]] float getMarginHeight() const noexcept;
+    [[nodiscard]] float getMarginTop() const noexcept;
+    [[nodiscard]] std::optional<float> getFixedWidth() const noexcept;
+    [[nodiscard]] std::optional<float> getFixedHeight() const noexcept;
+
+    // The variant of the kind that the node draws, such as `primary`, which the theme styles, empty for the default look.
+    [[nodiscard]] const std::string& getVariant() const noexcept {
+        return common.variant;
+    }
+
     // Sets a state of the node for the frame it draws, such as a part that the pointer is over, which marks its paint once the state differs from the last frame.
     void addInteraction(InteractionState::State state) noexcept {
         pendingInteraction.set(state, true);
@@ -477,11 +505,14 @@ class Component {
     // Places the children of the node inside its bounds, which leave its margin out. A leaf has nothing to place.
     virtual void arrangeContent(LayoutContext&, const math::Rect&) {}
 
-    // Runs the items of the node in the bounds it was arranged in, which take the pointer, the keyboard and the focus, with `drawChildren` where its children go, and measures and paints nothing.
+    // Runs the items of the node in its content, the bounds it was arranged in inside the padding of its style, which take the pointer, the keyboard and the focus, with `drawChildren` where its children go, and measures and paints nothing. An item that the whole box of the node presses, such as the item of a button, takes the box from `getBounds`.
     virtual void render(Context& context, const math::Rect& bounds) = 0;
 
     // Draws the children of the flow in the order of their z-index, and in their order among siblings of the same z-index.
     void drawChildren(Context& context);
+
+    // Writes the look of the kind before any theme, class or node styles it, such as the colors and the radius of the surface of a button from the metrics and colors of the theme around the node. The style of every node holds the outline of its `focusRing` part.
+    virtual void writeDefaultStyle(Context& context, ComponentStyle& style) const;
 
     // Records what the node paints into its draw list in the bounds of the paint context, which its children draw over unless the painter places them. The node records again only in a frame its paint changed, such as a property, its layout, the theme or a call of `invalidatePaint`.
     virtual void paint(PaintContext&, Painter&) {}
@@ -609,6 +640,22 @@ class Component {
     [[nodiscard]] core::Json writeAnchor(std::string_view name) const;
     void readStyle(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeStyle(std::string_view name) const;
+    void readClasses(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeClasses(std::string_view name) const;
+
+    // Takes a style that `Gui::setStyle` sets, which marks the layout of the node only when a value that takes room changes.
+    void setStyle(std::shared_ptr<const ComponentStyle> value);
+
+    // Resolves the style of the node for its states and the conditions of the context, from its cache when it resolved them before, and marks what changed since the style it had: its layout, the highlight for its box and its paint for its text. A node that measures marks nothing of its layout, which it works out already.
+    void updateStyle(Context& context, bool measuring);
+
+    void markStyleReach(std::uint8_t reach, bool measuring);
+    void markTextChanged(bool layout) noexcept;
+
+    // Forgets the resolved styles of the node, and of every node inside it for a change that they read too, such as the theme roles of a style.
+    void clearStyles(bool subtree) noexcept;
+    [[nodiscard]] static const ResolvedStyle& getEmptyStyle() noexcept;
+
     void readNeighbor(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeNeighbor(std::string_view name) const;
     [[nodiscard]] static std::size_t toNeighborIndex(std::string_view key) noexcept;
@@ -616,7 +663,11 @@ class Component {
     // Lets the node take a property that the inspector or a tween wrote, as a change of its GUI does.
     void settleChange(const KindDescriptor::Property& property);
     [[nodiscard]] bool pushWriting(Context& context) const;
-    [[nodiscard]] bool pushStyle(Context& context, bool drawing) const;
+    // Pushes the theme and the roles of the node, resolves its style and pushes the roles of its text, and returns how many layers it pushed, which `popStyles` takes off.
+    [[nodiscard]] int pushStyle(Context& context, bool drawing, bool measuring);
+    static void popStyles(Context& context, int count);
+    [[nodiscard]] int pushText(Context& context, bool drawing);
+    [[nodiscard]] int popText(Context& context);
     [[nodiscard]] static bool isPointerOver(const math::Rect& bounds);
     [[nodiscard]] static constexpr std::uint16_t toBit(Notice notice) noexcept {
         return static_cast<std::uint16_t>(1U << static_cast<unsigned>(notice));
@@ -711,6 +762,12 @@ class Component {
     std::optional<FocusRing> pendingFocusRing;
     bool paintDirty = true;
     bool highlightDirty = true;
+
+    // The resolved styles of the node, made the first time it resolves, the one it draws with, the key it was resolved for and the roles of its text that the node pushed while it draws.
+    std::unique_ptr<StyleCache> styleCache;
+    const ResolvedStyle* resolvedStyle = nullptr;
+    StyleKey styleKey;
+    std::shared_ptr<const Style> pushedText;
 
     // The place of the node in the template of a collection cell.
     int identity = -1;

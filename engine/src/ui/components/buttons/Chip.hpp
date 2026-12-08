@@ -54,6 +54,9 @@ class Chip final : public Component {
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    // The cross of a removable chip lies at the end of its content, as wide as most of its height.
+    [[nodiscard]] math::Rect getCross(const Context& context, const math::Rect& content) const;
+
     TextValue text;
     InteractionState chipState;
     InteractionState removeState;

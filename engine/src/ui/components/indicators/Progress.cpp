@@ -3,12 +3,17 @@
 #include <algorithm>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/style/BoxStyle.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
+#include "haylen/ui/style/Corners.hpp"
+#include "haylen/ui/style/Paint.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -18,7 +23,7 @@ void Progress::describe(KindBuilder<Progress>& builder) {
     const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
     builder.name("Progress").parts({"track", "fill", "label"});
     builder.property<&Progress::value>("value", {.invalidation = measured, .minimum = 0.0, .maximum = 1.0, .flags = {.animate = true, .inspect = true}});
-    builder.choice<Widgets::kTones, &Progress::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
+    builder.choice<Widgets::kTones, &Progress::tone>("tone", {.invalidation = Invalidation::kStyle, .flags = {.inspect = true}});
     builder.property<&Progress::text>("text", {.invalidation = measured});
 }
 
@@ -33,8 +38,8 @@ void Progress::render(Context&, const math::Rect&) {}
 
 void Progress::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
-    const math::Rect filled = Widgets::paintProgress(painter, context, bounds, value, tone);
+    const math::Rect& bounds = paintContext.getContent();
+    const math::Rect filled = Widgets::paintProgress(painter, context, bounds, value, getPartStyle("track"), getPartStyle("fill"));
     const std::string_view shown = context.getText(text);
     if (shown.empty()) {
         return;
@@ -71,6 +76,20 @@ bool Progress::describeAccessibility(Context& context, platform::AccessibilityEl
     Typography::appendNumber(element.value, static_cast<double>(value) * 100.0, 0);
     element.value.push_back('%');
     return true;
+}
+
+// The track and the fill round their ends into half circles, and the fill takes the color of the tone, where a neutral bar fills with the accent.
+void Progress::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    Component::writeDefaultStyle(context, style);
+    const Theme::Color fill = Widgets::getToneColors(tone == Widgets::Tone::Neutral ? Widgets::Tone::Accent : tone).fill;
+
+    BoxStyle& trackBox = style.getPart("track").getBase().box;
+    trackBox.background = std::vector<Paint>{Paint(Theme::Color::Border), Paint(Theme::Surface::Track)};
+    trackBox.radius = Corners::all(Corners::kPill);
+
+    BoxStyle& fillBox = style.getPart("fill").getBase().box;
+    fillBox.background = std::vector<Paint>{Paint(fill), Paint(Theme::Surface::TrackFill)};
+    fillBox.radius = Corners::all(Corners::kPill);
 }
 
 } // namespace haylen::ui

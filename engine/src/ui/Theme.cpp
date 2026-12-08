@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -16,7 +17,9 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
+#include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Scrollbar.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
 
 namespace haylen::ui {
 
@@ -303,7 +306,7 @@ Theme Theme::fromJson(const core::Json& document, const Theme& base, const Textu
         throw std::invalid_argument("A theme must be a JSON object.");
     }
 
-    core::JsonValidator::requireKnownKeys(document, {"name", "colors", "metrics", "fonts", "fontFiles", "surfaces", "sounds", "imageFilter", "highContrast"}, "the theme");
+    core::JsonValidator::requireKnownKeys(document, {"name", "colors", "metrics", "fonts", "fontFiles", "surfaces", "sounds", "components", "classes", "imageFilter", "highContrast"}, "the theme");
 
     if (!document.contains("name") || !document.at("name").is_string() || document.at("name").get<std::string>().empty()) {
         throw std::invalid_argument("A theme needs a name.");
@@ -338,6 +341,8 @@ Theme Theme::fromJson(const core::Json& document, const Theme& base, const Textu
     readFonts(theme, readSection(document, "fonts"));
     readSurfaces(theme, readSection(document, "surfaces"), loadTexture);
     readSounds(theme, readSection(document, "sounds"));
+    readComponents(theme, readSection(document, "components"));
+    readClasses(theme, readSection(document, "classes"));
     return theme;
 }
 
@@ -560,6 +565,71 @@ void Theme::applyTo(ImGuiStyle& style, float pointsPerUnit) const {
     palette[ImGuiCol_InputTextCursor] = ImGuiConverter::toImVec4(getColor(Color::Caret));
     palette[ImGuiCol_NavCursor] = ImGuiConverter::toImVec4(getColor(Color::Focus));
     palette[ImGuiCol_ModalWindowDimBg] = ImGuiConverter::toImVec4(getColor(Color::Overlay));
+}
+
+// A kind maps to its style, whose `variants` maps the names of its variants to their styles, and the errors name the place in the theme, such as `components.button.variants.primary`.
+void Theme::readComponents(Theme& theme, const core::Json& section) {
+    for (const auto& [kind, value] : section.items()) {
+        const std::string path = "theme.components." + kind;
+        if (!value.is_object()) {
+            throw std::invalid_argument(PropertyReader::describeProperty(path) + " must be a table of style values, parts, blocks of states and conditions and \"variants\".");
+        }
+
+        core::Json own = value;
+        own.erase("variants");
+        theme.setComponentStyle(kind, {}, std::make_shared<const ComponentStyle>(ComponentStyle::fromJson(own, path)));
+        if (!value.contains("variants")) {
+            continue;
+        }
+
+        const core::Json& variants = value.at("variants");
+        if (!variants.is_object()) {
+            throw std::invalid_argument(PropertyReader::describeProperty(path + ".variants") + " must map the names of variants to their styles.");
+        }
+
+        for (const auto& [variant, style] : variants.items()) {
+            theme.setComponentStyle(kind, variant, std::make_shared<const ComponentStyle>(ComponentStyle::fromJson(style, path + ".variants." + variant)));
+        }
+    }
+}
+
+void Theme::readClasses(Theme& theme, const core::Json& section) {
+    for (const auto& [className, value] : section.items()) {
+        theme.setClass(className, std::make_shared<const ComponentStyle>(ComponentStyle::fromJson(value, "theme.classes." + className)));
+    }
+}
+
+const ComponentStyle* Theme::findComponentStyle(std::string_view kind, std::string_view variant) const noexcept {
+    const auto found = componentStyles.find(kind);
+    if (found == componentStyles.end()) {
+        return nullptr;
+    }
+
+    if (variant.empty()) {
+        return found->second.style.get();
+    }
+
+    const auto named = found->second.variants.find(variant);
+    return named != found->second.variants.end() ? named->second.get() : nullptr;
+}
+
+void Theme::setComponentStyle(std::string_view kind, std::string_view variant, std::shared_ptr<const ComponentStyle> style) {
+    KindStyles& styles = componentStyles[std::string(kind)];
+    if (variant.empty()) {
+        styles.style = std::move(style);
+        return;
+    }
+
+    styles.variants.insert_or_assign(std::string(variant), std::move(style));
+}
+
+const ComponentStyle* Theme::findClass(std::string_view className) const noexcept {
+    const auto found = classes.find(className);
+    return found != classes.end() ? found->second.get() : nullptr;
+}
+
+void Theme::setClass(std::string className, std::shared_ptr<const ComponentStyle> style) {
+    classes.insert_or_assign(std::move(className), std::move(style));
 }
 
 } // namespace haylen::ui

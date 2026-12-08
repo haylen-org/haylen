@@ -18,6 +18,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/SystemInfo.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -33,6 +34,7 @@
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/style/StyleKey.hpp"
 
 namespace haylen::core {
 class Scene;
@@ -225,6 +227,11 @@ class UiPlugin final : public core::Plugin {
 
     // Builds the theme the UI draws from the chosen theme and the accessibility settings, and applies it.
     void applyTheme(bool highContrast, bool reducedTransparency);
+
+    // The conditions of the system that the blocks of styles read: its colors, its accessibility settings, the pointer of its device and the platform.
+    [[nodiscard]] static ui::StyleKey getSystemConditions(core::Engine& engine);
+    [[nodiscard]] static ui::StyleKey getPlatformConditions(const platform::SystemInfo& info);
+    void checkComponentStyles(const ui::Theme& theme) const;
     void collectGuis(core::Engine& engine, const core::SceneView& view, bool sceneGuis, bool freeGuis);
     [[nodiscard]] const Mounted& findRegionHost(const ui::Region& region) const;
 

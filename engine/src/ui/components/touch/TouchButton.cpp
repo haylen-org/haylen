@@ -37,10 +37,10 @@ math::Vec2 TouchButton::measureContent(LayoutContext&, const Constraints&) {
     return {size, size};
 }
 
-void TouchButton::render(Context& context, const math::Rect& bounds) {
+void TouchButton::render(Context& context, const math::Rect&) {
     // A finger that lands on an enabled button belongs to the touch controls, also while the button hides for a mouse, since the finger shows it.
     if (getCommon().enabled) {
-        context.addTouchControl(bounds);
+        context.addTouchControl(getBounds());
     }
 
     // A button that shows only to touch paints nothing while the person plays with another device.
@@ -55,14 +55,14 @@ void TouchButton::render(Context& context, const math::Rect& bounds) {
         return;
     }
 
-    context.blockPointer(bounds);
+    context.blockPointer(getBounds());
 
     // A disabled button lets go of what it held and waits for a new press once it is enabled again.
     if (!getCommon().enabled) {
         tracker.reset();
     }
 
-    const bool pressed = getCommon().enabled && tracker.update(context, bounds, slideIn).has_value();
+    const bool pressed = getCommon().enabled && tracker.update(context, getBounds(), slideIn).has_value();
     if (pressed) {
         context.holdButton(action);
     }
@@ -85,7 +85,7 @@ void TouchButton::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const bool pressed = down;
     const float radius = std::min(bounds.width, bounds.height) * 0.5F;
     const math::Rect circle{bounds.getCenter().x - radius, bounds.getCenter().y - radius, radius * 2.0F, radius * 2.0F};

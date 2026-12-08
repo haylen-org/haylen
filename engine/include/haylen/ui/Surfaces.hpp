@@ -12,6 +12,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/style/ResolvedStyle.hpp"
 
 namespace haylen::ui {
 
@@ -22,6 +23,9 @@ class Surfaces final {
   public:
     // Paints a surface, whose flat colors round the corners the flags name, all of them by default, with the border inside the same edge.
     static void draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect& bounds, math::Color fill, std::optional<math::Color> border = std::nullopt, float radius = -1.0F, ImDrawFlags corners = ImDrawFlags_RoundAll);
+
+    // Draws the resolved box of a node or of a part: the framed image of its theme surface in its background color when it has one, with its image cover painted over it inside the corners of the box, a shape when it only rounds its corners alike with one solid border inside its edge, as the surfaces of the built-in themes do, and otherwise a box with every value of its style.
+    static void drawBox(Painter& painter, Context& context, const math::Rect& bounds, const ResolvedStyle::Part& part);
 
     // Draws a surface whose corners round by their own radii, each at most half the shorter side, top-left first and clockwise.
     static void draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect& bounds, math::Color fill, std::optional<math::Color> border, const std::array<float, 4>& radii);
@@ -59,6 +63,13 @@ class Surfaces final {
 
     // Returns the nine-slice of an SVG surface from the raster that covers the pixels of its borders at the density of the screen, or an empty slice while the raster loads.
     [[nodiscard]] static Frame rasterSlice(Context& context, const Theme::Image& image);
+
+  private:
+    // Whether a box draws as a shape: a background of one color, round corners alike on both axes, every side of its border alike, solid and inside its edge, and no shadow or outline.
+    [[nodiscard]] static bool isShape(const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii) noexcept;
+
+    // The horizontal radius of each corner of a box that draws as a shape, at most half its shorter side.
+    [[nodiscard]] static std::array<float, 4> getShapeRadii(const math::Rect& bounds, const std::array<math::Vec2, 4>& radii) noexcept;
 };
 
 } // namespace haylen::ui

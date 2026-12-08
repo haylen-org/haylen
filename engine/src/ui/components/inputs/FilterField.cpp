@@ -14,7 +14,7 @@ void FilterField::describe(KindBuilder<FilterField>& builder) {
 
 void FilterField::render(Context& context, const math::Rect& bounds) {
     const float icon = getIconSize(bounds);
-    drawEntry(context, bounds, icon, value.empty() ? 0.0F : icon);
+    drawEntry(context, icon, value.empty() ? 0.0F : icon);
     if (value.empty()) {
         clearState.clear();
         return;
@@ -36,7 +36,7 @@ void FilterField::paint(PaintContext& paintContext, Painter& painter) {
     TextEntry::paint(paintContext, painter);
 
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float icon = getIconSize(bounds);
     const math::Color muted = context.getColor(Theme::Color::TextMuted);
     const math::Vec2 lens = context.mirror({bounds.x + icon * 0.65F, bounds.getCenter().y - icon * 0.08F, 0.0F, 0.0F}, bounds).getMin();
@@ -54,7 +54,7 @@ void FilterField::paintHighlight(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float icon = getIconSize(bounds);
     const math::Rect clear = context.mirror({bounds.getRight() - icon, bounds.y, icon, bounds.height}, bounds);
     const math::Vec2 center = clear.getCenter() - math::Vec2{context.isRightToLeft() ? -icon * 0.2F : icon * 0.2F, 0.0F};

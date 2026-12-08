@@ -22,6 +22,7 @@ class Progress final : public Component {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
+    void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
 
   private:
     float value = 0.0F;

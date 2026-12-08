@@ -97,7 +97,7 @@ void Stepper::render(Context& context, const math::Rect& bounds) {
         }
     }
 
-    const Widgets::Interaction body = Widgets::interact(context, bounds, radius, "##value");
+    const Widgets::Interaction body = Widgets::interact(context, getBounds(), radius, "##value");
 
     if (takeFocusRequest()) {
         Widgets::focusItem(context);
@@ -120,10 +120,10 @@ void Stepper::render(Context& context, const math::Rect& bounds) {
 // The hover of the arrows lies between the surface and the arrows.
 void Stepper::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
-    const float side = bounds.height;
-    const Arrows arrows = placeArrows(context, bounds);
-    Surfaces::draw(painter, context, Theme::Surface::Field, bounds, context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border));
+    const math::Rect& content = paintContext.getContent();
+    const float side = content.height;
+    const Arrows arrows = placeArrows(context, content);
+    Surfaces::draw(painter, context, Theme::Surface::Field, paintContext.getBounds(), context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border));
     painter.drawLayer(PaintLayer::Highlight);
 
     for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
@@ -131,7 +131,7 @@ void Stepper::paint(PaintContext& paintContext, Painter& painter) {
         Widgets::arrow(painter, context, area.getCenter(), side * 0.28F, Widgets::mirror(context, direction < 0 ? ImGuiDir_Left : ImGuiDir_Right), color);
     }
 
-    const math::Rect shownArea{bounds.x + side, bounds.y, std::max(0.0F, bounds.width - side * 2.0F), bounds.height};
+    const math::Rect shownArea{content.x + side, content.y, std::max(0.0F, content.width - side * 2.0F), content.height};
     Typography::drawAligned(painter, context, Theme::Font::Body, shownArea, context.getColor(Theme::Color::Text), getShownText(context), Alignment::Center);
 }
 
@@ -139,7 +139,7 @@ void Stepper::paint(PaintContext& paintContext, Painter& painter) {
 void Stepper::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
-    const Arrows arrows = placeArrows(context, paintContext.getBounds());
+    const Arrows arrows = placeArrows(context, paintContext.getContent());
     for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
         const InteractionState& state = direction < 0 ? previousState : nextState;
         if (!state.has(InteractionState::State::Hovered) || !canStep(direction)) {

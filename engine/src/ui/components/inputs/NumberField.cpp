@@ -78,7 +78,7 @@ void NumberField::paintSign(Painter& painter, Context& context, const math::Rect
 // The surfaces of the buttons follow the pointer and paint as the highlight under the signs, and the editor paints its field between them.
 void NumberField::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const Parts parts = getParts(context, paintContext.getBounds());
+    const Parts parts = getParts(context, paintContext.getContent());
     paintSign(painter, context, parts.minus, false);
     paintSign(painter, context, parts.plus, true);
     TextEditor::paint(painter, context, look);
@@ -88,7 +88,7 @@ void NumberField::paint(PaintContext& paintContext, Painter& painter) {
 
 void NumberField::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const Parts parts = getParts(context, paintContext.getBounds());
+    const Parts parts = getParts(context, paintContext.getContent());
     Widgets::paintButtonSurface(painter, context, parts.minus, Widgets::ButtonVariant::Default, false, minusState);
     Widgets::paintButtonSurface(painter, context, parts.plus, Widgets::ButtonVariant::Default, false, plusState);
 }

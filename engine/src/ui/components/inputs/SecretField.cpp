@@ -9,8 +9,8 @@ void SecretField::describe(KindBuilder<SecretField>& builder) {
     describeTextEntry(builder);
 }
 
-void SecretField::render(Context& context, const math::Rect& bounds) {
-    drawEntry(context, bounds);
+void SecretField::render(Context& context, const math::Rect&) {
+    drawEntry(context);
 }
 
 } // namespace haylen::ui

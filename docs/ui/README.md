@@ -7,6 +7,7 @@ The UI draws the interface players see and the tools developers use, in design u
 | Name | Description | Link |
 | --- | --- | --- |
 | Navigation | How an app moves between its screens: a frame whose bars stay, stacks that push and pop screens in its middle, tabs that keep their stacks, a list and its detail that collapse into one stack on a phone, presentations that open a new flow, the system back and deep links. | [`navigation.md`](navigation.md) |
+| Styles | How a node gets its look: the parts of each kind, the layers of the theme, its variants, its classes and the own style of the node, the blocks of states and conditions, text values that pass to the nodes inside and what a change of a style costs. | [`styles.md`](styles.md) |
 | Text input | How text fields edit through the native text input of each platform, with input methods, composition and on-screen keyboards, and what each platform does. | [`text-input.md`](text-input.md) |
 | UI | How to build a GUI step by step: mount it, lay it out, place it in the safe area, react to the player, theme it, move the focus with every device, share the screen with the game and scroll long lists, plus immediate mode windows for tools. | [`ui.md`](ui.md) |
 

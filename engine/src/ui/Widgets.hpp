@@ -8,6 +8,7 @@
 
 #include <imgui.h>
 
+#include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
@@ -18,6 +19,7 @@
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "haylen/ui/style/ResolvedStyle.hpp"
 #include "ui/IconColor.hpp"
 
 namespace haylen::ui {
@@ -112,11 +114,11 @@ class Widgets final {
     // Whether any part of the bounds shows inside the clip of the window being drawn, where the transforms of the nodes around them move and scale them, so long collections skip drawing what is scrolled out of view.
     [[nodiscard]] static bool isVisible(const Context& context, const math::Rect& bounds);
 
-    // Hands the node being drawn the themed focus ring a small gap outside the bounds while the item has the visible focus, with corners concentric to the corners of the control.
+    // Hands the node being drawn the focus ring of its `focusRing` part, the offset of its outline outside the bounds, while the item has the visible focus, with corners concentric to the corners of the control.
     static void showFocusRing(Context& context, const math::Rect& bounds, ImGuiID id, float radius);
 
-    // Paints a focus ring around the ring rectangle with corners that round by the radius of its control and the gap, and a ring that the clip of its window cuts in the clip of its own, so an item at the edge of a scrolled area still shows it whole.
-    static void paintFocusRing(Painter& painter, Context& context, const math::Rect& ring, float radius, bool clipped);
+    // Paints a focus ring of the outline of the `focusRing` part of the node around the ring rectangle, with corners that round by the radius of its control, the offset and the width of the outline, and a ring that the clip of its window cuts in the clip of its own, so an item at the edge of a scrolled area still shows it whole.
+    static void paintFocusRing(Painter& painter, Context& context, const math::Rect& ring, float radius, bool clipped, const graphics2d::Box2D::Outline& outline);
 
     // Gives the focus to the last item, which lets a menu start with its first button selected. The ring keeps its visibility, and shows at once when the player last used a gamepad or has no pointer device.
     static void focusItem(Context& context);
@@ -131,7 +133,10 @@ class Widgets final {
     static void paintButtonSurface(Painter& painter, Context& context, const math::Rect& bounds, ButtonVariant variant, bool checked, const InteractionState& state);
 
     // Paints the label and the icon of a button, which takes the icon color when it sets one and otherwise the color of the label in toolbar and icon buttons and its own colors in the others. Only a link paints them in the state of the pointer, with its underline while hovered.
-    static void paintButtonLabel(Painter& painter, Context& context, const math::Rect& bounds, std::string_view label, const graphics::Texture* icon, ButtonVariant variant, const IconColor& iconColor, const ButtonContent& content, const InteractionState& state);
+    static void paintButtonLabel(Painter& painter, Context& context, const math::Rect& bounds, std::string_view label, const graphics::Texture* icon, ButtonVariant variant, const IconColor& iconColor, const ButtonContent& content, const InteractionState& state, math::Color textColor);
+
+    // The color of the label of a button of the variant that is not a node, such as a button of a dialog, where a node takes the text color of its style.
+    [[nodiscard]] static math::Color getButtonTextColor(Context& context, ButtonVariant variant, const InteractionState& state);
 
     // Check boxes, radio buttons and toggles take at least the height of a control, so their rows are touch targets as large as buttons, and a label wider than the room the width leaves wraps onto more lines, like a label.
     [[nodiscard]] static math::Vec2 measureChoice(Context& context, std::string_view label, float availableWidth = Constraints::kUnbounded);
@@ -141,9 +146,9 @@ class Widgets final {
     [[nodiscard]] static std::optional<float> getToggleBaseline(Context& context, math::Vec2 size, std::string_view label);
 
     // Paints the box of a check box, the circle of a radio button or the switch of a toggle in the state of the pointer and the press, which a choice paints in its highlight, beside its label.
-    static void paintCheckMark(Painter& painter, Context& context, const math::Rect& bounds, bool value, const InteractionState& state);
+    static void paintCheckMark(Painter& painter, Context& context, const math::Rect& bounds, bool value, const ResolvedStyle::Part& box, const ResolvedStyle::Part& mark);
     static void paintRadioMark(Painter& painter, Context& context, const math::Rect& bounds, bool selected, const InteractionState& state);
-    static void paintToggleMark(Painter& painter, Context& context, const math::Rect& bounds, float eased, const InteractionState& state);
+    static void paintToggleMark(Painter& painter, Context& context, const math::Rect& bounds, float eased, const InteractionState& state, const ResolvedStyle::Part& track, const ResolvedStyle::Part& knob);
 
     // Paints the label of a check box or a radio button, beside a mark of the width, which wraps like a label.
     static void paintChoiceLabel(Painter& painter, Context& context, const math::Rect& bounds, float mark, std::string_view label);
@@ -163,13 +168,13 @@ class Widgets final {
     static SliderInteraction slider(Context& context, const math::Rect& bounds, double& value, double minimum, double maximum, double step);
 
     // Paints the track, the fill and the knob of a slider at the value, with the knob in the state of the pointer, which a slider paints in its highlight.
-    static void paintSlider(Painter& painter, Context& context, const math::Rect& bounds, double value, double minimum, double maximum, const InteractionState& state);
+    static void paintSlider(Painter& painter, Context& context, const math::Rect& bounds, double value, double minimum, double maximum, const ResolvedStyle::Part& track, const ResolvedStyle::Part& fill, const ResolvedStyle::Part& knob);
 
     // Returns the value inside the range, on the nearest multiple of the step from the minimum when the step is above zero.
     [[nodiscard]] static double snap(double value, double minimum, double maximum, double step) noexcept;
 
     // Paints a bar filled up to the value and returns the part of the bounds the fill covers, empty while the value is 0.
-    static math::Rect paintProgress(Painter& painter, Context& context, const math::Rect& bounds, float value, Tone tone);
+    static math::Rect paintProgress(Painter& painter, Context& context, const math::Rect& bounds, float value, const ResolvedStyle::Part& track, const ResolvedStyle::Part& fill);
 
     // Paints a spinner turned to the angle that the time gives, which a kind paints in its highlight again every frame it shows, asking for the frames with `Context::requestFrame`.
     static void paintSpinner(Painter& painter, Context& context, math::Vec2 center, float radius, math::Color color);
@@ -210,13 +215,16 @@ class Widgets final {
     // Paints overlay on top of base the way a translucent layer would, such as the hover color of the theme over the fill of a control.
     [[nodiscard]] static math::Color mix(math::Color base, math::Color overlay) noexcept;
 
-  private:
+    // The surfaces of the theme that frame a button of a variant at rest, under the pointer and pressed.
     struct SurfaceSet {
         Theme::Surface normal;
         Theme::Surface hover;
         Theme::Surface pressed;
     };
 
+    [[nodiscard]] static SurfaceSet getSurfaces(ButtonVariant variant) noexcept;
+
+  private:
     // Where the icon and the label of a button lie before the direction of the UI mirrors them, whether the label wraps and whether it shows.
     struct ButtonParts {
         math::Rect icon;
@@ -224,8 +232,6 @@ class Widgets final {
         bool wrapped = false;
         bool labelShown = false;
     };
-
-    [[nodiscard]] static SurfaceSet getSurfaces(ButtonVariant variant) noexcept;
 
     // A theme may leave out the hover or pressed image of a surface, and then the normal image stands in for it.
     [[nodiscard]] static const Theme::Image* getStateImage(Context& context, const SurfaceSet& set, const InteractionState& state);

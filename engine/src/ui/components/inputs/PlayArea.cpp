@@ -21,7 +21,9 @@ void PlayArea::describe(KindBuilder<PlayArea>& builder) {
 }
 
 // A press on the area takes the focus when no control of the last frame lay under the pointer, such as touch controls drawn over the game.
-void PlayArea::render(Context& context, const math::Rect& bounds) {
+// The game takes the whole box of the area, padding included.
+void PlayArea::render(Context& context, const math::Rect&) {
+    const math::Rect& bounds = getBounds();
     const ImGuiID itemId = ImGui::GetID("##play");
     ImGui::ItemAdd(ImGuiConverter::toImRect(bounds), itemId);
     context.takePointer(bounds);

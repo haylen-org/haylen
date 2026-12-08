@@ -55,6 +55,16 @@ Style Style::fromJson(const core::Json& value, std::string_view path) {
     return style;
 }
 
+Style Style::forText(const std::optional<math::Color>& color, const Font& font) {
+    Style style;
+    if (color) {
+        style.colors[static_cast<std::size_t>(Theme::Color::Text)] = *color;
+    }
+
+    style.fonts.fill(font);
+    return style;
+}
+
 void Style::readColors(Style& style, const core::Json& section, const std::string& subject, const std::string& inside) {
     for (const auto& [key, color] : section.items()) {
         const std::optional<Theme::Color> role = Theme::colorFromName(key);

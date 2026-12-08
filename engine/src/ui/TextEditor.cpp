@@ -160,7 +160,7 @@ TextEditor::Geometry TextEditor::place(Context& context, const math::Rect& bound
     geometry.frame = Surfaces::getFrame(context, surface);
     geometry.barArea = bounds.inset(geometry.frame);
 
-    const math::Rect padded = bounds.inset(Surfaces::getPadding(context, surface));
+    const math::Rect padded = bounds.inset(options.padding).inset(Surfaces::getPadding(context, surface));
     const float wholeStart = padded.x + options.reserveStart;
     const math::Rect reserved = math::Rect::fromMinMax({wholeStart, padded.y}, {std::max(wholeStart, padded.getRight() - options.reserveEnd), padded.getBottom()});
     const math::Rect whole = context.mirror(reserved, padded);
