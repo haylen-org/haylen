@@ -19,7 +19,7 @@ Last updated: 2026-12-08, at the extension of renderer3d-dev
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | renderer3d-dev | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | On-demand, since the spot quota was full | us-east-1 | 2026-12-08 12:20 | A terminating timer at 05:20 UTC, extended by 4 hours for the fixes and gates of the block | The shared build machine of the agents of the second 3D renderer block, one tree each, deleted after the gate of the block | About US$1.70 an hour | Running |
+| 🟢 | renderer3d-dev | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | On-demand, since the spot quota was full | us-east-1 | 2026-12-08 12:20 | A terminating timer at 05:19 UTC on 2026-12-09, extended by 4 hours for the fixes and gates of the block | The shared build machine of the agents of the second 3D renderer block, one tree each, deleted after the gate of the block | About US$1.70 an hour | Running |
 | 🟢 | gui4 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | On-demand, after AWS took back gui2 and gui3 | us-east-1 | 2026-12-08 | A terminating timer 6 hours after the start | The build and test rounds of GUI blocks 3 to 11 and 13 | About US$0.85 an hour | Running |
 | 🟢 | gui6 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | On-demand | us-east-1 | 2026-12-08 19:08 | A terminating timer 6 hours after the start | The first build and the fixes of GUI blocks 6 and 7 while gui4 and gui5 run the gates of blocks 3, 4 and 5 | About US$0.85 an hour | Running |
 
