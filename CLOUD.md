@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | contract3, one spot Linux machine | US$47.60 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | contract3 and demos3d, two spot Linux machines | US$47.60 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08, at the launch of contract3
+Last updated: 2026-12-08, at the launch of demos3d
 
 ## 🏃 Running Now
 
@@ -20,6 +20,7 @@ Last updated: 2026-12-08, at the launch of contract3
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | contract3 | 🐧 Linux | c8i.8xlarge | Spot | us-east-1 | 2026-12-08 | A terminating timer 4 hours after the start, and the batch script deletes it when its jobs end | Blocks 3 and 4 of the plugin contract, each commit with clang and with GCC, AddressSanitizer, ThreadSanitizer, the test project, the web checks and the Android libraries | About US$0.60 | Running |
+| 🟢 | demos3d | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | Spot | us-east-1c | 2026-12-08 | A terminating timer 4 hours after the start, and the batch script deletes it when its jobs end | The 3D demos, the stress category and the fixes of their line, each of the 5 commits alone with clang, and the tip with the test project, Vulkan, OpenGL, WebGPU, WebGL2, the web checks, GCC, AddressSanitizer, ThreadSanitizer and the Linux SDK | About US$0.60 | Running |
 
 ### 🟣 Scaleway
 
