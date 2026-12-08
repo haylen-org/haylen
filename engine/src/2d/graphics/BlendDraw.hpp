@@ -1,12 +1,24 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+
+#include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
 
-// An image blend as the frame draws it: the corner where its images start and the edges along their rows and columns, in the coordinates of its canvas, which follow a turned or stretched view, the opacity of the result, the size in units of the canvas of the cells that dither the share of a mask that shows, and whether its first image holds premultiplied colors that its blend takes straight, as the image of a group that adds, multiplies or screens.
+// An image blend as the frame draws it: the corner where its images start and the edges along their rows and columns, in the coordinates of its canvas, which follow a turned or stretched view, the opacity of the result, the size in units of the canvas of the cells that dither the share of a mask that shows, and whether its first image holds premultiplied colors that its blend takes straight, as the image of a group that adds, multiplies or screens. The image of a group also takes the color matrix of its filter, which the variant of its program with `kFilteredFeature` applies, and reads its first image from the images of its group: the image itself, its blur or the blur of its drop shadow.
 struct BlendDraw {
+    enum class Source : std::uint8_t {
+        Image,
+        Blur,
+        Shadow,
+    };
+
+    static constexpr std::uint8_t kFilteredFeature = 1;
+
     ImageBlend blend;
     math::Vec2 origin{};
     math::Vec2 rows{};
@@ -14,6 +26,9 @@ struct BlendDraw {
     float opacity = 1.0F;
     float dither = 0.0F;
     bool straighten = false;
+    Filter2D::ColorMatrix colors{};
+    Source source = Source::Image;
+    std::size_t group = 0;
 };
 
 } // namespace haylen::graphics2d

@@ -1,5 +1,7 @@
 @include haylen/output.glsl
 
+@feature filtered HAYLEN_BACKDROP_FILTERED
+
 @vs backdrop_vs
 layout(binding=0) uniform backdrop_vs_params {
     mat4 view_projection;
@@ -26,6 +28,12 @@ layout(binding=1) uniform backdrop_fs_params {
     vec4 settings;
     // Flips: x is 1 when the rows of the image run upward and y when those of the mask do.
     vec4 flips;
+    // The rows of the color matrix of the filter of the group, which the `filtered` variant applies to the straight colors of its image, and its offsets.
+    vec4 grade_red;
+    vec4 grade_green;
+    vec4 grade_blue;
+    vec4 grade_alpha;
+    vec4 grade_offset;
 };
 layout(binding=0) uniform texture2D image_texture;
 layout(binding=1) uniform texture2D mask_texture;
@@ -85,6 +93,11 @@ vec3 blend(vec3 below, vec3 above) {
 // The image of the group, with its opacity and its fade, lands on the image below as the blend mode mixes their colors where both cover, and as plain compositing where only one of them does. Both images hold premultiplied colors, and so does the result, which replaces the pixel below.
 void main() {
     vec4 above = texture(sampler2D(image_texture, backdrop_sampler), flips.x > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv);
+#ifdef HAYLEN_BACKDROP_FILTERED
+    vec4 straight = vec4(above.rgb / max(above.a, 0.0001), above.a);
+    vec4 graded = clamp(vec4(dot(grade_red, straight), dot(grade_green, straight), dot(grade_blue, straight), dot(grade_alpha, straight)) + grade_offset, 0.0, 1.0);
+    above = vec4(graded.rgb * graded.a, graded.a);
+#endif
     float cover = texture(sampler2D(mask_texture, backdrop_sampler), flips.y > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv).a;
     cover = settings.z > 0.5 ? 1.0 - cover : cover;
     above *= mix(1.0, cover, settings.y) * settings.w * haylen_fade();
@@ -99,3 +112,4 @@ void main() {
 @end
 
 @program backdrop backdrop_vs backdrop_fs
+@variants backdrop [filtered]

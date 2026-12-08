@@ -895,6 +895,43 @@ scene.push({
 })
 ```
 
+### Filters and masks of groups
+
+A group takes a filter and a mask in its options, `filter` and `mask` of `graphics2d.beginGroup` and `Renderer2D::GroupOptions` in C++, with the functions of a filter in [`graphics2d.beginGroup`](../lua-api/graphics2d.md#filters). The type `graphics2d::Filter2D` folds the functions in their order into one color matrix, one blur and at most one drop shadow, so a list of functions costs what one of each costs.
+
+- The colors grade the image of the group as it composites, in the `filtered` variant of the image blend program, or of the backdrop program for a group that blends with what lies below. A group without colors takes the plain program, so it pays nothing for them.
+- A blur renders the image of the group into images of half its size and smaller over the area its draws cover, through the same chain as a [glass](../graphics/effects.md#glass), and the group composites the blurred image. Its cost follows that area and not the radius of the blur.
+- A drop shadow draws the image of the group once more under it, moved by its offset, through a color matrix that keeps only the alpha of the image in the color of the shadow. A shadow without a blur reads the image as it is, so it costs one draw and no pass. A shadow with a blur blurs apart from the group over the root of the sum of the squares of both blurs.
+- A mask draws a gradient or a texture as the shape of a mask of the group, so it costs the pass of that shape as a [mask](#groups-and-masks) does. A group with a mask and a blur or a shadow cuts its content inside a group of its own first, so the blur reaches the cut edge.
+
+The images of the blurs and the shadows come from the pool of the group images, so a frame that draws the same groups again allocates nothing.
+
+The table below is for the GPU time of a group that covers a screen of 1080 by 2280 pixels with each filter. Nobody measured it yet on the two modest devices it is for, so every cell is empty until a run on them fills it.
+
+| Filter | Adreno 610 | iPhone 13 |
+| --- | --- | --- |
+| None | Not measured | Not measured |
+| Colors | Not measured | Not measured |
+| `blur` of 8 units | Not measured | Not measured |
+| `dropShadow` without a blur | Not measured | Not measured |
+| `dropShadow` with a blur of 8 units | Not measured | Not measured |
+| A gradient `mask` | Not measured | Not measured |
+
+```cpp
+#include <array>
+
+#include "haylen/2d/graphics/Renderer2D.hpp"
+
+void drawCard(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics::Texture& photo) {
+    using haylen::graphics2d::Filter2D;
+    const Filter2D::Function sepia{.kind = Filter2D::Kind::Sepia, .amount = 0.6F};
+    const Filter2D::Function blur{.kind = Filter2D::Kind::Blur, .amount = 2.0F};
+    renderer.beginGroup({.filter = Filter2D::fold(std::array{sepia, blur})});
+    renderer.drawShape({.bounds = {40.0F, 40.0F, 320.0F, 200.0F}, .radii = {16.0F, 16.0F, 16.0F, 16.0F}, .texture = photo});
+    renderer.endGroup();
+}
+```
+
 ## Captures
 
 The world and screen canvases that begin inside a capture of the [frame composer](../graphics/rendering.md#frame-composition), which `graphics.beginCapture` and `graphics.endCapture` open and close, draw into its target instead of the screen, with lighting, post-processing, clips and viewports as on the screen. Each canvas is an entry of the composer, so the capture takes the canvases by their order with the entries of other renderers. A render target canvas begun inside a capture still draws into its own target, and a canvas that draws the captured texture after the capture ended shows this frame.

@@ -840,11 +840,13 @@ void Component::draw(Context& context) {
 }
 
 // The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it and the child windows it begins, such as scroll areas, take too, while popups, tooltips and the other windows of their own keep their look.
+// A plain opacity multiplies the colors of every draw, which matches a group only while nothing the node draws lies over something else it draws, so the node opens a group only for overlapping draws or for effects that need its whole image.
 // The move and the scale of the style and of a motion change only how the node looks, so its items keep their input where its layout put them.
 void Component::renderPainted(Context& context, const math::Rect& bounds) {
     const ResolvedStyle::Part& own = getStyle().getNode();
+    const bool grouped = own.isGrouped() || (own.opacity < 1.0F && drawsOverlapping());
     Transform shown = *transform;
-    shown.opacity *= own.opacity;
+    shown.opacity *= grouped ? 1.0F : own.opacity;
     shown.tint = shown.tint * own.tint;
     shown.scale = shown.scale * own.scale;
     math::Vec2 shift = own.translate;
@@ -862,16 +864,36 @@ void Component::renderPainted(Context& context, const math::Rect& bounds) {
 
     const math::Vec2 scale = context.getReshape().scale;
     drawnScale = {std::fabs(scale.x), std::fabs(scale.y)};
+
+    // The group takes everything the node draws, while the clip takes only what lies inside the box, so the shadows and the outline of the box stay whole.
+    const bool clipped = own.clip != Effects::Clip::None;
+    std::optional<std::size_t> effectIndex;
+    if (grouped || clipped) {
+        effectIndex = pushEffect(context, bounds, own, grouped ? std::optional<float>(own.opacity) : std::nullopt);
+    }
+
     const bool ownPaint = playsOwnPaint();
     if (!ownPaint) {
         playPaint(context, true);
     }
 
+    if (clipped) {
+        context.getBackend().pushEffectClip(*effectIndex);
+    }
+
     render(context, bounds.inset(getStylePadding()));
     drawDeparting(context);
 
+    if (clipped) {
+        context.getBackend().popEffectClip(*effectIndex);
+    }
+
     if (!ownPaint) {
         playPaint(context, false);
+    }
+
+    if (effectIndex) {
+        context.getBackend().popEffect(*effectIndex);
     }
 
     if (reshaping) {
@@ -896,6 +918,98 @@ void Component::drawDeparting(Context& context) {
     context.getBackend().endInert();
     focus.suspendTargets(suspended);
     std::erase_if(departing, [this](const std::unique_ptr<Component>& child) { return motions->hasDeparted(*child); });
+}
+
+// A painted box lies under what the node draws over it, and the children of the node overlap when their places meet or when one of them draws over itself. A node with many children counts as overlapping without comparing every pair.
+bool Component::drawsOverlapping() const noexcept {
+    if (getStyle().getNode().isPainted()) {
+        return true;
+    }
+
+    constexpr std::size_t kComparedChildren = 8;
+    std::array<math::Rect, kComparedChildren> areas{};
+    std::size_t count = 0;
+    for (const auto& child : children) {
+        if (!child->common.visible) {
+            continue;
+        }
+
+        if (count == kComparedChildren || child->drawsOverlapping()) {
+            return true;
+        }
+
+        const math::Rect area = child->getPlacedArea();
+        const bool meets = std::ranges::any_of(std::span(areas).first(count), [&area](const math::Rect& other) { return other.intersects(area); });
+        if (meets) {
+            return true;
+        }
+
+        areas[count] = area;
+        ++count;
+    }
+
+    return false;
+}
+
+// The place of the node among its siblings, as its layout and the offset of its transform put it.
+math::Rect Component::getPlacedArea() const noexcept {
+    return layoutBounds.translated(transform->offset);
+}
+
+// The effects lie where the transforms around the node, its own included, draw it, so its clip and its mask follow its scale.
+std::size_t Component::pushEffect(Context& context, const math::Rect& bounds, const ResolvedStyle::Part& own, std::optional<float> groupOpacity) {
+    if (!effect) {
+        effect = std::make_shared<NodeEffect>();
+    }
+
+    const Context::Reshape shape = context.getReshape();
+    const math::Rect shown = shape.apply(bounds);
+    const float scale = std::sqrt(std::fabs(shape.scale.x * shape.scale.y));
+    effect->clip = own.clip;
+    effect->bounds = shown;
+
+    const std::array<math::Vec2, 4> radii = own.radius.resolve({bounds.width, bounds.height}, context.isRightToLeft());
+    effect->shape.background.color = math::Color::white();
+    for (std::size_t index = 0; index < radii.size(); ++index) {
+        graphics2d::Box2D::Corner& corner = effect->shape.corners[index];
+        corner = own.box.corners[index];
+        corner.radius = radii[index] * shape.scale;
+    }
+
+    effect->grouped = groupOpacity.has_value();
+    if (!groupOpacity) {
+        return context.getBackend().pushEffect(effect);
+    }
+
+    graphics2d::Renderer2D::GroupOptions& group = effect->group;
+    group.opacity = *groupOpacity;
+    group.order.blend = own.blendMode;
+    group.filter = own.filter;
+    group.filter.blur *= scale;
+    if (group.filter.dropShadow) {
+        group.filter.dropShadow->offset = group.filter.dropShadow->offset * shape.scale;
+        group.filter.dropShadow->blur *= scale;
+    }
+
+    graphics::Texture picture;
+    if (own.mask && !own.mask->image.empty()) {
+        picture = context.getImage(own.mask->image, {bounds.width, bounds.height});
+    }
+
+    // A mask whose picture still loads shows nothing inside it and everything outside it, as a picture of the node that has not arrived shows nothing.
+    const bool loading = own.mask && !own.mask->gradient && !picture.isValid();
+    if (!own.mask || loading) {
+        group.mask.reset();
+        group.opacity = loading && own.mask->mode == graphics2d::Renderer2D::MaskMode::Inside ? 0.0F : group.opacity;
+        return context.getBackend().pushEffect(effect);
+    }
+
+    graphics2d::Renderer2D::GroupMask& mask = group.mask ? *group.mask : group.mask.emplace();
+    mask.area = shown;
+    mask.mode = own.mask->mode;
+    mask.gradient = own.mask->gradient;
+    mask.image = picture;
+    return context.getBackend().pushEffect(effect);
 }
 
 math::Rect Component::getAnchoredBounds(LayoutContext& layout, const math::Rect& container) {

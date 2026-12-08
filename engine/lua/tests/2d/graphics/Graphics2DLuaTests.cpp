@@ -555,6 +555,42 @@ TEST_F(Graphics2DLuaTest, DrawsGlassOverWhatLiesBehindIt) {
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawGlass({0, 0, 8, 8}, {blur = -1})").find("A glass needs a blur, a saturation, a brightness, a rim width and a refraction of zero or more."), std::string::npos);
 }
 
+// A filter folds its functions in their order, and a mask cuts a group by a gradient or a texture over its area.
+TEST_F(Graphics2DLuaTest, DrawsGroupsWithFiltersAndMasks) {
+    // clang-format off
+    const std::string body = R"(
+        graphics2d.beginWorld(graphics2d.newCamera())
+        graphics2d.drawRect({-100, -100, 200, 200}, '#FF3060A0')
+        graphics2d.beginGroup({filter = {{brightness = 1.2}, {saturate = 0.5}, {hueRotate = 0.4}, {blur = 4}, {dropShadow = {x = 2, y = 4, blur = 6, color = '#66000000'}}}, mask = {area = {0, 0, 40, 40}, gradient = {angle = math.pi / 2, colors = {'#FFFFFFFF', '#00FFFFFF'}}}, layer = 1})
+        graphics2d.drawRect({0, 0, 20, 20}, '#FF0000')
+        graphics2d.drawCircle(20, 20, 10, '#00FF00')
+        graphics2d.endGroup()
+        graphics2d.beginGroup({filter = {{colorMatrix = {0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0}}, {sepia = 0.5}}, mask = {area = {0, 0, 20, 20}, image = hero, mode = 'outside'}, blend = 'overlay', layer = 2})
+        graphics2d.drawRect({0, 0, 20, 20}, '#FF0000')
+        graphics2d.endGroup()
+        graphics2d.beginScreen()
+        graphics2d.drawGlass({10, 10, 100, 40}, {radius = 8, filter = {{blur = 12}, {grayscale = 0.5}, {contrast = 1.2}}})
+    )";
+    // clang-format on
+    EXPECT_EQ(render(body), "nil");
+
+    const auto fails = [this](const std::string& options) { return render("graphics2d.beginScreen() graphics2d.beginGroup(" + options + ")"); };
+    EXPECT_NE(fails("{filter = {blur = 4}}").find("The option \"filter\" takes a list of filter functions, such as {{blur = 4}, {saturate = 0.5}}."), std::string::npos);
+    EXPECT_NE(fails("{filter = {{glow = 1}}}").find("Item 1 of the option \"filter\" names the unknown filter function \"glow\"."), std::string::npos);
+    EXPECT_NE(fails("{filter = {{blur = 1, sepia = 1}}}").find("Item 1 of the option \"filter\" must name one filter function, and it names more."), std::string::npos);
+    EXPECT_NE(fails("{filter = {{blur = -1}}}").find("The filter function \"blur\" needs an amount of zero or more."), std::string::npos);
+    EXPECT_NE(fails("{filter = {{invert = 2}}}").find("The filter function \"invert\" needs an amount of zero or more, up to 1."), std::string::npos);
+    EXPECT_NE(fails("{filter = {{dropShadow = {y = 1}}, {dropShadow = {y = 2}}}}").find("A filter takes one drop shadow."), std::string::npos);
+    EXPECT_NE(fails("{filter = {{dropShadow = {spread = 1}}}}").find("Unknown option \"spread\"."), std::string::npos);
+    EXPECT_NE(fails("{filter = {{colorMatrix = {1, 2}}}}").find("The filter function \"colorMatrix\" takes a list of 20 numbers"), std::string::npos);
+    EXPECT_NE(fails("{mask = 5}").find("The option \"mask\" of a group takes a table"), std::string::npos);
+    EXPECT_NE(fails("{mask = {area = {0, 0, 4, 4}}}").find("The mask of a group needs a gradient or an image, and only one of them."), std::string::npos);
+    EXPECT_NE(fails("{mask = {area = {0, 0, 4, 4}, image = hero, edge = 1}}").find("Unknown option \"edge\"."), std::string::npos);
+
+    const std::string glass = render("graphics2d.beginScreen() graphics2d.drawGlass({0, 0, 8, 8}, {filter = {{dropShadow = {y = 2}}}})");
+    EXPECT_NE(glass.find("The option \"filter\" of a glass takes no drop shadow, since a glass shows what lies behind it."), std::string::npos);
+}
+
 TEST_F(Graphics2DLuaTest, DrawsGroupsAndMasks) {
     // clang-format off
     const std::string body = R"(

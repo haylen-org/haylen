@@ -276,6 +276,58 @@ void Backend::runPopFade(const ImDrawList* list, const ImDrawCmd* command) {
     call.owner->rendering->popFade();
 }
 
+// The group draws within the clip of the window around the node, so a blur or a shadow of a node in a scroll area stays inside the area.
+void Backend::runPushGroup(const ImDrawList* list, const ImDrawCmd* command) {
+    const auto call = readCall<EffectCall>(list, command);
+    const NodeEffect& effect = *call.owner->effects[call.index];
+    graphics2d::Renderer2D& renderer = *call.owner->rendering;
+    renderer.pushClip(getClip(*command));
+    renderer.beginGroup(effect.group);
+}
+
+void Backend::runPopGroup(const ImDrawList* list, const ImDrawCmd* command) {
+    const auto call = readCall<EffectCall>(list, command);
+    graphics2d::Renderer2D& renderer = *call.owner->rendering;
+    renderer.endGroup();
+    renderer.popClip();
+}
+
+// A box whose corners all round alike clips through the rounded clip of the renderer, and any other shape through a mask of the box.
+void Backend::runPushEffectClip(const ImDrawList* list, const ImDrawCmd* command) {
+    const auto call = readCall<EffectCall>(list, command);
+    const NodeEffect& effect = *call.owner->effects[call.index];
+    graphics2d::Renderer2D& renderer = *call.owner->rendering;
+    if (effect.clip == Effects::Clip::Bounds) {
+        renderer.pushClip(effect.bounds);
+    } else if (isRoundClip(effect.shape)) {
+        renderer.pushClip(effect.bounds, effect.shape.corners.front().radius.x);
+    } else {
+        renderer.pushMask({});
+        renderer.drawBox(effect.bounds, effect.shape);
+        renderer.endMaskShape();
+    }
+}
+
+void Backend::runPopEffectClip(const ImDrawList* list, const ImDrawCmd* command) {
+    const auto call = readCall<EffectCall>(list, command);
+    const NodeEffect& effect = *call.owner->effects[call.index];
+    graphics2d::Renderer2D& renderer = *call.owner->rendering;
+    if (effect.clip == Effects::Clip::Shape && !isRoundClip(effect.shape)) {
+        renderer.popMask();
+    } else {
+        renderer.popClip();
+    }
+}
+
+bool Backend::isRoundClip(const graphics2d::Box2D& shape) noexcept {
+    const graphics2d::Box2D::Corner& first = shape.corners.front();
+    // clang-format off
+    return std::ranges::all_of(shape.corners, [&first](const graphics2d::Box2D::Corner& corner) {
+        return corner.shape == graphics2d::Box2D::CornerShape::Round && corner.radius.x == first.radius.x && corner.radius.y == first.radius.x;
+    });
+    // clang-format on
+}
+
 Backend::Backend(graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData) : device(graphicsDevice), window(hostWindow), system(hostSystem), recovery(std::make_unique<Recovery>()), textSession(std::make_unique<TextSession>(hostWindow.getTextInput())), scrollArbiter(std::make_unique<ScrollArbiter>()) {
     imguiContext = ImGui::CreateContext();
     makeCurrent();
@@ -854,6 +906,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     frameTextures.clear();
     player.beginFrame();
     fades.clear();
+    effects.clear();
     renderedLists.clear();
     deferredLists.clear();
     ImGui::NewFrame();
@@ -1184,6 +1237,34 @@ void Backend::pushFade(const Fade& fade) {
 void Backend::popFade() {
     FadeCall call{.owner = this};
     ImGui::GetWindowDrawList()->AddCallback(&runPopFade, &call, sizeof(call));
+}
+
+std::size_t Backend::pushEffect(std::shared_ptr<const NodeEffect> effect) {
+    const bool grouped = effect->grouped;
+    effects.push_back(std::move(effect));
+    EffectCall call{.owner = this, .index = effects.size() - 1};
+    if (grouped) {
+        ImGui::GetWindowDrawList()->AddCallback(&runPushGroup, &call, sizeof(call));
+    }
+
+    return call.index;
+}
+
+void Backend::popEffect(std::size_t index) {
+    EffectCall call{.owner = this, .index = index};
+    if (effects[index]->grouped) {
+        ImGui::GetWindowDrawList()->AddCallback(&runPopGroup, &call, sizeof(call));
+    }
+}
+
+void Backend::pushEffectClip(std::size_t index) {
+    EffectCall call{.owner = this, .index = index};
+    ImGui::GetWindowDrawList()->AddCallback(&runPushEffectClip, &call, sizeof(call));
+}
+
+void Backend::popEffectClip(std::size_t index) {
+    EffectCall call{.owner = this, .index = index};
+    ImGui::GetWindowDrawList()->AddCallback(&runPopEffectClip, &call, sizeof(call));
 }
 
 ImTextureRef Backend::getTextureReference(const graphics::Texture& texture) {

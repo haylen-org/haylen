@@ -39,6 +39,11 @@ struct Canvas {
     // Whether the canvas belongs to a group, which renders with the canvas it draws over and is no entry of the frame composer.
     bool group = false;
 
+    // The images of the group of the canvas, and the radii in its pixels of the blurs of its filter: the blur of the group and the blur of its drop shadow, which takes the blur of the group too, where 0 blurs nothing.
+    std::size_t groupTarget = 0;
+    float blurPixels = 0.0F;
+    float shadowPixels = 0.0F;
+
     // The entry of the canvas in the frame composer, for a canvas of no group.
     std::size_t entry = 0;
 

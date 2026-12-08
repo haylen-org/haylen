@@ -224,8 +224,8 @@ TEST_F(MotionTest, DrawsASettledGuiWithoutAllocating) {
     EXPECT_EQ(trackFrames(10), empty);
 }
 
-// A hover moves its transition without allocating after its first frame, once the slots of the GUI warmed up.
-TEST_F(MotionTest, HoversWithATransitionWithoutAllocatingAfterItsFirstFrame) {
+// A hover moves its transition without allocating after its first frames, once the slots of the GUI warmed up: the first frame starts the motion, and the second draws the node faded as a group, whose image the renderer makes then.
+TEST_F(MotionTest, HoversWithATransitionWithoutAllocatingAfterItsFirstFrames) {
     auto gui = mountButton(std::string(kLinear) + R"(, "hovered": {"background": "#2E7D32", "opacity": 0.5})");
     frames(2);
     const math::Vec2 over = getBounds(*gui, "play").getCenter();
@@ -240,7 +240,7 @@ TEST_F(MotionTest, HoversWithATransitionWithoutAllocatingAfterItsFirstFrame) {
     constexpr int kMoving = 8;
     const std::size_t idle = trackFrames(kMoving);
     pointer(platform::Event::Type::MouseMove, over);
-    frames(1);
+    frames(2);
     EXPECT_EQ(gui->getMotionCount(), 1U);
     EXPECT_EQ(trackFrames(kMoving), idle);
 }
