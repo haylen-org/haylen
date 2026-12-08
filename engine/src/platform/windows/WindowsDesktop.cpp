@@ -320,6 +320,10 @@ LRESULT CALLBACK WindowsDesktop::windowProcedure(HWND window, UINT message, WPAR
             // The accessibility settings change with several of the settings that Windows announces, so every announcement reads them again.
             WindowsSystem::reportAccessibility();
             break;
+        case WM_SYSCOLORCHANGE:
+            // The colors that a contrast theme forces change with the system colors, which a person may edit while the theme stays on.
+            WindowsSystem::reportAccessibility();
+            break;
         case WM_GETOBJECT:
             if (const std::optional<LRESULT> answered = WindowsAccessibility::answer(window, wParam, lParam)) {
                 return *answered;

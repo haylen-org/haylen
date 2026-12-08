@@ -18,6 +18,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -131,9 +132,23 @@ class UiPlugin final : public core::Plugin {
     // Fires for every GUI that unmounted, once its last events reached the listeners, so what keeps state of the GUI lets go of it.
     core::Signal<const ui::Gui&> guiUnmounted;
 
-    // The theme the app chose. While the system asks for higher contrast the UI draws the high contrast theme that the chosen theme names with the sounds of the chosen theme, and while it asks for reduced transparency it draws the surfaces of the theme opaque, so `getTheme` returns the theme the UI draws. Throws for a theme whose high contrast theme the UI does not know. A theme starts loading its sounds in the background once it is added.
+    // How a change of theme reaches the screen: at once, without a duration, or as a transition that moves every resolved value from the theme on screen to the new one along a cubic Bézier easing, colors in the Oklab space and the values that cannot move, such as fonts and the styles of components, at the middle. Reduced motion of the system makes every transition instant.
+    struct ThemeTransition {
+        float duration = 0.0F;
+        ui::Theme::Bezier easing{.x1 = 0.2F, .y1 = 0.0F, .x2 = 0.0F, .y2 = 1.0F};
+    };
+
+    // The theme the app chose. While the system asks for higher contrast the UI draws the high contrast theme that the chosen theme names with the sounds of the chosen theme, while it asks for reduced transparency it draws the surfaces of the theme opaque, and while it forces its own colors it draws the color roles of the theme in those colors, so `getTheme` returns the theme the UI draws. Throws for a theme whose high contrast theme the UI does not know. A theme starts loading its sounds in the background once it is added, and a theme added again under the name of the theme on screen takes its place at once.
     void addTheme(ui::Theme theme);
-    void setTheme(std::string_view name);
+    void setTheme(std::string_view name, const ThemeTransition& transition);
+    void setTheme(std::string_view name) {
+        setTheme(name, ThemeTransition{});
+    }
+
+    // Whether a transition between two themes is moving.
+    [[nodiscard]] bool isThemeMoving() const noexcept {
+        return themeMotion.has_value();
+    }
     [[nodiscard]] const std::string& getThemeName() const noexcept {
         return themeName;
     }
@@ -178,6 +193,14 @@ class UiPlugin final : public core::Plugin {
     }
     [[nodiscard]] const std::optional<float>& getTextScale() const noexcept {
         return textScale;
+    }
+
+    // The colors that the UI draws every color role of its theme in, by the meaning of each role, or nothing to follow the colors that the system forces, such as a contrast theme of Windows or the forced colors of a browser, which is how the UI starts. An app gives its own colors for a mode of high contrast of its own, or to check how it looks in forced colors.
+    void setForcedColors(std::optional<platform::SystemColors> value) noexcept {
+        forcedColors = value;
+    }
+    [[nodiscard]] const std::optional<platform::SystemColors>& getForcedColors() const noexcept {
+        return forcedColors;
     }
 
     // Shades the screen outside the safe area and outlines it over everything, to check layouts against notches and system bars. The `debug.showSafeArea` option of `haylen.json` turns it on at start.
@@ -225,8 +248,21 @@ class UiPlugin final : public core::Plugin {
         std::uint64_t drawOrder = 0;
     };
 
-    // Builds the theme the UI draws from the chosen theme and the accessibility settings, and applies it.
-    void applyTheme(bool highContrast, bool reducedTransparency);
+    // A transition between the theme on screen when it started and the theme it moves to, with what differs between them.
+    struct ThemeMotion {
+        ui::Theme from;
+        ui::Theme to;
+        ui::Theme::Changes changes;
+        ThemeTransition transition;
+        float elapsed = 0.0F;
+        bool halfPassed = false;
+    };
+
+    // Builds the theme the UI draws from the chosen theme and the accessibility settings, and shows it at once or through a transition. Only the kinds of nodes that read a value that changed draw again.
+    void applyTheme(const platform::AccessibilitySettings& settings, const ThemeTransition& transition);
+    [[nodiscard]] ui::Theme buildShownTheme() const;
+    void showTheme(const ui::Theme::Changes& changes);
+    void advanceThemeMotion(float delta);
 
     // The conditions of the system that the blocks of styles read: its colors, its accessibility settings, the pointer of its device and the platform.
     [[nodiscard]] static ui::StyleKey getSystemConditions(core::Engine& engine);
@@ -307,7 +343,11 @@ class UiPlugin final : public core::Plugin {
     ui::Theme shownTheme = ui::Theme::dark();
     bool shownHighContrast = false;
     bool shownOpaque = false;
+    std::optional<platform::SystemColors> shownForcedColors;
+    bool motionReduced = false;
+    std::optional<ThemeMotion> themeMotion;
     std::optional<float> textScale;
+    std::optional<platform::SystemColors> forcedColors;
     std::vector<Mounted> guis;
 
     // The GUIs whose events the update delivers and those a view draws, kept between frames so they allocate nothing.

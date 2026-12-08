@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <optional>
 #include <vector>
 
@@ -14,6 +16,8 @@
 #include "haylen/ui/style/Shadow.hpp"
 
 namespace haylen::ui {
+
+class Context;
 
 // The box of a node or of a part: its background layers, border, corners, shadows, elevation and outline, and the padding, margin and sizes it takes in layout. A value that is not set comes from the layers of the style under it.
 struct BoxStyle {
@@ -69,10 +73,27 @@ struct BoxStyle {
     std::optional<float> minHeight;
     std::optional<float> maxHeight;
 
+    // The lengths that name a token of the theme, such as `space.medium` or `radius.small`, which the resolver reads from the theme of each frame, so a switch of the theme moves them.
+    enum class Slot { PaddingTop, PaddingEnd, PaddingBottom, PaddingStart, MarginTop, MarginEnd, MarginBottom, MarginStart, Width, Height, MinWidth, MaxWidth, MinHeight, MaxHeight, RadiusTopStart, RadiusTopEnd, RadiusBottomEnd, RadiusBottomStart };
+
+    static constexpr std::size_t kSlotCount = static_cast<std::size_t>(Slot::RadiusBottomStart) + 1;
+
+    std::array<std::optional<Theme::Length>, kSlotCount> tokens{};
+
     static constexpr float kMaxElevation = 5.0F;
 
-    // Sets every value that the other box sets.
+    // Sets every value that the other box sets, with the tokens of the values it sets.
     void apply(const BoxStyle& over);
+
+    // Writes the length of the theme into every value that names a token.
+    void resolveTokens(const Context& context);
+
+    // Whether a value names a token of the theme.
+    [[nodiscard]] bool hasTokens() const noexcept;
+
+    void setToken(Slot slot, Theme::Length length) noexcept {
+        tokens[static_cast<std::size_t>(slot)] = length;
+    }
 
     // Whether the box sets a value that moves what lies around it in layout, its padding, margin, sizes or border widths, and whether it sets any value at all.
     [[nodiscard]] bool hasLayoutValues() const noexcept;
@@ -83,6 +104,9 @@ struct BoxStyle {
     friend bool operator==(const BoxStyle&, const BoxStyle&) = default;
 
   private:
+    void resolveEdges(const Context& context, Edges& edges, Slot first) const;
+    void overwriteTokens(const BoxStyle& over, Slot first, Slot last);
+
     template <typename Value> static void overwrite(std::optional<Value>& value, const std::optional<Value>& other) {
         if (other) {
             value = other;

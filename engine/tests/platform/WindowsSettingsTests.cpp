@@ -2,6 +2,12 @@
 
 #include <windows.h>
 
+#include <cstdint>
+
+#include "haylen/math/Color.hpp"
+#include "haylen/platform/SystemColors.hpp"
+#include "haylen/platform/TextCurve.hpp"
+
 #include "platform/windows/WindowsSettings.hpp"
 
 namespace haylen::platform {
@@ -18,6 +24,14 @@ TEST(WindowsSettingsTest, ReadsTheAccessibilitySettingsOfTheUser) {
     HIGHCONTRASTW contrast{.cbSize = static_cast<UINT>(sizeof(HIGHCONTRASTW)), .dwFlags = 0, .lpszDefaultScheme = nullptr};
     ASSERT_NE(SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0), FALSE);
     EXPECT_EQ(settings.highContrast, (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0);
+
+    // Windows grows text of every size by its text size, and a contrast theme forces the system colors.
+    EXPECT_EQ(settings.textCurve, TextCurve::uniform(settings.textScale));
+    ASSERT_EQ(settings.forcedColors.has_value(), settings.highContrast);
+    if (settings.forcedColors) {
+        const DWORD canvas = GetSysColor(COLOR_WINDOW);
+        EXPECT_EQ(settings.forcedColors->get(SystemColors::Role::Canvas), math::Color::fromRgba8(static_cast<std::uint8_t>(canvas & 0xFFU), static_cast<std::uint8_t>((canvas >> 8U) & 0xFFU), static_cast<std::uint8_t>((canvas >> 16U) & 0xFFU)));
+    }
 }
 
 } // namespace haylen::platform

@@ -130,6 +130,9 @@ class Component {
         std::optional<text::Direction> direction;
         std::string language;
 
+        // The largest share that the text scale of the system grows the text of the node and of the nodes inside it by, such as a label in a bar of fixed height.
+        std::optional<float> maxTextScale;
+
         // The registered theme the node and its children read from, the variant of the kind and the classes of the theme that style the node, and its own style, whose theme roles the node and its children read on top of the theme around them.
         std::string theme;
         std::string variant;
@@ -767,6 +770,10 @@ class Component {
     std::unique_ptr<StyleCache> styleCache;
     const ResolvedStyle* resolvedStyle = nullptr;
     StyleKey styleKey;
+
+    // The revisions of the theme use of the kind and of the classes of the themes that the resolved styles of the node follow.
+    std::uint64_t themeRevision = 0;
+    std::uint64_t classRevision = 0;
     std::shared_ptr<const Style> pushedText;
 
     // The place of the node in the template of a collection cell.

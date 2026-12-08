@@ -1772,6 +1772,7 @@ Every kind takes these properties. A hidden node takes no room.
 | `focusWrap` | string | `'none'` | The value `'horizontal'`, `'vertical'` or `'both'` wraps a move that would leave the node around to its other side. |
 | `focusRing` | boolean | `true` | Shows the focus ring around the node and its children while they have the focus. A node that draws the focus its own way turns it off and reacts to its `focus` and `blur` events, such as a card that grows and glows. The focus still moves to it. |
 | `focusLeft`, `focusRight`, `focusUp`, `focusDown` | string | none | The id of the node the focus moves to in that direction, instead of the nearest one. A node that names itself keeps the focus in that direction. |
+| `maxTextScale` | number from 1 | unbounded | The largest factor that the text of the node and of the nodes inside it grows by with the text size of the system or `ui.setTextScale`, such as `1.5` for a title that would no longer fit at the largest sizes. |
 | `direction` | string | `'inherit'` | The value `'leftToRight'` or `'rightToLeft'` lays out the node and every node inside it in that direction, whatever the direction of the UI. The value `'inherit'` takes the direction of the parent. [Right-to-left interfaces](#right-to-left-interfaces) lists what mirrors. |
 | `language` | string | inherited | The BCP 47 tag of the language of the text of the node and of every node inside it, such as `'ar'` or `'hi'`. The shaper uses it to pick the letter forms a language prefers. It defaults to the current language of [`haylen.localization`](localization.md). |
 | `theme` | string | inherited | The name of a registered theme that the node and every node inside it draw with, whatever the active theme, such as a light card in a dark screen. A name that is not registered stops the app with `The UI has no theme named "<name>".` when the node draws. |
@@ -2045,14 +2046,33 @@ print(set, drawn)
 
 A theme holds every color, metric, font, surface and sound the components use. The engine ships the themes `dark`, which is active at start, and `light`. Each has a high contrast theme, `darkHighContrast` and `lightHighContrast`, which the UI draws instead while the system asks for higher contrast. An app adds its own themes from JSON files or Lua tables. The active theme also styles the windows of [`haylen.imgui`](imgui.md). The [UI guide](../ui/ui.md#give-it-a-look) explains how to design a theme.
 
-### ui.setTheme(name)
+### ui.setTheme(name, options)
 
-Switches every GUI and every [`haylen.imgui`](imgui.md) window to the registered theme `name`. An unknown name raises `The UI has no theme named "<name>".`.
+Switches every GUI and every [`haylen.imgui`](imgui.md) window to the registered theme `name`, at once or through a transition. Only the kinds of nodes that read a value that changed draw again, and the focus, the scroll and the selection stay. An unknown name raises `The UI has no theme named "<name>".`. The [styles guide](../ui/styles.md#switching-themes) explains the transition.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `transition` | string, number or table | `'none'` | How the switch moves: `'none'` at once, a duration of the theme such as `'motion.medium'`, a number of seconds from 0 to 10, or a table with its `duration`, `'motion.medium'` by default, and its `easing`, an easing of the theme such as `'motion.emphasized'` or the four numbers of a cubic Bézier curve, `'motion.standard'` by default. Reduced motion of the system makes every transition instant. |
+
+A wrong transition raises `The duration of a theme transition must be a number of seconds or a duration of the theme: "motion.short", "motion.medium" or "motion.long".`, `The duration of a theme transition must be from 0 to 10 seconds.` or `The easing of a theme transition must be an easing of the theme, such as "motion.standard" or "motion.emphasized", or the four numbers of a cubic Bezier.`.
 
 ```lua
 local ui = require('haylen.ui')
 
 ui.setTheme('light')
+ui.setTheme('dark', {transition = {duration = 'motion.long', easing = 'motion.emphasized'}})
+```
+
+### ui.themeToken(name)
+
+Returns the value of a token of the theme on screen: a space or a radius such as `'space.medium'` and a duration such as `'motion.medium'` as a number, an easing such as `'motion.standard'` as its four numbers, a spring such as `'motion.bouncy'` as `{stiffness, damping, mass}`, a step of the type scale such as `'type.bodyLarge'` as `{font, size, weight, italic}`, a level such as `'elevation.2'` as `{key, ambient, tint}`, whose shadows hold `x`, `y`, `blur`, `spread`, `opacity` and the `color` role, and a color of the palette such as `'palette.brand'` as a color. An unknown token raises `The theme has no token named "<name>".` with the kinds of tokens, and a color the palette lacks raises `The palette of the theme has no color named "<name>".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local gap = ui.themeToken('space.medium')
+local title = ui.themeToken('type.titleLarge')
+print('Titles draw at ' .. title.size .. ' with the weight ' .. title.weight .. '.')
 ```
 
 ### ui.theme()
@@ -2126,6 +2146,9 @@ A theme file is a JSON object in the package assets. It starts from a base theme
 | `imageFilter` | string | The texture filter of the pictures components show: `'nearest'`, the default, for pixel art, or `'linear'` for painted art that the screen scales. It covers the pictures of `image`, `icon`, `imageButton`, `avatar`, `circularProgress` and the touch controls. A switch to a theme with another filter loads the pictures again. |
 | `components` | object | Kinds mapped to their [styles](#styles), each with `variants`, which maps the names of variants to their styles, such as `{"button": {"radius": 999, "variants": {"primary": {"elevation": 1}}}}`. A kind that the UI does not know raises `The theme "<name>" styles the component "<kind>", which the UI does not know.`, and a style raises the errors of [styles](#styles) for the property `components.<kind>` of a `theme`. |
 | `classes` | object | Class names mapped to the [styles](#styles) that the nodes with the class in `class` take, over the component styles of the theme and under their own style. |
+| `palette` | object | Names mapped to colors, or to objects of more names, such as `{"brand": "#FF2F6FDE", "blue": {"500": "#FF2F6FDE"}}`, which the colors of the theme and the colors of styles name as `palette.brand` and `palette.blue.500`. |
+| `tokens` | object | The `space`, `radius`, `elevation`, `motion` and `type` tokens and the `density`, which the [styles guide](../ui/styles.md#tokens-and-themes) explains. |
+| `forcedColors` | object | Color roles mapped to the color of the system they take while the system forces its colors, `canvas`, `canvasText`, `linkText`, `grayText`, `highlight`, `highlightText`, `buttonFace` or `buttonText`, or to `{"color": name, "alpha": number}` for a role that only tints. |
 | `highContrast` | string or `false` | The name of the theme the UI draws while the system asks for higher contrast, or `false` to keep this theme. A theme that leaves it out takes the one of its base. So themes built on `dark` and `light` switch to `darkHighContrast` and `lightHighContrast`. |
 
 Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnoticed. A theme raises these errors:
@@ -2311,6 +2334,7 @@ Colors are `'#RRGGBB'` or `'#AARRGGBB'` strings. The accent and the four tones `
 | `informationBackground` | `#263AA8E0` | `#1F2A8CC0` | The subtle background of the information tone. |
 | `informationText` | `#FF7FCBF2` | `#FF1D6A93` | The text of the information tone. |
 | `glass` | `#8C1B1E2B` | `#8CFFFFFF` | The tint of [glass surfaces](#glass-surfaces), mixed over what lies behind them by its alpha. An opaque glass color draws them as plain surfaces. |
+| `surfaceTint` | `#FF4C7DFF` | `#FF3A66E0` | The color a surface takes over its background by the tint of its level of elevation, which dark themes use more than shadows. |
 
 ### ui.themeColor(role)
 
@@ -2874,7 +2898,19 @@ The UI follows the [accessibility settings](accessibility.md) of the system with
 
 - While the system asks for higher contrast, the UI draws the theme that the `highContrast` key of the chosen theme names.
 - While the system asks for reduced transparency, it draws the colors `window`, `panel`, `raised`, `tooltip` and `glass` of the theme opaque, so [glass surfaces](#glass-surfaces) draw as plain ones.
-- Its text follows the text size of the system, until the app sets a text scale of its own with `ui.setTextScale`.
+- While the system forces its own colors, it draws every color role in one of those colors, as the `forcedColors` of the theme maps them, until the app gives colors of its own with `ui.setForcedColors`.
+- Its text follows the text size of the system along the curve of the system, so each step of the type scale grows by its own factor, until the app sets a text scale of its own with `ui.setTextScale`. A node bounds the growth of its text with `maxTextScale`.
+
+### ui.setForcedColors(colors)
+
+Draws every color role of the themes in forced colors that the app gives, by the meaning of each role, as the UI does while the system forces its own colors, such as for a contrast mode of the app or to check how it looks in that mode. The `colors` table gives every color of the system, `canvas`, `canvasText`, `linkText`, `grayText`, `highlight`, `highlightText`, `buttonFace` and `buttonText`, and `'system'` follows the colors that the system forces again, which is how the UI starts. A table without a color raises `The forced colors of the UI need the color "<name>".`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.setForcedColors({canvas = '#000000', canvasText = '#FFFFFF', linkText = '#FFFF00', grayText = '#3FF23F', highlight = '#1AEBFF', highlightText = '#000000', buttonFace = '#000000', buttonText = '#FFFFFF'})
+ui.setForcedColors('system')
+```
 
 ### ui.setTextScale(scale)
 

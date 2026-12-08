@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -19,6 +20,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "ui/ScrollArbiter.hpp"
 
@@ -106,6 +108,7 @@ void Context::popStyle() {
 }
 
 math::Color Context::getColor(Theme::Color role) const noexcept {
+    noteRead(role);
     return findColor(role, layers.size());
 }
 
@@ -114,12 +117,13 @@ math::Color Context::findColor(Theme::Color role, std::size_t end) const noexcep
     for (std::size_t index = end; index-- > 0;) {
         const Layer& layer = layers[index];
         if (layer.style != nullptr) {
-            if (const std::optional<Style::Color>& color = layer.style->findColor(role)) {
+            if (const std::optional<Style::RoleColor>& color = layer.style->findColor(role)) {
                 if (const auto* own = std::get_if<math::Color>(&*color)) {
                     return *own;
                 }
 
                 const Theme::Color named = *std::get_if<Theme::Color>(&*color);
+                noteRead(named);
                 return layer.theme != nullptr ? layer.theme->getColor(named) : findColor(named, index);
             }
         }
@@ -143,6 +147,7 @@ const Theme& Context::getTheme() const noexcept {
 }
 
 float Context::getMetric(Theme::Metric role) const noexcept {
+    noteRead(role);
     return resolve<float>([role](const Style& style) { return style.findMetric(role); }, [role](const Theme& theme) { return theme.getMetric(role); });
 }
 
@@ -187,6 +192,7 @@ void Context::carryItem() noexcept {
 
 // A style that sets a surface paints it with its image, or with flat colors while the image loads or when the style asks for them.
 const Theme::Image* Context::getSurface(Theme::Surface role) const {
+    noteRead(role);
     for (auto layer = layers.rbegin(); layer != layers.rend(); ++layer) {
         if (layer->style != nullptr && layer->style->hasSurface(role)) {
             return layer->style->findSurface(role, sources.textures);
@@ -222,6 +228,7 @@ const Theme::Cue* Context::findSound(Theme::Sound role) const noexcept {
 }
 
 const std::string& Context::getFontName(Theme::Font role) const noexcept {
+    noteRead(role);
     // clang-format off
     const auto fromStyle = [role](const Style& style) -> std::optional<const std::string*> {
         const std::optional<std::string>& font = style.getFont(role).font;
@@ -238,18 +245,95 @@ const std::string& Context::getFontName(Theme::Font role) const noexcept {
 }
 
 float Context::getFontSize(Theme::Font role) const noexcept {
-    return textScale * resolve<float>([role](const Style& style) { return style.getFont(role).size; }, [role](const Theme& theme) { return theme.getFont(role).size; });
+    return scaleText(getBaseFontSize(role), Theme::getFamily(role));
+}
+
+float Context::getBaseFontSize(Theme::Font role) const noexcept {
+    noteRead(role);
+    return resolve<float>([role](const Style& style) { return style.getFont(role).size; }, [role](const Theme& theme) { return theme.getFont(role).size; });
+}
+
+// The curves of the platforms are in points of the screen, so the size goes into points and back, and the bound of the nodes around it keeps the size within its share of the size without the text scale.
+float Context::scaleText(float size, platform::TextCurve::Family family) const noexcept {
+    const float pointsPerUnit = backend.getPointsPerUnit();
+    if (!(pointsPerUnit > 0.0F)) {
+        return size * std::min(textCurve.getFactor(), maxTextScale);
+    }
+
+    const float scaled = textCurve.apply(family, size * pointsPerUnit) / pointsPerUnit;
+    return std::min(scaled, size * maxTextScale);
+}
+
+float Context::getLength(Theme::Length token) const noexcept {
+    noteRead(token);
+    return getTheme().getLength(token);
+}
+
+math::Color Context::getPaletteColor(std::string_view name) const {
+    noteRead(Theme::Tokens::kPalette);
+    const Theme& theme = getTheme();
+    const math::Color* color = theme.findPaletteColor(name);
+    if (color == nullptr) {
+        throw std::invalid_argument("A style names the palette color \"" + std::string(Theme::kPalettePrefix) + std::string(name) + "\", which the palette of the theme \"" + theme.getName() + "\" does not hold.");
+    }
+
+    return *color;
+}
+
+// A level the theme leaves to the metrics casts one shadow in the color `shadow` that grows with the level, nearer and lighter at a lower level, so level 2 casts the shadow of a dialog. A level between two levels takes the line between their shadows.
+Theme::Elevation Context::getElevation(float level) const noexcept {
+    const float bounded = std::clamp(level, 0.0F, static_cast<float>(Theme::kElevationCount - 1));
+    const auto lower = static_cast<std::size_t>(std::floor(bounded));
+    const std::size_t upper = std::min(lower + 1, Theme::kElevationCount - 1);
+    noteRead(Theme::Tokens::kElevationStart + lower);
+    noteRead(Theme::Tokens::kElevationStart + upper);
+    const Theme& theme = getTheme();
+    const std::optional<Theme::Elevation>& first = theme.getElevation(lower);
+    const std::optional<Theme::Elevation>& second = theme.getElevation(upper);
+    if (first && second) {
+        const float share = bounded - static_cast<float>(lower);
+        return Theme::lerpElevation(*first, *second, share);
+    }
+
+    const float lift = bounded * 0.5F;
+    const float size = getMetric(Theme::Metric::ShadowSize) * lift;
+    const Theme::Cast key{.x = 0.0F, .y = getMetric(Theme::Metric::ShadowOffset) * lift, .blur = size * 2.0F, .spread = 0.0F, .opacity = lift, .color = Theme::Color::Shadow};
+    return {.key = key, .ambient = {}, .tint = 0.0F};
+}
+
+const Theme::TypeStyle& Context::getType(Theme::TypeRole role) const noexcept {
+    noteRead(role);
+    return getTheme().getType(role);
+}
+
+void Context::changeTheme(const Theme::Changes& changes, ComponentRegistry& components) {
+    if (changes.images) {
+        changeLayoutEnvironment();
+    }
+
+    if (changes.classes) {
+        ++classRevision;
+    }
+
+    if (changes.tokens.getLayout().any()) {
+        ++layoutRevision;
+    }
+
+    components.changeTheme(changes, ++themeRevision);
 }
 
 bool Context::isFontBold(Theme::Font role) const noexcept {
+    noteRead(role);
     return resolve<bool>([role](const Style& style) { return style.getFont(role).bold; }, [role](const Theme& theme) { return theme.getFont(role).bold; });
 }
 
 bool Context::isFontItalic(Theme::Font role) const noexcept {
+    noteRead(role);
     return resolve<bool>([role](const Style& style) { return style.getFont(role).italic; }, [role](const Theme& theme) { return theme.getFont(role).italic; });
 }
 
 bool Context::hasLigatures(Theme::Font role) const noexcept {
+    noteRead(role);
     return resolve<bool>([role](const Style& style) { return style.getFont(role).ligatures; }, [role](const Theme& theme) { return theme.getFont(role).ligatures; });
 }
 
@@ -420,6 +504,8 @@ void Context::beginFrame(double now, float delta) noexcept {
     time = now;
     deltaSeconds = delta;
     frameRequested = false;
+    reading = nullptr;
+    maxTextScale = std::numeric_limits<float>::infinity();
 }
 
 void Context::revealNode(const core::Json& arguments) {

@@ -3,6 +3,7 @@
 #include <array>
 #include <string>
 
+#include "haylen/platform/TextCurve.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/NativeHost.hpp"
@@ -85,7 +86,8 @@ void LinuxSettings::apply(std::string_view space, std::string_view key, void* va
         accessibility.reducedMotion = getUint32(value) == kReducedMotion;
         NativeHost::getSystemState().setAccessibility(accessibility);
     } else if (space == kInterface && key == kTextScaling && isOfType(value, "d") != 0) {
-        accessibility.textScale = static_cast<float>(getDouble(value));
+        accessibility.textCurve = TextCurve::uniform(static_cast<float>(getDouble(value)));
+        accessibility.textScale = accessibility.textCurve.getFactor();
         NativeHost::getSystemState().setAccessibility(accessibility);
     }
 
