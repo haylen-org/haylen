@@ -22,6 +22,7 @@
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Scrollbar.hpp"
+#include "haylen/ui/motion/Interpolation.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 
 namespace haylen::ui {
@@ -1048,9 +1049,9 @@ void Theme::setEasing(Easing token, Bezier value) {
 }
 
 void Theme::setSpring(Spring token, SpringValues value) {
-    const bool valid = value.stiffness > 0.0F && std::isfinite(value.stiffness) && value.damping >= 0.0F && std::isfinite(value.damping) && value.mass > 0.0F && std::isfinite(value.mass);
+    const bool valid = value.stiffness > 0.0F && std::isfinite(value.stiffness) && value.damping > 0.0F && std::isfinite(value.damping) && value.mass > 0.0F && std::isfinite(value.mass);
     if (!valid) {
-        throw std::invalid_argument("A spring of a theme needs a positive stiffness and mass and a damping that is not negative.");
+        throw std::invalid_argument("A spring of a theme needs a positive stiffness, damping and mass, since a spring without damping never comes to rest.");
     }
 
     springs[static_cast<std::size_t>(token)] = value;
@@ -1196,55 +1197,6 @@ Theme::Changes Theme::compare(const Theme& from, const Theme& to) {
     return changes;
 }
 
-// Colors blend in the Oklab space of CSS Color 4 with premultiplied alpha, so a change from blue to yellow never passes through gray.
-math::Color Theme::lerpColor(math::Color from, math::Color to, float share) noexcept {
-    const float alpha = from.a + (to.a - from.a) * share;
-    if (alpha <= 0.0F) {
-        return math::Color::transparent();
-    }
-
-    const std::array<float, 3> first = toOklab(from);
-    const std::array<float, 3> second = toOklab(to);
-    std::array<float, 3> mixed{};
-    for (std::size_t index = 0; index < mixed.size(); ++index) {
-        mixed[index] = (first[index] * from.a + (second[index] * to.a - first[index] * from.a) * share) / alpha;
-    }
-
-    return fromOklab(mixed, alpha);
-}
-
-std::array<float, 3> Theme::toOklab(math::Color color) noexcept {
-    const float red = toLinear(color.r);
-    const float green = toLinear(color.g);
-    const float blue = toLinear(color.b);
-    const float longCone = std::cbrt(0.4122214708F * red + 0.5363325363F * green + 0.0514459929F * blue);
-    const float mediumCone = std::cbrt(0.2119034982F * red + 0.6806995451F * green + 0.1073969566F * blue);
-    const float shortCone = std::cbrt(0.0883024619F * red + 0.2817188376F * green + 0.6299787005F * blue);
-    const float lightness = 0.2104542553F * longCone + 0.7936177850F * mediumCone - 0.0040720468F * shortCone;
-    const float greenRed = 1.9779984951F * longCone - 2.4285922050F * mediumCone + 0.4505937099F * shortCone;
-    const float blueYellow = 0.0259040371F * longCone + 0.7827717662F * mediumCone - 0.8086757660F * shortCone;
-    return {lightness, greenRed, blueYellow};
-}
-
-math::Color Theme::fromOklab(const std::array<float, 3>& lab, float alpha) noexcept {
-    const float longCone = std::pow(lab[0] + 0.3963377774F * lab[1] + 0.2158037573F * lab[2], 3.0F);
-    const float mediumCone = std::pow(lab[0] - 0.1055613458F * lab[1] - 0.0638541728F * lab[2], 3.0F);
-    const float shortCone = std::pow(lab[0] - 0.0894841775F * lab[1] - 1.2914855480F * lab[2], 3.0F);
-    const float red = 4.0767416621F * longCone - 3.3077115913F * mediumCone + 0.2309699292F * shortCone;
-    const float green = -1.2684380046F * longCone + 2.6097574011F * mediumCone - 0.3413193965F * shortCone;
-    const float blue = -0.0041960863F * longCone - 0.7034186147F * mediumCone + 1.7076147010F * shortCone;
-    return {std::clamp(toSrgb(red), 0.0F, 1.0F), std::clamp(toSrgb(green), 0.0F, 1.0F), std::clamp(toSrgb(blue), 0.0F, 1.0F), alpha};
-}
-
-float Theme::toLinear(float channel) noexcept {
-    return channel <= 0.04045F ? channel / 12.92F : std::pow((channel + 0.055F) / 1.055F, 2.4F);
-}
-
-float Theme::toSrgb(float channel) noexcept {
-    const float bounded = std::max(channel, 0.0F);
-    return bounded <= 0.0031308F ? bounded * 12.92F : 1.055F * std::pow(bounded, 1.0F / 2.4F) - 0.055F;
-}
-
 float Theme::lerpNumber(float from, float to, float share) noexcept {
     return from + (to - from) * share;
 }
@@ -1264,7 +1216,7 @@ Theme Theme::lerp(const Theme& from, const Theme& to, float share) {
 
     Theme theme = share < 0.5F ? from : to;
     for (std::size_t index = 0; index < kColorCount; ++index) {
-        theme.colors[index] = lerpColor(from.colors[index], to.colors[index], share);
+        theme.colors[index] = Interpolation::lerpColor(from.colors[index], to.colors[index], share);
     }
 
     for (std::size_t index = 0; index < kMetricCount; ++index) {
@@ -1298,7 +1250,7 @@ Theme Theme::lerp(const Theme& from, const Theme& to, float share) {
         const math::Color* first = from.findPaletteColor(name);
         const math::Color* second = to.findPaletteColor(name);
         if (first != nullptr && second != nullptr) {
-            color = lerpColor(*first, *second, share);
+            color = Interpolation::lerpColor(*first, *second, share);
         }
     }
 

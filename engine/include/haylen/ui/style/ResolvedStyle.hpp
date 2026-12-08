@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -9,8 +11,10 @@
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Style.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/motion/Transition.hpp"
 #include "haylen/ui/style/Corners.hpp"
 
 namespace haylen::ui {
@@ -40,6 +44,13 @@ class ResolvedStyle final {
         float opacity = 1.0F;
         math::Color tint = math::Color::white();
 
+        // The move and the scale around the center of the part that change only how it looks.
+        math::Vec2 translate{};
+        math::Vec2 scale{1.0F, 1.0F};
+
+        // The transition of each property as a place in the transitions of the style counted from 1, where 0 changes the property at once.
+        std::array<std::uint8_t, Transition::kPropertyCount> transitions{};
+
         // Whether the box paints anything.
         [[nodiscard]] bool isPainted() const noexcept;
     };
@@ -57,6 +68,26 @@ class ResolvedStyle final {
     [[nodiscard]] std::vector<Part>& getParts() noexcept {
         return parts;
     }
+    [[nodiscard]] const std::vector<Part>& getParts() const noexcept {
+        return parts;
+    }
+
+    // How a property of a part moves when the style changes to this one, or null when it changes at once.
+    [[nodiscard]] const Transition* findTransition(const Part& part, Transition::Property property) const noexcept {
+        const std::uint8_t place = part.transitions[static_cast<std::size_t>(property)];
+        return place != 0 ? &transitions[place - 1U] : nullptr;
+    }
+
+    // Whether any property of the node or of a part moves when the style changes to this one.
+    [[nodiscard]] bool hasTransitions() const noexcept {
+        return !transitions.empty();
+    }
+
+    // Gives a property of a part a transition, which the parts that move alike share.
+    void setTransition(Part& part, Transition::Property property, const Transition& transition);
+    void clearTransitions() noexcept {
+        transitions.clear();
+    }
 
     // The theme roles the node and every node inside it read their text from, which hold the text values of the node, or null when the node sets none.
     [[nodiscard]] const std::shared_ptr<const Style>& getTextRoles() const noexcept {
@@ -68,6 +99,7 @@ class ResolvedStyle final {
 
   private:
     std::vector<Part> parts;
+    std::vector<Transition> transitions;
     std::shared_ptr<const Style> textRoles;
 };
 

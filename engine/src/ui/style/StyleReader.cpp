@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <span>
@@ -36,13 +37,19 @@ void StyleReader::read(const core::Json& value, std::string_view path, Component
     readPart(value, std::string(path), style.getNode(), &style);
 }
 
-// A key is a value, a block of states and conditions or, at the top of the style, a section of theme roles or a part, whose table holds values and blocks of its own.
+// A key is a value, a block of states and conditions, the values of an edge of the life of the node or, at the top of the style, a section of theme roles or a part, whose table holds values and blocks of its own.
 void StyleReader::readPart(const core::Json& table, const std::string& path, PartStyle& part, ComponentStyle* style) {
     PropertyReader reader(table, path);
     readValues(reader, part.getBase());
 
     for (const auto& [key, value] : table.items()) {
         if (isValueKey(key) || (style != nullptr && isRoleKey(key))) {
+            continue;
+        }
+
+        if (isEdgeKey(key)) {
+            const auto edge = std::ranges::find(kEdgeKeys, std::string_view(key), &std::pair<std::string_view, PartStyle::Edge>::first);
+            readEdge(value, path + "." + key, edge->second, part);
             continue;
         }
 
@@ -79,6 +86,25 @@ void StyleReader::readValues(PropertyReader& reader, StyleBlock& block) {
     readBox(reader, block.box);
     readText(reader, block.text);
     readEffects(reader, block.effects);
+    readMotion(reader, block.motion);
+}
+
+// The values of an edge are values only, without blocks or transitions, since the node moves between them and its style with the transitions of its style.
+void StyleReader::readEdge(const core::Json& value, const std::string& path, PartStyle::Edge edge, PartStyle& part) {
+    if (!value.is_object()) {
+        throw std::invalid_argument(PropertyReader::describeProperty(path) + " must be a table of the style values the node moves from as it appears or to as it disappears.");
+    }
+
+    PropertyReader reader(value, path);
+    StyleBlock values;
+    readValues(reader, values);
+    for (const auto& [inner, ignored] : value.items()) {
+        if (!isValueKey(inner) || inner == "transition" || inner == "transitions") {
+            reader.fail(inner, "is not a style value that a node appears from or disappears to");
+        }
+    }
+
+    part.setEdge(edge, std::move(values));
 }
 
 void StyleReader::readBox(PropertyReader& reader, BoxStyle& box) {
@@ -200,10 +226,245 @@ void StyleReader::readEffects(PropertyReader& reader, Effects& effects) {
     if (const core::Json* value = reader.take("tint", none)) {
         effects.tint = requireColor(reader, "tint", *value);
     }
+
+    if (const core::Json* value = reader.take("transform", none)) {
+        readTransform(reader, *value, effects);
+    }
+}
+
+// A transform moves the node by `translateX` and `translateY` and scales it around its center by `scale`, or by `scaleX` and `scaleY` apart.
+void StyleReader::readTransform(const PropertyReader& reader, const core::Json& value, Effects& effects) {
+    constexpr std::string_view kProblem = "must be a table with \"translateX\", \"translateY\" and \"scale\", or \"scaleX\" and \"scaleY\"";
+    if (!value.is_object()) {
+        reader.fail("transform", kProblem);
+    }
+
+    requireKeys(reader, "transform", value, {"translateX", "translateY", "scale", "scaleX", "scaleY"});
+    if (value.contains("scale") && (value.contains("scaleX") || value.contains("scaleY"))) {
+        reader.fail("transform", "takes either \"scale\" or \"scaleX\" and \"scaleY\"");
+    }
+
+    const float scale = readTransformNumber(reader, value, "scale", 1.0F);
+    effects.translate = math::Vec2{readTransformNumber(reader, value, "translateX", 0.0F), readTransformNumber(reader, value, "translateY", 0.0F)};
+    effects.scale = math::Vec2{readTransformNumber(reader, value, "scaleX", scale), readTransformNumber(reader, value, "scaleY", scale)};
+}
+
+float StyleReader::readTransformNumber(const PropertyReader& reader, const core::Json& value, std::string_view name, float fallback) {
+    const auto found = value.find(name);
+    if (found == value.end()) {
+        return fallback;
+    }
+
+    return readNumber(reader, "transform", *found, "must give its translations and its scales as numbers", std::numeric_limits<float>::lowest());
+}
+
+// A transition that names properties moves only those, and the transitions of single properties take precedence over it.
+void StyleReader::readMotion(PropertyReader& reader, MotionStyle& motion) {
+    const Invalidation none;
+    if (const core::Json* value = reader.take("transition", none)) {
+        const Transition transition = readTransition(reader, "transition", *value);
+        const auto properties = value->is_object() ? value->find("properties") : value->end();
+        if (!value->is_object() || properties == value->end()) {
+            motion.transition = transition;
+        } else {
+            if (!properties->is_array() || properties->empty()) {
+                reader.fail("transition", "must name its properties as a list such as {\"background\", \"opacity\"}");
+            }
+
+            for (const core::Json& name : *properties) {
+                const std::optional<Transition::Property> property = name.is_string() ? Transition::propertyFromName(name.get_ref<const std::string&>()) : std::nullopt;
+                if (!property) {
+                    reader.fail("transition", "names a property that does not move, while its properties are among \"background\", \"border\", \"radius\", \"shadows\", \"outline\", \"color\", \"opacity\", \"tint\", \"transform\", \"padding\", \"margin\", \"width\" and \"height\"");
+                }
+
+                motion.transitions[static_cast<std::size_t>(*property)] = transition;
+            }
+        }
+    }
+
+    const core::Json* value = reader.take("transitions", none);
+    if (value == nullptr) {
+        return;
+    }
+
+    if (!value->is_object()) {
+        reader.fail("transitions", "must be a table of the transitions of single properties, such as {background = \"motion.short\"}");
+    }
+
+    for (const auto& [name, entry] : value->items()) {
+        const std::optional<Transition::Property> property = Transition::propertyFromName(name);
+        if (!property) {
+            reader.fail("transitions", std::format("names \"{}\", which is not a property that moves, while its properties are among \"background\", \"border\", \"radius\", \"shadows\", \"outline\", \"color\", \"opacity\", \"tint\", \"transform\", \"padding\", \"margin\", \"width\" and \"height\"", name));
+        }
+
+        if (entry.is_object() && entry.contains("properties")) {
+            reader.fail("transitions", "gives a property a transition with \"properties\", which only \"transition\" takes");
+        }
+
+        motion.transitions[static_cast<std::size_t>(*property)] = readTransition(reader, "transitions", entry);
+    }
+}
+
+// A curve that names neither its duration nor its easing takes the `motion.medium` duration and the `motion.standard` easing of the theme.
+Transition StyleReader::readTransition(const PropertyReader& reader, std::string_view key, const core::Json& value) {
+    constexpr std::string_view kProblem = "must be \"none\", a number of seconds, a duration or a spring of the theme such as \"motion.short\" or \"motion.snappy\", or a table with \"duration\", \"delay\", \"easing\" or \"spring\" and \"motion\"";
+    Transition transition;
+    if (value.is_string()) {
+        return readTransitionText(reader, key, value.get_ref<const std::string&>());
+    }
+
+    if (value.is_number()) {
+        transition.duration = readNumber(reader, key, value, kProblem, 0.0F);
+        transition.easingToken = Theme::Easing::Standard;
+        return transition;
+    }
+
+    if (!value.is_object()) {
+        reader.fail(key, kProblem);
+    }
+
+    requireKeys(reader, key, value, {"duration", "delay", "easing", "spring", "motion", "properties"});
+    if (value.contains("spring") && (value.contains("easing") || value.contains("duration"))) {
+        reader.fail(key, "takes a \"duration\" and an \"easing\", or a \"spring\", which has no duration of its own");
+    }
+
+    if (const auto spring = value.find("spring"); spring != value.end()) {
+        transition.timing = Transition::Timing::Spring;
+        transition.spring = readSpring(reader, key, *spring, transition);
+    } else {
+        transition.durationToken = Theme::Duration::Medium;
+        transition.easingToken = Theme::Easing::Standard;
+    }
+
+    if (const auto duration = value.find("duration"); duration != value.end()) {
+        transition.durationToken.reset();
+        transition.duration = readSeconds(reader, key, *duration, transition.durationToken);
+    }
+
+    if (const auto delay = value.find("delay"); delay != value.end()) {
+        transition.delay = readSeconds(reader, key, *delay, transition.delayToken);
+    }
+
+    if (const auto easing = value.find("easing"); easing != value.end()) {
+        transition.easingToken.reset();
+        transition.easing = readEasing(reader, key, *easing, transition);
+    }
+
+    if (const auto motion = value.find("motion"); motion != value.end()) {
+        const std::optional<Transition::Category> category = motion->is_string() ? Transition::categoryFromName(motion->get_ref<const std::string&>()) : std::nullopt;
+        if (!category) {
+            reader.fail(key, "must give its motion as \"decorative\" or \"essential\"");
+        }
+
+        transition.category = *category;
+    }
+
+    return transition;
+}
+
+Transition StyleReader::readTransitionText(const PropertyReader& reader, std::string_view key, const std::string& text) {
+    if (text == "none") {
+        return {};
+    }
+
+    const std::string_view name = text.starts_with(Theme::kMotionPrefix) ? std::string_view(text).substr(Theme::kMotionPrefix.size()) : std::string_view();
+    Transition transition;
+    if (const std::optional<Theme::Duration> duration = Theme::durationFromName(name)) {
+        transition.durationToken = duration;
+        transition.easingToken = Theme::Easing::Standard;
+        return transition;
+    }
+
+    if (const std::optional<Theme::Spring> spring = Theme::springFromName(name)) {
+        transition.timing = Transition::Timing::Spring;
+        transition.springToken = spring;
+        return transition;
+    }
+
+    reader.fail(key, "must name a duration of the theme such as \"motion.short\", \"motion.medium\" or \"motion.long\", or a spring of the theme such as \"motion.snappy\" or \"motion.bouncy\"");
+}
+
+float StyleReader::readSeconds(const PropertyReader& reader, std::string_view key, const core::Json& value, std::optional<Theme::Duration>& token) {
+    if (!value.is_string()) {
+        return readNumber(reader, key, value, "must give its duration and its delay as a number of seconds or a duration of the theme such as \"motion.short\"", 0.0F);
+    }
+
+    const std::string& text = value.get_ref<const std::string&>();
+    token = text.starts_with(Theme::kMotionPrefix) ? Theme::durationFromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
+    if (!token) {
+        reader.fail(key, "must give its duration and its delay as a number of seconds or a duration of the theme such as \"motion.short\"");
+    }
+
+    return 0.0F;
+}
+
+// An easing is an easing of the theme or the four numbers of a cubic Bézier curve, whose x values lie from 0 to 1.
+Theme::Bezier StyleReader::readEasing(const PropertyReader& reader, std::string_view key, const core::Json& value, Transition& transition) {
+    constexpr std::string_view kProblem = "must give its easing as an easing of the theme such as \"motion.standard\", or as the four numbers x1, y1, x2 and y2 of a cubic Bézier curve whose x values lie from 0 to 1";
+    if (value.is_string()) {
+        const std::string& text = value.get_ref<const std::string&>();
+        transition.easingToken = text.starts_with(Theme::kMotionPrefix) ? Theme::easingFromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
+        if (!transition.easingToken) {
+            reader.fail(key, kProblem);
+        }
+
+        return {};
+    }
+
+    if (!value.is_array() || value.size() != 4) {
+        reader.fail(key, kProblem);
+    }
+
+    std::array<float, 4> numbers{};
+    for (std::size_t index = 0; index < numbers.size(); ++index) {
+        numbers[index] = readNumber(reader, key, value[index], kProblem, std::numeric_limits<float>::lowest());
+    }
+
+    if (numbers[0] < 0.0F || numbers[0] > 1.0F || numbers[2] < 0.0F || numbers[2] > 1.0F) {
+        reader.fail(key, kProblem);
+    }
+
+    return {.x1 = numbers[0], .y1 = numbers[1], .x2 = numbers[2], .y2 = numbers[3]};
+}
+
+// A spring is a spring of the theme or a table with its `stiffness` and its `mass` above 0 and its `damping` from 0, where a damping of 0 never settles.
+Theme::SpringValues StyleReader::readSpring(const PropertyReader& reader, std::string_view key, const core::Json& value, Transition& transition) {
+    constexpr std::string_view kProblem = "must give its spring as a spring of the theme such as \"motion.snappy\", or as a table with \"stiffness\" and \"mass\" above 0 and \"damping\" above 0";
+    if (value.is_string()) {
+        const std::string& text = value.get_ref<const std::string&>();
+        transition.springToken = text.starts_with(Theme::kMotionPrefix) ? Theme::springFromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
+        if (!transition.springToken) {
+            reader.fail(key, kProblem);
+        }
+
+        return {};
+    }
+
+    if (!value.is_object()) {
+        reader.fail(key, kProblem);
+    }
+
+    requireKeys(reader, key, value, {"stiffness", "damping", "mass"});
+    Theme::SpringValues spring{.stiffness = 0.0F, .damping = 0.0F, .mass = 1.0F};
+    for (const auto& [name, field] : {std::pair{std::string_view("stiffness"), &spring.stiffness}, std::pair{std::string_view("damping"), &spring.damping}, std::pair{std::string_view("mass"), &spring.mass}}) {
+        if (value.contains(name)) {
+            *field = readNumber(reader, key, value.at(name), kProblem, 0.0F);
+        }
+    }
+
+    if (spring.stiffness <= 0.0F || spring.damping <= 0.0F || spring.mass <= 0.0F) {
+        reader.fail(key, kProblem);
+    }
+
+    return spring;
 }
 
 bool StyleReader::isValueKey(std::string_view key) noexcept {
     return std::ranges::find(kValueKeys, key) != kValueKeys.end();
+}
+
+bool StyleReader::isEdgeKey(std::string_view key) noexcept {
+    return std::ranges::find(kEdgeKeys, key, &std::pair<std::string_view, PartStyle::Edge>::first) != kEdgeKeys.end();
 }
 
 bool StyleReader::isRoleKey(std::string_view key) noexcept {

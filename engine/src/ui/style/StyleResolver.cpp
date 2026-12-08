@@ -17,32 +17,79 @@ StyleKey StyleResolver::Layers::getKeys() const noexcept {
     return keys;
 }
 
+bool StyleResolver::Layers::hasEdge(PartStyle::Edge edge) const noexcept {
+    bool found = false;
+    // clang-format off
+    visit([&found, edge](const ComponentStyle& style) {
+        found = found || style.getNode().findEdge(edge) != nullptr;
+        for (const ComponentStyle::Part& part : style.getParts()) {
+            found = found || part.second.findEdge(edge) != nullptr;
+        }
+    });
+    // clang-format on
+    return found;
+}
+
 std::uint8_t StyleResolver::Layers::getReach(StyleKey from, StyleKey to) const noexcept {
     std::uint8_t reach = 0;
     visit([&](const ComponentStyle& style) { reach |= style.getReach(from, to); });
     return reach;
 }
 
-// The node resolves first, so each part that sets no text color of its own takes that of the node, and the text values of the node become the theme roles of the nodes inside it.
-void StyleResolver::resolve(Context& context, const Layers& layers, std::span<const std::string> parts, StyleKey key, ResolvedStyle& out) {
+// The node resolves first, so each part that sets no text color of its own takes that of the node, and the text values of the node become the theme roles of the nodes inside it. A part without a transition of its own moves as the node does.
+void StyleResolver::resolve(Context& context, const Layers& layers, std::span<const std::string> parts, StyleKey key, ResolvedStyle& out, std::optional<PartStyle::Edge> edge) {
     std::vector<ResolvedStyle::Part>& resolved = out.getParts();
     resolved.resize(parts.size() + 1);
+    out.clearTransitions();
 
     StyleBlock values;
     layers.visit([&](const ComponentStyle& style) { style.getNode().applyTo(values, key); });
+    layers.visit([&](const ComponentStyle& style) { applyEdge(&style.getNode(), edge, values); });
     values.box.resolveTokens(context);
     flatten(context, values, resolved.front());
+    writeTransitions(context, values.motion, nullptr, resolved.front(), out);
     out.setTextRoles(values.text.isEmpty() ? nullptr : makeTextRoles(context, values.text));
 
     for (std::size_t index = 0; index < parts.size(); ++index) {
         StyleBlock partValues;
         const std::string_view name = parts[index];
         layers.visit([&](const ComponentStyle& style) { applyPart(style, name, key, partValues); });
+        layers.visit([&](const ComponentStyle& style) { applyEdge(style.findPart(name), edge, partValues); });
         partValues.box.resolveTokens(context);
         ResolvedStyle::Part& part = resolved[index + 1];
         flatten(context, partValues, part);
+        writeTransitions(context, partValues.motion, &values.motion, part, out);
         if (!part.textColor) {
             part.textColor = resolved.front().textColor;
+        }
+    }
+}
+
+void StyleResolver::applyEdge(const PartStyle* style, std::optional<PartStyle::Edge> edge, StyleBlock& values) {
+    if (style == nullptr || !edge) {
+        return;
+    }
+
+    if (const StyleBlock* found = style->findEdge(*edge)) {
+        values.apply(*found);
+    }
+}
+
+// The tokens of a transition take their values from the theme around the node, and a transition that changes the values at once leaves the property without one.
+void StyleResolver::writeTransitions(const Context& context, const MotionStyle& motion, const MotionStyle* node, ResolvedStyle::Part& part, ResolvedStyle& out) {
+    part.transitions.fill(0);
+    for (std::size_t index = 0; index < Transition::kPropertyCount; ++index) {
+        const auto property = static_cast<Transition::Property>(index);
+        const std::optional<Transition>& own = motion.find(property);
+        const std::optional<Transition>& chosen = own.has_value() || node == nullptr ? own : node->find(property);
+        if (!chosen) {
+            continue;
+        }
+
+        Transition resolved = *chosen;
+        resolved.resolveTokens(context.getTheme());
+        if (!resolved.isInstant()) {
+            out.setTransition(part, property, resolved);
         }
     }
 }
@@ -110,6 +157,8 @@ void StyleResolver::flatten(Context& context, const StyleBlock& values, Resolved
     out.textColor = values.text.color ? std::optional(toColor(context, *values.text.color)) : std::nullopt;
     out.opacity = values.effects.opacity.value_or(1.0F);
     out.tint = values.effects.tint ? toColor(context, *values.effects.tint) : math::Color::white();
+    out.translate = values.effects.translate.value_or(math::Vec2{});
+    out.scale = values.effects.scale.value_or(math::Vec2{1.0F, 1.0F});
 }
 
 // The color layers blend from the bottom one up, each over the color below it by its alpha, the first one as it is, and the first surface layer splits them. The image of a theme surface frames the box when the theme has one, the top one that it has, the colors under the surface layers fill the box or tint that image, and the colors over them paint over the image and paint nothing without one. The tint of the elevation lays the color `surfaceTint` over the colors under the surface layers by its share, and a gradient layer paints over the color of the box.

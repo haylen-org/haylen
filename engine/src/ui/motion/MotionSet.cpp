@@ -1,0 +1,448 @@
+#include "ui/motion/MotionSet.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <span>
+
+#include "haylen/math/Easing.hpp"
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/motion/Interpolation.hpp"
+#include "haylen/ui/style/StyleBlock.hpp"
+
+namespace haylen::ui {
+
+// The numbers of a property that moves again start from the look on the screen, and a spring takes over the speed of the numbers it moved before when their count stays the same.
+bool MotionSet::moveStyle(Component& node, const ResolvedStyle& onScreen, const ResolvedStyle& target, bool reduced) {
+    Slot& slot = acquire(node);
+    if (onScreen.getParts().size() != target.getParts().size()) {
+        stopStyle(node);
+        return false;
+    }
+
+    if (&onScreen != &slot.from) {
+        slot.from = onScreen;
+    }
+
+    slot.previous = slot.channels;
+    slot.previousVelocity = slot.velocity;
+    slot.channels.clear();
+    slot.start.clear();
+    slot.end.clear();
+    slot.value.clear();
+    slot.velocity.clear();
+    slot.shown = target;
+    if (&target != &slot.target) {
+        slot.target = target;
+    }
+
+    for (std::size_t part = 0; part < target.getParts().size(); ++part) {
+        addStyleChannels(slot, part, reduced);
+    }
+
+    slot.held = false;
+    slot.departureStarted = slot.departing;
+    slot.styleMoving = !slot.channels.empty();
+    node.shownStyle = slot.styleMoving || slot.departing ? &slot.shown : nullptr;
+    node.markStyleReach(StyleBlock::kReachBox | StyleBlock::kReachText, false);
+    if (slot.departing && !slot.styleMoving) {
+        slot.departed = true;
+    }
+
+    return slot.styleMoving;
+}
+
+void MotionSet::addStyleChannels(Slot& slot, std::size_t part, bool reduced) {
+    ResolvedStyle::Part& from = slot.from.getParts()[part];
+    ResolvedStyle::Part& to = slot.target.getParts()[part];
+    for (std::size_t index = 0; index < Transition::kPropertyCount; ++index) {
+        const auto property = static_cast<Transition::Property>(index);
+        const Transition* found = slot.target.findTransition(to, property);
+        if (found == nullptr) {
+            continue;
+        }
+
+        const Transition transition = reduced ? found->reduced(property) : *found;
+        if (transition.isInstant()) {
+            continue;
+        }
+
+        Interpolation::align(from, to, property);
+        fromNumbers.clear();
+        toNumbers.clear();
+        Interpolation::gather(from, to, property, fromNumbers);
+        Interpolation::gather(to, from, property, toNumbers);
+        if (fromNumbers == toNumbers) {
+            continue;
+        }
+
+        const Channel channel{.part = static_cast<std::uint16_t>(part), .property = property, .transition = transition};
+        addChannel(slot, channel, fromNumbers, toNumbers);
+    }
+}
+
+void MotionSet::addChannel(Slot& slot, Channel channel, std::span<const float> from, std::span<const float> to) {
+    channel.first = static_cast<std::uint32_t>(slot.start.size());
+    channel.count = static_cast<std::uint32_t>(from.size());
+    slot.start.insert(slot.start.end(), from.begin(), from.end());
+    slot.end.insert(slot.end.end(), to.begin(), to.end());
+    slot.value.insert(slot.value.end(), from.begin(), from.end());
+
+    const auto previous = std::ranges::find_if(slot.previous, [&channel](const Channel& entry) { return entry.part == channel.part && entry.property == channel.property && entry.count == channel.count; });
+    if (previous != slot.previous.end()) {
+        const std::span<const float> carried = std::span<const float>(slot.previousVelocity).subspan(previous->first, previous->count);
+        slot.velocity.insert(slot.velocity.end(), carried.begin(), carried.end());
+    } else {
+        slot.velocity.insert(slot.velocity.end(), from.size(), 0.0F);
+    }
+
+    slot.channels.push_back(channel);
+    scatterChannel(slot, slot.channels.back());
+}
+
+ResolvedStyle& MotionSet::getEdgeStyle(Component& node) {
+    return acquire(node).edge;
+}
+
+// A look that moves stays held as it goes on moving until the node takes its next style, so the frames between the hold and the next style keep their motion.
+void MotionSet::holdStyle(Component& node, const ResolvedStyle& onScreen) {
+    Slot& slot = acquire(node);
+    slot.held = true;
+    slot.heldMoving = &onScreen == &slot.shown;
+    if (!slot.heldMoving && &onScreen != &slot.from) {
+        slot.from = onScreen;
+    }
+}
+
+const ResolvedStyle* MotionSet::findHeldStyle(const Component& node) const noexcept {
+    const Slot* slot = findSlot(node);
+    if (slot == nullptr || !slot->held) {
+        return nullptr;
+    }
+
+    return slot->heldMoving ? &slot->shown : &slot->from;
+}
+
+void MotionSet::stopStyle(Component& node) noexcept {
+    Slot* slot = findSlot(node);
+    if (slot == nullptr) {
+        return;
+    }
+
+    slot->channels.clear();
+    slot->styleMoving = false;
+    slot->held = false;
+    node.shownStyle = nullptr;
+    node.markStyleReach(StyleBlock::kReachBox | StyleBlock::kReachText, false);
+    if (isResting(*slot)) {
+        releaseSlot(*slot);
+    }
+}
+
+// A slide that starts while another runs starts from where the node draws, and a spring keeps its speed. Reduced motion leaves a decorative slide out and fades an essential one in at its new place.
+void MotionSet::moveLayout(Component& node, math::Vec2 offset, math::Vec2 scale, const Transition& transition, bool reduced) {
+    Slot* existing = findSlot(node);
+    const bool running = existing != nullptr && existing->layout.progress.running;
+    if (!running && offset == math::Vec2{} && scale == math::Vec2{1.0F, 1.0F}) {
+        return;
+    }
+
+    if (reduced && transition.category == Transition::Category::Decorative) {
+        return;
+    }
+
+    Slot& slot = acquire(node);
+    LayoutMotion& layout = slot.layout;
+    if (reduced) {
+        layout.transition = Transition::curve(Transition::kReducedDuration, {});
+        layout.start = {0.0F, 0.0F, 1.0F, 1.0F, 0.0F};
+        layout.velocity = {};
+    } else {
+        const math::Vec2 shift = running ? math::Vec2{layout.value[0], layout.value[1]} : math::Vec2{};
+        const math::Vec2 shrink = running ? math::Vec2{layout.value[2], layout.value[3]} : math::Vec2{1.0F, 1.0F};
+        layout.transition = transition;
+        layout.start = {offset.x + shift.x, offset.y + shift.y, scale.x * shrink.x, scale.y * shrink.y, 1.0F};
+        if (!running) {
+            layout.velocity = {};
+        }
+    }
+
+    layout.end = {0.0F, 0.0F, 1.0F, 1.0F, 1.0F};
+    layout.value = layout.start;
+    layout.elapsed = 0.0F;
+    layout.progress = {.running = true};
+}
+
+void MotionSet::shareFrom(Component& node, const math::Rect& source, float share) {
+    Slot& slot = acquire(node);
+    slot.shareSource = source;
+    slot.share = share;
+}
+
+// Showing a node again and ending its flight gives back its slot once nothing else of it moves.
+void MotionSet::setHidden(Component& node, bool hidden) {
+    if (!hidden) {
+        Slot* slot = findSlot(node);
+        if (slot == nullptr) {
+            return;
+        }
+
+        slot->hidden = false;
+        slot->shareSource.reset();
+        slot->share = 1.0F;
+        if (isResting(*slot)) {
+            releaseSlot(*slot);
+        }
+
+        return;
+    }
+
+    acquire(node).hidden = true;
+}
+
+void MotionSet::markDeparting(Component& node) {
+    acquire(node).departing = true;
+}
+
+bool MotionSet::hasDeparted(const Component& node) const noexcept {
+    const Slot* slot = findSlot(node);
+    return slot != nullptr && slot->departed;
+}
+
+void MotionSet::release(Component& node) noexcept {
+    if (Slot* slot = findSlot(node)) {
+        releaseSlot(*slot);
+    }
+}
+
+void MotionSet::advance(Context& context) {
+    const float delta = context.getDeltaSeconds();
+    bool moving = false;
+    for (const std::unique_ptr<Slot>& slot : slots) {
+        if (slot->node == nullptr) {
+            continue;
+        }
+
+        advanceSlot(*slot, delta);
+        moving = moving || slot->styleMoving || slot->layout.progress.running;
+        if (isResting(*slot)) {
+            releaseSlot(*slot);
+        }
+    }
+
+    if (moving) {
+        context.requestFrame();
+    }
+}
+
+// A style that ends its motion draws its resolved style again, whose corners take their exact shapes, while a node that departs keeps the look it disappeared to until it leaves.
+void MotionSet::advanceSlot(Slot& slot, float delta) {
+    if (slot.styleMoving) {
+        bool running = false;
+        for (Channel& channel : slot.channels) {
+            if (!channel.progress.running) {
+                continue;
+            }
+
+            const std::span<float> value = std::span(slot.value).subspan(channel.first, channel.count);
+            const std::span<float> velocity = std::span(slot.velocity).subspan(channel.first, channel.count);
+            channel.progress = step(channel.transition, channel.elapsed, std::span(slot.start).subspan(channel.first, channel.count), std::span(slot.end).subspan(channel.first, channel.count), value, velocity, delta);
+            scatterChannel(slot, channel);
+            markNode(slot, channel.property);
+            running = running || channel.progress.running;
+        }
+
+        if (!running) {
+            slot.styleMoving = false;
+            slot.node->shownStyle = slot.departing ? &slot.shown : nullptr;
+            slot.node->markStyleReach(StyleBlock::kReachBox | StyleBlock::kReachText, false);
+        }
+    }
+
+    if (slot.layout.progress.running) {
+        LayoutMotion& layout = slot.layout;
+        layout.progress = step(layout.transition, layout.elapsed, layout.start, layout.end, layout.value, layout.velocity, delta);
+    }
+
+    if (slot.departureStarted && !slot.styleMoving && !slot.layout.progress.running) {
+        slot.departed = true;
+    }
+}
+
+MotionSet::Progress MotionSet::step(const Transition& transition, float& elapsed, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity, float delta) noexcept {
+    const float before = std::max(elapsed - transition.delay, 0.0F);
+    elapsed += delta;
+    const float active = elapsed - transition.delay;
+    if (active < 0.0F) {
+        return {.running = true};
+    }
+
+    if (transition.timing == Transition::Timing::Curve) {
+        return stepCurve(transition, active, start, end, value, velocity, delta);
+    }
+
+    return stepSpring(transition, active - before, start, end, value, velocity);
+}
+
+// The speed of a curve is measured from frame to frame, so a spring that takes over from it carries on its motion.
+MotionSet::Progress MotionSet::stepCurve(const Transition& transition, float active, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity, float delta) noexcept {
+    const float time = transition.duration > 0.0F ? std::min(active / transition.duration, 1.0F) : 1.0F;
+    const Theme::Bezier& easing = transition.easing;
+    const float eased = math::Easing::cubicBezier(time, easing.x1, easing.y1, easing.x2, easing.y2);
+    for (std::size_t index = 0; index < value.size(); ++index) {
+        const float next = time < 1.0F ? start[index] + (end[index] - start[index]) * eased : end[index];
+        velocity[index] = delta > 0.0F ? (next - value[index]) / delta : 0.0F;
+        value[index] = next;
+    }
+
+    return {.running = time < 1.0F, .switched = time >= 0.5F};
+}
+
+// The spring pulls each number toward its target by its stiffness, holds it back by its damping and moves it by its mass, in steps short enough that a stiff spring stays stable, and rests once every number is close to its target and almost still. What has no number switches once the numbers covered half of their way.
+MotionSet::Progress MotionSet::stepSpring(const Transition& transition, float time, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity) noexcept {
+    const Theme::SpringValues& spring = transition.spring;
+    const int steps = std::max(1, static_cast<int>(std::ceil(time / kSpringStep)));
+    const float stepTime = time / static_cast<float>(steps);
+    for (int count = 0; count < steps; ++count) {
+        for (std::size_t index = 0; index < value.size(); ++index) {
+            const float force = -spring.stiffness * (value[index] - end[index]) - spring.damping * velocity[index];
+            velocity[index] += force / spring.mass * stepTime;
+            value[index] += velocity[index] * stepTime;
+        }
+    }
+
+    bool resting = true;
+    float covered = 0.0F;
+    float distance = 0.0F;
+    for (std::size_t index = 0; index < value.size(); ++index) {
+        const float left = std::abs(end[index] - value[index]);
+        resting = resting && left <= kRestDistance && std::abs(velocity[index]) <= kRestSpeed;
+        covered += left;
+        distance += std::abs(end[index] - start[index]);
+    }
+
+    if (resting) {
+        std::ranges::copy(end, value.begin());
+        std::ranges::fill(velocity, 0.0F);
+        return {.running = false, .switched = true};
+    }
+
+    return {.running = true, .switched = covered <= distance * 0.5F};
+}
+
+void MotionSet::scatterChannel(Slot& slot, const Channel& channel) {
+    const std::span<const float> numbers = std::span<const float>(slot.value).subspan(channel.first, channel.count);
+    const ResolvedStyle::Part& from = slot.from.getParts()[channel.part];
+    const ResolvedStyle::Part& to = slot.target.getParts()[channel.part];
+    Interpolation::scatter(numbers, from, to, channel.progress.switched, channel.property, slot.shown.getParts()[channel.part]);
+}
+
+// A property of the box records the highlight again, the color of the text the paint, and a length lays the node out again, unless the node departs and no longer takes room, while the opacity, the tint and the transform apply as the node replays its paint.
+void MotionSet::markNode(Slot& slot, Transition::Property property) {
+    switch (property) {
+    case Transition::Property::Background:
+    case Transition::Property::Border:
+    case Transition::Property::Radius:
+    case Transition::Property::Shadows:
+    case Transition::Property::Outline:
+        slot.node->markStyleReach(StyleBlock::kReachBox, false);
+        break;
+    case Transition::Property::Color:
+        slot.node->markStyleReach(StyleBlock::kReachText, false);
+        break;
+    case Transition::Property::Padding:
+    case Transition::Property::Margin:
+    case Transition::Property::Width:
+    case Transition::Property::Height:
+        if (!slot.departing) {
+            slot.node->markStyleReach(StyleBlock::kReachLayout, false);
+        }
+        break;
+    case Transition::Property::Opacity:
+    case Transition::Property::Tint:
+    case Transition::Property::Transform:
+        break;
+    }
+}
+
+MotionSet::Visual MotionSet::getVisual(const Component& node) const noexcept {
+    const Slot* slot = findSlot(node);
+    if (slot == nullptr) {
+        return {};
+    }
+
+    const LayoutMotion& layout = slot->layout;
+    Visual visual{.shift = {layout.value[0], layout.value[1]}, .scale = {layout.value[2], layout.value[3]}, .opacity = slot->hidden ? 0.0F : layout.value[4]};
+    if (!slot->shareSource) {
+        return visual;
+    }
+
+    // A shared element flies from the rectangle of its source to its own, which it reaches at a share of 1.
+    const math::Rect& own = node.drawnBounds;
+    const math::Rect& source = *slot->shareSource;
+    const math::Vec2 size = source.getSize() + (own.getSize() - source.getSize()) * slot->share;
+    const math::Vec2 center = source.getCenter() + (own.getCenter() - source.getCenter()) * slot->share;
+    visual.shift = visual.shift + (center - own.getCenter());
+    if (own.width > 0.0F && own.height > 0.0F) {
+        visual.scale = visual.scale * math::Vec2{size.x / own.width, size.y / own.height};
+    }
+
+    return visual;
+}
+
+std::size_t MotionSet::getRunningCount() const noexcept {
+    return static_cast<std::size_t>(std::ranges::count_if(slots, [](const std::unique_ptr<Slot>& slot) { return slot->node != nullptr && (slot->styleMoving || slot->layout.progress.running); }));
+}
+
+MotionSet::Slot& MotionSet::acquire(Component& node) {
+    if (Slot* found = findSlot(node)) {
+        return *found;
+    }
+
+    // The free list holds room for every slot, so giving a slot back never allocates.
+    if (freeSlots.empty()) {
+        freeSlots.reserve(slots.size() + 1);
+        freeSlots.push_back(static_cast<std::uint32_t>(slots.size()));
+        slots.push_back(std::make_unique<Slot>());
+    }
+
+    const std::uint32_t index = freeSlots.back();
+    freeSlots.pop_back();
+    Slot& slot = *slots[index];
+    slot.node = &node;
+    node.motionSlot = index;
+    return slot;
+}
+
+MotionSet::Slot* MotionSet::findSlot(const Component& node) const noexcept {
+    return node.motionSlot != kNoSlot ? slots[node.motionSlot].get() : nullptr;
+}
+
+bool MotionSet::isResting(const Slot& slot) noexcept {
+    return !slot.styleMoving && !slot.layout.progress.running && !slot.held && !slot.hidden && !slot.shareSource && !slot.departing;
+}
+
+// A slot keeps the storage of its lists and styles for the next node that moves.
+void MotionSet::releaseSlot(Slot& slot) noexcept {
+    if (slot.node == nullptr) {
+        return;
+    }
+
+    const std::uint32_t index = slot.node->motionSlot;
+    slot.node->motionSlot = kNoSlot;
+    slot.node->shownStyle = nullptr;
+    slot.node = nullptr;
+    slot.channels.clear();
+    slot.layout = {};
+    slot.shareSource.reset();
+    slot.share = 1.0F;
+    slot.styleMoving = false;
+    slot.held = false;
+    slot.hidden = false;
+    slot.departing = false;
+    slot.departureStarted = false;
+    slot.departed = false;
+    freeSlots.push_back(index);
+}
+
+} // namespace haylen::ui

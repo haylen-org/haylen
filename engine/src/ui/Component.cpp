@@ -24,9 +24,17 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
+#include "ui/motion/MotionSet.hpp"
+#include "ui/style/StyleReader.hpp"
 #include "ui/style/StyleResolver.hpp"
 
 namespace haylen::ui {
+
+Component::~Component() {
+    if (motions != nullptr) {
+        motions->release(*this);
+    }
+}
 
 float Component::align(Alignment alignment, float start, float available, float size) noexcept {
     switch (alignment) {
@@ -83,6 +91,8 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::variant>("variant", {.invalidation = Invalidation::kStyle, .flags = inspected});
     builder.custom<&Component::readClasses, &Component::writeClasses>("class", {.invalidation = Invalidation::kStyle});
     builder.custom<&Component::readStyle, &Component::writeStyle>("style", {.invalidation = Invalidation::kPaint});
+    builder.custom<&Component::readAnimateLayout, &Component::writeAnimateLayout>("animateLayout");
+    builder.property<&Component::common, &Common::transitionId>("transitionId", {.flags = inspected});
     builder.choice<platform::Window::kCursorNames, &Component::common, &Common::cursor>("cursor", {.flags = inspected});
     builder.property<&Component::common, &Common::focusable>("focusable", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.property<&Component::common, &Common::autofocus>("autofocus", {.flags = inspected});
@@ -175,6 +185,33 @@ void Component::readClasses(PropertyReader& reader, std::string_view name, Inval
     }
 
     common.classes = std::move(names);
+}
+
+// The layout of the children animates with `true`, which takes the `motion.medium` duration and the `motion.standard` easing of the theme, or with a transition as the style takes it, and stops with `false`.
+void Component::readAnimateLayout(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    if (value->is_boolean() || value->is_null()) {
+        common.animateLayout.reset();
+        if (value->is_boolean() && value->get<bool>()) {
+            common.animateLayout = Transition{.durationToken = Theme::Duration::Medium, .easingToken = Theme::Easing::Standard};
+        }
+
+        return;
+    }
+
+    if (value->is_object() && value->contains("properties")) {
+        reader.fail(name, "takes a transition without \"properties\", since it moves the places of the children");
+    }
+
+    common.animateLayout = StyleReader::readTransition(reader, name, *value);
+}
+
+core::Json Component::writeAnimateLayout(std::string_view) const {
+    return common.animateLayout.has_value();
 }
 
 core::Json Component::writeClasses(std::string_view) const {
@@ -606,8 +643,13 @@ void Component::arrange(LayoutContext& layout, const math::Rect& rect) {
         bounds = fitAspect(bounds, *common.aspectRatio);
     }
 
+    // A node that drew before, or that takes the place of a node of its key, knows where it was, which its children slide relative to while it arranges them.
+    const bool placed = drawnFrame != 0 || handedBounds.has_value();
+    const math::Rect previous = handedBounds.value_or(layoutBounds);
+    handedBounds.reset();
     layoutBounds = layout.roundEdges(bounds);
     layoutCache.setArranged(rect);
+    arrangedFrom = previous.getMin();
 
     const Context::ReadingScope reading(context, getKindDescriptor().getThemeUse().reads);
     const Context::TextScaleScope textScale(context, common.maxTextScale);
@@ -620,6 +662,23 @@ void Component::arrange(LayoutContext& layout, const math::Rect& rect) {
     if (writing) {
         context.popWriting();
     }
+
+    arrangedFrom = layoutBounds.getMin();
+    if (placed && motions != nullptr && parent != nullptr && parent->common.animateLayout) {
+        slideFrom(layout, previous);
+    }
+}
+
+// The node slides by how far it moved and grew relative to its parent, so a parent that moves as a whole, such as a page that scrolls or slides, moves its children without a slide of their own.
+void Component::slideFrom(LayoutContext& layout, const math::Rect& previous) {
+    const math::Vec2 before = previous.getCenter() - parent->arrangedFrom;
+    const math::Vec2 after = layoutBounds.getCenter() - parent->layoutBounds.getMin();
+    const math::Vec2 offset = before - after;
+    const math::Vec2 scale{layoutBounds.width > 0.0F ? previous.width / layoutBounds.width : 1.0F, layoutBounds.height > 0.0F ? previous.height / layoutBounds.height : 1.0F};
+    Context& context = layout.getContext();
+    Transition transition = *parent->common.animateLayout;
+    transition.resolveTokens(context.getTheme());
+    motions->moveLayout(*this, offset, scale, transition, context.getConditions().has(StyleKey::Condition::ReducedMotion));
 }
 
 // Children outside the flow lie over their parent: anchored ones where their anchor places them, floating ones from the position of the parent, and absolute ones at their inset from its sides.
@@ -781,14 +840,24 @@ void Component::draw(Context& context) {
 }
 
 // The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it and the child windows it begins, such as scroll areas, take too, while popups, tooltips and the other windows of their own keep their look.
+// The move and the scale of the style and of a motion change only how the node looks, so its items keep their input where its layout put them.
 void Component::renderPainted(Context& context, const math::Rect& bounds) {
     const ResolvedStyle::Part& own = getStyle().getNode();
     Transform shown = *transform;
     shown.opacity *= own.opacity;
     shown.tint = shown.tint * own.tint;
-    const bool reshaping = shown.isReshaping();
+    shown.scale = shown.scale * own.scale;
+    math::Vec2 shift = own.translate;
+    if (motionSlot != MotionSet::kNoSlot) {
+        const MotionSet::Visual visual = motions->getVisual(*this);
+        shift = shift + visual.shift;
+        shown.scale = shown.scale * visual.scale;
+        shown.opacity *= visual.opacity;
+    }
+
+    const bool reshaping = shown.isReshaping() || shift != math::Vec2{};
     if (reshaping) {
-        context.pushReshape(shown, bounds.getCenter());
+        context.pushReshape(shown, bounds.getCenter(), shift);
     }
 
     const math::Vec2 scale = context.getReshape().scale;
@@ -799,6 +868,7 @@ void Component::renderPainted(Context& context, const math::Rect& bounds) {
     }
 
     render(context, bounds.inset(getStylePadding()));
+    drawDeparting(context);
 
     if (!ownPaint) {
         playPaint(context, false);
@@ -807,6 +877,25 @@ void Component::renderPainted(Context& context, const math::Rect& bounds) {
     if (reshaping) {
         context.popReshape();
     }
+}
+
+// A child that departs draws in the place it last had and takes no pointer, keyboard or focus, and screen readers no longer find it.
+void Component::drawDeparting(Context& context) {
+    if (departing.empty()) {
+        return;
+    }
+
+    FocusNavigator& focus = context.getFocus();
+    const bool suspended = focus.areTargetsSuspended();
+    focus.suspendTargets(true);
+    context.getBackend().beginInert();
+    for (const std::unique_ptr<Component>& child : departing) {
+        child->draw(context);
+    }
+
+    context.getBackend().endInert();
+    focus.suspendTargets(suspended);
+    std::erase_if(departing, [this](const std::unique_ptr<Component>& child) { return motions->hasDeparted(*child); });
 }
 
 math::Rect Component::getAnchoredBounds(LayoutContext& layout, const math::Rect& container) {
@@ -1082,6 +1171,9 @@ void Component::updateStyle(Context& context, bool measuring) {
         resolvedStyle = nullptr;
         paintDirty = true;
         highlightDirty = true;
+        if (motions != nullptr) {
+            motions->stopStyle(*this);
+        }
     }
 
     const std::uint64_t revision = context.getPaintRevision();
@@ -1092,11 +1184,16 @@ void Component::updateStyle(Context& context, bool measuring) {
         defaults = ComponentStyle{};
         writeDefaultStyle(context, defaults);
         styleCache->setCurrent(revision, layers.getKeys());
+        disappears = layers.hasEdge(PartStyle::Edge::Disappear);
         resolvedStyle = nullptr;
+        if (motions != nullptr && motions->findHeldStyle(*this) == nullptr) {
+            motions->stopStyle(*this);
+        }
     }
 
     const StyleKey stateKey = (StyleKey::of(interaction) | context.getConditions()).intersect(styleCache->getKeys());
-    if (resolvedStyle != nullptr && stateKey == styleKey) {
+    const bool departs = leaving && !departureStarted;
+    if (resolvedStyle != nullptr && stateKey == styleKey && !departs) {
         return;
     }
 
@@ -1108,9 +1205,46 @@ void Component::updateStyle(Context& context, bool measuring) {
     }
 
     const std::uint8_t reach = resolvedStyle != nullptr ? layers.getReach(styleKey, stateKey) : StyleBlock::kReachBox | StyleBlock::kReachText;
+    const ResolvedStyle* previous = resolvedStyle;
     resolvedStyle = found;
     styleKey = stateKey;
     markStyleReach(reach, measuring);
+    if (motions == nullptr) {
+        return;
+    }
+
+    // The look that the node appears from or disappears to resolves for the states of the node over every layer of its style.
+    const bool appears = previous == nullptr && drawnFrame == 0 && !handedBounds && layers.hasEdge(PartStyle::Edge::Appear);
+    if (appears || departs) {
+        departureStarted = departs;
+        ResolvedStyle& edge = motions->getEdgeStyle(*this);
+        StyleResolver::resolve(context, layers, getKindDescriptor().getParts(), stateKey, edge, departs ? PartStyle::Edge::Disappear : PartStyle::Edge::Appear);
+    }
+
+    moveStyle(context, previous, *found, appears);
+}
+
+// A node moves while its style gives transitions or while a motion runs, from the look it held as its resolved styles were forgotten, the look on the screen, or the style it had.
+void Component::moveStyle(Context& context, const ResolvedStyle* previous, const ResolvedStyle& found, bool appears) {
+    const bool reduced = context.getConditions().has(StyleKey::Condition::ReducedMotion);
+    if (departureStarted) {
+        motions->moveStyle(*this, getStyle(), motions->getEdgeStyle(*this), reduced);
+        return;
+    }
+
+    if (appears) {
+        motions->moveStyle(*this, motions->getEdgeStyle(*this), found, reduced);
+        return;
+    }
+
+    if (const ResolvedStyle* held = motions->findHeldStyle(*this)) {
+        motions->moveStyle(*this, *held, found, reduced);
+        return;
+    }
+
+    if (previous != nullptr && (shownStyle != nullptr || found.hasTransitions())) {
+        motions->moveStyle(*this, shownStyle != nullptr ? *shownStyle : *previous, found, reduced);
+    }
 }
 
 // A box that changes records the highlight, a text that changes records the paint of the node and of every node inside it, which read its text, and a value that takes room lays them out again.
@@ -1139,7 +1273,12 @@ void Component::markTextChanged(bool layout) noexcept {
     }
 }
 
-void Component::clearStyles(bool subtree) noexcept {
+// A node whose style moves, or may move, keeps its look on the screen before the styles it resolved go away, so its next style moves from there.
+void Component::clearStyles(bool subtree) {
+    if (motions != nullptr && resolvedStyle != nullptr && (shownStyle != nullptr || resolvedStyle->hasTransitions())) {
+        motions->holdStyle(*this, getStyle());
+    }
+
     if (styleCache != nullptr) {
         styleCache->clear();
     }

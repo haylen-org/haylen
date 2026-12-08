@@ -911,11 +911,6 @@ class Theme final {
     static void mapForced(std::array<ForcedColor, kColorCount>& mapped, std::initializer_list<Color> roles, platform::SystemColors::Role color, float alpha) noexcept;
     [[nodiscard]] static bool isSameStyle(const std::shared_ptr<const ComponentStyle>& first, const std::shared_ptr<const ComponentStyle>& second) noexcept;
     [[nodiscard]] static bool isSameImage(const std::optional<Image>& first, const std::optional<Image>& second) noexcept;
-    [[nodiscard]] static math::Color lerpColor(math::Color from, math::Color to, float share) noexcept;
-    [[nodiscard]] static std::array<float, 3> toOklab(math::Color color) noexcept;
-    [[nodiscard]] static math::Color fromOklab(const std::array<float, 3>& lab, float alpha) noexcept;
-    [[nodiscard]] static float toLinear(float channel) noexcept;
-    [[nodiscard]] static float toSrgb(float channel) noexcept;
     [[nodiscard]] static float lerpNumber(float from, float to, float share) noexcept;
     [[nodiscard]] static Cast lerpCast(const Cast& from, const Cast& to, float share) noexcept;
 

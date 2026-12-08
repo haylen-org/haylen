@@ -1,5 +1,6 @@
 #include "haylen/ui/Gui.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <ranges>
 #include <stdexcept>
@@ -15,6 +16,7 @@
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Transform.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "ui/motion/MotionSet.hpp"
 
 namespace haylen::ui {
 
@@ -56,7 +58,7 @@ class Gui::PreparingScope final {
     bool& preparing;
 };
 
-Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Placement where) : registry(componentRegistry), events(componentRegistry.getTypes()), delivered(componentRegistry.getTypes()), placement(where) {
+Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Placement where) : registry(componentRegistry), motions(std::make_unique<MotionSet>()), events(componentRegistry.getTypes()), delivered(componentRegistry.getTypes()), placement(where) {
     std::size_t count = 0;
     Built built = build(tree, 0, count, NodeKey(), 0);
     root = std::move(built.component);
@@ -66,9 +68,12 @@ Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Pla
     adopt(*root);
 }
 
+Gui::~Gui() = default;
+
 // A node joins the table of the GUI and takes over the state that a node of its key left.
 void Gui::adopt(Component& component) {
     component.handle = nodes.add(component);
+    component.motions = motions.get();
     component.changedNodes = &changedNodes;
     component.relayoutRoots = &relayoutRoots;
     component.relayoutListed = false;
@@ -344,7 +349,7 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
     }
 
     // The nodes that leave live until their unmount is reported, which runs handlers that may change the GUI, so it comes once the GUI is whole again.
-    const std::vector<std::unique_ptr<Component>> leaving = std::exchange(component.children, std::move(built));
+    std::vector<std::unique_ptr<Component>> leaving = std::exchange(component.children, std::move(built));
     for (const auto& child : leaving) {
         release(*child);
     }
@@ -360,17 +365,44 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
     preparations.clear();
     collectPreparations(*root, preparations);
 
+    EventQueue unmounts(registry.getTypes());
+    if (delivery) {
+        for (const auto& child : leaving) {
+            collectUnmounts(*child, unmounts);
+        }
+    }
+
+    handOver(component, leaving);
     if (!delivery) {
         return;
     }
 
     arrived = true;
-    EventQueue unmounts(registry.getTypes());
-    for (const auto& child : leaving) {
-        collectUnmounts(*child, unmounts);
-    }
-
     deliver(unmounts);
+}
+
+// A child that leaves has drawn before it can disappear, and a child whose key a new child takes hands that child its place instead, which the child slides from when the node animates its layout and which keeps it from appearing again.
+void Gui::handOver(Component& component, std::vector<std::unique_ptr<Component>>& leaving) {
+    for (std::unique_ptr<Component>& child : leaving) {
+        if (child->getDrawnFrame() == 0) {
+            continue;
+        }
+
+        const auto successor = std::ranges::find(component.children, child->key, [](const std::unique_ptr<Component>& entry) { return entry->key; });
+        if (successor != component.children.end()) {
+            (*successor)->handedBounds = child->layoutBounds;
+            continue;
+        }
+
+        if (!child->disappears) {
+            continue;
+        }
+
+        child->leaving = true;
+        child->common.accessibilityHidden = true;
+        motions->markDeparting(*child);
+        component.departing.push_back(std::move(child));
+    }
 }
 
 void Gui::listen(std::string_view id, Component::Notice notice, bool value) {
@@ -438,6 +470,7 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
     clearChanges();
     const EventScope scope(context, events);
     context.getFocus().beginGui(*this);
+    motions->advance(context);
 
     // The width class and the orientation of the area in points of the screen hold for every node of the GUI, and the area of the GUI around it holds again afterwards.
     const StyleKey outerArea = context.getAreaConditions();
@@ -593,6 +626,32 @@ void Gui::skip(Context& context) {
 
     const EventScope scope(context, events);
     root->noticeStoppedDrawing(context);
+}
+
+std::size_t Gui::getMotionCount() const noexcept {
+    return motions->getRunningCount();
+}
+
+void Gui::collectShared(std::vector<Component*>& found) const {
+    collectShared(*root, found);
+}
+
+void Gui::collectShared(Component& component, std::vector<Component*>& found) {
+    if (!component.common.transitionId.empty()) {
+        found.push_back(&component);
+    }
+
+    for (const auto& child : component.getChildren()) {
+        collectShared(*child, found);
+    }
+}
+
+void Gui::shareFrom(Component& node, const math::Rect& source, float share) {
+    motions->shareFrom(node, source, share);
+}
+
+void Gui::setSharedHidden(Component& node, bool hidden) {
+    motions->setHidden(node, hidden);
 }
 
 const EventQueue& Gui::takeEvents() {

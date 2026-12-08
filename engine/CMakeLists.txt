@@ -935,6 +935,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Scroller.cpp
   src/ui/SoundLibrary.cpp
   src/ui/Style.cpp
+  src/ui/motion/Interpolation.cpp
+  src/ui/motion/MotionSet.cpp
+  src/ui/motion/Transition.cpp
   src/ui/style/BoxStyle.cpp
   src/ui/style/ComponentStyle.cpp
   src/ui/style/PartStyle.cpp
