@@ -43,5 +43,6 @@ return {
         {code = 'GUI-037', dimension = '2d', title = 'Routes and links', description = 'Links of the scheme of the native demo plugin that open a place with the places under it, a chat in the detail of a split and a new post in a sheet, a link that no route matches, and the state that the router keeps.', module = 'routes'},
         {code = 'GUI-038', dimension = '2d', title = 'Layout', description = 'Text lined up by its baseline, a badge with an absolute position at the end corner of a card with logical sides, siblings ordered by their z-index for drawing and presses, a row that wraps as it narrows, and the counters of the layout.', module = 'constraint-layout'},
         {code = 'GUI-039', dimension = '2d', title = 'Style playground', description = 'A button, a card, a toggle and a slider whose sides, corners, corner shape, borders, shadows, outline and gradient a panel changes live, keys that show each state and a card that prints the style table.', module = 'style-playground'},
+        {code = 'GUI-040', dimension = '2d', title = 'Tokens and themes', description = 'A theme built from tokens, whose palette, density, scale of elevation and look, dark, light, high contrast or forced colors, a panel changes through an animated switch, with a card that prints the part of the theme file that the panel changed.', module = 'theme-tokens'},
     },
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -10,6 +11,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
+#include "haylen/ui/Theme.hpp"
 
 namespace haylen::ui {
 
@@ -46,6 +48,9 @@ class ComponentRegistry final {
     [[nodiscard]] const core::TypeRegistry& getTypes() const noexcept {
         return types;
     }
+
+    // Gives the revision to every kind whose nodes read a token that the change of theme changes, or whose component style changed, so their nodes resolve their styles and record their paint again.
+    void changeTheme(const Theme::Changes& changes, std::uint64_t revision);
 
   private:
     struct Entry {

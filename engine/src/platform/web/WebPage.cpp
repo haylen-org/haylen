@@ -27,10 +27,13 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/PluginStreams.hpp"
+#include "haylen/platform/SystemColors.hpp"
+#include "haylen/platform/TextCurve.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "haylen/platform/native/HaylenNative.h"
 #include "io/OverlayPackage.hpp"
@@ -583,9 +586,19 @@ void WebPage::setBattery(double level, bool charging, bool full) {
     NativeHost::getSystemState().setBattery(battery);
 }
 
-// The browser tells nothing about screen readers, so the page never reports one.
-void WebPage::setAccessibility(double textScale, bool reducedMotion, bool highContrast, bool reducedTransparency) {
-    NativeHost::getSystemState().setAccessibility({.textScale = static_cast<float>(textScale), .reducedMotion = reducedMotion, .highContrast = highContrast, .reducedTransparency = reducedTransparency, .screenReader = false});
+// The default font size of the browser grows text of every size alike, and the browser tells nothing about screen readers, so the page never reports one.
+void WebPage::setAccessibility(double textScale, bool reducedMotion, bool highContrast, bool reducedTransparency, const char* forcedColors) {
+    const TextCurve textCurve = TextCurve::uniform(static_cast<float>(textScale));
+    std::optional<SystemColors> colors;
+    if (*forcedColors != '\0') {
+        const core::Json values = core::Json::parse(forcedColors);
+        colors.emplace();
+        for (std::size_t index = 0; index < SystemColors::kRoleCount; ++index) {
+            colors->set(static_cast<SystemColors::Role>(index), math::Color::fromHex(values.at(index).get<std::uint32_t>()));
+        }
+    }
+
+    NativeHost::getSystemState().setAccessibility({.textScale = textCurve.getFactor(), .textCurve = textCurve, .reducedMotion = reducedMotion, .highContrast = highContrast, .reducedTransparency = reducedTransparency, .screenReader = false, .forcedColors = colors});
 }
 
 std::vector<std::vector<std::byte>> WebPage::readBuffers(const std::uint32_t* table, int count) {
@@ -833,8 +846,8 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility_action(double element, int ac
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AccessibilityRelay::perform({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action)}); });
 }
 
-EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility(double textScale, int reducedMotion, int highContrast, int reducedTransparency) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setAccessibility(textScale, reducedMotion != 0, highContrast != 0, reducedTransparency != 0); });
+EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility(double textScale, int reducedMotion, int highContrast, int reducedTransparency, const char* forcedColors) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setAccessibility(textScale, reducedMotion != 0, highContrast != 0, reducedTransparency != 0, forcedColors); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_battery(double level, int charging, int full) {

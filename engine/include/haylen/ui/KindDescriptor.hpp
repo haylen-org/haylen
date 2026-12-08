@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <deque>
 #include <limits>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -10,6 +12,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/ui/Invalidation.hpp"
+#include "haylen/ui/Theme.hpp"
 
 namespace haylen::ui {
 
@@ -78,6 +81,12 @@ class KindDescriptor final {
         const void* context;
     };
 
+    // The tokens of the theme that the nodes of the kind read while they are measured, arranged and drawn, and the revision of the last change of theme that changed one of them or the component style of the kind, which a node compares with the revision it resolved its style at.
+    struct ThemeUse {
+        Theme::Tokens reads;
+        std::uint64_t revision = 0;
+    };
+
     // The base is the description of what every kind shares, which the description of `Component` holds, or null for that description itself.
     KindDescriptor(std::string kindName, const KindDescriptor* baseKind);
 
@@ -117,6 +126,11 @@ class KindDescriptor final {
         return events;
     }
 
+    // What the nodes of the kind read from the theme, which they write while they draw, so it changes through a description that is otherwise fixed.
+    [[nodiscard]] ThemeUse& getThemeUse() const noexcept {
+        return *themeUse;
+    }
+
     // Finds a property of the kind or of every kind, or returns null.
     [[nodiscard]] const Property* findProperty(std::string_view propertyName) const noexcept;
 
@@ -142,6 +156,7 @@ class KindDescriptor final {
     std::vector<std::string> parts;
     std::vector<std::string> states;
     std::vector<const core::TypeDescriptor*> events;
+    std::unique_ptr<ThemeUse> themeUse = std::make_unique<ThemeUse>();
 };
 
 } // namespace haylen::ui

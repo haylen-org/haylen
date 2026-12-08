@@ -38,9 +38,11 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/localization/Catalog.hpp"
+#include "haylen/math/Easing.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/System.hpp"
+#include "haylen/platform/TextCurve.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/LocalizationPlugin.hpp"
@@ -256,14 +258,18 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
     backend->setScale(scaling.resolve(std::min(pixelsPerUnit.x, pixelsPerUnit.y), engine.getWindow().getDpiScale(), viewport.getVisibleRect().getSize()));
 
-    // The UI follows the accessibility settings of the system: its theme switches with the contrast and the transparency, and its text scales with the system unless the app set a scale.
+    // The UI follows the accessibility settings of the system: its theme switches with the contrast, the transparency and the colors the system forces, and its text scales along the curve of the system unless the app set a scale.
     const platform::AccessibilitySettings& settings = engine.getAccessibility().getSettings();
-    if (settings.highContrast != shownHighContrast || settings.reducedTransparency != shownOpaque) {
-        applyTheme(settings.highContrast, settings.reducedTransparency);
+    const std::optional<platform::SystemColors>& forced = forcedColors ? forcedColors : settings.forcedColors;
+    motionReduced = settings.reducedMotion;
+    if (settings.highContrast != shownHighContrast || settings.reducedTransparency != shownOpaque || forced != shownForcedColors) {
+        applyTheme({.highContrast = settings.highContrast, .reducedTransparency = settings.reducedTransparency, .forcedColors = forced}, {});
     }
 
-    context->setTextScale(textScale.value_or(settings.textScale));
-    context->setSystemConditions(getSystemConditions(engine));
+    advanceThemeMotion(delta);
+    context->setTextScale(textScale ? platform::TextCurve::uniform(*textScale) : settings.textCurve);
+    const ui::StyleKey forcing = shownForcedColors ? ui::StyleKey::of(ui::StyleKey::Condition::ForcedColors) : ui::StyleKey();
+    context->setSystemConditions(getSystemConditions(engine) | forcing);
     backend->beginFrame(delta, viewport, engine.getInput(), navigationInput);
     context->noticeScreen(backend->getDensity(), backend->getPointsPerUnit());
 
@@ -1143,6 +1149,8 @@ void UiPlugin::addTheme(ui::Theme theme) {
     }
 
     const std::string name = theme.getName();
+    const auto existing = themes.find(name);
+    const std::optional<ui::Theme::Changes> replaced = existing != themes.end() && backend ? std::optional(ui::Theme::compare(existing->second, theme)) : std::nullopt;
     const auto added = themes.insert_or_assign(name, std::move(theme)).first;
     if (sounds) {
         sounds->load(added->second);
@@ -1150,10 +1158,16 @@ void UiPlugin::addTheme(ui::Theme theme) {
 
     if (backend && (name == themeName || name == themes.find(themeName)->second.getHighContrast())) {
         setTheme(themeName);
+        return;
+    }
+
+    // The nodes that draw a subtree with a registered theme of their own follow it when it is added again, such as from its file.
+    if (replaced && components) {
+        context->changeTheme(*replaced, *components);
     }
 }
 
-void UiPlugin::setTheme(std::string_view name) {
+void UiPlugin::setTheme(std::string_view name, const ThemeTransition& transition) {
     const auto found = themes.find(name);
     if (found == themes.end()) {
         throw std::invalid_argument("The UI has no theme named \"" + std::string(name) + "\".");
@@ -1165,7 +1179,8 @@ void UiPlugin::setTheme(std::string_view name) {
     }
 
     themeName = found->first;
-    applyTheme(shownHighContrast, shownOpaque);
+    const platform::AccessibilitySettings settings{.highContrast = shownHighContrast, .reducedTransparency = shownOpaque, .forcedColors = shownForcedColors};
+    applyTheme(settings, transition);
 }
 
 void UiPlugin::noticeLayoutSources() {
@@ -1180,33 +1195,53 @@ void UiPlugin::noticeLayoutSources() {
     }
 }
 
-void UiPlugin::applyTheme(bool highContrast, bool reducedTransparency) {
-    // A theme chosen before the UI starts has no layout to change yet.
-    if (context) {
-        context->changeLayoutEnvironment();
+void UiPlugin::applyTheme(const platform::AccessibilitySettings& settings, const ThemeTransition& transition) {
+    shownHighContrast = settings.highContrast;
+    shownOpaque = settings.reducedTransparency;
+    shownForcedColors = settings.forcedColors;
+    ui::Theme next = buildShownTheme();
+    ui::Theme::Changes changes = ui::Theme::compare(shownTheme, next);
+    if (!backend) {
+        shownTheme = std::move(next);
+        return;
     }
 
-    shownHighContrast = highContrast;
-    shownOpaque = reducedTransparency;
+    // A transition starts from the theme on screen, which may be the middle of another transition, and shows its first step at once, as a switch without one shows the new theme at once, so a GUI that the same update mounts for the new theme draws in it.
+    if (transition.duration > 0.0F && !motionReduced && !changes.isEmpty()) {
+        themeMotion = ThemeMotion{.from = shownTheme, .to = std::move(next), .changes = std::move(changes), .transition = transition};
+        advanceThemeMotion(0.0F);
+        return;
+    }
+
+    themeMotion.reset();
+    shownTheme = std::move(next);
+    showTheme(changes);
+}
+
+ui::Theme UiPlugin::buildShownTheme() const {
     const ui::Theme& chosen = themes.find(themeName)->second;
-    const auto variant = highContrast && !chosen.getHighContrast().empty() ? themes.find(chosen.getHighContrast()) : themes.end();
-    shownTheme = variant != themes.end() ? variant->second : chosen;
+    const auto variant = shownHighContrast && !chosen.getHighContrast().empty() ? themes.find(chosen.getHighContrast()) : themes.end();
+    ui::Theme built = variant != themes.end() ? variant->second : chosen;
 
     // Higher contrast changes how the UI looks and never how it sounds, so the high contrast theme plays the sounds of the chosen theme.
     for (std::size_t index = 0; index < ui::Theme::kSoundCount; ++index) {
         const auto role = static_cast<ui::Theme::Sound>(index);
         const ui::Theme::Cue* cue = chosen.getSound(role);
-        shownTheme.setSound(role, cue != nullptr ? std::optional<ui::Theme::Cue>(*cue) : std::nullopt);
+        built.setSound(role, cue != nullptr ? std::optional<ui::Theme::Cue>(*cue) : std::nullopt);
     }
 
-    if (reducedTransparency) {
-        shownTheme.makeSurfacesOpaque();
+    if (shownOpaque) {
+        built.makeSurfacesOpaque();
     }
 
-    if (!backend) {
-        return;
+    if (shownForcedColors) {
+        built.applyForcedColors(*shownForcedColors);
     }
 
+    return built;
+}
+
+void UiPlugin::showTheme(const ui::Theme::Changes& changes) {
     const ui::Theme& theme = shownTheme;
     for (std::size_t index = 0; index < ui::Theme::kFontCount; ++index) {
         (void)backend->getFont(theme.getFont(static_cast<ui::Theme::Font>(index)).font);
@@ -1221,6 +1256,35 @@ void UiPlugin::applyTheme(bool highContrast, bool reducedTransparency) {
     ImGui::GetIO().FontDefault = backend->getFont(body.font);
     ImGui::GetStyle().FontSizeBase = backend->getFontHeight(body.font, body.size);
     context->setTheme(theme);
+    if (components) {
+        context->changeTheme(changes, *components);
+    }
+}
+
+// Each frame of a transition shows the theme between its two ends at the eased share of its time, and repaints the kinds that read a value that moves. The values that cannot move switch once the share passes the middle, and the last frame shows the new theme exactly.
+void UiPlugin::advanceThemeMotion(float delta) {
+    if (!themeMotion) {
+        return;
+    }
+
+    ThemeMotion& motion = *themeMotion;
+    motion.elapsed = std::min(motion.elapsed + delta, motion.transition.duration);
+    const float progress = motion.elapsed / motion.transition.duration;
+    const ui::Theme::Bezier& easing = motion.transition.easing;
+    const float share = math::Easing::cubicBezier(progress, easing.x1, easing.y1, easing.x2, easing.y2);
+    const bool crossing = !motion.halfPassed && share >= 0.5F;
+    motion.halfPassed = motion.halfPassed || crossing;
+    if (progress >= 1.0F) {
+        const ui::Theme::Changes changes = crossing ? std::move(motion.changes) : ui::Theme::Changes{.tokens = motion.changes.tokens};
+        shownTheme = std::move(motion.to);
+        themeMotion.reset();
+        showTheme(changes);
+        return;
+    }
+
+    shownTheme = ui::Theme::lerp(motion.from, motion.to, share);
+    showTheme(crossing ? motion.changes : ui::Theme::Changes{.tokens = motion.changes.tokens});
+    context->requestFrame();
 }
 
 const ui::Theme* UiPlugin::findTheme(std::string_view name) const {
@@ -1373,13 +1437,14 @@ void UiPlugin::replaceChangedFonts() {
     for (auto& [name, files] : std::exchange(changedFonts, {})) {
         try {
             backend->replaceFont(name, std::move(files));
+            context->changeLayoutEnvironment();
             core::Log::info("Reloaded the UI font \"{}\".", name);
         } catch (const std::exception& error) {
             core::Log::warning("The UI font \"{}\" could not be reloaded yet: {}", name, error.what());
         }
     }
 
-    applyTheme(shownHighContrast, shownOpaque);
+    showTheme({});
 }
 
 // A font registered from a file becomes a family with that font as its regular face the first time text asks for it, and the built-in monospace font is the mono face of the default family of the engine. Each draws what it lacks with the fonts of the system.

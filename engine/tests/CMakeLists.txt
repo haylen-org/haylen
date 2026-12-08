@@ -240,6 +240,7 @@ set(HAYLEN_TEST_SOURCES
   net/NetRedrawTests.cpp
   net/WebSocketTests.cpp
   platform/AccessibilityTests.cpp
+  platform/AndroidAccessibilityTests.cpp
   platform/AndroidBatteryStatusTests.cpp
   platform/AndroidDeviceInfoTests.cpp
   platform/AndroidFramePacerTests.cpp
@@ -288,7 +289,9 @@ set(HAYLEN_TEST_SOURCES
   platform/sdl/WindowTests.cpp
   platform/SupportedOrientationsTests.cpp
   platform/SurfaceCheckTests.cpp
+  platform/SystemColorsTests.cpp
   platform/SystemTests.cpp
+  platform/TextCurveTests.cpp
   platform/TakingFramesTests.cpp
   platform/TextHelperTests.cpp
   platform/BoundaryGuardTests.cpp
@@ -350,6 +353,7 @@ set(HAYLEN_TEST_SOURCES
   ui/SmoothEdgeTests.cpp
   ui/style/ComponentStyleTests.cpp
   ui/style/StyleKeyTests.cpp
+  ui/style/ThemeTokenTests.cpp
   ui/TextFieldLayoutTests.cpp
   ui/ThemeTests.cpp
   ui/UiRedrawTests.cpp

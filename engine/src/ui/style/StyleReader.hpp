@@ -3,13 +3,16 @@
 #include <array>
 #include <initializer_list>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/PropertyReader.hpp"
+#include "haylen/ui/Theme.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 
 namespace haylen::ui {
@@ -32,7 +35,7 @@ class StyleReader final {
     static constexpr std::array<std::string_view, 5> kRoleKeys{"colors", "metrics", "fonts", "surfaces", "sounds"};
 
   private:
-    static constexpr std::string_view kColorProblem = "must be a color such as \"#FF2E7D32\", \"oklch(0.7 0.15 250)\" or {r = 1, g = 0.5, b = 0, a = 1}, or a theme color such as \"accent\"";
+    static constexpr std::string_view kColorProblem = "must be a color such as \"#FF2E7D32\", \"oklch(0.7 0.15 250)\" or {r = 1, g = 0.5, b = 0, a = 1}, a theme color such as \"accent\", or a color of the palette of the theme such as \"palette.ocean\"";
 
     // Reads the values and the blocks of a part, or of the node when the style is given, whose other keys are parts.
     static void readPart(const core::Json& table, const std::string& path, PartStyle& part, ComponentStyle* style);
@@ -52,14 +55,17 @@ class StyleReader final {
     [[nodiscard]] static math::Vec2 readPair(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view what);
     static void readBorder(const PropertyReader& reader, std::string_view key, const core::Json& value, BoxStyle::Border& border);
     [[nodiscard]] static BorderSide readSide(const PropertyReader& reader, std::string_view key, const core::Json& value);
-    [[nodiscard]] static Corners readCorners(const PropertyReader& reader, std::string_view key, const core::Json& value);
-    [[nodiscard]] static Corners::Corner readCorner(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static Corners readCorners(const PropertyReader& reader, std::string_view key, const core::Json& value, std::span<std::optional<Theme::Length>, 4> tokens);
+    [[nodiscard]] static Corners::Corner readCorner(const PropertyReader& reader, std::string_view key, const core::Json& value, std::optional<Theme::Length>& token);
     [[nodiscard]] static std::optional<float> readRadius(const core::Json& value, bool& percent) noexcept;
     static void readCornerShape(PropertyReader& reader, BoxStyle& box);
     [[nodiscard]] static std::vector<Shadow> readShadows(const PropertyReader& reader, std::string_view key, const core::Json& value);
     [[nodiscard]] static BoxStyle::Outline readOutline(const PropertyReader& reader, std::string_view key, const core::Json& value);
-    [[nodiscard]] static Edges readEdges(const PropertyReader& reader, std::string_view key, const core::Json& value, bool negative);
-    [[nodiscard]] static float readEdge(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view side, std::string_view axis, std::string_view problem, float minimum);
+    [[nodiscard]] static Edges readEdges(const PropertyReader& reader, std::string_view key, const core::Json& value, bool negative, std::span<std::optional<Theme::Length>, 4> tokens);
+    [[nodiscard]] static float readEdge(const PropertyReader& reader, std::string_view key, const core::Json& value, std::pair<std::string_view, std::string_view> names, std::string_view problem, float minimum, std::optional<Theme::Length>& token);
+    [[nodiscard]] static float readLength(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view problem, float minimum, std::optional<Theme::Length>& token);
+    [[nodiscard]] static float readElevation(const PropertyReader& reader, const core::Json& value);
+    [[nodiscard]] static std::span<std::optional<Theme::Length>, 4> slots(BoxStyle& box, BoxStyle::Slot first) noexcept;
     [[nodiscard]] static float readNumber(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view problem, float minimum);
     [[nodiscard]] static graphics2d::Box2D::BorderStyle readBorderStyle(const PropertyReader& reader, std::string_view key, const core::Json& value);
     static void requireKeys(const PropertyReader& reader, std::string_view key, const core::Json& value, std::initializer_list<std::string_view> known);

@@ -30,6 +30,7 @@ void StyleResolver::resolve(Context& context, const Layers& layers, std::span<co
 
     StyleBlock values;
     layers.visit([&](const ComponentStyle& style) { style.getNode().applyTo(values, key); });
+    values.box.resolveTokens(context);
     flatten(context, values, resolved.front());
     out.setTextRoles(values.text.isEmpty() ? nullptr : makeTextRoles(context, values.text));
 
@@ -37,6 +38,7 @@ void StyleResolver::resolve(Context& context, const Layers& layers, std::span<co
         StyleBlock partValues;
         const std::string_view name = parts[index];
         layers.visit([&](const ComponentStyle& style) { applyPart(style, name, key, partValues); });
+        partValues.box.resolveTokens(context);
         ResolvedStyle::Part& part = resolved[index + 1];
         flatten(context, partValues, part);
         if (!part.textColor) {
@@ -51,20 +53,40 @@ void StyleResolver::applyPart(const ComponentStyle& style, std::string_view part
     }
 }
 
-math::Color StyleResolver::toColor(const Context& context, const Style::Color& color) noexcept {
+math::Color StyleResolver::toColor(const Context& context, const Style::Color& color) {
     if (const auto* own = std::get_if<math::Color>(&color)) {
         return *own;
+    }
+
+    if (const auto* named = std::get_if<Theme::PaletteColor>(&color)) {
+        return context.getPaletteColor(named->name);
     }
 
     return context.getColor(std::get<Theme::Color>(color));
 }
 
+// A paint that names no color takes the color of the fallback role.
+math::Color StyleResolver::toColor(const Context& context, const Paint& paint, Theme::Color fallback) {
+    if (const math::Color* own = paint.findColor()) {
+        return *own;
+    }
+
+    if (const Theme::PaletteColor* named = paint.findPaletteColor()) {
+        return context.getPaletteColor(named->name);
+    }
+
+    const Theme::Color* role = paint.findRole();
+    return context.getColor(role != nullptr ? *role : fallback);
+}
+
 void StyleResolver::flatten(Context& context, const StyleBlock& values, ResolvedStyle::Part& out) {
     const BoxStyle& box = values.box;
     const bool rightToLeft = context.isRightToLeft();
-    writeBackground(context, box, out);
+    const float level = box.elevation.value_or(0.0F);
+    const std::optional<Theme::Elevation> elevation = level > 0.0F ? std::optional(context.getElevation(level)) : std::nullopt;
+    writeBackground(context, box, elevation ? elevation->tint : 0.0F, out);
     writeBorder(context, box, out);
-    writeShadows(context, box, out);
+    writeShadows(context, box, elevation, out);
 
     out.radius = box.radius.value_or(Corners{});
     for (graphics2d::Box2D::Corner& corner : out.box.corners) {
@@ -90,8 +112,8 @@ void StyleResolver::flatten(Context& context, const StyleBlock& values, Resolved
     out.tint = values.effects.tint ? toColor(context, *values.effects.tint) : math::Color::white();
 }
 
-// The color layers blend from the bottom one up, each over the color below it by its alpha, the first one as it is, and the first surface layer splits them. The image of a theme surface frames the box when the theme has one, the top one that it has, the colors under the surface layers fill the box or tint that image, and the colors over them paint over the image and paint nothing without one. A gradient layer paints over the color of the box.
-void StyleResolver::writeBackground(Context& context, const BoxStyle& box, ResolvedStyle::Part& out) {
+// The color layers blend from the bottom one up, each over the color below it by its alpha, the first one as it is, and the first surface layer splits them. The image of a theme surface frames the box when the theme has one, the top one that it has, the colors under the surface layers fill the box or tint that image, and the colors over them paint over the image and paint nothing without one. The tint of the elevation lays the color `surfaceTint` over the colors under the surface layers by its share, and a gradient layer paints over the color of the box.
+void StyleResolver::writeBackground(Context& context, const BoxStyle& box, float tint, ResolvedStyle::Part& out) {
     std::optional<math::Color> under;
     std::optional<math::Color> over;
     bool surfaced = false;
@@ -105,10 +127,15 @@ void StyleResolver::writeBackground(Context& context, const BoxStyle& box, Resol
         } else if (const Paint::Gradient* gradient = layer.findGradient()) {
             out.box.background.gradient = toGradient(context, *gradient);
         } else {
-            const math::Color shown = layer.findColor() != nullptr ? *layer.findColor() : context.getColor(*layer.findRole());
+            const math::Color shown = toColor(context, layer, Theme::Color::Background);
             std::optional<math::Color>& color = surfaced ? over : under;
             color = color ? Widgets::mix(*color, shown) : shown;
         }
+    }
+
+    if (under && tint > 0.0F) {
+        const math::Color surfaceTint = context.getColor(Theme::Color::SurfaceTint);
+        under = Widgets::mix(*under, surfaceTint.withAlpha(surfaceTint.a * tint)).withAlpha(under->a);
     }
 
     out.box.background.color = under.value_or(math::Color::transparent());
@@ -135,9 +162,7 @@ void StyleResolver::writeBorder(const Context& context, const BoxStyle& box, Res
             continue;
         }
 
-        const math::Color* own = side->color.findColor();
-        const Theme::Color* role = side->color.findRole();
-        target.color = own != nullptr ? *own : context.getColor(role != nullptr ? *role : Theme::Color::Border);
+        target.color = toColor(context, side->color, Theme::Color::Border);
     }
 
     border.style = box.border.style.value_or(graphics2d::Box2D::BorderStyle::Solid);
@@ -146,8 +171,8 @@ void StyleResolver::writeBorder(const Context& context, const BoxStyle& box, Res
     border.gap = box.border.gap.value_or(0.0F);
 }
 
-// The elevation of the theme casts the shadow that floating surfaces cast, nearer and lighter at a lower level, under the shadows of the box. Level 2 casts the shadow of a dialog.
-void StyleResolver::writeShadows(const Context& context, const BoxStyle& box, ResolvedStyle::Part& out) {
+// The elevation of the theme casts its key and ambient shadows under the shadows of the box, each in its color role by its opacity, and a shadow without opacity casts nothing.
+void StyleResolver::writeShadows(const Context& context, const BoxStyle& box, const std::optional<Theme::Elevation>& elevation, ResolvedStyle::Part& out) {
     std::vector<graphics2d::Box2D::Shadow>& shadows = out.box.shadows;
     shadows.clear();
     const std::span<const Shadow> own = box.shadows ? std::span<const Shadow>(*box.shadows) : std::span<const Shadow>();
@@ -155,15 +180,18 @@ void StyleResolver::writeShadows(const Context& context, const BoxStyle& box, Re
         shadows.push_back({.offset = {shadow.x, shadow.y}, .blur = shadow.blur, .spread = shadow.spread, .color = toColor(context, shadow.color), .inset = shadow.inset});
     }
 
-    const float level = box.elevation.value_or(0.0F);
-    if (level <= 0.0F) {
+    if (!elevation) {
         return;
     }
 
-    const float lift = level * 0.5F;
-    const math::Color shade = context.getColor(Theme::Color::Shadow);
-    const float size = context.getMetric(Theme::Metric::ShadowSize) * lift;
-    shadows.push_back({.offset = {0.0F, context.getMetric(Theme::Metric::ShadowOffset) * lift}, .blur = size * 2.0F, .spread = 0.0F, .color = shade.withAlpha(std::min(1.0F, shade.a * lift)), .inset = false});
+    for (const Theme::Cast* cast : {&elevation->ambient, &elevation->key}) {
+        if (cast->opacity <= 0.0F) {
+            continue;
+        }
+
+        const math::Color shade = context.getColor(cast->color);
+        shadows.push_back({.offset = {cast->x, cast->y}, .blur = cast->blur, .spread = cast->spread, .color = shade.withAlpha(std::min(1.0F, shade.a * cast->opacity)), .inset = false});
+    }
 }
 
 graphics::Gradient StyleResolver::toGradient(const Context& context, const Paint::Gradient& gradient) {
@@ -180,15 +208,23 @@ graphics::Gradient StyleResolver::toGradient(const Context& context, const Paint
     return made;
 }
 
-// A font that names a theme font role takes the family, size and weight of that role around the node, and any other font is a family that the UI registered. Every font role of the nodes inside takes the values, as the text of nested elements does.
+// A font that names a theme font role takes the family, size and weight of that role around the node, a font that names a step of the type scale, such as `type.bodyLarge`, takes the font, size, weight and slant of that step, and any other font is a family that the UI registered. Every font role of the nodes inside takes the values, as the text of nested elements does.
 std::shared_ptr<const Style> StyleResolver::makeTextRoles(const Context& context, const TextStyle& text) {
     Style::Font font{.font = std::nullopt, .size = text.size, .bold = text.bold, .italic = text.italic, .ligatures = std::nullopt};
     if (text.font) {
-        if (const std::optional<Theme::Font> role = Theme::fontFromName(*text.font)) {
+        const std::string_view name = *text.font;
+        const std::optional<Theme::TypeRole> step = name.starts_with(Theme::kTypePrefix) ? Theme::typeRoleFromName(name.substr(Theme::kTypePrefix.size())) : std::nullopt;
+        if (const std::optional<Theme::Font> role = Theme::fontFromName(name)) {
             font.font = context.getFontName(*role);
-            font.size = text.size.value_or(context.getFontSize(*role) / context.getTextScale());
+            font.size = text.size.value_or(context.getBaseFontSize(*role));
             font.bold = text.bold.value_or(context.isFontBold(*role));
             font.italic = text.italic.value_or(context.isFontItalic(*role));
+        } else if (step) {
+            const Theme::TypeStyle& type = context.getType(*step);
+            font.font = type.font;
+            font.size = text.size.value_or(type.size);
+            font.bold = text.bold.value_or(type.isBold());
+            font.italic = text.italic.value_or(type.italic);
         } else {
             font.font = *text.font;
         }

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/lua/Stack.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "runtime/Owners.hpp"
 
@@ -49,6 +50,11 @@ class UiBinding final {
     // The registry keeps one entry per mounted GUI, keyed by the GUI address: its userdata and the handlers of its nodes by id and event name.
     static constexpr const char* kHandlersKey = "haylen.ui.handlers";
     static constexpr std::array<std::string_view, 4> kMountFields{"placement", "layer", "owner", "sharedFocus"};
+    static constexpr std::array<std::string_view, 1> kSetThemeFields{"transition"};
+    static constexpr std::array<std::string_view, 2> kTransitionFields{"duration", "easing"};
+
+    // The longest transition between two themes, in seconds.
+    static constexpr float kMaximumTransition = 10.0F;
     static constexpr std::array<std::string_view, 1> kEventFields{"owner"};
     static constexpr float kMinimumTextScale = 0.5F;
     static constexpr float kMaximumTextScale = 4.0F;
@@ -101,6 +107,19 @@ class UiBinding final {
     static int kindBuilder(lua_State* L);
     static int moduleIndex(lua_State* L);
     static int setTheme(lua_State* L);
+    static int themeToken(lua_State* L);
+    static int setForcedColors(lua_State* L);
+    [[nodiscard]] static haylen::plugins::UiPlugin::ThemeTransition readTransition(lua_State* L, int index, const haylen::ui::Theme& theme);
+    [[nodiscard]] static float readThemeDuration(lua_State* L, int index, const haylen::ui::Theme& theme);
+    [[nodiscard]] static haylen::ui::Theme::Bezier readThemeEasing(lua_State* L, int index, const haylen::ui::Theme& theme);
+    static void pushTypeStyle(lua_State* L, const haylen::ui::Theme::TypeStyle& type);
+    static void pushElevation(lua_State* L, const haylen::ui::Theme::Elevation& elevation);
+
+    // Sets a field of the table on the top of the stack.
+    template <typename T> static void setField(lua_State* L, const char* field, const T& value) {
+        lua::Stack::push(L, value);
+        lua_setfield(L, -2, field);
+    }
     static int theme(lua_State* L);
     static int themes(lua_State* L);
     static int loadTheme(lua_State* L);

@@ -26,8 +26,11 @@ class Style final {
         std::optional<bool> ligatures;
     };
 
-    // A color the style sets: a color of its own, or a theme color role, which takes the color of that role around the style each time it draws.
-    using Color = std::variant<math::Color, Theme::Color>;
+    // A color that the theme roles of a style set: a color of its own, or a theme color role, which takes the color of that role around the style each time it draws.
+    using RoleColor = std::variant<math::Color, Theme::Color>;
+
+    // A color of a style value: a color of its own, a theme color role, or a color of the palette of the theme around the node, such as `palette.blue.500`.
+    using Color = std::variant<math::Color, Theme::Color, Theme::PaletteColor>;
 
     // Reads a style from an object with `colors`, `metrics`, `fonts`, `surfaces` and `sounds` at the path of the property that holds it, such as `button.style`, which starts its errors.
     [[nodiscard]] static Style fromJson(const core::Json& value, std::string_view path);
@@ -40,7 +43,7 @@ class Style final {
         return definition;
     }
 
-    [[nodiscard]] const std::optional<Color>& findColor(Theme::Color role) const noexcept {
+    [[nodiscard]] const std::optional<RoleColor>& findColor(Theme::Color role) const noexcept {
         return colors[static_cast<std::size_t>(role)];
     }
     [[nodiscard]] const std::optional<float>& findMetric(Theme::Metric role) const noexcept {
@@ -84,11 +87,11 @@ class Style final {
     static void readSounds(Style& style, const core::Json& section, const std::string& subject, const std::string& inside);
     [[nodiscard]] static const core::Json& readSection(const core::Json& value, const char* key, const std::string& subject);
 
-    [[nodiscard]] static Color readColor(const core::Json& value, const std::string& context);
+    [[nodiscard]] static RoleColor readColor(const core::Json& value, const std::string& context);
 
     core::Json definition;
 
-    std::array<std::optional<Color>, Theme::kColorCount> colors{};
+    std::array<std::optional<RoleColor>, Theme::kColorCount> colors{};
     std::array<std::optional<float>, Theme::kMetricCount> metrics{};
     std::array<Font, Theme::kFontCount> fonts{};
     std::array<std::optional<Surface>, Theme::kSurfaceCount> surfaces{};

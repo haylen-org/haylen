@@ -213,7 +213,7 @@ The engine publishes other moments of the app and the device as events too.
 - **The on-screen keyboard.** The events `keyboardShown` and `keyboardHidden` follow it. The UI already avoids it by lifting the focused text field above it, as the [text input guide](../ui/text-input.md) explains.
 - **The network.** The events `networkOnline` and `networkOffline` follow the network on every platform: browsers, Android, Apple platforms, Windows and Linux. The first report publishes the state that the app starts in, usually on its first frame, and later reports publish each change. The function `haylen.networkState()` returns the last state at any time.
 - **Theme, battery, power saving, heat and time zone.** The events `systemThemeChanged`, `batteryChanged`, `powerSavingChanged`, `thermalStateChanged` and `timeZoneChanged` follow the light or dark colors of the system, the battery, the power saving mode of the system, such as the low power mode of an iPhone, how hot the device runs and the time zone of the device, once per change, as [`haylen.system`](../lua-api/system.md#events) describes. An app that sees power saving turn on or the device run hot does less work, such as fewer particles or a lower frame rate, and the local times of [`haylen.localization`](../lua-api/localization.md) follow a new time zone from the event on.
-- **Accessibility.** The event `accessibilitySettingsChanged` follows the text scale, reduced motion, contrast, transparency and screen reader of the system, as [`haylen.accessibility`](../lua-api/accessibility.md#events) describes.
+- **Accessibility.** The event `accessibilitySettingsChanged` follows the text size, reduced motion, contrast, transparency, forced colors and screen reader of the system, as [`haylen.accessibility`](../lua-api/accessibility.md#events) describes.
 - **Orientation and folds.** The event `windowOrientationChanged` follows the screen, whose orientation `window.orientation()` reads and `window.lockOrientation` locks, as [`haylen.window`](../lua-api/window.md) describes. The event `windowFoldChanged` follows the fold of foldable and dual-screen devices, its posture and the segments of the window on each side of it, as [folds and dual screens](../lua-api/window.md#folds-and-dual-screens) describes.
 - **The safe area.** The event `windowSafeAreaChanged` follows the safe area of [`haylen.viewport`](../lua-api/viewport.md#viewportsaferect). It is the safe area of the device, widened edge by edge by the edges that native views of plugins reserve, such as a banner at the bottom. So UI anchored to the safe area moves out of their way on its own.
 - **Desktop windows.** On desktops, `windowMoved` follows the position of the window, as the [desktop guide](../platform/desktop.md) describes.
@@ -319,7 +319,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `systemThemeChanged`, `batteryChanged` | The app theme of the personalization settings and the power status of the system, as [`haylen.system`](../lua-api/system.md#platforms) describes. |
 | `powerSavingChanged`, `timeZoneChanged` | The battery saver of the power status and the time changes that the window hears, as [`haylen.system`](../lua-api/system.md#platforms) describes. |
 | `thermalStateChanged` | Never, because Windows tells apps nothing about how hot the device runs, so `system.thermalState()` stays `'unknown'`. |
-| `accessibilitySettingsChanged` | The accessibility settings and the transparency effects of the personalization settings, as [`haylen.accessibility`](../lua-api/accessibility.md#platforms) describes. |
+| `accessibilitySettingsChanged` | The accessibility settings, the transparency effects of the personalization settings and the system colors of a contrast theme, as [`haylen.accessibility`](../lua-api/accessibility.md#platforms) describes. |
 | `gamepadConnected`, `gamepadDisconnected` | The gamepad API of SDL, which reads XInput, Windows.Gaming.Input, raw input and HID controllers. |
 
 ### Linux
@@ -484,7 +484,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `systemThemeChanged`, `batteryChanged` | The night mode of the configuration and the battery broadcast, as [`haylen.system`](../lua-api/system.md#platforms) describes. |
 | `powerSavingChanged`, `timeZoneChanged` | The battery saver of the power manager and the broadcast of a new time zone, heard while the activity lives. |
 | `thermalStateChanged` | The thermal status of the power manager, from Android 10 on, heard while the activity lives. Older versions report none, so `system.thermalState()` stays `'unknown'` there. |
-| `accessibilitySettingsChanged` | The font scale of the configuration, the animator duration scale, the contrast of the UI mode and touch exploration, as [`haylen.accessibility`](../lua-api/accessibility.md#platforms) describes. |
+| `accessibilitySettingsChanged` | The text sizes of the font scale of the configuration, the animator duration scale, the contrast of the UI mode and touch exploration, as [`haylen.accessibility`](../lua-api/accessibility.md#platforms) describes. |
 | `gamepadConnected`, `gamepadDisconnected` | The input devices that Android adds and removes, with the name of each controller, and a controller whose first event comes before Android tells of it. The remote of an Android TV reports the directional pad as keys, so it is no gamepad. |
 
 ### Web
@@ -514,7 +514,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `powerSavingChanged` | Never, because browsers tell pages nothing about the power saving mode of the system. |
 | `thermalStateChanged` | Never, because browsers tell pages nothing about how hot the device runs, so `system.thermalState()` stays `'unknown'`. |
 | `timeZoneChanged` | The time zone of `Intl`, which the page reads again each time it becomes visible or its window takes the focus, since browsers announce no change of the zone. |
-| `accessibilitySettingsChanged` | The media queries of reduced motion, contrast and transparency and the default font size of the browser, as [`haylen.accessibility`](../lua-api/accessibility.md#platforms) describes. |
+| `accessibilitySettingsChanged` | The media queries of reduced motion, contrast, transparency and forced colors, the system colors of CSS and the default font size of the browser, as [`haylen.accessibility`](../lua-api/accessibility.md#platforms) describes. |
 | `gamepadConnected`, `gamepadDisconnected` | The Gamepad API of the browser, once a button of the gamepad is pressed. A runtime on the page reads it through the gamepad API of SDL, and in the [Worker mode](../tools/build.md#hosting-the-runtime) the page reads the controllers of the standard mapping at every animation frame and posts them to the worker. |
 
 ## Assets, connections and objects
