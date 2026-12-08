@@ -2643,7 +2643,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Progress
 
 - Em 2026-12-07 a transparência entrou no main (`afa4ea1c1`): ordem estável das superfícies transparentes, alfa com hash, políticas de profundidade, passes de dois lados e transparência ponderada, com o CI completo verde. Segue em teste.
-- Em 2026-12-07 a checagem de GPU no notebook Windows falhou só no Direct3D 11 da NVIDIA: `GpuRenderer3DTest.CoversTheShareOfAHashedLeafThatItsAlphaGivesAndAveragesItOverTheFrames/direct3D11` dá uma média temporal 0,0606 longe do esperado, com limite de 0,05. O Direct3D 11 WARP, o Direct3D 12 e o Direct3D 12 WARP passam. Volta para em andamento para achar a causa no alfa por hash ou na resolução temporal com esse driver.
+- Em 2026-12-07 a checagem de GPU no notebook Windows falhou só no Direct3D 11 da NVIDIA: `GpuRenderer3DTest.CoversTheShareOfAHashedLeafThatItsAlphaGivesAndAveragesItOverTheFrames/direct3D11` dá uma média temporal 0,0606 longe do esperado, com limite de 0,05. O Direct3D 11 WARP, o Direct3D 12 e o Direct3D 12 WARP passam. Volta para em andamento para achar a causa no alfa por hash ou na resolução temporal com esse driver. A mesma falha se repete em toda execução na NVIDIA MX110 e na Intel UHD 620 (0,0577), então não é de um fabricante só. O WARP e o Windows do CI passam.
 
 #### Attachments
 
